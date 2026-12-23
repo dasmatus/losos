@@ -57,26 +57,42 @@ chatu hneď odhlásia.
 Adresa každého v chate je `@<prihlasovacie meno>:<name>.local`, napríklad
 `@eva:mattbox.local`.
 
-## Zabezpečené správy
+## Kľúče správ
 
-Keď chat otvoríte prvýkrát, požiada vás o nastavenie zabezpečených správ.
-Kliknite na **Nastaviť zabezpečené správy** a potom na **Vytvoriť kľúč na
-obnovenie**. Chat ukáže kľúč na obnovenie z dvanástich skupín písmen a
-číslic. Skopírujte ho alebo stiahnite, uložte ho na bezpečné miesto mimo
-tohto počítača a kliknite na **Uložil(a) som ho**. Chat ho už znova neukáže.
+Vaše šifrované správy potrebujú kľúče a chat sa o ne postará za vás.
 
-Kľúč umožní vašim ďalším zariadeniam čítať šifrované správy. Keď chat
-otvoríte v inom prehliadači alebo na inom počítači, ukáže **Odomknite toto
-zariadenie na čítanie šifrovaných správ**. Kliknite naň a napíšte kľúč na
-obnovenie, alebo nové zariadenie potvrďte z toho, ktoré už používate, tak,
-že porovnáte emoji, ktoré ukážu obe.
+Keď chat otvoríte prvýkrát, prehliadač vás požiada o vytvorenie
+prístupového kľúča (passkey) pre chat na tomto boxe. Potvrďte ho tak, ako
+odomykáte tento počítač alebo telefón (odtlačkom prsta, tvárou, PIN-om
+alebo bezpečnostným kľúčom). Chat potom vytvorí vaše kľúče, zapečatí ich
+týmto prístupovým kľúčom a zapečatenú kópiu uloží na box. Otvorí ju iba
+váš prístupový kľúč: box, jeho správca ani ostatní ľudia na ňom nie.
 
-Bez kľúča a bez iného zariadenia nové zariadenie neprečíta správy poslané
-pred jeho prihlásením. Nikto vám ich neobnoví, ani správca zariadenia.
+Keď chat otvoríte v inom prehliadači alebo na inom počítači, prehliadač
+raz požiada o prístupový kľúč a vaše staršie správy sa otvoria. Prístupový
+kľúč sa musí dostať aj na to zariadenie: kľúč, ktorý synchronizuje váš
+telefón alebo správca hesiel, funguje všade, kde ste doň prihlásení.
+Bezpečnostný kľúč funguje tam, kam ho zapojíte.
 
-Tlačidlo so zámkom v hornej lište kedykoľvek otvorí
-**Zabezpečené správy**. Uvádza vaše zariadenia a každé z nich môžete overiť
-alebo odhlásiť.
+Ak sa prehliadač nespýta sám, chat ukáže malé tlačidlo **Odomknúť správy**
+(alebo **Uchovať kľúče správ** na prvom zariadení). Kliknite naň a
+potvrďte prístupový kľúč.
+
+Prístupový kľúč patrí jednej adrese boxu. Ak chat otvoríte na inej adrese
+(napríklad cez IP adresu namiesto mena `.local`) alebo v prehliadači,
+ktorý nevie zapečatiť kľúče prístupovým kľúčom, to isté tlačidlo otvorí
+**Kľúče správ**: napíšte tam kľúč na obnovenie, alebo nové zariadenie
+potvrďte z toho, ktoré už používate, tak, že porovnáte emoji, ktoré ukážu
+obe. Keď napíšete kľúč na obnovenie, chat zapečatí kľúče prístupovým
+kľúčom aj pre túto adresu, takže ho napíšete iba raz.
+
+Tlačidlo s kľúčom nad zoznamom konverzácií kedykoľvek otvorí **Kľúče
+správ**. Uvádza vaše zariadenia, každé z nich môžete overiť a na
+zariadení, ktoré má správy odomknuté, ukáže váš kľúč na obnovenie.
+Uložte si ho na bezpečné miesto mimo tohto počítača: je to cesta späť,
+ak prístupový kľúč stratíte. Bez prístupového kľúča, kľúča na obnovenie
+a bez iného zariadenia nové zariadenie neprečíta správy poslané pred jeho
+prihlásením. Nikto vám ich neobnoví, ani správca boxu.
 
 ## Super duper bezpečný režim správ
 
@@ -155,7 +171,7 @@ ako obyčajný text.
 
 Malý rad tvárí pod správou ukazuje, kto už čítal až potiaľto.
 
-![Konverzácia s Evou v LosOS Chat, kým píše: Eva píše… pod jej menom v zozname a nad poľom na písanie, reakcia a odpoveď vo vlákne pod jej správou, obrázok, a kancelárska spinka, tlačidlo cloudu a mikrofón.](@site/docs/img/chat-sk.png)
+![Jurajova konverzácia s Evou Lipkovou v LosOS Chat: jeho upravená správa o časoch spúšťania, jej otázka s dvoma reakciami a odpoveďou vo vlákne, jeho odpoveď s obrázkom, a kancelárska spinka, tlačidlo cloudu a mikrofón.](@site/docs/img/chat-sk.png)
 
 ## GIFy
 

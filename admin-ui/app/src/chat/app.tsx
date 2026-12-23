@@ -1,7 +1,6 @@
 import * as React from "react";
 import { useNavigate } from "react-router-dom";
 import { KeylineIcon } from "@/lib/icon";
-
 import {
   ClientEvent,
   EventType,
@@ -26,10 +25,11 @@ import { cn } from "@/lib/utils";
 import { PaneHeader } from "@/screens/settings/rows";
 import { Avatar } from "./avatar";
 import { callable, useCalls } from "./calls";
-import { AnchorView, useHashAnchor } from "./anchor";
 import { chatDocument } from "./document";
 import { Composer } from "./composer";
-import { failed, ImageViewer, InviteDialog, JoinDialog, NewRoomDialog, openDirect, RoomSettingsDialog, StartChatDialog } from "./dialogs";
+import { failed, ImageViewer, JoinDialog, openDirect, StartChatDialog } from "./dialogs";
+import { NewRoomDialog } from "./new-room";
+import { RoomDialogs } from "./room-dialogs";
 import { readShare, ShareDialog } from "./cloud";
 import { quickText, useQuickSend } from "./quick-send";
 import { SensitivePopup } from "./secure/popup";
@@ -44,11 +44,14 @@ import { directPartner, directRooms, isSpace, plainBody, ROOM_EVENTS, roomName, 
 import { RoomList } from "./room-list";
 import { isStartNotice, liveCall } from "./rtc";
 import { SecurityDialog, useTrust, VerificationDialog } from "./security";
+import { KeysButton } from "./keys/keys-button";
+import { useChatKeys } from "./keys/use-chat-keys";
 import { ChatRefused, goSignIn, type Refusal, type Signed, session, signedNow, signedOutListeners } from "./session";
 import { SuggestPill } from "./suggest";
 import { RoomTimeline, type RowActions } from "./timeline";
 import { ThreadPanel } from "./thread-panel";
-import { ArrowLeft, Bell, Bot, Home, Lock, MessageSquare, Phone, Plus, Search, Settings, UserPlus, Video } from "@keyline-icons/react";
+import { ChatPerson } from "./who";
+import { ArrowLeft, Bell, Home, Key, Lock, MessageSquare, Phone, Plus, Search, Settings, UserPlus, Video } from "@keyline-icons/react";
 
 /* LosOS Chat, a screen of the admin pages at /chat/ (App.tsx), in their top
  * bar and sidebar like Mail: a header, a row of spaces and a search, then
@@ -217,10 +220,9 @@ function useNotifications(client: MatrixClient, current: string | null): void {
         title: t("notifications.person.message"),
         description: `${roomName(room)}: ${ev.sender?.name ?? ""}: ${body}`,
         source: "person",
-        tone: "info",
+        actions: [{ kind: "reply", href: `/chat/#/room/${encodeURIComponent(room.roomId)}` }],
       });
-      // Do not disturb holds back the desktop alert too; the queued record
-      // above is where the message waits until the owner looks at the bell.
+      // Do not disturb holds back the desktop alert too: the message waits at the bell.
       if (recorded.queued) return;
       if (typeof Notification === "undefined" || Notification.permission !== "granted") return;
       const note = new Notification(roomName(room), { body: `${ev.sender?.name ?? ""}: ${body}`, tag: room.roomId });
@@ -307,12 +309,12 @@ function ChatHome({ signed }: { signed: Signed }) {
   const me = client.getSafeUserId();
   const [current, setCurrent] = useHashRoom();
   const superDuperRoute = useSuperDuperRoute();
-  const [anchorId, setAnchorId] = useHashAnchor();
   const [space, setSpace] = React.useState<string | null>(null);
   const [filter, setFilter] = React.useState("");
   const [dialog, setDialog] = React.useState<"room" | "space" | "chat" | "join" | "invite" | "settings" | "security" | null>(null);
   const [verification, setVerification] = React.useState<VerificationRequest | null>(null);
   const [trust, recheck] = useTrust(client);
+  const chatKeys = useChatKeys(signed, trust, recheck);
   const [syncState, setSyncState] = React.useState<SyncState | null>(client.getSyncState());
   const [notify, setNotify] = React.useState(typeof Notification !== "undefined" ? Notification.permission : "denied");
   useEmitted(client, ROOM_EVENTS);
@@ -392,7 +394,6 @@ function ChatHome({ signed }: { signed: Signed }) {
   const superDuperConversation: SuperDuperRef | null =
     superDuperRoute?.type === "conversation" ? { kind: superDuperRoute.kind, id: superDuperRoute.id } : null;
   const spaceRoom = space !== null ? client.getRoom(space) : null;
-  const unsafe = trust !== "ready" && trust !== "loading";
   const anyConversation = room !== null || superDuperConversation !== null;
 
   return (
@@ -411,17 +412,6 @@ function ChatHome({ signed }: { signed: Signed }) {
               onClick={() => void Notification.requestPermission().then(setNotify)}
             >
               <KeylineIcon icon={Bell} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
-            </Button>
-          )}
-          <Button variant="secondary" className="relative max-sm:px-2.5" aria-label={t("chat.security.title")} onClick={() => setDialog("security")}>
-            <KeylineIcon icon={Lock} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
-            <span className="max-sm:hidden">{t("chat.security.title")}</span>
-            {unsafe && <span className="absolute -top-0.5 -right-0.5 size-2.5 rounded-full border-2 border-surface bg-warn" />}
-          </Button>
-          {anchorId === null && (
-            <Button variant="secondary" onClick={() => setAnchorId("")}>
-              <KeylineIcon icon={Bot} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
-              <span className="max-sm:hidden">{t("chat.anchor.open")}</span>
             </Button>
           )}
           <Button onClick={() => setDialog("chat")}>
@@ -443,29 +433,18 @@ function ChatHome({ signed }: { signed: Signed }) {
         </form>
       </div>
 
-      {unsafe && (
-        <Alert className="mb-3">
-          <KeylineIcon icon={Lock} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
-          <AlertDescription className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
-            <span className="min-w-0 flex-1">{trust === "new" ? t("chat.security.whyNew") : t("chat.security.whyUnverified")}</span>
-            <Button variant="secondary" size="sm" onClick={() => setDialog("security")}>
-              {trust === "new" ? t("chat.security.bannerNew") : t("chat.security.bannerUnverified")}
-            </Button>
-          </AlertDescription>
-        </Alert>
-      )}
+      <KeysButton state={chatKeys} trust={trust} onDialog={() => setDialog("security")} />
 
       <Card className="flex h-[min(46rem,calc(100dvh-15rem))] min-h-[26rem] overflow-hidden">
-        {anchorId !== null ? (
-          <AnchorView onBack={() => setAnchorId(null)} />
-        ) : (
-          <>
-            <section
-              aria-label={t("chat.list.label")}
-              className={cn("min-w-0 flex-1 flex-col md:flex md:w-72 md:flex-none md:border-r md:border-line lg:w-80", anyConversation ? "hidden" : "flex")}
-            >
+        <section
+          aria-label={t("chat.list.label")}
+          className={cn("min-w-0 flex-1 flex-col md:flex md:w-72 md:flex-none md:border-r md:border-line lg:w-80", anyConversation ? "hidden" : "flex")}
+        >
           <div className="flex items-center gap-2 border-b border-hair px-4 py-2.5">
             <h2 className="min-w-0 flex-1 truncate text-[15px] font-semibold tracking-tight">{spaceRoom !== null ? roomName(spaceRoom) : t("chat.list.label")}</h2>
+            <Button variant="ghost" size="icon-sm" aria-label={t("chat.security.title")} title={t("chat.security.title")} data-trust={trust} onClick={() => setDialog("security")}>
+              <KeylineIcon icon={Key} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
+            </Button>
           </div>
           {syncState === SyncState.Error || syncState === SyncState.Reconnecting ? (
             <p className="border-b border-hair bg-sunk px-4 py-1.5 text-[12.5px] text-warn">{t("chat.offline")}</p>
@@ -499,18 +478,8 @@ function ChatHome({ signed }: { signed: Signed }) {
                 <EmptyTitle>{t("chat.empty.title")}</EmptyTitle>
                 <EmptyDescription>{t("chat.empty.lead")}</EmptyDescription>
               </EmptyHeader>
-              <EmptyContent className="flex-row justify-center">
-                <Button variant="secondary" onClick={() => setDialog("chat")}>
-                  {t("chat.list.newChat")}
-                </Button>
-                <Button variant="secondary" onClick={() => setDialog("room")}>
-                  {t("chat.list.newRoom")}
-                </Button>
-              </EmptyContent>
             </Empty>
           </section>
-        )}
-          </>
         )}
       </Card>
 
@@ -537,21 +506,11 @@ function ChatHome({ signed }: { signed: Signed }) {
       <StartChatDialog client={client} open={dialog === "chat"} onOpenChange={(o) => setDialog(o ? "chat" : null)} onCreated={setCurrent} />
       <JoinDialog client={client} open={dialog === "join"} onOpenChange={(o) => setDialog(o ? "join" : null)} onJoined={setCurrent} space={space} />
       {room !== null && (
-        <>
-          <InviteDialog client={client} room={room} open={dialog === "invite"} onOpenChange={(o) => setDialog(o ? "invite" : null)} />
-          <RoomSettingsDialog
-            client={client}
-            room={room}
-            open={dialog === "settings"}
-            onOpenChange={(o) => setDialog(o ? "settings" : null)}
-            onLeft={() => setCurrent(null)}
-            onInvite={() => setDialog("invite")}
-          />
-        </>
+        <RoomDialogs client={client} room={room} open={dialog === "invite" || dialog === "settings" ? dialog : null} onOpen={setDialog} onLeft={() => setCurrent(null)} />
       )}
       <SecurityDialog
         client={client}
-        keys={signed.keys}
+        chatKeys={chatKeys.keys}
         trust={trust}
         open={dialog === "security"}
         onOpenChange={(o) => setDialog(o ? "security" : null)}
@@ -647,10 +606,10 @@ function RoomView({ signed, room, onBack, onDialog }: { signed: Signed; room: Ro
           <Button variant="ghost" size="icon-sm" className="md:hidden" aria-label={t("chat.back")} onClick={onBack}>
             <KeylineIcon icon={ArrowLeft} className="size-4" />
           </Button>
-          <Avatar client={client} id={partner ?? room.roomId} name={roomName(room)} mxc={room.getMxcAvatarUrl()} size={32} />
+          <ChatPerson client={client} id={partner} name={roomName(room)} picture><Avatar client={client} id={partner ?? room.roomId} name={roomName(room)} mxc={room.getMxcAvatarUrl()} size={32} /></ChatPerson>
           <div className="min-w-0 flex-1">
             <p className="flex items-center gap-1.5 truncate text-[14.5px] font-semibold">
-              {roomName(room)}
+              <ChatPerson client={client} id={partner} name={roomName(room)} className="truncate">{roomName(room)}</ChatPerson>
               {encrypted && (
                 <span title={t("chat.room.encrypted")} aria-label={t("chat.room.encrypted")}>
                   <KeylineIcon icon={Lock} className="size-3.5 text-ok" />

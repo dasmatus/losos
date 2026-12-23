@@ -144,29 +144,6 @@ fn kernel_event(message: &str) -> Option<Problem> {
     })
 }
 
-/// A scan's events with the echoes taken out: a unit whose process crashed
-/// also fails with result `core-dump` or `signal`, and the kernel's line
-/// for the same segfault comes a moment before systemd's.
-#[must_use]
-pub fn distinct(events: Vec<Event>) -> Vec<Event> {
-    let crashed: Vec<(String, u64)> = events
-        .iter()
-        .filter(|e| e.problem.kind == Kind::Crashed)
-        .filter_map(|e| Some((e.problem.unit.clone()?, e.at)))
-        .collect();
-    events
-        .into_iter()
-        .filter(|e| match (&e.problem.kind, &e.problem.unit) {
-            (Kind::Failed, Some(unit)) => {
-                let echo = matches!(e.problem.result.as_deref(), Some("core-dump" | "signal"));
-                !(echo && crashed.iter().any(|(u, _)| u == unit))
-            }
-            (Kind::Crashed, None) => !crashed.iter().any(|(_, at)| at.abs_diff(e.at) <= 5),
-            _ => true,
-        })
-        .collect()
-}
-
 /// A problem as the file keeps it.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -258,6 +235,11 @@ impl State {
         for e in events {
             let id = e.problem.fingerprint();
             if let Some(kept) = self.get_mut(&id) {
+                // A later scan can find one more service the same stall
+                // ended: still the one stall.
+                if e.problem.kind == Kind::StoodStill && kept.last == e.at {
+                    continue;
+                }
                 kept.count += 1;
                 kept.first = kept.first.min(e.at);
                 kept.last = kept.last.max(e.at);
@@ -449,40 +431,6 @@ mod tests {
     }
 
     #[test]
-    fn echoes_of_one_crash_are_one_problem() {
-        let unit = |kind, result: Option<&str>, at| Event {
-            problem: Problem {
-                kind,
-                unit: Some("x.service".into()),
-                process: None,
-                signal: (kind == Kind::Crashed).then(|| "SEGV".into()),
-                result: result.map(Into::into),
-            },
-            at,
-        };
-        let kernel = Event {
-            problem: Problem {
-                kind: Kind::Crashed,
-                unit: None,
-                process: Some("x".into()),
-                signal: Some("SEGV".into()),
-                result: None,
-            },
-            at: 99,
-        };
-        let out = distinct(vec![
-            kernel.clone(),
-            unit(Kind::Crashed, None, 100),
-            unit(Kind::Failed, Some("core-dump"), 100),
-        ]);
-        assert_eq!(out.len(), 1);
-        assert_eq!(out[0].problem.kind, Kind::Crashed);
-        assert!(out[0].problem.unit.is_some());
-        let alone = Event { at: 500, ..kernel };
-        assert_eq!(distinct(vec![alone.clone()]), vec![alone]);
-    }
-
-    #[test]
     fn a_problem_seen_again_counts_and_a_dismissed_one_comes_back() {
         let e = |at| Event {
             problem: Problem {
@@ -503,7 +451,7 @@ mod tests {
         assert_eq!(kept.unit.as_deref(), Some("losos-rebuild-20.service"));
         state.get_mut(&id).unwrap().dismissed_at_count = Some(2);
         assert!(state.get(&id).unwrap().dismissed());
-        assert!(state.record(&[e(30)]).is_empty());
+        assert_eq!(state.record(&[e(30)]), [] as [std::string::String; 0]);
         assert!(!state.get(&id).unwrap().dismissed());
 
         let back = State::parse(Some(serde_json::to_vec(&state).unwrap().as_slice()));

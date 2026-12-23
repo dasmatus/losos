@@ -2,14 +2,14 @@
 //! account pane, and removing all of them for someone who lost a phone.
 
 use super::rows::{Rows, Summary};
-use rusqlite::params;
+use crate::signon::sql::SqlValue;
 
 impl Rows<'_> {
     /// What `name` has: whether an app, and their passkeys' labels.
     ///
     /// # Errors
-    /// When SQLite fails.
-    pub fn summary(&self, name: &str) -> rusqlite::Result<Summary> {
+    /// When the database fails.
+    pub fn summary(&self, name: &str) -> anyhow::Result<Summary> {
         let app = self.app(name)?.is_some();
         let passkeys = self
             .passkeys(name)?
@@ -22,8 +22,8 @@ impl Rows<'_> {
     /// Whether `name` has any second factor.
     ///
     /// # Errors
-    /// When SQLite fails.
-    pub fn any(&self, name: &str) -> rusqlite::Result<bool> {
+    /// When the database fails.
+    pub fn any(&self, name: &str) -> anyhow::Result<bool> {
         let summary = self.summary(name)?;
         Ok(summary.app || !summary.passkeys.is_empty())
     }
@@ -31,15 +31,14 @@ impl Rows<'_> {
     /// Remove every factor of `name` and their passkey handle.
     ///
     /// # Errors
-    /// When SQLite fails.
-    pub fn remove_all(&self, name: &str) -> rusqlite::Result<()> {
-        for sql in [
-            "DELETE FROM totp WHERE name = ?1",
-            "DELETE FROM passkeys WHERE name = ?1",
-            "DELETE FROM passkey_people WHERE name = ?1",
-        ] {
-            self.conn.execute(sql, params![name])?;
-        }
+    /// When the database fails.
+    pub fn remove_all(&self, name: &str) -> anyhow::Result<()> {
+        let value = SqlValue::text(name);
+        self.db.transaction(&[
+            ("DELETE FROM totp WHERE name = ?1", vec![value.clone()]),
+            ("DELETE FROM passkeys WHERE name = ?1", vec![value.clone()]),
+            ("DELETE FROM passkey_people WHERE name = ?1", vec![value]),
+        ])?;
         Ok(())
     }
 }

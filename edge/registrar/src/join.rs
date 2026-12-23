@@ -1,18 +1,19 @@
 //! `losos-registrar join` — the appliance-side mesh enrolment client.
 //!
 //! Runs once per boot from `losos-mesh-join.service`, ordered before
-//! `rke2-agent.service` and `Requires=`d by it. It POSTs `/cluster/join` with
-//! the *same* `/var/secrets/losos-proxy-token` the announce client uses — mesh
-//! enrolment mints no second credential — and writes the rke2 node token the
-//! edge returns to `losos.cluster.tokenFile`.
+//! `losos-docker-notshared.service` and `Requires=`d by it. It POSTs
+//! `/cluster/join` with the *same* `/var/secrets/losos-proxy-token` the
+//! announce client uses — mesh enrolment mints no second credential — and
+//! writes the Docker Swarm worker join token the edge returns to
+//! `losos.cluster.tokenFile`.
 //!
 //! **The retry is bounded, unlike `announce`'s.** The announce loop runs forever because the
 //! appliance stays useful while the edge is unreachable: `LosOS` Cloud keeps serving on the LAN,
-//! only the public route is missing. Here the unit is a `Requires=` dependency of the rke2 agent,
-//! so retrying forever means `rke2-agent.service` sits in `activating` indefinitely — on a box
+//! only the public route is missing. Here the unit is a `Requires=` dependency of the Docker
+//! daemon, so retrying forever means `losos-mesh-join.service` sits in `activating` indefinitely — on a box
 //! with no SSH and no shell logins, where nobody will ever see it. Giving up after
 //! [`GIVE_UP_AFTER`] turns that into a failed unit with a journal line naming the reason, and the
-//! agent simply never starts. The named failure this protects against is an appliance whose
+//! Swarm join simply never runs. The named failure this protects against is an appliance whose
 //! `/var/secrets/losos-proxy-token` was never provisioned: the box was never enrolled with the
 //! edge gateway, so it has nothing to authenticate a join with.
 //!
@@ -46,13 +47,12 @@ const REQUEST_TIMEOUT: Duration = Duration::from_secs(10);
 /// hangs is the common failure when the edge VPS is unreachable.
 const CONNECT_TIMEOUT: Duration = Duration::from_secs(5);
 /// Total wall-clock budget across all attempts. Long enough to ride out an
-/// edge that is still booting (`losos-mesh-rbac.service` polls its own
-/// apiserver and can take a minute), short enough that a permanently broken
+/// edge whose Swarm manager is still coming up, short enough that a broken
 /// enrolment shows up as a failed unit inside one boot.
 const GIVE_UP_AFTER: Duration = Duration::from_mins(5);
 
-/// The node token file is a secret: it authenticates this box to the mesh
-/// control plane for the life of the cluster.
+/// The Swarm worker join token file is a secret: it authenticates this box to
+/// the mesh manager for the life of the Swarm cluster.
 const TOKEN_FILE_MODE: u32 = 0o600;
 
 #[derive(Serialize)]
@@ -63,10 +63,9 @@ struct ClusterJoinReq<'a> {
     share_compute: bool,
     window_start: &'a str,
     window_end: &'a str,
-    /// The appliance's own time.timeZone. The edge writes the taint (it is the
-    /// only node the `NodeRestriction` plugin lets do so) and therefore compares
-    /// on its own clock, so the zone has to travel with the hours or a window
-    /// entered in Berlin is enforced in UTC.
+    /// The appliance's own time.timeZone. The edge manages node availability
+    /// and therefore compares on its own clock, so the zone has to travel with
+    /// the hours or a window entered in Berlin is enforced in UTC.
     window_tz: &'a str,
     /// The box hosts virtual machines: its shared storage is on and its owner
     /// left `losos.vms.host.enable` on.
@@ -160,8 +159,8 @@ enum Fault {
     Permanent(miette::Report),
 }
 
-/// One POST. A 2xx yields the parsed body; a 5xx (the edge's apiserver is not
-/// up yet, or its mesh credentials are not in place yet) and any transport
+/// One POST. A 2xx yields the parsed body; a 5xx (the edge's Swarm manager is
+/// not up yet, or its mesh credentials are not in place yet) and any transport
 /// failure are retryable; everything else is not.
 async fn attempt(
     client: &reqwest::Client,
@@ -191,11 +190,11 @@ async fn attempt(
         .map_err(|e| Fault::Permanent(miette!("the edge's join response did not parse: {e}")))
 }
 
-/// Validate what came back and write the node token.
+/// Validate what came back and write the Swarm worker join token.
 async fn finish(opts: &JoinOpts, response: ClusterJoinResp) -> Result<()> {
     if response.token.trim().is_empty() {
         return Err(miette!(
-            "the edge returned an empty mesh token; refusing to write {}",
+            "the edge returned an empty Swarm worker join token; refusing to write {}",
             opts.out_token_file,
         ));
     }
@@ -211,22 +210,22 @@ async fn finish(opts: &JoinOpts, response: ClusterJoinResp) -> Result<()> {
     }
     // A mismatch is the operator having changed `losos.edgeGateway.cluster.advertiseAddr`
     // without updating `losos.cluster.serverAddr` on this box. Not fatal — the
-    // edge is the authority on its own address, and `services.rke2.serverAddr`
-    // is what the agent will actually dial — but silence here is a box that
+    // edge is the authority on its own address, and `losos.cluster.serverAddr`
+    // is what the Swarm join actually dials — but silence here is a box that
     // joins nothing and an operator with no way to see why.
     if let Some(expected) = &opts.expect_server_addr {
         if expected != &response.server_addr {
             warn!(
                 target: Action::Join.target(),
-                "losos.cluster.serverAddr is {expected}, but the edge advertises {}; the agent will dial the configured value and fail until they agree",
+                "losos.cluster.serverAddr is {expected}, but the edge advertises {}; the Swarm join will dial the configured value and fail until they agree",
                 response.server_addr,
             );
         }
     }
 
     // Same atomic temp+fsync+rename every other secret this crate writes gets:
-    // `rke2-agent.service` starts the moment this unit exits, and a torn token
-    // file is an agent that fails with a TLS error naming nothing.
+    // `losos-docker-notshared.service` reads the token the moment this unit
+    // exits, and a torn token file is a Swarm join that fails with no clear cause.
     crate::fsutil::atomic_write(
         std::path::Path::new(&opts.out_token_file),
         response.token.trim().as_bytes(),
@@ -238,7 +237,7 @@ async fn finish(opts: &JoinOpts, response: ClusterJoinResp) -> Result<()> {
 
     info!(
         target: Action::Join.target(),
-        "enrolled {} as mesh node {} against {}",
+        "enrolled {} as Swarm worker {} against {}",
         opts.appliance_id,
         response.node_name,
         response.server_addr,

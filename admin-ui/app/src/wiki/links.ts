@@ -44,7 +44,7 @@ export function pageAt(base: string, pathname: string): string {
 }
 
 /** `[[Page]]`, `[[Page|label]]` and links to `Page` or `Page.md` lead to
- *  the space's own pages, as on Forgejo. The Markdown renderer follows
+ *  the space's own pages, as on LosOS Repos. The Markdown renderer follows
  *  absolute links only, so they are made absolute below `base`. A link
  *  inside a page in a folder starts from that folder. */
 export function wikiLinks(text: string, base: string, from = "", raw?: (file: string) => string): string {

@@ -282,20 +282,16 @@ async function open({
     if (!authed(route)) return json(route, 401, { error: 'unauthorized' });
     const nix = route.request().postData() ?? '';
     applies.push(nix);
-    const turnsOn = /losos\.(sharingMyStorage|cluster\.enable|proxy\.enable) = true;/.test(nix);
-    if (turnsOn && edge.edgeless === true) {
-      return json(route, 409, {
-        error: 'this box runs without an edge (losos.edgeless), so losos.cluster.enable cannot be turned on: it only works through an edge. Boxes on this network still share files and edit together.',
-        edgeless: true,
-        setting: 'losos.cluster.enable',
-      });
+    const share = /losos\.sharingMyStorage = true;/.test(nix);
+    const local = /losos\.sharingLocally = true;/.test(nix);
+    const tunnel = /losos\.edgeGateway\.tunnel\.enable = true;/.test(nix);
+    if ((share || local || tunnel) && edge.edgeless === true) {
+      const setting = share ? 'losos.sharingMyStorage' : local ? 'losos.sharingLocally' : 'losos.edgeGateway.tunnel.enable';
+      return json(route, 409, { error: `this box runs without an edge (losos.edgeless), so ${setting} cannot be turned on: it only works through an edge. Boxes on this network still share files and edit together.`, edgeless: true, setting });
     }
-    if (turnsOn && !edge.reachable) {
-      return json(route, 409, {
-        error: 'no edge gateway is reachable from this box, so losos.cluster.enable cannot be turned on: storage can only be shared through an edge. Local use keeps working.',
-        edgeRequired: true,
-        setting: 'losos.cluster.enable',
-      });
+    if ((share || local) && !edge.reachable) {
+      const setting = share ? 'losos.sharingMyStorage' : 'losos.sharingLocally';
+      return json(route, 409, { error: `no edge gateway is reachable from this box, so ${setting} cannot be turned on: storage can only be shared through an edge. Local use keeps working.`, edgeRequired: true, setting });
     }
     return json(route, 200, { job: 'job-1' });
   });
@@ -1016,8 +1012,7 @@ await check('a fold opens by itself on one of its pages, and folds away from the
   await page.keyboard.press('Enter');
   assert.equal(await settings.getAttribute('aria-expanded'), 'false');
   const hardware = nav(page).getByRole('link', { name: 'Hardware', exact: true, includeHidden: true });
-  await page.waitForTimeout(300);
-  assert.equal(await hardware.isVisible(), false, 'a folded page link is still visible');
+  await hardware.waitFor({ state: 'hidden' });
   assert.equal(await hardware.evaluate((el) => el.closest('[hidden]') !== null), true, 'a folded page link is still reachable');
   await page.keyboard.press('Enter');
   assert.equal(await settings.getAttribute('aria-expanded'), 'true');
@@ -1113,14 +1108,14 @@ await check('on a phone the sections are a bar along the bottom, and More raises
   const sheet = page.getByRole('dialog', { name: 'Sections' });
   await sheet.waitFor();
   // Measured once its slide has finished: a fixed wait read it mid-rise on a busy machine.
-  await sheet.evaluate((el) => Promise.all(el.getAnimations({ subtree: true }).map((a) => a.finished)));
+  await sheet.evaluate((el) => Promise.all(el.getAnimations({ subtree: true }).map((a) => a.finished.catch(() => null))));
   const up = (await sheet.boundingBox())!;
   assert.ok(Math.abs(up.y + up.height - 800) <= 1 && up.x <= 1 && up.width >= 374, `the sheet did not rise from the bottom: ${JSON.stringify(up)}`);
   assert.equal(await page.evaluate(() => getComputedStyle(document.documentElement).overflow === 'hidden' || getComputedStyle(document.body).overflow === 'hidden'), true, 'the page behind the sheet still scrolls');
   await nav(page).locator('a[aria-current="page"]').filter({ hasText: 'Mesh' }).waitFor();
   // A page the bar does not name lights More instead.
-  await nav(page).getByRole('button', { name: 'Settings', exact: true }).click();
-  await nav(page).getByRole('link', { name: 'About', exact: true }).click();
+  await nav(page).getByRole('button', { name: 'Settings', exact: true }).click(); // The fold opens before About is pressed:
+  await sheet.evaluate((el) => Promise.all(el.getAnimations({ subtree: true }).map((a) => a.finished.catch(() => null)))).then(() => nav(page).getByRole('link', { name: 'About', exact: true }).click());
   await page.waitForURL(origin + '/settings/about');
   await sheet.waitFor({ state: 'detached' });
   assert.equal(await bar.locator('a[aria-current="page"]').count(), 0);
@@ -1142,7 +1137,7 @@ await check('a flick down closes the phone sheet', async () => {
   await more(page).click();
   const sheet = page.getByRole('dialog', { name: 'Sections' });
   await sheet.waitFor();
-  await sheet.evaluate((el) => Promise.all(el.getAnimations({ subtree: true }).map((a) => a.finished)));
+  await sheet.evaluate((el) => Promise.all(el.getAnimations({ subtree: true }).map((a) => a.finished.catch(() => null))));
   const up = (await sheet.boundingBox())!;
   // Take hold of the title row and flick it down.
   const x = up.x + 60;
@@ -1605,9 +1600,9 @@ async function choose(page: Page, slot: string, name: string) {
   await page.getByTestId('signed-in-as').click();
   const trigger = page.locator(`[data-slot="${slot}"]`);
   const choices = page.locator(`[data-slot="${slot}-choices"]`);
-  await trigger.click();
-  // A submenu can already be open from the pointer resting on its trigger, in
-  // which case the click above closed it; reopen so the choice is there.
+  await trigger.evaluate((el) => Promise.all((el.closest('[role="menu"]')?.getAnimations({ subtree: true }) ?? []).map((a) => a.finished.catch(() => null))));
+  await trigger.click(); // Not mid-animation: a click on a moving row can open the next row's submenu.
+  // A submenu already open from the resting pointer was closed by that click: reopen it.
   if (!(await choices.isVisible())) await trigger.click();
   await choices.getByRole('menuitemradio', { name, exact: true }).click();
 }
@@ -2333,10 +2328,9 @@ await check('the Mesh pane says which tier the box\'s link is, and the owner mov
   await away.page.close();
 });
 
-await check('with no edge gateway in reach the Mesh pane keeps searching and the join switch is greyed with the reason', async () => {
+await check('with no edge gateway in reach the Mesh pane keeps searching and a stock name still greys the join switch', async () => {
   const { page, errors } = await open({ path: '/mesh', stored: true, edge: EDGE_NONE });
-  const row = page.locator('[data-edge="searching"]');
-  await row.waitFor();
+  const row = page.locator('[data-edge="searching"][data-discovery="none"]');
   const text = await row.innerText();
   assert.match(text, /Searching for edge gateways/);
   assert.match(text, /Last looked/);
@@ -2345,12 +2339,20 @@ await check('with no edge gateway in reach the Mesh pane keeps searching and the
   assert.equal(await row.getAttribute('data-discovery'), 'none');
   assert.equal(await row.locator('[data-slot="spinner"]').count(), 1, 'searching has no spinner');
   const join = page.getByRole('switch', { name: 'Join the mesh', exact: true });
-  assert.equal(await join.isDisabled(), true, 'the join switch is live with no edge in reach');
-  assert.match(await body(page), /Needs an edge gateway in reach\./);
-  // The hours underneath depend on joining, so they are greyed too.
-  assert.equal(await page.getByRole('switch', { name: 'Lend compute while this box is idle' }).count() >= 0, true);
+  assert.equal(await join.isDisabled(), true, 'a stock name was allowed to join with no edge');
+  assert.match(await body(page), /Every box starts as "losos"/);
   assert.deepEqual(errors, []);
   await page.close();
+});
+
+await check('a named box can join the mesh with no edge in reach or the tunnel off', async () => {
+  for (const settings of [{ ...SETTINGS, hostName: 'kitchen' }, { ...JOINABLE, proxyEnable: false }]) {
+    const { page, errors } = await open({ path: '/mesh', stored: true, edge: EDGE_NONE, settings });
+    await page.locator('[data-edge="searching"][data-discovery="none"]').waitFor();
+    await page.getByRole('switch', { name: 'Join the mesh', exact: true, disabled: false }).waitFor();
+    assert.deepEqual(errors, []);
+    await page.close();
+  }
 });
 
 await check('while a browse is running the Mesh pane shows Searching for edge gateways and names no host', async () => {
@@ -2370,8 +2372,7 @@ await check('while a browse is running the Mesh pane shows Searching for edge ga
 
 await check('an opt-in registrarUrl is named when no edge answers, and is never invented', async () => {
   const { page, errors } = await open({ path: '/mesh', stored: true, edge: EDGE_NONE_CONFIGURED });
-  const text = await page.locator('[data-edge="searching"]').innerText();
-  assert.match(text, /asked https:\/\/losos-edge\.dasmat\.us; nothing answered/);
+  assert.match(await page.locator('[data-edge="searching"][data-discovery="none"]').innerText(), /asked https:\/\/losos-edge\.dasmat\.us; nothing answered/);
   assert.deepEqual(errors, []);
   await page.close();
 });
@@ -2469,7 +2470,7 @@ await check('the Mesh pane adds and removes a gateway live without a reload', as
 });
 
 await check('an edgeless box says it runs without an edge instead of pretending the search found nothing', async () => {
-  const { page, errors } = await open({ path: '/mesh', stored: true, edge: EDGE_EDGELESS });
+  const { page, errors } = await open({ path: '/mesh', stored: true, edge: EDGE_EDGELESS, settings: JOINABLE });
   const row = page.locator('[data-edge="edgeless"]');
   await row.waitFor();
   const text = await row.innerText();
@@ -2478,20 +2479,21 @@ await check('an edgeless box says it runs without an edge instead of pretending 
   assert.equal(await page.locator('[data-edge="none"]').count(), 0);
   assert.doesNotMatch(text, /No edge proxy found/);
   const join = page.getByRole('switch', { name: 'Join the mesh', exact: true });
-  assert.equal(await join.isDisabled(), true, 'the join switch is live on an edgeless box');
-  assert.match(await body(page), /This box runs without an edge, so that stays off\./);
+  assert.equal(await join.isDisabled(), false, 'the join switch is greyed on an edgeless box with a name');
+  const joinRow = page.locator('[data-slot="field"]').filter({ has: join });
+  assert.equal(await joinRow.locator('[data-slot="field-description"]').count(), 0, 'an edgeless box was told joining stays off');
   assert.deepEqual(errors, []);
   await page.close();
 });
 
-await check('a box without the tunnel or with the stock name cannot join, and the pane says which', async () => {
+await check('a box with the stock name cannot join, and the pane says why; a named box joins even with the tunnel off', async () => {
   const join = (page: Page) => page.getByRole('switch', { name: 'Join the mesh', exact: true });
-  const stock = await open({ path: '/mesh', stored: true });
-  await stock.page.locator('[data-edge="found"]').waitFor();
-  assert.equal(await join(stock.page).isDisabled(), true, 'a box with the tunnel off can join');
-  assert.match(await body(stock.page), /Turn on "Reachable from outside your home" in Network first/);
-  assert.deepEqual(stock.errors, []);
-  await stock.page.close();
+  const tunnelOff = await open({ path: '/mesh', stored: true, settings: { ...SETTINGS, hostName: 'kitchen' } });
+  await tunnelOff.page.locator('[data-edge="found"]').waitFor();
+  assert.equal(await join(tunnelOff.page).isDisabled(), false, 'a named box with the tunnel off cannot join');
+  assert.doesNotMatch(await body(tunnelOff.page), /Reachable from outside your home/);
+  assert.deepEqual(tunnelOff.errors, []);
+  await tunnelOff.page.close();
 
   const named = await open({ path: '/mesh', stored: true, settings: { ...SETTINGS, proxyEnable: true } });
   await named.page.locator('[data-edge="found"]').waitFor();
@@ -2522,35 +2524,28 @@ await check('a box already joined keeps its join switch live while the edge is a
 });
 
 await check('the daemon\'s refusal reaches the owner in the daemon\'s own words', async () => {
-  // The edge appears, the owner flips Join, the edge vanishes before Apply:
-  // the switch was live, so the 409 is what tells the owner. Its sentence is
-  // the toast, and nothing is marked as applying afterwards.
-  // The fixture's port 80 fails the form's own validation and keeps Apply
-  // greyed; this check is about the daemon's refusal, so the form is valid.
+  // The owner flips Join and Apply posts the change; a 409 is what tells
+  // them the daemon refused, in its own words, and nothing stays applying.
   const { page, applies } = await open({ path: '/mesh', stored: true, settings: JOINABLE });
   await page.locator('[data-edge="found"]').waitFor();
   const join = page.getByRole('switch', { name: 'Join the mesh', exact: true });
   await page.locator('[data-slot="switch"]').filter({ has: join }).click();
   assert.equal(await join.isChecked(), true, 'the join switch did not flip');
   await page.getByRole('button', { name: 'Apply', exact: true }).waitFor();
-  await page.unroute('**/api/edge');
-  await page.unroute('**/api/apply');
-  await page.route('**/api/edge', (route) => json(route, 200, EDGE_NONE));
   await page.route('**/api/apply', (route) => {
     applies.push(route.request().postData() ?? '');
     return json(route, 409, {
-      error: 'no edge gateway is reachable from this box, so losos.cluster.enable cannot be turned on: storage can only be shared through an edge. Local use keeps working.',
-      edgeRequired: true,
+      error: 'joining the mesh needs a name of this box\'s own: every box starts as "losos", and the edge turns away a second box by the same name. Rename it in Network first',
+      meshNotReady: true,
       setting: 'losos.cluster.enable',
     });
   });
   await page.getByRole('button', { name: 'Apply', exact: true }).click();
-  const toast = page.locator('[data-toast]').filter({ hasText: /no edge gateway is reachable/ });
+  const toast = page.locator('[data-toast]').filter({ hasText: /joining the mesh needs a name/ });
   await toast.waitFor({ timeout: 5000 });
-  assert.match(await toast.innerText(), /Local use keeps working/);
+  assert.match(await toast.innerText(), /Rename it in Network first/);
   assert.equal(applies.length, 1, 'Apply did not post exactly once');
   assert.match(applies[0], /losos\.cluster\.enable = true;/);
-  // Nothing is applying: the bar is back with Apply armed.
   await page.getByRole('button', { name: 'Apply', exact: true }).waitFor();
   await page.close();
 });
@@ -2911,7 +2906,7 @@ await check('a claimed reserve reads as claimed, after a reload too', async () =
   const storage = { totalBytes: 100 * GiB, usedBytes: 40 * GiB, reserveBytes: 10 * GiB };
   const { page, errors } = await open({ path: '/storage', stored: true, storage });
   const use = page.getByRole('button', { name: 'Use reserve…' });
-  assert.ok(await use.isEnabled(), 'a reserve the box reports is not offered');
+  await page.locator('button:enabled', { hasText: 'Use reserve…' }).waitFor();
   await use.click();
   await page.getByRole('button', { name: 'Use it', exact: true }).click();
   const spent = page.getByRole('button', { name: 'Reserve in use' });

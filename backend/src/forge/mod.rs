@@ -1,13 +1,12 @@
 //! LosOS Repos: the box's own Git server, the `losos-repos` binary.
 //!
-//! It replaced Forgejo. What LosOS used from Forgejo was small next to what
-//! Forgejo is: Git over HTTPS (the box has no SSH), access tokens per
-//! computer, a private repository for the box's own configuration, and a
-//! web page per repository. The pages are the admin UI's `/repos/` page
+//! Git over HTTPS (the box has no SSH), access tokens per computer, a private
+//! repository for the box's own configuration, and a web page per
+//! repository. The pages are the admin UI's `/repos/` page
 //! (`admin-ui/app/src/repos/`); this server answers the Git protocol and the
 //! JSON API behind them.
 //!
-//! The layout on disk is Forgejo's, so `losos-search`'s `git grep` and the
+//! The layout on disk is stable, so `losos-search`'s `git grep` and the
 //! backup read it the same way: one bare repository per project at
 //! `<state>/repositories/<owner>/<name>.git`, both names lower case. What
 //! git does not keep (accounts, tokens, who may see what) is one SQLite file,
@@ -15,8 +14,8 @@
 //!
 //! Git itself moves the data. `git upload-pack` and `git receive-pack` with
 //! `--stateless-rpc` speak the protocol, and [`transport`] only pipes them to
-//! HTTP, which is also what Forgejo did. There is no Rust implementation of
-//! the server side of the protocol to use instead.
+//! HTTP. There is no Rust implementation of the server side of the protocol
+//! to use instead.
 //!
 //! Three listeners, three kinds of caller ([`server`]):
 //!
@@ -36,7 +35,6 @@ pub mod code;
 pub mod db;
 pub mod events;
 pub mod gitcmd;
-pub mod import;
 pub mod internal;
 pub mod matrix;
 pub mod names;
@@ -101,14 +99,13 @@ impl Config {
         repo_path(&self.repositories(), owner, name)
     }
 
-    /// Where a repository's wiki is: `<name>.wiki.git` beside it, as
-    /// Forgejo kept them.
+    /// Where a repository's wiki is: `<name>.wiki.git` beside it.
     pub(crate) fn wiki_path(&self, owner: &str, name: &str) -> PathBuf {
         repo_path(&self.repositories(), owner, &format!("{name}.wiki"))
     }
 }
 
-/// `<root>/<owner>/<name>.git`, lower case, Forgejo's layout.
+/// `<root>/<owner>/<name>.git`, lower case.
 pub(crate) fn repo_path(root: &Path, owner: &str, name: &str) -> PathBuf {
     root.join(owner.to_lowercase())
         .join(format!("{}.git", name.to_lowercase()))

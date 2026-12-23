@@ -263,7 +263,7 @@ fn save(
                 seen.is_none(),
             ],
         )?;
-        for (rect, score, embedding) in seen.map(|s| s.faces.as_slice()).unwrap_or_default() {
+        for (rect, score, embedding) in seen.map_or_default(|s| s.faces.as_slice()) {
             tx.execute(
                 "INSERT INTO photo_faces (owner, file_id, x, y, w, h, score, embedding) \
                  VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)",

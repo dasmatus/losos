@@ -41,6 +41,7 @@ use std::time::Instant;
 mod chat_sso;
 mod edge_refusal;
 mod plugin_route;
+mod profile_page;
 mod reach;
 mod refusal;
 mod routes_box;
@@ -48,9 +49,12 @@ mod routes_chat;
 mod routes_market;
 mod routes_people;
 mod routes_store;
+mod routes_swarm;
 mod super_duper_secure;
+mod tag_hear;
 mod tag_listen;
-
+mod tag_mention;
+mod together;
 /// Default loopback port; overridden by `$LOSOS_ADMIN_PORT`.
 const DEFAULT_PORT: u16 = 8082;
 /// Default token location; overridden by `$LOSOS_ADMIN_TOKEN_FILE`.
@@ -91,6 +95,7 @@ struct Api {
     builder: crate::builder::Builder,
     /// The people LosOS Login signs in (`crate::people`).
     people: crate::people::People,
+    mail_domain: crate::people::MailDomain,
     /// LosOS Login's word on companion tokens (`crate::companion`).
     companion: crate::companion::Companion,
     /// LosOS Desktop computers joined to this box (`crate::directory`).
@@ -795,8 +800,8 @@ async fn get_people(api: web::Data<Api>, req: HttpRequest) -> HttpResponse {
 }
 
 /// `POST /api/people`: add someone. Body `{"name", "displayName",
-/// "password", "groups"}`; `email` is optional and defaults to the name at
-/// the box's `.local` address, as the owner's does.
+/// "password", "groups"}`. Their address is made for them
+/// (`crate::people::MailDomain`).
 async fn post_person(api: web::Data<Api>, req: HttpRequest, body: web::Bytes) -> HttpResponse {
     const SHAPE: &str = r#"body must be JSON: {"name": "...", "displayName": "...", "password": "...", "groups": [...]}"#;
     guarded(&api, &req, "/api/people", true, || {
@@ -823,14 +828,7 @@ async fn post_person(api: web::Data<Api>, req: HttpRequest, body: web::Bytes) ->
             Ok(g) => g,
             Err(e) => return err(StatusCode::BAD_REQUEST, &e),
         };
-        let email = match field("email").filter(|e| !e.is_empty()) {
-            Some(e) if e.contains('@') && !e.contains(char::is_whitespace) => e.to_string(),
-            Some(_) => return err(StatusCode::BAD_REQUEST, "that is not an email address"),
-            None => {
-                let host = std::fs::read_to_string("/proc/sys/kernel/hostname").unwrap_or_default();
-                format!("{name}@{}.local", host.trim())
-            }
-        };
+        let email = api.mail_domain.address(name);
         let display = field("displayName").unwrap_or("");
         let refs: Vec<&str> = groups.iter().map(String::as_str).collect();
         match api.people.add(name, display, &email, &secret, &refs) {
@@ -1504,9 +1502,9 @@ async fn get_account(api: web::Data<Api>, req: HttpRequest) -> HttpResponse {
     })
 }
 
-/// `POST /api/account`: `{"displayName", "email"}`, the caller's own.
+/// `POST /api/account`: `{"displayName"}`, the caller's own.
 async fn post_account(api: web::Data<Api>, req: HttpRequest, body: web::Bytes) -> HttpResponse {
-    const SHAPE: &str = r#"body must be JSON: {"displayName": "...", "email": "..."}"#;
+    const SHAPE: &str = r#"body must be JSON: {"displayName": "..."}"#;
     guarded_as(&api, &req, "/api/account", true, |who| {
         let Some(person) = who.person() else {
             return err(
@@ -1520,17 +1518,15 @@ async fn post_account(api: web::Data<Api>, req: HttpRequest, body: web::Bytes) -
         let Ok(doc) = serde_json::from_slice::<serde_json::Value>(&body) else {
             return err(StatusCode::BAD_REQUEST, SHAPE);
         };
-        let field = |k: &str| doc.get(k).and_then(|v| v.as_str());
-        let (Some(display), Some(email)) = (field("displayName"), field("email")) else {
+        let Some(display) = doc.get("displayName").and_then(|v| v.as_str()) else {
             return err(StatusCode::BAD_REQUEST, SHAPE);
         };
-        match api.people.set_details(&person.name, display, email) {
+        match api.people.set_display_name(&person.name, display) {
             Ok(()) => {
                 sync_names_later(api.clone(), Some(person.name.clone()));
                 HttpResponse::Ok().json(serde_json::json!({
                 "name": person.name,
                 "displayName": display.trim(),
-                "email": email.trim(),
                 }))
             }
             Err(e) => error_response(&e),
@@ -2004,15 +2000,14 @@ async fn post_people_age(api: web::Data<Api>, req: HttpRequest, body: web::Bytes
     })
 }
 
-/// `POST /api/people/profile/clear`: `{"name", "kind": "picture|banner"}`.
-/// An administrator takes down a picture someone else put up. The rest of
-/// the profile stays theirs.
+/// `POST /api/people/profile/clear`: `{"name", "kind"}`. An administrator
+/// takes down a picture, a banner or the accolades someone else put up.
 async fn post_people_profile_clear(
     api: web::Data<Api>,
     req: HttpRequest,
     body: web::Bytes,
 ) -> HttpResponse {
-    const SHAPE: &str = r#"body must be JSON: {"name": "...", "kind": "picture|banner"}"#;
+    const SHAPE: &str = r#"body must be JSON: {"name": "...", "kind": "picture|banner|accolades"}"#;
     guarded_as(&api, &req, "/api/people/profile/clear", true, |who| {
         if !api.people.headers {
             return not_standalone();
@@ -2022,7 +2017,7 @@ async fn post_people_profile_clear(
             doc.get("name").and_then(|v| v.as_str()),
             doc.get("kind")
                 .and_then(|v| v.as_str())
-                .and_then(crate::profiles::Kind::parse),
+                .and_then(crate::profiles::Part::parse),
         ) else {
             return err(StatusCode::BAD_REQUEST, SHAPE);
         };
@@ -2033,7 +2028,7 @@ async fn post_people_profile_clear(
             }
             Err(e) => return error_response(&e),
         }
-        match api.profiles.remove_image(name, kind) {
+        match api.profiles.take_down(name, kind) {
             Ok(_) => {
                 api.moderation.note(
                     crate::login::now(),
@@ -2357,16 +2352,16 @@ async fn post_moderation_report(
                 let Some(about) = report.about.as_deref() else {
                     return err(StatusCode::CONFLICT, "the report names nobody's profile");
                 };
-                let Some(kind) = crate::profiles::Kind::parse(&report.reference) else {
+                let Some(part) = crate::profiles::Part::parse(&report.reference) else {
                     return err(
                         StatusCode::CONFLICT,
-                        "a picture or a banner can be taken down; the rest of a profile is its owner's",
+                        "a picture, a banner or the accolades can be taken down; the rest is its owner's",
                     );
                 };
                 if let Err(resp) = moderated(&api, who, about) {
                     return *resp;
                 }
-                if let Err(e) = api.profiles.remove_image(about, kind) {
+                if let Err(e) = api.profiles.take_down(about, part) {
                     return error_response(&e);
                 }
             }
@@ -3425,292 +3420,6 @@ impl crate::tag::queue::Post for TagPost {
     }
 }
 
-/// LosOS Tag's own listener: the application service syncing the rooms,
-/// once a pull after another, so the tag's cache holds the box's rooms for
-/// as long as it runs, and every message that names an assistant is that
-/// ask, with the room and the room's tail in it. The handoff is the
-/// queue's own rule: an answer's `@handle` names the next assistant,
-/// three turns deep at most.
-fn listen_tag_events(api: web::Data<Api>) {
-    std::thread::spawn(move || {
-        let mut since: Option<String> = None;
-        loop {
-            std::thread::sleep(std::time::Duration::from_secs(2));
-            if !api.chat.live() {
-                continue;
-            }
-            match api.chat.sync(since.as_deref()) {
-                Err(e) => tracing::warn!(error = ?e, "the tag listener missed a sync"),
-                Ok((next, body)) => {
-                    since = Some(next);
-                    tag_hear(&api, &body);
-                }
-            }
-        }
-    });
-}
-
-/// The joined members of each room the tag listener has pulled, from the
-/// member events in its sync. A room whose only members are a person and
-/// one of Tag's assistants is a direct chat with that assistant: there
-/// every message is an ask, a handle is not needed.
-static ROOM_MEMBERS: std::sync::LazyLock<
-    std::sync::Mutex<std::collections::HashMap<String, std::collections::HashSet<String>>>,
-> = std::sync::LazyLock::new(|| std::sync::Mutex::new(std::collections::HashMap::new()));
-
-fn members_lock() -> std::sync::MutexGuard<
-    'static,
-    std::collections::HashMap<String, std::collections::HashSet<String>>,
-> {
-    ROOM_MEMBERS
-        .lock()
-        .unwrap_or_else(std::sync::PoisonError::into_inner)
-}
-
-/// Read one sync answer into the tag's cache and its queues. Notices are
-/// dropped: LosOS Repos's posts, and the tag's own answers, are not asks.
-fn tag_hear(api: &Api, body: &serde_json::Value) {
-    tag_accept_invites(api, body);
-    let Some(joined) = body
-        .pointer("/rooms/join")
-        .and_then(serde_json::Value::as_object)
-    else {
-        return;
-    };
-    for (room, pulled) in joined {
-        // The state before the timeline first: the member events there are
-        // who the room starts this pull with. Within the timeline the
-        // events keep their order, so a join seen there counts for the
-        // messages after it.
-        let state = pulled
-            .pointer("/state/events")
-            .and_then(serde_json::Value::as_array)
-            .map(|a| a.iter().collect::<Vec<_>>());
-        let timeline = pulled
-            .pointer("/timeline/events")
-            .and_then(serde_json::Value::as_array)
-            .map(|a| a.iter().collect::<Vec<_>>());
-        for event in state
-            .into_iter()
-            .flatten()
-            .chain(timeline.into_iter().flatten())
-        {
-            if event.get("type").and_then(serde_json::Value::as_str) == Some("m.room.member") {
-                tag_member_seen(room, event);
-                continue;
-            }
-            if event.get("type").and_then(serde_json::Value::as_str) != Some("m.room.message") {
-                continue;
-            }
-            if event
-                .pointer("/content/msgtype")
-                .and_then(serde_json::Value::as_str)
-                != Some("m.text")
-            {
-                continue;
-            }
-            let Some(sender) = event.get("sender").and_then(serde_json::Value::as_str) else {
-                continue;
-            };
-            let text = text_of(event);
-            if text.is_empty() {
-                continue;
-            }
-            let direct = tag_direct_assistant(room, sender);
-            tag_remember(api, room, sender, &text, direct);
-        }
-    }
-}
-
-/// An invitation of one of Tag's assistants: they join at once, so the
-/// direct chat "Message someone" made works, and the room lands in the
-/// listener's `rooms/join` on the next pull.
-fn tag_accept_invites(api: &Api, body: &serde_json::Value) {
-    let Some(invited) = body
-        .pointer("/rooms/invite")
-        .and_then(serde_json::Value::as_object)
-    else {
-        return;
-    };
-    for (room, pulled) in invited {
-        let Some(events) = pulled
-            .pointer("/invite_state/events")
-            .and_then(serde_json::Value::as_array)
-        else {
-            continue;
-        };
-        for event in events {
-            if event.get("type").and_then(serde_json::Value::as_str) != Some("m.room.member") {
-                continue;
-            }
-            if event
-                .pointer("/content/membership")
-                .and_then(serde_json::Value::as_str)
-                != Some("invite")
-            {
-                continue;
-            }
-            let Some(agent) = event.get("state_key").and_then(serde_json::Value::as_str) else {
-                continue;
-            };
-            let Some(localpart) = agent
-                .strip_prefix('@')
-                .and_then(|s| s.split_once(':'))
-                .map(|(name, _)| name)
-                .filter(|name| name.starts_with(crate::tag::TAG_PREFIX))
-            else {
-                continue;
-            };
-            let display = api
-                .tag
-                .state()
-                .assistants
-                .iter()
-                .find(|a| localpart.strip_prefix(crate::tag::TAG_PREFIX) == Some(a.slug.as_str()))
-                .map(|a| a.display.clone())
-                .unwrap_or_default();
-            match api.chat.agent_join(room, localpart, &display) {
-                Ok(()) => {
-                    tracing::info!(room = %room, agent = %agent, "an assistant joined the chat that invited it");
-                }
-                Err(e) => {
-                    tracing::warn!(error = %e, room = %room, agent = %agent, "an invited assistant could not join");
-                }
-            }
-        }
-    }
-}
-
-/// One member event in a room the listener pulls: who the room has joined.
-fn tag_member_seen(room: &str, event: &serde_json::Value) {
-    let Some(user) = event.get("state_key").and_then(serde_json::Value::as_str) else {
-        return;
-    };
-    let Some(membership) = event
-        .pointer("/content/membership")
-        .and_then(serde_json::Value::as_str)
-    else {
-        return;
-    };
-    let mut members = members_lock();
-    let joined = members.entry(room.to_string()).or_default();
-    match membership {
-        "join" => {
-            joined.insert(user.to_string());
-        }
-        "leave" | "ban" => {
-            joined.remove(user);
-            if joined.is_empty() {
-                members.remove(room);
-            }
-        }
-        _ => {}
-    }
-}
-
-/// The assistant a room is a direct chat with, when `sender` is its only
-/// other member: there their messages are asks without a handle.
-fn tag_direct_assistant(room: &str, sender: &str) -> Option<String> {
-    let members = members_lock();
-    let room = members.get(room)?;
-    if room.len() != 2 || !room.contains(sender) {
-        return None;
-    }
-    room.iter()
-        .find(|user| **user != sender && user.starts_with("@tag-"))
-        .cloned()
-}
-
-/// A message's own body, capped at [what the cache keeps]
-/// ([`crate::tag::MAX_EVENT_CHARS`]).
-fn text_of(event: &serde_json::Value) -> String {
-    event
-        .pointer("/content/body")
-        .and_then(serde_json::Value::as_str)
-        .unwrap_or("")
-        .chars()
-        .take(crate::tag::MAX_EVENT_CHARS)
-        .collect()
-}
-
-/// Remember one message, and queue the ask each `@handle` reached. The
-/// sender's own localpart is the person it comes from: the ask runs at its
-/// assistant's clearance ([`State::clearance_of`]). In a direct chat with
-/// one assistant (`direct`) every message is an ask.
-fn tag_remember(api: &Api, room: &str, sender: &str, text: &str, direct: Option<String>) {
-    let person = sender
-        .strip_prefix('@')
-        .and_then(|s| s.split_once(':'))
-        .map_or(sender, |(name, _)| name);
-    api.tag.events().remember(crate::tag::CacheEvent {
-        room: room.to_string(),
-        sender: sender.to_string(),
-        sender_name: person.to_string(),
-        text: text.to_string(),
-    });
-    let state = api.tag.state();
-    let named: Vec<String> = direct.into_iter().collect();
-    let reached = state.reached(text, &named);
-    if reached.is_empty() {
-        return;
-    }
-    // Only a person of this box asks from the box's data: a sender from
-    // another server, or a name LosOS Login does not know, is heard and
-    // never answered.
-    let Some(asker) = tag_local_person(api, sender, person) else {
-        tracing::info!(sender = %sender, "a mention from outside the box's people went unanswered");
-        return;
-    };
-    let reader = tag_reader_of(api, &asker);
-    for assistant in reached {
-        tag_ask_from(api, room, &reader, assistant, text);
-    }
-}
-
-/// The person of this box behind a Matrix sender, when it is one: on this
-/// box's own server, and a name LosOS Login knows.
-fn tag_local_person(api: &Api, sender: &str, name: &str) -> Option<crate::people::Person> {
-    let server = api.chat.server_name()?;
-    let on_this_server = sender
-        .strip_prefix('@')
-        .and_then(|s| s.split_once(':'))
-        .is_some_and(|(_, theirs)| theirs == server);
-    if !on_this_server {
-        return None;
-    }
-    api.people.get(name).ok().flatten()
-}
-
-/// One ask into the queue, from the room's mention: the material gathered
-/// at the assistant's clearance, the question, and the room it answers
-/// into.
-fn tag_ask_from(
-    api: &Api,
-    room: &str,
-    reader: &crate::tag::Reader,
-    assistant: &crate::tag::Assistant,
-    text: &str,
-) {
-    let question = text
-        .lines()
-        .filter(|line| !line.trim_start().starts_with('@'))
-        .collect::<Vec<_>>()
-        .join("\n");
-    let material = tag_material(api, reader, assistant.clearance, &question).ok();
-    let mut job = crate::tag::queue::Job::queued(
-        &reader.name,
-        &format!("{}{}", crate::tag::TAG_PREFIX, assistant.slug),
-        crate::tag::queue::Origin::Mention,
-        &question,
-    );
-    job.room = Some(room.to_string());
-    job.rooms = reader.rooms.iter().cloned().collect();
-    job.material = material;
-    if let Err(e) = api.tag.enqueue(job) {
-        tracing::warn!(error = %e, "the tag took no ask");
-    }
-}
-
 /// One ask's search, the unified one, at the ask's own clearance: the
 /// cloud text and git as the routes relay them, the rooms out of the
 /// listener's cache. The mail joins through its own JMAP where a route
@@ -3783,8 +3492,7 @@ fn git_event(api: &Api, event: &serde_json::Value) {
             all.into_iter()
                 .find(|p| p.groups.iter().any(|g| g == crate::people::OWNER))
         })
-        .map(|p| format!("@{}:{server}", p.name))
-        .unwrap_or_default();
+        .map_or_default(|p| format!("@{}:{server}", p.name));
     let who = |login: &str| {
         crate::repos_rooms::address(login, server, crate::app_names::OWNER_ACCOUNT, &owner)
     };
@@ -4383,7 +4091,7 @@ async fn post_claim(api: web::Data<Api>, req: HttpRequest, body: web::Bytes) -> 
     if let Err(e) = crate::setup::validate_password(password) {
         return err(StatusCode::BAD_REQUEST, &e);
     }
-    let email = format!("{name}@{}.local", hostname.trim());
+    let email = api.mail_domain.address(&name);
     // A box claimed before people signed in through LosOS Login: the spare key
     // makes the first account, once.
     if authorized(&api, &req) {
@@ -5064,8 +4772,7 @@ fn text_answer<T: serde::de::DeserializeOwned + serde::Serialize>(
 ) -> Result<serde_json::Value, Box<HttpResponse>> {
     let params =
         web::Query::<std::collections::HashMap<String, String>>::from_query(req.query_string())
-            .map(web::Query::into_inner)
-            .unwrap_or_default();
+            .map_or_default(web::Query::into_inner);
     let q = match crate::textsearch::validate_query(params.get("q").map_or("", String::as_str)) {
         Ok(q) => q,
         Err(e) => return Err(Box::new(err(StatusCode::BAD_REQUEST, &e))),
@@ -5388,13 +5095,12 @@ async fn post_tag_ask(
         let skills = body
             .get("skills")
             .and_then(serde_json::Value::as_array)
-            .map(|s| {
+            .map_or_default(|s| {
                 s.iter()
                     .filter_map(serde_json::Value::as_str)
                     .map(str::to_string)
                     .collect::<Vec<_>>()
-            })
-            .unwrap_or_default();
+            });
         // A voice ask is a person waiting on the line, so it runs like a
         // mention (the queue's pressure gate never pauses it), and its
         // answer goes back to the call, not into a room. Its answer is read
@@ -5521,9 +5227,11 @@ async fn get_tag_suggest(api: web::Data<Api>, req: HttpRequest) -> HttpResponse 
         let carried = tail
             .iter()
             .any(|event| event.sender.contains(crate::tag::TAG_PREFIX));
-        let why = (!carried && questions >= 2).then_some(questions);
+        // The pill writes `@LosOS`, which only a room it is in can hear.
+        let builtin = crate::tag::matrix_localpart(crate::tag::BUILTIN_SLUG);
+        let here = api.tag.rooms().holds(&room, &builtin);
         HttpResponse::Ok().json(serde_json::json!({
-            "suggest": why.is_some(),
+            "suggest": here && !carried && questions >= 2,
             "assistant": crate::tag::BUILTIN_SLUG,
         }))
     })
@@ -6311,8 +6019,7 @@ async fn get_mail(api: web::Data<Api>, req: HttpRequest) -> HttpResponse {
     })
 }
 
-/// `GET /api/mail/messages?mailbox=<id>&q=<words>&position=<n>` — a page of
-/// a folder, newest first, optionally only what matches `q`.
+/// `GET /api/mail/messages?mailbox=<id>&q=<words>&position=<n>`: a page.
 async fn get_mail_messages(api: web::Data<Api>, req: HttpRequest) -> HttpResponse {
     guarded_as(&api, &req, "/api/mail/messages", false, |who| {
         let person = match mail_person(&api, who) {
@@ -6321,8 +6028,7 @@ async fn get_mail_messages(api: web::Data<Api>, req: HttpRequest) -> HttpRespons
         };
         let query =
             web::Query::<std::collections::HashMap<String, String>>::from_query(req.query_string())
-                .map(web::Query::into_inner)
-                .unwrap_or_default();
+                .map_or_default(web::Query::into_inner);
         let Some(mailbox) = query.get("mailbox") else {
             return err(StatusCode::BAD_REQUEST, "which folder?");
         };
@@ -7105,8 +6811,7 @@ async fn get_git_repos(api: web::Data<Api>, req: HttpRequest) -> HttpResponse {
 
 fn query_map(req: &HttpRequest) -> std::collections::HashMap<String, String> {
     web::Query::<std::collections::HashMap<String, String>>::from_query(req.query_string())
-        .map(web::Query::into_inner)
-        .unwrap_or_default()
+        .map_or_default(web::Query::into_inner)
 }
 
 // ── Every option, and the configuration repository ───────────────────────
@@ -7753,6 +7458,10 @@ pub fn serve(backend: IoLosos, plugins: crate::plugin::Runtime) -> anyhow::Resul
 
     actix_web::rt::System::new().block_on(async move {
         let people = crate::people::People::from_env();
+        let mail_domain = crate::people::MailDomain::from_env();
+        if let Err(e) = people.give_addresses(&mail_domain) {
+            tracing::warn!(error = ?e, "people's addresses could not be written");
+        }
         // The Windows shares' accounts live on /run: written again at
         // every start.
         if let Err(e) = people.sync_windows() {
@@ -7770,6 +7479,7 @@ pub fn serve(backend: IoLosos, plugins: crate::plugin::Runtime) -> anyhow::Resul
             port,
             builder: crate::builder::Builder::from_env(),
             people,
+            mail_domain,
             companion: crate::companion::Companion::from_env(),
             directory: crate::directory::Directory::from_env(),
             login,

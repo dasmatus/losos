@@ -8,11 +8,15 @@ mdx:
 # LosOS bez edgeu
 
 Zariadenie bez edgeu (edgeless) prevádzkuje LosOS úplne bez edgeu: bez
-tunela k edgeu, bez registračného servera edgeu, bez sieťového klastra,
-ktorého server je edge, a bez Tang servera edgeu, ktorý drží kľúč disku. Je
-to záloha pre sieť (mesh), ktorá musí fungovať skôr, než bude edge hotový.
-Všetko, čo zariadenie robí samo, funguje ďalej a zariadenia v tej istej sieti
-sa stále nájdu a komunikujú spolu.
+tunela k edgeu, bez registračného servera edgeu a bez Tang servera edgeu,
+ktorý drží kľúč disku. Je to záloha pre sieť (mesh), ktorá musí fungovať
+skôr, než bude edge hotový. Všetko, čo zariadenie robí samo, funguje ďalej,
+zariadenia v tej istej sieti sa stále nájdu a komunikujú spolu a môžu v LAN
+spustiť alebo sa pripojiť k sieti Docker Swarm.
+
+![Stránka Mesh na zariadení bez edge brány s hlásením, že zariadenie beží bez okrajovej brány, bez tunela a mesh klastra, so sivými prepínačmi siete a meshu.](@site/docs/img/mesh-edgeless-sk.png)
+
+![Panel Mesh na teamboxe bez edgeu: žiadny edge a vypnuté prepínače mesh, ktoré ho potrebujú.](@site/docs/img/mesh-edgeless-sk.png)
 
 ## Čo funguje a čo nie
 
@@ -21,8 +25,9 @@ sa stále nájdu a komunikujú spolu.
 | Vaše súbory, aplikácie, LosOS Cloud, LosOS Repos, chat a hovory v lokálnej sieti | funguje |
 | Zdieľanie súborov a spoločná úprava s ľuďmi na iných zariadeniach vo vašej sieti | funguje, cez `<názov>.local` |
 | Odomknutie disku pri štarte | funguje: TPM2, TPM2 a vlastný Tang server, alebo súbor s kľúčom |
+| Spustenie alebo pripojenie k sieti Docker Swarm v LAN (routing mesh, šifrovaná prekryvná sieť `losos-mesh`, spoločné úložisko Hivemind) | funguje: Nastavenia → Mesh → Docker Swarm alebo `/api/swarm/*` |
 | Zverejnenie zariadenia na internete cez edge (tunel) | nedostupné |
-| Spoločné úložisko a výpočty v sieťovom klastri (Longhorn, Market) | nedostupné: jeho server je edge |
+| Zdieľanie cez edge, spoločné úložisko cez edge a Market | nedostupné: potrebujú edge |
 | Zapečatenie disku k Tang serveru edgeu (`--tang-edge`) | odmietnuté |
 
 ## Ako sa zariadenia nájdu bez edgeu
@@ -38,20 +43,24 @@ iným kľúčom. Je to to isté spojenie, ktoré LosOS Cloud používa s edgeom,
 takže zdieľanie súborov a spoločná úprava fungujú rovnako. Na zariadení bez
 edgeu je zapnuté predvolene (`losos.cloud.mesh.enable`).
 
+![Zdieľané s vami pre Evu na labboxe: Booth plan.md od juraj@teambox.local, zdieľaný po LAN bez edgeu.](@site/docs/img/edgeless-shared-sk.png)
+
 ## Prepínač
 
 Edge vypína jedna voľba: `losos.edgeless`. Predvolene je vypnutá. Keď je
 zapnutá, drží vypnuté všetko, čo vie obslúžiť iba edge, nech ostatné
-nastavenia hovoria čokoľvek: `losos.edgeGateway.tunnel.enable`, `losos.cluster.enable`,
-`losos.cluster.shareCompute`, `losos.sharingMyStorage`,
-`losos.sharingLocally` a `losos.inference.lend.enable`. Konfigurácia, ktorá
-pečatí disk k Tang serveru edgeu, sa odmietne už pri vyhodnocovaní, nie až pri
-prvom štarte, ktorý edge nedosiahne.
+nastavenia hovoria čokoľvek: `losos.edgeGateway.tunnel.enable`,
+`losos.sharingMyStorage`, `losos.sharingLocally` a
+`losos.inference.lend.enable`. Sieť Docker Swarm sa nevypína: zariadenie môže
+v LAN stále spustiť alebo sa pripojiť k Swarmu. Konfigurácia, ktorá pečatí
+disk k Tang serveru edgeu, sa odmietne už pri vyhodnocovaní, nie až pri prvom
+štarte, ktorý edge nedosiahne.
 
 `lososd` sa to dozvie cez `LOSOS_EDGELESS=1`. Potom neoveruje žiadny
 registračný server ani nehľadá edge v sieti, `GET /api/edge` hlási
 `edgeless: true` a zapnutie nastavenia, ktoré vie obslúžiť iba edge, sa
-odmietne s vetou, ktorá povie prečo.
+odmietne s vetou, ktorá povie prečo. Spustenie alebo pripojenie k Swarmu cez
+**Nastavenia → Mesh → Docker Swarm** alebo trasy `/api/swarm/*` stále funguje.
 
 ## Zostavenie
 
@@ -97,7 +106,7 @@ Rovnaký kompletný postup s dvoma zariadeniami môžeš cez Bun a Nix ukázať 
 prehliadači:
 
 ```console
-curl -fsSL https://raw.githubusercontent.com/dasmatus/losos/main/nix/demo/edgeless/bootstrap.ts | bun run -
+curl -fsSL https://raw.githubusercontent.com/dasmatus/losos/main/nix/demo/edgeless/bootstrap.ts | bun run - --edge none
 ```
 
 Za posledné `-` pridaj `--pause`, aby postup pri každom kroku čakal na Enter.

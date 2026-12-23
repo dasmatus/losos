@@ -11,7 +11,7 @@ of what went wrong. When something on that list is new to the project, it
 writes a report you can read in full and send to the developers as a
 GitHub issue. Nothing leaves the box until you send it.
 
-![Settings, Problems: a notice that reports go to dasmatus/losos on GitHub and that it Asks first; under What went wrong, a crash of eva-sync.service marked Crash with Read and send and Dismiss, and a failed filler.service marked In the handbook: Out of room with What to do; under Dismissed, ollama was stopped because the box ran out of memory.](../img/settings-problems.png)
+![Settings, Problems: a notice that reports go to dasmatus/losos on GitHub and that it Asks first; under What went wrong, a crash of eva-sync.service marked Crash with Read and send and Dismiss, and a failed filler.service marked In the handbook: Out of room; under Dismissed, ollama was stopped because the box ran out of memory.](../img/settings-problems.png)
 
 ## What the box notices
 
@@ -22,6 +22,11 @@ Once a minute the box reads its log for three kinds of problem:
 - a program that **crashed**, ended by a signal like `SIGSEGV` or
   `SIGABRT`;
 - a program the kernel **stopped because the box ran out of memory**.
+
+If the whole box stood still for minutes, for example because the computer
+its virtual machine runs on went to sleep, that is one entry too, and not one
+for each service that was restarted afterwards. See
+[The box stood still](../troubleshooting/stood-still.md).
 
 The same problem again is one entry with a count, not a new one.
 **Settings → Problems** lists them, newest first.

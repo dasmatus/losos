@@ -44,8 +44,7 @@ export function closePalette(): void {
  * a text field. The colon is also the way in where the browser keeps
  * Ctrl+Shift+P for itself (a private window in Firefox). Ctrl/Cmd+K is
  * matched separately from isPaletteShortcut: inside a rich-text or code
- * editor that binds Ctrl+K for links, or on the LosOS Repos issues tracker
- * which binds it for its own palette, it is left to that (host.tsx). */
+ * editor that binds Ctrl+K for links it is left to that (host.tsx). */
 
 /** The chord, which opens and closes the palette. */
 export function isPaletteShortcut(event: KeyboardEvent): boolean {
@@ -54,10 +53,8 @@ export function isPaletteShortcut(event: KeyboardEvent): boolean {
 
 /** The other chord, which opens and closes the palette too: Ctrl+K, or
  * Cmd+K on a Mac, without shift or alt. Kept apart from isPaletteShortcut
- * because inside an Office editor Ctrl/Cmd+K inserts a link instead, and
- * on the LosOS Repos issues tracker it opens that page's own palette
- * (host.tsx's listener yields in both cases; followFrameKeys does not
- * handle Ctrl+K at all). */
+ * because inside an Office editor Ctrl/Cmd+K inserts a link instead
+ * (host.tsx's listener yields; followFrameKeys does not handle it). */
 export function isPaletteModK(event: KeyboardEvent): boolean {
   return (event.ctrlKey || event.metaKey) && !event.shiftKey && !event.altKey && event.key.toLowerCase() === "k";
 }

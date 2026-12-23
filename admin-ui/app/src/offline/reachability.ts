@@ -46,16 +46,17 @@ function schedule(): void {
 
 export function probeBox(): Promise<Reach> {
   if (inflight !== null) return inflight;
+  if (navigator.onLine === false) {
+    setReach("offline");
+    return Promise.resolve(reach);
+  }
   inflight = (async () => {
-    if (typeof navigator !== "undefined" && navigator.onLine === false) {
-      setReach("offline");
-      return reach;
-    }
     const controller = new AbortController();
     const timeout = window.setTimeout(() => controller.abort(), TIMEOUT_MS);
     try {
       await fetch(PROBE, { method: "GET", cache: "no-store", credentials: "same-origin", signal: controller.signal });
-      setReach("online");
+      // The network may have gone while the box was answering.
+      setReach(navigator.onLine === false ? "offline" : "online");
     } catch {
       setReach("offline");
     } finally {

@@ -84,8 +84,8 @@
 - `cfg.cssEntry` points at `dist/styles.css`, produced by the package
   build's `cat tokens.css losos.css` step. If that build-script step is
   removed, validate fails with `[CSS_PLACEHOLDER]`/`[CSS_IMPORT_MISSING]`.
-- Preview content uses the appliance vocabulary (philae.local, Nextcloud /
-  Forgejo / Tahoe-LAFS, Local↔Mesh, admin token). If the product vocabulary
+- Preview content uses the appliance vocabulary (philae.local, LosOS Cloud /
+  LosOS Repos / Tahoe-LAFS, Local↔Mesh, admin token). If the product vocabulary
   changes, previews still render but drift from reality. They are cheap to
   re-author.
 - The `AuthOverlay.tsx` preview carries its own sized

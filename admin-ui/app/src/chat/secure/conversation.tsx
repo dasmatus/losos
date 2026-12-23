@@ -1,16 +1,17 @@
-/* One SimpleX conversation: its messages, polled, and the box to write in. */
+/* One SimpleX conversation, drawn with LosOS Chat's own room parts:
+ * header, message rows and composer. Messages are polled. */
 
 import * as React from "react";
-import { ArrowLeft, ShieldLock, Send } from "@keyline-icons/react";
+import { ArrowLeft, ShieldLock } from "@keyline-icons/react";
 import { Button } from "@/components/ui/button";
 import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty";
-import { ScrollArea } from "@/components/ui/scroll-area";
-import { Spinner } from "@/components/ui/spinner";
-import { Textarea } from "@/components/ui/textarea";
+import { Hint } from "@/components/hint";
 import { KeylineIcon } from "@/lib/icon";
 import { useT } from "@/lib/i18n-react";
-import { cn } from "@/lib/utils";
+import { useStickToBottom } from "../timeline";
 import { superDuperSecureApi, type SuperDuperMessage, type SuperDuperRef } from "./api";
+import { SuperDuperComposer } from "./composer";
+import { SuperDuperAvatar, SuperDuperMessageRow } from "./message-row";
 
 function mergeMessages(current: SuperDuperMessage[], incoming: SuperDuperMessage[]): SuperDuperMessage[] {
   const byId = new Map<number, SuperDuperMessage>();
@@ -22,13 +23,14 @@ function mergeMessages(current: SuperDuperMessage[], incoming: SuperDuperMessage
 export function SuperDuperConversation({ chatRef, onBack }: { chatRef: SuperDuperRef; onBack?: () => void }) {
   const t = useT();
   const [messages, setMessages] = React.useState<SuperDuperMessage[]>([]);
-  const [draft, setDraft] = React.useState("");
-  const [sending, setSending] = React.useState(false);
   const [failed, setFailed] = React.useState(false);
   const lastId = React.useRef<number | null>(null);
   const kind = chatRef.kind;
   const id = chatRef.id;
   const [name, setName] = React.useState("");
+  const title = name || t("superDuperSecureMessaging.title");
+  const box = React.useRef<HTMLDivElement>(null);
+  useStickToBottom(box, [messages.length, kind, id]);
 
   React.useEffect(() => {
     let live = true;
@@ -78,21 +80,15 @@ export function SuperDuperConversation({ chatRef, onBack }: { chatRef: SuperDupe
     };
   }, [kind, id]);
 
-  const send = async (): Promise<void> => {
-    const text = draft.trim();
-    if (text === "" || sending) return;
-    setSending(true);
+  const send = async (text: string): Promise<boolean> => {
     setFailed(false);
     try {
       const sent = await superDuperSecureApi.send(kind, id, text);
-      setDraft("");
-      if (sent !== null) {
-        setMessages((current) => mergeMessages(current, [sent]));
-      }
+      if (sent !== null) setMessages((current) => mergeMessages(current, [sent]));
+      return true;
     } catch {
       setFailed(true);
-    } finally {
-      setSending(false);
+      return false;
     }
   };
 
@@ -104,13 +100,17 @@ export function SuperDuperConversation({ chatRef, onBack }: { chatRef: SuperDupe
             <KeylineIcon icon={ArrowLeft} className="size-4" />
           </Button>
         )}
-        <KeylineIcon icon={ShieldLock} className="size-4 text-accent" aria-hidden="true" />
-        <div className="min-w-0 flex-1">
-          <p className="truncate text-[14.5px] font-semibold">{name || t("superDuperSecureMessaging.title")}</p>
-        </div>
+        <SuperDuperAvatar name={title} />
+        <p className="flex min-w-0 flex-1 items-center gap-1.5 truncate text-[14.5px] font-semibold">
+          {title}
+          <Hint text={t("superDuperSecureMessaging.guarantees")}>
+            <span aria-label={t("superDuperSecureMessaging.title")} data-sdsmm-guarantees>
+              <KeylineIcon icon={ShieldLock} className="size-3.5 text-accent" />
+            </span>
+          </Hint>
+        </p>
       </header>
-      <p className="shrink-0 border-b border-hair px-4 py-2 text-[12px] leading-snug text-muted">{t("superDuperSecureMessaging.guarantees")}</p>
-      <ScrollArea className="min-h-0 flex-1 py-3">
+      <div ref={box} className="min-h-0 flex-1 overflow-y-auto pt-3 pb-8" role="log" aria-live="polite" aria-label={t("chat.timeline.label")}>
         {messages.length === 0 ? (
           <Empty className="m-4 border-0">
             <EmptyHeader>
@@ -125,42 +125,12 @@ export function SuperDuperConversation({ chatRef, onBack }: { chatRef: SuperDupe
           messages.map((message, index) => {
             const previous = messages[index - 1];
             const grouped = previous !== undefined && previous.mine === message.mine && (previous.from ?? "") === (message.from ?? "");
-            const sender = message.mine ? t("superDuperSecureMessaging.you") : message.from || name;
-            return (
-              <div key={message.id} className={cn("group flex gap-3 px-4 hover:bg-sunk/60", grouped ? "py-0.5" : "pt-3 pb-0.5")}>
-                <div className="w-8 shrink-0" />
-                <div className="min-w-0 flex-1">
-                  {sender.trim() !== "" && !grouped && (
-                    <p className={cn("text-[13.5px] font-semibold", message.mine && "text-accent")}>{sender}</p>
-                  )}
-                  <p className="text-[14.5px] leading-snug whitespace-pre-wrap break-words">{message.text}</p>
-                </div>
-              </div>
-            );
+            return <SuperDuperMessageRow key={message.id} message={message} grouped={grouped} partner={name} />;
           })
         )}
-      </ScrollArea>
-      {failed && <p className="px-4 pb-1 text-[12px] text-crit">{t("superDuperSecureMessaging.failed")}</p>}
-      <div className="border-t border-line bg-surface px-3 pt-2 pb-3">
-        <div className="flex items-end gap-1">
-          <Textarea
-            value={draft}
-            onChange={(event) => setDraft(event.target.value)}
-            placeholder={t("superDuperSecureMessaging.placeholder")}
-            aria-label={t("superDuperSecureMessaging.placeholder")}
-            className="max-h-[33vh] min-h-9 flex-1 resize-none bg-ground text-[14.5px] leading-snug"
-            onKeyDown={(event) => {
-              if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) {
-                event.preventDefault();
-                void send();
-              }
-            }}
-          />
-          <Button variant="ghost" size="icon-sm" className="text-accent" aria-label={t("superDuperSecureMessaging.send")} title={t("superDuperSecureMessaging.send")} disabled={sending || draft.trim() === ""} onClick={() => void send()}>
-            {sending ? <Spinner size={14} /> : <KeylineIcon icon={Send} className="size-4" />}
-          </Button>
-        </div>
       </div>
+      {failed && <p className="px-4 pb-1 text-[12px] text-crit">{t("superDuperSecureMessaging.failed")}</p>}
+      <SuperDuperComposer onSend={send} />
     </section>
   );
 }

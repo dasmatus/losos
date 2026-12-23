@@ -72,7 +72,7 @@ const ON_PANE_OTHER: Record<string, string> = Object.fromEntries(
           : option.name === 'updates.channel'
             ? [[option.name, 'history']]
             : option.name === 'ai.disable' ||
-                option.name === 'ai.office.enable' ||
+                /^ai\.(office\.enable|thinking)$/.test(option.name) ||
                 option.name === 'ai.review.enable' ||
                 option.name === 'ai.issues.enable' ||
                 option.name === 'assistant.enable' ||

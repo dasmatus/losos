@@ -21,8 +21,8 @@ Origin: a `/design-sync` run found this repo has no syncable design system
 ## Decisions made (with the user, in order)
 
 - **Consumers**: both admin-ui and claude.ai/design ("full pipeline").
-- **Unification**: the two page flavors (dashboard "Forgejo", settings
-  "macOS") unify to **Forgejo**. Dashboard stays pixel-identical; settings
+- **Unification**: the two page flavors (dashboard "LosOS Repos", settings
+  "macOS") unify to **LosOS Repos**. Dashboard stays pixel-identical; settings
   re-skins (palette, radius, body font size) while keeping its structure.
 - **Structure**: **CSS-first** (approach A). Plain `tokens.css` +
   `losos.css` are the source of visual truth, consumed directly by
@@ -32,7 +32,7 @@ Origin: a `/design-sync` run found this repo has no syncable design system
 ## 1. Token layer — `design-system/tokens.css`
 
 CSS custom properties on `:root`, prefix `--ls-*`. Values are the existing
-literals; Forgejo wins every conflict.
+literals; LosOS Repos wins every conflict.
 
 | Token | Value | Absorbs / replaces |
 |---|---|---|
@@ -106,7 +106,7 @@ JS coupling constraint (verified): `settings/app.js` selects `.side-item`,
 these keep their names.
 
 Visible result: dashboard pixel-identical; settings re-skinned to the
-Forgejo palette per the approved before/after mockup.
+LosOS Repos palette per the approved before/after mockup.
 
 ## 3. Repo layout & admin-ui migration
 
@@ -188,7 +188,7 @@ this package.
   verified it boots only daemon + D-Bus + API :8082, no nginx/SPA, so it
   is unaffected by this change.
 - Visual pass: serve both pages locally; dashboard must be
-  pixel-identical, settings must match the approved Forgejo re-skin.
+  pixel-identical, settings must match the approved LosOS Repos re-skin.
 - React: `npm run build` (tsc type-check + esbuild) on the dev machine.
   The real proof is the later `/design-sync` run, which renders and
   grades every component preview.
@@ -197,7 +197,7 @@ this package.
 
 - A front-door nginx VM test (flagged as optional follow-up; today's
   eval-only coverage is unchanged).
-- Dark mode / theming beyond the single Forgejo palette.
+- Dark mode / theming beyond the single LosOS Repos palette.
 - The `/design-sync` run itself — it happens after this is implemented,
   with `.design-sync/config.json` pointing at `design-system/react` as a
   package-shape source.

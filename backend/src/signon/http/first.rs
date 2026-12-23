@@ -84,7 +84,7 @@ impl Api {
         service: web::Data<Service>,
     ) -> HttpResponse {
         let asked = Asked::of(&req);
-        let leaving = body.map(web::Json::into_inner).unwrap_or_default();
+        let leaving = body.map_or_default(web::Json::into_inner);
         let safe = leaving
             .target_url
             .as_deref()

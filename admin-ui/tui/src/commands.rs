@@ -13,7 +13,6 @@ use serde_json::{json, Value};
 
 use crate::agents::companion::{self, Companion};
 use crate::agents::{self, Desk, Found, Launch};
-use crate::box_session::{BoxLink, Lock};
 use crate::cli::{
     self, AgentsCommand, CiCommand, Cli, CloudCommand, Command, CredentialsCommand, EdgeCommand,
     EscrowCommand, KeyCommand, OptionsCommand, ReposCommand, SecretCommand,
@@ -25,7 +24,6 @@ use crate::envelope::{unreachable, Session, Transport};
 use crate::http::{Http, Trust};
 use crate::i18n::{self, Locale};
 use crate::keychain::{Keychain, SecretTool};
-use crate::oidc;
 #[cfg(not(target_arch = "wasm32"))]
 use crate::oidc::OauthError;
 use crate::problem::{Problem, Result};
@@ -40,6 +38,9 @@ use crate::tui::login::Picker;
 use crate::tui::panes::account_held;
 #[cfg(not(target_arch = "wasm32"))]
 use crate::tui::term;
+mod auth;
+mod devices;
+mod event;
 #[cfg(not(target_arch = "wasm32"))]
 mod login_box;
 #[cfg(not(target_arch = "wasm32"))]
@@ -49,6 +50,7 @@ mod login_token;
 use crate::vault::{
     group_fingerprint, normalize_url, same_fingerprint, HostKind, HostRecord, Vault,
 };
+pub use event::Event;
 
 /// What a command reads and writes, so the suite can run every command
 /// without a terminal, a Secret Service or a network of its own.
@@ -88,10 +90,6 @@ impl Io {
         self.env.get(name).cloned()
     }
 
-    fn line(&mut self, text: impl AsRef<str>) {
-        let _ = writeln!(self.out, "{}", text.as_ref());
-    }
-
     fn vault(&self) -> Vault {
         Vault::new(self.keychain.clone())
     }
@@ -108,7 +106,7 @@ impl Io {
     /// The full-screen view needs a terminal on both ends.
     #[cfg(not(target_arch = "wasm32"))]
     fn terminal(&self) -> bool {
-        self.stdin_tty && self.stdout_tty
+        self.stdin_tty && self.stdout_tty && !self.json()
     }
 
     /// This computer, for the commands that set it up.
@@ -154,6 +152,9 @@ fn run_in(args: &[String], io: &mut Io, locale: Locale) -> u8 {
             return u8::try_from(e.exit_code()).unwrap_or(2);
         }
     };
+    if cli.global.events {
+        io.speak_json();
+    }
     crate::logging::init(cli.global.verbose, io.var("LOSOS_LOG"));
     tracing::debug!(locale = locale.code(), "losos {}", crate::VERSION);
     match dispatch(cli, io) {
@@ -167,6 +168,9 @@ fn run_in(args: &[String], io: &mut Io, locale: Locale) -> u8 {
 
 /// A problem, as miette draws it.
 pub fn report(io: &mut Io, problem: &Problem) {
+    if io.json() {
+        return io.event(&Event::from(problem));
+    }
     let theme = if io.stderr_tty && io.var("NO_COLOR").is_none() {
         GraphicalTheme::unicode()
     } else {
@@ -190,12 +194,10 @@ fn dispatch(cli: Cli, io: &mut Io) -> Result<u8> {
     );
     let host = cli.global.host.clone();
     match cli.command {
-        // The two commands CI runs never touch the keychain there.
         Some(Command::Call { method, path, json }) => {
             call(io, host.as_deref(), &method, &path, json.as_deref())
         }
         Some(Command::Edge { command }) => edge(io, host.as_deref(), command),
-        // Builds the installer from source: no box, no keychain.
         Some(Command::Bfs {
             edge,
             flake,
@@ -214,8 +216,9 @@ fn dispatch(cli: Cli, io: &mut Io) -> Result<u8> {
                 dry_run,
             },
         ),
-        // An AI tool starts this; a missing keychain is a tool error, told
-        // to the agent, not a reason not to start.
+        Some(Command::SelfUpdate { check, tag, force }) => {
+            crate::self_update::Update::run(io, &crate::self_update::Options { check, tag, force })
+        }
         Some(Command::Mcp) => mcp(io, host.as_deref()),
         Some(Command::Agents {
             command: Some(AgentsCommand::Hint),
@@ -236,7 +239,8 @@ fn dispatch(cli: Cli, io: &mut Io) -> Result<u8> {
                     key,
                     fingerprint,
                 }) => io.login(&url, key.as_deref(), fingerprint.as_deref(), theme),
-                Some(Command::Logout { url }) => logout(io, &url),
+                Some(Command::Logout { url }) => io.logout(&url),
+                Some(Command::Auth { command }) => io.auth(command, host.as_deref(), theme),
                 Some(Command::Hosts) => hosts(io),
                 Some(Command::Key { command }) => key(io, command),
                 Some(Command::Ci {
@@ -244,10 +248,10 @@ fn dispatch(cli: Cli, io: &mut Io) -> Result<u8> {
                 }) => ci_setup(io, &edge, &repo, print),
                 Some(Command::Cloud {
                     command: CloudCommand::Setup { device },
-                }) => device_setup(io, host.as_deref(), Service::Cloud, device.as_deref()),
+                }) => io.device_setup(host.as_deref(), Service::Cloud, device.as_deref()),
                 Some(Command::Repos {
                     command: ReposCommand::Setup { device },
-                }) => device_setup(io, host.as_deref(), Service::Repos, device.as_deref()),
+                }) => io.device_setup(host.as_deref(), Service::Repos, device.as_deref()),
                 Some(Command::Repos {
                     command: ReposCommand::Credential { action },
                 }) => repos_credential(io, &action),
@@ -263,6 +267,7 @@ fn dispatch(cli: Cli, io: &mut Io) -> Result<u8> {
                     Command::Call { .. }
                     | Command::Edge { .. }
                     | Command::Bfs { .. }
+                    | Command::SelfUpdate { .. }
                     | Command::Mcp
                     | Command::Agents {
                         command:
@@ -574,12 +579,7 @@ fn transport_for(io: &mut Io, host: &HostRecord) -> Result<Arc<dyn Transport>> {
             tr!("tui.host.unknown", url = &host.url),
         ));
     }
-    Ok(Arc::new(BoxLink::new(
-        io.keychain.clone(),
-        &host.url,
-        Lock::path_for(&io.env, &host.url),
-        losos_access::now_secs,
-    )))
+    Ok(Arc::new(io.box_link(host)))
 }
 
 fn session_for(io: &mut Io, host: &HostRecord) -> Result<Session> {
@@ -706,48 +706,6 @@ impl Io {
             crate::tr!("tui.open.needsTerminal"),
         ))
     }
-}
-
-fn logout(io: &mut Io, raw: &str) -> Result<u8> {
-    let url = parse_url(raw)?;
-    let vault = io.vault();
-    let Some(host) = vault.get_host(&url)? else {
-        return Err(Problem::new(
-            "losos::host",
-            tr!("tui.host.unknown", url = &url),
-        ));
-    };
-    if host.login_session() {
-        let http = companion::http_for(host.tls_pin.as_deref());
-        let told = oidc::Granted::revoke(
-            &http,
-            &url,
-            losos_access::TUI_CLIENT_ID,
-            host.access_token.as_deref().unwrap_or(""),
-            host.refresh_token.as_deref().unwrap_or(""),
-        );
-        vault.remove_host(&url)?;
-        io.line(tr!(
-            if told {
-                "tui.logout.login"
-            } else {
-                "tui.logout.loginLocal"
-            },
-            url = &url
-        ));
-        return Ok(0);
-    }
-    let legacy = host.legacy_box();
-    vault.remove_host(&url)?;
-    io.line(tr!(
-        if legacy {
-            "tui.logout.legacy"
-        } else {
-            "tui.logout.done"
-        },
-        url = &url
-    ));
-    Ok(0)
 }
 
 fn hosts(io: &mut Io) -> Result<u8> {
@@ -1038,48 +996,6 @@ fn releaser(io: &mut Io, host: Option<&str>, make: bool, replace: bool) -> Resul
             format!("{balance}  {agrees}")
         };
         io.line(format!("  {:<20} {state}", field("network")));
-    }
-    Ok(0)
-}
-
-// ── This computer ────────────────────────────────────────────────────────
-
-/// `losos cloud setup` and `losos repos setup`.
-fn device_setup(
-    io: &mut Io,
-    host: Option<&str>,
-    service: Service,
-    device: Option<&str>,
-) -> Result<u8> {
-    let record = pick_host(&io.vault(), host, Some(HostKind::Box))?;
-    if record.kind != HostKind::Box {
-        return Err(Problem::new(
-            "losos::host",
-            tr!("tui.computer.notBox", url = &record.url),
-        ));
-    }
-    let session = transport_for(io, &record)?;
-    let computer = io.computer();
-    let device = computer.device_name(device);
-    match service {
-        Service::Cloud => {
-            let done = computer.cloud_setup(&record, session.as_ref(), &device)?;
-            io.line(tr!("tui.computer.cloudDone", device = &device));
-            io.line(tr!("tui.computer.cloudWhere", location = &done.location));
-            if done.own_certificate {
-                io.line(tr!("tui.computer.cloudCertificate"));
-            }
-            io.line(tr!("tui.computer.cloudRevoke", device = &device));
-        }
-        Service::Repos => {
-            let done = computer.git_setup(&record, session.as_ref(), &device)?;
-            io.line(tr!("tui.computer.gitDone", device = &device));
-            io.line(tr!(
-                "tui.computer.gitWhere",
-                location = format!("{}{}/<repository>.git", done.location, done.user)
-            ));
-            io.line(tr!("tui.computer.gitRevoke", device = &device));
-        }
     }
     Ok(0)
 }
@@ -1585,6 +1501,9 @@ fn pick_tools(desk: &Desk, named: &[String]) -> Result<Vec<Found>> {
 
 fn agents_list(io: &mut Io) -> Result<u8> {
     let found = agents::detect(&io.desk())?;
+    if io.json() {
+        return Ok(io.tool_events(&found));
+    }
     if found.is_empty() {
         io.line(tr!("tui.agents.noneFound"));
         io.line(tr!(
@@ -1712,9 +1631,8 @@ fn companion_for(io: &mut Io, host: &Target) -> Result<Companion> {
     }
     let http = companion::http_for(host.tls_pin.as_deref());
     let code = companion::start(&http, &host.url)?;
-    io.line(tr!("tui.agents.signIn", url = &host.url));
-    io.line(format!("  {}", code.link()));
-    io.line(tr!("tui.agents.signInCode", code = &code.user_code));
+    let heading = tr!("tui.agents.signIn", url = &host.url);
+    io.ask_approval(&heading, code.link(), &code.user_code);
     let made = companion::finish(
         &http,
         &host.url,
@@ -1777,7 +1695,9 @@ fn agents_install(io: &mut Io, host: Option<&str>, named: &[String], yes: bool) 
     for f in &chosen {
         match agents::install(&desk, f, &launch) {
             Ok(done) => {
-                io.line(tr!("tui.agents.installed", tool = f.tool.name));
+                let id = f.tool.id.to_string();
+                let text = tr!("tui.agents.installed", tool = f.tool.name);
+                io.tell(&Event::Installed { id }, text);
                 for path in &done.backups {
                     io.line(tr!(
                         "tui.agents.backedUp",

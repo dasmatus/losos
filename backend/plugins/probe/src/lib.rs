@@ -39,16 +39,15 @@ impl Probe {
                 .map(|()| true),
             ),
             "/api/probe/exec" => {
-                let args: Vec<String> = doc
-                    .get("args")
-                    .and_then(Value::as_array)
-                    .map(|a| {
-                        a.iter()
-                            .filter_map(Value::as_str)
-                            .map(String::from)
-                            .collect()
-                    })
-                    .unwrap_or_default();
+                let args: Vec<String> =
+                    doc.get("args")
+                        .and_then(Value::as_array)
+                        .map_or_default(|a| {
+                            a.iter()
+                                .filter_map(Value::as_str)
+                                .map(String::from)
+                                .collect()
+                        });
                 result(
                     exec::Command::new(&s(doc, "program"))
                         .args(args)

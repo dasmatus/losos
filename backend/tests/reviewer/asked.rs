@@ -20,7 +20,7 @@ impl Bot {
         let dir = scratch("review");
         let asked = Arc::new(Mutex::new(Vec::new()));
         let ollama = stand_in(asked.clone());
-        let s = start(&dir, Some(&format!("http://127.0.0.1:{ollama}")));
+        let s = Server::start(&dir, Some(&format!("http://127.0.0.1:{ollama}")));
         let owner = format!("token {}", account(&s, "notshared", true));
         let jana_token = account(&s, "jana", false);
         let jana = format!("token {jana_token}");
@@ -72,15 +72,12 @@ impl Bot {
         loop {
             let path = format!("/pulls/{number}/reviews");
             let (_, doc) = self.api("GET", &path, &self.jana, None);
-            let by_bot = doc
-                .as_array()
-                .map(|all| {
-                    all.iter()
-                        .filter(|review| review["user"]["login"] == "losos-reviewer")
-                        .cloned()
-                        .collect::<Vec<_>>()
-                })
-                .unwrap_or_default();
+            let by_bot = doc.as_array().map_or_default(|all| {
+                all.iter()
+                    .filter(|review| review["user"]["login"] == "losos-reviewer")
+                    .cloned()
+                    .collect::<Vec<_>>()
+            });
             if by_bot.len() >= reviews {
                 return by_bot;
             }

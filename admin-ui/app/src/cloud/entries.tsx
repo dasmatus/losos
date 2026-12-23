@@ -1,6 +1,7 @@
 import * as React from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { toast } from "@/components/ui/toast";
 import { contextMenu } from "@/lib/context-menu";
@@ -9,35 +10,15 @@ import { cn } from "@/lib/utils";
 import { cloud, contentUrl, hasPreview, joinPath, parentOf, previewUrl, type Entry } from "./api";
 import { MoveDialog, NameDialog, VersionsDialog, failed } from "./dialogs";
 import { useEntryMenu } from "./entry-menu";
+import { cloudTo, entryHref, folderHref, follow, openEntry, wayOf } from "./entry-open";
+
+export { folderHref };
 import { formatBytes, formatFull, formatWhen, iconFor } from "./format";
 import { MeshShareDialog } from "./mesh/share-dialog";
 import { folderActionsFor, openersFor, type FolderAction } from "./openers";
 import { bump } from "./store";
 import { KeylineIcon } from "@/lib/icon";
 import { Copy, Delete, Download, FolderArrowUp, History, Pen, Share, Star, X } from "@keyline-icons/react";
-
-/** The address of a folder in the web app. */
-export function folderHref(path: string): string {
-  return path === "" ? "/files" : `/files/${path.split("/").map(encodeURIComponent).join("/")}`;
-}
-
-/** Where a row's name goes: a folder opens here, a file in its app or tab. */
-export function entryHref(entry: Entry): string {
-  if (entry.dir) return folderHref(entry.path);
-  const opener = openersFor(entry)[0];
-  return opener !== undefined ? opener.href(entry) : contentUrl(entry.path);
-}
-
-/** Path under the Cloud SPA (basename `/cloud`). Absolute `/cloud/…` hrefs
- *  become in-app routes so a click does not reload the document. */
-export function cloudTo(href: string): string {
-  return href.startsWith("/cloud/") ? href.slice("/cloud".length) || "/" : href;
-}
-
-/** Folders and files that have a Cloud opener stay in this document. */
-export function opensInApp(entry: Entry): boolean {
-  return entry.dir || openersFor(entry)[0] !== undefined;
-}
 
 export type SortKey = "name" | "size" | "mtime";
 
@@ -167,13 +148,11 @@ export function EntryTable({
         <TableHeader>
           <TableRow className="hover:bg-transparent">
             <TableHead className="w-10">
-              <input
-                type="checkbox"
-                role="checkbox"
+              <Checkbox
                 aria-label={t("cloud.selectAll")}
                 checked={all}
+                indeterminate={!all && entries.some((e) => selected.has(e.path))}
                 onChange={() => onSelectedChange(all ? new Set() : new Set(entries.map((e) => e.path)))}
-                className="size-4 accent-accent"
               />
             </TableHead>
             {head("name", t("cloud.col.name"))}
@@ -186,8 +165,7 @@ export function EntryTable({
           {entries.map((entry, index) => {
             const isSel = selected.has(entry.path);
             const href = entryHref(entry);
-            const inApp = opensInApp(entry);
-            const to = inApp ? cloudTo(href) : href;
+            const way = wayOf(entry);
             return (
               <TableRow
                 key={entry.id}
@@ -201,30 +179,25 @@ export function EntryTable({
                   if ((event.target as HTMLElement).closest("a,button,input") === null) pick(index, entry, event.shiftKey);
                 }}
                 onDoubleClick={(event) => {
-                  if ((event.target as HTMLElement).closest("a,button,input") !== null) return;
-                  if (inApp) navigate(to);
-                  else window.open(href, "_blank", "noopener");
+                  if ((event.target as HTMLElement).closest("a,button,input") === null) openEntry(entry, navigate);
                 }}
               >
                 <TableCell>
-                  <input
-                    type="checkbox"
-                    role="checkbox"
+                  <Checkbox
                     aria-label={t("cloud.select", { name: entry.name })}
                     checked={isSel}
                     onChange={(event) => pick(index, entry, (event.nativeEvent as MouseEvent).shiftKey)}
-                    className="size-4 accent-accent"
                   />
                 </TableCell>
                 <TableCell className="max-w-0 w-full">
                   <div className="flex min-w-0 items-center gap-3">
                     <Thumb entry={entry} />
-                    {inApp ? (
-                      <Link to={to} className="min-w-0 truncate font-medium hover:underline">
+                    {way === "route" ? (
+                      <Link to={cloudTo(href)} className="min-w-0 truncate font-medium hover:underline">
                         {entry.name}
                       </Link>
                     ) : (
-                      <a href={href} target="_blank" rel="noopener" className="min-w-0 truncate font-medium hover:underline">
+                      <a href={href} target={way === "tab" ? "_blank" : undefined} rel="noopener" className="min-w-0 truncate font-medium hover:underline">
                         {entry.name}
                       </a>
                     )}
@@ -318,11 +291,7 @@ export function SelectionBar({
             size="sm"
             variant="ghost"
             className="text-ink"
-            onClick={() => {
-              const href = o.href(oneFile);
-              if (href.startsWith("/cloud/")) navigate(cloudTo(href));
-              else window.open(href, "_blank", "noopener");
-            }}
+            onClick={() => follow(o.href(oneFile), navigate)}
           >
             <KeylineIcon icon={o.icon} size={16} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
             <span className="max-sm:sr-only">{t(o.label)}</span>

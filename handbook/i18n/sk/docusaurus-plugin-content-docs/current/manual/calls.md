@@ -44,13 +44,22 @@ alebo ste ju nepovolili, pripojíte sa s vypnutou kamerou a ukáže sa o tom
 správa; ostatní vás počujú ako zvyčajne. Bez mikrofónu sa pripojíte len ako
 poslucháč a tlačidlo mikrofónu sa naň opýta znova.
 
-V priamej správe sa druhému človeku v rohu stránky chatu ukáže karta,
-ktorá zvoní minútu a pol. V miestnosti sa ukáže všetkým, ak ten, kto hovor
+V priamej správe sa druhému človeku ukáže karta v rohu tej stránky
+zariadenia, ktorú má práve otvorenú, aj v LosOS Cloud či v nastaveniach, a
+zvoní minútu a pol. V miestnosti sa ukáže všetkým, ak ten, kto hovor
 začína, smie upozorniť celú miestnosť, čo je predvolene správca miestnosti;
 inak ostatní uvidia hovor v časovej osi. **Prijať** pripojí tak, ako sa
 hovor začal. Pri videohovore **Prijať bez videa** pripojí len s mikrofónom.
 **Odmietnuť** kartu skryje. V priamej správe sa to dozvie aj volajúci a
-jeho hovor sa zatvorí.
+jeho hovor sa zatvorí. Tlačidlá na karte sú ikony; názov ukáže kurzor, keď
+na niektorej postojí.
+
+Hovor prijatý mimo chatu sa otvorí nad stránkou, na ktorej ste, a po jeho
+skončení je stránka taká, akú ste ju nechali. LosOS Chat na inej karte toho
+istého prehliadača počká na koniec hovoru a potom sa znova pripojí. Ak už
+v nejakom hovore ste, prijatie vám to oznámi a nič nezmení. Hovor, ktorý ste
+neprijali, nájdete pod zvončekom s ikonami na zavolanie späť a na napísanie
+správy.
 
 Časová os miestnosti ukáže, že sa začal hovor. Kým hovor trvá, riadok má
 tlačidlo **Pripojiť sa**, takže sa môže pripojiť aj ten, kto zvonenie
@@ -245,7 +254,7 @@ neukladá, takže kľúč, ktorý by sa našiel neskôr, z hovoru neotvorí nič
 Jednu hranicu je dobré poznať. Prehliadač posiela svoj kľúč zariadeniam
 v hovore tak, ako ich uvádza server chatu na zariadení LosOS.
 Niekto, kto by ovládol softvér zariadenia, by mohol uviesť aj vlastné
-zariadenie. Overte si navzájom zariadenia v chate (**Zabezpečené správy**,
+zariadenie. Overte si navzájom zariadenia v chate (**Kľúče správ**,
 potom **Overiť**), aby ste vedeli, že zariadenie naozaj patrí tomu druhému.
 
 ## Prehliadače \{#browsers}

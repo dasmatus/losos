@@ -46,20 +46,22 @@ it survives the nightly reboot). `scope` is `read` (GET only) or `full`.
 
 ## Keys
 
-Each box makes its own OpenPGP key on first start
-(`/var/lib/losos/access/host-key.asc`, mode 0600): an Ed25519 primary that
-signs and two subkeys that decrypt, Curve25519 and ML-KEM-768+X25519
-(RFC 9980). A client that knows the second seals every call to it alone,
-since a copy of the session key under Curve25519 beside it would be the
-way a recording made today is opened by a quantum computer later; one that
-does not (GnuPG 2.4, OpenPGP.js 6) skips it and seals to Curve25519. A key
-made before the second subkey gains it on the next start, under the same
-fingerprint. Answers go back to the client's own key the same way: to its
-ML-KEM-768+X25519 subkeys when it has any. A box needs no GPG key for
-the terminal: `losos login` only probes the address and pins the
-certificate, while an edge device still uses its GPG host key. Its public
-half is served without authentication for callers using the sealed
-envelope, the way SSH pins a host key:
+Each box generates an OpenPGP key on first start
+(`/var/lib/losos/access/host-key.asc`, mode 0600): an Ed25519 signing
+primary key and two decryption subkeys, Curve25519 and ML-KEM-768+X25519
+(RFC 9980). A client that supports ML-KEM-768+X25519 seals every call to
+that subkey alone, because adding a Curve25519 copy of the session key
+would let a future quantum computer decrypt traffic recorded today. Older
+clients (GnuPG 2.4, OpenPGP.js 6) skip the hybrid subkey and seal to
+Curve25519 instead.
+
+Keys created before the hybrid subkey existed add it on the next start
+under the same fingerprint. Replies follow the same rule, sealing to the
+client's ML-KEM-768+X25519 subkey when available. The terminal client does
+not need a GPG key for the box (`losos login` only probes the address and
+pins the TLS certificate), while an edge device still uses its GPG host
+key. The public half is served without authentication for sealed-envelope
+callers, similar to SSH host key pinning:
 
 ```
 GET /api/access/host-key
@@ -247,6 +249,35 @@ the edge would see the token. An old host record that still holds
 `losos_pat_…` and no LosOS Login tokens is refused with a migration
 message. `losos logout` deletes it. `losos login` replaces it.
 
+### The LosOS app
+
+The app on Linux (`admin-ui/app/src-tauri`) runs `losos` for the person. It
+takes a `losos` that answers `losos auth --help`, or downloads the latest
+release's into `~/.local/bin` (`losos::app::Program`, the same check as
+`losos self-update`), and reads what it does from `--json`: one object per
+line, `event` naming it (`admin-ui/tui/src/commands/event.rs`).
+
+1. `losos auth status --json`, and without a sign-in `losos auth login
+   --json`. The `approve` event's link opens in the app's window, only when
+   it is on the box itself.
+2. `losos auth token --json` hands the app the access token. It stays in the
+   app's Rust side; no page, the app's own included, is given it.
+3. `POST /auth/api/oidc/session` with that token as the Bearer answers
+   `Set-Cookie: losos_session=…`, which the app puts in its web view. The
+   window skips this when it already has a session.
+
+That route (`backend/src/signon/oauth/handoff.rs`) takes a live access token
+issued at the same host to a client marked `web_session` in the clients file,
+which is `losos-tui` alone. The session starts at one factor, so a person
+with a second step is asked for it in the window, and it is not remembered.
+It is a session of its own: `losos logout` does not end it, signing out in
+the window does. Each one is in the audit log as `token-signed-in`. A box
+without the route answers 404 and LosOS Login asks in the window instead.
+
+The box's pages see `window.__LOSOS_APP__` in the app and may link to
+`/losos-app/setup`, which the app takes as the way to its setup page
+(`bridge.rs`). Nothing runs until the person presses the button there.
+
 ## The AI agent companion
 
 `losos agents install` puts `losos mcp --host <url>` into the person's AI
@@ -262,26 +293,30 @@ token (30 days from its last use, rotated at every refresh). Both go into
 the `companion` keychain item and nowhere else; no AI tool's settings hold
 them.
 
-`losos mcp` lists the box's tools from `GET /api/agents/tools` (one per
-route of its API, `backend/agents.json`; the last list is kept in the
-companion's folder for a box out of reach) and sends each call with
-`Authorization: Bearer <access token>`, straight to the box's API over the
-pinned certificate (no envelope). nginx lets a Bearer request through its
-authz location, and lososd takes a token that is not the spare key only
-from loopback, only under LosOS Login, and only in its `authelia_at_`
-shape: it asks LosOS Login about it (`/auth/api/oidc/introspection` as the
-confidential client `lososd`, whose secret the identity setup unit makes;
-the request's own host, because the issuer is per host) and keeps the
-answer for at most a minute and never past the token's expiry. A live
-token issued to `losos-companion` is the person it names, as the principal
-`Companion`. It reaches only routes listed as tools, never the ones marked
-`never` (tokens, passwords, recovery, clearances, the grants themselves),
-and within those what the person allows in `agent-grants.json`: reads
-always, writes with `write`, administrator routes with `admin`, SDSMM with
-`secure`. A destructive tool needs `X-Losos-Confirm: <tool name>`, which
-`losos mcp` sends only when the agent passes `confirm` with that name.
-Everything else is 403 with `"agents": true`. `/api/me` says
-`"companion": true`. A message the companion opens is not marked read.
+`losos mcp` fetches the box's tool list from `GET /api/agents/tools` (one
+entry per API route in `backend/agents.json`, cached in the companion's
+folder for offline boxes). It sends each call directly to the box's API
+with `Authorization: Bearer <access token>` over the pinned TLS certificate,
+with no envelope.
+
+nginx passes Bearer requests through its authz location. For any token
+other than the spare key, lososd accepts it only from loopback, under LosOS
+Login and with the `authelia_at_` prefix. It validates the token against
+`/auth/api/oidc/introspection` as the confidential client `lososd` (using the
+secret created by the identity setup unit and the request's own host, since
+the issuer is per host) and caches the result for up to one minute, never
+past expiry.
+
+A valid token issued to `losos-companion` runs as the named person under
+the `Companion` principal. It can call only routes exposed as tools, never
+those marked `never` (tokens, passwords, recovery, clearances and grants),
+filtered by the person's `agent-grants.json`: reads are always allowed,
+writes require `write`, administrator routes require `admin` and SDSMM
+requires `secure`. Destructive tools also require `X-Losos-Confirm: <tool
+name>`, which `losos mcp` sends only when the agent supplies a matching
+`confirm`. All other calls return 403 with `"agents": true`. `/api/me`
+returns `"companion": true`, and messages opened by the companion are not
+marked read.
 
 A refresh is made under a lock file in the companion's folder, after reading
 the keychain again, because LosOS Login ends the whole sign-in when a used

@@ -25,6 +25,7 @@
 
 import type { Page } from 'playwright';
 import { launch, serve } from './harness.ts';
+import { trustedState } from './setup-state.ts';
 
 const [out = '/tmp/welcome-latency.json', samplesArg = ''] = Bun.argv.slice(2);
 const SAMPLES = Number(Bun.env.WELCOME_SAMPLES ?? (samplesArg || 7));
@@ -59,17 +60,7 @@ async function wire(page: Page) {
     });
   });
   await page.route('**/setup/state.json', (route) =>
-    route.fulfill({
-      status: 200,
-      contentType: 'application/json',
-      body: JSON.stringify({
-        hostName: 'mattbox',
-        fqdn: 'mattbox.local',
-        address: '192.168.122.56',
-        tls: false,
-        certificate: null,
-      }),
-    }),
+    route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(trustedState()) }),
   );
 }
 

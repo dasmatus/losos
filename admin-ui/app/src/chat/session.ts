@@ -22,9 +22,13 @@ import {
   type MatrixClient,
   SyncState,
 } from "matrix-js-sdk";
-import { decodeRecoveryKey } from "matrix-js-sdk/lib/crypto-api";
 import { getTag, signInUrl } from "@/lib/api";
+import { Handover } from "./handover";
 import { boxNames, rememberBots } from "./model";
+import { botsAllowed } from "./bot-filter";
+import { SecretKeys } from "./secret-keys";
+
+export { recoveryKeyBytes, SecretKeys } from "./secret-keys";
 
 export interface ChatView {
   available: boolean;
@@ -187,44 +191,9 @@ export interface Signed {
   view: ChatView;
   name: string;
   displayName: string;
-  /** The secret storage key the person typed or was given, held for the
-   *  session only, so the crypto can read secrets without asking twice. */
+  /** The secret storage key, held for the session only, so the crypto
+   *  can read secrets without asking twice. */
   keys: SecretKeys;
-}
-
-/** The recovery key, once the person has given it on this page load. */
-export class SecretKeys {
-  private cached = new Map<string, Uint8Array<ArrayBuffer>>();
-  private asker: ((keyIds: string[]) => Promise<[string, Uint8Array<ArrayBuffer>] | null>) | null = null;
-
-  set(keyId: string, key: Uint8Array<ArrayBuffer>): void {
-    this.cached.set(keyId, key);
-  }
-
-  /** The page's prompt for a recovery key, installed by the security dialog. */
-  onAsk(asker: ((keyIds: string[]) => Promise<[string, Uint8Array<ArrayBuffer>] | null>) | null): void {
-    this.asker = asker;
-  }
-
-  async get(keyIds: string[]): Promise<[string, Uint8Array<ArrayBuffer>] | null> {
-    for (const id of keyIds) {
-      const key = this.cached.get(id);
-      if (key !== undefined) return [id, key];
-    }
-    if (this.asker === null) return null;
-    const answer = await this.asker(keyIds);
-    if (answer !== null) this.cached.set(answer[0], answer[1]);
-    return answer;
-  }
-}
-
-/** A typed recovery key, as the secret storage key it encodes. */
-export function recoveryKeyBytes(text: string): Uint8Array<ArrayBuffer> | null {
-  try {
-    return decodeRecoveryKey(text.trim());
-  } catch {
-    return null;
-  }
 }
 
 /** Sign this page in: who LosOS Login says this is, a device for them, and
@@ -267,11 +236,10 @@ export async function signIn(): Promise<Signed> {
       for (const p of people) boxNames.set(p.userId, p.displayName);
     })
     .catch(() => undefined);
-  await getTag()
-    .then((view) => {
-      const domain = client.getDomain();
-      if (domain) rememberBots(view.assistants, domain);
-    })
+  // Assistants only while the box's AI switch lets LosOS Tag run.
+  await botsAllowed()
+    .then((on) => (on ? getTag() : { assistants: [] }))
+    .then((view) => (client.getDomain() ? rememberBots(view.assistants, client.getDomain() ?? "") : undefined))
     .catch(() => undefined);
   await client.initRustCrypto({
     useIndexedDB: true,
@@ -336,6 +304,8 @@ export const signedOutListeners = new Set<() => void>();
 export function session(): Promise<Signed> {
   if (pending !== null) return pending;
   const attempt: Promise<Signed> = (async () => {
+    // A call answered on another page has this browser's Matrix client now.
+    await Handover.free();
     const signed = await signIn();
     onSignedOut(signed.client, () => {
       storeToken(signed.name, null);
@@ -352,6 +322,17 @@ export function session(): Promise<Signed> {
     if (pending === attempt) pending = null;
   });
   return attempt;
+}
+
+/** Let go of the session, for the page that answers a call (handover.ts).
+ *  The screens ask for it again, and get it once that call is over. */
+export async function letGo(): Promise<void> {
+  const signed = await pending?.catch(() => null);
+  if (signed === null || signed === undefined || signed !== ready) return;
+  signed.client.stopClient();
+  ready = null;
+  pending = null;
+  for (const listener of signedOutListeners) listener();
 }
 
 /** The session, once it is up; null before and after. */

@@ -25,7 +25,10 @@ fn describe_changes_names_changed_added_and_dropped_keys() {
             },
         ]
     );
-    assert!(describe_changes(old, old).is_empty());
+    assert_eq!(
+        describe_changes(old, old),
+        [] as [crate::overrides::Change; 0]
+    );
 }
 
 #[test]

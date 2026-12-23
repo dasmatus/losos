@@ -55,7 +55,17 @@ with subtest("after: the mode in LosOS Chat"):
          "steps": [{"click": NEW}, {"click": {"role": "tab", "name": "New group"}},
                    {"fill": {"label": "Group name", "value": "Lawyer and me"}}]},
         {"live": True, "name": "conversation", "path": contact, "waitFor": {"text": SECRET}, "settle": 2000},
+        # The same conversation scrolled to its composer: one line, like a room's.
+        {"live": True, "name": "conversation-composer", "path": contact, "waitFor": {"text": SECRET},
+         "steps": [{"click": COMPOSER}, {"type": "Draft"}, {"sleep": 1000}]},
         {"live": True, "name": "group", "path": group_path, "waitFor": {"text": GROUP_SECRET}, "settle": 2000},
+        # A sent message leaves the composer one line tall, and the room
+        # list draws the preview's Markdown instead of its asterisks.
+        {"live": True, "name": "room-preview", "path": "/chat/", "waitFor": ROOMS, "steps": [
+            {"click": {"role": "button", "name": "New room"}}, {"click": {"role": "textbox", "name": "Name"}}, {"type": "Notes"},
+            {"click": {"role": "button", "name": "Create"}}, {"waitFor": COMPOSER}, {"click": COMPOSER},
+            {"type": "**Hello**, how are you?"}, {"press": "Enter"}, {"waitFor": {"selector": "li strong"}, "timeout": 60000},
+            {"sleep": 1500}]},
     ])
     # The notice names Slovak law in Slovakia and no statute outside the EEA,
     # and Send and attaching stay disabled until the conversation moves to SDSMM.
@@ -66,3 +76,16 @@ with subtest("after: the mode in LosOS Chat"):
             {"waitFor": {"selector": "button[data-send-locked]:disabled"}},
             {"waitFor": {"selector": "button[data-attach-locked]:disabled"}}, {"sleep": 800}]}],
             variants=[{"suffix": suffix, "timezoneId": zone}])
+    # Everyday lines raise no notice. The worker answers in order and a room
+    # keeps its first ground, so a notice naming health for the last line
+    # (which only the model catches) shows each line before it was read as none.
+    CLEAR = [{"press": "Control+A"}, {"press": "Backspace"}]
+    HARMLESS = ["Hi Eva, chat is up on the box.", "It's end to end encrypted, and nobody needs a chat password.",
+                "Nice. Can we plan the holiday here?", "Yes, I'll make a room for it tonight.", "Somewhere with a lake."]
+    typed = [step for line in HARMLESS for step in CLEAR + [{"type": line}, {"sleep": 1500}]]
+    capture("after", [{"live": True, "name": "law-notice-harmless", "path": "/chat/", "waitFor": ROOMS, "steps": [
+        {"click": {"role": "button", "name": "New room"}}, {"click": {"role": "textbox", "name": "Name"}},
+        {"type": "Holiday"}, {"click": {"role": "button", "name": "Create"}}, {"waitFor": COMPOSER},
+        {"click": COMPOSER}, *typed, {"absent": {"selector": "[data-super-duper-secure-suggestion]"}},
+        *CLEAR, {"type": "The biopsy came back malignant."},
+        {"waitFor": {"selector": "[data-law-notice=health]"}, "timeout": 300000}]}])

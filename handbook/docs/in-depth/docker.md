@@ -35,10 +35,12 @@ engine's socket or address, so an app cannot ask for one.
 
 ## Network
 
-Rootless Docker has no bridges and no overlay networks on a box. Every
-service runs on the host network, as the app format already asks. rootlesskit
-gives the daemon a network namespace of its own through pasta. A port that a
-container opens there is opened on the box too.
+By itself, rootless Docker has no bridges and no overlay networks on a box.
+Every service then runs on the host network, as the app format already asks,
+and rootlesskit gives the daemon a network namespace of its own through
+pasta. A port that a container opens there is opened on the box too. Once the
+daemon joins a Swarm, Swarm adds the encrypted attachable overlay network
+`losos-mesh` for traffic between boxes.
 
 ## Store services
 
@@ -52,6 +54,8 @@ account's home stays closed to its group and to others: an access list lets
 `docker-<account>` pass through it to that folder, but not list it, and
 leaves what the container writes readable by the account. Add-ons still run on Podman as `notshared`.
 `nix/tests/store-docker.nix` runs a service this way.
+
+![Store showing System services with Jellyfin installed alongside Home Assistant, Paperless-ngx and Immich ready to install.](../img/store-services.png)
 
 ## KVM
 
@@ -83,14 +87,63 @@ the kernel log and the clock, and allows only Unix, IP and netlink sockets.
 
 ## Swarm
 
-The same daemon can be a Swarm manager or worker. The role is picked at run
-time, so every box boots the same image. Swarm listens on every address
-inside the namespace and advertises the box's LAN address. Port 2377 then
-reaches the manager the same way any container port does.
+Docker Swarm is the box's mesh and its only container orchestration layer,
+replacing Kubernetes, k3s, rke2, kubectl and Helm. The same daemon can be a
+Swarm manager or worker; the role is picked at run time, so every box boots
+the same image. Swarm listens on every address inside the namespace and
+advertises the box's LAN address, so port 2377 reaches a manager the same way
+any container port does.
+
+Swarm brings its own plumbing:
+
+- a **built-in routing mesh** on the ingress overlay network, so a service's
+  published port answers on every box of the Swarm;
+- a **built-in load balancer** (a virtual IP and internal DNS service
+  discovery) that spreads requests over a service's healthy replicas;
+- service replication, placement constraints, secrets and configs;
+- an **encrypted, attachable overlay network**, `losos-mesh`, created at
+  `docker swarm init`. Hivemind pools storage over it
+  ([Hivemind](hivemind.md)).
+
+Swarm uses ports 2377/tcp (manager), 7946/tcp and 7946/udp (gossip) and
+4789/udp (VXLAN overlay).
+
+A box can start or join a Swarm on its LAN without an edge gateway, from
+**Settings → Mesh → Docker Swarm** or lososd's `/api/swarm` routes:
+`GET /api/swarm` reports the status and nodes, and `POST /api/swarm/init`,
+`/api/swarm/join` and `/api/swarm/leave` start, join or leave a Swarm. An
+edge-connected box instead fetches its worker join token from the edge
+registrar and joins the manager named by `losos.cluster.serverAddr` through
+`losos-mesh-join`.
 
 `nix/tests/docker-accounts.nix` boots two boxes. It checks which daemons
 run, who owns them and who can open their sockets. It also forms a Swarm of
 the two `notshared` daemons and runs a service that answers on both boxes.
+
+### Joining over hivemind
+
+A box in the mesh (`losos.cluster.enable`) also forms its Swarm by itself
+with the boxes it is paired with over [Hivemind](hivemind.md), with no edge
+and no token typed. Every 20 seconds lososd writes the box's offer into a
+hivemind folder of its own: the Swarm it is in, its managers and, on a
+manager, the join tokens. The offer is signed with the box's mesh key, the
+same key that signs the mesh configuration, and a box takes only offers
+signed by a key it trusts (`losos.autoprovision.trustedKeys`) and signed in
+the last three minutes. A box in no Swarm joins the lowest-named box's
+Swarm, as a manager until there are three managers that are ready and as a
+worker after that. When no Swarm is offered, the lowest-named box starts
+one. Boxes that each started a Swarm before they heard each other end in
+one: a box alone in a Swarm with no services leaves it and joins the bigger
+Swarm, or the lowest-named box's when they are the same size. A Swarm with
+a second box or a service never moves. Managers also clear the dead entry a
+box leaves behind when its join fails half way, so it never counts against
+the managers' quorum.
+
+`nix/tests/swarm-hivemind.nix` boots three boxes that pair over hivemind
+and form one Swarm with three managers by themselves. A service then runs
+on all three, and one box is switched off while the Swarm moves its task to
+a living box. The service is stateless: a volume stays on the box that
+wrote it.
 
 ## Limits
 

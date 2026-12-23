@@ -46,5 +46,6 @@ impl Routes {
             .route("/api/storage/disks", web::get().to(get_storage_disks))
             .route("/api/storage/disks", web::post().to(post_storage_disks))
             .route("/api/set-password", web::post().to(post_set_password));
+        Routes::swarm(cfg);
     }
 }

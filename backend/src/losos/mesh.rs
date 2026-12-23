@@ -7,6 +7,7 @@
 //! has, and it keeps every held setting ([`crate::mesh_sign::Held`]). This
 //! box writes only its own copy, signed.
 
+use super::heal::Commit;
 use super::{gate_overrides, queue_rebuild, Losos, MSG_STARTED};
 use crate::autoprovision::{mesh_take_message, plan_mesh, Mark, Mesh, MeshPlan};
 use crate::config_repo::{NotUp, SyncReport};
@@ -140,22 +141,21 @@ fn take<L: Losos>(
             tracing::warn!(reason = %why, "mesh sync: refused the mirror's configuration");
             let also = head
                 .refusal()
-                .map(|r| format!(" Also left alone: {r}."))
-                .unwrap_or_default();
+                .map_or_default(|r| format!(" Also left alone: {r}."));
             return Ok(SyncReport::new(
                 "refused",
                 format!("The mesh's newest configuration was not taken: {why}.{also}"),
             ));
         }
     };
-    let sha = head
-        .best
-        .as_ref()
-        .map(|(_, sha, _)| sha.clone())
-        .unwrap_or_default();
+    let sha = head.best.as_ref().map_or_default(|(_, sha, _)| sha.clone());
     let (subject, body) = mesh_take_message();
     l.write_overrides(&text)?;
-    let rebuilt = l.config_commit(&subject, &body)?.is_some();
+    let commit = Commit {
+        subject: &subject,
+        body: &body,
+    };
+    let rebuilt = commit.make_for_a_build(l)?.is_some();
     l.save_mesh_mark(&Mark {
         sha,
         text: HostName::shared_view(&text),

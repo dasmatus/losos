@@ -80,7 +80,7 @@ deinen Computern holen sich den neuen.
 
 ### Eigene Dokumente und Präsentationen
 
-Die eigenen Dateien `.paper` und `.slides` öffnen sich im Editor, den die Box zeichnet. Eine Leiste über der Seite hat jedes Werkzeug einmal: Rückgängig, Wiederholen und Suchen, die Absatzvorlage, fett, kursiv und die anderen Auszeichnungen, Listen, das Menü **Einfügen** (eine Tabelle, ein Bild, ein Diagramm, eine Formel, eine Hinweisbox, ein Seitenumbruch, eine Fußnote, ein Kommentar oder Sprechernotizen), die Seiteneinrichtung oder das Folienlayout, die Bereiche für Kommentare und Folien und den Zoom. Drucken und Präsentieren stehen neben dem Namen des Dokuments. Solange ein Dokument offen ist, listet die Befehlspalette (**Strg Umschalt P**) dieselben Aktionen und einige, die die Leiste auslässt, etwa Suchen und Ersetzen oder eine Folie verschieben.
+Die eigenen Dateien `.paper` und `.slides` öffnen sich im Editor, den die Box zeichnet. Eine Leiste über der Seite hat jedes Werkzeug einmal: Rückgängig, Wiederholen und Suchen, die Absatzvorlage, fett, kursiv und die anderen Auszeichnungen, Listen, das Menü **Einfügen** (eine Tabelle, ein Bild, ein Diagramm, eine Formel, eine Hinweisbox, ein Seitenumbruch, eine Fußnote, ein Kommentar oder Sprechernotizen), die Seiteneinrichtung oder das Folienlayout, die Bereiche für Kommentare und Folien und den Zoom. Drucken, PDF-Export und Präsentieren stehen neben dem Namen des Dokuments. Solange ein Dokument offen ist, listet die Befehlspalette (**Strg Umschalt P**) dieselben Aktionen und einige, die die Leiste auslässt, etwa Suchen und Ersetzen oder eine Folie verschieben.
 
 Um eine Stelle zu kommentieren, markiere sie, drücke in der Leiste darüber **Kommentar**, schreibe den Kommentar und drücke Enter. In einem Dokument geht der Kommentar auch in den Raum des Dokuments in LosOS Chat, mit einem Link zurück zur Stelle. Der Bereich **Kommentare** neben der Seite listet alle Kommentare; **Erledigt** entfernt einen, sobald er geklärt ist.
 
@@ -128,6 +128,62 @@ Siehe <Ref to="ports" />.
 
 GitHubs Markdown funktioniert so, wie es geschrieben ist: Tabellen, Aufgabenlisten (ein Klick hakt das Kästchen ab), ~~Durchgestrichenes~~, Fußnoten, Codeblöcke und Adressen wie `https://…` oder `name@host`, die beim Tippen zu Links werden.
 
+### Fußnoten und PDF
+
+**Einfügen → Fußnote** zitiert eine Quelle. Das Zitat ist eine kleine hochgestellte Zahl, und der Text der Fußnote steht unten auf der Seite unter einem kurzen Strich, so wie slowakische Arbeiten sie setzen („pod čiarou“). Die Fußnoten sind durch das ganze Dokument in der Reihenfolge der Zitate nummeriert. Eine Quelle, die zweimal zitiert wird, bekommt zwei Nummern, und ihre Fußnote steht unter der zweiten noch einmal, sodass jede Seite die Fußnoten ihrer eigenen Zitate trägt. Auf dem Bildschirm stehen die Fußnoten am Ende des Dokuments unter demselben Strich und mit denselben Nummern; jede nennt die Nummern, die sie zitieren.
+
+In der Datei ist ein Zitat eine Fußnote wie bei GitHub:
+
+```mdx
+LosOS hält das Wurzelverzeichnis im Speicher.[^handbuch]
+
+[^handbuch]: LosOS-Handbuch. Impermanence. https://losos.dasmat.us/
+```
+
+**Als PDF exportieren** neben **Drucken** setzt das Dokument auf der Box mit echten Seiten: Seitengröße und Ränder aus **Seite einrichten**, jede Fußnote unten auf der Seite, die sie zitiert, und das Inhaltsverzeichnis mit der Seitenzahl jeder Überschrift. Bilder neben dem Dokument oder in einem gepackten Dokument kommen hinein; Bilder von anderen Seiten bleiben draußen. Das PDF macht WeasyPrint auf der Box, ohne Netzwerk, und es lädt unter dem Namen des Dokuments mit `.pdf` herunter. **Drucken** bleibt der Druck des Browsers, mit den Fußnoten am Ende.
+
+### Vorlagen und das Aussehen der Seite
+
+Das Aussehen eines Dokuments steht in seinen Eigenschaften am Anfang der Datei: die Ränder auf jeder Seite, Schrift und Schriftgröße, Zeilenabstand, Blocksatz oder linksbündiger Text, Einzug, die Stelle der Seitenzahl, ein Titelblatt und nummerierte Kapitel. **Neue Vorlage** legt eine `.tmplt`-Datei mit Titelblatt, Seitenumbruch und erstem Kapitel an. Alles vor dem ersten Seitenumbruch ist das Titelblatt: zentriert, seine Überschrift die größte Zeile und ohne Seitenzahl, wie viele Zeilen es auch bekommt.
+
+```mdx
+---
+template: stn-01-6910
+headings:
+  numbered: true
+---
+```
+
+`template` nennt ein in LosOS Office eingebautes Aussehen (`stn-01-6910`, die slowakischen Regeln für Schriftstücke) oder eine Vorlagendatei in LosOS Cloud, über einen Pfad ab dem Ordner des Dokuments oder, mit führendem `/`, ab ganz oben. Die Eigenschaften der Vorlage gelten zuerst, die des Dokuments haben Vorrang, so behält ein Dokument die Ränder der Vorlage und ändert nur die Schrift. Ein Rechtsklick auf eine Vorlage und **Neues Dokument aus Vorlage** legt daneben ein Dokument an, das sie nennt. Derselbe Punkt steht in der Leiste, die bei einer ausgewählten Vorlage erscheint, eine offene Vorlage hat **Neues Dokument aus dieser Vorlage** in ihrer Werkzeugleiste und in der Befehlspalette, und das Menü **Neu** in LosOS Cloud listet die Vorlagen im offenen Ordner und im obersten Ordner `Templates`. Das neue Dokument ist gepackt (`.paperx`), beginnt mit dem Text der Vorlage und übernimmt ihre übrigen Eigenschaften, etwa die Sprache, während sein Aussehen weiter der Vorlage folgt. Aus einer Vorlage werden nur diese Eigenschaften gelesen; eine Vorlage kann kein Stylesheet und kein Skript mitbringen.
+
+| Eigenschaft | Werte |
+| --- | --- |
+| `page.margins` | `top`, `right`, `bottom`, `left` in mm, zum Beispiel `25mm` |
+| `page.font`, `page.fontSize`, `page.lineSpacing` | ein Schriftname, `12pt`, `1`, `1.5` oder `2` |
+| `page.align` | `left` oder `justify` |
+| `page.paragraph` | `indent` und `spacing`, zum Beispiel `12.5mm` und `6pt` |
+| `page.numbers` | `none`, `bottom-center`, `bottom-center-dashed`, `bottom-right`, `top-center` oder `top-right` |
+| `page.titlePage`, `page.firstPageNumber` | `true` oder `false` |
+| `headings` | `numbered`, `sizes` (etwa `[16pt, 14pt, 12pt]`), `center`, `bold` und `pageBreakBefore`, die letzte Ebene, für die sie gelten |
+
+Ein Inhaltsverzeichnis lässt das Titelblatt aus und beginnt bei den Kapiteln, mit ihren Nummern, wenn sie nummeriert sind.
+
+### Issues und Boards aus Repos
+
+Ein Dokument oder eine Präsentation kann Issues aus [LosOS Repos](issues.md) so zeigen, wie sie gerade sind. **Einfügen → Issue** öffnet eine Suche über die Issues, die du sehen darfst: Tippe ein paar Wörter oder einen Schlüssel, grenze nach Projekt, Status, Person oder Label ein und wähle eines aus. **Einfügen → Issue-Board** nimmt dieselben Filter und fügt alle passenden Issues ein, als Liste oder als eine Spalte je Status, mit einem eigenen Titel. Wähle eines auf der Seite aus, und **Ändern…** in der Leiste unter der Werkzeugleiste öffnet die Suche wieder.
+
+Beide bleiben aktuell. Die Seite liest sie jede halbe Minute neu und immer, wenn du zu ihr zurückkehrst, sodass ein in Repos geänderter Status, Titel oder ein Label ohne erneutes Öffnen erscheint. Jede Person sieht sie so, wie Repos es ihr erlaubt: Ein Issue, das du nicht sehen darfst, zeigt seinen Schlüssel und **Nicht verfügbar** und sonst nichts, und ein Board lässt solche Issues weg. Eine Kopie ohne Skript, etwa ein Ausdruck oder ein Export, enthält stattdessen einen Link auf das Issue oder die gefilterte Liste.
+
+In der Datei sind es selbstschließende Elemente:
+
+```mdx
+Wir warten auf <Issue id="LOS-12" />.
+
+<Board project="LOS" state="open" assignee="me" label="bug" layout="board" title="Meine Bugs" />
+```
+
+`state` nimmt `open`, `closed`, `backlog`, `unstarted`, `started`, `done` und `canceled`; `assignee` nimmt Anmeldenamen, `me` und `none`; `project`, `state`, `assignee` und `label` nehmen mehrere Werte, durch Kommas getrennt. `q` behält Suchwörter, und `limit` begrenzt das Board (50, wenn nichts anderes angegeben ist).
+
 ## Gemeinsam arbeiten \{#working-together}
 
 Wenn eine zweite Person dasselbe Dokument öffnet, seid ihr beide in
@@ -138,13 +194,13 @@ Niemand wartet, bis jemand fertig ist, und ein Speichern behält die
 
 ## Markdown-Dokumente und Präsentationen \{#markdown-documents-and-presentations}
 
-**Neues Dokument** und **Neue Präsentation** in der Dateileiste von LosOS
+**Neues Dokument** und **Neue Präsentation** im Menü **Neu** von LosOS
 Cloud legen in dem Ordner, in dem du gerade bist, eine Markdown-Datei mit
 dem Namen *Unbenanntes Dokument* oder *Unbenannte Präsentation* an und
 öffnen sie in LosOS Office. Klick oben auf den Namen, um ihn zu ändern.
 Markdown-Dateien gehören LosOS selbst, sie öffnen sich also wie jedes andere
 Dokument, und jede `.md`-Datei bietet im Rechtsklickmenü **In
-LosOS Office öffnen** an. **Neues Arbeitsbuch** in derselben Leiste öffnet ein
+LosOS Office öffnen** an. **Neues Arbeitsbuch** im selben Menü öffnet ein
 Arbeitsbuch in LosOS Sheets.
 
 Die Leiste über dem Text hat einen Knopf für alles, was Markdown schreiben

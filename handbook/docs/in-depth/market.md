@@ -23,7 +23,7 @@ reach the seller at once and so cannot be refunded.
 The **Market** row under Mesh in the sidebar opens the pane, at
 `/settings/market`. A box shows the market only when an official LosOS edge
 is in reach; otherwise the pane says the market is not available on this
-box. The disk-sharing switch (`losos.sharingMyStorage`) lives on this pane
+box. The disk-sharing switch (`losos.sharingMyStorage`) is on this pane
 and can be turned on either way, so the Machines page works once sharing is
 on. The market is off by default, at three levels.
 
@@ -109,8 +109,8 @@ while it runs, so neither side can walk away with the other's share.
   volume's own server, which only succeeds when the volume behind it
   answers. Silent for 24 hours in a row, or for 48 hours in all, the period
   ends there and the buyer is made whole the same way as with an offline
-  box. Time the edge could not have checked for — it was down, or the
-  apiserver did not answer — counts against nobody.
+  box. Time the edge could not check (because it was down or the Swarm
+  manager did not answer) counts against nobody.
 - **Nothing set up, nothing paid.** If what was bought is not set up within
   23 hours of payment, the buyer gets everything back.
 - **The seller is paid when the period ends.** The Market pane's Earnings
@@ -126,7 +126,7 @@ while it runs, so neither side can walk away with the other's share.
 
 | Kind      | Unit        | Meaning                                              |
 | --------- | ----------- | ---------------------------------------------------- |
-| `storage` | GiB-month   | Capacity in the mesh's Longhorn pool                 |
+| `storage` | GiB-month   | Capacity in the mesh's Hivemind pool                 |
 | `compute` | vCPU-hour   | Scheduling on the seller's node, inside its window   |
 | `vm`      | replica-month | A virtual machine replica on the seller's box, split 50/50 |
 
@@ -140,64 +140,63 @@ least 50 minor units.
 ## Fulfilment
 
 A paid order is a **30 day entitlement** (`expires_at`). Compute units return
-to the listing when it lapses. Storage units return only once the claim is
-gone, because the claim still holds Longhorn capacity after the month ends.
+to the listing when it lapses. Storage units return only once the volume is
+gone, because the volume still holds Hivemind capacity after the month ends.
 
-- **Storage.** The edge creates the namespace `market-<buyer id>` in the
-  mesh cluster and a `PersistentVolumeClaim` of the purchased size, named
-  after the order (`ord-...`), from `losos.edgeGateway.market.storageClass` (default
-  `longhorn`). This runs after every reconcile pass and straight after the
-  payment is confirmed. It is idempotent, since an `AlreadyExists` answer counts as done,
-  and it retries every reconcile interval if the apiserver refuses. The order
-  counts as fulfilled only once the claim is `Bound`. The edge checks a claim
-  left `Pending` (no such storage class, or no capacity) again on every pass.
-  That assumes an `Immediate`-binding class, which Longhorn's default is. A
-  `WaitForFirstConsumer` class never binds, because nothing mounts the claim
-  yet. The account view reports a bound claim as
-  `volume: "<namespace>/<claim>"`, and `volume_ok` as whether it answered
-  the edge's last check. The edge writes the claim's name down
-  before it asks for it, so a claim that never binds, or one created just
-  before the edge stopped, still keeps its units sold after the month ends.
-- **Backups on bought storage.** The buyer's box can keep its backups on a
-  bound storage order (Settings, Backup). The box encrypts with restic
-  before anything leaves it, as for a bucket, and talks to the edge's
-  `/market/storage/<order>/`, which serves restic's REST protocol. The
-  edge starts one `rest-server` per order beside the claim on first use —
-  or sooner when the health check below gets there first — from an image it
-  carries (`losos.edgeGateway.market.backups.enable`, on by default) and never
-  pulls. The server's one account is the edge's, with a
-  password made for that order, so the mesh boxes that can reach its
-  cluster address cannot open it. The edge opens that path only to a key it
-  stores as a SHA-256 hash, which the buyer's box sets with
-  `POST /market/storage-door` and derives from its recovery code and the
-  order id. A new box with the same recovery code therefore reaches the
-  same volume. The boxes that hold Longhorn's replicas and the edge see
-  restic's ciphertext only.
-- **Compute.** A credit in vCPU-hours, listed under `entitlements`. Nothing
-  meters or schedules against it yet.
+- **Storage.** The edge creates a Docker Swarm volume for the order (`ord-...`)
+  of the purchased size from the mesh's Hivemind pool, using
+  `losos.edgeGateway.market.storageClass` (the Hivemind pool class). This runs after every reconcile pass
+  and straight after the payment is confirmed. It is idempotent, since an
+  "already exists" answer counts as done, and it retries every reconcile
+  interval if the Swarm manager refuses. The order counts as fulfilled only
+  once the volume is ready. The edge checks a volume left pending (no
+  capacity) again on every pass. The account view reports a ready volume and
+  `volume_ok` as whether it answered the edge's last check. The edge writes
+  the volume's name down before it asks for it, so a volume that never
+  becomes ready, or one created just before the edge stopped, still keeps its
+  units sold after the month ends.
+- **Backups on bought storage.** The buyer's box can store backups on a
+  bound storage order (Settings, Backup). It encrypts with restic locally
+  and talks to the edge's `/market/storage/<order>/` endpoint over restic's
+  REST protocol. On first use (or earlier if the health check arrives first),
+  the edge starts one `rest-server` Swarm service beside the volume from its
+  bundled image (`losos.edgeGateway.market.backups.enable`, on by default,
+  never pulled).
+
+  Each server has one account owned by the edge with a per-order password,
+  so other mesh boxes on the Swarm overlay cannot open it. The edge opens
+  the path only to a key stored as a SHA-256 hash, set by the buyer's box
+  via `POST /market/storage-door` and derived from its recovery code and the
+  order id. A replacement box with the same recovery code can therefore
+  reach the same volume, and both the edge and Hivemind replica boxes see
+  only restic ciphertext.
+- **Compute.** A credit in vCPU-hours, listed under `entitlements`. A
+  rented job (`POST /market/compute/rent`) with a billing network takes its
+  worst case, vCPU times its time cap rounded up to whole hours, from one
+  live order before it is submitted, and runs only on that seller's node.
+  A job without a network is free and runs only on the caller's own node,
+  and only while that box shares compute.
 
 :::note[Limits not enforced yet]
 Limits to know about, none of which are enforced yet:
 
-- The claim is not pinned to the seller's node. Longhorn places replicas
-  across the pool, so the seller is paid for contributing to it, not for
-  hosting that particular volume.
-- The only way to the claim is the backup path above. Nothing else mounts
+- The volume is not pinned to the seller's node. Hivemind places replicas
+  across the pool over the Docker Swarm overlay, so the seller is paid for
+  contributing to it, not for hosting that particular volume.
+- The only way to the volume is the backup path above. Nothing else mounts
   it.
 - Nothing is ever deleted. A lapsed entitlement stops being reported and
-  its backup door is shut — the server in front of the volume is stopped
-  and its password dropped — but the volume holds the buyer's data, and
+  its backup door is shut (the server in front of the volume is stopped
+  and its password dropped), but the volume holds the buyer's data, and
   removing it is the operator's call.
-  Until the operator deletes the claim, its GiB stay sold, so the same
-  capacity is never sold twice. That holds for a claim still `Pending` too,
-  since it may yet bind. The reconcile pass checks each lapsed claim and puts
-  its units back on sale once the apiserver answers 404 for it.
-- The registrar's ServiceAccount gains cluster-wide `get`/`create` on
-  namespaces and PersistentVolumeClaims when the market is enabled, and on
-  Deployments and Services (and `create` on Secrets) when backups on bought
-  storage are on — plus `patch` on Deployments, which is how a lapsed
-  order's server is scaled to zero.
-  Kubernetes RBAC cannot scope any of them to `market-*` names.
+  Until the operator deletes the volume, its GiB stay sold, so the same
+  capacity is never sold twice. That holds for a volume still pending too,
+  since it may yet become ready. The reconcile pass checks each lapsed volume
+  and puts its units back on sale once the Swarm manager reports it gone.
+- The registrar's token gains `get`/`create`/`delete` on Swarm volumes,
+  services and secrets when the market is enabled, and can scale a lapsed
+  order's service to zero when backups on bought storage are on. Docker
+  Swarm labels keep these to `market-*` names.
 :::
 
 ## Admin UI
@@ -236,13 +235,13 @@ setting of the box, not of the edge.
   token to `curl` on stdin rather than on the command line.
 - Where the market is off (no proxy, the edge has it disabled, or this
   tenant is not opted in), `GET /api/market` answers `{"available": false}`
-  with a 200 and the pane says so. It is not a 404 on purpose. The admin UI
+  with a 200 and the pane says so. Returning 200 instead of 404 matters because the admin UI
   treats a 404 as "this box does not serve the route" for the rest of the
   session.
 
 ## API
 
-All routes live on the registrar's public API (`register.<publicDomain>`).
+All routes are served on the registrar's public API (`register.<publicDomain>`).
 Authenticated routes take the same `appliance_id` and `token` as `/register`.
 Bodies are JSON.
 
@@ -719,8 +718,9 @@ from until then.
 - **Disputes, and refunds the edge did not make.** A refund after the seller
   was paid is between the buyer and the seller: the escrow has already
   released the payment.
-- **Metering compute.** The compute credit is a ledger entry, and nothing
-  schedules against it yet, so there is nothing to meter. What can be
+- **Metering compute.** A rented job draws its worst case from the
+  credit, and nothing meters what it really used, so unused time is not
+  given back. What can be
   enforced is: bought storage is capped by its claim's size, the backup
   door is shut once the paid time is over
   ([Fulfilment](#fulfilment) says how), and a lapsed machine's replicas are

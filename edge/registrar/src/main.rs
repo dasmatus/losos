@@ -105,9 +105,9 @@ async fn async_main() -> ExitCode {
         },
         Ok(Mode::Join(opts)) => match losos_registrar::join::run(opts).await {
             Ok(()) => ExitCode::SUCCESS,
-            // Non-zero on purpose: `losos-mesh-join.service` is `Requires=`d by
-            // `rke2-agent.service`, so a failure here is what stops the agent
-            // starting with no token instead of wedging silently.
+            // Non-zero on purpose: `losos-mesh-join.service` is `Requires=`d
+            // by `losos-docker-notshared.service`, so a failure here is what
+            // stops the Swarm join starting with no token instead of wedging.
             Err(e) => {
                 tracing::error!(target: Action::Join.target(), "{:?}", e);
                 ExitCode::FAILURE

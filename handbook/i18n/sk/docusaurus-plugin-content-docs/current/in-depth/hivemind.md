@@ -130,3 +130,5 @@ zaskakuje za iné, čo robí, len kým zdieľa svoje úložisko. Pod zoznamom
 **Zobraziť kód** ukáže párovací kód tohto boxu a formulár vedľa spáruje s
 boxom, ktorý kód ukazuje: napíšte názov toho boxu, napríklad
 `other-box.local`, a jeho kód. Sekciu vidia len administrátori.
+
+![Sekcia Hive na stránke Mesh so stavom tohto zariadenia, spárovanými zariadeniami attic.local a garage.local, tlačidlom zobrazenia kódu a formulárom na párovanie.](@site/docs/img/mesh-hive-sk.png)

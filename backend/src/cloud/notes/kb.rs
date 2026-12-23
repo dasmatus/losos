@@ -651,7 +651,7 @@ mod tests {
         );
         assert_eq!(list(&cloud.store, "ann").unwrap().len(), 1);
         remove(&cloud.store, "ann", a.id).unwrap();
-        assert!(list(&cloud.store, "ann").unwrap().is_empty());
+        assert_eq!(list(&cloud.store, "ann").unwrap().len(), 0);
     }
 
     #[test]

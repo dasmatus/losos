@@ -170,7 +170,7 @@ async fn an_unauthenticated_join_is_refused() {
         let (status, body) = edge.join(id, id, token).await;
         assert_eq!(status, 401, "{id:?} got in; body: {body}");
     }
-    assert!(kube.seen().is_empty());
+    assert_eq!(kube.seen(), [] as [std::string::String; 0]);
 
     edge.shutdown().await;
     kube.shutdown().await;

@@ -15,55 +15,10 @@ use std::time::{Duration, Instant};
 mod asked;
 #[path = "reviewer/comments.rs"]
 mod comments;
+#[path = "reviewer/server.rs"]
+mod server;
 
-struct Server {
-    child: Child,
-    port: u16,
-    admin: String,
-}
-
-impl Drop for Server {
-    fn drop(&mut self) {
-        let _ = self.child.kill();
-        let _ = self.child.wait();
-    }
-}
-
-fn free_port() -> u16 {
-    TcpListener::bind("127.0.0.1:0")
-        .unwrap()
-        .local_addr()
-        .unwrap()
-        .port()
-}
-
-fn start(dir: &Path, model_url: Option<&str>) -> Server {
-    let port = free_port();
-    let state = dir.join("state");
-    let mut cmd = Command::new(env!("CARGO_BIN_EXE_losos-repos"));
-    cmd.args(["serve", "--state-dir"])
-        .arg(&state)
-        .args(["--listen", &format!("127.0.0.1:{port}")])
-        .stderr(Stdio::null());
-    cmd.env_remove("LOSOS_REVIEWER_URL");
-    if let Some(url) = model_url {
-        cmd.env("LOSOS_REVIEWER_URL", url)
-            .env("LOSOS_REVIEWER_MODEL", "qwen2.5-coder:1.5b")
-            .env("LOSOS_REVIEWER_CONTEXT", "12288");
-    }
-    let child = cmd.spawn().unwrap();
-    let deadline = Instant::now() + Duration::from_secs(20);
-    while TcpStream::connect(("127.0.0.1", port)).is_err() {
-        assert!(Instant::now() < deadline, "losos-repos did not start");
-        std::thread::sleep(Duration::from_millis(50));
-    }
-    let admin = std::fs::read_to_string(state.join("admin-token")).unwrap();
-    Server {
-        child,
-        port,
-        admin: admin.trim().to_string(),
-    }
-}
+use server::Server;
 
 /// Ollama's two routes, answering by which question was asked. Every chat
 /// request is kept for the test to read.
@@ -163,8 +118,7 @@ fn http(
     let status = text[9..12].parse().unwrap();
     let body = text
         .split_once("\r\n\r\n")
-        .map(|(_, b)| b.to_string())
-        .unwrap_or_default();
+        .map_or_default(|(_, b)| b.to_string());
     (status, body)
 }
 
@@ -232,7 +186,7 @@ const BACKUP: &str = "import shutil\n\n\ndef backup(source, target, keep=[]):\n 
 #[test]
 fn without_a_code_model_the_setting_cannot_be_turned_on() {
     let dir = scratch("nomodel");
-    let s = start(&dir, None);
+    let s = Server::start(&dir, None);
     let owner = format!("token {}", account(&s, "notshared", true));
     let (status, _) = http(
         s.port,

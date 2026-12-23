@@ -990,12 +990,7 @@ impl Market {
 
     /// The taps of meters with a request running now.
     fn answering_taps(&self, taps: &meter::Taps) -> BTreeSet<String> {
-        let busy = self
-            .taps_live
-            .busy
-            .lock()
-            .map(|b| b.clone())
-            .unwrap_or_default();
+        let busy = self.taps_live.busy.lock().map_or_default(|b| b.clone());
         busy.iter()
             .filter_map(|m| taps.meters.get(m))
             .flat_map(|m| m.taps.iter().cloned())

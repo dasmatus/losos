@@ -12,8 +12,8 @@ sa predáva po **replikách**: každá replika je jedna kópia stroja s vlastný
 diskom, ktorá mesiac beží na boxe, ktorý ju hosťuje.
 
 Platí sa cez [Trh](../in-depth/market). Každý predaj sa delí na polovicu
-medzi vlastníka hosťujúceho boxu a LosOS. Hypervízor je KubeVirt v klastri
-mesh na edge; registrar edge predáva repliky a vytvára stroje.
+medzi vlastníka hosťujúceho boxu a LosOS. Stroje bežia ako služby Docker Swarm meshu na edge, s diskami
+v spoločnom úložisku Hivemind; registrar edge predáva repliky a vytvára stroje.
 
 ![Panel Mesh na boxe bez edge; Stroje sú pod Mesh.](@site/docs/img/mesh-none-sk.png)
 

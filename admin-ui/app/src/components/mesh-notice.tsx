@@ -4,7 +4,7 @@ import { KeylineIcon } from "@/lib/icon";
 
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
-import { getSettings, hasToken, subscribeAuth, type SettingsResponse } from "@/lib/api";
+import { getEdge, getSettings, hasToken, subscribeAuth, type SettingsResponse } from "@/lib/api";
 import { paneHref } from "@/lib/routes";
 import { paneOpen, type SettingsPaneId } from "@/screens/settings/panes";
 import { useT } from "@/lib/i18n-react";
@@ -32,16 +32,19 @@ export type MeshReading = "unknown" | "joined" | "local" | "notJoined" | "notSha
 
 /** Where the box stands, from its saved settings. A box that shares with
  *  its local edge gateways runs the same features as `kindashared`
- *  (`lososInternal.sideUser`), so it is not missing any and sees no banner. */
+ *  (`lososInternal.sideUser`), so it is not missing any and sees no banner.
+ *  An edgeless box cannot share storage but can join the Swarm on the LAN,
+ *  so a joined one is not nagged to share. */
 export function meshReading(
   settings: Pick<SettingsResponse, "sharingMyStorage" | "sharingLocally" | "clusterEnable"> | null,
+  edgeless = false,
 ): MeshReading {
   if (settings === null) return "unknown";
   if (settings.sharingMyStorage && settings.clusterEnable) return "joined";
   if (settings.sharingLocally) return "local";
   if (!settings.clusterEnable) return "notJoined";
-  if (!settings.sharingMyStorage) return "notSharing";
-  return "joined";
+  if (edgeless || settings.sharingMyStorage) return "joined";
+  return "notSharing";
 }
 
 function readDismissed(): boolean {
@@ -73,12 +76,24 @@ function useMeshReading(): MeshReading {
     }
     const controller = new AbortController();
     const ask = (): void => {
-      getSettings({ signal: controller.signal })
-        .then((settings) => setReading(meshReading(settings)))
-        .catch(() => {
+      void (async () => {
+        try {
+          const settings = await getSettings({ signal: controller.signal });
+          if (settings.clusterEnable && !settings.sharingMyStorage && !settings.sharingLocally) {
+            try {
+              const edge = await getEdge({ signal: controller.signal });
+              setReading(meshReading(settings, edge.edgeless === true));
+            } catch {
+              setReading(meshReading(settings));
+            }
+            return;
+          }
+          setReading(meshReading(settings));
+        } catch {
           // No answer keeps the last reading; a 401 has already sent the
           // shell back to sign-in.
-        });
+        }
+      })();
     };
     ask();
     const timer = window.setInterval(ask, PERIOD_MS);

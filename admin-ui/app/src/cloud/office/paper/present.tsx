@@ -128,6 +128,10 @@ export function Presenter({ slides, start, onClose }: { slides: SlideShown[]; st
   const ref = React.useRef<HTMLDivElement>(null);
   const atRef = React.useRef(at);
   atRef.current = at;
+  // The editor hands a new onClose each time it draws; leaving full screen
+  // must not follow it, or any redraw would end the show.
+  const closeRef = React.useRef(onClose);
+  closeRef.current = onClose;
 
   React.useEffect(() => {
     const timer = setInterval(() => setElapsed((n) => n + 1), 1000);
@@ -139,14 +143,14 @@ export function Presenter({ slides, start, onClose }: { slides: SlideShown[]; st
     el?.focus();
     el?.requestFullscreen?.().catch(() => {});
     const left = () => {
-      if (document.fullscreenElement === null) onClose(atRef.current);
+      if (document.fullscreenElement === null) closeRef.current(atRef.current);
     };
     document.addEventListener("fullscreenchange", left);
     return () => {
       document.removeEventListener("fullscreenchange", left);
       if (document.fullscreenElement !== null) document.exitFullscreen().catch(() => {});
     };
-  }, [onClose]);
+  }, []);
 
   const go = (d: number) => setAt((n) => Math.max(0, Math.min(slides.length - 1, n + d)));
   const slide = slides[at];

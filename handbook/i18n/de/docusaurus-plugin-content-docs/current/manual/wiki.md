@@ -30,9 +30,7 @@ Handbuchs an.
 
 Ein Bereich ist das Wiki eines Repositorys in [LosOS Repos](losos-repos).
 Seine Seiten sind Markdown-Dateien in einem eigenen Git-Repository neben
-dem Code, `<Repository>.wiki.git`, im selben Aufbau wie bei Forgejo und
-GitHub. Eine Box, die von Forgejo umgezogen ist, hat ihre Wikis schon dort,
-und sie erscheinen ohne Import als Bereiche.
+dem Code, `<Repository>.wiki.git`, im selben Aufbau wie bei GitHub.
 
 Wer was darf, richtet sich nach dem Repository:
 
@@ -90,7 +88,7 @@ und mit Git gepushte Seiten sind dieselben Dateien.
 
 ## Die veröffentlichte Seite \{#the-published-site}
 
-![Der Bereich garden als veröffentlichte Seite.](@site/docs/img/wiki-site-de.png)
+![Der Bereich Salmon Linux als veröffentlichte Seite.](@site/docs/img/wiki-site-de.png)
 
 Jeder Bereich ist auch eine Website unter
 `https://<box>/wiki/<Besitzer>/<Repository>/`, wie die Seiten eines Projekts

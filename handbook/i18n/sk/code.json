@@ -369,78 +369,6 @@
     "message": "LosOS je pomenovaný po lososovi. Na Halloween je logo tanier lososa.",
     "description": "The tooltip on the logo on 31 October, when it is a plate of salmon"
   },
-  "losos.home.feature.cloud.title": {
-    "message": "LosOS Cloud"
-  },
-  "losos.home.feature.cloud.body": {
-    "message": "Vaše súbory, fotky, kalendáre, kontakty a tabule, v prehliadači aj v aplikáciách Nextcloud pre počítač a telefón."
-  },
-  "losos.home.feature.git.title": {
-    "message": "LosOS Repos"
-  },
-  "losos.home.feature.git.body": {
-    "message": "Vaše repozitáre na tom istom boxe a za tým istým heslom. Vlastný Git server boxu."
-  },
-  "losos.home.feature.self.title": {
-    "message": "Každé ráno čistý systém"
-  },
-  "losos.home.feature.self.body": {
-    "message": "Každý reštart zostaví systém znova z jeho popisu a vaše súbory a nastavenia zostanú na šifrovanom disku."
-  },
-  "losos.home.feature.disk.title": {
-    "message": "Šifrovaný disk"
-  },
-  "losos.home.feature.disk.body": {
-    "message": "Vaše dáta sú na šifrovanom zväzku. Na počítači s čipom TPM zostáva kľúč v čipe."
-  },
-  "losos.home.feature.password.title": {
-    "message": "Jedno heslo, žiadny shell"
-  },
-  "losos.home.feature.password.body": {
-    "message": "Nemá prihlasovacie okno ani SSH. Box sa používa z prehliadača a jedno heslo, ktoré si nastavíte pri privlastnení boxu, otvára správu boxu, LosOS Cloud aj LosOS Repos."
-  },
-  "losos.home.feature.lan.title": {
-    "message": "Funguje aj bez internetu"
-  },
-  "losos.home.feature.lan.body": {
-    "message": "Súbory, aplikácie aj správa boxu fungujú v lokálnej sieti aj vtedy, keď nejde internet. Box navyše ponúka vlastnú kópiu tejto príručky aj s vyhľadávaním."
-  },
-  "losos.home.step.install.title": {
-    "message": "Nainštalujte ho"
-  },
-  "losos.home.step.install.body": {
-    "message": "Zapíšte inštalátor na USB kľúč a spustite z neho počítač. Položí jednu otázku, zmaže disky a nainštaluje sa asi za pol hodiny."
-  },
-  "losos.home.step.install.link": {
-    "message": "Inštalácia"
-  },
-  "losos.home.step.first.title": {
-    "message": "Otvorte ho v prehliadači"
-  },
-  "losos.home.step.first.body": {
-    "message": "Obrazovka boxu ukazuje jeho adresu. Otvorte ju na ľubovoľnom počítači v tej istej sieti a sprievodca v troch krokoch nastaví vaše heslo."
-  },
-  "losos.home.step.first.link": {
-    "message": "Prvé spustenie"
-  },
-  "losos.home.step.use.title": {
-    "message": "Používajte ho"
-  },
-  "losos.home.step.use.body": {
-    "message": "Nahrajte súbory a pripojte telefón aj počítač. Odvtedy box nepotrebuje obrazovku ani klávesnicu."
-  },
-  "losos.home.step.use.link": {
-    "message": "Správa boxu"
-  },
-  "losos.home.eyebrow": {
-    "message": "Pre malý počítač doma alebo v kancelárii"
-  },
-  "losos.home.lead": {
-    "message": "Box na vaše súbory, ktorý sa stará sám o seba."
-  },
-  "losos.home.body": {
-    "message": "LosOS urobí zo starého kancelárskeho mini-PC alebo z iného malého 64-bitového počítača váš vlastný cloud. Nainštalujete ho raz z USB kľúča a potom ho používate z webového prehliadača. Každú noc sa reštartuje a sám si nainštaluje aktualizácie."
-  },
   "losos.home.cta.install": {
     "message": "Nainštalovať LosOS"
   },
@@ -456,14 +384,8 @@
   "losos.home.screen.caption": {
     "message": "Správa boxu, kde box nastavujete a staráte sa oň."
   },
-  "losos.home.features.title": {
-    "message": "Čo dostanete"
-  },
-  "losos.home.steps.title": {
-    "message": "Tri kroky k bežiacemu boxu"
-  },
   "losos.home.setups.title": {
-    "message": "Od jedného boxu po firmu"
+    "message": "Jeden potok alebo celá delta"
   },
   "losos.home.setups.body": {
     "message": "Každý box začína sám, v domácej sieti. Neskôr môže dostať verejnú adresu cez edge server bez otvárania portu doma. Môže aj požičiavať voľný disk a procesor iným boxom, len v hodinách, ktoré si zvolíte. Firma môže prevádzkovať viac boxov za vlastným edge serverom. Na každú z týchto zmien stačí zmeniť nastavenia, netreba preinštalovať."
@@ -496,7 +418,7 @@
     "message": "Najprv ho môžete vyskúšať vo virtuálnom stroji. Funguje QEMU, virt-manager aj VirtualBox."
   },
   "losos.home.closing.title": {
-    "message": "Stiahnite si inštalátor"
+    "message": "Vyplávajte"
   },
   "losos.home.closing.body": {
     "message": "Každé vydanie obsahuje ISO inštalátora a jeho kontrolný súčet. Ako ho zapísať na USB kľúč, opisuje stránka Inštalácia v príručke."
@@ -593,7 +515,7 @@
     "message": "LosOS Cloud"
   },
   "losos.companies.box.cloud.body": {
-    "message": "Súbory, fotky, kalendáre, kontakty a tabule, v prehliadači aj v aplikáciách Nextcloud pre počítač a telefón. Každý kolega dostane účet."
+    "message": "Súbory, fotky, kalendáre, kontakty a tabule, v prehliadači aj v aplikácii LosOS. Každý kolega dostane účet."
   },
   "losos.companies.box.git.title": {
     "message": "LosOS Repos"
@@ -642,9 +564,6 @@
   },
   "losos.companies.box.backup.body": {
     "message": "Kópie idú do ľubovoľného úložiska kompatibilného s S3, ktoré si vyberiete, u poskytovateľa v EÚ alebo vo vlastnej sieti, zašifrované vaším kódom na obnovenie ešte predtým, ako box opustia."
-  },
-  "losos.companies.eu.nextcloud": {
-    "message": "LosOS Cloud hovorí jeho protokolom, takže jeho aplikácie pre počítač a telefón sa so zariadením synchronizujú. Vyvíja ho Nextcloud GmbH v Stuttgarte v Nemecku."
   },
   "losos.companies.eu.nixos": {
     "message": "Systém, z ktorého sa každý box stavia. Stará sa oň NixOS Foundation v Holandsku."
@@ -842,7 +761,7 @@
     "message": "Všetko, čo si váš tím dnes prenajíma, na hardvéri, ktorý vlastníte"
   },
   "losos.companies.eu.title": {
-    "message": "Postavené na softvéri z Nemecka a Holandska"
+    "message": "Postavené na softvéri z Holandska"
   },
   "losos.companies.eu.languages": {
     "message": "Správa boxu aj táto príručka sú po anglicky, slovensky a nemecky. LosOS Cloud a LosOS Repos sa riadia jazykom prehliadača každého človeka a majú ich oveľa viac."
@@ -892,5 +811,68 @@
   "losos.tabs.menu": {
     "message": "Ponuka",
     "description": "The no-script phone menu link"
+  },
+  "losos.home.river.title": {
+    "message": "Prineste si súbory domov"
+  },
+  "losos.home.river.body": {
+    "message": "Losos je ryba, ktorá sa vracia tam, kde sa narodila. LosOS urobí zo starého kancelárskeho mini-PC alebo z iného malého 64-bitového počítača váš vlastný cloud."
+  },
+  "losos.home.river.install.title": {
+    "message": "Jeden kľúč, jedna otázka"
+  },
+  "losos.home.river.install.body": {
+    "message": "Spustite počítač z USB kľúča. Inštalátor položí jednu otázku, zmaže disky a asi za pol hodiny je hotový."
+  },
+  "losos.home.river.password.title": {
+    "message": "Dnu za ním nikto nejde"
+  },
+  "losos.home.river.password.body": {
+    "message": "Box nemá prihlasovacie okno ani SSH. Používate ho z webového prehliadača s jedným heslom, ktoré si sami nastavíte."
+  },
+  "losos.home.river.night.title": {
+    "message": "Každú noc jeden veľký skok"
+  },
+  "losos.home.river.night.body": {
+    "message": "O 00:07 sa reštartuje a zostaví svoj systém úplne odznova. O 03:00 si sám nainštaluje aktualizáciu."
+  },
+  "losos.home.river.lan.title": {
+    "message": "Tu hore je voda pokojná"
+  },
+  "losos.home.river.lan.body": {
+    "message": "Keď nejde internet, súbory, aplikácie aj správa boxu fungujú ďalej vo vašej vlastnej sieti."
+  },
+  "losos.home.river.disk.title": {
+    "message": "Doma"
+  },
+  "losos.home.river.disk.body": {
+    "message": "Súbory máte na šifrovanom disku u seba doma. Ak má počítač čip TPM, kľúč zostáva v čipe."
+  },
+  "losos.home.screens.title": {
+    "message": "Jeden malý box na"
+  },
+  "losos.home.screens.photos": {
+    "message": "fotky"
+  },
+  "losos.home.screens.notes": {
+    "message": "poznámky"
+  },
+  "losos.home.screens.code": {
+    "message": "kód"
+  },
+  "losos.home.screens.mail": {
+    "message": "poštu"
+  },
+  "losos.home.screens.slides": {
+    "message": "prezentácie"
+  },
+  "losos.home.screens.budget": {
+    "message": "rozpočet"
+  },
+  "losos.home.screens.diagrams": {
+    "message": "diagramy"
+  },
+  "losos.home.screens.alt": {
+    "message": "Obrazovky aplikácií boxu, ktoré sa postupne menia jedna na druhú"
   }
 }

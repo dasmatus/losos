@@ -157,7 +157,7 @@ let
   # `if` with nothing but `return` is the use of it nginx documents as safe.
   #
   # The *mesh* is different, and `deny 10.42.0.0/16` is for it. Once
-  # losos.cluster.enable is on, the rke2 agent runs canal with rke2's default
+  # losos.cluster.enable is on, Docker Swarm uses its own encrypted overlay
   # cluster-cidr, 10.42.0.0/16 (modules/edge.nix does not override it), and
   # schedules other people's pods here. A pod that connects to this box's own
   # LAN address is delivered locally, so flannel's MASQUERADE in POSTROUTING
@@ -238,20 +238,17 @@ let
     "img-src 'self' data: blob:"
     "font-src 'self'"
     "connect-src 'self'"
-    # The board embeds `/widget-frame/` (below) for the owner's hand-written
-    # widgets. It has to be spelled out: under CSP3 frame-src falls back to
-    # child-src and then to default-src, which is 'none' above, so an absent
-    # frame-src is a *block*, not an inherit. 'self' and nothing wider.
+    "media-src 'self'" # an incoming call's ringtone
+    # The board's `/widget-frame/` (below) and an answered call's
+    # `/chat/answer.html`. An absent frame-src falls back to default-src's
+    # 'none', so it is spelled out: 'self' and nothing wider.
     "frame-src 'self'"
     # The web app manifest (admin-ui/app/public/manifest.webmanifest), which
-    # makes the web app installable as a PWA. manifest-src falls back to
-    # default-src, 'none' here, so without this the browser refuses it.
+    # makes the web app installable as a PWA.
     "manifest-src 'self'"
     "form-action 'none'"
-    # Unchanged, and it governs the OTHER direction: who may frame the admin
-    # page. Nothing about embedding a frame needs this loosened, and
-    # nix/tests/front-vhost.nix asserts it stayed DENY precisely because reaching
-    # for it is the obvious wrong way to unblock an iframe.
+    # Who may frame the admin page: nobody. Embedding a frame never needs
+    # this loosened, and nix/tests/front-vhost.nix asserts it stays DENY.
     "frame-ancestors 'none'"
     "base-uri 'none'"
   ];
@@ -409,15 +406,15 @@ let
 
   # One map per header: value on the admin surface, empty (header omitted) on
   # LosOS Login under /auth/, which sends its own (the admin `base-uri 'none'`
-  # drops its `<base href>`, and every page below /auth/ then loads its scripts
-  # from the wrong folder and stays blank), the handbook's and chat's own
-  # values (or the admin value, for the headers they share) under /handbook/
-  # and /chat/ (and chat's for the guest call page, /calls/guest/), each
+  # drops its `<base href>`, and its pages stay blank), the handbook's and
+  # chat's own values (or the admin value, where shared) under /handbook/
+  # and /chat/ (and chat's for the guest call page, /calls/guest/), chat's
+  # for /chat/answer.html but framed by the box's own pages alone, each
   # frame's own value (or nothing) under /widget-frame/ and /app-frame/, and
   # a mail message's under its HTML route, and the pages without
   # JavaScript under /basic/.
   adminHeaderMap =
-    variable: value: handbookValue: chatValue: frameValue: appFrameValue: mailValue: basicValue: forumValue: ''
+    variable: value: handbookValue: chatValue: answerValue: frameValue: appFrameValue: mailValue: basicValue: forumValue: ''
       map $uri ${variable} {
           default          "${value}";
           ~^/basic/        "${basicValue}";
@@ -425,6 +422,7 @@ let
           ~^/blog/         "${forumValue}";
           ~^/auth/         "";
           ~^/handbook/     "${handbookValue}";
+          /chat/answer.html "${answerValue}";
           ~^/chat/         "${chatValue}";
           ~^/calls/guest/  "${chatValue}";
           ~^/widget-frame/ "${frameValue}";
@@ -440,6 +438,7 @@ let
       value = adminCsp;
       handbookValue = handbookCsp;
       chatValue = chatCsp;
+      answerValue = lib.replaceStrings [ "frame-ancestors 'none'" ] [ "frame-ancestors 'self'" ] chatCsp;
       frameValue = widgetFrameCsp;
       appFrameValue = appFrameCsp;
       mailValue = mailFrameCsp;
@@ -450,6 +449,7 @@ let
       name = "X-Frame-Options";
       variable = "$losos_frame_options";
       value = "DENY";
+      answerValue = "";
       frameValue = "";
       mailValue = "";
     }
@@ -472,11 +472,9 @@ let
   # Runtime) use threads, which a browser gives only to a page that is
   # cross-origin isolated: COOP same-origin and COEP require-corp on the
   # document, and COEP on every worker script it starts, which are the files
-  # under /assets/ and /voice/. The chat document is the only one that opts
-  # in: its policy already allows no origin but its own, and it opens no
-  # frames or windows, so there is nothing for the stricter embedder policy
-  # to refuse. The admin page is left out because its widget frame is a
-  # same-origin document that loads from anywhere, which COEP would block.
+  # under /assets/ and /voice/. Only chat's documents opt in: their policy
+  # allows no origin but their own. The admin page is left out because its
+  # widget frame loads from anywhere, which COEP would block.
   isolationMaps = ''
     map $uri $losos_coop {
         default     "";
@@ -488,7 +486,6 @@ let
         ~^/assets/  "require-corp";
         ~^/voice/   "require-corp";
         ~^/ort/     "require-corp";
-        ~^/ai-model/ "require-corp";
         ~^/voice-worklet/ "require-corp";
     }
   '';
@@ -499,7 +496,9 @@ let
 
   adminHeaderMaps = lib.concatMapStrings (
     h:
-    adminHeaderMap h.variable h.value (h.handbookValue or h.value) (h.chatValue or h.value) h.frameValue
+    adminHeaderMap h.variable h.value (h.handbookValue or h.value) (h.chatValue or h.value)
+      (h.answerValue or h.chatValue or h.value)
+      h.frameValue
       (h.appFrameValue or h.frameValue)
       (h.mailValue or h.value)
       (h.basicValue or h.value)
@@ -512,6 +511,8 @@ let
   ) adminHeaders;
 in
 {
+  imports = [ ./api-uploads.nix ];
+
   assertions = [
     {
       assertion = config.losos.admin.enable -> config.losos.admin.ui != null;
@@ -703,24 +704,6 @@ in
             '';
           };
           "@losos-basic-sign-in".extraConfig = "return 303 /basic/sign-in?next=$losos_basic_back;";
-          # The owner's own disk image for a market machine: gigabytes,
-          # streamed through lososd to the edge (backend/src/vm_upload.rs),
-          # which holds it to its own size limit. Unbuffered, so nginx does
-          # not spool the file to disk first, and with no body cap of its
-          # own. The same LAN-only guard and the same lososd as /api/.
-          "= /api/vms/images" = {
-            proxyPass = "http://127.0.0.1:${toString adminApiPort}";
-            extraConfig = ''
-              ${lanOnly}
-              proxy_set_header X-Real-IP $remote_addr;
-              ${notTheEdge}
-              client_max_body_size 0;
-              proxy_request_buffering off;
-              proxy_http_version 1.1;
-              proxy_read_timeout 6h;
-              proxy_send_timeout 6h;
-            '';
-          };
           # An answer from a model split across boxes takes minutes; lososd
           # gives the edge 17 of them.
           "= /api/market/llm/chat" = {
@@ -1014,7 +997,7 @@ in
   # ── Firewall ──────────────────────────────────────────────────────────────
   # Nginx owns :80 and nothing else on the box holds a public port: LosOS
   # Git binds a Unix socket and 127.0.0.1 (modules/repos.nix), LosOS Cloud a
-  # socket (modules/cloud.nix), the lososd API is loopback, and neither Kubernetes
+  # socket (modules/cloud.nix), the lososd API is loopback, and neither k3s
   # instance adds to allowedTCPPorts, so 6443/9345/10250/10260 stay closed
   # against NixOS' default-deny firewall. The port is opened whenever the front
   # vhost has any route to serve — the admin SPA, LosOS Cloud or Git — because

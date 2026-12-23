@@ -13,7 +13,7 @@ ho už používate iba cez webový prehliadač.
 
 | Čo vidíte             | Čo to je                                                                                        |
 | --------------------- | ----------------------------------------------------------------------------------------------- |
-| **LosOS Cloud**       | Vaše súbory, fotky, kalendáre, kontakty a tabule. Aplikácie Nextcloud sa s ním synchronizujú. Na `/cloud/`. |
+| **LosOS Cloud**       | Vaše súbory, fotky, kalendáre, kontakty a tabule. Aplikácia LosOS sa s ním synchronizuje. Na `/cloud/`. |
 | **LosOS Repos**         | Vaše repozitáre kódu, predvolene zapnuté. Vlastný Git server zariadenia. Na `/repos/`.           |
 | **Admin stránky**     | Tu zariadenie nastavujete a staráte sa oň. Na `/`, dostupné iba z vašej lokálnej siete.         |
 | **Mesh**              | Voliteľné. Voľný disk a CPU požičané iným zariadeniam LosOS a požičané od nich.                  |
@@ -21,7 +21,7 @@ ho už používate iba cez webový prehliadač.
 
 ## Čím sa líši od NAS \{#what-makes-it-different-from-a-nas}
 
-![Vnútri zariadenia: nginx sú jediné vstupné dvere a vedú k LosOS Cloud, LosOS Repos a admin stránkam; za nimi riadiaci démon a vedľa neho obe aplikácie, vlastný cluster zariadenia pre aplikácie inštalované ako shared a agent mesh siete; pod nimi systémový disk v RAM a jeden šifrovaný zväzok.](@site/docs/img/box-architecture-sk.svg)
+![Vnútri zariadenia: nginx sú jediné vstupné dvere a vedú k LosOS Cloud, LosOS Repos a admin stránkam; za nimi riadiaci démon a vedľa neho obe aplikácie, rootless Docker pre každý účet pre aplikácie inštalované ako shared a Docker Swarm s routing mesh, šifrovanou overlay sieťou losos-mesh a spoločným úložiskom Hivemind; pod nimi systémový disk v RAM a jeden šifrovaný zväzok.](@site/docs/img/box-architecture-sk.svg)
 
 - **Zabudne všetko, čo nepotrebuje.** Zariadenie pri každom štarte zostaví
   svoj systémový disk úplne nanovo. Prežijú iba vaše dáta, nastavenia, ktoré
@@ -48,7 +48,7 @@ ho už používate iba cez webový prehliadač.
 - Nie je to univerzálny server. Bez shellu nikto nedokáže zariadenie
   nastaviť do stavu, ktorý nikto nezapísal.
 - Nie je to záloha. Zariadenie je jedna kópia. Všetko, o čo nesmiete prísť,
-  majte ešte v ďalšej kópii. Jednou z možností sú desktopoví a mobilní
-  klienti LosOS Cloud.
-- Nie je to hotové. Trh, jeden spoločný priestor úložiska naprieč
-  zariadeniami a podpísaný inštalátor ešte len prídu.
+  majte ešte v ďalšej kópii. Jednou z možností je aplikácia LosOS.
+- Nie je to hotové. Trh, jeden spoločný priestor úložiska Hivemind naprieč
+  zariadeniami cez šifrovanú overlay sieť Docker Swarmu a podpísaný inštalátor
+  ešte len prídu.

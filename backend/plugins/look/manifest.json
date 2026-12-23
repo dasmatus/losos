@@ -4,7 +4,7 @@
   "routes": [
     { "method": "GET", "path": "/api/look" },
     { "method": "POST", "path": "/api/look" },
-    { "method": "PUT", "path": "/api/look/background", "maxBody": 8650752 },
+    { "method": "PUT", "path": "/api/look/background", "maxBody": 25427968 },
     { "method": "DELETE", "path": "/api/look/background" },
     { "method": "GET", "path": "/api/look/background", "unguarded": true },
     { "method": "GET", "path": "/api/look/background/{name}" },
@@ -17,7 +17,7 @@
     { "path": "${LOSOS_STATE_DIR:-/var/lib/losos}/looks", "access": "rw" }
   ],
   "locks": ["look"],
-  "limits": { "memoryMiB": 64, "timeoutSecs": 10 },
+  "limits": { "memoryMiB": 128, "timeoutSecs": 10 },
   "config": {
     "lookFile": "${LOSOS_STATE_DIR:-/var/lib/losos}/look.json",
     "backgroundFile": "${LOSOS_STATE_DIR:-/var/lib/losos}/background.img",

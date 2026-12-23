@@ -102,7 +102,7 @@ async function openSkills(): Promise<Page> {
   await stubStoreApi(page);
 
   await page.goto(origin + '/apps?view=skills', { waitUntil: 'networkidle' });
-
+  await page.locator('[data-skill-name]').first().waitFor();
   (page as Page & { __errors?: string[] }).__errors = errors;
   return page;
 }
@@ -146,14 +146,11 @@ await check('default skill repositories render with their sources', async () => 
 
 await check('Anthropic document-format skills do not appear', async () => {
   const page = await openSkills();
+  // A general-purpose Anthropic skill remains, and the list is drawn once it shows.
+  await page.locator('[data-repo="anthropics/skills"] [data-skill-name="brand-guidelines"]').waitFor();
   for (const name of ['docx', 'pdf', 'pptx', 'xlsx']) {
     assert.equal(await page.locator(`[data-skill-name="${name}"]`).count(), 0, `${name} is excluded`);
   }
-  assert.equal(
-    await page.locator('[data-repo="anthropics/skills"] [data-skill-name="brand-guidelines"]').count(),
-    1,
-    'a general-purpose Anthropic skill remains',
-  );
   await clean(page);
 });
 

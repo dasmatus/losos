@@ -298,7 +298,7 @@ function Planner({ calendars, onCalendars }: { calendars: CalendarInfo[]; onCale
             <PaneHeader title={t("calendar.title")} summary={t("calendar.summary")} />
           </div>
           <div className="flex min-w-0 flex-wrap gap-2 max-sm:mb-4">
-            <Button variant="secondary" onClick={() => setDialog("subscribe")}>
+            <Button variant="secondary" onClick={() => setDialog("subscribe")} data-task="subscribe-calendar">
               <KeylineIcon icon={Link} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
               {t("calendar.subscribe")}
             </Button>
@@ -306,7 +306,7 @@ function Planner({ calendars, onCalendars }: { calendars: CalendarInfo[]; onCale
               <KeylineIcon icon={Upload} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
               {t("calendar.import")}
             </Button>
-            <Button onClick={() => newAt(`${view === "week" && focus !== today ? from : today}T${nextHour()}`)} disabled={own.length === 0}>
+            <Button onClick={() => newAt(`${view === "week" && focus !== today ? from : today}T${nextHour()}`)} disabled={own.length === 0} data-task="new-event">
               <KeylineIcon icon={CalendarPlus} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
               {t("calendar.new")}
             </Button>

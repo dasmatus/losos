@@ -369,78 +369,6 @@
     "message": "Losos ist Slowakisch für Lachs. An Halloween ist das Logo ein Teller davon.",
     "description": "The tooltip on the logo on 31 October, when it is a plate of salmon"
   },
-  "losos.home.feature.cloud.title": {
-    "message": "LosOS Cloud"
-  },
-  "losos.home.feature.cloud.body": {
-    "message": "Deine Dateien, Fotos, Kalender, Kontakte und Boards, im Browser und in den Desktop- und Handy-Apps von Nextcloud."
-  },
-  "losos.home.feature.git.title": {
-    "message": "LosOS Repos"
-  },
-  "losos.home.feature.git.body": {
-    "message": "Ihre Code-Repositorys, auf derselben Box und hinter demselben Passwort. Der eigene Git-Server der Box."
-  },
-  "losos.home.feature.self.title": {
-    "message": "Jeden Morgen ein frisches System"
-  },
-  "losos.home.feature.self.body": {
-    "message": "Jeder Neustart baut das System neu aus seiner Beschreibung, und deine Dateien und Einstellungen bleiben auf der verschlüsselten Platte."
-  },
-  "losos.home.feature.disk.title": {
-    "message": "Eine verschlüsselte Platte"
-  },
-  "losos.home.feature.disk.body": {
-    "message": "Ihre Daten liegen auf einem verschlüsselten Laufwerk. Auf einem Rechner mit TPM-Chip bleibt der Schlüssel im Chip."
-  },
-  "losos.home.feature.password.title": {
-    "message": "Ein Passwort, keine Shell"
-  },
-  "losos.home.feature.password.body": {
-    "message": "Es gibt keine Anmeldekonsole und kein SSH. Du bedienst die Box im Webbrowser, und ein Passwort, das du beim Einrichten der Box setzt, öffnet die Verwaltung, LosOS Cloud und LosOS Repos."
-  },
-  "losos.home.feature.lan.title": {
-    "message": "Läuft auch ohne Internet"
-  },
-  "losos.home.feature.lan.body": {
-    "message": "Dateien, Apps und Verwaltung laufen im lokalen Netz weiter, wenn das Internet ausfällt. Die Box liefert außerdem ihre eigene Kopie dieses Handbuchs aus, mit Suche."
-  },
-  "losos.home.step.install.title": {
-    "message": "Installieren"
-  },
-  "losos.home.step.install.body": {
-    "message": "Schreiben Sie das Installationsprogramm auf einen USB-Stick und starten Sie den Rechner davon. Es stellt eine Frage, löscht die Platten und installiert in etwa einer halben Stunde."
-  },
-  "losos.home.step.install.link": {
-    "message": "Installation"
-  },
-  "losos.home.step.first.title": {
-    "message": "Im Browser öffnen"
-  },
-  "losos.home.step.first.body": {
-    "message": "Der Bildschirm der Box zeigt ihre Adresse. Öffnen Sie sie auf einem beliebigen Computer im selben Netz, und ein Assistent in drei Schritten setzt Ihr Passwort."
-  },
-  "losos.home.step.first.link": {
-    "message": "Der erste Start"
-  },
-  "losos.home.step.use.title": {
-    "message": "Benutzen"
-  },
-  "losos.home.step.use.body": {
-    "message": "Legen Sie Ihre Dateien ab und verbinden Sie Telefon und Computer. Danach braucht die Box weder Bildschirm noch Tastatur."
-  },
-  "losos.home.step.use.link": {
-    "message": "Die Verwaltung"
-  },
-  "losos.home.eyebrow": {
-    "message": "Für einen kleinen Computer zu Hause oder im Büro"
-  },
-  "losos.home.lead": {
-    "message": "Eine Box für Ihre Dateien, die sich selbst pflegt."
-  },
-  "losos.home.body": {
-    "message": "LosOS macht aus einem alten Büro-Mini-PC oder einem anderen kleinen 64-Bit-PC Ihre eigene Cloud. Sie installieren es einmal von einem USB-Stick und bedienen es danach im Webbrowser. Es startet jede Nacht neu und spielt seine Updates selbst ein."
-  },
   "losos.home.cta.install": {
     "message": "LosOS installieren"
   },
@@ -456,14 +384,8 @@
   "losos.home.screen.caption": {
     "message": "Die Verwaltung, in der Sie die Box einrichten und pflegen."
   },
-  "losos.home.features.title": {
-    "message": "Was Sie bekommen"
-  },
-  "losos.home.steps.title": {
-    "message": "In drei Schritten zur laufenden Box"
-  },
   "losos.home.setups.title": {
-    "message": "Von einer Box bis zur Firma"
+    "message": "Ein Bach oder ein ganzes Delta"
   },
   "losos.home.setups.body": {
     "message": "Jede Box beginnt allein, in einem Heimnetz. Später kann sie über einen Edge-Server eine öffentliche Adresse bekommen, ohne dass zu Hause ein Port offen ist. Sie kann auch freien Speicher und Rechenzeit an andere Boxen verleihen, nur in den Stunden, die Sie wählen. Eine Firma kann mehrere Boxen hinter einem eigenen Edge betreiben. Für jeden dieser Schritte ändern Sie Einstellungen und installieren nichts neu."
@@ -496,7 +418,7 @@
     "message": "Sie können es zuerst in einer virtuellen Maschine ausprobieren. QEMU, virt-manager und VirtualBox funktionieren."
   },
   "losos.home.closing.title": {
-    "message": "Das Installationsprogramm holen"
+    "message": "Schwimmen Sie los"
   },
   "losos.home.closing.body": {
     "message": "Jede Veröffentlichung enthält das Installations-ISO und seine Prüfsumme. Wie Sie es auf einen USB-Stick schreiben, zeigt die Seite Installation im Handbuch."
@@ -593,7 +515,7 @@
     "message": "LosOS Cloud"
   },
   "losos.companies.box.cloud.body": {
-    "message": "Dateien, Fotos, Kalender, Kontakte und Boards, im Browser und in den Desktop- und Handy-Apps von Nextcloud. Jede Kollegin und jeder Kollege bekommt ein Konto."
+    "message": "Dateien, Fotos, Kalender, Kontakte und Boards, im Browser und in der LosOS-App. Jede Kollegin und jeder Kollege bekommt ein Konto."
   },
   "losos.companies.box.git.title": {
     "message": "LosOS Repos"
@@ -642,9 +564,6 @@
   },
   "losos.companies.box.backup.body": {
     "message": "Kopien gehen in einen S3-kompatiblen Bucket Ihrer Wahl, bei einem Anbieter in der EU oder in Ihrem eigenen Netz, verschlüsselt mit Ihrem Wiederherstellungscode, bevor sie die Box verlassen."
-  },
-  "losos.companies.eu.nextcloud": {
-    "message": "LosOS Cloud spricht sein Protokoll, deshalb synchronisieren seine Desktop- und Handy-Apps mit der Box. Entwickelt von der Nextcloud GmbH in Stuttgart."
   },
   "losos.companies.eu.nixos": {
     "message": "Das System, aus dem sich jede Box baut. Betreut von der NixOS Foundation in den Niederlanden."
@@ -842,7 +761,7 @@
     "message": "Alles, was Ihr Team heute mietet, auf Hardware, die Ihnen gehört"
   },
   "losos.companies.eu.title": {
-    "message": "Gebaut auf Software aus Deutschland und den Niederlanden"
+    "message": "Gebaut auf Software aus den Niederlanden"
   },
   "losos.companies.eu.languages": {
     "message": "Die Verwaltung und dieses Handbuch gibt es auf Englisch, Slowakisch und Deutsch. LosOS Cloud und LosOS Repos folgen der Browsersprache jeder Person und können noch viele mehr."
@@ -892,5 +811,68 @@
   "losos.tabs.menu": {
     "message": "Menü",
     "description": "The no-script phone menu link"
+  },
+  "losos.home.river.title": {
+    "message": "Holen Sie Ihre Dateien nach Hause"
+  },
+  "losos.home.river.body": {
+    "message": "Losos ist das slowakische Wort für Lachs, den Fisch, der dorthin zurückschwimmt, wo er herkommt. LosOS macht aus einem alten Büro-Mini-PC oder einem anderen kleinen 64-Bit-PC Ihre eigene Cloud."
+  },
+  "losos.home.river.install.title": {
+    "message": "Ein Stick, eine Frage"
+  },
+  "losos.home.river.install.body": {
+    "message": "Starten Sie den Rechner vom USB-Stick. Das Installationsprogramm stellt eine Frage, löscht die Festplatten und ist nach etwa einer halben Stunde fertig."
+  },
+  "losos.home.river.password.title": {
+    "message": "Hier folgt ihm niemand hinein"
+  },
+  "losos.home.river.password.body": {
+    "message": "Die Box hat keine Anmeldekonsole und kein SSH. Sie nutzen sie im Webbrowser, mit einem Passwort, das Sie selbst festlegen."
+  },
+  "losos.home.river.night.title": {
+    "message": "Jede Nacht ein großer Sprung"
+  },
+  "losos.home.river.night.body": {
+    "message": "Um 00:07 startet sie neu und baut ihr System von Grund auf neu auf. Um 03:00 installiert sie ihr eigenes Update."
+  },
+  "losos.home.river.lan.title": {
+    "message": "Hier oben ist das Wasser ruhig"
+  },
+  "losos.home.river.lan.body": {
+    "message": "Wenn das Internet ausfällt, laufen Ihre Dateien, Ihre Apps und die Verwaltungsseiten im eigenen Netzwerk weiter."
+  },
+  "losos.home.river.disk.title": {
+    "message": "Zu Hause"
+  },
+  "losos.home.river.disk.body": {
+    "message": "Ihre Dateien liegen auf einer verschlüsselten Festplatte in Ihrem eigenen Haus. Mit einem TPM-Chip im Rechner bleibt der Schlüssel im Chip."
+  },
+  "losos.home.screens.title": {
+    "message": "Eine kleine Box für"
+  },
+  "losos.home.screens.photos": {
+    "message": "Fotos"
+  },
+  "losos.home.screens.notes": {
+    "message": "Notizen"
+  },
+  "losos.home.screens.code": {
+    "message": "Code"
+  },
+  "losos.home.screens.mail": {
+    "message": "E-Mails"
+  },
+  "losos.home.screens.slides": {
+    "message": "Folien"
+  },
+  "losos.home.screens.budget": {
+    "message": "das Budget"
+  },
+  "losos.home.screens.diagrams": {
+    "message": "Diagramme"
+  },
+  "losos.home.screens.alt": {
+    "message": "Bildschirme der Apps auf der Box, die sich nacheinander ineinander auflösen"
   }
 }

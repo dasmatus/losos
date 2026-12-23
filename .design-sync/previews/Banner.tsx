@@ -17,7 +17,7 @@ export const Failed = () => (
     <Banner
       kind="failed"
       title="Rebuild failed"
-      message="builder for '/nix/store/…-nextcloud.drv' failed with exit code 1"
+      message="builder for '/nix/store/…-losos-cloud.drv' failed with exit code 1"
     />
   </div>
 );

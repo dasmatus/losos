@@ -74,7 +74,7 @@ const ON_PANE_OTHER: Record<string, string> = Object.fromEntries(
           : option.name === 'updates.channel'
             ? [[option.name, 'history']]
             : option.name === 'ai.disable' ||
-                option.name === 'ai.office.enable' ||
+                /^ai\.(office\.enable|thinking)$/.test(option.name) ||
                 option.name === 'ai.review.enable' ||
                 option.name === 'ai.issues.enable' ||
                 option.name === 'assistant.enable' ||
@@ -467,7 +467,7 @@ await check('History: Update now builds a newer version, and says so when there 
     const statuses: string[] = [];
     await page.route('**/api/status', (route) => {
       statuses.push(route.request().method());
-      return json(route, 200, took ? { state: 'building', progress: 10, message: 'rebuild started', job: 'job-7' } : { state: 'idle', progress: 0, message: '' });
+      return json(route, 200, took && updates.length > 0 ? { state: 'building', progress: 10, message: 'rebuild started', job: 'job-7' } : { state: 'idle', progress: 0, message: '' });
     });
     await page.route('**/api/config/update', (route) => {
       updates.push(route.request().method());
@@ -568,12 +568,12 @@ await check('History on a box with LosOS Repos off says so and still lists the c
 await check('the Apps pane draws every box-wide setting of both apps, and Apply writes their lines', async () => {
   assert.equal(ON_APPS.length, 4, `expected 1 LosOS Cloud and 3 LosOS Repos settings, the document has ${ON_APPS.length}`);
   const { page, applies, errors, atLoad } = await open({ path: '/apps', overrides: { 'cloud.trashDays': '14' } });
-  // Each app's settings are folded away until its fold is opened.
   await main(page).getByTestId('accordion-cloud').waitFor();
   assert.equal(await main(page).getByTestId('site-cloud').isVisible(), false, 'the LosOS Cloud fold starts open');
   await main(page).getByTestId('accordion-cloud').getByRole('button').first().click();
+  // The LosOS Cloud fold grows for 200 ms; a press on LosOS Repos while it moves can land on the growing panel.
+  await main(page).getByTestId('site-cloud').waitFor().then(() => main(page).getByTestId('accordion-cloud').evaluate((el) => Promise.all(el.getAnimations({ subtree: true }).map((a) => a.finished.catch(() => a)))));
   await main(page).getByTestId('accordion-repos').getByRole('button').first().click();
-  await main(page).getByTestId('site-cloud').waitFor();
   await main(page).getByTestId('site-repos').waitFor();
   for (const name of ON_APPS) {
     assert.equal(await row(page, name).count(), 1, `losos.${name} has no row on the Apps pane`);

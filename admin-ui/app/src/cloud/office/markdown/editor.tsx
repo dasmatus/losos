@@ -16,6 +16,7 @@
  * screen. PDF prints the read side, or every slide a page. */
 
 import * as React from "react";
+import { useDocumentTitle } from "@/lib/use-document-title";
 import { createPortal } from "react-dom";
 import { useNavigate } from "react-router-dom";
 import { EditorSelection, Prec } from "@codemirror/state";
@@ -123,9 +124,7 @@ export function MarkdownOffice({ entry: first, onClose }: { entry: Entry; onClos
     return () => ac.abort();
   }, [entry.id]);
 
-  React.useEffect(() => {
-    document.title = `${shownName(entry.name)} · LosOS`;
-  }, [entry.name]);
+  useDocumentTitle(`${shownName(entry.name)} · LosOS`);
 
   // This person's colour and picture from their profile, as the shared
   // editor shows them to the others.

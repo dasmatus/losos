@@ -11,7 +11,9 @@
 //! The language comes from `--lang`, else `LC_ALL`, `LC_MESSAGES` and `LANG`,
 //! the way a terminal program reads it: Slovak, German, else English.
 
+mod auth;
 mod messages;
+mod self_update;
 
 use std::collections::HashMap;
 use std::sync::atomic::{AtomicU8, Ordering};
@@ -19,7 +21,6 @@ use std::sync::OnceLock;
 
 use unicode_normalization::UnicodeNormalization;
 
-/// A plain string, or plural forms chosen by `count`.
 #[derive(Debug, Clone, Copy)]
 pub(crate) enum Text {
     One(&'static str),
@@ -85,7 +86,6 @@ impl Locale {
         Locale::En
     }
 }
-
 static CURRENT: AtomicU8 = AtomicU8::new(0);
 
 pub fn set_locale(locale: Locale) {
@@ -162,7 +162,7 @@ struct Catalogue {
 fn catalogue() -> &'static Catalogue {
     static CATALOGUE: OnceLock<Catalogue> = OnceLock::new();
     CATALOGUE.get_or_init(|| Catalogue {
-        tui: messages::TUI.iter().copied().collect(),
+        tui: self_update::SelfUpdate::entries().copied().collect(),
         web: web::WEB.iter().copied().collect(),
     })
 }

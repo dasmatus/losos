@@ -9,6 +9,7 @@
 //! config truncated by a crash or by two concurrent writers would fail every
 //! later rebuild with nobody able to log in and repair it.
 
+mod config_health;
 mod edge_path;
 
 use crate::losos::Losos;
@@ -16,6 +17,7 @@ use crate::model::State;
 use crate::overrides::DEFAULT_OVERRIDES_NIX;
 use crate::supervisor;
 use anyhow::Context;
+use config_health::ConfigHealth;
 use std::fmt::Write as _;
 use std::io::Write;
 use std::os::unix::fs::{DirBuilderExt, OpenOptionsExt};
@@ -26,7 +28,7 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 /// Where everything lives. Resolved once from the environment.
 #[derive(Debug, Clone)]
 pub struct Paths {
-    /// `$LOSOS_STATE_DIR`, holding `state.json` and `rebuild.log`.
+    /// `$LOSOS_STATE_DIR`, holding `state.json`.
     pub state_dir: PathBuf,
     /// `$LOSOS_OVERRIDES` — replaced by `apply` / `factory-reset`, line-patched
     /// by `change --mode`. The only Nix file the control plane writes.
@@ -86,11 +88,6 @@ impl Paths {
     #[must_use]
     pub fn state_file(&self) -> PathBuf {
         self.state_dir.join("state.json")
-    }
-
-    #[must_use]
-    pub fn rebuild_log(&self) -> PathBuf {
-        self.state_dir.join("rebuild.log")
     }
 
     /// The owner's own apps (`crate::user_apps`), beside the state.
@@ -992,8 +989,7 @@ fn resolve_host(host: &str) -> Vec<std::net::IpAddr> {
     use std::net::ToSocketAddrs;
     (host, 0)
         .to_socket_addrs()
-        .map(|a| a.map(|s| s.ip()).collect())
-        .unwrap_or_default()
+        .map_or_default(|a| a.map(|s| s.ip()).collect())
 }
 
 /// Tell the tunnel units which edge the scan chose (modules/proxy.nix reads
@@ -2351,8 +2347,11 @@ impl Losos for IoLosos {
         supervisor::spawn_rebuild(self, job)
     }
 
-    fn rebuild_log_tail(&mut self) -> anyhow::Result<String> {
-        Ok(supervisor::log_tail(&self.paths.rebuild_log()))
+    fn rebuild_log_tail(&mut self, job: &str) -> anyhow::Result<String> {
+        Ok(supervisor::Output::last_line(
+            &supervisor::rebuilds(&self.paths),
+            job,
+        ))
     }
 
     fn cloud_request(
@@ -3021,17 +3020,8 @@ impl Losos for IoLosos {
         Ok(Some(sha))
     }
 
-    fn config_repair(&mut self) -> anyhow::Result<()> {
-        // /etc/nixos stopped being a repository (an interrupted write can
-        // corrupt .git beyond git's own repair): make a fresh one with the
-        // files as they are, so the box keeps rebuilding and the mirror
-        // follows again. History is new; a mirror with the old one reports
-        // diverged, which the History pane explains.
-        let out = git(&self.paths, false, &["init", "-q"])?;
-        if !out.status.success() {
-            anyhow::bail!("git init: {}", first_line(&out.stderr));
-        }
-        Ok(())
+    fn config_heal(&mut self) -> anyhow::Result<bool> {
+        ConfigHealth::new(&self.paths).heal()
     }
 
     fn config_fetch(&mut self, url: &str, branch: &str) -> anyhow::Result<Option<String>> {
@@ -3073,6 +3063,7 @@ impl Losos for IoLosos {
 
     fn config_fast_forward(&mut self, to: &str) -> anyhow::Result<()> {
         git_ok(&self.paths, false, &["merge", "-q", "--ff-only", to])?;
+        ConfigHealth::new(&self.paths).settle_files();
         tracing::info!(sha = to, "fast-forwarded the configuration repository");
         Ok(())
     }
@@ -3306,6 +3297,7 @@ impl Losos for IoLosos {
                 &["commit-tree", &tree, "-p", &head, "-m", subject, "-m", body],
             )?;
             git_ok(&self.paths, false, &["merge", "-q", "--ff-only", &commit])?;
+            ConfigHealth::new(&self.paths).settle_files();
             tracing::info!(sha = %commit, upstream, "followed the published tree");
             Some(commit)
         };

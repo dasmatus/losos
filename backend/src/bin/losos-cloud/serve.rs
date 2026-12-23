@@ -35,6 +35,10 @@ pub(crate) struct ServeArgs {
     /// which on the box has no network.
     #[arg(long)]
     webcal_socket: Option<PathBuf>,
+    /// The socket of the PDF maker (`modules/office-pdf.nix`).
+    /// Without it LosOS Office offers no PDF.
+    #[arg(long)]
+    pdf_socket: Option<PathBuf>,
 }
 
 /// How this box reaches the others of the mesh.
@@ -90,6 +94,7 @@ impl ServeArgs {
                 trash_days: self.trash_days,
                 knowledge_bases: self.knowledge_bases,
                 webcal_socket: self.webcal_socket,
+                pdf_socket: self.pdf_socket,
             },
         )?);
         if self.watch {

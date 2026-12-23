@@ -13,6 +13,8 @@ inde vo fedivesmíre (Mastodon a iné servery ActivityPub). Oboje nájdete na
 `https://<adresa>/forum/` a `https://<adresa>/blog/`, v bočnom paneli pod
 **Fórum** a **Blogy**.
 
+![LosOS Fórum v pohľade kategórií so sekciami General, Announcements, Lounge a Blog comments a prepínačom na vytvorenie novej kategórie.](@site/docs/img/forum.png)
+
 ## Kto môže čítať a kto písať
 
 Fórum a blogy si môže prečítať ktokoľvek, kto sa k zariadeniu dostane, aj

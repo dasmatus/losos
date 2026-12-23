@@ -1,6 +1,6 @@
 import * as React from "react";
 import { KeylineIcon } from "@/lib/icon";
-
+import { PersonPopover } from "@/people/person-popover";
 import { PersonAvatar, RoleBadge, type PersonLike } from "@/components/person";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
@@ -175,7 +175,7 @@ function ReportsSection({ view, data, disabled }: { view: ModerationView; data: 
 
 function thingOf(report: Report): MessageKey {
   if (report.app === "profile") {
-    return report.ref === "banner" ? "moderation.report.thing.banner" : "moderation.report.thing.picture";
+    return report.ref === "banner" || report.ref === "accolades" ? `moderation.report.thing.${report.ref}` : "moderation.report.thing.picture";
   }
   if (report.app === "mail" || report.app === "chat") return "moderation.report.thing.message";
   return "moderation.report.thing.other";
@@ -295,9 +295,9 @@ function PeopleSection({ view, data, disabled }: { view: ModerationView; data: M
         {view.people.map((person, i) => (
           <StackRow key={person.name} last={i === view.people.length - 1} className="gap-1.5" data-testid="moderation-person" data-person={person.name}>
             <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-              <PersonAvatar person={person} size="md" showRole />
+              <PersonPopover who={person} picture><PersonAvatar person={person} size="md" showRole /></PersonPopover>
               <div className="min-w-0 flex-1">
-                <p className="truncate text-sm leading-snug text-ink">{person.displayName}</p>
+                <p className="truncate text-sm leading-snug text-ink"><PersonPopover who={person}>{person.displayName}</PersonPopover></p>
                 <p className="truncate text-[12.5px] leading-snug text-muted">@{person.name}</p>
               </div>
               <div className="flex shrink-0 flex-wrap items-center gap-1.5">

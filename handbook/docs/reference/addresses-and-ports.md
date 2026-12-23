@@ -19,8 +19,7 @@ sidebar_position: 1
 | `/setup/losos-ca.crt`         | The box's certificate                               | the local network only              |
 | `/setup/trust.ts`, `/setup/trust.ps1` | The one-line certificate installers          | the local network only              |
 | `/cloud/`                     | LosOS Cloud                                         | anyone, and through an edge         |
-| `/remote.php/`, `/status.php`, `/ocs/`, `/index.php/` | What the Nextcloud apps, calendar apps and file managers call | anyone, and through an edge |
-| `/nextcloud/`                 | The same, at the address a box's Nextcloud used     | anyone, and through an edge         |
+| `/remote.php/`, `/status.php`, `/ocs/`, `/index.php/` | What the LosOS app, calendar apps and file managers call | anyone, and through an edge |
 | `/repos/`                       | LosOS Repos                                           | anyone, and through an edge         |
 
 :::note[What the local network means]

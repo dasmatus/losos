@@ -38,8 +38,8 @@ export const STEPS: readonly StepMeta[] = [
 export const STEP_COUNT = STEPS.length;
 
 /** 0-based position of `id`. Total: every StepId is in STEP_IDS by construction. */
-export function stepIndex(id: StepId): number {
-  return STEP_IDS.indexOf(id);
+export function stepIndex(id: StepId, steps: readonly StepId[] = STEP_IDS): number {
+  return steps.indexOf(id);
 }
 
 /** The step's title in the current language. Call while rendering a
@@ -54,11 +54,11 @@ export function stepTitle(id: StepId): string {
  * Returning null rather than clamping is deliberate: the footer decides
  * whether Back exists by asking for one, and clamping would give it a Back
  * button on step 1 that moves nowhere. */
-export function nextStep(id: StepId): StepId | null {
-  return STEP_IDS[stepIndex(id) + 1] ?? null;
+export function nextStep(id: StepId, steps: readonly StepId[] = STEP_IDS): StepId | null {
+  return steps[stepIndex(id, steps) + 1] ?? null;
 }
 
-export function previousStep(id: StepId): StepId | null {
-  const index = stepIndex(id);
-  return index <= 0 ? null : (STEP_IDS[index - 1] ?? null);
+export function previousStep(id: StepId, steps: readonly StepId[] = STEP_IDS): StepId | null {
+  const index = stepIndex(id, steps);
+  return index <= 0 ? null : (steps[index - 1] ?? null);
 }

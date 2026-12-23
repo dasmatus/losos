@@ -31,6 +31,7 @@ let
         pkgs.sqlite
       ];
     };
+  screens = import ./screens { inherit pkgs; };
 in
 
 pkgs.testers.nixosTest {
@@ -38,8 +39,19 @@ pkgs.testers.nixosTest {
   globalTimeout = 2 * 3600;
 
   nodes = {
-    boxa = box "boxa";
-    boxb = box "boxb";
+    teambox = box "teambox";
+    labbox = box "labbox";
+    # The handbook's pictures of the edgeless mesh, from a laptop on the LAN.
+    laptop =
+      { nodes, ... }:
+      {
+        imports = [ screens.browser ];
+        virtualisation.vlans = [ 77 ];
+        networking.hosts = {
+          ${nodes.teambox.networking.primaryIPAddress} = [ "teambox.local" ];
+          ${nodes.labbox.networking.primaryIPAddress} = [ "labbox.local" ];
+        };
+      };
   };
 
   testScript = ''
@@ -49,42 +61,18 @@ pkgs.testers.nixosTest {
     import shlex
     import time
 
-    # Presenter-only hooks. An ordinary flake check has no DEMO directory:
-    # it opens no host ports, writes no credentials and never waits here.
-    DEMO = os.environ.get("LOSOS_EDGELESS_DEMO_DIR")
-    PAUSE = os.environ.get("LOSOS_EDGELESS_DEMO_PAUSE") == "1"
-    PORTS = {"boxa": 18081, "boxb": 18082}
-    sequence = 0
+    ${screens.handbookScript}
+    ${builtins.readFile ./edgeless-mesh/pictures.py}
 
-    def note(path, text):
-        if DEMO:
-            fd = os.open(os.path.join(DEMO, path), os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
-            with os.fdopen(fd, "w") as f:
-                f.write(text)
+    ${builtins.readFile ./edgeless-mesh/presenter.py}
 
-    def event(step, caption):
-        global sequence
-        sequence += 1
-        print(f"\n=== {step}: {caption}\n")
-        if not DEMO:
-            return
-        fd = os.open(
-            os.path.join(DEMO, "timeline.jsonl"),
-            os.O_WRONLY | os.O_CREAT | os.O_APPEND,
-            0o600,
-        )
-        with os.fdopen(fd, "a") as f:
-            f.write(json.dumps({"n": sequence, "step": step, "caption": caption, "t": time.time()}) + "\n")
-        if PAUSE:
-            while not os.path.exists(os.path.join(DEMO, f"ack-{sequence}")):
-                time.sleep(1)
-
-    BOXES = {"boxa": boxa, "boxb": boxb}
+    boxa, boxb = teambox, labbox
+    BOXES = {"teambox": boxa, "labbox": boxb}
     PEOPLE = {
-        boxa: ("alice", "Alice-Test-Password-9"),
-        boxb: ("bre", "Bre-Test-Password-3"),
+        boxa: ("juraj", "Juraj-Test-Password-9"),
+        boxb: ("eva", "Eva-Test-Password-3"),
     }
-    NOTE = "The edgeless mesh carried this exact file.\n"
+    NOTE = "# Booth plan\n\nFour demo boxes, one banner, stickers on the table.\n"
     ANSWER_NOTE = "This offer must not cross after boxb changes its key.\n"
 
     def base(m):
@@ -247,7 +235,7 @@ pkgs.testers.nixosTest {
                     "losos-tunnel-client.service",
                     "losos-registrar-announce.service",
                     "losos-mesh-join.service",
-                    "rke2-agent.service",
+                    "losos-mesh-swarm.service",
                     "losos-inference-lend.service",
                 ):
                     m.fail(f"systemctl is-active --quiet {unit}")
@@ -286,13 +274,13 @@ pkgs.testers.nixosTest {
                 "# Edgeless presenter demo\n\n"
                 "Two complete, throwaway edgeless appliances are running in the NixOS test\n"
                 "driver. Accept each VM's self-signed TLS certificate in the browser.\n\n"
-                "- Box A: https://127.0.0.1:18081/ (`alice`)\n"
-                "- Box B: https://127.0.0.1:18082/ (`bre`)\n"
-                "- With `--host-mdns`: https://boxa.local/ and https://boxb.local/\n\n"
+                "- teambox: https://127.0.0.1:18081/ (`juraj`)\n"
+                "- labbox: https://127.0.0.1:18082/ (`eva`)\n"
+                "- With `--host-mdns`: https://teambox.local/ and https://labbox.local/\n\n"
                 "The passwords and spare admin keys are in `credentials.txt` beside this\n"
                 "file. Use the Mesh and Files pages to inspect discovery and the accepted\n"
-                "`edgeless-note.txt` share as the walk reaches those steps. Later steps rotate\n"
-                "Box B's mesh identity and prove that both handshake directions refuse it.\n\n"
+                "`Booth plan.md` share as the walk reaches those steps. Later steps rotate\n"
+                "labbox's mesh identity and prove that both handshake directions refuse it.\n\n"
                 "The driver stops both VMs when the walk finishes or fails. Press Enter at\n"
                 "each presenter prompt when `--pause` is on; there is no persistent VM to\n"
                 "reopen afterwards.\n",
@@ -323,14 +311,14 @@ pkgs.testers.nixosTest {
         event("2", "Each appliance found the other's .local address and _losos._tcp advert by real mDNS. The mesh link route is public; the owner API is not.")
 
         with subtest("a claimed owner shares a real file and the peer accepts and downloads it"):
-            upload(boxa, "edgeless-note.txt", NOTE)
-            note_id = file_id(boxa, "edgeless-note.txt")
+            upload(boxa, "Booth plan.md", NOTE)
+            note_id = file_id(boxa, "Booth plan.md")
             code, body = call(
                 boxa,
                 "POST",
                 "/cloud/api/mesh/shares",
                 cookies[boxa.name],
-                {"fileId": note_id, "to": "bre@boxb.local", "perm": "read"},
+                {"fileId": note_id, "to": "eva@labbox.local", "perm": "read"},
             )
             assert code == 201, (code, body)
             shared = json.loads(body)
@@ -358,7 +346,9 @@ pkgs.testers.nixosTest {
                 f"| jq -e '.[] | select(.id == \"{share_id}\" and .state == \"accepted\")'",
                 timeout=180,
             )
-        event("3", "Alice shared edgeless-note.txt from Box A; Bre accepted it and downloaded the exact file on Box B.")
+        with subtest("the handbook's pictures of the edgeless mesh"):
+            edgeless_pictures(PEOPLE[boxa][1], PEOPLE[boxb][1])
+        event("3", "Juraj shared Booth plan.md from teambox; Eva accepted it and downloaded the exact file on labbox.")
 
         with subtest("both databases pin exactly the key the peer advertises"):
             for m, peer in ((boxa, boxb), (boxb, boxa)):
@@ -400,7 +390,7 @@ pkgs.testers.nixosTest {
                 "POST",
                 "/cloud/api/mesh/shares",
                 cookies[boxa.name],
-                {"fileId": note_id, "to": "bre@boxb.local", "perm": "read"},
+                {"fileId": note_id, "to": "eva@labbox.local", "perm": "read"},
             )
             assert code == 201, (code, body)
             dial_offer = json.loads(body)["id"]
@@ -417,7 +407,7 @@ pkgs.testers.nixosTest {
             code, body = call(boxb, "GET", "/cloud/api/mesh/incoming", cookies[boxb.name])
             assert code == 200 and all(s["id"] != dial_offer for s in json.loads(body)), body
             assert pin(boxa, boxb) == old_pins[(boxa.name, boxb.name)]
-        event("5", "Box B rotated its mesh key. Box A refused to dial it, kept the old pin and did not deliver the new offer.")
+        event("5", "labbox rotated its mesh key. teambox refused to dial it, kept the old pin and did not deliver the new offer.")
 
         with subtest("the old pin also refuses boxb's answering-direction handshake"):
             upload(boxb, "answer-note.txt", ANSWER_NOTE)
@@ -427,7 +417,7 @@ pkgs.testers.nixosTest {
                 "POST",
                 "/cloud/api/mesh/shares",
                 cookies[boxb.name],
-                {"fileId": answer_id, "to": "alice@boxa.local", "perm": "read"},
+                {"fileId": answer_id, "to": "juraj@teambox.local", "perm": "read"},
             )
             assert code == 201, (code, body)
             answer_offer = json.loads(body)["id"]

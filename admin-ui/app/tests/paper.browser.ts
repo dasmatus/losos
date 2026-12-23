@@ -75,7 +75,7 @@ console.log('paper checks');
 
 await check('New document makes the next free Untitled document.paperx, packed by the box, and opens it in Office', async () => {
   const { page, context, errors, made } = await openCloud('/cloud/files', { taken: ['Untitled document.paperx'] });
-  await page.getByRole('button', { name: 'New document' }).click();
+  for (const what of ['menu', 'paper']) await page.locator(`[data-new=${what}]`).click();
   await page.waitForURL(/\/cloud\/office\/\d+$/);
   assert.equal(made.length, 1, JSON.stringify(made));
   assert.equal(made[0]!.path, 'Untitled document 2.paperx');
@@ -91,7 +91,7 @@ await check('New document makes the next free Untitled document.paperx, packed b
 
 await check('New presentation starts with a title slide and one more', async () => {
   const { page, context, made } = await openCloud('/cloud/files');
-  await page.getByRole('button', { name: 'New presentation' }).click();
+  for (const what of ['menu', 'slides']) await page.locator(`[data-new=${what}]`).click();
   await page.waitForURL(/\/cloud\/office\/\d+$/);
   assert.equal(made[0]!.path, 'Untitled presentation.slidesx');
   assert.equal(made[0]!.pack, '1');
@@ -100,15 +100,15 @@ await check('New presentation starts with a title slide and one more', async () 
   await context.close();
 });
 
-await check('New template starts with a title page in the STN stylesheet', async () => {
+await check('New template starts with a title page in the STN 01 6910 look', async () => {
   const { page, context, made } = await openCloud('/cloud/files');
-  await page.getByRole('button', { name: 'New template' }).click();
+  for (const what of ['menu', 'tmplt']) await page.locator(`[data-new=${what}]`).click();
   await page.waitForURL(/\/cloud\/office\/\d+$/);
   assert.equal(made[0]!.path, 'Untitled template.tmpltx');
   assert.equal(made[0]!.pack, '1');
   assert.equal(
     made[0]!.body,
-    '# Untitled template\n\nYour name and the date\n\n<PageBreak />\n\n## The first point\n\nWhat it is about\n',
+    '---\ntemplate: stn-01-6910\n---\n\n# Untitled template\n\nYour name and the date\n\n<PageBreak />\n\n## The first point\n\nWhat it is about\n',
   );
   await page.locator('[data-paper-office=tmplt]').waitFor();
   await page.locator('[data-testid=paper-editor][data-ready]').waitFor();
@@ -308,7 +308,7 @@ Mention the stove.
 await check('a presentation has its slides in a strip and plays full screen', async () => {
   const { page, context, errors, room } = await openPaper('Trip.slides', DECK);
   const strip = page.getByTestId('paper-filmstrip');
-  await strip.waitFor();
+  await strip.locator('button').nth(2).waitFor();
   assert.equal(await strip.locator('button').count(), 3);
   // A new slide from the bar lands in the file.
   await caretAfter(page, 'Route');
@@ -370,7 +370,7 @@ await check('a real PowerPoint deck converts into slides that open in the strip'
 
   const { page, context, errors, room } = await openPaper('Udalosti zo zivota itakov IV_OST.slides', out.body);
   const strip = page.getByTestId('paper-filmstrip');
-  await strip.waitFor();
+  await strip.locator('button').nth(3).waitFor();
   assert.equal(await strip.locator('button').count(), 4);
   await page.getByTestId('paper-present').click();
   await page.keyboard.press('Home');

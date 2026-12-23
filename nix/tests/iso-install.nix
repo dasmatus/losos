@@ -6,10 +6,11 @@
 # formats with disko from the clone and runs nixos-install from the clone.
 # The VM then powers off, the disk boots on its own (SeaBIOS, GRUB, LUKS
 # opened by the keyfile in the initrd, since the VM has no TPM), the
-# box's front door answers on port 80 and lososd answers behind it. That is the check the other install
-# tests leave out: install.nix formats through a prebuilt disko script and
-# installs the test system, tpm.nix the same with swtpm, and CI's iso job
-# boots the medium but stops at the installer's first DNS query.
+# box's front door answers on port 80, lososd answers behind it and an
+# Apply reads the installed /etc/nixos (iso-install/apply.py). The other
+# install tests leave that out: install.nix and tpm.nix format through a
+# prebuilt disko script and install the test system, and CI's iso job stops
+# at the installer's first DNS query.
 #
 # It runs offline, in the Nix sandbox or a session without network. Three
 # things make that work:
@@ -151,13 +152,11 @@ pkgs.testers.runNixOSTest {
     };
     virtualisation.memorySize = 4096;
     virtualisation.cores = 4;
-    virtualisation.forwardPorts = [
-      {
-        from = "host";
-        host.port = 18080;
-        guest.port = 80;
-      }
-    ];
+    virtualisation.forwardPorts = lib.mapAttrsToList (host: guest: {
+      from = "host";
+      host.port = lib.toInt host;
+      guest.port = guest;
+    }) { "18080" = 80; "18443" = 443; };
   };
 
   testScript = ''
@@ -186,19 +185,18 @@ pkgs.testers.runNixOSTest {
         installer.succeed("test -e /mnt/persist/nix/var/nix/profiles/system")
 
     installer.shutdown()
-    # Each machine keeps its disk in its own state directory: hand the
-    # installed one over.
+    # Each machine keeps its disk in its own state directory.
     (installer.state_dir / "target.qcow2").rename(box.state_dir / "target.qcow2")
 
-    # No test backdoor on the installed box: every answer comes over the
-    # network, through QEMU's port forward. The admin pages are LAN only,
-    # and the forward arrives from 10.0.2.2, a LAN address.
-    def answer(path, check, within):
+    # The installed box has no test backdoor: every answer comes through
+    # QEMU's port forward, from 10.0.2.2, a LAN address.
+    def answer(path, check, within, headers={}):
         deadline = time.monotonic() + within
         last = None
         while True:
             try:
-                with urllib.request.urlopen(f"http://127.0.0.1:18080{path}", timeout=10) as r:
+                request = urllib.request.Request(f"http://127.0.0.1:18080{path}", headers=headers)
+                with urllib.request.urlopen(request, timeout=10) as r:
                     body = r.read().decode(errors="replace")
                     print(f"GET {path} -> {r.status}")
                     check(r.status, body)
@@ -216,20 +214,16 @@ pkgs.testers.runNixOSTest {
         assert "<title>LosOS</title>" in body, body[:400]
 
     # nginx serves the page whether lososd runs or not; the claim route is
-    # lososd's own answer (nginx gives 502 while it is down), and it is one
-    # of the routes that needs no sign-in.
+    # lososd's own answer (502 while it is down) and needs no sign-in.
     def claim(status, body):
         assert status == 200, status
         state = json.loads(body)
         assert state["claimed"] is False, state
 
     with subtest("the installed disk boots and the box answers on its front door"):
-        # The installed system is the real appliance, midnight-reboot.timer
-        # included (modules/updates.nix). A run that happens to cross 00:07
-        # Europe/Berlin reboots the guest under us; the driver's default
-        # -no-reboot would exit QEMU there and the answer loop would never
-        # see a reply. Let the guest take that reboot and come back. A
-        # genuine crash loop still misses the deadline.
+        # The real appliance's midnight-reboot.timer (modules/updates.nix) may
+        # fire at 00:07: let the guest come back, where the driver's default
+        # -no-reboot would exit QEMU. A crash loop still misses the deadline.
         box.start(allow_reboot=True)
         answer("/", front_door, 3600)
         box.screenshot("installed")
@@ -245,5 +239,11 @@ pkgs.testers.runNixOSTest {
 
     with subtest("the box answers under the name the installer gave it"):
         print(answer("/setup/state.json", named, 600))
+
+    ${builtins.readFile ./iso-install/apply.py}
+
+    with subtest("an Apply on the installed box rebuilds it"):
+        said = apply_settings("_:\n{\n  losos.hostName = \"${hostName}\";\n}\n")
+        assert said.startswith("done: "), said
   '';
 }

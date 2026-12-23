@@ -22,7 +22,7 @@
 //! The runner is one thread ([`run`]): it takes the first eligible job,
 //! runs the turn on the box's own model ([`turn`]), streams
 //! the answer into the file as it grows, posts the answer back into the
-//! room as the assistant's Matrix user ([`Post`]) and, under [`MAX_HANDOFFS`],
+//! room as the assistant's Matrix user ([`Post`]) and, under [`crate::tag::MAX_HANDOFFS`],
 //! hands a reply's own `@name` on to the next assistant.
 
 use std::fmt::Write as _;
@@ -34,7 +34,6 @@ use serde_json::Value;
 
 pub use super::tools::{tool_loop, Dispatch, MAX_TOOL_ROUNDS};
 pub use super::turn::{turn, TurnResult};
-use crate::tag::MAX_HANDOFFS;
 
 /// How often the reaper's sweep looks.
 pub const SWEEP_MS: u64 = 5 * 60 * 1000;
@@ -103,7 +102,7 @@ pub struct Job {
 
 /// How many handoffs one room may take per minute, so two assistants
 /// cannot churn a thread into a waterfall. The depth cap
-/// ([`MAX_HANDOFFS`]) still bounds each chain first.
+/// ([`crate::tag::MAX_HANDOFFS`]) still bounds each chain first.
 pub const HANDOFFS_PER_ROOM_PER_MINUTE: u16 = 2;
 
 impl Job {
@@ -501,51 +500,8 @@ pub(crate) fn take(
             &tool_calls,
         )?;
     }
-    handoff(tag, job, &text);
+    tag.answered(job, &text);
     Ok(())
-}
-
-/// The handoff: what an answer's own text tags reaches the next
-/// assistant, one handoff deeper, until [`MAX_HANDOFFS`] are spent — this
-/// is how assistants talk to each other, one turn at a time, in the same
-/// room the thread lives in.
-fn handoff(tag: &Arc<crate::tag::Tag>, job: &Job, answer: &str) {
-    if job.handoffs as usize >= MAX_HANDOFFS as usize {
-        return;
-    }
-    let Some(room) = job.room.as_deref() else {
-        return;
-    };
-    // Two assistants may carry one thread, but a room is not a waterfall:
-    // at most [`HANDOFFS_PER_ROOM_PER_MINUTE`] handoffs a minute.
-    let now = std::time::SystemTime::now()
-        .duration_since(std::time::UNIX_EPOCH)
-        .map_or(0, |d| u64::try_from(d.as_millis()).unwrap_or(u64::MAX));
-    if tag
-        .state()
-        .jobs
-        .iter()
-        .filter(|j| j.handoffs > 0 && j.room.as_deref() == Some(room))
-        .filter(|j| now.saturating_sub(j.created_ms) < 60_000)
-        .count()
-        >= usize::from(HANDOFFS_PER_ROOM_PER_MINUTE)
-    {
-        tracing::info!(room = %room, "a room's handoffs hold their per-minute rate");
-        return;
-    }
-    let state = tag.state();
-    for next in state.reached(answer, &[]) {
-        let localpart = format!("{}{}", crate::tag::TAG_PREFIX, next.slug);
-        if localpart == job.assistant {
-            continue;
-        }
-        let mut follow = Job::queued(&job.person, &localpart, Origin::Mention, answer);
-        follow.room = Some(room.to_string());
-        follow.rooms.clone_from(&job.rooms);
-        follow.handoffs = job.handoffs + 1;
-        let _ = tag.enqueue(follow);
-        break;
-    }
 }
 
 /// Whether a page stopped this ask while its turn ran: a finished-new
@@ -603,8 +559,7 @@ mod tests {
             std::process::id(),
             std::time::SystemTime::now()
                 .duration_since(std::time::UNIX_EPOCH)
-                .map(|d| d.subsec_nanos().to_string())
-                .unwrap_or_default()
+                .map_or_default(|d| d.subsec_nanos().to_string())
         ));
         Arc::new(Tag::new(dir.join("tag.json")))
     }
@@ -842,6 +797,10 @@ mod tests {
             icon: String::new(),
         };
         tag.put_assistant("eva", true, gardener).unwrap();
+        let joined = serde_json::json!({
+            "state_key": "@tag-gardener:box.local", "content": { "membership": "join" },
+        });
+        tag.rooms().seen("!room:box.local", &joined);
 
         // LosOS's own answer names the gardener: one ask follows, one
         // handoff deeper.
@@ -874,7 +833,7 @@ mod tests {
     fn archive_and_handoff(tag: &Arc<Tag>, job: &Job) {
         tag.update_jobs(|jobs| jobs.push(job.clone()));
         tag.archive(job.id.clone(), job, &job.answer);
-        handoff(tag, job, &job.answer);
+        tag.answered(job, &job.answer);
     }
 
     #[test]

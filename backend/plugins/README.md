@@ -10,6 +10,7 @@ host's imports.
 | Path | What it is |
 |---|---|
 | `widget/` | `losos-widget`, hand-written widget files, shared by the look plugin and lososd's builder. |
+| `ai-guard/` | `losos-ai-guard`, how the box's model is asked for a short answer (reasoning first, bounded) and where a looping answer is cut, shared by the assistant plugin and lososd's issue helpers. |
 | `names/` | `losos-names`, the names lososd and the pins plugin both take: an app's release name, a LosOS Repos owner or repository, a LosOS Cloud path. |
 | `look/` | The look: background picture and hand-written widgets (`/api/look*`). |
 | `pins/` | What the owner pinned to the sidebar (`/api/pins`). |
@@ -68,7 +69,7 @@ entry in `cache` (lososd's memory, per plugin, gone at restart) or a job.
   "description": "The owner's look.",
   "routes": [
     { "method": "GET", "path": "/api/look" },
-    { "method": "PUT", "path": "/api/look/background", "maxBody": 8650752 },
+    { "method": "PUT", "path": "/api/look/background", "maxBody": 25427968 },
     { "method": "GET", "path": "/api/look/background", "unguarded": true },
     { "method": "DELETE", "path": "/api/look/widgets/{id}" }
   ],

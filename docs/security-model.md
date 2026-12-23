@@ -5,7 +5,7 @@ What LosOS defends against, and what it does not.
 ## Trust boundaries
 
 The appliance has no SSH and no login shell. The root filesystem is a tmpfs;
-durable secrets live on the encrypted `/persist`.
+durable secrets are stored on the encrypted `/persist`.
 
 1. **Internet → edge.** Only the master proxy (Traefik, the tunnel
    server, `losos-registrar`) faces the internet, and it runs on a separate VPS.
@@ -72,40 +72,52 @@ The token is equivalent to root: `POST /api/apply` writes arbitrary Nix to
 
 ## Signing in
 
-People sign in to the admin pages on LosOS Login, which is Authelia
-(`modules/identity.nix`, `losos.identity.enable`, on by default), on
+People sign in to the admin pages on LosOS Login, the box's own sign-in
+service `losos-login` (`backend/src/signon/`, `modules/login.nix`,
+`losos.identity.enable`, on by default), on
 `127.0.0.1:${losos.identity.port}` (9091) behind nginx at
-`https://<host>/auth/`. The portal is https only; plain http to `/auth/`
+`https://<host>/auth/`. It runs as its own user, `losos-login`, and keeps
+sessions, second factors and OAuth tokens in SQLite under
+`/var/lib/losos-login`. The page is https only; plain http to `/auth/`
 redirects.
 
 - **The people file.** `/var/lib/losos-identity/users.yml` holds each
   person's name, groups and argon2id hash. lososd is its only writer
-  (`backend/src/people.rs`); it is root-owned and readable by Authelia's
-  group. Authelia watches it, so a password change or a removed account takes
-  effect at once. Password change and reset inside Authelia are off, because
-  the box sends no mail. A sign-in name is lower case, starts with a letter,
-  then letters, digits, `.`, `_` or `-`, at most 32 characters.
+  (`backend/src/people.rs`); it is root-owned and readable by the
+  `losos-login` group, and LosOS Login reads it on every sign-in, so a
+  password change or a removed account takes effect at once. There is no
+  password change or reset inside LosOS Login, because the box sends no
+  mail. A sign-in name is lower case, starts with a letter, then letters,
+  digits, `.`, `_` or `-`, at most 32 characters.
+- **Second factors.** Authenticator apps (TOTP) and passkeys, added in
+  Your account. TOTP secrets are sealed with `login-factor-key`, a
+  credential of their own (`modules/identity-credentials.nix`).
 - **The Users pane** (`/api/people*`, admin only in `backend/sections.json`)
   adds, changes and removes people, and answers 409 on a box that does not
   sign people in itself. It hands out only `losos-admins`, `losos-viewers`
   and `losos-<section>`, never `losos-owner`, and refuses to change or remove
-  the owner, the caller's own account or the last administrator. Authelia's
-  `refresh_interval` is `always`, so a removed person's session stops naming
-  them to LosOS Cloud and LosOS Repos at their next request.
-- **Start order.** Authelia starts only once the people file exists (a path
-  unit, after the claim). Its file backend refuses to start with an empty
-  users map, and without the file it writes an example account of its own.
-- **nginx asks Authelia before every `/api/` request** (`auth_request`) and
-  passes `Remote-User` and `Remote-Groups` on. Every location that proxies to
-  lososd sets both, and `X-Losos-As`, itself, empty when nobody signed in, so
-  a client cannot supply them. lososd believes `Remote-User` only from
-  loopback and only with `LOSOS_IDENTITY=authelia`; the iptables owner rule
-  keeps everyone but root and nginx off the API port.
-- **The spare key bypasses Authelia.** A request carrying
+  the owner, the caller's own account or the last administrator. Every
+  request reads the session's person from the people file, so a removed
+  person's sessions end at their next request and stop naming them to
+  LosOS Cloud and LosOS Repos.
+- **Start order.** LosOS Login starts only once the people file exists (a
+  path unit, after the claim), so a box that nobody claimed has nobody to
+  sign in.
+- **nginx asks LosOS Login before every `/api/` request** (`auth_request`)
+  and passes `Remote-User` and `Remote-Groups` on. Every location that
+  proxies to lososd sets both, and `X-Losos-As`, itself, empty when nobody
+  signed in, so a client cannot supply them. lososd believes `Remote-User`
+  only from loopback and only with `LOSOS_IDENTITY=losos-login`; the
+  iptables owner rule keeps everyone but root and nginx off the API port.
+- **The spare key bypasses LosOS Login.** A request carrying
   `Authorization: Bearer` skips the `auth_request` and lososd checks the
-  token itself, so the printed key opens the box while Authelia is down,
-  misconfigured or not started yet. The public routes (health, the claim, the
-  terminal's host key and call routes) never ask Authelia.
+  token itself, so the printed key opens the box while LosOS Login is down,
+  misconfigured or not started yet. The public routes (health, the claim,
+  the terminal's host key and call routes) never ask LosOS Login.
+- **Devices.** The terminal client, the AI tools' companion and LosOS
+  Desktop's backups sign in with the OAuth device flow
+  (`modules/login-clients.nix`): opaque `losos_at_`/`losos_rt_` tokens
+  that lososd checks by introspection.
 - **Sections.** `backend/sections.json` maps each route to `public`,
   `signed-in`, `admin` or a section (storage, backup, apps, market, network,
   look, lab, access), and both lososd (`backend/src/sections.rs`) and nginx
@@ -116,18 +128,19 @@ redirects.
   the LosOS Cloud password). A route missing from the file is admin only. A
   person outside a route's section gets 403 with the section named. A person
   whose account was removed after signing in gets 403 with `noAccount`, not
-  401, which would send the page round Authelia and back.
+  401, which would send the page round the sign-in and back.
 - **`X-Losos-As`** names the person a call runs as. lososd honours it only
   together with the admin Bearer token; it is how a terminal call runs as
   its token's owner (`docs/terminal-access.md`).
-- **Session.** Cookie `losos_session`, 12 h, 2 h of inactivity, one month
-  with "remember me". Its domains are `<host>.local` and each LAN IPv4 of the
-  box, rendered into `/run` by `losos-identity-setup` and re-checked every
-  2 minutes; Authelia restarts when the set changes.
-- **Brute force.** Authelia's own regulation covers wrong passwords on
-  `/auth/`. lososd's per-address throttle still counts bad Bearer tokens.
+- **Session.** Cookie `losos_session`, host-only, `Secure`, `HttpOnly`,
+  `SameSite=Lax`: 12 h, 2 h of inactivity, one month with "keep me signed
+  in" (`backend/src/signon/lifetime.rs`).
+- **Brute force.** Three wrong passwords within two minutes ban that name,
+  and separately that address, for five minutes
+  (`backend/src/signon/throttle.rs`). lososd's per-address throttle still
+  counts bad Bearer tokens.
 - **Backup and erase.** The people file is in the backup and comes back on a
-  restore. The factory wipe deletes it and Authelia's state.
+  restore. The factory wipe deletes it and LosOS Login's state.
 
 ## Enrollment at the edge
 
@@ -175,7 +188,7 @@ body agree.
 rke2 or containerd (static Go binaries) or anything in a pod. Hardening does
 not address the limitations below.
 
-**Left out on purpose.** `nix/tests/hardening.nix` checks that these stay off:
+**Omitted settings.** `nix/tests/hardening.nix` checks that these stay off:
 
 - **Strict `rp_filter`.** It is `2` (loose). Strict mode drops mDNS replies on
   a multi-homed host, and mDNS is how the box is found. Calico also fails
@@ -195,7 +208,7 @@ files people upload under a sandboxing CSP, and active types as downloads.
 
 `sessionStorage` is per origin, so a stored XSS in either application can
 read the admin token while a tab holds the spare key. A CSP on the admin
-pages does not help, and neither would an `HttpOnly` cookie: Authelia's
+pages does not help, and neither does the `HttpOnly` cookie: LosOS Login's
 session cookie rides on every request to the origin, so a script there can
 call `/api/` as whoever is signed in. **An XSS in LosOS Cloud or LosOS Repos is
 a full appliance compromise.**
@@ -219,7 +232,7 @@ widget learns about the box comes over postMessage from the page, which
 answers only the readings the built-in widgets already have.
 
 The author is a person allowed to change the look, or the spare key's
-holder, so this is not an injection surface: what it is, is a way for a
+holder, so this does not create an injection risk; it is a way for a
 hand-written widget that does not work to not take the admin page with it. A
 widget may fetch the internet (`connect-src https: http:` in the frame's
 policy); the admin page itself still cannot.
@@ -235,19 +248,20 @@ ARP-spoof can intercept first use.
 
 ### Physical access
 
-By default (`losos.tpm.enable = true`, which is what the installer ISO
-produces wherever it finds a TPM 2.0 chip) the installer seals the LUKS key
-into a TPM2 token right after formatting, and `/persist` unlocks from the chip
-at boot with no secret in the initrd. The token is bound to no PCRs, on
-purpose: the box updates firmware, bootloader and kernel unattended and has no
-shell to recover a lockout from. That buys exactly one property: the disk on
-its own (pulled, cloned, imaged) is unreadable. It does not buy protection
-against a thief who takes the whole box, since the chip will unseal for any
-software booted on that machine; a stolen box is in the threat model, not
-outside it. The same random key the volume was formatted with is kept inside
-the encrypted volume at `/etc/keys/persist-keyfile` as a recovery slot, for
-`losos-ctl grow` and for re-enrolment; it is only reachable once the volume is
-open.
+By default (`losos.tpm.enable = true`, used by the installer ISO whenever it
+finds a TPM 2.0 chip), the installer seals the LUKS key into a TPM2 token
+right after formatting. At boot, `/persist` unlocks from the chip with no
+secret in the initrd. The token is not bound to any PCRs because the box
+updates its firmware, bootloader and kernel unattended and has no shell to
+recover from a lockout.
+
+That gives one property: a pulled, cloned or imaged disk is unreadable on
+its own. It does not protect against a thief who takes the whole box, since
+the chip unseals for any software booted on that machine; a stolen box is
+within the threat model. The same random key the volume was formatted with
+is kept inside the encrypted volume at `/etc/keys/persist-keyfile` as a
+recovery slot for `losos-ctl grow` and re-enrolment, reachable only once
+the volume is open.
 
 Without a chip, or with `losos-ctl install --no-tpm`, that keyfile is baked
 into the initrd on the unencrypted ESP instead, so whoever has the disk has
@@ -276,7 +290,7 @@ nginx). After 10 failures the address gets `429` with `Retry-After`, for a
 window starting at 1 s and doubling up to 5 min. During the window even the
 correct token is refused; a correct token afterwards clears the count.
 `/api/health` and `/api/setup/claim` are not throttled. Wrong passwords on
-`/auth/` are Authelia's to count, not lososd's.
+`/auth/` are LosOS Login's to count, not lososd's.
 
 `POST /api/apply`, `/api/change`, `/api/set-password`, `/api/factory-reset`
 and `/api/grow` each append a JSON line to `/var/lib/losos/audit.log`:

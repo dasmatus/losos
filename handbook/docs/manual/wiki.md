@@ -29,9 +29,7 @@ search.
 
 A space is the wiki of a repository in [LosOS Repos](losos-repos). Its pages
 are Markdown files in a Git repository of their own beside the code,
-`<repository>.wiki.git`, the same layout Forgejo and GitHub use. A box that
-moved from Forgejo already has its wikis there, and they show up as spaces
-without any import.
+`<repository>.wiki.git`, the same layout GitHub uses.
 
 Who may do what follows the repository:
 
@@ -86,7 +84,7 @@ pages pushed with Git are the same files.
 
 ## The published site
 
-![The garden space as a published site.](../img/wiki-site.png)
+![The Salmon Linux space as a published site.](../img/wiki-site.png)
 
 Each space is also a site at `https://<box>/wiki/<owner>/<repository>/`,
 like a project's pages on GitHub Pages: the page tree, the page, and a

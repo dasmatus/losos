@@ -1,17 +1,17 @@
 /* What a call looks like: the full-screen view with a tile per member (or,
  * while someone shares a screen, the screen in the middle and the members
- * beside it), and the card that rings. Plain components with props; provider.tsx owns the
- * call and passes them what to draw. */
+ * beside it). Plain components with props; chat/calls.tsx owns the call and
+ * passes them what to draw. The card that rings is ringing-card.tsx. */
 
 import * as React from "react";
 import { KeylineIcon } from "@/lib/icon";
 
-import { Button } from "@/components/ui/button";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { useT } from "@/lib/i18n-react";
 import { cn } from "@/lib/utils";
 import type { WorkerStats } from "./e2ee-protocol";
-import { CameraOff, KeyRound, Mic, MicOff, MonitorOff, MonitorSpeaker, PaintBucket, Phone, PhoneOff, Video as VideoIcon } from "@keyline-icons/react";
+import { CallControl, Initials } from "./parts";
+import { CameraOff, KeyRound, Mic, MicOff, MonitorOff, MonitorSpeaker, PaintBucket, PhoneOff, Video as VideoIcon } from "@keyline-icons/react";
 
 export interface Tile {
   pid: number;
@@ -32,17 +32,6 @@ function Video({ stream, muted, mirrored }: { stream: MediaStream; muted: boolea
     if (ref.current && ref.current.srcObject !== stream) ref.current.srcObject = stream;
   }, [stream]);
   return <video ref={ref} autoPlay playsInline muted={muted} className={cn("size-full object-cover", mirrored && "-scale-x-100")} />;
-}
-
-function Initials({ name }: { name: string }) {
-  const letters = name
-    .replace(/^@/, "")
-    .split(/[\s:._-]+/)
-    .filter(Boolean)
-    .slice(0, 2)
-    .map((w) => w[0]?.toUpperCase())
-    .join("");
-  return <div className="grid size-20 place-items-center rounded-full bg-accent-wash text-2xl font-medium text-accent">{letters || "?"}</div>;
 }
 
 /* Whether a received picture is coming in. A sender whose camera is off
@@ -156,36 +145,6 @@ export interface CallViewProps {
   children?: React.ReactNode;
 }
 
-function Control({
-  label,
-  pressed,
-  icon,
-  onClick,
-  destructive,
-}: {
-  label: string;
-  pressed?: boolean;
-  icon: React.ComponentProps<typeof KeylineIcon>["icon"];
-  onClick(): void;
-  destructive?: boolean;
-}) {
-  return (
-    <Button
-      variant={destructive ? "destructive" : "secondary"}
-      size="lg"
-      className="size-12 rounded-full p-0"
-      {...(pressed !== undefined ? { "aria-pressed": pressed } : {})}
-      aria-label={label}
-      title={label}
-      onClick={onClick}
-    >
-      <KeylineIcon icon={icon} size={20} />
-    </Button>
-  );
-}
-
-export { Control as CallControl };
-
 export function CallView(p: CallViewProps) {
   const t = useT();
   const [live, setLive] = React.useState<ReadonlySet<number>>(new Set());
@@ -282,86 +241,34 @@ export function CallView(p: CallViewProps) {
       )}
 
       <footer className="flex flex-wrap items-center justify-center gap-3 pb-1">
-        <Control
+        <CallControl
           label={p.micOff ? t("calls.unmute") : t("calls.mute")}
           pressed={p.micOff}
           icon={p.micOff ? MicOff : Mic}
           onClick={p.onMic}
         />
-        <Control
+        <CallControl
           label={p.cameraOff ? t("calls.cameraOn") : t("calls.cameraOff")}
           pressed={p.cameraOff}
           icon={p.cameraOff ? CameraOff : VideoIcon}
           onClick={p.onCamera}
         />
-        <Control
+        <CallControl
           label={p.background === "black" ? t("calls.backgroundShow") : t("calls.backgroundHide")}
           pressed={p.background === "black"}
           icon={PaintBucket}
           onClick={p.onBackground}
         />
-        <Control
+        <CallControl
           label={p.sharing ? t("calls.shareStop") : t("calls.share")}
           pressed={p.sharing}
           icon={p.sharing ? MonitorOff : MonitorSpeaker}
           onClick={p.onShare}
         />
         {p.actions}
-        <Control label={t("calls.hangUp")} icon={PhoneOff} onClick={p.onLeave} destructive />
+        <CallControl label={t("calls.hangUp")} icon={PhoneOff} onClick={p.onLeave} variant="destructive" />
       </footer>
       {p.children}
-    </div>
-  );
-}
-
-export interface RingingProps {
-  caller: string;
-  avatar?: React.ReactNode;
-  room?: string;
-  video: boolean;
-  onAccept(video: boolean): void;
-  onDecline(): void;
-}
-
-export function RingingCard(p: RingingProps) {
-  const t = useT();
-  return (
-    <div
-      role="alertdialog"
-      aria-live="assertive"
-      data-ringing=""
-      className="fixed right-4 bottom-[calc(1rem+var(--bottom-nav))] z-50 w-[min(22rem,calc(100vw-2rem))] rounded-card border border-line bg-surface p-4 shadow-pop"
-    >
-      <div className="flex items-center gap-3">
-        {p.avatar ?? <Initials name={p.caller} />}
-        <div className="min-w-0">
-          <p className="font-medium text-ink">
-            {t(p.video ? "calls.incomingVideo" : "calls.incomingVoice", {
-              name: p.caller,
-            })}
-          </p>
-          {p.room ? <p className="truncate text-[13px] text-muted">{t("calls.inRoom", { room: p.room })}</p> : null}
-          <p className="mt-1 inline-flex items-center gap-1 text-[12px] text-muted">
-            <KeylineIcon icon={KeyRound} size={13} />
-            {t("calls.encrypted")}
-          </p>
-        </div>
-      </div>
-      <div className="mt-4 flex flex-wrap justify-end gap-2">
-        <Button variant="ghost" size="sm" onClick={p.onDecline}>
-          {t("calls.decline")}
-        </Button>
-        {p.video ? (
-          <Button variant="secondary" size="sm" onClick={() => p.onAccept(false)}>
-            <KeylineIcon icon={Phone} size={16} />
-            {t("calls.acceptVoice")}
-          </Button>
-        ) : null}
-        <Button size="sm" onClick={() => p.onAccept(p.video)}>
-          <KeylineIcon icon={p.video ? VideoIcon : Phone} size={16} />
-          {t("calls.accept")}
-        </Button>
-      </div>
     </div>
   );
 }

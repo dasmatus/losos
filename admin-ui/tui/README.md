@@ -82,6 +82,8 @@ The commands:
 | `losos [open] [url]` | the full-screen view of a box or an edge |
 | `losos login <url>` | sign in to a box with LosOS Login, or pin an edge |
 | `losos logout <url>` | sign out of a box, or forget an edge |
+| `losos auth login`, `losos auth logout` | the same two, with the url left out when there is only one host |
+| `losos auth status`, `losos auth token` | who the box says is signed in; its access token, for another program |
 | `losos hosts` | the hosts you are logged in to |
 | `losos key import <file.asc>` | keep a secret key that can sign and has an encryption subkey |
 | `losos key import --gpg <id>` | the same, exported from gpg |
@@ -94,6 +96,7 @@ The commands:
 | `losos ci setup --edge <url>` | give a GitHub repository its own key and token for the edge |
 | `losos cloud setup` | put LosOS Cloud in the file manager, with an app password of this computer's own in the keychain |
 | `losos repos setup` | let git clone and push to LosOS Repos with a token of this computer's own, through `losos repos credential` |
+| `losos self-update [--check] [--tag <tag>] [--force]` | replace this losos with a newer published release, verified against its published checksum |
 | `losos --version`, `losos --help` | |
 
 Options:
@@ -104,6 +107,8 @@ Options:
 - `--theme dark|light` sets the colours. Without it, `COLORFGBG` decides,
   and dark wins when that is unset.
 - `--key <fingerprint>` picks the signing key at login; a box needs no GPG key for the terminal, `login` only probes the address and pins the certificate.
+- `--json` writes one JSON object per line instead of text, for a program that
+  runs `losos`.
 - `-v`, `-vv`, `-vvv` log what the client does to stderr, without
   timestamps. `LOSOS_LOG` takes a full tracing filter instead
   (`LOSOS_LOG=losos=debug,ureq=debug`). Tokens, keys and secrets are never

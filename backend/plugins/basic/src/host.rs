@@ -107,8 +107,7 @@ impl Host for Real {
             params: Vec::new(),
             query: query.to_string(),
             headers: content_type
-                .map(|t| vec![("content-type".to_string(), t.to_string())])
-                .unwrap_or_default(),
+                .map_or_default(|t| vec![("content-type".to_string(), t.to_string())]),
             body: body.to_vec(),
             caller: self.caller.clone(),
         };

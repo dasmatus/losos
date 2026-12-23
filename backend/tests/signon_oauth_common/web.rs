@@ -21,8 +21,7 @@ pub(crate) fn cookie(token: &Token) -> String {
 pub(crate) fn header(r: &ServiceResponse, name: &str) -> String {
     r.headers()
         .get(name)
-        .map(|v| String::from_utf8_lossy(v.as_bytes()).into_owned())
-        .unwrap_or_default()
+        .map_or_default(|v| String::from_utf8_lossy(v.as_bytes()).into_owned())
 }
 
 macro_rules! app {

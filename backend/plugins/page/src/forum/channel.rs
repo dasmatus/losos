@@ -18,7 +18,7 @@ impl Views {
                 el("span")
                     .class("mt-0.5 flex size-7 shrink-0 items-center justify-center rounded-full bg-accent-wash text-[12px] font-semibold text-accent")
                     .attr("aria-hidden", "true")
-                    .text(&p.author_label.chars().find(|c| c.is_alphanumeric()).map(|c| c.to_uppercase().collect::<String>()).unwrap_or_default()),
+                    .text(&p.author_label.chars().find(|c| c.is_alphanumeric()).map_or_default(|c| c.to_uppercase().collect::<String>())),
             )
             .child(
                 el("div")

@@ -58,30 +58,50 @@ abgemeldet.
 Die Chat-Adresse aller ist `@<Anmeldename>:<name>.local`, zum Beispiel
 `@eva:mattbox.local`.
 
-## Sichere Nachrichten
+## Nachrichtenschlüssel
 
-Beim ersten Öffnen bittet Chat dich, sichere Nachrichten einzurichten.
-Klick auf **Sichere Nachrichten einrichten** und dann auf
-**Wiederherstellungsschlüssel erstellen**. Chat zeigt einen
-Wiederherstellungsschlüssel aus zwölf Gruppen von Buchstaben und Ziffern.
-Kopiere ihn oder lade ihn herunter, bewahre ihn an einem sicheren Ort
-getrennt von diesem Computer auf und klick auf **Ich habe ihn gespeichert**.
-Chat zeigt den Schlüssel nicht noch einmal.
+Deine verschlüsselten Nachrichten brauchen Schlüssel, und Chat kümmert
+sich für dich darum.
 
-Mit dem Schlüssel können deine anderen Geräte deine verschlüsselten
-Nachrichten lesen. Wenn du Chat in einem anderen Browser oder auf einem
-anderen Computer öffnest, zeigt er **Entsperre dieses Gerät, um
-verschlüsselte Nachrichten zu lesen**. Klick darauf und gib den
+Beim ersten Öffnen bittet dich dein Browser, einen Passkey für Chat auf
+dieser Box anzulegen. Bestätige ihn so, wie du diesen Computer oder dein
+Telefon entsperrst (Fingerabdruck, Gesicht, PIN oder Sicherheitsschlüssel).
+Chat erstellt dann deine Schlüssel, versiegelt sie mit diesem Passkey und
+bewahrt die versiegelte Kopie auf der Box auf. Nur dein Passkey öffnet
+sie: weder die Box noch ihre Administration noch die anderen Personen
+darauf.
+
+Wenn du Chat in einem anderen Browser oder auf einem anderen Computer
+öffnest, fragt dein Browser einmal nach dem Passkey, und deine früheren
+Nachrichten öffnen sich. Dein Passkey muss dieses Gerät erreichen: ein
+Passkey, den dein Telefon oder dein Passwortmanager synchronisiert,
+funktioniert überall, wo du dort angemeldet bist. Ein
+Sicherheitsschlüssel funktioniert dort, wo du ihn ansteckst.
+
+Fragt dein Browser nicht von selbst, zeigt Chat eine kleine Schaltfläche
+**Nachrichten entsperren** (oder **Nachrichtenschlüssel aufbewahren** auf
+deinem ersten Gerät). Klick darauf und bestätige den Passkey.
+
+Ein Passkey gehört zu einer Adresse der Box. Öffnest du Chat unter einer
+anderen Adresse (etwa ihrer IP-Adresse statt ihres `.local`-Namens) oder
+in einem Browser, der Schlüssel nicht mit einem Passkey versiegeln kann,
+öffnet dieselbe Schaltfläche **Nachrichtenschlüssel**: Gib dort deinen
 Wiederherstellungsschlüssel ein, oder bestätige das neue Gerät von einem,
 das du schon verwendest, indem du die Emoji vergleichst, die beide zeigen.
+Sobald du den Wiederherstellungsschlüssel eingegeben hast, versiegelt
+Chat die Schlüssel auch für diese Adresse mit einem Passkey, sodass du
+ihn nur einmal eingibst.
 
-Ohne den Schlüssel und ohne ein anderes Gerät kann ein neues Gerät keine
-Nachrichten lesen, die vor seiner Anmeldung gesendet wurden. Niemand kann
-sie für dich wiederherstellen, auch nicht die Administration des Geräts.
-
-Die Schaltfläche mit dem Schloss in der oberen Leiste öffnet jederzeit
-**Sichere Nachrichten**. Dort stehen deine Geräte, und du kannst jedes
-einzelne überprüfen oder abmelden.
+Die Schaltfläche mit dem Schlüssel über der Liste der Unterhaltungen
+öffnet jederzeit **Nachrichtenschlüssel**. Dort stehen deine Geräte, du
+kannst jedes einzelne verifizieren, und auf einem Gerät, das deine
+Nachrichten entsperrt hat, zeigt sie deinen Wiederherstellungsschlüssel.
+Bewahre ihn an einem sicheren Ort getrennt von diesem Computer auf: Er
+ist der Weg zurück, wenn du deinen Passkey verlierst. Ohne Passkey,
+Wiederherstellungsschlüssel und ein anderes Gerät kann ein neues Gerät
+keine Nachrichten lesen, die vor seiner Anmeldung gesendet wurden.
+Niemand kann sie für dich wiederherstellen, auch nicht die Administration
+der Box.
 
 ## Super-duper-sicherer Nachrichtenmodus
 
@@ -172,7 +192,7 @@ einfachen Text.
 Eine kleine Reihe von Gesichtern unter einer Nachricht zeigt, wer bis dorthin
 gelesen hat.
 
-![Eine Unterhaltung mit Eva in LosOS Chat, während sie schreibt: Eva schreibt… unter ihrem Namen in der Liste und über dem Eingabefeld, eine Reaktion und eine Antwort in einem Thread unter ihrer Nachricht, ein Bild, und die Büroklammer, die Cloud-Taste und das Mikrofon.](@site/docs/img/chat-de.png)
+![Jurajs Unterhaltung mit Eva Lipková in LosOS Chat: seine bearbeitete Nachricht zu den Bootzeiten, ihre Frage mit zwei Reaktionen und einer Antwort in einem Thread, seine Antwort mit einem Bild, und die Büroklammer, die Cloud-Taste und das Mikrofon.](@site/docs/img/chat-de.png)
 
 ## GIFs
 

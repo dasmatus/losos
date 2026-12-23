@@ -167,8 +167,7 @@ async fn show(State(st): State<AppState>, headers: HeaderMap) -> Response {
     }
     let name = tokio::fs::read_to_string("/proc/sys/kernel/hostname")
         .await
-        .map(|s| s.trim().to_string())
-        .unwrap_or_default();
+        .map_or_default(|s| s.trim().to_string());
     let passport = st.gateway.as_ref().map(|gw| {
         serde_json::json!({
             "edgeKey": gw.public_key(),
@@ -536,7 +535,7 @@ mod tests {
         let f = start.file("gw-a", || "ab".repeat(32)).unwrap();
         assert_eq!((f.name.as_str(), f.member.as_str()), ("office", "gw-a"));
         assert_eq!(f.secret.len(), 64);
-        assert!(f.peers.is_empty());
+        assert_eq!(f.peers, [] as [std::string::String; 0]);
 
         let join = ClusterForm {
             name: "office".into(),

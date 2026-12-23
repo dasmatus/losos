@@ -11,19 +11,21 @@ import { cloud, isAbort, type Entry } from "./api";
 import { explain } from "./dialogs";
 import { EntryTable, SelectionBar } from "./entries";
 import { useRevision } from "./store";
+import { ViewHeader } from "./view-header";
 import { Clock, Search, Star } from "@keyline-icons/react";
 
 export type ListKind = "recent" | "favorites" | "search";
 
-const SHAPE: Record<ListKind, { title: MessageKey; emptyTitle: MessageKey; emptyBody: MessageKey; icon: typeof Star }> = {
-  recent: { title: "cloud.nav.recent", emptyTitle: "cloud.recent.emptyTitle", emptyBody: "cloud.recent.emptyBody", icon: Clock },
+const SHAPE: Record<ListKind, { title: MessageKey; summary: MessageKey; emptyTitle: MessageKey; emptyBody: MessageKey; icon: typeof Star }> = {
+  recent: { title: "cloud.nav.recent", summary: "cloud.recent.emptyBody", emptyTitle: "cloud.recent.emptyTitle", emptyBody: "cloud.recent.emptyBody", icon: Clock },
   favorites: {
     title: "cloud.nav.favorites",
+    summary: "cloud.favorites.emptyBody",
     emptyTitle: "cloud.favorites.emptyTitle",
     emptyBody: "cloud.favorites.emptyBody",
     icon: Star,
   },
-  search: { title: "cloud.search.title", emptyTitle: "cloud.search.emptyTitle", emptyBody: "cloud.search.emptyBody", icon: Search },
+  search: { title: "cloud.search.title", summary: "cloud.view.search", emptyTitle: "cloud.search.emptyTitle", emptyBody: "cloud.search.emptyBody", icon: Search },
 };
 
 /** A list that cuts across folders: Recent, Favorites, a search. */
@@ -62,9 +64,7 @@ export function ListView({ kind }: { kind: ListKind }) {
 
   return (
     <div className="flex flex-col gap-4">
-      <h1 className="flex min-h-9 items-center text-[19px] leading-tight font-semibold tracking-tight">
-        {kind === "search" ? t("cloud.search.for", { text }) : t(shape.title)}
-      </h1>
+      <ViewHeader title={kind === "search" ? t("cloud.search.for", { text }) : t(shape.title)} summary={t(shape.summary)} />
       {picked.length > 0 && <SelectionBar entries={picked} folder="" onClear={() => setSelected(new Set())} />}
       {error !== null ? (
         <Alert variant="crit">
@@ -85,9 +85,7 @@ export function ListView({ kind }: { kind: ListKind }) {
           </EmptyHeader>
         </Empty>
       ) : (
-        <div className="rounded-card border border-line bg-surface">
-          <EntryTable entries={entries} selected={selected} onSelectedChange={setSelected} showFolder />
-        </div>
+        <EntryTable entries={entries} selected={selected} onSelectedChange={setSelected} showFolder />
       )}
     </div>
   );
