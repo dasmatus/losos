@@ -2,10 +2,10 @@
  * a snapshot to start from, and the page opened on one with its stream. */
 
 import type { Browser, Page, Route } from 'playwright';
-import { InstallStatus, StepStatus, type WatchSnapshot, type WatchStep } from '../src/install/types.ts';
+import { InstallStatus, MeasureUnit, StepStatus, type WatchSnapshot, type WatchStep } from '../src/install/types.ts';
 
 export interface FakeEvent {
-  event: 'snapshot' | 'status' | 'log';
+  event: 'snapshot' | 'status' | 'log' | 'measure';
   data: unknown;
 }
 
@@ -15,15 +15,15 @@ function json(route: Route, status: number, body: unknown) {
 
 export function baseSnapshot(overrides: Partial<WatchSnapshot> = {}): WatchSnapshot {
   const steps: WatchStep[] = [
-    { id: 'step-0', todo: 'Partition the drives', doing: 'Partitioning the drives', status: StepStatus.Done },
-    { id: 'step-1', todo: 'Copy LosOS', doing: 'Copying the system', status: StepStatus.Active },
-    { id: 'step-2', todo: 'Finish setup', doing: 'Finishing setup', status: StepStatus.Pending },
+    { id: 'step-0', todo: 'Partition the drives', doing: 'Partitioning the drives', status: StepStatus.Done, elapsedSecs: 35 },
+    { id: 'step-1', todo: 'Copy LosOS', doing: 'Copying the system', status: StepStatus.Active, elapsedSecs: 30 },
+    { id: 'step-2', todo: 'Finish setup', doing: 'Finishing setup', status: StepStatus.Pending, elapsedSecs: null },
   ];
   return {
     status: InstallStatus.Running,
     steps,
     currentStep: 1,
-    progressPercent: 60,
+    measure: { unit: MeasureUnit.Bytes, done: 209_715_200, total: 419_430_400 },
     drives: ['/dev/vda', '/dev/vdb'],
     tpm: true,
     hostName: 'mattbox',
