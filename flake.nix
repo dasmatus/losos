@@ -993,11 +993,12 @@
         losos-credentials = import ./nix/tests/credentials.nix { inherit pkgs; };
         # hivemind: three boxes pair, a candidate reads lazily, drops its copy.
         losos-hivemind = import ./nix/tests/hivemind.nix { inherit pkgs; };
-        # Rootless Docker per account, its limits, its AppArmor profiles, and Swarms over hivemind.
+        # Rootless Docker per account, its limits, its AppArmor profiles, Swarms and their networks.
         losos-docker-accounts = import ./nix/tests/docker-accounts.nix { inherit pkgs; };
         losos-docker-limits = import ./nix/tests/docker-limits.nix { inherit pkgs; };
         losos-docker-apparmor = import ./nix/tests/docker-apparmor.nix { inherit pkgs; commonHardening = common.nixosModules.hardening; };
         losos-swarm-hivemind = import ./nix/tests/swarm-hivemind.nix { inherit pkgs; };
+        losos-swarm-net = import ./nix/tests/swarm-net.nix { inherit pkgs; };
         losos-swarm-jobs = import ./nix/tests/swarm-jobs.nix { inherit pkgs; };
         losos-edge-swarm-join = import ./nix/tests/edge-swarm-join.nix { inherit pkgs; };
         losos-erase = import ./nix/tests/erase.nix { inherit pkgs common; };
@@ -1010,15 +1011,13 @@
         # its sandbox, PDFs, a changed file, the Git search and who may ask
         # (nix/tests/search.nix).
         losos-search = import ./nix/tests/search.nix { inherit pkgs; };
-        # Not a VM: the Sheets module's service, socket and nginx route
-        # (nix/tests/sheets.nix).
+        # Not a VM: the Sheets module's service, socket and nginx route.
         losos-sheets = import ./nix/tests/sheets.nix {
           inherit pkgs;
           inherit (nixpkgs) lib;
           inherit (self.nixosConfigurations.install) config;
         };
-        # LosOS Forum and the blogs, with a fediverse server of the test's
-        # own (nix/tests/forum.nix).
+        # LosOS Forum and the blogs, with a fediverse server of the test's own.
         losos-forum = import ./nix/tests/forum.nix { inherit pkgs; };
         # Not a VM: the browser package of the Sheets formula engine, loaded
         # the way the CSR page loads it (nix/tests/sheets-wasm.nix).

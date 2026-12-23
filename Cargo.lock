@@ -6876,6 +6876,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "losos-plugin-swarmnet"
+version = "0.1.0"
+dependencies = [
+ "base64 0.23.1",
+ "losos-plugin",
+ "serde_json",
+ "sha2 0.11.3",
+]
+
+[[package]]
 name = "losos-pm-ci"
 version = "0.1.0"
 dependencies = [
