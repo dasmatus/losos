@@ -2,12 +2,12 @@
 //!
 //! The job (`modules/apps/`) hands it the Compose file as one JSON line
 //! on stdin. [`losos_ctl::compose::shape_compose`] applies the rules and
-//! [`losos_ctl::compose::OnDisk`] writes the project the quadlets are made
-//! from. The port or the refusal goes to `--report` as JSON.
+//! [`losos_ctl::compose::OnDisk`] writes the stack the job deploys. The
+//! port or the refusal goes to `--report` as JSON.
 
 use clap::Parser;
 use losos_ctl::apps::{RunAs, ShapeCtx};
-use losos_ctl::compose::{self, OnDisk};
+use losos_ctl::compose::{self, OnDisk, Stack};
 use serde_json::{json, Value};
 use std::io::Read;
 use std::path::PathBuf;
@@ -18,7 +18,7 @@ use std::process::ExitCode;
 struct Cli {
     #[arg(long)]
     release: String,
-    /// The account the app runs as: notshared.
+    /// The account the app runs as: notshared, shared or kindashared.
     #[arg(long)]
     run_as: String,
     /// Ports the box keeps for itself, comma-separated.
@@ -27,9 +27,9 @@ struct Cli {
     /// Ports other apps listen on, as `port=app`, comma-separated.
     #[arg(long, default_value = "")]
     taken: String,
-    /// The LAN port Traefik routes to the app; none for the box's own apps.
+    /// The uid of the account's Docker daemon, which reaches the app's data.
     #[arg(long)]
-    front_port: Option<u16>,
+    daemon_uid: u32,
     /// Where to write what the install job needs to know.
     #[arg(long)]
     report: PathBuf,
@@ -75,7 +75,7 @@ impl Cli {
     /// Shape the Compose file on stdin and write the project.
     fn run(&self) -> ExitCode {
         let Some(run_as) = RunAs::parse(&self.run_as) else {
-            eprintln!("losos-app-shape: --run-as must be notshared");
+            eprintln!("losos-app-shape: --run-as must be notshared, shared or kindashared");
             return ExitCode::from(2);
         };
         let mut text = String::new();
@@ -96,22 +96,24 @@ impl Cli {
             run_as,
             reserved: self.reserved_ports(),
             taken: self.taken_ports(),
-            front_port: self.front_port,
         };
         let project = match compose::shape_compose(doc, &ctx, &shipped) {
             Ok(p) => p,
             Err(refusal) => return self.fail(&refusal.0),
         };
-        if let Err(why) = OnDisk::new(run_as, &self.release).write(&project, self.source.as_deref())
-        {
+        let source = self.source.as_deref();
+        let stack = match Stack::build(&project, run_as, &self.release, source) {
+            Ok(stack) => stack,
+            Err(refusal) => return self.fail(&refusal.0),
+        };
+        let disk = OnDisk::new(run_as, &self.release, Some(self.daemon_uid));
+        if let Err(why) = disk.write(&project, &stack, source) {
             return self.fail(&why);
         }
         self.report(&json!({
             "ok": true,
             "port": project.primary,
-            "ports": project.ports,
-            "dirs": project.dirs,
-            "images": project.images,
+            "version": stack.version,
         }));
         ExitCode::SUCCESS
     }

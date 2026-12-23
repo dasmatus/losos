@@ -263,9 +263,7 @@ pub fn run(config: Config, listen: Listen) -> anyhow::Result<()> {
     std::fs::create_dir_all(config.repositories())?;
     let store = Store::open(&config.database())?;
     let admin = ensure_admin_token(&config.admin_token_file())?;
-    let stores = super::store::Stores(&config);
-    stores.write_hook()?;
-    let git = Git::new(&config.git, &config.state_dir).with_hooks(stores.hooks_dir());
+    let git = Git::new(&config.git, &config.state_dir).with_hooks(config.hooks.clone());
     let state = web::Data::new(State {
         admin_hash: super::db::token_hash(&admin),
         config,

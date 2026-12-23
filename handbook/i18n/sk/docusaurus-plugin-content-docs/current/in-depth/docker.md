@@ -38,27 +38,48 @@ nemôže požiadať.
 
 ## Sieť
 
-Samotný Docker bez roota nemá na zariadení mosty ani prekryvné siete. Každá
-služba potom beží na sieti hostiteľa, ako to formát aplikácií už vyžaduje, a
-rootlesskit dá démonovi vlastný sieťový menný priestor cez pasta. Port, ktorý
-tam kontajner otvorí, sa otvorí aj na zariadení. Keď sa démon pripojí k Swarmu,
-Swarm pridá šifrovanú pripojiteľnú prekryvnú sieť `losos-mesh` na komunikáciu
-medzi zariadeniami.
+Služba beží na sieti hostiteľa, ako to formát aplikácií už vyžaduje, alebo na
+prekryvnej sieti Swarmu. rootlesskit dá démonovi cez pasta vlastný sieťový
+menný priestor a port, ktorý tam kontajner otvorí, sa otvorí aj na zariadení.
+Predvolený most Docker bez roota na zariadení nemá. Keď sa démon pripojí k
+Swarmu, Swarm pridá pripojiteľnú prekryvnú sieť `losos-mesh` na komunikáciu
+medzi zariadeniami a Swarm môže mať vedľa nej ďalšie. Ako fungujú bez roota,
+je v časti [Swarm](#siete-swarmu-bez-roota).
 
 ## Služby z obchodu
 
 Služba z panela Obchod beží na Dockeri účtu, pod ktorým beží. Synchronizácia
-obchodu zapíše pre každú službu jednu jednotku,
-`losos-store-service-<id>`, ktorá spustí kontajner ako `docker-<účet>` na
-sieti hostiteľa, bez oprávnení navyše a bez nových privilégií. Hodnoty služby
-k nej prídu ako poverenie jednotky, nikdy v jej texte. Jej `/data` je jej
+obchodu z každej služby urobí samostatný stack, `store-<id>`, ktorý spustí
+kontajner pod `docker-<účet>` na sieti hostiteľa, bez oprávnení navyše a bez
+nových privilégií. Jej `/data` je jej
 vlastný priečinok v dátovej doméne účtu. Domovský priečinok účtu zostáva
 zatvorený pre jeho skupinu aj ostatných: zoznam prístupov pustí
 `docker-<účet>` cez neho k tomuto priečinku, ale nedovolí mu ho vypísať, a
 nechá to, čo kontajner zapíše, čitateľné pre účet. Doplnky stále bežia na
-Podmane ako `notshared`. `nix/tests/store-docker.nix` takto spustí službu.
+Podmane ako `notshared`.
+
+PostgreSQL, Redis, MariaDB a MySQL z Docker Hubu bežia ako databázový
+používateľ z vlastného obrazu. Zariadenie overí, že odpovedajú, skôr než ich
+označí za spustené, a heslo im odovzdá ako tajomstvo Swarmu. Pri každom inom
+obraze použije kontrolu stavu, ktorú prináša obraz, ak nejakú má, a hodnoty,
+ktoré ste zadali, sú nastavenia služby. Obraz, ktorý musí štartovať ako root s
+právami navyše, napríklad `nginx`, tu nebeží.
+`nix/tests/store-docker.nix` takto spustí službu a databázu.
 
 ![Obchod so zobrazením systémových služieb: nainštalovaný Jellyfin spolu s Home Assistant, Paperless-ngx a Immich pripravenými na inštaláciu.](@site/docs/img/store-services-sk.png)
+
+## Stacky
+
+Aplikácie ([Formát aplikácií](app-format.md)) a služby z obchodu sú stacky:
+Docker každého účtu je Swarm s jedným zariadením na loopback portoch 2471 až
+2473 a `losos-stack` mu pošle jeden stack na aplikáciu. Swarm ho potom spustí
+po každom reštarte, nahradí službu, ktorá spadne, a uchováva jej tajomstvá a
+konfigurácie. Aktualizácia, ktorá nefunguje, sa vráti na predchádzajúcu
+verziu. `losos-stack` najprv stiahne obrazy a počká, kým každá služba beží
+ustálene, takže neúspešná inštalácia povie prečo.
+
+`127.0.0.1` v aplikácii je Docker jej účtu, nie zariadenie: aplikácie jedného
+účtu sa tam navzájom dosiahnu, vlastné služby zariadenia nie.
 
 ## KVM
 
@@ -87,37 +108,6 @@ celého démona povoľuje zo zariadení len `/dev/kvm` a `/dev/net/tun`, necháv
 `/usr`, `/boot` a `/etc` len na čítanie, zatvára moduly jadra, log jadra a
 hodiny a povoľuje len sokety Unix, IP a netlink.
 
-## AppArmor
-
-Každý kontajner beží pod profilom AppArmor, ktorý vynucuje jadro, navyše k
-menným priestorom a filtru seccomp od Dockeru. Kontajner sa z neho nevyviaže a
-privilegovaný kontajner má ten istý profil. Profil odmieta:
-
-- pripájanie súborových systémov a vlastné používateľské menné priestory;
-- zápis do prepínačov jadra v `/proc` a `/sys` a čítanie jeho kľúčov a
-  symbolov;
-- surovú pamäť a celé disky;
-- soket kontajnerového démona;
-- paketové sokety, takže kontajner nemôže odpočúvať sieť, ktorú zdieľa;
-- každé oprávnenie (capability) mimo predvolenej sady Dockeru a signály či
-  trasovanie smerom k procesu mimo kontajnera.
-
-Vlastné súbory a programy kontajnera, TCP, UDP a sokety Unix ostávajú bez
-obmedzenia.
-
-Rootless Docker to sám nedokáže, lebo nesmie nahrať profil do jadra. Box
-nahráva profily pri štarte ako root a malý medzičlánok pred runtime kontajnerov
-zapíše názov profilu do konfigurácie každého nového kontajnera. Ak profil
-chýba, kontajner sa nespustí.
-
-Profily sú dva. `losos-container` je pre kontajner pod runc.
-`losos-container-vm` je pre monitor kontajnera v KVM: programy kontajnera bežia
-vnútri stroja, takže monitor nesmie na boxe spustiť vôbec žiadny program.
-
-Vypína sa cez `losos.hardening.apparmor` v **Nastavenia → Zabezpečenie**.
-`nix/tests/docker-apparmor.nix` overuje bežné, privilegované aj Swarm
-kontajnery.
-
 ## Swarm
 
 Docker Swarm je sieť mesh zariadenia a jeho jediná vrstva orchestrácie
@@ -139,8 +129,10 @@ Swarm prináša vlastnú infraštruktúru:
 - **šifrovanú pripojiteľnú prekryvnú sieť** `losos-mesh`, vytvorenú pri
   `docker swarm init`. Hivemind cez ňu spája úložisko ([Hivemind](hivemind.md)).
 
-Swarm používa porty 2377/tcp (správca), 7946/tcp a 7946/udp (gossip) a
-4789/udp (VXLAN prekryv).
+Swarm používa porty 2377/tcp (správca) a 7946/tcp a 7946/udp (gossip).
+Prekryvné siete medzi zariadeniami idú cez 4790/udp a na 4790/tcp si
+zariadenia navzájom ukazujú verejný kľúč. O tom, ktoré publikované porty sú
+dostupné z LAN, naďalej rozhoduje firewall zariadenia.
 
 Zariadenie môže spustiť alebo sa pripojiť k Swarmu v LAN bez edge brány, cez
 **Nastavenia → Mesh → Docker Swarm** alebo trasy `/api/swarm` v lososd:
@@ -153,6 +145,45 @@ registra edge brány a pripojí sa k správcovi uvedenému v
 `nix/tests/docker-accounts.nix` spustí dve zariadenia. Overí, ktoré démony
 bežia, komu patria a kto môže otvoriť ich sockety. Potom spojí dvoch démonov
 `notshared` do Swarmu a spustí službu, ktorá odpovedá na oboch zariadeniach.
+
+### Siete Swarmu bez roota
+
+Dve veci, ktoré Swarm potrebuje, jadro Dockeru bez roota odmietne. Namiesto
+neho ich robí plugin `swarmnet` v lososd a dve malé jednotky na zariadení.
+
+**Rozdeľovanie záťaže.** Docker rozdeľuje požiadavky cez IPVS, ktoré smie
+nastaviť iba root zariadenia. Plugin sa každé tri sekundy opýta každého
+démona, ktoré úlohy stoja za ktorou službou, a zapíše rovnaké pravidlá pre
+nftables. Použije ich `losos-swarm-net@<účet>`. Beží ako `docker-<účet>` v
+menných priestoroch démona, takže je rootom tam a nikým na zariadení.
+Požiadavka na adresu služby alebo na jej publikovaný port na ktoromkoľvek
+zariadení Swarmu ide postupne na jednotlivé úlohy. Keď úlohy pribudnú alebo
+zmiznú, pravidlá sa prispôsobia asi do piatich sekúnd.
+
+**Cesta medzi zariadeniami.** Každé zariadenie si vytvorí kľúč WireGuard a
+drží ho pri svojich ostatných [prístupových údajoch](../reference/credentials.md).
+`losos-swarm-link` vytvorí sieťové rozhranie na zariadení a presunie ho do
+menného priestoru démona, ktorý je v sieti mesh. Prevádzka všetkých
+prekryvných sietí ide cez neho šifrovaná. Adresa zariadenia je tam začiatok
+SHA-256 jeho verejného kľúča. Swarm svojim členom oznamuje adresy ostatných,
+takže cudzí kľúč k žiadnej nepasuje a je odmietnutý. Sieť s `--opt encrypted`
+funguje tiež a šifruje ju WireGuard.
+
+Mená nepotrebujú nič navyše: `web` je adresa služby a `tasks.web` sú adresy
+jej úloh, na každom zariadení s kontajnerom v danej sieti.
+
+`GET /api/swarm/net` ukáže, čo plugin vidí: prekryvné siete každého démona,
+úlohy za každou službou, zariadenia, na ktoré šifrovaná cesta dosiahne, a tie,
+na ktoré ešte čaká.
+
+`nix/tests/swarm-net.nix` spustí tri zariadenia a toto všetko overí zo
+zariadenia, na ktorom nebeží žiadna úloha služby: mená, obe úlohy postupne na
+publikovanom porte každého zariadenia, nič čitateľné na sieti, reštartovaného
+démona a vypnuté zariadenie.
+
+[Edge brána](../types/official-edge.md), ktorá spravuje Swarm, nemá lososd,
+takže prekryvné siete a publikované porty fungujú na zariadeniach, nie na
+samotnej bráne.
 
 ### Pripojenie cez hivemind
 

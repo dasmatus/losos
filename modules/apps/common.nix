@@ -11,113 +11,49 @@ rec {
   cfg = config.losos.apps;
   pkg = config.losos.backend.package;
 
-  # The box's own cluster (modules/cluster.nix). Apps no longer run in it;
-  # an app installed there as a chart before can still be taken away.
-  localCluster = config.services.k3s.enable;
-  kubeconfig = "/etc/rancher/k3s/k3s.yaml";
   # Installs from the Apps pane.
   enabled = cfg.enable && pkg != null;
-  # Anything at all on Podman: installs, or the box's own apps.
-  podmanOn = pkg != null && (cfg.enable || cfg.builtin != { });
+  # Anything at all to run: installs, or the box's own apps.
+  appsOn = pkg != null && (cfg.enable || cfg.builtin != { });
   builtinNames = lib.attrNames cfg.builtin;
 
-  # The three accounts apps run as, each with its own sub-id base:
-  # `notshared` the owner's, `shared` the mesh's (Mesh CI's runner shares
-  # the range, modules/ci.nix), `kindashared` the local gateways'.
+  # The three accounts apps run as, each on its own Docker
+  # (modules/docker.nix): `notshared` the owner's, `shared` the mesh's,
+  # `kindashared` the local gateways'.
   appUsers = [
     "notshared"
     "shared"
     "kindashared"
   ];
-  subIdBase = {
-    notshared = 200000;
-    shared = 300000;
-    kindashared = 400000;
-  };
 
-  owner = config.users.users.notshared;
-  podmanRoot = "/var/lib/losos-podman";
-  podmanHome = "${podmanRoot}/notshared";
-  appsRepo = "${podmanHome}/apps";
-  runtimeDir = "/run/user/${toString owner.uid}";
-  podmanPkg = config.virtualisation.podman.package;
+  # The owner's Git repository of installed apps. It keeps the address it
+  # had when apps ran on Podman, and with it its history.
+  repoHome = "/var/lib/losos-podman/notshared";
+  appsRepo = "${repoHome}/apps";
   stateDir = "/var/lib/losos/apps";
-  # Root's copy of each shaped project's compose.json and images.txt
-  # (compose::held_dir), what the generated units are made from.
-  heldDir = "${podmanRoot}/held";
-  # The system manager's quadlet search path, one folder per app.
-  quadletDir = "/etc/containers/systemd/losos-apps";
+  deploy = config.lososInternal.stacks.deploy;
   # Traefik's file provider: the LAN-only middleware and a route file per
-  # app whose containers Traefik cannot see (any account but notshared).
+  # app and store service.
   traefikDir = "/var/lib/losos-apps/traefik";
   traefikApi = "http://127.0.0.1:${toString cfg.traefikPort}";
-  podmanApiSocket = "/run/losos-podman-api/podman.sock";
-
-  # notshared's Podman environment, for the API Traefik reads.
-  podmanEnv = {
-    XDG_RUNTIME_DIR = runtimeDir;
-    DBUS_SESSION_BUS_ADDRESS = "unix:path=${runtimeDir}/bus";
-    CONTAINERS_STORAGE_CONF = "${appUserStorage "notshared"}";
-  };
-
-  appUserUid = u: toString config.users.users.${u}.uid;
-  # Each account's own image store under /var (persisted).
-  appUserStorage =
-    u:
-    pkgs.writeText "losos-quadlets-app-${u}-storage.conf" ''
-      [storage]
-      driver = "overlay"
-      graphroot = "${podmanRoot}/${u}/storage"
-      runroot = "/run/user/${appUserUid u}/containers"
-    '';
-
-  # The [Service] lines appended to every generated .container file:
-  # Podman rootless as the app's account, its runtime directory (linger's
-  # user manager makes it), its store, and the setuid wrappers on PATH.
-  quadletService =
-    u:
-    pkgs.writeText "losos-app-quadlet-${u}-service.conf" ''
-      [Service]
-      User=${u}
-      Group=${u}
-      Environment="XDG_RUNTIME_DIR=/run/user/${appUserUid u}"
-      Environment="CONTAINERS_STORAGE_CONF=${appUserStorage u}"
-      Environment="PATH=/run/wrappers/bin:${podmanPkg}/bin"
-      Restart=on-failure
-      RestartSec=5s
-    '';
-
-  # A bash `case` that sets `$1` from the app's account, one arm each.
-  caseByUser = var: f: ''
-    case "${"$"}${var}" in
-      ${lib.concatMapStringsSep "\n    " (u: "${u}) ${f u} ;;") appUsers}
-    esac
-  '';
 
   # Ports an app may not listen on: everything the box listens on or may,
   # and the forward range, which Traefik holds. An app on one of these
-  # would fail to bind, or after a reboot take the port from its owner.
+  # would fail to bind, or after a reboot take the port from its owner. The
+  # Swarm ports are the mesh's and the accounts' own (modules/stacks/).
   reserved = lib.unique (
     [
       80
       443
       config.losos.admin.apiPort
       3000 # LosOS Repos, modules/repos.nix
+      2377
+      2471
+      2472
+      2473
       5432
       6379
-      6443
-      6444
-      9345
-      10010
-      10248
-      10249
-      10250
-      10256
-      10257
-      10258
-      10259
-      config.losos.cluster.kubeletPort
-      10268
+      7946
       cfg.traefikPort
     ]
     ++ lib.range cfg.ports.from cfg.ports.to

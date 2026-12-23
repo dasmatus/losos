@@ -199,11 +199,10 @@ let
     chmod -R u+w src/sheets/pkg
   '';
 
-  # lososd's plugins (backend/plugins/README.md): every crate of that
-  # workspace but the test-only probe, built for wasm32 and wrapped as a
-  # component, each beside its manifest. lososd loads this directory and
-  # nothing else (losos.backend.plugins). Plain rustPlatform: rustc links
-  # wasm32 with rust-lld, not the native lld stdenv. `names` lets a test add the probe.
+  # lososd's plugins (backend/plugins/README.md): every crate there but the
+  # test-only probe, as a component beside its manifest. lososd loads this and
+  # nothing else (losos.backend.plugins). Plain rustPlatform: rustc links wasm32
+  # with rust-lld. `names` lets a test add the probe.
   lososPlugins =
     {
       pname ? "losos-plugins",
@@ -218,6 +217,7 @@ let
         "hidden"
         "chatkeys"
         "hive"
+        "swarmnet"
         "basic"
         "pages"
       ],

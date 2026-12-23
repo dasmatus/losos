@@ -103,9 +103,9 @@ aplikácie nevydrží. Vlastné nastavenia každého účtu zostávajú v aplik�
 
 ## Nainštalované aplikácie \{#installed-apps}
 
-Každá aplikácia na zariadení beží na rootless Podmane ako sada quadletov,
-jedna systemd jednotka na kontajner, ako používateľ, ktorému patrí, nikdy
-ako root. Aplikácia vo formáte aplikácií LosOS
+Každá aplikácia na zariadení beží ako stack na Dockeri účtu, ktorému patrí,
+nikdy ako root. Aktualizácia, ktorá nefunguje, sa sama vráti na
+predchádzajúcu verziu. Aplikácia vo formáte aplikácií LosOS
 ([Formát aplikácií](../in-depth/app-format)) beží ako `notshared`, na strane
 disku vlastníka.
 

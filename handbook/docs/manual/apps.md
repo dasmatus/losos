@@ -102,8 +102,9 @@ last. Each account's own settings stay in the app.
 
 ## Installed apps
 
-Every app on the box runs on rootless Podman as a set of quadlets, one
-systemd unit per container, as the user it belongs to and never as root.
+Every app on the box runs as a stack on the Docker of the account it belongs
+to, and never as root. An update that does not work goes back to the version
+before it by itself.
 An app in the LosOS app format ([The app format](../in-depth/app-format))
 runs as `notshared`, the owner's side of the disk.
 

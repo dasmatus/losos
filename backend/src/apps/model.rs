@@ -47,8 +47,7 @@ pub enum RunAs {
     Shared,
     /// uid 1004, the side lent to the local edge gateways of this box's own
     /// network and nothing further. Its domain is locked while the box does
-    /// not share with them (`losos.sharingLocally`); like `shared`, its apps
-    /// run in the box's own cluster.
+    /// not share with them (`losos.sharingLocally`).
     Kindashared,
 }
 
@@ -78,6 +77,21 @@ impl RunAs {
             RunAs::Shared => 1001,
             RunAs::Kindashared => 1004,
         }
+    }
+
+    /// The first id of `docker-<account>`'s range (`modules/docker.nix`).
+    fn first_sub_id(self) -> u32 {
+        match self {
+            RunAs::Notshared => 500_000,
+            RunAs::Shared => 600_000,
+            RunAs::Kindashared => 700_000,
+        }
+    }
+
+    /// The box's id for [`Self::uid`] inside a container: rootless Docker
+    /// maps root to its own user and every id from 1 up into its range.
+    pub(crate) fn container_uid(self) -> u32 {
+        self.first_sub_id() + self.uid() - 1
     }
 
     /// Where this user's apps keep their files. Inside `/home/<user>/data`

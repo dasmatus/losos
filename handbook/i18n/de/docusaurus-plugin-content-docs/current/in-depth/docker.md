@@ -39,29 +39,51 @@ keinen verlangen.
 
 ## Netzwerk
 
-Für sich genommen hat rootless Docker auf einer Box keine Bridges und keine
-Overlay-Netze. Jeder Dienst läuft dann im Netz des Hosts, wie es das
-App-Format schon verlangt, und rootlesskit gibt dem Daemon über pasta einen
-eigenen Netzwerk-Namespace. Ein Port, den ein Container dort öffnet, wird auch
-auf der Box geöffnet. Sobald der Daemon einem Swarm beitritt, fügt Swarm das
-verschlüsselte, anfügbare Overlay-Netz `losos-mesh` für den Verkehr zwischen
-den Boxen hinzu.
+Ein Dienst läuft im Netz des Hosts, wie es das App-Format schon verlangt,
+oder in einem Overlay-Netz eines Swarms. rootlesskit gibt dem Daemon über
+pasta einen eigenen Netzwerk-Namespace, und ein Port, den ein Container dort
+öffnet, wird auch auf der Box geöffnet. Eine Standard-Bridge hat rootless
+Docker auf einer Box nicht. Sobald der Daemon einem Swarm beitritt, fügt
+Swarm das anfügbare Overlay-Netz `losos-mesh` für den Verkehr zwischen den
+Boxen hinzu, und ein Swarm kann daneben weitere Overlays haben. Wie sie ohne
+root funktionieren, steht unter [Swarm](#swarm-netze-ohne-root).
 
 ## Dienste aus dem Store
 
 Ein Dienst aus dem Bereich Store läuft auf dem Docker des Kontos, unter dem
-er läuft. Der Sync des Stores schreibt pro Dienst eine Unit,
-`losos-store-service-<id>`, die den Container als `docker-<Konto>` im
-Netzwerk des Hosts startet, ohne Capabilities und ohne neue Privilegien. Die
-Werte des Dienstes erreichen ihn als Credential der Unit, nie im Text der
-Unit. Sein `/data` ist sein eigener Ordner in der Datendomäne des Kontos.
+er läuft. Der Sync des Stores macht aus jedem einen eigenen Stack,
+`store-<id>`, der den Container unter `docker-<Konto>` im Netzwerk des Hosts
+startet, ohne Capabilities und ohne neue Privilegien. Sein `/data` ist sein eigener Ordner in der Datendomäne des Kontos.
 Das Home des Kontos bleibt für seine Gruppe und alle anderen zu: Eine
 Zugriffsliste lässt `docker-<Konto>` durch es hindurch bis zu diesem Ordner,
 ohne es auflisten zu dürfen, und lässt das, was der Container schreibt, für
 das Konto lesbar. Add-ons laufen weiter auf Podman als
-`notshared`. `nix/tests/store-docker.nix` startet einen Dienst so.
+`notshared`.
+
+PostgreSQL, Redis, MariaDB und MySQL von Docker Hub laufen als
+Datenbankbenutzer ihres eigenen Images. Die Box prüft, ob sie antworten,
+bevor sie als laufend gelten, und übergibt ihnen ihr Passwort als Secret von
+Swarm. Bei jedem anderen Image nutzt die Box die Zustandsprüfung, die das
+Image mitbringt, falls es eine hat, und die Werte, die du eingibst, sind
+Einstellungen des Dienstes. Ein Image, das als root mit zusätzlichen Rechten
+starten muss, etwa `nginx`, läuft hier nicht. `nix/tests/store-docker.nix`
+startet so einen Dienst und eine Datenbank.
 
 ![Store mit den Systemdiensten: installiertes Jellyfin neben Home Assistant, Paperless-ngx und Immich zum Installieren.](@site/docs/img/store-services-de.png)
+
+## Stacks
+
+Apps ([App-Format](app-format.md)) und Store-Dienste sind Stacks: Der Docker
+jedes Kontos ist ein Swarm aus einer Box, auf den Loopback-Ports 2471 bis
+2473, und `losos-stack` schickt ihm einen Stack pro App. Swarm startet ihn
+dann nach jedem Neustart, ersetzt einen Dienst, der ausfällt, und bewahrt
+seine Secrets und Configs auf. Ein Update, das nicht funktioniert, geht auf
+die vorherige Version zurück. `losos-stack` holt zuerst die Images und
+wartet, bis jeder Dienst stabil läuft, also sagt eine gescheiterte
+Installation, warum.
+
+`127.0.0.1` in einer App ist der Docker ihres Kontos, nicht die Box: Apps
+eines Kontos erreichen einander dort, die eigenen Dienste der Box nicht.
 
 ## KVM
 
@@ -92,38 +114,6 @@ als Geräte nur `/dev/kvm` und `/dev/net/tun`, hält `/usr`, `/boot` und
 `/etc` schreibgeschützt, sperrt Kernelmodule, das Kernel-Log und die Uhr
 und erlaubt nur Unix-, IP- und Netlink-Sockets.
 
-## AppArmor
-
-Jeder Container läuft unter einem AppArmor-Profil, das der Kernel durchsetzt,
-zusätzlich zu den Namespaces und dem seccomp-Filter von Docker. Ein Container
-kann es nicht abwählen, und für einen privilegierten gilt dasselbe Profil. Das
-Profil verweigert:
-
-- das Einhängen von Dateisystemen und eigene User-Namespaces;
-- das Schreiben auf die Schalter des Kernels in `/proc` und `/sys` und das
-  Lesen seiner Schlüssel und Symbole;
-- rohen Speicher und ganze Festplatten;
-- den Socket einer Container-Engine;
-- Paket-Sockets, damit ein Container das geteilte Netz nicht mithören kann;
-- jede Capability außerhalb von Dockers Standardsatz sowie Signale oder Tracing
-  gegenüber einem Prozess außerhalb eines Containers.
-
-Eigene Dateien und Programme des Containers, TCP, UDP und Unix-Sockets bleiben
-unberührt.
-
-Rootless Docker kann das nicht allein, denn es darf kein Profil in den Kernel
-laden. Die Box lädt die Profile beim Booten als root, und ein kleiner Vorbau
-vor der Container-Runtime trägt den Namen des Profils in die Konfiguration jedes
-neuen Containers ein. Fehlt das Profil, startet der Container nicht.
-
-Es gibt zwei Profile. `losos-container` gilt für einen Container unter runc.
-`losos-container-vm` gilt für den Monitor eines Containers in KVM: Die Programme
-des Containers laufen in der Maschine, deshalb darf der Monitor auf der Box gar
-kein Programm starten.
-
-`losos.hardening.apparmor` schaltet es unter **Einstellungen → Sicherheit** aus.
-`nix/tests/docker-apparmor.nix` prüft normale, privilegierte und Swarm-Container.
-
 ## Swarm
 
 Docker Swarm ist das Mesh der Box und ihre einzige Schicht zur Orchestrierung
@@ -148,8 +138,11 @@ Swarm bringt seine eigene Infrastruktur mit:
   `docker swarm init` entsteht. Hivemind bündelt Speicher darüber
   ([Hivemind](hivemind.md)).
 
-Swarm verwendet die Ports 2377/tcp (Manager), 7946/tcp und 7946/udp (Gossip)
-und 4789/udp (VXLAN-Overlay).
+Swarm verwendet die Ports 2377/tcp (Manager) sowie 7946/tcp und 7946/udp
+(Gossip). Der Overlay-Verkehr zwischen den Boxen läuft über 4790/udp, und auf
+4790/tcp zeigen sich die Boxen gegenseitig ihren öffentlichen Schlüssel. Welche
+veröffentlichten Ports das LAN erreicht, entscheidet weiter die Firewall der
+Box.
 
 Eine Box kann ohne Edge-Gateway einen Swarm in ihrem LAN starten oder ihm
 beitreten, über **Einstellungen → Mesh → Docker Swarm** oder die
@@ -163,6 +156,48 @@ stattdessen ihr Worker-Join-Token vom Registrar des Edge und tritt dem unter
 laufen, wem sie gehören und wer ihre Sockets öffnen kann. Dann verbindet es die
 beiden `notshared`-Daemons zu einem Swarm und startet einen Dienst, der auf
 beiden Boxen antwortet.
+
+### Swarm-Netze ohne root
+
+Zwei Dinge, die ein Swarm braucht, verweigert der Kernel einem rootless
+Docker. Das Plugin `swarmnet` von lososd und zwei kleine Units auf der Box
+übernehmen sie.
+
+**Lastverteilung.** Docker verteilt Anfragen mit IPVS, das nur root der Box
+einrichten darf. Alle drei Sekunden fragt das Plugin jeden Daemon, welche
+Tasks hinter welchem Dienst stehen, und schreibt dieselben Regeln für
+nftables. `losos-swarm-net@<Konto>` wendet sie an. Die Unit läuft als
+`docker-<Konto>` in den Namespaces des Daemons, ist also dort root und auf der
+Box niemand. Eine Anfrage an die Adresse eines Dienstes oder an seinen
+veröffentlichten Port auf irgendeiner Box des Swarms geht reihum an die
+Tasks. Kommen oder gehen Tasks, folgen die Regeln in etwa fünf Sekunden.
+
+**Der Weg zwischen den Boxen.** Jede Box erzeugt einen WireGuard-Schlüssel
+und bewahrt ihn bei ihren anderen [Zugangsdaten](../reference/credentials.md) auf.
+`losos-swarm-link` legt das Gerät auf der Box an und verschiebt es in den
+Namespace des Daemons, der im Mesh ist. Der Verkehr aller Overlays läuft
+verschlüsselt hindurch. Die Adresse einer Box ist dort der Anfang des SHA-256
+ihres öffentlichen Schlüssels. Swarm nennt seinen Mitgliedern die Adressen der
+anderen, also passt ein fremder Schlüssel zu keiner davon und wird abgelehnt.
+Ein Netz mit `--opt encrypted` funktioniert auch, und verschlüsselt
+wird es von WireGuard.
+
+Namen brauchen nichts weiter: `web` ist die Adresse eines Dienstes, und
+`tasks.web` sind die Adressen seiner Tasks, auf jeder Box mit einem Container
+in diesem Netz.
+
+`GET /api/swarm/net` zeigt, was das Plugin sieht: die Overlay-Netze jedes
+Daemons, die Tasks hinter jedem Dienst, die Boxen, die der verschlüsselte Weg
+erreicht, und die, auf die er noch wartet.
+
+`nix/tests/swarm-net.nix` startet drei Boxen und prüft das alles von einer Box
+aus, auf der kein Task des Dienstes läuft: die Namen, beide Tasks reihum auf
+dem veröffentlichten Port jeder Box, nichts Lesbares auf der Leitung, einen
+neu gestarteten Daemon und eine ausgeschaltete Box.
+
+Ein [Edge](../types/official-edge.md), der einen Swarm verwaltet, führt kein
+lososd aus. Overlays und veröffentlichte Ports funktionieren also auf den
+Boxen, nicht auf dem Edge selbst.
 
 ### Beitritt über Hivemind
 

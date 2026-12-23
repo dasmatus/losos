@@ -25,11 +25,11 @@ fn instances_and_numbers_are_one_problem() {
     };
     assert_eq!(a.fingerprint(), b.fingerprint());
     let c = Problem {
-        unit: Some("losos-podman-app@immich.service".into()),
+        unit: Some("losos-app-immich.service".into()),
         ..a.clone()
     };
     let d = Problem {
-        unit: Some("losos-podman-app@jellyfin.service".into()),
+        unit: Some("losos-app-jellyfin.service".into()),
         ..a.clone()
     };
     assert_eq!(c.fingerprint(), d.fingerprint());
