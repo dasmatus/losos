@@ -114,9 +114,9 @@ impl Service {
         Ok(())
     }
 
-    /// Clear this box's copies of deleted volumes, every few minutes.
+    /// Clear this box's copies of deleted volumes, every minute.
     async fn tidy(mounts: Arc<Mounts>) {
-        let mut every = tokio::time::interval(Duration::from_secs(300));
+        let mut every = tokio::time::interval(Duration::from_secs(60));
         loop {
             every.tick().await;
             if let Ok(places) = mounts.places().await {

@@ -77,8 +77,11 @@ with subtest("they form one Swarm by themselves, with three managers"):
     print("docker node ls on alpha:", json.dumps(seen, indent=1))
     # Which box started the Swarm the others joined depends on timing;
     # every box ending in one Swarm is what counts.
-    for node in [beta, gamma]:
-        node.succeed("journalctl -u lososd | grep -q 'swarm: .*joined the Swarm at .* as a manager'")
+    joined = [
+        n.name for n in boxes
+        if n.execute("journalctl -u lososd | grep -q 'swarm: .*joined the Swarm at .* as a manager'")[0] == 0
+    ]
+    assert len(joined) == 2, joined
     ids = {n.succeed(f"{docker} info --format '{{{{.Swarm.Cluster.ID}}}}'").strip() for n in boxes}
     assert len(ids) == 1, ids
 

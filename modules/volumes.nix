@@ -34,8 +34,29 @@ let
 
   firstSubId = user: toString (lib.head user.subUidRanges).startUid;
 
-  # Rootless Docker looks for plugins under its configuration directory.
-  plugins = account: pkgs.writeTextDir "docker/plugins/losos.spec" "unix:///run/losos-volumes/${account}.sock";
+  # Rootless Docker looks for plugins in its home directory. A start step of
+  # its unit would keep the unit's clean-up from running after a hard stop,
+  # so the file is there before the unit.
+  plugin =
+    account:
+    let
+      home = "/var/lib/losos-docker/${account}";
+      folder.d = {
+        user = "docker-${account}";
+        group = "docker-${account}";
+        mode = "0700";
+      };
+    in
+    {
+      ${home} = folder;
+      "${home}/.local" = folder;
+      "${home}/.local/lib" = folder;
+      "${home}/.local/lib/docker" = folder;
+      "${home}/.local/lib/docker/plugins" = folder;
+      "${home}/.local/lib/docker/plugins/losos.spec"."L+".argument = toString (
+        pkgs.writeText "losos.spec" "unix:///run/losos-volumes/${account}.sock"
+      );
+    };
 
   introduce = account: {
     name = "losos-docker-${account}";
@@ -46,7 +67,6 @@ let
       # A volume's mount dies with losos-volumes; restarting Docker with it
       # gives every container a fresh one.
       partOf = [ "losos-volumes.service" ];
-      environment.XDG_CONFIG_HOME = "${plugins account}";
     };
   };
 in
@@ -58,6 +78,7 @@ in
     environment.etc."losos/volume-accounts".text = lib.concatLines (
       lib.mapAttrsToList (account: user: "${account}:${firstSubId user}") daemons
     );
+    systemd.tmpfiles.settings.losos-volumes = lib.mkMerge (map plugin (lib.attrNames daemons));
     # A disk per mounted volume.
     boot.extraModprobeConfig = "options nbd nbds_max=64 max_part=0";
 
