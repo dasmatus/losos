@@ -101,6 +101,8 @@ pub enum Reply {
     Refused {
         why: String,
     },
+    /// The copy cannot be made: another volume has its name here.
+    Taken,
 }
 
 /// A request or a reply with the blocks that go with it.
