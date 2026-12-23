@@ -895,23 +895,6 @@ async fn stub_handler(
     if method == Method::GET && uri.path().contains("/deployments/") {
         return axum::Json(serde_json::json!({ "status": { "readyReplicas": 1 } })).into_response();
     }
-    // Every replica the stub was asked to create, running.
-    if method == Method::GET && uri.path().ends_with("/virtualmachines") {
-        let items: Vec<serde_json::Value> = state
-            .bodies
-            .lock()
-            .expect("the stub's body log is not poisoned")
-            .iter()
-            .filter(|(k, _)| k.starts_with("POST ") && k.ends_with("/virtualmachines"))
-            .map(|(_, vm)| {
-                serde_json::json!({
-                    "metadata": vm["metadata"],
-                    "status": { "printableStatus": "Running" },
-                })
-            })
-            .collect();
-        return axum::Json(serde_json::json!({ "items": items })).into_response();
-    }
     if let Some(name) = uri
         .path()
         .strip_prefix("/api/v1/nodes/")

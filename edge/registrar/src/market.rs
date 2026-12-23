@@ -52,6 +52,7 @@ mod compute_use;
 mod escrow_record;
 mod hardware_orders;
 mod jobs;
+mod machines;
 mod mode;
 mod sharing;
 mod taps;
@@ -1725,7 +1726,7 @@ pub struct MarketOpts {
     /// The hardware catalogue (`crate::hardware`), when the edge sells boxes
     /// and gateways. Unset, `/market/hardware*` answers 503.
     pub hardware_catalogue: Option<String>,
-    /// Virtual machines (`crate::vms`), when the edge's mesh runs `KubeVirt`.
+    /// Virtual machines (`crate::vms`), when the edge sells them.
     /// Unset, nobody can list or order a machine.
     pub vms: Option<crate::vms::VmOpts>,
     /// USDC settlement: the networks, the escrows and the treasury. Every
@@ -2204,7 +2205,7 @@ impl Market {
             .listings
             .values()
             .filter(|l| l.active && self.accepts(&state, &l.seller))
-            .filter(|l| sharing.allows(&l.seller, l.kind))
+            .filter(|l| l.kind.sellable().is_ok() && sharing.allows(&l.seller, l.kind))
             .filter_map(|l| {
                 let left = available(&state, l, now);
                 (left > 0).then(|| PublicListing {
@@ -2243,6 +2244,7 @@ impl Market {
         if new.kind == Kind::Vm && new.capacity > crate::vms::MAX_HOSTED_REPLICAS {
             return Err(MarketError::Invalid("a box can host at most 50 replicas"));
         }
+        new.kind.sellable()?;
         // The price and capacity are validated as an order of one unit and the
         // whole capacity would be, so a listing nobody could ever buy is
         // refused up front.
@@ -2479,36 +2481,6 @@ impl Market {
         lapsed_vms(&*self.state.lock().await, now_secs())
     }
 
-    /// Record that every replica of `order_id` and its Service exist.
-    pub(crate) async fn mark_vm_created(
-        &self,
-        order_id: &str,
-        service_ip: Option<String>,
-    ) -> Result<(), MarketError> {
-        let mut state = self.state.lock().await;
-        let mut next = state.clone();
-        match next.orders.get_mut(order_id).and_then(|o| o.vm.as_mut()) {
-            Some(vm) => {
-                vm.created = true;
-                vm.service_ip = service_ip;
-            }
-            None => return Ok(()),
-        }
-        self.commit(&mut state, next).await
-    }
-
-    /// Record that every replica of a lapsed `order_id` is halted, which
-    /// returns them to the listing.
-    pub(crate) async fn mark_vm_halted(&self, order_id: &str) -> Result<(), MarketError> {
-        let mut state = self.state.lock().await;
-        let mut next = state.clone();
-        match next.orders.get_mut(order_id).and_then(|o| o.vm.as_mut()) {
-            Some(vm) => vm.halted = true,
-            None => return Ok(()),
-        }
-        self.commit(&mut state, next).await
-    }
-
     /// `(hostname, http://<service ip>)` for every live machine order the
     /// edge publishes, sorted, for the Traefik file.
     pub async fn vm_routes(&self) -> Vec<(String, String)> {
@@ -2631,7 +2603,7 @@ impl Market {
         self.commit(&mut state, next).await
     }
 
-    /// The stored upload `token` names. CDI's importer is the only caller
+    /// The stored upload `token` names. A replica's importer is the only caller
     /// that knows a token.
     pub async fn upload_for_token(&self, token: &str) -> Option<Upload> {
         let state = self.state.lock().await;

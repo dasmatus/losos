@@ -1,5 +1,5 @@
 {
-  description = "losos — stateless NixOS appliance: LosOS Cloud, LosOS Repos, mesh storage and compute on rke2/Longhorn, auto-upgrade, midnight reboot, TPM-or-keyfile FDE";
+  description = "losos — stateless NixOS appliance: LosOS Cloud, LosOS Repos, mesh storage and compute on Docker Swarm, auto-upgrade, midnight reboot, TPM-or-keyfile FDE";
 
   inputs = {
     nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";
@@ -572,8 +572,7 @@
             ./modules/tag.nix
             ./modules/services.nix
             ./modules/containers.nix
-            # The local k3s cluster (the `shared` apps) and the mesh rke2
-            # agent.
+            # The compute mesh: joining a Docker Swarm.
             ./modules/cluster.nix
             # The fscrypt policy on the shared data domain, locked and unlocked
             # off losos.sharingMyStorage.
@@ -721,8 +720,6 @@
           ./modules/edge-credentials.nix
           ./modules/edge-vms.nix
           ./modules/edge-inference.nix
-          ./modules/skypilot.nix
-          ./modules/skypilot-gateway.nix
           ./modules/edge-gateway.nix
           ./modules/edge-hidden.nix
           ./modules/edge-exit.nix
@@ -814,7 +811,7 @@
         losos-ds-render = import ./nix/tests/design-system.nix { inherit pkgs; };
         losos-front-vhost = import ./nix/tests/front-vhost.nix { inherit pkgs; };
         losos-impermanence = import ./nix/tests/impermanence.nix { inherit pkgs common; };
-        losos-cluster = import ./nix/tests/cluster-vm.nix { inherit pkgs; };
+        losos-cluster-leftovers = import ./nix/tests/cluster-leftovers.nix { inherit pkgs; };
         losos-hardening = import ./nix/tests/hardening.nix { inherit pkgs; commonHardening = common.nixosModules.hardening; };
         losos-time = import ./nix/tests/time.nix { inherit pkgs; };
         losos-resize = import ./nix/tests/resize.nix { inherit pkgs; };
@@ -1007,8 +1004,7 @@
         losos-erase = import ./nix/tests/erase.nix { inherit pkgs common; };
         # Backups on storage bought on the mesh, ciphertext only on the edge.
         losos-mesh-backup = import ./nix/tests/mesh-backup.nix { inherit pkgs common; };
-        # Two appliances join one Swarm through an edge and reach each other on
-        # the mesh LAN; no volume moves between them (nix/tests/mesh-storage.nix).
+        # Two appliances join one Swarm through an edge; no volume moves between them.
         losos-mesh-storage = import ./nix/tests/mesh-storage.nix { inherit pkgs; };
         losos-console = import ./nix/tests/console.nix { inherit pkgs common; };
         # The text search behind the admin palette: the cloud index pass in

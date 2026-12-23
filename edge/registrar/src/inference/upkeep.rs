@@ -4,9 +4,8 @@
 use std::collections::BTreeMap;
 
 use super::{
-    now_secs, skypilot_serve_down, skypilot_serve_endpoint, skypilot_serve_restart, Broken, Group,
-    GroupState, Health, Inference, COOLDOWN_SECS, GRACE_SECS, IDLE_SECS, LOAD_SECS, MAX_RESTARTS,
-    START_SECS,
+    now_secs, Broken, Group, GroupState, Health, Inference, COOLDOWN_SECS, GRACE_SECS, IDLE_SECS,
+    LOAD_SECS, MAX_RESTARTS, START_SECS,
 };
 use crate::meter::EndReason;
 
@@ -71,7 +70,6 @@ impl Inference {
             if g.state == GroupState::Down && g.missing.is_empty() {
                 self.restart(&mut g, now).await;
             }
-            self.discover_endpoint(&mut g).await;
             if g != before {
                 updated.push(g);
             }
@@ -103,20 +101,11 @@ impl Inference {
         }
     }
 
-    /// Every box is back: start the group's head (or serve job) again.
+    /// Every box is back: start the group's head again.
     async fn restart(&self, group: &mut Group, now: u64) {
         if let Some(model) = self.model(&group.model) {
             let spec = Self::spec(model, &group.members);
-            let restarted = if let Some(api) = &self.opts.skypilot_api {
-                let up = skypilot_serve_restart(api, &group.id, &spec).await;
-                if up.is_ok() {
-                    group.endpoint = None;
-                }
-                up
-            } else {
-                self.heads.start(&group.id, &spec).await
-            };
-            match restarted {
+            match self.heads.start(&group.id, &spec).await {
                 Ok(()) => {
                     group.state = GroupState::Loading;
                     group.started_at = now;
@@ -127,27 +116,11 @@ impl Inference {
         }
     }
 
-    /// Best-effort endpoint discovery for SkyPilot-managed groups.
-    async fn discover_endpoint(&self, group: &mut Group) {
-        if let Some(api) = &self.opts.skypilot_api {
-            if group.endpoint.is_none() || group.state != GroupState::Ready {
-                let discovered = skypilot_serve_endpoint(api, &group.id).await;
-                if group.endpoint != discovered {
-                    group.endpoint = discovered;
-                }
-            }
-        }
-    }
-
     /// Stop the heads of the groups `gone`, cool their boxes down, and save
     /// the groups that changed.
     async fn let_go(&self, gone: Vec<(String, Vec<String>)>, updated: Vec<Group>, now: u64) {
         for (id, _) in &gone {
-            if let Some(api) = &self.opts.skypilot_api {
-                if let Err(e) = skypilot_serve_down(api, id).await {
-                    tracing::warn!("stopping SkyPilot serve job for group {id}: {e}");
-                }
-            } else if let Err(e) = self.heads.stop(id).await {
+            if let Err(e) = self.heads.stop(id).await {
                 tracing::warn!("stopping group {id}: {e}");
             }
         }

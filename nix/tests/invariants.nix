@@ -100,7 +100,7 @@ assert must
 assert must
   (
     lib.hasInfix "ensure /persist/home/notshared 1000 1000 700" config.system.activationScripts.persistentSourcesByNumber.text
-    && lib.hasInfix "ensure /persist/etc/rancher 0 0 0755" config.system.activationScripts.persistentSourcesByNumber.text
+    && lib.hasInfix "ensure /persist/etc/keys 0 0 0755" config.system.activationScripts.persistentSourcesByNumber.text
   )
   "persistentSourcesByNumber does not pre-create the persisted directories by numeric id (a home as its owner with its homeMode, a plain directory as root 0755)";
 assert must
@@ -176,8 +176,8 @@ assert must (lib.elem 2377 mesh.networking.firewall.allowedTCPPorts
   "a box that joins the mesh does not open the Docker Swarm ports (2377/tcp, 7946/tcp+udp, and 4790/tcp+udp for the encrypted overlay path) or opens the plain VXLAN port 4789: boxes cannot reach each other over the overlay, or strangers on the LAN can write into it";
 assert must (lib.hasInfix "-http-addr 127.0.0.1:" mesh.systemd.services.losos-login-rqlite.serviceConfig.ExecStart)
   "a box that joins the mesh binds LosOS Login's store to every address with none to advertise: rqlited refuses to start and nobody can sign in";
-assert must (!(mesh.services ? rke2) || !mesh.services.rke2.enable)
-  "a box that joins the mesh still enables services.rke2: the mesh runs on Docker Swarm";
+assert must (lib.all (c: !c.services.rke2.enable && !c.services.k3s.enable && !c.virtualisation.containerd.enable) [ config mesh ])
+  "a box runs a Kubernetes or a system containerd again: containers run on rootless Podman and Docker, and the mesh on Docker Swarm";
 assert must
   (config.services.journald.settings.Journal.SystemMaxUse == config.losos.logs.journalMaxUse)
   "the journal is not capped at losos.logs.journalMaxUse: journald's own default lets it take up to 4 GiB of /persist, which is also /nix";
@@ -187,8 +187,6 @@ assert must
     "losos-moderation"
   ])
   "lososd's audit.log or moderation.log has no logrotate rule: each is appended to for the life of the box (modules/logs.nix)";
-assert must (config.services.k3s.extraKubeletConfig.containerLogMaxSize or null == "10Mi")
-  "the pod log cap is missing from the local k3s cluster (modules/logs.nix, modules/cluster.nix)";
 assert import ./invariants/hardening.nix { inherit lib config must; };
 # GRUB's limit is only set under `losos.bios`, which the published flake has
 # off; asserting it here would read the module's default. nix/tests/install.nix

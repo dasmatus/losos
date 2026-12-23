@@ -139,7 +139,6 @@ let
     {
       id = "mesh";
       units = [
-        "k3s.service"
         "losos-docker-mesh.service"
         "losos-mesh-join.service"
       ];
