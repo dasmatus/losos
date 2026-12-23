@@ -1,0 +1,117 @@
+/* The sidebar's controls without JavaScript (src/shell/plain.tsx). A script
+ * in <head> sets `data-hb-js` before the first paint, so of each pair only
+ * the one that works is ever seen. */
+html:not([data-hb-js]) .hb-js {
+  display: none;
+}
+html:not([data-hb-js]) [data-slot='sidebar'] noscript {
+  display: contents;
+}
+/* The box itself is there to be focused and pressed, not to be seen. */
+.hb-choice {
+  cursor: pointer;
+}
+.hb-choice > input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: inherit;
+}
+.hb-choice:has(:focus-visible) {
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 40%, transparent);
+}
+.hb-choice:has([type='radio']:checked) {
+  background: var(--surface);
+  color: var(--ink);
+  box-shadow: var(--elev-card);
+}
+
+/* ── A chapter's pages ────────────────────────────────────────────────── */
+html:not([data-hb-js]) {
+  interpolate-size: allow-keywords;
+}
+.hb-choice > svg {
+  transition: rotate 0.2s;
+}
+.hb-fold:checked + svg {
+  rotate: 90deg;
+}
+[data-slot='collapsible']:has(.hb-fold) > [data-slot='collapsible-content'] {
+  display: block;
+  height: 0;
+  visibility: hidden;
+  transition:
+    height 0.2s ease-out,
+    visibility 0.2s;
+}
+[data-slot='collapsible']:has(.hb-fold:checked) > [data-slot='collapsible-content'] {
+  height: auto;
+  visibility: visible;
+}
+
+/* ── The rail ─────────────────────────────────────────────────────────── */
+.hb-rail-search,
+[data-slot='sidebar']:has(#hb-rail:checked) :is(.hb-sidebar-search, [data-slot='sidebar-footer']) {
+  display: none;
+}
+[data-slot='sidebar']:has(#hb-rail:checked) .hb-rail-search {
+  display: block;
+}
+
+/* ── A phone's sheet ──────────────────────────────────────────────────── */
+.hb-sheet-head {
+  display: none;
+}
+[data-slot='sidebar']:target .hb-sheet-head {
+  display: block;
+}
+[data-slot='sidebar']:target:has(.hb-sheet-head) > [data-slot='sidebar-header'] {
+  display: none;
+}
+
+/* ── The languages ────────────────────────────────────────────────────── */
+.hb-languages {
+  position: relative;
+  margin: 0;
+}
+.hb-languages > summary {
+  list-style: none;
+  cursor: pointer;
+}
+.hb-languages > summary::-webkit-details-marker {
+  display: none;
+}
+@media (min-width: 40rem) {
+  /* As wide as the list it stands for, which fits its longest name. */
+  .hb-languages > summary {
+    min-width: 104px;
+  }
+}
+.hb-languages > div {
+  position: absolute;
+  z-index: 1;
+  bottom: calc(100% + 4px);
+  left: 0;
+  min-width: 100%;
+  padding: 4px;
+  border: 1px solid var(--line);
+  border-radius: var(--control-radius);
+  background: var(--surface);
+  box-shadow: var(--elev-pop);
+}
+.hb-languages a {
+  display: block;
+  padding: 5px 10px;
+  border-radius: calc(var(--control-radius) - 2px);
+  color: var(--ink);
+  font-size: 12.5px;
+  white-space: nowrap;
+}
+.hb-languages a:hover,
+.hb-languages a[aria-current] {
+  background: var(--sunk);
+  text-decoration: none;
+}

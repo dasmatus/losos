@@ -104,9 +104,8 @@ const config: Config = {
     ],
   ],
 
-  // Marks a browser that runs scripts before the first paint, so a phone
-  // that will get the bottom bar never flashes the no-script bar while
-  // React loads (src/css/frame.css).
+  // Marks a browser that runs scripts before the first paint, so it never sees
+  // the controls made for one without them (src/css/plain.css).
   headTags: [
     {
       tagName: 'script',
@@ -116,7 +115,9 @@ const config: Config = {
   ],
 
   // Every page's title and address for the search page without JavaScript.
-  plugins: ['./src/plugins/page-list.ts', './src/plugins/web-ui.ts'],
+  // The no-js one gives a browser without it the sidebar's controls and the
+  // landing pages' motion.
+  plugins: ['./src/plugins/page-list.ts', './src/plugins/web-ui.ts', ['./src/plugins/no-js/index.ts', {landing}]],
 
   themes: [
     [

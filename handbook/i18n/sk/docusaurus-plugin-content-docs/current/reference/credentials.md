@@ -67,6 +67,8 @@ Ostatné nie, a panel povie prečo:
 - Tajomstvo LosOS Mail: stránky správy ho držia od chvíle, keď sa spustia.
   Tajomstvo, ktorým sa stránky správy pýtajú LosOS Login, sa vytvorí znova
   samo vždy, keď je to potrebné.
+- Kľúč Docker sietí v meshi: ostatné zariadenia podľa neho toto zariadenie
+  spoznajú, takže nový by zmenil jeho adresu.
 - Kľúče bucketu: tie zadávate v paneli Záloha, na ktorý panel Prihlasovacie
   údaje odkazuje.
 

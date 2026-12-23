@@ -1,7 +1,6 @@
 import {useEffect, useRef, type RefObject} from 'react';
 import {follow, Track} from '../lander/scroll';
-
-export type Draw = (at: number) => void;
+import type {Draw} from './acting';
 
 /** Shows the captions whose stretch `at` is in. The rest are hidden for
  * real, so Tab never lands in one. */
@@ -28,20 +27,4 @@ export function useScene(still: number, build: (root: HTMLElement) => Draw): Ref
     });
   }, [build, still]);
   return section;
-}
-
-export function part<T extends Element = SVGGElement>(root: Element, name: string): T {
-  return root.querySelector<T>(`[data-part='${name}']`)!;
-}
-
-export function parts<T extends Element = SVGGElement>(root: Element, name: string): T[] {
-  return [...root.querySelectorAll<T>(`[data-part='${name}']`)];
-}
-
-export function put(el: Element, x: number, y: number, more = ''): void {
-  el.setAttribute('transform', `translate(${x.toFixed(2)} ${y.toFixed(2)}) ${more}`);
-}
-
-export function fade(el: Element, much: number): void {
-  el.setAttribute('opacity', much.toFixed(3));
 }

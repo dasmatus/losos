@@ -3,8 +3,12 @@
 mod cloud;
 #[cfg(windows)]
 mod explorer;
+mod owner;
 mod pair;
+#[cfg(not(target_arch = "wasm32"))]
+mod restart;
 mod shelf;
+mod stopped;
 
 use std::fs;
 
@@ -18,7 +22,10 @@ fn both_sides_end_up_the_same_and_a_quiet_pass_asks_once() {
     pair.set("Trip plans/a b.txt", "from the box");
     pair.write("Work/deep/notes.md", "from here");
     let report = pair.sync().unwrap();
-    assert!(!report.again && report.skipped.is_empty(), "{report:?}");
+    assert!(
+        report.again.is_empty() && report.skipped.is_empty(),
+        "{report:?}"
+    );
     assert_eq!(pair.read("Trip plans/a b.txt").unwrap(), "from the box");
     assert_eq!(pair.there("Work/deep/notes.md").unwrap(), "from here");
     pair.sync().unwrap();

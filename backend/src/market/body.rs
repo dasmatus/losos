@@ -145,29 +145,7 @@ impl Op {
                 }
                 doc
             }
-            Op::RentCompute {
-                vcpu,
-                memory_mib,
-                image,
-                max_seconds,
-                command,
-                network,
-            } => {
-                let mut doc = json!({
-                    "vcpu": vcpu,
-                    "memory_mib": memory_mib,
-                    "image": image,
-                    "max_seconds": max_seconds,
-                });
-                if let Some(line) = command {
-                    doc["command"] = json!(line);
-                }
-                if let Some(name) = network {
-                    doc["network"] = json!(name);
-                }
-                doc
-            }
-
+            Op::Compute(compute) => compute.extra(),
             _ => json!({}),
         }
     }

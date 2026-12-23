@@ -13,8 +13,9 @@ use serde_json::json;
 use tauri::{AppHandle, Manager, WebviewWindow};
 
 use crate::approval::Session;
-use crate::desk::{Desk, Place};
+use crate::desk::Desk;
 use crate::menu::Menus;
+use crate::place::Place;
 use crate::setup::Setup;
 use crate::terminal::Terminal;
 use crate::Failure;
@@ -89,9 +90,7 @@ impl Sync {
         let Some((place, syncing)) = Sync::here(window) else {
             return;
         };
-        let at = window.url().map(|url| url.origin());
-        let own = place.url.parse::<tauri::Url>().map(|url| url.origin());
-        if !matches!((at, own), (Ok(at), Ok(own)) if at == own) {
+        if !window.url().is_ok_and(|page| place.has(&page)) {
             return;
         }
         let status = syncing.folder.status();
@@ -147,7 +146,7 @@ impl Sync {
             pin: place.pin.as_deref(),
             session: &session,
         };
-        syncing.ask(&signed_in, &Sync::device())?;
+        syncing.ask(&signed_in, &Sync::device(window))?;
         Sync::keep_going(window, &syncing);
         Ok(())
     }

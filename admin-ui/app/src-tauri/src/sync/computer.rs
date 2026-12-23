@@ -28,7 +28,7 @@ impl Sync {
         Background::new(url, &program, &["--sync", url], &std::env::vars().collect())
     }
 
-    pub(super) fn device() -> String {
+    pub(super) fn device(_window: &WebviewWindow) -> String {
         let named = std::env::var("COMPUTERNAME").ok();
         named.unwrap_or_else(|| {
             let asked = Command::new("hostname").output();

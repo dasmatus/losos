@@ -359,6 +359,35 @@ preview and build it, take its pictures and translate a page. Every push to
 [CI and releases](ci-and-releases.md) stay out of it: they are notes for
 the people working on LosOS, not for owners.
 
+### Pages without JavaScript
+
+The plugin `handbook/src/plugins/no-js/` runs at the end of every handbook
+build. It writes stylesheets into `assets/no-js-<hash>/` and links them from
+a `<noscript>` in each page, so a browser with JavaScript never asks for
+them. `pages.css` holds the dark colours and the folded sidebar, which a
+script switches on elsewhere, and the controls that need no script are in
+`src/shell/plain.tsx`.
+
+On the public site it also writes one stylesheet each for the front page and
+`/companies`, which plays the page's scroll motion with CSS scroll timelines:
+
+- The motion comes from the same files the script runs, such as `story.ts`,
+  `order.ts` and `river-scene.ts` in `components/lander/`, and `acting.ts`,
+  `office.ts` and `plan.ts` in `components/company/`. The plugin samples them
+  and writes keyframes, so a changed timing moves both versions.
+- What a script draws on a canvas is a picture made at build time
+  (`pictures.ts`). The salmon's 24 tail beats are `coho-swim.webp`; run
+  `bun scripts/swim-sheet.ts` in `handbook/` when the fish or its bend
+  changes.
+- What a script adds to the page is in `components/lander/no-script.tsx`.
+- The build stops when a stylesheet names a `data-scene` or `data-part` that
+  the page no longer has.
+- A browser without scroll timelines (Firefox before 159, Tor Browser), or a
+  reader who asked for less motion, gets the still page.
+
+After a change to a landing page, scroll it with JavaScript off too, at
+1280x800, 720x900 and 390x844.
+
 ## Gotchas that bite silently
 
 Each of these was paid for once. `.claude/CLAUDE.md` carries the one-line rule, and
@@ -367,9 +396,9 @@ this is the reasoning behind it.
 - **Three hardening settings are omitted**, even though all three
   are on every checklist you will be tempted to copy from. `rp_filter` is `2`
   (loose), not `1`. Strict mode drops the multicast replies that make an
-  SSH-less box reachable, and Calico does not work under it either.
-  `user.max_user_namespaces` stays non-zero, because zero stops both kubelets
-  and containerd. `/tmp` is not `noexec`, because nix builds execute there and
+  SSH-less box reachable.
+  `user.max_user_namespaces` stays non-zero, because zero stops rootless
+  Docker and Podman. `/tmp` is not `noexec`, because nix builds execute there and
   the nightly unattended rebuild is the box's only way to repair itself.
   `nix/tests/hardening.nix` asserts all three absent, so "fixing" one turns a test
   red instead of bricking a box.
@@ -469,35 +498,10 @@ this is the reasoning behind it.
   the same way: a module declares it under `losos.credentials.entries`,
   names the units that read it, and lists any plaintext file an older build
   used under `legacy`.
-- **`/etc/rancher` must stay persisted** (`impermanence.nix`). `/var` covers
-  most of both Kubernetes instances' state, but the agent writes
-  `/etc/rancher/node/password` on its first join, and the server stores a
-  hash of it keyed by node name. On a tmpfs root that file is regenerated
-  every boot, and the server then refuses the rejoin ("Node password
-  rejected"). Drop the line and the box falls out of the mesh on the first
-  reboot after enrolling, without a word.
-- **`--disable`, `--flannel-backend` and `--disable-network-policy` are
-  server-only flags.** `k3s agent` hard-errors on an unknown flag, so passing
-  any of them to an agent crash-loops the unit forever, on a box with no
-  shell. nixpkgs' own `nixos/tests/rancher/multi-node.nix` gives its server
-  nodes `disable` and its agent node neither, and rke2's `role` description
-  says the same. Gate every server-only flag on the role.
-- **The two Kubernetes instances must stay separate clusters.**
-  `services.k3s` (role `server`) runs *this box's* shared apps.
-  `services.rke2` (role `agent`) joins the edge's mesh. An agent's kubelet
-  cannot start while its server is unreachable, and `midnight-reboot.timer`
-  fires unconditionally at 00:07. Putting the box's own services in the
-  edge's cluster would take them down for any outage spanning midnight, so
-  don't "simplify" this into one cluster. It is rke2 rather than a second k3s
-  because nixpkgs builds both from one generator parameterised by name, so
-  their state directories (`/var/lib/rancher/{k3s,rke2}`) and unit names do
-  not collide. There is no `dataDir` option that would make a second k3s
-  work.
-- **`hostNetwork` pods have no distinguishable source address.** The local
-  cluster runs `--flannel-backend=none`, so its pods share the host's network
-  namespace and nginx sees them as `127.0.0.1` or the LAN IP. The old nspawn
+- **Containers have no distinguishable source address.** The box's containers
+  share the host's network namespace, and nginx sees them as `127.0.0.1` or the LAN IP. The old nspawn
   design gave containers their own subnet, which the `lanOnly` guard denied
-  first. That layer is gone. Never write a `deny <podCidr>` rule, because it
+  first. That layer is gone. Never write a `deny` rule for a container subnet, because it
   cannot match.
 - **The edge enforces the compute window, in the appliance's time zone.**
   Only the edge can write the NoSchedule taint (NodeRestriction lets no one

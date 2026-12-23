@@ -28,7 +28,7 @@ import { CloudCog, Minus, Plus } from "@keyline-icons/react";
  * others: lososd answers `notSharing` otherwise and refuses every action
  * (backend/src/losos.rs, cmd_vms), and this pane then draws one greyed
  * sentence saying so and where the switch is. The edge runs the machines on
- * KubeVirt, on boxes that host them, and imports each replica's disk from
+ * the mesh, on boxes that host them, and imports each replica's disk from
  * the catalogue (LosOS and the systems Quickemu knows that ship a cloud
  * image) or from an image this box uploaded.
  *

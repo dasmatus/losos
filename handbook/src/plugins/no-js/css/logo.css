@@ -1,0 +1,30 @@
+/* Its place in the logo is empty while it is out; the one over a phone's
+ * title comes back once it is in the river. */
+[data-slot='sidebar-header'] img {
+  animation: hb-away 0.1ms 0.7s forwards;
+}
+[data-part='mark'] {
+  animation:
+    hb-away 1.7s 0.7s step-start,
+    hb-back 0.5s 2.4s ease;
+}
+@keyframes hb-away {
+  to {
+    opacity: 0;
+  }
+}
+@keyframes hb-back {
+  from {
+    opacity: 0;
+  }
+}
+@media not (--phone) {
+  p:has(> [data-part='mark']) {
+    display: none;
+  }
+}
+@media (--phone) {
+  [data-slot='sidebar-header'] img {
+    animation: none;
+  }
+}
