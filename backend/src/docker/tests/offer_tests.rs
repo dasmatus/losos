@@ -11,6 +11,7 @@ fn manager(count: usize) -> Offer {
         manager_count: count,
         nodes: count,
         services: 0,
+        ..Offer::default()
     }
 }
 

@@ -16,6 +16,7 @@ angelegt wird:
 | `notshared` | `docker-notshared` | immer |
 | `shared` | `docker-shared` | die Box ihren Speicher in einem Mesh teilt |
 | `kindashared` | `docker-kindashared` | die Box mit ihren lokalen Gateways teilt |
+| das Mesh | `docker-mesh` | die Box in einem Mesh ist |
 
 ## Warum ein eigener Benutzer
 
@@ -126,7 +127,10 @@ kein Programm starten.
 ## Swarm
 
 Docker Swarm ist das Mesh der Box und ihre einzige Schicht zur Orchestrierung
-von Containern; er ersetzt Kubernetes, k3s, rke2, kubectl und Helm. Derselbe
+von Containern; er ersetzt Kubernetes, k3s, rke2, kubectl und Helm. Er läuft
+in einem eigenen Daemon, `docker-mesh`, getrennt vom `docker-notshared` des
+Besitzers, damit die Aufgaben des Mesh nie im Konto des Besitzers laufen.
+Derselbe
 Daemon kann Swarm-Manager oder -Worker sein. Die Rolle wird erst zur Laufzeit
 gewählt, also startet jede Box dasselbe Image. Swarm lauscht auf allen Adressen
 im Namespace und gibt die LAN-Adresse der Box bekannt, sodass Port 2377 den
@@ -187,6 +191,44 @@ koppeln und selbst einen Swarm mit drei Managern bilden. Danach läuft ein
 Dienst auf allen dreien, und eine Box wird ausgeschaltet, während der Swarm
 ihre Aufgabe auf eine lebende Box verschiebt. Der Dienst hat keinen Zustand:
 Ein Volume bleibt auf der Box, die es geschrieben hat.
+
+Ein [Job](../manual/jobs) ist ein Dienst, der einmal auf einer Box läuft.
+lososd startet ihn, liest seine Ausgabe und entfernt ihn.
+
+### Labels, Leeren und das Rechenfenster
+
+Das Angebot einer Box nennt auch ihren Swarm-Knoten und drei Labels:
+`losos.box` (ihr Name), `losos.kvm` (ob ihre Container in einem KVM-Gast
+starten) und `losos.sharing` (ob sie ihren Speicher teilt). Nur ein Manager
+kann einen Knoten ändern, also setzt jeder Manager die Labels jeder Box nach
+ihrem Angebot, und ein Stack kann einen Dienst mit einer Bedingung wie
+`node.labels.losos.sharing == true` platzieren. Labels, die nicht mit
+`losos.` beginnen, bleiben, wie sie sind.
+
+Bevor eine Box herunterfährt, zum nächtlichen Neustart oder zum Löschen,
+wird sie geleert. Die Unit `losos-swarm-drain` wartet beim Herunterfahren:
+Sie bittet lososd, das Angebot der Box als leerend zu markieren, ein Manager
+setzt den Knoten auf `drain`, und der Swarm verschiebt ihre Aufgaben auf
+andere Boxen. Sobald auf der Box keine Aufgabe mehr läuft, meldet lososd das,
+und das Herunterfahren geht weiter, nach höchstens zwei Minuten. Ist die Box
+zurück, verlangt ihr Angebot wieder `active`.
+
+Auf einem Edge mit eingeschaltetem Mesh hält `losos-mesh-window` das
+Rechenfenster jeder Box ein: Jede Minute liest es die Fenster, die die Boxen
+geschickt haben, und versieht den Knoten jeder Box innerhalb ihres Fensters
+mit `losos.window=open`, solange ihr Besitzer Rechenleistung teilt und weg
+ist, sonst mit `losos.window=closed`. Arbeit, die sich an das Fenster hält,
+wird mit `node.labels.losos.window == open` platziert, und der Swarm stoppt
+sie, wenn das Label auf `closed` wechselt. Ein Dienst, der rund um die Uhr
+bezahlt wird, etwa eine gemietete Maschine, hat keine solche Bedingung und
+läuft weiter. Das Fenster wird in der Zeitzone der Box gelesen, und ein
+Fenster, das sich nicht lesen lässt, bedeutet `closed`. Der Edge findet den
+Knoten einer Box über das Engine-Label `losos.node`, das `docker-mesh` mit
+dem Mesh-Knotennamen der Box trägt. lososd behält jedes Label, das es nicht
+selbst setzt, also hebt eine Box das Label des Edge nie auf.
+
+`nix/tests/swarm-hivemind.nix` prüft die Labels und das Leeren auf seinen
+drei Boxen.
 
 ## Grenzen
 

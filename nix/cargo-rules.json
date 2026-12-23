@@ -1408,9 +1408,9 @@
     },
     "backend/src/io_backend.rs": {
       "constant": 19,
-      "free-function": 57,
-      "long-doc-comment": 19,
-      "short-name": 3
+      "free-function": 56,
+      "long-doc-comment": 17,
+      "short-name": 2
     },
     "backend/src/jsx.rs": {
       "constant": 8,
@@ -2083,7 +2083,7 @@
     },
     "edge/registrar/src/server.rs": {
       "constant": 22,
-      "free-function": 106,
+      "free-function": 105,
       "long-doc-comment": 20,
       "short-name": 4
     },

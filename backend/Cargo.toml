@@ -60,10 +60,10 @@ tracing-subscriber = { version = "0.3", features = ["env-filter"] }
 # in the lock file through actix-web.
 futures-core = { version = "0.3", default-features = false }
 
-# Personal access tokens and the OpenPGP envelope of the losos terminal
-# client (src/access.rs). Shared with edge/registrar by path, so the box
-# and the edge speak one contract (docs/terminal-access.md).
+# Access tokens and the terminal client's envelope (docs/terminal-access.md).
 losos-access = { path = "access" }
+# Run-once jobs on the Swarm (src/jobs/), the same rules the edge runs.
+losos-jobs = { path = "jobs" }
 # The path rule, which edge to use (src/edge.rs re-exports it): its own crate
 # so that LosOS Desktop's network machine picks an edge the same way.
 losos-edge-path = { path = "edge-path" }

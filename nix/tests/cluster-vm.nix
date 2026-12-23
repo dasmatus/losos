@@ -251,9 +251,9 @@ pkgs.testers.nixosTest {
     # The join unit carries the rootless Docker socket and depends on the
     # dedicated daemon unit, even though its script is stubbed here.
     join_env = appliance.succeed("systemctl show -p Environment losos-mesh-join")
-    assert "DOCKER_HOST=unix:///run/losos-docker/notshared/docker.sock" in join_env, join_env
+    assert "DOCKER_HOST=unix:///run/losos-docker/mesh/docker.sock" in join_env, join_env
     join_requires = appliance.succeed("systemctl show -p Requires losos-mesh-join")
-    assert "losos-docker-notshared.service" in join_requires, join_requires
+    assert "losos-docker-mesh.service" in join_requires, join_requires
 
     # 2. The local node registers and uses the native containerd.
     appliance.wait_until_succeeds(kubectl_local("get node ${localNodeName}"), timeout=900)

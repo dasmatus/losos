@@ -110,30 +110,7 @@ impl Op {
                 }
             }
             Op::LlmChat(ask) => ask.validate(),
-            Op::RentCompute {
-                vcpu,
-                memory_mib,
-                image,
-                max_seconds,
-                command,
-                network,
-            } => {
-                if *vcpu == 0 || *vcpu > 64 {
-                    Err("vcpu must be 1..64")
-                } else if *memory_mib == 0 || *memory_mib > 512 * 1024 {
-                    Err("memory_mib must be 1..524288")
-                } else if image.is_empty() || image.len() > 512 {
-                    Err("image must be a non-empty allow-listed reference")
-                } else if *max_seconds == 0 || *max_seconds > 24 * 3600 {
-                    Err("max_seconds must be 1..86400")
-                } else if command.as_ref().is_some_and(|c| c.len() > 64) {
-                    Err("command has at most 64 arguments")
-                } else if !valid_network(network.as_deref()) {
-                    Err("network is not a network name")
-                } else {
-                    Ok(())
-                }
-            }
+            Op::Compute(compute) => compute.validate(),
             Op::VmTicket { name, .. } => {
                 if valid_display_name(name) {
                     Ok(())

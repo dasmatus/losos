@@ -2,12 +2,15 @@
 
 use std::path::PathBuf;
 
-/// An account of the box whose containers run in its own daemon.
+/// An account of the box whose containers run in its own daemon. `Mesh`
+/// is no person's account: its daemon holds only the mesh Swarm's tasks,
+/// so whoever manages that Swarm reaches none of the others' data.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Account {
     Notshared,
     Shared,
     Kindashared,
+    Mesh,
 }
 
 impl Account {
@@ -18,10 +21,12 @@ impl Account {
             Self::Notshared => "notshared",
             Self::Shared => "shared",
             Self::Kindashared => "kindashared",
+            Self::Mesh => "mesh",
         }
     }
 
-    /// The account by its name, for a run-as value from a record.
+    /// The account by its name, for a run-as value from a record; never
+    /// the mesh's, which runs nothing of the box's own.
     #[must_use]
     pub fn named(name: &str) -> Option<Self> {
         [Self::Notshared, Self::Shared, Self::Kindashared]

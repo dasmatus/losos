@@ -988,8 +988,7 @@
           callsPackage = self.packages.${system}.losos-ctl;
           voice = self.packages.${system}.losos-voice;
         };
-        # Not a VM: the option document of the install configuration
-        # (nix/options-doc.nix via modules/config-repo.nix), forced here so
+        # Not a VM: the option document (nix/options-doc.nix), forced here so
         # `nix flake check --no-build` fails the moment an option is declared
         # with a type the Advanced pane has no editor for.
         losos-options-doc =
@@ -1002,7 +1001,7 @@
         losos-docker-limits = import ./nix/tests/docker-limits.nix { inherit pkgs; };
         losos-docker-apparmor = import ./nix/tests/docker-apparmor.nix { inherit pkgs; commonHardening = common.nixosModules.hardening; };
         losos-swarm-hivemind = import ./nix/tests/swarm-hivemind.nix { inherit pkgs; };
-        # A box joins the Swarm of an edge through /cluster/join.
+        losos-swarm-jobs = import ./nix/tests/swarm-jobs.nix { inherit pkgs; };
         losos-edge-swarm-join = import ./nix/tests/edge-swarm-join.nix { inherit pkgs; };
         losos-erase = import ./nix/tests/erase.nix { inherit pkgs common; };
         # Backups on storage bought on the mesh, ciphertext only on the edge.

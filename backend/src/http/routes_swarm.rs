@@ -18,7 +18,7 @@ impl super::Routes {
     }
 
     fn daemon() -> Daemon {
-        Daemon::of(Account::Notshared)
+        Daemon::of(Account::Mesh)
     }
 
     fn advertise(given: Option<&Value>) -> Option<String> {

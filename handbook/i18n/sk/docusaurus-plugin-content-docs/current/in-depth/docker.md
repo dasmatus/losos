@@ -15,6 +15,7 @@ Démon beží bez roota, ako systémový používateľ vytvorený len preň:
 | `notshared` | `docker-notshared` | vždy |
 | `shared` | `docker-shared` | zariadenie zdieľa úložisko v sieti |
 | `kindashared` | `docker-kindashared` | zariadenie zdieľa so svojimi lokálnymi bránami |
+| mesh | `docker-mesh` | zariadenie je v sieti mesh |
 
 ## Prečo samostatný používateľ
 
@@ -120,7 +121,9 @@ kontajnery.
 ## Swarm
 
 Docker Swarm je sieť mesh zariadenia a jeho jediná vrstva orchestrácie
-kontajnerov; nahrádza Kubernetes, k3s, rke2, kubectl a Helm. Ten istý démon
+kontajnerov; nahrádza Kubernetes, k3s, rke2, kubectl a Helm. Beží vo
+vlastnom démone `docker-mesh`, oddelene od vlastníkovho `docker-notshared`,
+takže úlohy siete mesh nikdy nebežia v účte vlastníka. Ten istý démon
 môže byť správcom alebo pracovníkom Swarmu. Rola sa volí až za behu, takže
 každé zariadenie štartuje ten istý obraz. Swarm počúva na všetkých adresách v
 mennom priestore a ohlasuje adresu zariadenia v LAN, takže port 2377 vedie k
@@ -174,6 +177,40 @@ pripojenie zastaví v polovici, takže sa nikdy nezapočíta do kvóra správcov
 hivemind a samy zostavia jeden Swarm s tromi správcami. Potom na všetkých
 troch beží služba a jeden box sa vypne, kým Swarm presunie jeho úlohu na
 živý box. Služba nemá stav: zväzok zostáva na boxe, ktorý ho zapísal.
+
+[Úloha](../manual/jobs) je služba, ktorá raz prebehne na jednom boxe. lososd ju
+spustí, prečíta jej výstup a odstráni ju.
+
+### Štítky, vyprázdnenie a okno výpočtov
+
+Ponuka boxu tiež menuje jeho uzol Swarmu a tri štítky: `losos.box` (jeho
+meno), `losos.kvm` (či jeho kontajnery štartujú v hosťovi KVM) a
+`losos.sharing` (či zdieľa svoje úložisko). Uzol môže meniť len správca,
+takže každý správca nastaví štítky každého boxu podľa jeho ponuky a stack
+môže umiestniť službu podmienkou ako `node.labels.losos.sharing == true`.
+Štítky, ktoré nezačínajú na `losos.`, zostávajú, ako sú.
+
+Skôr než box pôjde dolu, pri nočnom reštarte alebo vymazaní, sa vyprázdni.
+Jednotka `losos-swarm-drain` pri vypínaní čaká: požiada lososd, aby označil
+ponuku boxu ako vyprázdňovanú, správca nastaví uzol na `drain` a Swarm
+presunie jeho úlohy na iné boxy. Keď na boxe už nebeží žiadna úloha, lososd
+to oznámi a vypínanie pokračuje, najneskôr po dvoch minútach. Keď je box
+späť, jeho ponuka znova žiada `active`.
+
+Na bráne edge so zapnutou sieťou mesh drží `losos-mesh-window` okno
+výpočtov, ktoré každý box nastavil: každú minútu prečíta okná, ktoré boxy
+poslali, a uzol každého boxu označí `losos.window=open` v jeho okne, kým
+vlastník zdieľa výpočty a je preč, inak `losos.window=closed`. Práca, ktorá
+sa drží okna, sa umiestňuje podmienkou `node.labels.losos.window == open` a
+Swarm ju zastaví, keď sa štítok zmení na `closed`. Služba platená celý deň,
+napríklad prenajatý stroj, takú podmienku nemá a beží ďalej. Okno sa číta v
+časovom pásme boxu a okno, ktoré sa nedá prečítať, znamená `closed`. Brána
+nájde uzol boxu podľa štítku démona `losos.node`, ktorý `docker-mesh` nesie
+s menom uzla boxu v sieti mesh. lososd ponechá každý štítok, ktorý sám
+nenastavuje, takže box štítok od brány nikdy nezruší.
+
+`nix/tests/swarm-hivemind.nix` overuje štítky a vyprázdnenie na svojich
+troch boxoch.
 
 ## Obmedzenia
 

@@ -4,7 +4,6 @@ use super::{Account, Engine, Swarm, SwarmJoin, SwarmNode};
 use anyhow::{bail, Context};
 use serde_json::{json, Value};
 use std::path::PathBuf;
-use std::time::Duration;
 
 /// One account's daemon, reached at its socket.
 #[derive(Clone, Debug)]
@@ -19,50 +18,6 @@ impl Daemon {
         Self {
             socket: account.socket(),
         }
-    }
-
-    /// One call: the status, and the body read as JSON (null when empty).
-    pub(super) fn call(
-        &self,
-        method: &str,
-        path: &str,
-        body: Option<&Value>,
-    ) -> anyhow::Result<(u16, Value)> {
-        let sent = body.map_or_default(Value::to_string);
-        let kind = body.map(|_| "application/json");
-        let (status, raw) = crate::ci::net::unix_http(
-            &self.socket,
-            method,
-            path,
-            kind,
-            sent.as_bytes(),
-            1 << 20,
-            Duration::from_secs(120),
-        )?;
-        let answer = if raw.is_empty() {
-            Value::Null
-        } else {
-            serde_json::from_slice(&raw)
-                .unwrap_or(Value::String(String::from_utf8_lossy(&raw).into()))
-        };
-        Ok((status, answer))
-    }
-
-    /// A call that must answer 200; anything else is the daemon's message.
-    pub(super) fn expect_ok(
-        &self,
-        method: &str,
-        path: &str,
-        body: Option<&Value>,
-    ) -> anyhow::Result<Value> {
-        let (status, answer) = self.call(method, path, body)?;
-        if status != 200 {
-            let said = answer["message"]
-                .as_str()
-                .map_or_else(|| answer.to_string(), str::to_string);
-            bail!("{method} {path}: {status}: {said}");
-        }
-        Ok(answer)
     }
 
     /// Addresses for init and join. Inside pasta's namespace the box's own

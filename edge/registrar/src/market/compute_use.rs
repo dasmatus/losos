@@ -3,11 +3,13 @@
 //! rented job draws its worst case from one such order before it is
 //! submitted, and runs only on that seller's node.
 
-use super::{now_secs, paid_live, Kind, Market, MarketError, MarketState, Order, Sharing};
+use serde::{Deserialize, Serialize};
+
+use super::{now_secs, paid_live, Kind, MarketError, MarketState, Order, Sharing};
 
 /// What one job drew: the order that pays for it, whose node it runs on,
 /// and the vCPU-hours taken from the order.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ComputeDraw {
     pub order_id: String,
     pub seller: String,
@@ -41,23 +43,17 @@ impl MarketState {
             })
             .min_by_key(|order| (order.expires_at.unwrap_or(u64::MAX), order.id.as_str()))
     }
-}
 
-impl Market {
     /// Take `need` vCPU-hours from one of `buyer`'s paid compute orders.
-    ///
-    /// # Errors
-    /// [`MarketError::PaymentRequired`] when no single live order has that
-    /// much left on a seller that still shares compute.
-    pub async fn draw_compute(
-        &self,
+    /// Refused when no single live order has that much left on a seller that
+    /// still shares compute.
+    pub(crate) fn draw(
+        &mut self,
         buyer: &str,
         need: u64,
         sharing: &Sharing,
     ) -> Result<ComputeDraw, MarketError> {
-        let mut state = self.state.lock().await;
-        let mut next = state.clone();
-        let draw = next
+        let draw = self
             .compute_source(buyer, need, sharing, now_secs())
             .map(|order| ComputeDraw {
                 order_id: order.id.clone(),
@@ -67,23 +63,16 @@ impl Market {
             .ok_or(MarketError::PaymentRequired(
                 "no paid compute order has this many vCPU-hours left",
             ))?;
-        let used = next.compute_used.entry(draw.order_id.clone()).or_default();
+        let used = self.compute_used.entry(draw.order_id.clone()).or_default();
         *used = used.saturating_add(need);
-        self.commit(&mut state, next).await?;
         Ok(draw)
     }
 
-    /// Give a draw back, for a job the cluster never took.
-    ///
-    /// # Errors
-    /// [`MarketError::Store`] when the ledger cannot be written.
-    pub async fn return_compute(&self, draw: &ComputeDraw) -> Result<(), MarketError> {
-        let mut state = self.state.lock().await;
-        let mut next = state.clone();
-        if let Some(used) = next.compute_used.get_mut(&draw.order_id) {
+    /// Give a draw back, for a job the Swarm never took.
+    pub(crate) fn return_draw(&mut self, draw: &ComputeDraw) {
+        if let Some(used) = self.compute_used.get_mut(&draw.order_id) {
             *used = used.saturating_sub(draw.vcpu_hours);
         }
-        self.commit(&mut state, next).await
     }
 }
 

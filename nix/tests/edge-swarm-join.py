@@ -3,7 +3,7 @@
 # tarball) is set by the Nix file.
 import json
 
-docker = "DOCKER_HOST=unix:///run/losos-docker/notshared/docker.sock docker"
+docker = "DOCKER_HOST=unix:///run/losos-docker/mesh/docker.sock docker"
 
 
 def seen():
@@ -43,10 +43,10 @@ with subtest("a service on the workers runs on the box and answers"):
 with subtest("a box that lost its state joins again under its name"):
     old = ready_workers()[0]
     box.succeed(
-        "systemctl stop losos-mesh-join losos-docker-notshared",
-        "rm -rf /var/lib/losos-docker/notshared/data",
+        "systemctl stop losos-mesh-join losos-docker-mesh",
+        "rm -rf /var/lib/losos-docker/mesh/data",
         "find / -xdev -name losos-mesh-join.args -delete",
-        "systemctl start losos-docker-notshared losos-mesh-join",
+        "systemctl start losos-docker-mesh losos-mesh-join",
     )
 
     def back(_last):

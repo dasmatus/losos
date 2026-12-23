@@ -4,6 +4,7 @@ import { toast } from "@/components/ui/toast";
 import { isAbort, useMe } from "@/lib/api";
 import type { MessageKey } from "@/lib/i18n";
 import { useT } from "@/lib/i18n-react";
+import { JobsSection } from "./jobs-section";
 import { Group, GroupCaption, PaneSection } from "./rows";
 import { getSwarm, initSwarm, joinSwarm, leaveSwarm, type SwarmStatus } from "./swarm-api";
 import { JoinDialog } from "./swarm-join";
@@ -54,6 +55,7 @@ export function SwarmSection({ locked }: { locked: boolean }) {
   };
 
   return (
+    <>
     <PaneSection data-testid="mesh-swarm" title={t("swarm.title")} hint={t("swarm.caption")}>
       <Group>
         <SwarmStates
@@ -77,5 +79,7 @@ export function SwarmSection({ locked }: { locked: boolean }) {
         }
       />
     </PaneSection>
+    {admin && <JobsSection locked={locked} />}
+    </>
   );
 }

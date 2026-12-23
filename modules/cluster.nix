@@ -127,8 +127,8 @@ let
     "--share-compute"
     (if cfg.shareCompute then "true" else "false")
     # The zone the two bounds below are wall-clock times IN. It has to travel
-    # with them: the edge writes the NoSchedule taint (it is the only node the
-    # NodeRestriction admission plugin lets write it) and therefore compares the
+    # with them: the edge labels this box's Swarm node (only a manager can
+    # change a node; modules/edge-mesh.nix) and therefore compares the
     # window against the EDGE's clock. An edge VPS runs UTC and this appliance
     # ships Europe/Berlin, so before the zone was sent a 23:00-07:00 window
     # entered by the owner was enforced 00:00-08:00 in winter and 01:00-09:00 in
@@ -459,13 +459,13 @@ in
           wantedBy = [ "multi-user.target" ];
           after = [
             "network-online.target"
-            "losos-docker-notshared.service"
+            "losos-docker-mesh.service"
           ];
           wants = [ "network-online.target" ];
-          requires = [ "losos-docker-notshared.service" ];
+          requires = [ "losos-docker-mesh.service" ];
 
           environment = {
-            DOCKER_HOST = "unix:///run/losos-docker/notshared/docker.sock";
+            DOCKER_HOST = "unix:///run/losos-docker/mesh/docker.sock";
           };
 
           path = [

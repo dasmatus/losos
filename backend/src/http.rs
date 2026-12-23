@@ -1,14 +1,12 @@
 //! The loopback admin HTTP API.
 //!
 //! Bound to `127.0.0.1` only; Nginx proxies `/api/*` here for the admin UI.
-//! A call is made by one of two principals ([`Principal`]):
+//! A call is made by one of four principals ([`Principal`]):
 //!
 //!   * **a person**, signed in by LosOS Login (`modules/identity.nix`).
-//!     nginx asks LosOS Login about every `/api/` request and passes the
-//!     answer on as `Remote-User`, overwriting whatever the client sent;
-//!     lososd looks the name up in the people file (`crate::people`) and
-//!     lets the person through to the sections their groups open
-//!     (`crate::sections`);
+//!     nginx asks it about every `/api/` request and passes the answer on as
+//!     `Remote-User`, over whatever the client sent; lososd looks it up in
+//!     `crate::people` and opens the person's sections (`crate::sections`);
 //!   * **the spare key**, `Authorization: Bearer <token>` with the file at
 //!     `$LOSOS_ADMIN_TOKEN_FILE`. It opens everything, and nginx lets it past
 //!     LosOS Login so the box can still be run when LosOS Login cannot;
@@ -39,6 +37,7 @@ use std::time::Instant;
 
 mod chat_sso;
 mod edge_refusal;
+mod market_jobs;
 mod password_rules;
 mod plugin_route;
 mod profile_page;
@@ -46,6 +45,7 @@ mod reach;
 mod refusal;
 mod routes_box;
 mod routes_chat;
+mod routes_jobs;
 mod routes_market;
 mod routes_people;
 mod routes_store;
