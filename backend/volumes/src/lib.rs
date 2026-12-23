@@ -27,6 +27,7 @@ pub mod plugin;
 pub mod record;
 pub mod rejoin;
 pub mod relay;
+pub mod share;
 pub mod shelf;
 pub mod staging;
 pub mod state;

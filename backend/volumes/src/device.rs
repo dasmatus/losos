@@ -133,12 +133,11 @@ impl Device {
         Self::run("mkfs.ext4", &args).await
     }
 
-    /// Mount the disk at `at` with ids as `account`'s containers have them.
+    /// Mount the disk on the folder `at` with ids as `account`'s containers have them.
     ///
     /// # Errors
     /// `mount`'s.
     pub async fn mount(&self, at: &Path, account: &Account) -> anyhow::Result<()> {
-        std::fs::create_dir_all(at)?;
         let options = format!(
             "nosuid,nodev,noatime,discard,errors=remount-ro,X-mount.idmap={}",
             account.id_map()

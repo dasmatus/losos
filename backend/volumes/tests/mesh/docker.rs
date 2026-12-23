@@ -1,6 +1,8 @@
 //! What Docker may and may not do to volumes through the plugin.
 
 use serde_json::json;
+use std::os::unix::fs::{symlink, MetadataExt as _};
+
 use tokio::net::UnixStream;
 
 use crate::hive::Hive;
@@ -23,10 +25,10 @@ async fn an_account_never_reaches_anothers_volume() {
     assert_eq!(kept["Volume"]["Name"], "db");
 
     let folder = hive.run.join("root/notshared");
-    let mode = std::os::unix::fs::PermissionsExt::mode(
-        &std::fs::metadata(folder).expect("folder").permissions(),
-    );
-    assert_eq!(mode & 0o777, 0o700, "only its Docker may enter");
+    let folder = std::fs::metadata(folder).expect("folder");
+    assert_eq!(folder.mode() & 0o777, 0o710, "only its Docker may enter");
+    let me = std::fs::metadata("/proc/self").expect("this process");
+    assert_eq!(folder.uid(), me.uid(), "and not change it");
     for bad in ["../mesh", "..", "a/b"] {
         let path = hive
             .call("notshared", "Path", &json!({ "Name": bad }))
@@ -67,4 +69,18 @@ async fn a_mount_that_fails_leaves_nothing_listening() {
     assert!(UnixStream::connect(&socket).await.is_err(), "still served");
     let named = json!({ "Name": "db" });
     hive.call("mesh", "Remove", &named).await.expect("let go");
+}
+
+#[tokio::test]
+async fn a_volume_is_never_mounted_through_a_link() {
+    let hive = Hive::new(1);
+    hive.create("mesh", "1").await.expect("made");
+    let elsewhere = hive.run.join("elsewhere");
+    std::fs::create_dir(&elsewhere).expect("folder");
+    symlink(&elsewhere, hive.run.join("root/mesh/db")).expect("link");
+    let given = json!({ "Name": "db", "ID": "one" });
+    let failed = hive.call("mesh", "Mount", &given).await;
+    let said = failed.expect_err("a link");
+    assert!(said.contains("no folder at"), "{said}");
+    assert!(!hive.run.join("disk.sock").exists(), "no disk was made");
 }

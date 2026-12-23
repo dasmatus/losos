@@ -2,8 +2,9 @@
 
 use std::sync::atomic::{AtomicBool, AtomicU64};
 use std::sync::Arc;
+use std::time::Duration;
 
-use anyhow::{bail, ensure};
+use anyhow::{bail, ensure, Context as _};
 use futures_util::future::join_all;
 use tokio::sync::RwLock;
 
@@ -18,7 +19,8 @@ impl<Port: Link> Writer<Port> {
     /// Become the volume's writer: a majority of its copies promise to
     /// take nothing older, and stand at the newest commit any of them has.
     /// # Errors
-    /// Another box has it mounted, or no majority is in reach.
+    /// Another box has it mounted, or no majority is in reach. The copies
+    /// that gave their promise by then are free for the next one.
     pub async fn open(record: Record, me: &str, ports: Vec<Arc<Port>>) -> anyhow::Result<Self> {
         let over = Arc::new(AtomicBool::new(false));
         let slots = ports.into_iter().map(|port| Slot {
@@ -40,7 +42,10 @@ impl<Port: Link> Writer<Port> {
             turns: AtomicU64::new(1),
             record,
         };
-        inner.take_over().await?;
+        if let Err(error) = inner.take_over().await {
+            inner.withdraw().await;
+            return Err(error);
+        }
         let steps = inner.slots.iter();
         let steps = steps.map(|slot| (slot.port.box_name().to_string(), slot.in_step.clone()));
         Ok(Self {
@@ -93,10 +98,21 @@ impl<Port: Link> Inner<Port> {
         ensure!(ready >= majority, "{ready} of {all} copies caught up");
         // An empty commit marks the majority with the new epoch, so no
         // later writer picks up what an earlier one left on a lone copy.
-        if self.commit().await.is_err() {
-            bail!("another box took it");
-        }
+        // Whoever opens it waits for this one, so it does not wait for ever.
+        let marked = tokio::time::timeout(Duration::from_secs(20), self.commit()).await;
+        let marked = marked.context("too many boxes went out of reach")?;
+        ensure!(marked.is_ok(), "another box took it");
         Ok(())
+    }
+
+    /// Give back every promise: no copy waits for a writer that never was.
+    async fn withdraw(&self) {
+        let volume = &self.holder;
+        join_all(self.slots.iter().map(|slot| async {
+            let volume = volume.clone();
+            let _ = slot.port.ask_soon(Request::Release { volume }).await;
+        }))
+        .await;
     }
 
     /// The copy's version, once it promised itself to `volume`'s writer.

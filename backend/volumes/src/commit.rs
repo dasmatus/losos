@@ -2,6 +2,7 @@
 
 use std::sync::atomic::Ordering;
 use std::sync::Arc;
+use std::time::Duration;
 
 use futures_util::future::join_all;
 
@@ -92,6 +93,16 @@ impl<Port: Link> Inner<Port> {
 }
 
 impl<Port: Link> Writer<Port> {
+    /// Return once no majority has been in step for half a minute.
+    pub async fn stalled(&self) {
+        let mut waited = 0;
+        while waited < 30 {
+            tokio::time::sleep(Duration::from_secs(1)).await;
+            let enough = self.in_step().len() * 2 > self.steps.len();
+            waited = if enough { 0 } else { waited + 1 };
+        }
+    }
+
     /// Keep the lease and bring copies back into step. Called every few
     /// seconds, well within the lease. A box that stays silent is waited
     /// for beside the volume's own reads and writes, never before them.

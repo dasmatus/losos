@@ -141,3 +141,5 @@ die erste macht weiter.
 - Ein erzwungener Schreibvorgang wartet auf das Netz. Eine Datenbank auf
   einem solchen Volume ist langsamer als auf der eigenen Platte der Box.
 - Alle Kopien liegen auf Boxen, die einander in einem LAN erreichen.
+- Jedes Konto kann auf einer Box höchstens 16 dieser Volumes gleichzeitig
+  eingehängt haben.

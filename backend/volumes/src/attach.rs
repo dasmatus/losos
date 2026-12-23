@@ -17,6 +17,22 @@ use crate::relay::Relay;
 use crate::writer::Writer;
 
 impl Mounts {
+    /// [`Mounts::attach`], given up when too few copies stay in reach: the
+    /// kernel would wait for its disk for ever, and the volume's lock too.
+    pub(crate) async fn attach_soon(
+        &self,
+        account: &Account,
+        record: Record,
+        writer: &Arc<Writer<Relay>>,
+    ) -> anyhow::Result<Active> {
+        let mut attaching = std::pin::pin!(self.attach(account, record, writer));
+        tokio::select! {
+            done = &mut attaching => return done,
+            () = writer.stalled() => writer.give_up(),
+        }
+        attaching.await.context("too few copies stay in reach")
+    }
+
     pub(crate) async fn take_over(
         places: &Places,
         record: &Record,
@@ -36,12 +52,22 @@ impl Mounts {
 
     /// Serve the volume as a disk, give it a filesystem if it has none,
     /// and mount it.
-    pub(crate) async fn attach(
+    async fn attach(
         &self,
         account: &Account,
         record: Record,
         writer: &Arc<Writer<Relay>>,
     ) -> anyhow::Result<Active> {
+        let share = self.shares.take(&account.name)?;
+        let at = self.make_room(&record.name)?;
+        // From here on the lease is kept, however long the disk takes.
+        let tended = writer.clone();
+        let tending = tokio::spawn(async move {
+            while !tended.is_over() {
+                tokio::time::sleep(Duration::from_secs(5)).await;
+                tended.tend().await;
+            }
+        });
         let first = writer.read(&[0]).await.ok().context("the volume is lost")?;
         let first = first.into_iter().next().unwrap_or_default();
         // ext4's magic number, in the superblock 1024 bytes in.
@@ -67,7 +93,6 @@ impl Mounts {
             let connected = Device::connect(&socket, &record).await;
             connected.inspect_err(|_| serving.abort())?
         };
-        let at = self.folder(&record.name);
         let ready = async {
             if !formatted {
                 device.format(&self.run).await?;
@@ -78,13 +103,6 @@ impl Mounts {
             device.disconnect().await?;
             return Err(error);
         }
-        let tended = writer.clone();
-        let tending = tokio::spawn(async move {
-            while !tended.is_over() {
-                tokio::time::sleep(Duration::from_secs(5)).await;
-                tended.tend().await;
-            }
-        });
         Ok(Active {
             record,
             writer: writer.clone(),
@@ -92,6 +110,7 @@ impl Mounts {
             users: BTreeSet::new(),
             device,
             tending,
+            _share: share,
         })
     }
 }

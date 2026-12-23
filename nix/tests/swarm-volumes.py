@@ -78,6 +78,8 @@ with subtest("another account on the same box cannot reach it"):
     assert code != 0, out
     first.succeed("runuser -u docker-mesh -- test -e /var/lib/losos-volumes/mesh/counted/data/count")
     first.fail("runuser -u docker-notshared -- ls /var/lib/losos-volumes/mesh")
+    # Its own Docker may enter, but not choose where root mounts a volume.
+    first.fail("runuser -u docker-mesh -- touch /var/lib/losos-volumes/mesh/planted")
 
 with subtest("another box may not mount it meanwhile"):
     second = next(node for node in boxes if node is not first)

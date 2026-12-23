@@ -19,6 +19,8 @@ pub(crate) struct Host {
     pub(crate) name: String,
     pub(crate) shelf: Shelf,
     off: AtomicBool,
+    /// Whether it goes off right after its next promise.
+    fades: AtomicBool,
 }
 
 /// The way from one box to another.
@@ -51,7 +53,12 @@ impl Link for Wire {
         anyhow::ensure!(!self.to.off.load(Ordering::SeqCst), "off");
         let bytes = asked.encode()?;
         tokio::task::yield_now().await;
-        Ok(self.to.shelf.answer(&self.from, Message::decode(&bytes)?))
+        let promised = matches!(asked.head, Request::Promise { .. });
+        let answer = self.to.shelf.answer(&self.from, Message::decode(&bytes)?);
+        if promised && self.to.fades.swap(false, Ordering::SeqCst) {
+            self.to.off.store(true, Ordering::SeqCst);
+        }
+        Ok(answer)
     }
 }
 
@@ -143,6 +150,11 @@ impl Mesh {
         self.host(name).off.store(off, Ordering::SeqCst);
     }
 
+    /// Switch `name` off as soon as it has given its next promise.
+    pub(crate) fn fade(&self, name: &str) {
+        self.host(name).fades.store(true, Ordering::SeqCst);
+    }
+
     /// The boxes' leases run on real time, short ones here.
     pub(crate) fn lease_ends() {
         std::thread::sleep(Duration::from_millis(400));
@@ -173,6 +185,7 @@ impl Host {
             name,
             shelf: Shelf::new(root, lease),
             off: AtomicBool::new(false),
+            fades: AtomicBool::new(false),
         })
     }
 }

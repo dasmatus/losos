@@ -9,13 +9,14 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use anyhow::Context as _;
-use tokio::sync::Mutex;
+use tokio::sync::{Mutex, OwnedSemaphorePermit};
 use tokio::task::JoinHandle;
 
 use crate::device::{Account, Device};
 use crate::placing::Places;
 use crate::record::Record;
 use crate::relay::Relay;
+use crate::share::Shares;
 use crate::writer::Writer;
 
 /// One mounted volume.
@@ -27,6 +28,8 @@ pub(crate) struct Active {
     pub(crate) users: BTreeSet<String>,
     pub(crate) device: Device,
     pub(crate) tending: JoinHandle<()>,
+    /// Its disk, out of its account's share.
+    pub(crate) _share: OwnedSemaphorePermit,
 }
 
 type Slot = Arc<Mutex<Option<Active>>>;
@@ -42,6 +45,7 @@ pub struct Mounts {
     slots: Mutex<HashMap<String, Slot>>,
     /// Held while a device is picked and connected.
     pub(crate) picking: Mutex<()>,
+    pub(crate) shares: Shares,
     places: Mutex<Option<(Instant, Arc<Places>)>>,
 }
 
@@ -54,6 +58,7 @@ impl Mounts {
             root,
             slots: Mutex::default(),
             picking: Mutex::default(),
+            shares: Shares::default(),
             places: Mutex::default(),
         }
     }
@@ -75,17 +80,28 @@ impl Mounts {
         Ok(fresh)
     }
 
-    /// The folder of an account's volumes. Only its Docker may enter, so
-    /// no other account reads what a container left open to everyone.
-    ///
+    /// The folder of an account's volumes. Only its Docker may enter, and
+    /// not even that one may change it: a volume's folder swapped for a link
+    /// would choose where root mounts the volume.
     /// # Errors
     /// The folder cannot be made or given to the account.
     pub fn admit(&self, account: &Account) -> anyhow::Result<()> {
         let folder = self.root.join(&account.name);
         std::fs::create_dir_all(&folder)?;
-        std::fs::set_permissions(&folder, Permissions::from_mode(0o700))?;
-        chown(&folder, Some(account.user), Some(account.group))?;
+        let me = rustix::process::geteuid().as_raw();
+        chown(&folder, Some(me), Some(account.group))?;
+        std::fs::set_permissions(&folder, Permissions::from_mode(0o710))?;
         Ok(())
+    }
+
+    /// The empty folder the volume `name` is mounted on, never a link.
+    pub(crate) fn make_room(&self, name: &str) -> anyhow::Result<PathBuf> {
+        let at = self.folder(name);
+        if !std::fs::symlink_metadata(&at).is_ok_and(|there| there.is_dir()) {
+            let made = std::fs::create_dir(&at);
+            made.with_context(|| format!("no folder at {}", at.display()))?;
+        }
+        Ok(at)
     }
 
     /// Where the volume `name` is mounted: its account's folder, then what
@@ -137,7 +153,7 @@ impl Mounts {
         let (record, _) = places.find(name).await?;
         let record = record.context("no such volume")?;
         let writer = Arc::new(Self::take_over(&places, &record).await?);
-        let mut active = match self.attach(account, record, &writer).await {
+        let mut active = match self.attach_soon(account, record, &writer).await {
             Ok(active) => active,
             Err(error) => {
                 writer.release().await;

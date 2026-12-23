@@ -128,3 +128,5 @@ stratí napájanie druhý a prvý pokračuje.
 - Vynútený zápis aplikácie čaká na sieť. Databáza na takom zväzku je
   pomalšia než na vlastnom disku boxu.
 - Všetky kópie sú na boxoch, ktoré sa vidia v jednej LAN.
+- Každý účet môže mať na jednom boxe naraz pripojených najviac 16 takých
+  zväzkov.

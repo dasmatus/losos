@@ -129,3 +129,4 @@ catches up, then the second one loses power, and the first carries on.
 - An app's flush waits for the network. A database on such a volume is
   slower than on the box's own disk.
 - All the copies are on boxes that reach each other on one LAN.
+- Each account can have 16 of these volumes mounted on a box at a time.
