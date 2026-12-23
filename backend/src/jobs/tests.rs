@@ -2,15 +2,31 @@ use std::sync::{Mutex, PoisonError};
 
 use losos_jobs::{Ask, Logs, Outcome, Record, Seen, State};
 
+#[path = "trouble_tests.rs"]
+mod trouble;
+
 use super::{JobBox, JobEngine, JobError, Jobs, Store};
+
+/// What is wrong with the Swarm.
+#[derive(Default, PartialEq, Eq)]
+enum Trouble {
+    #[default]
+    Nothing,
+    /// This box manages none.
+    Alone,
+    Refuses,
+    /// Docker takes the job, and its answer never comes.
+    Mute,
+    /// The same, and then it answers no question either.
+    Away,
+}
 
 /// A Swarm in memory.
 #[derive(Default)]
 struct Fake {
     services: Mutex<Vec<String>>,
     state: Mutex<Option<State>>,
-    alone: bool,
-    refuses: bool,
+    trouble: Trouble,
 }
 
 impl Fake {
@@ -29,16 +45,21 @@ impl JobEngine for Fake {
             vcpus: 4,
             memory_mib: 4096,
         };
-        Ok((!self.alone).then(|| vec![one]))
+        Ok((self.trouble != Trouble::Alone).then(|| vec![one]))
     }
 
     fn start(&self, job: &Record) -> anyhow::Result<()> {
-        anyhow::ensure!(!self.refuses, "no");
+        anyhow::ensure!(self.trouble != Trouble::Refuses, "no");
         self.services.lock().unwrap().push(job.id.clone());
+        anyhow::ensure!(
+            !matches!(self.trouble, Trouble::Mute | Trouble::Away),
+            "the connection closed"
+        );
         Ok(())
     }
 
     fn names(&self) -> anyhow::Result<Vec<String>> {
+        anyhow::ensure!(self.trouble != Trouble::Away, "nobody answers");
         Ok(self.running())
     }
 
@@ -141,7 +162,7 @@ fn an_ended_job_that_kept_its_service_loses_it_and_others_keep_theirs() {
 #[test]
 fn a_job_that_cannot_start_leaves_no_record() {
     let (_dir, refusing) = jobs(Fake {
-        refuses: true,
+        trouble: Trouble::Refuses,
         ..Fake::default()
     });
     let refused = refusing.start("ada", "loft", ask(), 100);
@@ -154,7 +175,7 @@ fn a_job_that_cannot_start_leaves_no_record() {
     assert_eq!(refusing.store.all().unwrap(), Vec::new());
 
     let (_dir, alone) = jobs(Fake {
-        alone: true,
+        trouble: Trouble::Alone,
         ..Fake::default()
     });
     let none = alone.start("ada", "loft", ask(), 100);

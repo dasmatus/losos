@@ -428,7 +428,7 @@ pub(crate) fn unix_http_with(
         .parse()?;
     let body = raw.split_off(end + 4);
     if body.len() as u64 > max {
-        anyhow::bail!("the answer is over {max} bytes");
+        return Err(std::io::Error::from(std::io::ErrorKind::FileTooLarge).into());
     }
     Ok((code, body))
 }
