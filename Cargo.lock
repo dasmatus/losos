@@ -6641,10 +6641,12 @@ dependencies = [
 name = "losos-hivemind-server"
 version = "0.1.0"
 dependencies = [
+ "anyhow",
  "aws-lc-rs",
  "blake3",
  "futures-util",
  "losos-hivemind",
+ "losos-volumes",
  "rustls 0.23.47",
  "tempfile",
  "tokio",
@@ -6998,6 +7000,24 @@ dependencies = [
 name = "losos-unit-watch"
 version = "0.1.0"
 source = "git+https://github.com/losos-project/common?rev=3f38aa1b1040a428c37cf07f2204f33283270a61#3f38aa1b1040a428c37cf07f2204f33283270a61"
+
+[[package]]
+name = "losos-volumes"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "aws-lc-rs",
+ "axum",
+ "futures-util",
+ "losos-trace",
+ "rusqlite",
+ "rustix 1.1.6",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "tokio",
+ "tracing",
+]
 
 [[package]]
 name = "losos-widget"

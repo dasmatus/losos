@@ -8,6 +8,7 @@ use losos_hivemind::hybrid::Signer;
 use losos_hivemind_server::index::Index;
 use losos_hivemind_server::pair_link::Pairing;
 use losos_hivemind_server::service::Service;
+use losos_volumes::shelf::Shelf;
 use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
 use tokio::net::{TcpListener, UnixListener, UnixStream};
 
@@ -24,6 +25,10 @@ impl Running {
         let control = dir.join(format!("{name}.sock"));
         let desk = UnixListener::bind(&control).expect("control");
         let objects = dir.join(name);
+        let copies = dir.join(format!("{name}.volumes"));
+        std::fs::create_dir(&copies).expect("folder");
+        let volumes = dir.join(format!("{name}.volumes.sock"));
+        let volume_desk = UnixListener::bind(&volumes).expect("volume socket");
         let signer = Signer::generate().expect("key");
         let service = Arc::new(Service {
             me: Service::writer_id(&signer.public()),
@@ -36,8 +41,10 @@ impl Running {
             objects: objects.clone(),
             pairing: Pairing::default(),
             standby: name != "home.local",
+            shelf: Some(Arc::new(Shelf::new(copies, Shelf::usual_lease()))),
         });
         tokio::spawn(service.clone().desk(desk));
+        tokio::spawn(service.clone().volume_desk(volume_desk));
         tokio::spawn(service.run(links));
         Self {
             control,

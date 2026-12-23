@@ -19,17 +19,6 @@ const classes: Record<CharacterClass, RegExp> = {
   symbol: /[^\p{Alphabetic}\p{N}\s]/u,
 };
 
-/* A pattern is written for lososd's regular expressions, which know a few
- * things a browser's do not. One this browser cannot read is null: lososd
- * checks it when the password is sent. */
-function matches(regex: string, password: string): boolean | null {
-  try {
-    return new RegExp(regex, "u").test(password);
-  } catch {
-    return null;
-  }
-}
-
 /** Whether the password keeps the rule; null when only the box can tell. */
 export function keeps(check: Check, password: string, { name, now }: Setting): boolean | null {
   const letters = [...password];
@@ -64,8 +53,9 @@ export function keeps(check: Check, password: string, { name, now }: Setting): b
       return password.includes(String(letters.length));
     case "primeLength":
       return isPrime(letters.length);
+    // A pattern is lososd's to read: a browser gives `\d` another meaning,
+    // and one like `(a+)+$` would hang the page.
     case "pattern":
-      return matches(check.regex, password);
     default:
       return null;
   }

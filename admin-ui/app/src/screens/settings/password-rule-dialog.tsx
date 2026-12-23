@@ -8,11 +8,12 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { FieldError } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import type { MessageKey } from "@/lib/i18n";
 import { useT } from "@/lib/i18n-react";
-import { emptyDraft, fieldsOf, ruleOf, writtenKinds, type RuleDraft, type WrittenKind } from "@/lib/password-rules/draft";
+import { emptyDraft, fieldsOf, ruleOf, wordsFit, writtenKinds, type RuleDraft, type WrittenKind } from "@/lib/password-rules/draft";
 import { classNames } from "@/lib/password-rules/sentence";
 import type { CharacterClass, Rule } from "@/lib/password-rules/types";
 import { FieldRow } from "./field-row";
@@ -141,7 +142,8 @@ function RuleFields({
       )}
       {words && (
         <FieldRow id={`${id}-words`} title={t("passwordRules.field.words")} hint={t("passwordRules.field.wordsHint")}>
-          {text("words", 2000)}
+          {text("words", 7000)}
+          {!wordsFit(draft) && <FieldError data-testid="password-rule-words-error">{t("passwordRules.field.wordsLimit")}</FieldError>}
         </FieldRow>
       )}
       {number !== null && (
