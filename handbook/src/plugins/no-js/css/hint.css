@@ -1,0 +1,32 @@
+/* The small print about a button: hint-tip.tsx's popup, under the button
+ * while the pointer or the keyboard's focus is on it. */
+[data-slot='hint']:has(+ [data-slot='hint-trigger']) {
+  position: absolute;
+  z-index: 30;
+  top: calc(100% + 8px);
+  left: 0;
+  width: max-content;
+  height: auto;
+  max-width: min(22rem, 100%);
+  margin: 0;
+  padding: 6px 10px;
+  overflow: visible;
+  clip-path: none;
+  border-radius: var(--control-radius);
+  background: var(--ink);
+  box-shadow: 0 4px 6px -1px #0000001a, 0 2px 4px -2px #0000001a;
+  color: var(--surface);
+  font-size: 12.5px;
+  line-height: 1.375;
+  text-align: left;
+  white-space: normal;
+  pointer-events: none;
+  opacity: 0;
+}
+:has(> [data-slot='hint-trigger']) {
+  position: relative;
+}
+[data-slot='hint']:has(+ :hover, + * :focus-visible) {
+  opacity: 1;
+  transition: opacity 0.12s 0.16s;
+}

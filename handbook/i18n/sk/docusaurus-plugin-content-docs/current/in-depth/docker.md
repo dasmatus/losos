@@ -108,6 +108,37 @@ celého démona povoľuje zo zariadení len `/dev/kvm` a `/dev/net/tun`, necháv
 `/usr`, `/boot` a `/etc` len na čítanie, zatvára moduly jadra, log jadra a
 hodiny a povoľuje len sokety Unix, IP a netlink.
 
+## AppArmor
+
+Každý kontajner beží pod profilom AppArmor, ktorý vynucuje jadro, navyše k
+menným priestorom a filtru seccomp od Dockeru. Kontajner sa z neho nevyviaže a
+privilegovaný kontajner má ten istý profil. Profil odmieta:
+
+- pripájanie súborových systémov a vlastné používateľské menné priestory;
+- zápis do prepínačov jadra v `/proc` a `/sys` a čítanie jeho kľúčov a
+  symbolov;
+- surovú pamäť a celé disky;
+- soket kontajnerového démona;
+- paketové sokety, takže kontajner nemôže odpočúvať sieť, ktorú zdieľa;
+- každé oprávnenie (capability) mimo predvolenej sady Dockeru a signály či
+  trasovanie smerom k procesu mimo kontajnera.
+
+Vlastné súbory a programy kontajnera, TCP, UDP a sokety Unix ostávajú bez
+obmedzenia.
+
+Rootless Docker to sám nedokáže, lebo nesmie nahrať profil do jadra. Box
+nahráva profily pri štarte ako root a malý medzičlánok pred runtime kontajnerov
+zapíše názov profilu do konfigurácie každého nového kontajnera. Ak profil
+chýba, kontajner sa nespustí.
+
+Profily sú dva. `losos-container` je pre kontajner pod runc.
+`losos-container-vm` je pre monitor kontajnera v KVM: programy kontajnera bežia
+vnútri stroja, takže monitor nesmie na boxe spustiť vôbec žiadny program.
+
+Vypína sa cez `losos.hardening.apparmor` v **Nastavenia → Zabezpečenie**.
+`nix/tests/docker-apparmor.nix` overuje bežné, privilegované aj Swarm
+kontajnery.
+
 ## Swarm
 
 Docker Swarm je sieť mesh zariadenia a jeho jediná vrstva orchestrácie

@@ -1,0 +1,73 @@
+/* Which salmon jumps home when the reader leaves for another page
+ * (pages.css): the one in view, or one from below the window's edge, as in
+ * homing.ts. The one at the end is often high in the window, so it has a
+ * name of its own and a flatter flight. A phone has no sidebar for it to jump to. */
+main:has(> [data-scene='river']) {
+  timeline-scope: --river, --closing;
+}
+[data-scene='river'] {
+  view-timeline-name: --scene, --river;
+}
+[data-scene='closing'] {
+  view-timeline-name: --scene, --closing;
+}
+[data-part='leap'] > u {
+  position: fixed;
+  top: calc(100vh + 20px);
+  left: calc(60vw - 210px);
+  width: min(420px, 60vw);
+  aspect-ratio: 640 / 300;
+  background: url(coho-swim.webp) 0 0 / 400% 600%;
+  visibility: visible;
+}
+@media not (--phone) {
+  html {
+    view-transition-name: landing;
+  }
+  [data-part='leap'] > u {
+    view-transition-name: salmon;
+    animation:
+      hb-unnamed 1s,
+      hb-unnamed 1s;
+    animation-timeline: --river, --closing;
+    animation-range: cover;
+  }
+  [data-scene='closing'] [data-salmon] {
+    animation: hb-named 1s;
+    animation-timeline: --closing;
+    animation-range: cover;
+  }
+  [data-part='fish'] {
+    view-transition-name: var(--named, none);
+  }
+  [data-part='picture'] {
+    animation: hb-has 1s;
+    animation-timeline: --river;
+    animation-range: cover;
+  }
+}
+@keyframes hb-has {
+  from,
+  to {
+    --named: salmon;
+  }
+}
+@keyframes hb-named {
+  from,
+  to {
+    view-transition-name: coho;
+  }
+}
+@keyframes hb-unnamed {
+  from,
+  to {
+    view-transition-name: none;
+  }
+}
+@keyframes hb-flying {
+  from,
+  to {
+    visibility: visible;
+    view-transition-name: salmon;
+  }
+}

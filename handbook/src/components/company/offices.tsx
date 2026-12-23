@@ -4,7 +4,8 @@ import Translate from '@docusaurus/Translate';
 import {Caption} from './caption';
 import {spendTheDay} from './office-day';
 import {hours} from './office-hours';
-import {Office, Room} from './office-room';
+import {Office} from './office';
+import {Room} from './office-room';
 import {useScene} from './scene';
 import styles from './offices.module.css';
 

@@ -2,6 +2,7 @@ import React, {useEffect, useRef, type ReactNode} from 'react';
 import Translate, {translate} from '@docusaurus/Translate';
 import useDocusaurusContext from '@docusaurus/useDocusaurusContext';
 import {Dissolve} from './dissolve';
+import {Film, Widths} from './no-script';
 import {follow, Track} from './scroll';
 import {shotsIn} from './shots';
 import styles from './screens.module.css';
@@ -25,6 +26,10 @@ export function Screens(): ReactNode {
   const {i18n} = useDocusaurusContext();
   const shots = shotsIn(i18n.currentLocale);
   const words = useWords();
+  const alt = translate({
+    id: 'losos.home.screens.alt',
+    message: "Screens of the box's apps, each dissolving into the next",
+  });
   const section = useRef<HTMLElement>(null);
   const glass = useRef<HTMLCanvasElement>(null);
   const chip = useRef<HTMLSpanElement>(null);
@@ -40,14 +45,15 @@ export function Screens(): ReactNode {
     });
   }, [i18n.currentLocale]);
   return (
-    <section ref={section} className={styles.screens}>
+    <section ref={section} className={styles.screens} data-scene="screens">
       <div className={styles.pin}>
         <h2 className={styles.title}>
           <span>
             <Translate id="losos.home.screens.title">One small box for your</Translate>
           </span>
           <span ref={chip} className={styles.chip} aria-hidden="true">
-            <span ref={drum} className={styles.drum}>
+            <Widths words={words} />
+            <span ref={drum} className={styles.drum} data-part="drum">
               {words.map((word) => (
                 <span key={word}>{word}</span>
               ))}
@@ -57,16 +63,15 @@ export function Screens(): ReactNode {
         </h2>
         <canvas
           ref={glass}
+          data-part="glass"
           className={styles.glass}
           style={{backgroundImage: `url(${shots[0]})`}}
           width={1600}
           height={1125}
           role="img"
-          aria-label={translate({
-            id: 'losos.home.screens.alt',
-            message: "Screens of the box's apps, each dissolving into the next",
-          })}
+          aria-label={alt}
         />
+        <Film className={styles.glass} shots={shots} alt={alt} />
       </div>
     </section>
   );

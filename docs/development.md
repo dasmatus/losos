@@ -359,6 +359,35 @@ preview and build it, take its pictures and translate a page. Every push to
 [CI and releases](ci-and-releases.md) stay out of it: they are notes for
 the people working on LosOS, not for owners.
 
+### Pages without JavaScript
+
+The plugin `handbook/src/plugins/no-js/` runs at the end of every handbook
+build. It writes stylesheets into `assets/no-js-<hash>/` and links them from
+a `<noscript>` in each page, so a browser with JavaScript never asks for
+them. `pages.css` holds the dark colours and the folded sidebar, which a
+script switches on elsewhere, and the controls that need no script are in
+`src/shell/plain.tsx`.
+
+On the public site it also writes one stylesheet each for the front page and
+`/companies`, which plays the page's scroll motion with CSS scroll timelines:
+
+- The motion comes from the same files the script runs, such as `story.ts`,
+  `order.ts` and `river-scene.ts` in `components/lander/`, and `acting.ts`,
+  `office.ts` and `plan.ts` in `components/company/`. The plugin samples them
+  and writes keyframes, so a changed timing moves both versions.
+- What a script draws on a canvas is a picture made at build time
+  (`pictures.ts`). The salmon's 24 tail beats are `coho-swim.webp`; run
+  `bun scripts/swim-sheet.ts` in `handbook/` when the fish or its bend
+  changes.
+- What a script adds to the page is in `components/lander/no-script.tsx`.
+- The build stops when a stylesheet names a `data-scene` or `data-part` that
+  the page no longer has.
+- A browser without scroll timelines (Firefox before 159, Tor Browser), or a
+  reader who asked for less motion, gets the still page.
+
+After a change to a landing page, scroll it with JavaScript off too, at
+1280x800, 720x900 and 390x844.
+
 ## Gotchas that bite silently
 
 Each of these was paid for once. `.claude/CLAUDE.md` carries the one-line rule, and

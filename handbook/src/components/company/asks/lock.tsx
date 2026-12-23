@@ -1,22 +1,10 @@
 import React, {type ReactNode} from 'react';
 import Translate from '@docusaurus/Translate';
-import {span} from '../../lander/math';
 import {Ask, Ground} from '../ask';
-import {fade, parts, type Draw} from '../scene';
+import {play} from './plays/lock';
 import styles from '../ask.module.css';
 
 const inputs = [250, 190, 280, 220, 170, 240];
-
-/** The inputs of the lock file, ticked off one by one. */
-function play(root: HTMLElement): Draw {
-  const ticks = parts<SVGPathElement>(root, 'tick');
-  return (at) =>
-    ticks.forEach((tick, index) => {
-      const drawn = span(at, 0.12 + index * 0.11, 0.21 + index * 0.11);
-      tick.style.strokeDashoffset = String(1 - drawn);
-      fade(tick, drawn > 0 ? 1 : 0);
-    });
-}
 
 export function LockAsk(): ReactNode {
   return (

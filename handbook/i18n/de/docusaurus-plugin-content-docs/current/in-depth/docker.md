@@ -114,6 +114,38 @@ als Geräte nur `/dev/kvm` und `/dev/net/tun`, hält `/usr`, `/boot` und
 `/etc` schreibgeschützt, sperrt Kernelmodule, das Kernel-Log und die Uhr
 und erlaubt nur Unix-, IP- und Netlink-Sockets.
 
+## AppArmor
+
+Jeder Container läuft unter einem AppArmor-Profil, das der Kernel durchsetzt,
+zusätzlich zu den Namespaces und dem seccomp-Filter von Docker. Ein Container
+kann es nicht abwählen, und für einen privilegierten gilt dasselbe Profil. Das
+Profil verweigert:
+
+- das Einhängen von Dateisystemen und eigene User-Namespaces;
+- das Schreiben auf die Schalter des Kernels in `/proc` und `/sys` und das
+  Lesen seiner Schlüssel und Symbole;
+- rohen Speicher und ganze Festplatten;
+- den Socket einer Container-Engine;
+- Paket-Sockets, damit ein Container das geteilte Netz nicht mithören kann;
+- jede Capability außerhalb von Dockers Standardsatz sowie Signale oder Tracing
+  gegenüber einem Prozess außerhalb eines Containers.
+
+Eigene Dateien und Programme des Containers, TCP, UDP und Unix-Sockets bleiben
+unberührt.
+
+Rootless Docker kann das nicht allein, denn es darf kein Profil in den Kernel
+laden. Die Box lädt die Profile beim Booten als root, und ein kleiner Vorbau
+vor der Container-Runtime trägt den Namen des Profils in die Konfiguration jedes
+neuen Containers ein. Fehlt das Profil, startet der Container nicht.
+
+Es gibt zwei Profile. `losos-container` gilt für einen Container unter runc.
+`losos-container-vm` gilt für den Monitor eines Containers in KVM: Die Programme
+des Containers laufen in der Maschine, deshalb darf der Monitor auf der Box gar
+kein Programm starten.
+
+`losos.hardening.apparmor` schaltet es unter **Einstellungen → Sicherheit** aus.
+`nix/tests/docker-apparmor.nix` prüft normale, privilegierte und Swarm-Container.
+
 ## Swarm
 
 Docker Swarm ist das Mesh der Box und ihre einzige Schicht zur Orchestrierung

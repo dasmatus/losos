@@ -1,4 +1,4 @@
-import {noise} from './math';
+import {floodLate} from './order';
 
 /** The teal cells that fill the screen from the water up, once the salmon is home. */
 export class Flood {
@@ -21,8 +21,7 @@ export class Flood {
     pen.fillStyle = getComputedStyle(canvas).color;
     for (let x = 0; x < cols; x++) {
       for (let y = 0; y < rows; y++) {
-        const late = noise(x + 3, y + 9) * 0.4 + (1 - y / rows) * 0.6;
-        if (filled === 1 || late < filled) pen.fillRect(x, y, 1, 1);
+        if (filled === 1 || floodLate(x, y, rows) < filled) pen.fillRect(x, y, 1, 1);
       }
     }
   }
