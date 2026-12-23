@@ -85,6 +85,11 @@ export default defineMessages({
   "passwordRules.field.total": { en: "Number", sk: "Číslo", de: "Zahl" },
   "passwordRules.field.times": { en: "How many times", sk: "Koľkokrát", de: "Wie oft" },
   "passwordRules.field.words": { en: "Words", sk: "Slová", de: "Wörter" },
+  "passwordRules.field.wordsLimit": {
+    en: "At most 50 words, each up to 128 characters.",
+    sk: "Najviac 50 slov, každé do 128 znakov.",
+    de: "Höchstens 50 Wörter mit je bis zu 128 Zeichen.",
+  },
   "passwordRules.field.wordsHint": {
     en: "Separated by commas. Upper and lower case count as the same.",
     sk: "Oddelené čiarkami. Na veľkosti písmen nezáleží.",

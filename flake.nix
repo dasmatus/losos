@@ -879,8 +879,7 @@
         losos-agents = import ./nix/tests/agents.nix { inherit pkgs; };
         # The off-mesh banner, both states and the dismissal (nix/tests/mesh-notice.nix).
         losos-mesh-notice = import ./nix/tests/mesh-notice.nix { inherit pkgs; };
-        # The phone's bottom bar and its sheet on a real box, with the pull
-        # request's pictures (nix/tests/bottom-nav.nix).
+        # The phone's bottom bar and its sheet, with the pull request's pictures.
         losos-bottom-nav = import ./nix/tests/bottom-nav.nix { inherit pkgs; };
         # Presentation mode: Alt+Shift+H paints Your account's secrets as
         # bars; the output holds the pull request's pictures.
