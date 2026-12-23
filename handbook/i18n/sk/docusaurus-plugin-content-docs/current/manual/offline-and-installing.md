@@ -103,8 +103,8 @@ Cloud a nájdené nástroje AI. **Nastaviť** spustí `losos repos setup`,
 Všetky použijú prihlásenie, ktoré ste schválili, takže sa LosOS Login už
 nepýta.
 
-Stránka je vždy dole v bočnom paneli aplikácie, vedľa položky **Použiť
-terminálového klienta**, ktorá otvorí `losos` vo vašom termináli.
+**Nastaviť tento počítač** zostáva v aplikácii na stránke Prehľad, vedľa položky
+**Použiť terminálového klienta**, ktorá otvorí `losos` vo vašom termináli.
 V aplikácii na ňu odkazuje aj váš účet, stránka zariadení v LosOS Cloud
 a prázdny repozitár v LosOS Repos.
 
@@ -128,6 +128,9 @@ Súbor zmenený na oboch stranách zostane dvakrát: ten zo zariadenia pod svoj�
 názvom, váš pod názvom ako `notes (laptop 2026-12-22 16.30).md`. Súbor, ktorý
 v priečinku zmažete, pôjde do koša cloudu. Ak chýba celý priečinok, napríklad
 na nepripojenom disku, synchronizácia zastane a nič nezmaže.
+
+Iný účet na tom istom zariadení dostane vlastný priečinok, napríklad
+`LosOS (jana)`, takže súbory jedného sa nikdy nedostanú k druhému.
 
 Vo Windowse má priečinok v Prieskumníkovi vlastnú položku **LosOS** a pri
 každom súbore je vidno, či je na zariadení rovnaký. Kliknite naň pravým
