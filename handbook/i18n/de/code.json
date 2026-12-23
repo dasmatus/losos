@@ -442,12 +442,6 @@
   "losos.home.soon.pool.body": {
     "message": "Boxen hinter einem Edge geben ihren ungenutzten Speicher in einen gemeinsamen, replizierten Pool."
   },
-  "losos.home.soon.secureboot.title": {
-    "message": "Ein signiertes Installationsprogramm"
-  },
-  "losos.home.soon.secureboot.body": {
-    "message": "Eine Firmware, die dem LosOS-Zertifikat vertraut, startet das Installationsprogramm mit eingeschaltetem Secure Boot."
-  },
   "losos.home.soon.company.title": {
     "message": "Fertige Lösungen für Firmen"
   },
@@ -471,15 +465,6 @@
   },
   "losos.home.soon.pool.switch": {
     "message": "Der Freigabeschalter, der mit dem Marktplatz öffnet"
-  },
-  "losos.home.soon.secureboot.ready": {
-    "message": "Ein Installationsprogramm, bereit zum Signieren"
-  },
-  "losos.home.soon.secureboot.key": {
-    "message": "Der Signaturschlüssel von LosOS"
-  },
-  "losos.home.soon.secureboot.releases": {
-    "message": "Eine Signatur auf jeder Version"
   },
   "losos.home.soon.company.setup": {
     "message": "Die Firmeneinrichtung mit einem eigenen Edge im Büro"
