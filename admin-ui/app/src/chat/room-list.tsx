@@ -9,6 +9,7 @@ import { directPartner, directRooms, isSpace, lastActive, ROOM_EVENTS, useEmitte
 import type { OpenPlace } from "./route";
 import { RoomRow } from "./room-row";
 import { SuperDuperSecureList } from "./secure/list";
+import { useStartActions } from "./start-actions";
 import { Bot, Plus, UserPlus, Users } from "@keyline-icons/react";
 
 export interface RoomListProps {
@@ -43,6 +44,7 @@ export function RoomList({ client, current, thread, onOpen, onNewRoom, onNewChat
   const tick = useEmitted(client, ROOM_EVENTS);
   const [showBots, setShowBots] = useShowBots();
   const aiOn = useBotsAllowed();
+  useStartActions(onNewChat, onNewRoom);
 
   const { invites, people, rooms } = React.useMemo(() => {
     const direct = directRooms(client);
