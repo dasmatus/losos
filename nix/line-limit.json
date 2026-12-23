@@ -431,7 +431,7 @@
     "backend/src/cloud/xml.rs": 408,
     "backend/src/cloud_share.rs": 260,
     "backend/src/companion.rs": 240,
-    "backend/src/compose.rs": 409,
+    "backend/src/compose.rs": 408,
     "backend/src/config_repo.rs": 789,
     "backend/src/contacts.rs": 265,
     "backend/src/directory.rs": 380,
