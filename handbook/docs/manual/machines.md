@@ -6,6 +6,12 @@ slug: /manual/machines
 
 # Machines
 
+:::note[Not available yet]
+Machines cannot be listed or ordered yet, because nothing on the mesh runs
+them. This page describes how they are sold and run once it does. A payment
+still held for a machine goes back to the buyer.
+:::
+
 **Machines** under Mesh in the sidebar (at `/machines`) is where a box
 rents virtual machines on the mesh and hosts machines for other boxes.
 A machine is sold by the **replica**: each replica is one copy of the

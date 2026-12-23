@@ -47,10 +47,9 @@ pub const DEFAULT_OVERRIDES_NIX: &str = r#"{ ... }:
 "#;
 
 /// Option prefixes an older box's `overrides.nix` may still assign for things
-/// the box no longer has: the old keyring and AIO, rathole, LosOS Tag's
-/// harnesses and Kubernetes. `modules/options.nix` accepts and ignores them so
-/// such a file evaluates; lososd drops their lines whenever it writes the
-/// file, and the gate does not hold them against an Apply.
+/// the box no longer has. `modules/options*.nix` accept and ignore them so such
+/// a file evaluates; lososd drops their lines whenever it writes the file, and
+/// the gate does not hold them against an Apply.
 pub const RETIRED: &[&str] = &[
     "keyring.",
     "aio.",
@@ -68,7 +67,7 @@ pub const RETIRED: &[&str] = &[
 
 /// Whether `key` (without `losos.`) is one of [`RETIRED`].
 pub(crate) fn is_retired(key: &str) -> bool {
-    RETIRED.iter().any(|p| key.starts_with(p))
+    RETIRED.iter().any(|p| key.starts_with(p)) || key.split('.').any(|part| part == "skypilot")
 }
 
 /// `body` without the lines that assign only retired options.
@@ -635,6 +634,7 @@ mod tests {
         assert!(is_retired("tag.opencodeBin"));
         assert!(is_retired("tag.spilloverStart"));
         assert!(!is_retired("tag.model"));
+        assert!(is_retired("edge.gateway.skypilot.port"));
         assert_eq!(drop_retired(DEFAULT_OVERRIDES_NIX), DEFAULT_OVERRIDES_NIX);
     }
 

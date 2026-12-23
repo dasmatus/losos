@@ -2126,7 +2126,7 @@
       },
       "GET /api/ai": {
         "auth": true,
-        "out": "{\"disable\", \"office\", \"assistant\", \"builder\", \"tag\", \"review\", \"issues\", \"lend\", \"skypilot\", \"callsAgent\", \"faces\"}",
+        "out": "{\"disable\", \"office\", \"assistant\", \"builder\", \"tag\", \"review\", \"issues\", \"lend\", \"callsAgent\", \"faces\"}",
         "note": "The AI master switch and each feature as they are now (`modules/ai.nix`). disable true means every feature is off. Each other field is whether that feature may run: the master switch is off and its own toggle is on. A 200 in every case."
       },
       "GET /api/builder": {

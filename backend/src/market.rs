@@ -355,7 +355,7 @@ pub enum Op {
     },
     /// One request to a running model, billed per token on `meter`.
     LlmChat(ChatAsk),
-    /// Rent raw compute: a fenced `SkyPilot` job submitted through the edge
+    /// Rent raw compute: a fenced job submitted through the edge
     /// (Phase 4). Resources in vCPU millicores-equivalent units and MiB;
     /// `image` must be on the edge's allow-list.
     RentCompute {

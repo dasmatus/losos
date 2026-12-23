@@ -17,5 +17,10 @@
   "cluster.kubeletPort" = "retired with Kubernetes; accepted and ignored";
   "cluster.k3s" = "retired with Kubernetes; accepted and ignored";
   "cluster.rke2" = "retired with Kubernetes; accepted and ignored";
+  "ai.skypilot" = "retired with Kubernetes; accepted and ignored";
+  "edge.skypilot" = "retired with Kubernetes; accepted and ignored";
+  "edge.gateway.skypilot" = "retired with Kubernetes; accepted and ignored";
+  "edgeGateway.skypilot" = "retired with Kubernetes; accepted and ignored";
+  "edgeGateway.appliance.skypilot" = "retired with Kubernetes; accepted and ignored";
   "identity.engine" = "retired: LosOS Login is the only sign-in";
 }

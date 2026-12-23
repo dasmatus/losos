@@ -608,6 +608,7 @@ pub async fn build(opts: ServeOpts) -> Result<App> {
     // the first document too, so a restart does not drop them until the
     // market's first pass.
     if let Some(market) = &state.market {
+        market.forget_cluster_machines().await.into_diagnostic()?;
         if market.vm_opts().is_some_and(|o| o.domain.is_some()) {
             state
                 .discovery
@@ -1950,16 +1951,15 @@ async fn market_rpc(
     ))
 }
 
-/// `POST /market/compute/rent`: submit a fenced rented-compute job
-/// (`SkyPilot` Phase 4). Free only on the caller's own node; anything else is
-/// paid from one of its compute orders first (`server/rent_submit.rs`).
+/// `POST /market/compute/rent`: a rented compute job, refused until the mesh
+/// can run one (`server/rent_submit.rs`).
 async fn market_compute_rent(
     State(st): State<AppState>,
     Json(req): Json<ComputeRentReq>,
 ) -> Result<(StatusCode, Json<serde_json::Value>), ApiError> {
-    let market = market_tenant(&st, &req.auth).await?;
+    market_tenant(&st, &req.auth).await?;
     let sharing = sharing_of(&st).await?;
-    let submitted = req.submit(&st, &market, &sharing).await?;
+    let submitted = req.submit(&sharing).await?;
     Ok((StatusCode::ACCEPTED, Json(submitted)))
 }
 

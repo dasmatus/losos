@@ -108,7 +108,6 @@ in
       (alias [ "ai" "lend" "enable" ] [ "inference" "lend" "enable" ])
       (alias [ "ai" "callsAgent" "enable" ] [ "calls" "agent" "enable" ])
       (alias [ "ai" "faces" "enable" ] [ "cloud" "photos" "faces" ])
-      (alias [ "ai" "skypilot" "enable" ] [ "edgeGateway" "skypilot" "enable" ])
     ]
     ++ [
       # Edge gateway: old names keep evaluating with a deprecation warning.
@@ -226,17 +225,6 @@ in
       (rename [ "edge" "vms" "hostPath" ] [ "edgeGateway" "vms" "hostPath" ])
       (rename [ "edge" "vms" "domain" ] [ "edgeGateway" "vms" "domain" ])
       (rename [ "edge" "vms" "uploadMaxGiB" ] [ "edgeGateway" "vms" "uploadMaxGiB" ])
-      (rename [ "edge" "skypilot" "enable" ] [ "edgeGateway" "skypilot" "enable" ])
-      (rename [ "edge" "skypilot" "port" ] [ "edgeGateway" "skypilot" "port" ])
-      (rename [ "edge" "skypilot" "rentableImages" ] [ "edgeGateway" "skypilot" "rentableImages" ])
-      (rename
-        [ "edge" "skypilot" "computePricePerCpuHour" ]
-        [ "edgeGateway" "skypilot" "computePricePerCpuHour" ]
-      )
-      (rename
-        [ "edge" "skypilot" "computePricePerMibHour" ]
-        [ "edgeGateway" "skypilot" "computePricePerMibHour" ]
-      )
       (rename [ "edge" "inference" "enable" ] [ "edgeGateway" "inference" "enable" ])
       (rename [ "edge" "inference" "package" ] [ "edgeGateway" "inference" "package" ])
       (rename [ "edge" "inference" "models" ] [ "edgeGateway" "inference" "models" ])
@@ -293,8 +281,6 @@ in
       (rename [ "edge" "cluster" "cni" ] [ "edgeGateway" "cluster" "cni" ])
       (rename [ "edge" "cluster" "longhornChart" ] [ "edgeGateway" "cluster" "longhornChart" ])
       (rename [ "edge" "gateway" "enable" ] [ "edgeGateway" "appliance" "enable" ])
-      (rename [ "edge" "gateway" "skypilot" "enable" ] [ "edgeGateway" "appliance" "skypilot" "enable" ])
-      (rename [ "edge" "gateway" "skypilot" "port" ] [ "edgeGateway" "appliance" "skypilot" "port" ])
       # Rathole names already warned once when the tunnel moved to QUIC; they
       # now point at the unified edge-gateway options, still silently.
       (alias [ "proxy" "edgeRatholeEndpoint" ] [ "edgeGateway" "tunnelEndpoint" ])
@@ -2017,7 +2003,7 @@ in
       description = ''
         Master switch: when on (the default), every AI feature on this box
         is off. No language model is pulled or started, no Ask AI, Build
-        with AI, Tag, review, issue breakdown, lending, SkyPilot, call
+        with AI, Tag, review, issue breakdown, lending, call
         agent or face grouping runs, and their UI entry points are hidden
         or disabled. Turn this off to let each feature follow its own
         toggle. Only Ask AI in LosOS Office is on by default once this is
@@ -3360,23 +3346,6 @@ in
       '';
     };
 
-    edgeGateway.appliance.skypilot = {
-      enable = lib.mkOption {
-        type = lib.types.bool;
-        default = false;
-        description = ''
-          Run a gateway-local SkyPilot API server, so
-          kinda-shared capacity in this network is schedulable without
-          involving the official edge (Phase 3).
-        '';
-      };
-      port = lib.mkOption {
-        type = lib.types.port;
-        default = 46581;
-        description = "Port the gateway-local SkyPilot API server listens on.";
-      };
-    };
-
     edgeGateway.publicDomain = lib.mkOption {
       type = lib.types.str;
       default = "losos.cfd";
@@ -4286,52 +4255,6 @@ in
       type = lib.types.ints.between 1 512;
       default = 32;
       description = "The largest QCOW2 image a buyer may upload, in GiB. Uploads are kept in the registrar's state directory.";
-    };
-
-    # ── SkyPilot on the edge (modules/skypilot.nix) ────────────────────────
-    edgeGateway.skypilot.enable = lib.mkOption {
-      type = lib.types.bool;
-      default = false;
-      description = ''
-        Run the SkyPilot API server on this edge's mesh, so AI jobs
-        (model serving, fine-tuning, batch) can be scheduled over the boxes
-        that join the mesh. Experimental. Phase 1 of the SkyPilot
-        mesh-serving work. Needs the master switch off (`ai.disable`).
-      '';
-    };
-
-    edgeGateway.skypilot.port = lib.mkOption {
-      type = lib.types.port;
-      default = 46580;
-      description = "Port the SkyPilot API server listens on.";
-    };
-
-    edgeGateway.skypilot.rentableImages = lib.mkOption {
-      type = lib.types.listOf lib.types.str;
-      default = [ ];
-      description = ''
-        Allow-listed container image references that market buyers may rent
-        for fenced SkyPilot jobs (Phase 4). Empty means no rented compute.
-        Images must be pinned and loaded offline (no runtime registry pulls).
-      '';
-    };
-
-    edgeGateway.skypilot.computePricePerCpuHour = lib.mkOption {
-      type = lib.types.ints.unsigned;
-      default = 0;
-      description = ''
-        USDC base units per vCPU-hour for rented raw compute (Phase 4).
-        0 disables billing/listing of rented compute.
-      '';
-    };
-
-    edgeGateway.skypilot.computePricePerMibHour = lib.mkOption {
-      type = lib.types.ints.unsigned;
-      default = 0;
-      description = ''
-        USDC base units per MiB-hour for rented raw compute (Phase 4).
-        0 disables billing/listing of rented compute.
-      '';
     };
 
     # ── Models split across boxes (edge side, modules/edge-inference.nix) ───

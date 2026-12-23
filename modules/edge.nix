@@ -622,8 +622,8 @@ let
   binanceOn = usdcOn && binance.enable;
 
   # Machines (losos.edgeGateway.vms, modules/edge-vms.nix): the shape of a replica,
-  # where its disk is claimed from, and the origin CDI's importer fetches an
-  # uploaded image back from, which is this registrar's public name.
+  # where its disk is claimed from, and the origin an
+  # uploaded image is fetched back from, which is this registrar's public name.
   vmServeArgs = lib.optionals cfg.vms.enable (
     [
       "--vm-enable"
@@ -838,15 +838,7 @@ let
       "/run/losos-llm-env"
       "--llm-socket-dir"
       "/run/losos-llm-heads"
-    ]
-    # With SkyPilot on, heads are SkyPilot services on the cluster
-    # (modules/skypilot.nix), asked through the API server on loopback.
-    ++
-      lib.optionals (cfg.inference.enable && cfg.skypilot.enable && !(config.losos.ai.disable or false))
-        [
-          "--skypilot-api"
-          "http://127.0.0.1:${toString cfg.skypilot.port}"
-        ];
+    ];
 
   # The page boxes are managed from (losos.edgeGateway.manage, server/manage.rs in
   # the registrar). The key is made by the registrar on its first start.
@@ -1168,7 +1160,7 @@ in
       "L+ /etc/traefik/dynamic/tls-options.yml - - - - ${tlsOptionsYml}"
     ]
     ++ lib.optionals echOn [ "d /var/lib/losos-ech 2750 root traefik - -" ]
-    ++ lib.optionals cfg.vms.enable [
+    ++ lib.optionals (cfg.vms.enable || (cfg.market.enable && cfg.market.backups.enable)) [
       "L+ /etc/traefik/dynamic/register-vm-transfer.yml - - - - ${toString vmTransferYml}"
     ]
     # The zone directory: root writes (the registrar), knot reads.
