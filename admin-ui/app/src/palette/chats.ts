@@ -5,20 +5,14 @@ import * as React from "react";
 import { Message, Users } from "@keyline-icons/react";
 import { placeHash } from "@/chat/route";
 import { boxPeople } from "@/chat/session";
-import { getMe, getTag, sharedApp } from "@/lib/api";
-import { type Conversation, conversationsOf, conversationsText, subscribeConversations } from "@/lib/conversations";
+import { getTag } from "@/lib/api";
 import { useT } from "@/lib/i18n-react";
+import { useConversations } from "@/lib/use-conversations";
 import type { Item } from "./items";
 
 /** Whether the palette opened on the chat page, which lists its own first. */
 export function onChatPage(): boolean {
   return window.location.pathname.startsWith("/chat");
-}
-
-function useConversations(): Conversation[] {
-  const person = getMe()?.name ?? "";
-  const text = React.useSyncExternalStore(subscribeConversations, () => conversationsText(person), () => "");
-  return React.useMemo(() => (sharedApp("chat") ? conversationsOf(person) : []), [person, text]);
 }
 
 async function people(): Promise<Item[]> {

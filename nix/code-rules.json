@@ -116,9 +116,6 @@
     "admin-ui/app/src/chat/model.ts": {
       "constant": 4
     },
-    "admin-ui/app/src/chat/room-list.tsx": {
-      "constant": 1
-    },
     "admin-ui/app/src/chat/rtc.ts": {
       "constant": 7
     },

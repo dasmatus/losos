@@ -99,8 +99,10 @@ export class ChatKeys {
     return true;
   }
 
-  /** The secret storage key, while this page load holds it. */
+  /** The secret storage key, while this page load holds it. A set-up still
+   *  running stores it last, after the device already reads as ready. */
   async held(): Promise<Bytes | null> {
+    await this.settingUp?.catch(() => undefined);
     const keyId = await this.client.secretStorage.getDefaultKeyId();
     return keyId === null ? null : (this.keys.peek(keyId) ?? null);
   }

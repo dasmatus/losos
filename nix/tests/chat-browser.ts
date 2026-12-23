@@ -291,7 +291,7 @@ async function on() {
   await emojiPicker.getByRole("searchbox").fill("waving hand");
   await shot(owner, "emoji-composer");
   await owner.keyboard.press("Enter");
-  await owner.keyboard.press("Enter");
+  await composer.and(owner.locator(":focus")).press("Enter"); // the closing picker still takes keys
   await eva.getByRole("log").getByText("See you there 👋").waitFor();
   await shot(owner, "emoji-sent");
   await evaRow.getByText("Nice. Can we pick the kernel in today's call?").hover();

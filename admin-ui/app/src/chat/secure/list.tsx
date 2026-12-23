@@ -1,6 +1,7 @@
 /* The mode's part of the chat sidebar: its conversations and "New secure chat". */
 
 import * as React from "react";
+import { createPortal } from "react-dom";
 import { MessageSquare, Plus, ShieldLock, Users } from "@keyline-icons/react";
 import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
@@ -121,18 +122,22 @@ export function SuperDuperSecureList({ current = null }: { current?: SuperDuperR
           </ul>
         )}
       </section>
-      <SuperDuperDialog
-        open={dialogOpen}
-        onOpenChange={setDialogOpen}
-        tab={dialogTab}
-        onTabChange={setDialogTab}
-        initialLink={dialogLink}
-        onConnected={() => {
-          setDialogOpen(false);
-          setReloadKey((n) => n + 1);
-        }}
-        onRefresh={() => setReloadKey((n) => n + 1)}
-      />
+      {/* On the page: the list itself is away while its fold is shut. */}
+      {createPortal(
+        <SuperDuperDialog
+          open={dialogOpen}
+          onOpenChange={setDialogOpen}
+          tab={dialogTab}
+          onTabChange={setDialogTab}
+          initialLink={dialogLink}
+          onConnected={() => {
+            setDialogOpen(false);
+            setReloadKey((n) => n + 1);
+          }}
+          onRefresh={() => setReloadKey((n) => n + 1)}
+        />,
+        document.body,
+      )}
     </>
   );
 }

@@ -84,17 +84,19 @@ try {
     assert.deepEqual(unlocked.calls, ["crossSigning", "backupKey", "restore"]);
   });
 
-  await check("an unlock asked for during the first set-up waits for it, not fails", async () => {
+  await check("an unlock or the recovery key asked for during the first set-up waits for it", async () => {
     const out = await first.page.evaluate(async () => {
       const w = window as never as Record<string, any>;
       const client = new w.StandIn();
       const keys = w.flow(client);
       const made = keys.setUp();
+      const held = keys.held();
       const unlocked = await keys.unlock().then(String, (e: Error) => e.message);
       await made;
-      return { unlocked, calls: client.calls };
+      return { unlocked, held: (await held) !== null, calls: client.calls };
     });
     assert.equal(out.unlocked, "true");
+    assert.equal(out.held, true);
     assert.deepEqual(out.calls, ["crossSigning", "secretStorage"]);
   });
 

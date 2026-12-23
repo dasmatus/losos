@@ -1,7 +1,7 @@
 /* LosOS Chat's layout: the page takes the window as a LosOS Office document
- * does, rooms carry their threads in the conversation list, nothing is
- * offered twice, and the sidebar's search finds conversations by name on
- * every page until sign-out. The homeserver is chat-homeserver.ts. */
+ * does, its conversations and their threads are under Chat in the sidebar,
+ * nothing is offered twice, and the sidebar and its search have them by name
+ * on every page until sign-out. The homeserver is chat-homeserver.ts. */
 
 import type { Page } from "playwright";
 import assert from "./assert.ts";
@@ -42,6 +42,38 @@ await check("the page fills the window beside the sidebar and does not scroll", 
   assert.equal(scrolls, false, "the page scrolls");
   assert.ok(main.width - frame.width <= 34 && main.right - frame.right <= 17, `the frame is ${frame.width} wide in ${main.width}`);
   assert.ok(860 - frame.bottom <= 17, `the frame ends at ${frame.bottom} of 860`);
+});
+
+await check("the conversations are under Chat in the sidebar, and the page has no list of its own", async () => {
+  assert.equal(await chat.locator("[data-slot=sidebar]").getByRole("region", { name: "Conversations" }).count(), 1);
+  assert.equal(await chat.getByRole("main").getByRole("button", { name: /^Budget/ }).count(), 0);
+  const [list, side] = await chat.evaluate(() => ["region", "sidebar"].map((which) => {
+    const host = document.querySelector("[data-slot=sidebar]") as HTMLElement;
+    return (which === "sidebar" ? host : (host.querySelector("section") as HTMLElement)).getBoundingClientRect().right;
+  }));
+  assert.ok((list ?? 0) <= (side ?? 0), "the list sticks out of the sidebar");
+});
+
+await check("folding the sidebar away or shut keeps the list, and the rail opens it", async () => {
+  await chat.locator("[data-slot=sidebar-menu-item]", { hasText: "Budget" }).locator("[data-slot=sidebar-menu-action]").click();
+  await list(chat).waitFor({ state: "detached" });
+  await chat.keyboard.press("Control+b");
+  await chat.getByTestId("sidebar-flyout-chat").hover();
+  const menu = chat.getByTestId("sidebar-flyout-chat-menu");
+  await menu.getByRole("button", { name: /^Budget/ }).waitFor();
+  const box = await menu.boundingBox();
+  assert.ok(box !== null && box.y + box.height <= 860, "the rail's list runs off the window");
+  await chat.mouse.move(box.x + 2, box.y + 2);
+  await menu.getByRole("button", { name: /^Budget/ }).hover();
+  await chat.waitForTimeout(400);
+  assert.equal(await menu.isVisible(), true, "the rail's list closed under the pointer");
+  await menu.getByRole("button", { name: /^Holiday/ }).click();
+  await chat.getByRole("textbox", { name: "Message Holiday" }).waitFor();
+  await chat.mouse.move(900, 200);
+  await menu.waitFor({ state: "detached" });
+  await chat.keyboard.press("Control+b");
+  await chat.goto(`${origin}/chat/`);
+  await list(chat).getByRole("button", { name: /^Budget/ }).waitFor({ timeout: 30_000 });
 });
 
 await check("nothing is offered twice, and spaces and the chat's own search are gone", async () => {
@@ -99,6 +131,13 @@ await check("a chat or a room is started from the search, here and from another 
   await start(chat, "Message someone");
   await chat.locator("dialog[open]").getByRole("heading", { name: "Message someone" }).waitFor();
   await chat.keyboard.press("Escape");
+  // Folded away in the sidebar, the list's own buttons are not on the page.
+  await chat.keyboard.press("Control+b");
+  await list(chat).waitFor({ state: "detached" });
+  await start(chat, "New room");
+  await chat.locator("dialog[open]").getByRole("heading", { name: "New room" }).waitFor();
+  await chat.keyboard.press("Escape");
+  await chat.keyboard.press("Control+b");
   const other = await open("/wikis");
   await other.getByRole("heading", { name: "Wiki", level: 1 }).click();
   await start(other, "New room");
@@ -113,6 +152,11 @@ await check("a phone shows the list first, with both ways to start a conversatio
   await chat.reload();
   await button(chat, "Message someone").waitFor({ timeout: 30_000 });
   assert.equal(await button(chat, "New room").isVisible(), true);
+  await chat.getByRole("main").getByRole("button", { name: /^Budget/ }).click();
+  await chat.getByRole("textbox", { name: "Message Budget" }).waitFor();
+  assert.equal(await button(chat, "Message someone").count(), 0, "the list is still on screen beside the conversation");
+  await chat.getByRole("button", { name: "Back", exact: false }).first().click();
+  await button(chat, "Message someone").waitFor();
   const wide = await chat.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
   assert.ok(wide <= 0, `scrolls sideways by ${wide}`);
 });
@@ -122,6 +166,10 @@ await check("other pages find conversations too, and sign-out forgets the names"
   await chat.close();
   const page = await open("/wikis");
   await page.getByRole("heading", { name: "Wiki", level: 1 }).click();
+  const names = page.locator("[data-chat-names]");
+  assert.equal(await names.isVisible(), false, "the names show before Chat is unfolded");
+  await page.locator("[data-slot=sidebar-menu-item]", { has: page.getByRole("link", { name: "Chat", exact: true }) }).locator("[data-slot=sidebar-menu-action]").click();
+  await names.getByRole("link", { name: "Holiday" }).waitFor();
   const found = await find(page, "budget");
   await found.first().click();
   await page.waitForURL((url) => url.pathname === "/chat/" && url.hash === `#/room/${encodeURIComponent(Id.Budget)}`);
