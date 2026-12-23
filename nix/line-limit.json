@@ -665,7 +665,7 @@
     "nix/fast-build.nix": 267,
     "nix/hooks/pre-push": 216,
     "nix/options-doc.nix": 334,
-    "nix/packages.nix": 669,
+    "nix/packages.nix": 664,
     "nix/tests/agents.nix": 442,
     "nix/tests/app-builder.nix": 328,
     "nix/tests/app-builder/shots.ts": 281,
