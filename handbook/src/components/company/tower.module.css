@@ -16,6 +16,12 @@
   width: 46%;
   height: 100%;
 }
+.view svg {
+  display: block;
+  width: 100%;
+  max-width: none;
+  height: 100%;
+}
 .captions {
   position: relative;
   z-index: 1;
@@ -54,6 +60,9 @@ h1.title {
     width: 100%;
     height: auto;
   }
+  .view svg {
+    height: auto;
+  }
   h1.title {
     font-size: clamp(32px, 8.8cqw, 54px);
   }
@@ -84,6 +93,9 @@ h1.title {
   :global(html[data-hb-js]) .view {
     position: absolute;
     width: 100%;
+    height: 100%;
+  }
+  :global(html[data-hb-js]) .view svg {
     height: 100%;
   }
   :global(html[data-hb-js]) .captions {

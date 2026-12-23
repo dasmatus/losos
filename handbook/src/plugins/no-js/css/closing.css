@@ -1,0 +1,4 @@
+/* The salmon at the end crosses its section while it passes. */
+[data-scene='closing'] {
+  animation-range: cover;
+}

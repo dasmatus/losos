@@ -11,7 +11,6 @@ import type {Props} from '@theme/Layout';
 import {SidebarProvider} from '@/components/ui/sidebar';
 import HandbookSidebar from '@site/src/shell/sidebar';
 import HandbookBottomNav from '@site/src/shell/bottom-nav';
-import NoScriptBar from '@site/src/shell/no-script-bar';
 
 /* Every page of the handbook in the frame every screen of the box sits in
  * (admin-ui/app/src/components/app-shell.tsx): the sidebar running the
@@ -39,7 +38,6 @@ export default function Layout({children, noFooter, wrapperClassName, title, des
       <SidebarProvider data-shell-body="" className="flex min-h-dvh w-full">
         <HandbookSidebar />
         <div className="hb-page flex min-w-0 flex-1 flex-col">
-          <NoScriptBar />
           <div
             id={SkipToContentFallbackId}
             className={clsx(ThemeClassNames.layout.main.container, ThemeClassNames.wrapper.main, 'flex-1', wrapperClassName)}
