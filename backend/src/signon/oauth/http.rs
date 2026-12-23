@@ -23,6 +23,8 @@ pub struct Fields {
     pub(super) refresh_token: Option<String>,
     #[serde(default)]
     pub(super) token: Option<String>,
+    #[serde(default)]
+    pub(super) subject_token: Option<String>,
 }
 
 /// The endpoints.

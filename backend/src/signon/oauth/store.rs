@@ -3,7 +3,7 @@
 //! its SHA-256, so a copy opens nothing. [`super::device_rows`] has the
 //! codes and [`super::token_rows`] the tokens.
 
-use crate::signon::sql::SqlDb;
+use crate::signon::sql::{SqlDb, SqlValue};
 use std::path::Path;
 
 /// The grants store.
@@ -53,7 +53,25 @@ impl Grants {
             "CREATE INDEX IF NOT EXISTS tokens_grant ON tokens (grant_id)",
             "CREATE INDEX IF NOT EXISTS tokens_name ON tokens (name)",
         ])?;
-        Ok(Grants { db })
+        let grants = Grants { db };
+        for table in ["device_codes", "tokens"] {
+            grants.add_level(table)?;
+        }
+        Ok(grants)
+    }
+
+    /// Add the `level` column to a `table` made before it. What was allowed
+    /// until then counts as one factor.
+    fn add_level(&self, table: &str) -> anyhow::Result<()> {
+        let row = self.db.query_opt(
+            "SELECT COUNT(*) FROM pragma_table_info(?1) WHERE name = 'level'",
+            &[SqlValue::text(table)],
+        )?;
+        if row.map_or(Ok(0), |row| row.int(0))? == 0 {
+            let sql = format!("ALTER TABLE {table} ADD COLUMN level INTEGER NOT NULL DEFAULT 1");
+            self.db.execute_batch(&[&sql])?;
+        }
+        Ok(())
     }
 
     /// Seconds as SQLite keeps them.
@@ -64,5 +82,33 @@ impl Grants {
     /// Seconds read back; a negative value reads as 0.
     pub(super) fn seconds(stamp: i64) -> u64 {
         u64::try_from(stamp).unwrap_or(0)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_token_from_before_levels_counts_as_one_factor() {
+        let grants = Grants::memory().expect("store");
+        grants
+            .db
+            .execute_batch(&[
+                "ALTER TABLE tokens DROP COLUMN level",
+                "INSERT INTO tokens VALUES ('d', 1, 'g', 'losos-tui', 'eva', '', 'box', 1, 2, 0)",
+            ])
+            .expect("an older store");
+        for _ in 0..2 {
+            grants.add_level("tokens").expect("added");
+        }
+        let level = grants
+            .db
+            .query_opt("SELECT level FROM tokens WHERE name = 'eva'", &[])
+            .expect("read")
+            .expect("kept")
+            .int(0)
+            .expect("a level");
+        assert_eq!(level, 1);
     }
 }

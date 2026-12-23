@@ -1,12 +1,12 @@
-//! What a box's own pages can do inside the app: see that they are in it,
-//! and open the native setup page through a link. The person presses the
-//! button there, so a page alone runs nothing.
+//! What a box's own pages can do inside the app: hold the window's frame
+//! (`frame`), and open the native setup page through a link. The person
+//! presses the button there, so a page alone sets up nothing.
 
 use tauri::plugin::{Builder, TauriPlugin};
 use tauri::{Manager, Url, Wry};
 
 use crate::desk::Desk;
-use crate::setup::Setup;
+use crate::frame::Frame;
 use crate::Start;
 
 pub(crate) struct Bridge;
@@ -14,14 +14,8 @@ pub(crate) struct Bridge;
 impl Bridge {
     /// The plugin every page of the window is loaded with.
     pub(crate) fn plugin() -> TauriPlugin<Wry> {
-        let mut plugin = Builder::new("losos-bridge");
-        if Setup::published() {
-            // src/lib/desktop-app.ts reads it.
-            plugin = plugin.js_init_script(
-                "Object.defineProperty(window,'__LOSOS_APP__',{value:true});".to_string(),
-            );
-        }
-        plugin
+        Builder::new("losos-bridge")
+            .invoke_handler(Frame::invoked)
             .on_navigation(|webview, url| {
                 let app = webview.app_handle();
                 let place = app.state::<Desk>().place();

@@ -10,9 +10,9 @@
 //!                                      (a box keeps its LosOS Login tokens here)
 //! ```
 //!
-//! [`Keychain`] is the narrow interface the rest of the client uses; tests
-//! swap in [`MemoryKeychain`], and the suite also runs [`SecretTool`]
-//! against a fake `secret-tool` so this file's own code path is exercised.
+//! Tests swap in [`MemoryKeychain`]; the suite runs [`SecretTool`] too.
+
+pub mod own;
 
 use std::io::Write;
 use std::process::{Command, Stdio};

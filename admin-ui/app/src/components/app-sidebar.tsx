@@ -41,6 +41,9 @@ import { viewPin, type PinView } from "@/lib/pins";
 import { useOfficeFolderState } from "@/lib/office-folder";
 import { useSiteGo, useSiteLink, useSitePath } from "@/lib/site";
 import { rememberShell, shellHint } from "@/lib/shell-hint";
+import { useAppMenus } from "@/lib/app-menus";
+import { menuPlaces, railDestinations } from "@/components/sidebar-places";
+import { AppSyncSlot, AppWindowSpace } from "@/components/app-slots";
 import { OfflineSyncStatus } from "@/offline/sync-status";
 import { parseStoreView, storeHref, storeViews, type StoreView } from "@/store/views";
 import { GitAccount, useGitChrome } from "@/repos/session";
@@ -455,6 +458,7 @@ export function AppSidebar({ footer }: { footer?: React.ReactNode } = {}) {
   }, [pathname, searchParams, setOpenMobile, tree]);
 
   const tabs = bottomTabs(tree, pathname, searchParams, t);
+  useAppMenus(menuPlaces(tree, t));
   const shortcut = shortcutLabel();
   const searchLabel = t("palette.open", { shortcut });
 
@@ -515,12 +519,12 @@ export function AppSidebar({ footer }: { footer?: React.ReactNode } = {}) {
         mobileTitle={t("shell.nav.label")}
         mobileActions={search}
         closeLabel={t("ui.dismiss")}
-        // The Apple shell's provider (App.tsx) supplies the frosted glass
-        // settings; the nav renders as their surface. Phones keep the sheet.
+        // The provider in App.tsx supplies the glass settings; phones keep the sheet.
         glass={isApplePlatform(webPlatform) && !isMobile}
       >
         {!isMobile && (
           <SidebarHeader>
+            <AppWindowSpace />
             <div className="flex items-center gap-2 group-data-[collapsible=icon]/sidebar:flex-col">
               <TooltipProvider>
                 <Tooltip>
@@ -566,8 +570,7 @@ export function AppSidebar({ footer }: { footer?: React.ReactNode } = {}) {
             ))}
           </SidebarMenu>
           </RailFlyoutOpen.Provider>
-          {/* Signed out there is nothing to show; the box keeps the list,
-              and a box that did not send one (an older build) gets none. */}
+          {/* Nothing while signed out, or for a box too old to send a list. */}
           {(pins.status === "ready" || pins.pins.length > 0) && heldBy().length === 0 && (
             <PinnedSection views={views} pathname={pathname} rail={rail} onEdit={openEditor} />
           )}
@@ -576,8 +579,8 @@ export function AppSidebar({ footer }: { footer?: React.ReactNode } = {}) {
         <SidebarFooter>
           {footer !== undefined && !rail && <div>{footer}</div>}
           {rail && <OfflineSyncStatus rail />}
-          {/* On the rail the bell sits directly above the account button;
-              expanded, they stay a row: the person, then the bell. */}
+          <AppSyncSlot />
+          {/* On the rail the bell sits directly above the account button. */}
           <GitAccount />
           <div
             data-testid="sidebar-account-footer"
@@ -601,28 +604,6 @@ interface TopEntryProps {
   rail: boolean;
   open: boolean;
   onOpenChange: (open: boolean) => void;
-}
-
-function railDestinations(
-  entry: Entry,
-  t: ReturnType<typeof useT>,
-): { key: string; to: string; label: string; icon: IconComponent; view?: StoreView }[] {
-  const children = (entry.children ?? []).filter((child): child is LinkEntry => child.kind === "link");
-  const parentTo = entry.kind === "fold" ? entry.railTo : entry.to;
-  const parentAlreadyListed = children.some((child) => child.to === parentTo);
-  const parent = parentAlreadyListed
-    ? []
-    : [{ key: `${entry.key}-self`, to: parentTo, label: t(entry.label), icon: entry.icon }];
-  return [
-    ...parent,
-    ...children.map((child) => ({
-      key: child.key,
-      to: child.to,
-      label: t(child.label),
-      icon: child.icon,
-      view: child.view,
-    })),
-  ];
 }
 
 const RailFlyoutOpen = React.createContext<{

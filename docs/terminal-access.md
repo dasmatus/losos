@@ -268,9 +268,9 @@ line, `event` naming it (`admin-ui/tui/src/commands/event.rs`).
 
 That route (`backend/src/signon/oauth/handoff.rs`) takes a live access token
 issued at the same host to a client marked `web_session` in the clients file,
-which is `losos-tui` alone. The session starts at one factor, so a person
-with a second step is asked for it in the window, and it is not remembered.
-It is a session of its own: `losos logout` does not end it, signing out in
+which is `losos-tui` alone. The session starts at the level of the session
+that approved the token, so a second step passed there is not asked for again,
+and it lasts as long as **Remember me** does. It is a session of its own: `losos logout` does not end it, signing out in
 the window does. Each one is in the audit log as `token-signed-in`. A box
 without the route answers 404 and LosOS Login asks in the window instead.
 
@@ -278,14 +278,70 @@ The box's pages see `window.__LOSOS_APP__` in the app and may link to
 `/losos-app/setup`, which the app takes as the way to its setup page
 (`bridge.rs`). Nothing runs until the person presses the button there.
 
+The window has no title bar. The app's user agent ends in `LosOSApp/<version>
+(page)`, or `(system)` on macOS, whose own buttons stay. nginx answers it with
+the cookie `losos_app` (`modules/app-window.nix`), which makes the web UI keep
+places for the app (`src/components/app-slots.tsx`): the window's buttons in
+the top right corner, macOS's own over the sidebar, the app's actions on the
+Overview and the state of syncing at the sidebar's foot. `frame.js` fills only
+those. A page without them gets the buttons in the same corner.
+
+On Linux the desktop decides (`src-tauri/src/titlebar/desktop.rs`). GTK's
+`gtk-decoration-layout` gives the buttons, their order and their side, so the
+user agent can also say `(left)`, `(both)` or `(none)`, and the icon theme
+draws them. On Wayland `compositor.rs` first asks for client-side decorations
+with a window that is never shown. A compositor that answers `server_side`, as
+LosOS Desktop, sway and dwl do, keeps the buttons, and the page shows none.
+The user agent and the cookie change the layout and open nothing.
+
+On macOS the app's actions are in the menu bar (`src-tauri/src/menu/`)
+instead. The page sends it the sidebar's entries and the actions the open app
+lists in the command palette (`src/lib/app-menus.ts`); `given.rs` keeps only
+paths on the box and caps their number. A choice goes back to the page by name.
+
+The page is drawn at the system's text size times the person's zoom
+(`window/scale.rs`). WebKitGTK, WebView2 and Android's web view draw the text
+size by themselves, so there the app sets only the window's size and the
+person's zoom. An iPhone's web view ignores a zoom, so `frame.js` measures the
+body text there and sets `-webkit-text-size-adjust`, up to twice the usual
+size. On macOS 26 and later the window has an `NSGlassEffectView` under a
+sidebar that lets it through, and `window/glass.rs` hands the page the slider,
+which macOS keeps in the undocumented `NSGlassTintAmount`.
+
+### Syncing
+
+`losos sync` (`admin-ui/tui/src/sync/`) compares the folder, LosOS Cloud over
+WebDAV and what both were after the last pass, and carries the difference out
+with `If-Match`, so a file changed meanwhile is never overwritten. The record
+is in the client's state folder. `sync background on` registers a systemd user
+unit, a launch agent or a value of the Windows Run key.
+
+The app uses the same code. On Linux it runs `losos sync background on`. On
+Windows and macOS it registers itself with `--sync <url>`, and on a phone it
+syncs in its own process, on Android under a foreground service. There it asks
+`POST /api/devices/backups` with its window's session for an app password and
+keeps it in the Credential Manager, the Keychain, or on Android in the app's
+private files. On Windows the folder is a sync root of the Cloud Files API while it is
+watched (`sync/explorer/`): files are whole by default, one that is freed is
+fetched again when it is opened, in the version the record names, and the
+folder is let go only when every file is back. On Android it is a
+`DocumentsProvider` (`LososFiles.kt`), on iOS the app's own folder in Files.
+There is no File Provider extension for Apple systems: it needs a signed app
+with a developer team, and the app is not signed.
+
+LosOS Cloud replaces a computer's app password when the same
+computer asks again, so each has one entry under Devices.
+
 ## The AI agent companion
 
 `losos agents install` puts `losos mcp --host <url>` into the person's AI
 tools (handbook: AI tools on your computer). The companion uses no key and
 no access token of the person's. It signs in to LosOS Login with OAuth 2.0
 device authorization (RFC 8628) as the public client `losos-companion`
-(`modules/identity.nix`): a POST to `/auth/api/oidc/device-authorization`
-gives a link with the code in it, the person approves on LosOS Login's
+(`modules/identity.nix`). On a computer where `losos` is signed in, it trades
+that token for the companion's (RFC 8693 token exchange, `vouches_for` in the
+clients file, `oauth/exchange.rs`) and nobody is asked. Otherwise a POST to
+`/auth/api/oidc/device-authorization` gives a link with the code in it, the person approves on LosOS Login's
 consent page after the usual sign-in (password, and the second factor of a
 person in `losos-two-factor`; `losos-locked` is denied), and the client
 polls `/auth/api/oidc/token` for an access token (an hour) and a refresh

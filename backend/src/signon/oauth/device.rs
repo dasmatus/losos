@@ -5,7 +5,8 @@ use super::clients::{Client, GrantType};
 use super::codes::{Opaque, UserCode};
 use super::device_rows::{Answer, Pending};
 use super::problem::Problem;
-use super::{Issued, Oauth};
+use super::{Holding, Issued, Oauth};
+use crate::signon::rules::Level;
 
 /// The device code flow's timings, in seconds.
 #[derive(Debug, Clone, Copy)]
@@ -94,6 +95,7 @@ impl Oauth {
                 polled: None,
                 answer: Answer::Waiting,
                 name: None,
+                level: Level::OneFactor,
             };
             match self.grants.put_device(&pending) {
                 Ok(()) => {
@@ -148,7 +150,13 @@ impl Oauth {
                 if self.holder(&name).is_none() {
                     return Err(Problem::AccessDenied);
                 }
-                self.mint(client, &name, &pending.scope, &pending.host, now, None)
+                let holding = Holding {
+                    name: &name,
+                    level: pending.level,
+                    scope: &pending.scope,
+                    host: &pending.host,
+                };
+                self.mint(client, &holding, now, None)
             }
         }
     }

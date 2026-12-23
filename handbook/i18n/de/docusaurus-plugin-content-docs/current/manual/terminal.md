@@ -167,6 +167,24 @@ unter **Sicherheit** in den Einstellungen von LosOS Cloud oder unter
 **Anwendungen** in LosOS Repos. Ein erneutes Einrichten ersetzt das Passwort
 oder Token dieses Rechners.
 
+## Einen Ordner abgleichen \{#keep-a-folder-in-sync}
+
+```sh
+losos sync
+losos sync background on
+```
+
+Der erste Befehl macht `~/LosOS` und deine Dateien in LosOS Cloud einmal
+gleich, in beide Richtungen. Der zweite macht das ab jetzt im Hintergrund,
+nach jeder Anmeldung an diesem Computer. `losos sync status` zeigt den Stand,
+`losos sync background off` beendet es. `--folder` nimmt einen anderen Ordner,
+`--watch` lässt stattdessen ein `losos` im Terminal laufen.
+
+Was mit einer auf beiden Seiten geänderten Datei geschieht, steht auf der
+[Seite der App](offline-and-installing#sync-with-the-app). Ein ersetzter Ordner
+oder eine ersetzte Box braucht `losos sync --fresh`: Es vergleicht alle Dateien
+neu und löscht keine.
+
 ## In einem Skript
 
 `losos call` sendet eine Anfrage und druckt die Antwort:

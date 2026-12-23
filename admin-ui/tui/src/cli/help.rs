@@ -32,6 +32,9 @@ impl Help {
             (&["ci", "setup"], "tui.help.cmd.ciSetup"),
             (&["cloud"], "tui.help.cmd.cloud"),
             (&["cloud", "setup"], "tui.help.cmd.cloudSetup"),
+            (&["sync"], "tui.sync.help"),
+            (&["sync", "status"], "tui.sync.helpStatus"),
+            (&["sync", "background"], "tui.sync.helpBackground"),
             (&["repos"], "tui.help.cmd.git"),
             (&["repos", "setup"], "tui.help.cmd.gitSetup"),
             (&["agents"], "tui.help.cmd.agents"),
@@ -89,6 +92,10 @@ impl Help {
             ("check", "tui.help.opt.check"),
             ("tag", "tui.help.opt.tag"),
             ("force", "tui.help.opt.force"),
+            ("folder", "tui.sync.optFolder"),
+            ("watch", "tui.sync.optWatch"),
+            ("fresh", "tui.sync.optFresh"),
+            ("switch", "tui.sync.argSwitch"),
         ]
     }
 
