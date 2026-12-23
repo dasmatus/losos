@@ -14,6 +14,8 @@ export async function layoutShots(page, shot: Shot): Promise<void> {
   await page.setViewportSize({ width: 390, height: 844 });
   await shot(page, "layout-phone");
   await page.setViewportSize({ width: 1280, height: 900 });
+  // Until the desktop sidebar is back, the shortcut opens the phone's sheet.
+  await page.locator("[data-slot=sidebar-menu-item]").first().waitFor();
   await page.keyboard.press("Control+b");
   await page.getByTestId("sidebar-flyout-chat").hover();
   await page.getByTestId("sidebar-flyout-chat-menu").getByRole("button", { name: /Eva/ }).first().waitFor();
