@@ -20,17 +20,11 @@
 #   7. a box switched off mid-run: the Swarm keeps its quorum and moves the
 #      task the dead box ran to a living one, which answers.
 #
-# What it does not prove: the service is stateless. No data moves with it;
-# volumes replicated over hivemind are not built yet.
+# The service keeps no data; swarm-volumes.nix is the test for one that does.
 { pkgs }:
 
 let
-  lososPkgs = import ../packages.nix { inherit pkgs; };
-  names = [
-    "alpha"
-    "beta"
-    "gamma"
-  ];
+  boxes = import ./swarm-box.nix { inherit pkgs; };
   image = pkgs.dockerTools.buildImage {
     name = "tiny";
     tag = "1";
@@ -41,79 +35,14 @@ let
       "hostname > /index.html && exec /bin/httpd -f -p 18080 -h /"
     ];
   };
-
-  box =
-    name:
-    { nodes, lib, ... }:
-    {
-      imports = [
-        ../../modules/options.nix
-        ../../modules/credentials.nix
-        ../../modules/hivemind.nix
-        ../../modules/daemon.nix
-        ../../modules/config-repo.nix
-        ../../modules/autoprovision.nix
-      ];
-      losos = {
-        hostName = name;
-        tpm.enable = false;
-        hivemind.package = lososPkgs.losos-hivemind;
-        backend.package = lososPkgs.losos-ctl;
-        autoprovision.enable = true;
-        autoprovision.box = name;
-        docker.enable = true;
-        cluster.enable = true;
-        cluster.nodeName = name;
-      };
-      networking = {
-        hostName = lib.mkForce name;
-        # The test network has no mDNS; name every box as mDNS would.
-        # The test's web service. On a real box Traefik holds the apps' ports.
-        firewall.allowedTCPPorts = [ 18080 ];
-        extraHosts = lib.concatMapStrings (n: ''
-          ${nodes.${n}.networking.primaryIPAddress} ${n}.local
-        '') names;
-        # pasta copies the default route's interface into the daemon's
-        # namespace: make that the LAN, as on a real box.
-        useDHCP = false;
-        interfaces.eth0.useDHCP = false;
-        defaultGateway = {
-          address = "192.168.1.254";
-          interface = "eth1";
-        };
-      };
-      # The configuration repository the installer leaves behind.
-      systemd.services.config-tree = {
-        wantedBy = [ "multi-user.target" ];
-        before = [ "lososd.service" ];
-        unitConfig.ConditionPathExists = "!/etc/nixos/.git";
-        serviceConfig.Type = "oneshot";
-        path = [ pkgs.git ];
-        script = ''
-          mkdir -p /etc/nixos/modules
-          cd /etc/nixos
-          printf '{ ... }:\n{\n  losos.hostName = "mesh";\n}\n' > modules/overrides.nix
-          git init -q -b main
-          git add -A
-          git -c user.name=LosOS -c user.email=losos@box.local commit -qm "The box as installed"
-        '';
-      };
-      environment.systemPackages = [
-        pkgs.socat
-        pkgs.curl
-        pkgs.jq
-      ];
-      virtualisation = {
-        memorySize = 2048;
-        cores = 2;
-      };
-    };
 in
 pkgs.testers.runNixOSTest {
   name = "losos-swarm-hivemind";
-  nodes = pkgs.lib.genAttrs names box;
+  nodes = pkgs.lib.genAttrs boxes.names boxes.box;
 
   testScript = ''
     image = "${image}"
-  '' + builtins.readFile ./swarm-hivemind.py;
+  ''
+  + builtins.readFile ./swarm-boxes.py
+  + builtins.readFile ./swarm-hivemind.py;
 }
