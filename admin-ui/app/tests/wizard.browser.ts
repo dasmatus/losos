@@ -154,6 +154,7 @@ async function open({
   );
 
   await page.goto((at ?? origin) + path, { waitUntil: 'networkidle' });
+  await page.getByText(claimed ? 'Sign in to this box' : `Step 1 of ${tls && at?.startsWith('https:') !== true ? 5 : 4}`).first().waitFor(); // The box has answered.
   return { page, errors };
 }
 
@@ -190,9 +191,8 @@ await check('tls on over plain http shows the trust step as step 1 of 5', async 
 
 await check('tls off lands on the password as step 1 of 4 with no Back button', async () => {
   const { page } = await open({ claimed: false, tls: false });
-  await page.getByText('One password for everything').first().waitFor({ timeout: 10_000 });
+  await page.getByText(/Step 1 of 4/).first().waitFor({ timeout: 10_000 });
   const text = await page.locator('body').innerText();
-  assert.ok(/Step 1 of 4/.test(text), `expected step 1 of 4:\n${text}`);
   assert.ok(!/Trust this box/i.test(text), 'the trust step is still on screen');
   assert.equal(await page.getByRole('button', { name: /^Back$/ }).count(), 0, 'Back is shown on the first step');
   await page.close();

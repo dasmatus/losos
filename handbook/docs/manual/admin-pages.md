@@ -91,7 +91,8 @@ Ctrl+Enter or Cmd+Enter opens one in a new tab.
 - What an app can start is offered on every page. Pick "New event" while you
   are in Storage, and the box opens Calendar with the new event ready to fill
   in. The same goes for a new document, note, folder, contact, issue,
-  repository or diagram, an email, a backup, a disk, a person or an access token.
+  repository or diagram, an email, a chat, a room, a backup, a disk, a person or
+  an access token.
 - "Call" or "Video call" with a person's name rings them in LosOS Chat.
 - The light or dark theme, the language, the tour, this handbook and signing
   out are there too.

@@ -89,6 +89,24 @@ await check("a file shared from LosOS Cloud asks which conversation gets it", as
   assert.equal(await dialog.getByRole("listitem").count(), 1);
 });
 
+await check("a chat or a room is started from the search, here and from another page", async () => {
+  const start = async (page: Page, name: string): Promise<void> => {
+    await find(page, name);
+    await page.getByRole("option", { name: new RegExp(`^${name}`) }).click();
+  };
+  await chat.goto(`${origin}/chat/`);
+  await list(chat).getByRole("button", { name: /^Budget/ }).waitFor({ timeout: 30_000 });
+  await start(chat, "Message someone");
+  await chat.locator("dialog[open]").getByRole("heading", { name: "Message someone" }).waitFor();
+  await chat.keyboard.press("Escape");
+  const other = await open("/wikis");
+  await other.getByRole("heading", { name: "Wiki", level: 1 }).click();
+  await start(other, "New room");
+  await other.waitForURL(`${origin}/chat/`);
+  await other.locator("dialog[open]").getByRole("heading", { name: "New room" }).waitFor({ timeout: 30_000 });
+  await other.close();
+});
+
 await check("a phone shows the list first, with both ways to start a conversation", async () => {
   await chat.setViewportSize({ width: 390, height: 844 });
   await chat.goto(`${origin}/chat/`);

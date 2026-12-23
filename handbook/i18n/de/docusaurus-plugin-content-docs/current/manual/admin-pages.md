@@ -97,8 +97,9 @@ Eintrag in einem neuen Tab.
 - Was eine App beginnen kann, steht auf jeder Seite bereit. Wähle „Neuer
   Termin“, während du im Speicher bist, und die Box öffnet den Kalender mit
   dem neuen Termin zum Ausfüllen. Genauso ein neues Dokument, eine Notiz, einen
-  Ordner, einen Kontakt, ein Issue, ein Repository oder Diagramm, eine E-Mail, eine
-  Sicherung, ein Laufwerk, eine Person oder ein Zugriffstoken.
+  Ordner, einen Kontakt, ein Issue, ein Repository oder Diagramm, eine E-Mail,
+  einen Chat, einen Raum, eine Sicherung, ein Laufwerk, eine Person oder ein
+  Zugriffstoken.
 - Der Name einer Person mit „anrufen“ oder „Videoanruf“ lässt es bei ihr in
   LosOS Chat klingeln.
 - Das helle oder dunkle Design, die Sprache, die Tour, dieses Handbuch und

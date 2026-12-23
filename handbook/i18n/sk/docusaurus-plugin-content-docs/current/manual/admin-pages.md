@@ -91,7 +91,8 @@ Ctrl+Enter alebo Cmd+Enter otvorí položku na novej karte.
 - To, čo vie aplikácia začať, sa ponúka na každej stránke. Vyberte „Nová
   udalosť“ v Úložisku a zariadenie otvorí Kalendár s novou udalosťou
   pripravenou na vyplnenie. Rovnako nový dokument, poznámku, priečinok, kontakt,
-  úlohu, repozitár či diagram, e-mail, zálohu, disk, človeka alebo prístupový token.
+  úlohu, repozitár či diagram, e-mail, správu v chate, miestnosť, zálohu, disk,
+  človeka alebo prístupový token.
 - „Zavolať“ alebo „Videohovor“ s menom človeka mu zazvoní v LosOS Chat.
 - Je tam aj svetlá alebo tmavá téma, jazyk, prehliadka, táto príručka a
   odhlásenie.
