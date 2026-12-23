@@ -184,6 +184,10 @@ one hash, `installFor "<package>"`, the `nodeModules` passthru); `nix/tests/admi
   (`losos-<section>` groups, `losos-admins`, `losos-viewers`); a missing
   route is admin only. The claim makes the first person an administrator
   and puts them in `losos-owner`. `nix/tests/identity.nix` boots it.
+  An administrator's own password rules (`backend/src/password_rules.rs`,
+  `src/lib/password-rules/`, one case file for both,
+  `backend/password-rules.json`) hold new passwords only and are saved with
+  an example that keeps them. `nix/tests/password-rules.nix` boots it.
   LosOS Cloud and LosOS Repos take the person from nginx in
   `X-Losos-Cloud-*` headers (`modules/app-sign-in.nix`: LosOS Cloud reads
   them in `backend/src/cloud/auth.rs`, LosOS Repos in
