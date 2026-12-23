@@ -76,8 +76,9 @@ impl Journal {
 struct Reason<'a>(&'a [String]);
 
 impl Reason<'_> {
-    /// The last `error:` line that says something, else the last line that
-    /// is not `nixos-rebuild` naming the command that failed, else the last.
+    /// The line naming the units that did not start, else the last `error:`
+    /// line that says something, else the last line that is not
+    /// `nixos-rebuild` naming the command that failed, else the last.
     fn line(&self) -> String {
         let last = |keep: fn(&str) -> bool| {
             self.0
@@ -86,10 +87,17 @@ impl Reason<'_> {
                 .rfind(|line| !line.is_empty() && keep(line))
                 .map(|line| Tail::last_line(&[line.to_string()]))
         };
-        last(Self::is_error)
+        last(Self::names_units)
+            .or_else(|| last(Self::is_error))
             .or_else(|| last(|line| !Self::is_epilogue(line)))
             .or_else(|| last(|_| true))
             .unwrap_or_default()
+    }
+
+    /// The switch prints this, then the whole `systemctl status` of each
+    /// unit, whose last line is often no more than `CPU: 56.469s`.
+    fn names_units(line: &str) -> bool {
+        line.starts_with("warning: the following units failed: ")
     }
 
     /// Nix opens a trace with a bare `error:` and ends it with the real one.
@@ -131,13 +139,23 @@ mod tests {
     }
 
     #[test]
-    fn output_with_no_error_line_gives_the_last_line_that_says_something() {
+    fn a_failed_unit_is_named_and_not_its_status() {
         let said = "warning: the following units failed: losos-chat.service\n\
-            Command 'switch-to-configuration switch' returned non-zero exit status 4.\n\n";
+            × losos-chat.service - LosOS Chat\n\
+            \x20    Active: failed (Result: exit-code)\n\
+            \x20       CPU: 56.469s\n\n\
+            Command 'switch-to-configuration switch' returned non-zero exit status 4.";
         assert_eq!(
             reason(said),
             "warning: the following units failed: losos-chat.service"
         );
+    }
+
+    #[test]
+    fn output_with_no_error_line_gives_the_last_line_that_says_something() {
+        let said = "Failed to start losos-chat.service\n\
+            Command 'switch-to-configuration switch' returned non-zero exit status 4.\n\n";
+        assert_eq!(reason(said), "Failed to start losos-chat.service");
         let alone = "Command 'nix build' returned non-zero exit status 1.";
         assert_eq!(reason(alone), alone);
         assert_eq!(reason(""), "");

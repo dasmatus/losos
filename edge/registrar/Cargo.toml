@@ -61,6 +61,8 @@ futures-util = { version = "0.3", default-features = false }
 # The terminal envelope (`crate::operator`): the same OpenPGP code the box
 # uses, from the box's crate tree, so the two sides cannot drift.
 losos-access = { path = "../../backend/access" }
+# Run-once jobs on the mesh's Swarm (src/server/jobs.rs), shared with lososd.
+losos-jobs = { path = "../../backend/jobs" }
 # The credential a box's check makes for a gateway's TPM (`passport check`);
 # the version losos-access uses, so no second copy.
 rand = "0.10"

@@ -1927,9 +1927,9 @@ export default defineMessages({
     de: "Programme mit Netzwerkzugang einschränken",
   },
   "panes.security.apparmor.detail": {
-    en: "Limits what each one may touch if it is ever taken over. Only some of what runs here has a rule written for it, so it protects less than it sounds like.",
-    sk: "Obmedzí, na čo smie každý z nich siahnuť, ak by ho niekto ovládol. Pravidlo má napísané len časť toho, čo tu beží, takže chráni menej, než to znie.",
-    de: "Begrenzt, was jedes davon anfassen darf, falls es je übernommen wird. Nur für einen Teil dessen, was hier läuft, gibt es eine Regel, also schützt es weniger, als es klingt.",
+    en: "Limits what each one may touch if it is ever taken over. Every container has a rule. Most of the box's own programs don't have one yet.",
+    sk: "Obmedzí, na čo smie každý z nich siahnuť, ak by ho niekto ovládol. Pravidlo má každý kontajner. Väčšina vlastných programov zariadenia ho zatiaľ nemá.",
+    de: "Begrenzt, was jedes davon anfassen darf, falls es je übernommen wird. Für jeden Container gibt es eine Regel. Die meisten eigenen Programme der Box haben noch keine.",
   },
   "panes.security.nosmt.title": {
     en: "Halve the processor to close a leak between jobs",

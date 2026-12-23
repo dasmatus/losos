@@ -39,7 +39,7 @@ Optionen vollständig.
 | Mesh      | Stunden                     | `losos.cluster.computeWindow.{start,end}`           | nicht gesetzt           |
 | Markt     | Meine Festplatte teilen     | `losos.sharingMyStorage`                            | aus                     |
 | Hardware  | Grafik                      | `losos.gpu.enable`                                  | aus                     |
-| Sicherheit | AppArmor                   | `losos.hardening.apparmor`                          | aus                     |
+| Sicherheit | AppArmor                   | `losos.hardening.apparmor`                          | an                      |
 | Sicherheit | Gehärteter Speicherallokator | `losos.hardening.malloc`                          | aus                     |
 | Sicherheit | Kein SMT                   | `losos.hardening.nosmt`                             | aus                     |
 | Sicherheit | USBGuard                   | `losos.hardening.usbguard`                          | aus                     |

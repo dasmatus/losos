@@ -112,6 +112,8 @@ impl Routes {
             .route("/api/config/sync", web::post().to(post_config_sync))
             .route("/api/config/update", web::post().to(post_config_update))
             .route("/api/cloud/files", web::get().to(get_cloud_files))
-            .route("/api/repos/repos", web::get().to(get_git_repos));
+            .route("/api/repos/repos", web::get().to(get_git_repos))
+            .configure(Self::market_jobs)
+            .configure(Self::jobs);
     }
 }

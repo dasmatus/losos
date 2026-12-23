@@ -2,9 +2,7 @@
 # input) built for wasm32 with its `wasm` feature, as the wasm-bindgen web
 # package the pages import. common's lock has no git dependencies, so it
 # vendors from the lock alone. The release profile is the workspace's, so
-# the size settings come in through the environment. wasm-bindgen-cli must
-# be the version the crates pin (=0.2.127); the CLI refuses a module built
-# against another one.
+# the size settings come in through the environment.
 {
   pkgs,
   lib,
@@ -18,7 +16,7 @@ pkgs.rustPlatform.buildRustPackage {
   src = commonSrc;
   cargoLock.lockFile = "${commonSrc}/Cargo.lock";
   nativeBuildInputs = [
-    pkgs.wasm-bindgen-cli
+    (import ./wasm-bindgen.nix { inherit pkgs; lockFile = "${commonSrc}/Cargo.lock"; })
     pkgs.lld
   ];
   env = {

@@ -1,7 +1,7 @@
 # LosOS Diagrams' model, compiled to WebAssembly for the browser. The
 # Diagrams page loads it through the bindings wasm-bindgen writes.
-# `wasm-bindgen` is pinned to exactly the version of nixpkgs'
-# `wasm-bindgen-cli`, because the CLI refuses a module built against any other.
+# `wasm-bindgen` is pinned exactly, because the CLI refuses a module built
+# against any other version; nix/wasm-bindgen.nix takes the CLI that matches.
 [package]
 name = "losos-lab-core"
 version = "0.1.0"
