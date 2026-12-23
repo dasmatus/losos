@@ -58,25 +58,7 @@ impl Folder {
             None if last.as_os_str().is_empty() => usual.to_path_buf(),
             None => last,
         };
-        let taken = fs::read_dir(records)
-            .into_iter()
-            .flatten()
-            .filter_map(|entry| Some(entry.ok()?.path()))
-            .filter(|other| *other != state)
-            .map(|other| Base::load(&other))
-            .find_map(|other| {
-                let folder = other.folders().find(|(_, own)| Folder::share(own, &at))?;
-                Some((folder.1.clone(), other))
-            });
-        if let Some((folder, other)) = taken {
-            let said = tr!(
-                "tui.sync.taken",
-                folder = folder.display().to_string(),
-                url = &other.url
-            );
-            return Err(Problem::new("losos::sync::folder", said));
-        }
-        Ok(Folder { at, state })
+        Folder { at, state }.not_taken()
     }
 
     /// Whether one folder is the other or is in it, whatever links lead

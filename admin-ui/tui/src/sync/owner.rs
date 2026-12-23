@@ -1,17 +1,21 @@
 //! Whose files a synced folder has. What one account of a box synced here
 //! never goes to another account's cloud.
 
+use std::fs;
 use std::path::{Path, PathBuf};
 
 use super::base::Base;
 use super::folder::Folder;
 use crate::problem::{Problem, Result};
+use crate::tr;
 
 impl Base {
     /// Every folder this record knows files of the box in, and whose.
     pub(super) fn folders(&self) -> impl Iterator<Item = (&String, &PathBuf)> {
+        let left = self.left.iter().filter(|(folder, _)| folder.exists());
         std::iter::once((&self.user, &self.folder))
             .chain(&self.others)
+            .chain(left.map(|(folder, who)| (who, folder)))
             .filter(|(_, folder)| !folder.as_os_str().is_empty())
     }
 
@@ -24,15 +28,22 @@ impl Base {
     /// A record in which nothing is agreed on yet, for `user` at `at`. It
     /// still knows where everybody else's files are.
     pub(super) fn turned(&self, url: &str, user: &str, at: &Path) -> Base {
-        let known = self.folders();
+        let current = std::iter::once((&self.user, &self.folder)).chain(&self.others);
+        let known: Vec<_> = current.filter(|(who, _)| !who.is_empty()).collect();
+        let mut left = self.left.clone();
+        let before = known.iter().filter(|(who, _)| *who == user);
+        left.extend(before.map(|(who, folder)| ((*folder).clone(), (*who).clone())));
+        left.remove(at);
         Base {
             url: url.to_string(),
             user: user.to_string(),
             folder: at.to_path_buf(),
             others: known
-                .filter(|(who, _)| !who.is_empty() && *who != user)
+                .into_iter()
+                .filter(|(who, _)| *who != user)
                 .map(|(who, folder)| (who.clone(), folder.clone()))
                 .collect(),
+            left,
             ..Base::default()
         }
     }
@@ -43,42 +54,85 @@ impl Folder {
     /// then the one `user` had, or a new one such as `LosOS (eva)`.
     ///
     /// # Errors
-    /// When the record cannot be written.
+    /// When another box has the folder, or the other account syncs now.
     pub fn of_person(&self, user: &str) -> Result<Folder> {
         let base = Base::load(&self.state);
         if !base.anothers(&self.at, user) {
             return Ok(self.clone());
         }
-        let own = base.folders().find(|(who, _)| *who == user);
-        let at = own.map_or_else(|| self.beside(user), |(_, folder)| folder.clone());
-        if base.user != user {
-            base.turned(&base.url, user, &at)
-                .save(&self.state)
-                .map_err(|error| Problem::new("losos::sync::folder", error.to_string()))?;
+        if base.user == user {
+            return self.moved(base.folder).not_taken();
         }
-        Ok(Folder {
-            at,
-            state: self.state.clone(),
-        })
+        // Whoever syncs now still needs the record as it is.
+        let _held = self.lock()?;
+        let base = Base::load(&self.state);
+        let own = base.folders().find(|(who, _)| *who == user);
+        let own = match own {
+            Some((_, at)) => self.moved(at.clone()).not_taken()?,
+            None => self.beside(&base, user),
+        };
+        base.turned(&base.url, user, &own.at)
+            .save(&self.state)
+            .map_err(|error| Problem::new("losos::sync::folder", error.to_string()))?;
+        Ok(own)
     }
 
-    /// A folder for `user` next to this one that does not exist yet.
-    fn beside(&self, user: &str) -> PathBuf {
+    fn moved(&self, at: PathBuf) -> Folder {
+        Folder {
+            at,
+            state: self.state.clone(),
+        }
+    }
+
+    /// This folder, unless the record of another box claims it, also when it
+    /// is not on the disk now.
+    pub(super) fn not_taken(self) -> Result<Folder> {
+        let records = self.state.parent().map(fs::read_dir);
+        let taken = records
+            .into_iter()
+            .flatten()
+            .flatten()
+            .filter_map(|entry| Some(entry.ok()?.path()))
+            .filter(|other| *other != self.state)
+            .map(|other| Base::load(&other))
+            .find_map(|other| {
+                let folder = other
+                    .folders()
+                    .find(|(_, at)| Folder::share(at, &self.at))?;
+                Some((folder.1.clone(), other))
+            });
+        let Some((folder, other)) = taken else {
+            return Ok(self);
+        };
+        let said = tr!(
+            "tui.sync.taken",
+            folder = folder.display().to_string(),
+            url = &other.url
+        );
+        Err(Problem::new("losos::sync::folder", said))
+    }
+
+    /// A folder for `user` next to this one that nobody has or had.
+    fn beside(&self, base: &Base, user: &str) -> Folder {
         let plain = |letter: char| match letter {
             '-' | '_' => letter,
             _ if letter.is_alphanumeric() => letter,
             _ => '-',
         };
-        let user: String = user.chars().map(plain).collect();
+        let login: String = user.chars().map(plain).collect();
         let name = self.at.file_name().unwrap_or_default().to_string_lossy();
         let named = |number: usize| match number {
-            1 => self.at.with_file_name(format!("{name} ({user})")),
-            _ => self.at.with_file_name(format!("{name} ({user} {number})")),
+            1 => self.at.with_file_name(format!("{name} ({login})")),
+            _ => self.at.with_file_name(format!("{name} ({login} {number})")),
         };
         let mut number = 1;
-        while named(number).exists() {
+        loop {
+            let folder = self.moved(named(number));
+            let known = folder.at.exists() || base.anothers(&folder.at, user);
+            if !known && folder.clone().not_taken().is_ok() {
+                return folder;
+            }
             number += 1;
         }
-        named(number)
     }
 }
