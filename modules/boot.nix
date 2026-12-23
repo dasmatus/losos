@@ -62,9 +62,7 @@ in
   hardware.cpu.intel.updateMicrocode = true;
   hardware.cpu.amd.updateMicrocode = true;
 
-  # TPM2-based LUKS unlock in systemd's stage 1. systemd stage 1 is also
-  # required for clean crypttab handling for the keyfile path.
-  boot.initrd.systemd.enable = true;
+  # TPM2-based LUKS unlock in systemd's stage 1.
   boot.initrd.systemd.tpm2.enable = useTpm;
 
   # /persist sits on a LUKS volume that sits on an LVM logical volume

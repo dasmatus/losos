@@ -20,7 +20,7 @@ fn a_search_is_worth_the_most_used_image_of_that_name() {
     let item = ServiceQuery::Postgres.best(official).unwrap();
     assert_eq!(item.publisher, "Docker Official Images");
     assert_eq!(item.verified, Some(true));
-    assert!(!item.summary.is_empty());
+    assert_ne!(item.summary, "");
     assert!(ServiceQuery::Redis.best(official).is_none());
     assert!(ServiceQuery::Redis.best("no JSON").is_none());
 }
