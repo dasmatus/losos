@@ -1723,7 +1723,7 @@ pub struct MarketOpts {
     /// The hardware catalogue (`crate::hardware`), when the edge sells boxes
     /// and gateways. Unset, `/market/hardware*` answers 503.
     pub hardware_catalogue: Option<String>,
-    /// Virtual machines (`crate::vms`), when the edge's mesh runs `KubeVirt`.
+    /// Virtual machines (`crate::vms`), when the edge sells them.
     /// Unset, nobody can list or order a machine.
     pub vms: Option<crate::vms::VmOpts>,
     /// USDC settlement: the networks, the escrows and the treasury. Every
@@ -2453,7 +2453,7 @@ impl Market {
         self.commit(&mut state, next).await
     }
 
-    /// The stored upload `token` names. CDI's importer is the only caller
+    /// The stored upload `token` names. A replica's importer is the only caller
     /// that knows a token.
     pub async fn upload_for_token(&self, token: &str) -> Option<Upload> {
         let state = self.state.lock().await;

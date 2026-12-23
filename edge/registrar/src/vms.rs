@@ -63,8 +63,6 @@ pub const UPLOAD_TICKET_SECS: u64 = 3600;
 pub const MAX_DISK_GIB: u64 = 512;
 /// The most memory a replica may ask for.
 pub const MAX_MEMORY_MIB: u64 = 64 * 1024;
-/// The node label rented compute picks its box by (`server/rent.rs`).
-pub const APPLIANCE_LABEL: &str = "losos.dev/appliance";
 
 /// The built-in catalogue. An operator can replace it with
 /// `--vm-catalogue`; the file has the same shape.

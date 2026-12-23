@@ -227,9 +227,7 @@ let
 
     # 20 GiB, sparse — the qcow2 on disk is a fraction of this. Sized for what
     # the box does to itself after first boot rather than for the closure:
-    # k3s imports the pause image tarball into containerd, which unpacks a
-    # second copy beside the store this image ships, and then LosOS Cloud
-    # wants somewhere to put data.
+    # apps bring their images, and LosOS Cloud wants somewhere to put data.
     diskSize = 20480;
 
     # The bootloader step runs in a throwaway VM; 1024 MiB (the default) is

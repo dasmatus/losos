@@ -831,20 +831,14 @@ jobs:
       - uses: ./.github/actions/setup-nix
       # What devenv.nix's `build-images` builds.
       #
-      # These are the images the modules wire in (modules/defaults.nix), and
-      # the appliance is *required* to substitute them: it never builds an
-      # image itself, and losos-image-machine, which a rented virtual machine
-      # runs in, holds a cut down QEMU no other cache has. A broken one
-      # surfaces during system.autoUpgrade at 03:00 on a repurposed mini-PC
-      # with a tmpfs root and no shell: a box that stopped serving, with
-      # nothing to read. The eval job cannot catch it: evaluation does not
-      # run the shellcheck that writeShellApplication performs at build time,
-      # and does not notice a buildEnv whose paths collide.
+      # A box and an edge substitute these and never build one. The one rented
+      # machines run in holds a cut down QEMU no other cache has. The eval job
+      # misses a broken one: it does not notice a buildEnv whose paths collide.
       - name: build the images
         id: build-images
         run: |
           set -o pipefail
-          nix build .#losos-image-pause .#losos-image-machine -L 2>&1 | tee "$RUNNER_TEMP/nix-build.log"
+          nix build .#losos-image-rest-server .#losos-image-machine -L 2>&1 | tee "$RUNNER_TEMP/nix-build.log"
       - name: file an issue for the failed nix build
         if: failure() && steps.build-images.outcome == 'failure'
         uses: ./.github/actions/nix-build-failure
@@ -853,8 +847,8 @@ jobs:
       - name: export images for the publisher
         if: github.event_name != 'pull_request'
         run: |
-          nix copy --to "file://$PWD/images-cache" --no-check-sigs .#losos-image-pause .#losos-image-machine
-          nix path-info .#losos-image-pause .#losos-image-machine > images-cache/store-paths
+          nix copy --to "file://$PWD/images-cache" --no-check-sigs .#losos-image-rest-server .#losos-image-machine
+          nix path-info .#losos-image-rest-server .#losos-image-machine > images-cache/store-paths
       - uses: actions/upload-artifact@v7
         if: github.event_name != 'pull_request'
         with:
@@ -947,7 +941,7 @@ jobs:
           xargs -r nix copy --from "file://$PWD/mail-cache" --no-check-sigs < mail-cache/store-paths
       - uses: ./.github/actions/proxy-push
         with:
-          installables: ".#losos-ctl .#losos-registrar .#losos-admin-ui .#losos-handbook .#losos-basic-classes .#losos-image-pause .#losos-image-machine .#losos-stalwart"
+          installables: ".#losos-ctl .#losos-registrar .#losos-admin-ui .#losos-handbook .#losos-basic-classes .#losos-image-rest-server .#losos-image-machine .#losos-stalwart"
           signing-key: ${{ secrets.NIX_CACHE_SIGNING_KEY }}
       # The same paths as a static file cache, for the copy the GitHub Pages
       # site serves at /proxy when the LosOS proxy does not answer. The
@@ -972,7 +966,7 @@ jobs:
         run: >-
           bun .github/scripts/pages-cache.ts pages-cache
           .#losos-ctl .#losos-registrar .#losos-admin-ui .#losos-handbook
-          .#losos-basic-classes .#losos-image-pause
+          .#losos-basic-classes .#losos-image-rest-server
       - uses: actions/upload-artifact@v7
         if: github.ref == 'refs/heads/main' && steps.pages.outcome == 'success'
         with:

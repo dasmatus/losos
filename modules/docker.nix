@@ -21,12 +21,11 @@
 # user's own sub-id range (500000 to 800000; Podman's accounts hold
 # 200000 to 400000). The network is pasta: the daemon has a namespace of
 # its own, and a port a container binds there is bound on the host too.
-# There are no local bridges: every service runs on the host network
-# (compose.rs puts them there already). While the box is in the mesh, Swarm
-# adds the pod-to-pod encrypted overlay network `losos-mesh` (created by Swarm
-# init, attachable, using VXLAN 4789). Swarm listens on every address of the
-# namespace (pasta's own address differs by box) and advertises the box's LAN
-# address, where pasta carries the port.
+# There is no default bridge: a service runs on the host network (compose.rs
+# puts them there) or on a Swarm overlay, whose load balancing and encrypted
+# path between boxes are docker/swarm-net.nix's. Swarm listens on every
+# address of the namespace (pasta's own address differs by box) and
+# advertises the box's LAN address, where pasta carries the port.
 #
 # KVM: where the box has /dev/kvm (0666 on NixOS), a daemon's default
 # runtime is krun: crun called by that name boots each container as a small
@@ -78,8 +77,9 @@ let
 
   # The daemon, inside rootlesskit's namespaces. The flags that matter:
   # pasta copies the host's addresses in; implicit ports bind on the host;
-  # /etc and /run are copied up so dockerd can write its own; no bridge, no
-  # iptables (it cannot touch the host's tables, and needs none).
+  # /etc and /run are copied up so dockerd can write its own; no bridge; the
+  # iptables are the namespace's own, never the host's, and overlays need
+  # them. An overlay's packets leave room for the data path's two headers.
   daemon =
     account:
     lib.escapeShellArgs [
@@ -96,10 +96,13 @@ let
       "--exec-root=${run account}/exec"
       "--pidfile=${run account}/docker.pid"
       "--bridge=none"
-      "--iptables=false"
+      "--iptables=true"
       "--ip6tables=false"
+      "--default-network-opt=overlay=com.docker.network.driver.mtu=1350"
       "--exec-opt"
       "native.cgroupdriver=systemd"
+      # A stack file has no word for it, so the daemon says it for all.
+      "--no-new-privileges"
     ]
     + " "
     + lib.escapeShellArgs (import ./docker/runtimes.nix { inherit pkgs; } ++ labels account);
@@ -133,6 +136,7 @@ let
         "/run/wrappers"
         pkgs.docker
         pkgs.rootlesskit
+        (import ./docker/pasta.nix { inherit pkgs account; })
         pkgs.passt
         pkgs.iproute2
         pkgs.util-linux
@@ -140,13 +144,14 @@ let
       environment = {
         XDG_RUNTIME_DIR = run account;
         HOME = state account;
+        # A task runs the image the box has; losos-stack fetches new ones.
+        DOCKER_SERVICE_PREFER_OFFLINE_IMAGE = "1";
       };
       serviceConfig = {
         User = "docker-${account}";
         Group = "docker-${account}";
         RuntimeDirectory = "losos-docker/${account}";
         RuntimeDirectoryMode = "0700";
-        StateDirectory = "losos-docker/${account}";
         StateDirectoryMode = "0700";
         ExecStart = start account;
         ExecStopPost = manager.clear;
@@ -155,7 +160,8 @@ let
         Restart = "always";
         RestartSec = 5;
       }
-      // import ./docker/sandbox.nix;
+      // import ./docker/sandbox.nix
+      // import ./docker/swarm-unit.nix { inherit config lib pkgs; } account;
     };
   };
 in
@@ -170,9 +176,8 @@ in
     # The Docker client for lososd's own calls and for the VM tests; it
     # reaches no daemon without DOCKER_HOST and root.
     environment.systemPackages = [ pkgs.docker-client ];
-    # Swarm's LAN ports (manager, gossip and VXLAN overlay), while in the mesh.
     networking.firewall.allowedTCPPorts = lib.mkIf config.losos.cluster.enable [ 2377 7946 ];
-    networking.firewall.allowedUDPPorts = lib.mkIf config.losos.cluster.enable [ 7946 4789 ];
+    networking.firewall.allowedUDPPorts = lib.mkIf config.losos.cluster.enable [ 7946 ];
     # Root's own daemon would be a second, privileged way in.
     assertions = [
       {

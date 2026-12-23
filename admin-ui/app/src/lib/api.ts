@@ -2097,8 +2097,8 @@ export function putVmImage(
 
 // ── Installed apps ────────────────────────────────────────────────────────
 
-/* Apps the owner installed in the LosOS app format, each run as Podman
- * quadlets as one of the box's data users (backend/src/apps.rs). */
+/* Apps the owner installed in the LosOS app format, each run as a
+ * stack on the Docker of one of the box's data users (backend/src/apps.rs). */
 
 /** The data users: the private side, the mesh's and the local gateways'. */
 export type AppRunAs = "notshared" | "shared" | "kindashared";

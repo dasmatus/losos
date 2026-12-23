@@ -34,8 +34,8 @@
 # typed, on /run). None of them is ever an argument, so none is in `ps` or the
 # journal.
 #
-# WHY THE WIPE IS AT BOOT. On a running box LosOS Cloud, LosOS Repos, both
-# local cluster and lososd itself hold files open in exactly the
+# WHY THE WIPE IS AT BOOT. On a running box LosOS Cloud, LosOS Repos, the
+# apps and lososd itself hold files open in exactly the
 # directories that have to go. Deleting them underneath live services leaves
 # half-written state behind for whatever restarts first. Early in the next
 # boot nothing has started yet: the unit is ordered before sysinit.target and
@@ -52,7 +52,6 @@ let
   enabled = config.losos.backend.package != null;
   fs = config.lososInternal.fscrypt;
   fscryptOn = config.losos.shared.fscrypt.enable || config.losos.kindashared.fscrypt.enable;
-  k3s = config.services.k3s.enable;
   # pg_dump and pg_restore for a box that still runs PostgreSQL. Nothing
   # declares it any more, and its package option then has no value.
   pg =
@@ -184,7 +183,6 @@ let
       lib
       domains
       mail
-      k3s
       cloudDb
       gitDb
       forumDb
@@ -303,7 +301,7 @@ in
         pg
       ]
       ++ lib.optional fscryptOn fs.package
-      ++ lib.optional k3s pkgs.cri-tools;
+;
       hooks = {
         preamble = domainFns;
         credential = doorFn;

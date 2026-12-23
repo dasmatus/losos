@@ -1,27 +1,23 @@
 # Apps on this box: the ones the owner installs (an app in the LosOS app
-# format, a Compose file) and the box's own (losos.apps.builtin). Every
-# one runs as Podman quadlets, rootless, as the account in its record:
-# `notshared` for the owner's, `shared` or `kindashared` for what the
-# store installs on the side of the box a mesh or the local gateways
-# touch. Nothing runs in a cluster and nothing is a Helm chart.
+# format, a Compose file) and the box's own (losos.apps.builtin). Every one
+# is a Swarm stack (modules/stacks.nix) on the rootless Docker of the
+# account in its record: `notshared` for the owner's, `shared` or
+# `kindashared` for the side of the box a mesh or the local gateways touch.
 #
 # lososd decides (backend/src/apps.rs); these files provide what it starts:
 #
-#   job.nix            losos-apps, the transient job that shapes and starts
-#                      an app or takes it away.
-#   quadlet-text.nix   one Compose service as a .container file, shared
-#                      with the store (modules/quadlets.nix).
-#   quadlet-units.nix  the start and stop of one app's units.
-#   podman.nix         the accounts' Podman, losos-podman-app@<name> and
-#                      the start of every app at boot.
-#   traefik.nix        the LAN ports of the apps.
-#   builtin.nix        the box's own apps.
+#   job.nix          losos-apps, the transient job that shapes and deploys
+#                    an app or takes it away.
+#   job-repo.nix     the job's half that writes the apps repo.
+#   from-podman.nix  apps from before they ran on Docker, moved at boot.
+#   traefik.nix      the LAN ports of the apps.
+#   builtin.nix      the box's own apps.
 #
 # WHY THE SHAPING. backend/src/compose.rs puts every service on the host
-# network under the account's own uid, with no capabilities and its
-# volumes as folders in that account's data domain, and refuses an app
-# that needs more. The non-root uid keeps an app on the host network out
-# of lososd's API (the OUTPUT rule in modules/daemon.nix).
+# network of the account's Docker, under a uid of the container's own, with
+# no capabilities and its volumes as folders in the account's data domain,
+# and refuses an app that needs more. The non-root uid keeps an app out of
+# lososd's API (the OUTPUT rule in modules/daemon.nix).
 #
 # THE APPS REPO. A Git repository owned by `notshared`, apart from the
 # box's configuration in /etc/nixos: one folder per installed app of the
@@ -36,9 +32,12 @@
 let
   common = import ./common.nix { inherit pkgs lib config; };
   inherit (common)
+    appUsers
+    appsOn
     builtinNames
     cfg
     enabled
+    repoHome
     stateDir
     traefikDir
     ;
@@ -53,23 +52,31 @@ let
 in
 {
   imports = [
-    ./podman.nix
+    ../stacks.nix
+    ./from-podman.nix
     ./traefik.nix
     ./builtin.nix
   ];
 
   config = lib.mkMerge [
-    # The seam the store reads (modules/quadlets.nix): defined even on a
-    # box with no backend package, so there is only ever one
-    # compose-to-quadlet translation in this tree.
-    {
-      lososInternal.apps = {
-        quadletGenerator = import ./quadlet-text.nix { inherit pkgs; };
-        quadletService = common.quadletService "notshared";
-        quadletServices = lib.genAttrs common.appUsers common.quadletService;
-        inherit traefikDir;
-      };
-    }
+    # The store writes its services' routes beside the apps'
+    # (modules/quadlets.nix).
+    { lososInternal.apps = { inherit traefikDir; }; }
+
+    (lib.mkIf appsOn {
+      losos.docker.enable = lib.mkDefault true;
+      # modules/configuration.nix defines these accounts on a real box; the
+      # low priority still makes a valid user in a test VM that declares none.
+      users.users = lib.genAttrs appUsers (u: {
+        isNormalUser = lib.mkOverride 500 true;
+        group = lib.mkOverride 500 u;
+      });
+      users.groups = lib.genAttrs appUsers (_: { });
+      systemd.tmpfiles.rules = [
+        "d /var/lib/losos-podman 0755 root root -"
+        "d ${repoHome} 0700 notshared notshared -"
+      ];
+    })
 
     (lib.mkIf enabled {
       systemd.services.lososd.environment = {

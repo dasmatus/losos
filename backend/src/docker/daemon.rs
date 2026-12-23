@@ -1,5 +1,6 @@
 //! [`Engine`] over a daemon's Unix socket, Docker's Engine API.
 
+use super::overlay::Overlay;
 use super::{Account, Engine, Swarm, SwarmJoin, SwarmNode};
 use anyhow::{bail, Context};
 use serde_json::{json, Value};
@@ -18,12 +19,6 @@ impl Daemon {
         Self {
             socket: account.socket(),
         }
-    }
-
-    /// Addresses for init and join. Inside pasta's namespace the box's own
-    /// address is not the namespace's, so listen on all and advertise it.
-    fn addresses(advertise: &str) -> Value {
-        json!({ "ListenAddr": "0.0.0.0:2377", "AdvertiseAddr": advertise })
     }
 
     /// The string in `value`, or empty when it is not one.
@@ -82,14 +77,9 @@ impl Engine for Daemon {
     }
 
     fn swarm_init(&self, advertise: &str) -> anyhow::Result<()> {
-        self.expect_ok("POST", "/swarm/init", Some(&Self::addresses(advertise)))?;
-        let network = json!({
-            "Name": "losos-mesh",
-            "Driver": "overlay",
-            "Attachable": true,
-            "CheckDuplicate": true,
-            "Options": { "encrypted": "true" }
-        });
+        let overlay = Overlay::of_this_box();
+        self.expect_ok("POST", "/swarm/init", Some(&overlay.addresses(advertise)))?;
+        let network = overlay.mesh_network();
         let (status, answer) = self.call("POST", "/networks/create", Some(&network))?;
         if status != 200 && status != 201 && status != 409 {
             let said = answer["message"].as_str().unwrap_or_default();
@@ -99,7 +89,7 @@ impl Engine for Daemon {
     }
 
     fn swarm_join(&self, join: &SwarmJoin, advertise: &str) -> anyhow::Result<()> {
-        let mut body = Self::addresses(advertise);
+        let mut body = Overlay::of_this_box().addresses(advertise);
         body["RemoteAddrs"] = json!(join.managers);
         body["JoinToken"] = json!(join.worker_token);
         self.expect_ok("POST", "/swarm/join", Some(&body))?;
@@ -115,7 +105,7 @@ impl Engine for Daemon {
             .map(|n| SwarmNode {
                 id: Self::text(&n["ID"]),
                 hostname: Self::text(&n["Description"]["Hostname"]),
-                role: Self::text(&n["Spec"]["Role"]),
+                role: SwarmNode::role_of(n),
                 status: Self::text(&n["Status"]["State"]),
                 availability: Self::text(&n["Spec"]["Availability"]),
                 addr: Self::text(&n["Status"]["Addr"]),
@@ -130,7 +120,7 @@ impl Engine for Daemon {
         token: &str,
         advertise: &str,
     ) -> anyhow::Result<()> {
-        let mut body = Self::addresses(advertise);
+        let mut body = Overlay::of_this_box().addresses(advertise);
         body["RemoteAddrs"] = json!(managers);
         body["JoinToken"] = json!(token);
         self.expect_ok("POST", "/swarm/join", Some(&body))?;

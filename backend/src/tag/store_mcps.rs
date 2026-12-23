@@ -1,5 +1,5 @@
 //! MCP servers installed from the store, offered to LosOS Tag's turns. The
-//! sync worker (modules/quadlets.nix) writes one manifest per installed MCP;
+//! sync worker (modules/store/) writes one manifest per installed MCP;
 //! these are checked like any registry entry and merged into the registry a
 //! turn sees, only while the connection gate is open, never saved back.
 
@@ -17,7 +17,7 @@ use super::mcps::{load, McpEntry, Registry, MAX_ENTRIES, MAX_LABEL_CHARS};
 pub struct StoreDir(PathBuf);
 
 impl StoreDir {
-    /// `LOSOS_STORE_STATE_DIR` from modules/quadlets.nix, else the default.
+    /// `LOSOS_STORE_STATE_DIR` from modules/store/, else the default.
     #[must_use]
     pub fn on_box() -> Self {
         Self(

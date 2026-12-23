@@ -594,9 +594,8 @@ pub async fn build(opts: ServeOpts) -> Result<App> {
     // Generate config from whatever we just loaded, so the box is serving
     // before any heartbeat arrives.
     reconcile_once(&state).await?;
-    // The machines' routes come from the ledger, which is open already: in
-    // the first document too, so a restart does not drop them until the
-    // market's first pass.
+    // The machines' routes come from the open ledger, in the first document
+    // too, so a restart does not drop them until the market's first pass.
     if let Some(market) = &state.market {
         if market.vm_opts().is_some_and(|o| o.domain.is_some()) {
             state

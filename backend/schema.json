@@ -664,7 +664,7 @@
       "type": "object",
       "additionalProperties": false,
       "required": ["installed", "shares"],
-      "description": "/var/lib/losos/store/store.json, mode 0600, read by the Nix/quadlet worker. One more document per installed item lives in store/installed/<id>.json.",
+      "description": "/var/lib/losos/store/store.json, mode 0600, read by the sync worker (modules/store/). One more document per installed item lives in store/installed/<id>.json.",
       "properties": {
         "installed": {"type": "array", "items": {"$ref": "#/$defs/storeInstalled"}},
         "shares": {"type": "array", "items": {"$ref": "#/$defs/storeShare"}}
@@ -688,7 +688,7 @@
         "release": {
           "type": "string",
           "pattern": "^[a-z]([-a-z0-9]{0,38}[a-z0-9])?$",
-          "description": "The app's name on this box. It names the job unit `losos-app-<release>`, its quadlets and the data folder `/home/notshared/data/apps/<release>`, so it never changes."
+          "description": "The app's name on this box. It names the job unit `losos-app-<release>`, its stack and the data folder `/home/notshared/data/apps/<release>`, so it never changes."
         },
         "kind": {
           "type": "string",
@@ -2069,7 +2069,7 @@
         "auth": true,
         "in": "{\"release\": \"<name>\"}",
         "out": "appRecord",
-        "note": "Uninstall, in a `losos-app-<release>` unit. Answers with the record in phase removing; the job stops its quadlets (an old chart app: deletes its namespace) and then the record. The app's folders under /home/<runAs>/data/apps/<release> stay. 409 while a job for it is running, 400 for an unknown name. Audited."
+        "note": "Uninstall, in a `losos-app-<release>` unit. Answers with the record in phase removing; the job removes its stack (an old chart app: deletes its namespace) and then the record. The app's folders under /home/<runAs>/data/apps/<release> stay. 409 while a job for it is running, 400 for an unknown name. Audited."
       },
       "GET /api/market": {
         "auth": true,
@@ -2137,7 +2137,7 @@
       },
       "GET /api/ai": {
         "auth": true,
-        "out": "{\"disable\", \"office\", \"assistant\", \"builder\", \"tag\", \"review\", \"issues\", \"lend\", \"skypilot\", \"callsAgent\", \"faces\"}",
+        "out": "{\"disable\", \"office\", \"assistant\", \"builder\", \"tag\", \"review\", \"issues\", \"lend\", \"callsAgent\", \"faces\"}",
         "note": "The AI master switch and each feature as they are now (`modules/ai.nix`). disable true means every feature is off. Each other field is whether that feature may run: the master switch is off and its own toggle is on. A 200 in every case."
       },
       "GET /api/builder": {

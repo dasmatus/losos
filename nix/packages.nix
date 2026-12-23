@@ -50,16 +50,9 @@
 #   losos-tui-wasm — the same crate compiled to wasm32 and bound to the
 #                browser (labWasm): the TUI's panes a page draws with no
 #                binary to install.
-#   losos-image-pause — the OCI image the local k3s
-#                cluster builds its pods on, defined in nix/images.nix and
-#                merged in below. modules/defaults.nix wires it to
-#                losos.workloads.pauseImage. It is a flake package
-#                because that is how it reaches a binary cache: the appliance
-#                substitutes it, it never builds it (see the header of
-#                nix/images.nix).
 #   losos-image-rest-server — restic's REST server, which an edge runs on a
-#                buyer's bought volume; modules/edge.nix hands it to the
-#                edge's rke2 and names it to the registrar.
+#                buyer's bought volume; modules/edge.nix names it to the
+#                registrar.
 #   losos-lab-core — LosOS Diagrams' core in Rust (admin-ui/lab/core/),
 #                built for wasm32 and run through wasm-bindgen. Diagrams is
 #                a screen of the admin UI at /diagrams and imports it.
@@ -206,11 +199,10 @@ let
     chmod -R u+w src/sheets/pkg
   '';
 
-  # lososd's plugins (backend/plugins/README.md): every crate of that
-  # workspace but the test-only probe, built for wasm32 and wrapped as a
-  # component, each beside its manifest. lososd loads this directory and
-  # nothing else (losos.backend.plugins). Plain rustPlatform: rustc links
-  # wasm32 with rust-lld, not the native lld stdenv. `names` lets a test add the probe.
+  # lososd's plugins (backend/plugins/README.md): every crate there but the
+  # test-only probe, as a component beside its manifest. lososd loads this and
+  # nothing else (losos.backend.plugins). Plain rustPlatform: rustc links wasm32
+  # with rust-lld. `names` lets a test add the probe.
   lososPlugins =
     {
       pname ? "losos-plugins",
@@ -225,6 +217,7 @@ let
         "hidden"
         "chatkeys"
         "hive"
+        "swarmnet"
         "basic"
         "pages"
       ],
