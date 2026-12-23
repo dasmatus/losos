@@ -39,7 +39,7 @@ pub const DEFAULT_OVERRIDES_NIX: &str = r#"{ ... }:
   losos.cluster.shareCompute = false;
   losos.cluster.computeWindow.start = "23:00";
   losos.cluster.computeWindow.end = "07:00";
-  losos.hardening.apparmor = false;
+  losos.hardening.apparmor = true;
   losos.hardening.malloc = false;
   losos.hardening.nosmt = false;
   losos.hardening.usbguard = false;
@@ -347,8 +347,8 @@ pub fn parse_settings(content: &str) -> Settings {
         ),
         // Each missing key reads FALSE, which is exactly what options.nix
         // declares as its default. So an overrides.nix written before these
-        // four existed parses to "all off" — the behaviour that box already
-        // had — rather than to anything surprising. That property is what lets
+        // four existed parses to today's defaults (AppArmor on, the rest
+        // off) rather than to anything surprising. That property is what lets
         // this land without a migration.
         hardening_apparmor: d
             .hardening_apparmor

@@ -73,6 +73,30 @@ impl Auth {
                 },
             ),
             (
+                "tui.app.minimize",
+                Entry {
+                    en: Text::One("Minimize"),
+                    sk: Text::One("Minimalizovať"),
+                    de: Text::One("Minimieren"),
+                },
+            ),
+            (
+                "tui.app.maximize",
+                Entry {
+                    en: Text::One("Maximize"),
+                    sk: Text::One("Maximalizovať"),
+                    de: Text::One("Maximieren"),
+                },
+            ),
+            (
+                "tui.app.close",
+                Entry {
+                    en: Text::One("Close"),
+                    sk: Text::One("Zavrieť"),
+                    de: Text::One("Schließen"),
+                },
+            ),
+            (
                 "tui.app.noTerminal",
                 Entry {
                     en: Text::One("No terminal was found on this computer"),

@@ -238,6 +238,18 @@ Kleinbuchstaben, einem Großbuchstaben, einer Ziffer und einem Symbol wie `-`
 oder `!`. Der Assistent zeigt während der Eingabe die vier Regeln mit je
 einem Haken.
 
+Ein Administrator fügt mit `POST /api/people/password-rules` eigene Regeln der
+Box hinzu. Sie liegen in `password-rules.json` neben der Personendatei, und
+alle Angemeldeten lesen sie über `GET /api/password-rules`. Eine Regel besteht
+aus Daten, einer Prüfung mit ihren Zahlen oder Wörtern, sodass nichts, was ein
+Administrator schreibt, als Code läuft; ein regulärer Ausdruck läuft in
+linearer Zeit. Die Anfrage trägt ein Beispielpasswort, das jede Regel erfüllen
+muss. lososd prüft es und verwirft es, sodass unerfüllbare Regeln abgelehnt
+werden. `POST /api/people`, `POST /api/people/password` und
+`POST /api/set-password` messen jedes neue Passwort daran.
+`losos-ctl set-password`, das nur root auf der Box ausführen kann, prüft allein
+die vier eingebauten Regeln.
+
 :::warning[Passwort und Ersatzschlüssel verloren]
 Das Token lässt sich auf der Box nicht rotieren, da sie keine Shell hat. Wer
 das Passwort *und* den Ersatzschlüssel verliert, muss vom
@@ -321,7 +333,9 @@ gehört. Das Konto wird bei der ersten Synchronisierung als Administrator
 von LosOS Repos angelegt. Ein Reconciler in lososd läuft alle 30 s:
 
 - er committet alles Uncommittete und pusht den Branch der Box, wenn LosOS
-  Git zurückliegt;
+  Git zurückliegt. Der erste Push einer neuen Box trägt den ganzen Baum und
+  kann Minuten dauern. Die Historie zeigt so lange *Wartet*, und Anwenden
+  funktioniert währenddessen;
 - wenn LosOS Repos voraus ist, weil du das Repository geklont,
   `modules/overrides.nix` bearbeitet und gepusht hast, prüft er das neue
   `overrides.nix` so, wie Apply geprüft wird, spult per Fast-Forward darauf
@@ -485,7 +499,7 @@ und die Schlüsseldatei der Festplatte bleiben, LosOS ist also weiterhin
 installiert, und die Box öffnet den Einrichtungsassistenten.
 `/var/lib/losos-erase/report.json` hält fest, was das Löschen außerhalb der
 Box aufgegeben hat, als Zählwerte, und Einstellungen, Zurücksetzen zeigt es an.
-`nix/tests/erase.nix` durchläuft den ganzen Zyklus gegen einen MinIO-Bucket in
+`nix/tests/erase.nix` durchläuft den ganzen Zyklus gegen einen RustFS-Bucket in
 einer VM.
 :::
 

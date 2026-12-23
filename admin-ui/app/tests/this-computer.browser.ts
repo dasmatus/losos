@@ -22,7 +22,7 @@ const eva = { name: 'eva', displayName: 'Eva Novak' };
 async function open(app: boolean) {
   const context = await toursSeen(await browser.newContext({ viewport: { width: 1280, height: 900 } }));
   const page = await context.newPage();
-  if (app) await page.addInitScript('window.__LOSOS_APP__ = true');
+  if (app) await page.addInitScript('window.__LOSOS_APP__ = { setUp: true }');
   await page.route('**/api/**', (route) => json(route, {}));
   await page.route('**/api/setup/claim', (route) => json(route, { claimed: true }));
   await page.route('**/api/me', (route) =>

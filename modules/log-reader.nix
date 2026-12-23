@@ -139,7 +139,7 @@ let
     {
       id = "mesh";
       units = [
-        "losos-docker-notshared.service"
+        "losos-docker-mesh.service"
         "losos-mesh-join.service"
       ];
     }

@@ -213,6 +213,17 @@ A new password has to be at least 12 characters with a lower-case letter, an
 upper-case letter, a digit and a symbol such as `-` or `!`. The wizard shows
 the four rules with a tick each as you type.
 
+An administrator adds rules of the box's own with
+`POST /api/people/password-rules`, kept in `password-rules.json` beside the
+people file and read by anyone signed in at `GET /api/password-rules`. A rule
+is data, a check with its numbers or words, so nothing an administrator writes
+runs as code; a regular expression runs in linear time. The body carries an
+example password that has to keep every rule. lososd checks it and drops it,
+so rules no password meets are refused. `POST /api/people`,
+`POST /api/people/password` and `POST /api/set-password` hold a new password
+to them. `losos-ctl set-password`, which only root on the box can run, checks
+the four built-in rules alone.
+
 :::warning[Lost password and spare key]
 There is no way to rotate the token from the box, since it has no shell.
 Losing the password *and* the spare key means reinstalling from the install
@@ -286,7 +297,9 @@ lososd creates the account on the first sync, as LosOS Repos's administrator. A
 reconciler in lososd runs every 30 s:
 
 - it commits anything uncommitted and pushes the box's branch when LosOS
-  Git is behind;
+  Git is behind. The first push of a new box carries the whole tree and can
+  take minutes; History says *Waiting* until it is done, and Apply works
+  meanwhile;
 - when LosOS Repos is ahead, because you cloned the repository, edited
   `modules/overrides.nix` and pushed, it checks the new `overrides.nix` the
   way Apply is checked, fast-forwards to it and starts a rebuild. A push
@@ -432,7 +445,7 @@ Cancelling is possible in steps 1 and 2 only. `/nix`, `/etc/nixos` and the
 disk's keyfile stay, so LosOS is still installed and the box opens the
 setup wizard. `/var/lib/losos-erase/report.json` keeps what the erase gave
 up outside the box, as counts, and Settings, Reset shows it.
-`nix/tests/erase.nix` runs the whole cycle against a MinIO bucket in one VM.
+`nix/tests/erase.nix` runs the whole cycle against a RustFS bucket in one VM.
 :::
 
 ## Users

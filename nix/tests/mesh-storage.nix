@@ -119,11 +119,9 @@ pkgs.testers.nixosTest {
           description = "initialise the test Docker Swarm manager";
           wantedBy = [ "multi-user.target" ];
           after = [ "docker.service" ];
-          requires = [ "docker.service" ];
-          path = [
-            pkgs.docker
-            pkgs.gnugrep
-          ];
+          # Under emulation Docker's first start can time out: try again after it.
+          wants = [ "docker.service" ];
+          path = [ pkgs.docker pkgs.gnugrep ];
           script = ''
             if ! docker info --format '{{.Swarm.LocalNodeState}}' | grep -qx active; then
               docker swarm init \
@@ -135,6 +133,8 @@ pkgs.testers.nixosTest {
           serviceConfig = {
             Type = "oneshot";
             RemainAfterExit = true;
+            Restart = "on-failure";
+            RestartSec = 5;
           };
         };
 
@@ -174,17 +174,15 @@ pkgs.testers.nixosTest {
     edge_ip = edge.succeed("cat /etc/losos-test-edge-ip").strip()
 
     for m in (appliance_a, appliance_b):
-        m.wait_for_unit("losos-docker-notshared.service")
-        m.wait_until_succeeds(
-            "test -S /run/losos-docker/notshared/docker.sock", timeout=120
-        )
+        m.wait_for_unit("losos-docker-mesh.service")
+        m.wait_until_succeeds("test -S /run/losos-docker/mesh/docker.sock", timeout=120)
         m.wait_for_unit("losos-mesh-join.service")
         m.succeed(
-            "DOCKER_HOST=unix:///run/losos-docker/notshared/docker.sock "
+            "DOCKER_HOST=unix:///run/losos-docker/mesh/docker.sock "
             f"docker swarm join --token {token} {edge_ip}:2377"
         )
         m.wait_until_succeeds(
-            "DOCKER_HOST=unix:///run/losos-docker/notshared/docker.sock "
+            "DOCKER_HOST=unix:///run/losos-docker/mesh/docker.sock "
             "docker info --format '{{.Swarm.LocalNodeState}}' | grep -qx active",
             timeout=120,
         )
@@ -198,12 +196,9 @@ pkgs.testers.nixosTest {
         count = edge.succeed("docker node ls -q | wc -l").strip()
         assert count == "3", f"expected edge plus two appliances, got {count} nodes"
         print("swarm nodes:", edge.succeed("docker node ls"))
-        network = json.loads(
-            edge.succeed("docker network inspect losos-mesh --format '{{json .}}'")
-        )
-        assert network["Driver"] == "overlay" and network["Attachable"], network
-        # A bare `--opt encrypted` is kept as an empty string: the key counts.
-        assert "encrypted" in network["Options"], network
+        network = json.loads(edge.succeed("docker network inspect losos-mesh --format '{{json .}}'"))
+        # `--opt encrypted` has no value: Docker encrypts when the key is there.
+        assert network["Driver"] == "overlay" and network["Attachable"] and "encrypted" in network["Options"], network
 
     with subtest("the two appliances can see each other over the mesh LAN"):
         ip_of_b = appliance_a.succeed("cat /etc/losos-test-peer-ip").strip()

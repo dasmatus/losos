@@ -510,7 +510,7 @@ let
   ) adminHeaders;
 in
 {
-  imports = [ ./api-uploads.nix ];
+  imports = [ ./api-uploads.nix ./app-window.nix ];
 
   assertions = [
     {
@@ -529,9 +529,8 @@ in
   # One default_server vhost on :80: the admin SPA at /, lososd's JSON API at
   # /api/*, and the two workload routes. losos.admin.ui is a built bundle
   # (index.html + hashed assets/ + theme-boot.js), so it is the vhost root
-  # outright — there is no page pair to alias alongside each other any more,
-  # and every asset the document loads is an absolute /assets/… path served
-  # from that same root.
+  # outright, and every asset the document loads is an absolute /assets/…
+  # path served from that same root.
   services.nginx = {
     enable = true;
     recommendedProxySettings = true;

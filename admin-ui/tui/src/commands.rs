@@ -39,6 +39,7 @@ use crate::tui::panes::account_held;
 #[cfg(not(target_arch = "wasm32"))]
 use crate::tui::term;
 mod auth;
+mod companion_login;
 mod devices;
 mod event;
 #[cfg(not(target_arch = "wasm32"))]
@@ -47,6 +48,7 @@ mod login_box;
 mod login_edge;
 #[cfg(not(target_arch = "wasm32"))]
 mod login_token;
+mod sync;
 use crate::vault::{
     group_fingerprint, normalize_url, same_fingerprint, HostKind, HostRecord, Vault,
 };
@@ -249,6 +251,7 @@ fn dispatch(cli: Cli, io: &mut Io) -> Result<u8> {
                 Some(Command::Cloud {
                     command: CloudCommand::Setup { device },
                 }) => io.device_setup(host.as_deref(), Service::Cloud, device.as_deref()),
+                Some(Command::Sync(asked)) => io.sync(host.as_deref(), &asked),
                 Some(Command::Repos {
                     command: ReposCommand::Setup { device },
                 }) => io.device_setup(host.as_deref(), Service::Repos, device.as_deref()),
@@ -1620,31 +1623,6 @@ fn colon_hex(hex: &str) -> String {
         .join(":")
 }
 
-/// The companion for `host`: the one kept, when the box still takes it,
-/// else a new sign-in to `LosOS` Login, approved in a browser.
-fn companion_for(io: &mut Io, host: &Target) -> Result<Companion> {
-    if let Some(kept) = companion::get(io.keychain.as_ref(), &host.url)? {
-        if kept.tls_pin == host.tls_pin && link(io, &host.url)?.get("/api/me").is_ok() {
-            io.line(tr!("tui.agents.reusing", url = &host.url));
-            return Ok(kept);
-        }
-    }
-    let http = companion::http_for(host.tls_pin.as_deref());
-    let code = companion::start(&http, &host.url)?;
-    let heading = tr!("tui.agents.signIn", url = &host.url);
-    io.ask_approval(&heading, code.link(), &code.user_code);
-    let made = companion::finish(
-        &http,
-        &host.url,
-        host.tls_pin.as_deref(),
-        &code,
-        losos_access::now_secs,
-    )?;
-    companion::put(io.keychain.as_ref(), &made)?;
-    io.line(tr!("tui.agents.signedIn", url = &host.url));
-    Ok(made)
-}
-
 /// The calls the companion makes to `url`, with its kept sign-in.
 fn link(io: &Io, url: &str) -> Result<companion::Link> {
     Ok(companion::Link::new(
@@ -1689,7 +1667,7 @@ fn agents_install(io: &mut Io, host: Option<&str>, named: &[String], yes: bool) 
         return Ok(0);
     }
     let target = companion_target(io, host, yes)?;
-    companion_for(io, &target)?;
+    io.companion_for(&target)?;
     let launch = Launch::for_host(&io.own_path(), &target.url);
     let mut failed = 0;
     for f in &chosen {

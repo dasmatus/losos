@@ -4,15 +4,15 @@
 # disk, and the persisted directories bind-mounted back by impermanence, so
 # the boot-time wipe deletes from the same /persist paths it deletes from on
 # hardware. /persist carries ext4's `encrypt` feature, as disko formats it,
-# so the shared domain is a real fscrypt policy. The bucket is a MinIO on the
-# same machine, under /persist/minio, outside /persist/var, which the wipe
+# so the shared domain is a real fscrypt policy. The bucket is a RustFS on the
+# same machine, under /persist/bucket, outside /persist/var, which the wipe
 # empties (a bucket somewhere else is the point of the feature).
 #
 # What is asserted, in order:
 #
 #   1. a backup through lososd's API reaches the bucket, and the bucket holds
 #      ciphertext only: a grep for a sentence from the owner's files finds it
-#      on the box (the positive control) and not in MinIO's data;
+#      on the box (the positive control) and not in the bucket's data;
 #   2. a locked fscrypt domain is opened for the copy and locked again, the
 #      shared one and kindashared's (the side shared with local gateways),
 #      each with its own key;
@@ -76,26 +76,20 @@ pkgs.testers.nixosTest {
       networking.networkmanager.enable = lib.mkForce false;
       losos.mdns.enable = lib.mkForce false;
 
-      services.minio = {
+      # A fixture on loopback, standing in for whatever bucket the owner uses.
+      services.rustfs = {
         enable = true;
-        # nixpkgs marks MinIO insecure since upstream stopped maintaining the
-        # community server. Here it is a fixture on loopback inside a test
-        # VM, standing in for whatever bucket the owner uses; nothing ships it.
-        package = pkgs.minio.overrideAttrs (old: {
-          meta = old.meta // {
-            knownVulnerabilities = [ ];
-          };
-        });
-        dataDir = [ "/persist/minio/data" ];
-        configDir = "/persist/minio/config";
-        rootCredentialsFile = pkgs.writeText "minio-credentials" ''
-          MINIO_ROOT_USER=boxbackup
-          MINIO_ROOT_PASSWORD=boxbackup-secret-123
-        '';
+        settings.RUSTFS_VOLUMES = "/persist/bucket";
+        environmentFile = toString (
+          pkgs.writeText "bucket-credentials" ''
+            RUSTFS_ACCESS_KEY=boxbackup
+            RUSTFS_SECRET_KEY=boxbackup-secret-123
+          ''
+        );
       };
 
       environment.systemPackages = [
-        pkgs.minio-client
+        pkgs.rustfs-cli
         pkgs.jq
         pkgs.fscrypt
         pkgs.sqlite
@@ -221,15 +215,15 @@ pkgs.testers.nixosTest {
 
     machine.start()
     machine.wait_for_unit("multi-user.target")
-    machine.wait_for_unit("minio.service")
+    machine.wait_for_unit("rustfs.service")
     machine.wait_for_open_port(9000)
     machine.wait_until_succeeds("curl -fsS 127.0.0.1:8082/api/health")
     machine.wait_until_succeeds("test -s /etc/credstore.encrypted/admin-token")
 
     with subtest("the box holds an owner's data"):
         machine.succeed(
-            "mc alias set local http://127.0.0.1:9000 boxbackup boxbackup-secret-123",
-            "mc mb local/box-backups",
+            "rc alias set local http://127.0.0.1:9000 boxbackup boxbackup-secret-123",
+            "rc bucket create local/box-backups",
             "install -d /var/lib/losos-cloud/notshared/files",
             f"echo '{NOTE}' > /var/lib/losos-cloud/notshared/files/note.txt",
             f"sqlite3 /var/lib/losos-cloud/cloud.db \"create table events (body text); insert into events values ('{EVENT}');\"",
@@ -288,11 +282,11 @@ pkgs.testers.nixosTest {
         # Positive control first, so a grep that cannot read proves nothing.
         machine.succeed(f"grep -rqF '{NOTE}' /var/lib/losos-cloud")
         machine.succeed(f"grep -rqaF '{EVENT}' /var/lib/losos-cloud")
-        machine.fail(f"grep -rqaF '{NOTE}' /persist/minio")
-        machine.fail(f"grep -rqaF '{SHARED_NOTE}' /persist/minio")
-        machine.fail(f"grep -rqaF '{KINDA_NOTE}' /persist/minio")
-        machine.fail(f"grep -rqaF '{ROW}' /persist/minio")
-        machine.fail(f"grep -rqaF '{EVENT}' /persist/minio")
+        machine.fail(f"grep -rqaF '{NOTE}' /persist/bucket")
+        machine.fail(f"grep -rqaF '{SHARED_NOTE}' /persist/bucket")
+        machine.fail(f"grep -rqaF '{KINDA_NOTE}' /persist/bucket")
+        machine.fail(f"grep -rqaF '{ROW}' /persist/bucket")
+        machine.fail(f"grep -rqaF '{EVENT}' /persist/bucket")
         machine.fail("test -e /var/lib/losos-backup/stage")
 
     with subtest("an erase can be cancelled during its countdown"):
@@ -373,7 +367,7 @@ pkgs.testers.nixosTest {
         machine.fail(f"test -e {kinda_policy()}/local.txt")
         # Nothing of the old owner is left anywhere on /persist but the
         # bucket, which holds ciphertext.
-        left = machine.succeed(f"grep -rlaF '{TRACE}' /persist --exclude-dir=minio 2>/dev/null || true")
+        left = machine.succeed(f"grep -rlaF '{TRACE}' /persist --exclude-dir=bucket 2>/dev/null || true")
         assert left.strip() == "", f"the erase left the old owner's data in: {left}"
         machine.succeed(
             "test \"$(git -C /etc/nixos rev-list --all --count)\" = 1",
@@ -392,13 +386,13 @@ pkgs.testers.nixosTest {
         )
         report = json.loads(machine.succeed("cat /var/lib/losos-erase/report.json"))
         assert report["hadEdge"] is False and report["erasedAt"] > 0, report
-        # The bucket is somewhere the wipe does not reach. mc keeps its alias
+        # The bucket is somewhere the wipe does not reach. rc keeps its alias
         # under /root, which is the tmpfs root, so it is set again.
-        machine.wait_for_unit("minio.service")
+        machine.wait_for_unit("rustfs.service")
         machine.wait_for_open_port(9000)
         machine.succeed(
-            "mc alias set local http://127.0.0.1:9000 boxbackup boxbackup-secret-123",
-            "mc ls local/box-backups | grep -c .",
+            "rc alias set local http://127.0.0.1:9000 boxbackup boxbackup-secret-123",
+            "rc bucket list local/box-backups | grep -c .",
         )
         assert api("GET", "/api/recovery")["code"] != old_code
 
