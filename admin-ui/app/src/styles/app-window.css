@@ -1,0 +1,187 @@
+/* The LosOS app's window has no title bar: its buttons and actions are in
+ * the page, in the places components/app-slots.tsx keeps for them.
+ * `data-losos-app` on <html> says there is a window to make space for:
+ * `page`, `left` and `both` say which top corner the page holds the buttons in,
+ * `system` leaves macOS's own their corner. */
+@layer components {
+  [data-losos-app-slot],
+  [data-losos-app-space] {
+    display: none;
+  }
+
+  [data-losos-app-slot="sync"]:not(:empty) {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+
+  [data-losos-app-slot="actions"]:not(:empty) {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
+  [data-losos-app-slot^="window"]:not(:empty) {
+    position: fixed;
+    top: 0;
+    z-index: 45;
+    display: flex;
+    color: var(--ink);
+  }
+
+  [data-losos-app-slot="window"] {
+    right: 0;
+    border-bottom-left-radius: var(--control-radius);
+    background: var(--ground);
+  }
+
+  [data-losos-app-slot="window-left"] {
+    left: 0;
+  }
+
+  [data-losos-app-slot^="window"][data-look="gnome"] {
+    padding: 4px;
+  }
+
+  :is([data-losos-app="system"], [data-losos-app="left"], [data-losos-app="both"]) [data-losos-app-space] {
+    display: block;
+    flex-shrink: 0;
+    /* macOS's own buttons do not grow with the page. */
+    height: calc(32px / var(--losos-app-zoom, 1));
+  }
+
+  [data-losos-app-space][data-strip] {
+    position: sticky;
+    top: 0;
+    z-index: 30;
+    background: var(--ground);
+  }
+
+  .losos-app-button {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    border-radius: var(--control-radius);
+    color: var(--ink);
+  }
+
+  .losos-app-button:hover {
+    background: var(--surface);
+  }
+
+  .losos-app-button svg {
+    flex-shrink: 0;
+  }
+
+  [data-collapsible="icon"] .losos-app-button span {
+    display: none;
+  }
+
+  [data-losos-app-slot="actions"] .losos-app-button {
+    border: 1px solid var(--line);
+    padding: 7px 12px;
+    background: var(--surface);
+    font-size: 13px;
+  }
+
+  [data-losos-app-slot="actions"] .losos-app-button:hover {
+    background: var(--sunk);
+  }
+
+  [data-losos-app-slot="sync"] .losos-app-button {
+    padding: 6px 8px;
+    font-size: 13px;
+    text-align: left;
+  }
+
+  .losos-app-button[data-losos-app-sync="failed"] svg {
+    color: var(--crit);
+  }
+
+  /* The rail: one under the other, as wide as its other entries. */
+  [data-collapsible="icon"] [data-losos-app-slot="sync"] {
+    align-items: center;
+  }
+
+  [data-collapsible="icon"] [data-losos-app-slot="sync"] .losos-app-button {
+    width: 36px;
+    height: 36px;
+    justify-content: center;
+    padding: 0;
+  }
+
+  /* The strip is for a page with no sidebar beside it. */
+  body:has([data-slot="sidebar-header"] [data-losos-app-space]) [data-losos-app-space][data-strip] {
+    display: none;
+  }
+}
+
+/* What stands in the top right corner makes room for the window's buttons:
+ * a page's first line, the header of a site read without the sidebar, and
+ * the notes that slide in. */
+:is([data-losos-app="page"], [data-losos-app="left"], [data-losos-app="both"]) [data-shell-body] > main {
+  padding-top: 40px;
+}
+
+:is([data-losos-app="page"], [data-losos-app="both"]) .losos-shell:not(:has([data-shell-body])) > header > div {
+  padding-right: 150px;
+}
+
+:is([data-losos-app="page"], [data-losos-app="both"]) [data-app-toasts] {
+  top: 44px;
+}
+
+/* Liquid Glass follows the slider in macOS's settings, from clear at 0 to
+ * tinted at 1. `glass-behind`: the window has the system's own glass under
+ * the page, so the sidebar lets it through and adds little. */
+:root[data-losos-glass] {
+  --glass-tint-frosted: rgba(var(--surface-rgb), calc(0.35 + 0.6 * var(--losos-glass)));
+}
+
+[data-losos-glass] [data-slot="liquid-glass-backdrop"] {
+  -webkit-backdrop-filter: blur(calc(6px + 18px * var(--losos-glass))) saturate(1.8);
+  backdrop-filter: blur(calc(6px + 18px * var(--losos-glass))) saturate(1.8);
+}
+
+[data-losos-app="system"][data-losos-glass-behind] {
+  &,
+  & body,
+  & .losos-shell:has(> [data-shell-body]) {
+    background-color: transparent;
+  }
+
+  & [data-shell-body] > main,
+  & .losos-shell:not(:has(> [data-shell-body])) {
+    background-color: var(--ground);
+  }
+
+  & nav[data-slot="sidebar"] [data-slot="liquid-glass-tint"] {
+    background-color: color-mix(in srgb, var(--sunk) calc(10% + 40% * var(--losos-glass, 0.5)), transparent);
+  }
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  :root[data-losos-glass] {
+    --glass-tint-frosted: var(--surface);
+  }
+
+  [data-losos-app="system"][data-losos-glass-behind] nav[data-slot="sidebar"] {
+    background-color: var(--sunk);
+  }
+}
+
+/* A phone's status bar keeps its ground as the page scrolls under it. */
+.losos-shell::before {
+  position: fixed;
+  inset: 0 0 auto;
+  z-index: 40;
+  height: env(safe-area-inset-top, 0px);
+  background: var(--ground);
+  content: "";
+}
+
+/* An iPhone's largest text sizes: a tab bar's names keep theirs, as in
+ * Apple's own, or they run into each other. */
+[data-losos-app] .apple-bottom-nav {
+  -webkit-text-size-adjust: 100%;
+}

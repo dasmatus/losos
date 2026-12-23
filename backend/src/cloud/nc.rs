@@ -295,16 +295,9 @@ pub fn get_app_password(req: &HttpRequest, cloud: &Cloud, who: &Who) -> HttpResp
             &Value::Null,
         );
     }
-    let client = device_name(
-        req.headers()
-            .get("user-agent")
-            .and_then(|v| v.to_str().ok())
-            .unwrap_or(""),
-    );
-    match cloud
-        .auth
-        .new_app_password(&cloud.store, &who.login, &client)
-    {
+    let agent = req.headers().get("user-agent");
+    let agent = agent.and_then(|v| v.to_str().ok()).unwrap_or("");
+    match cloud.auth.device_password(&cloud.store, &who.login, agent) {
         Ok((_, pw)) => ocs(req, StatusCode::OK, "", &json!({ "apppassword": pw })),
         Err(_) => ocs(req, StatusCode::INTERNAL_SERVER_ERROR, "", &Value::Null),
     }

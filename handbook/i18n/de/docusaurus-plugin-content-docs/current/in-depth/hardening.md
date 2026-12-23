@@ -7,7 +7,7 @@ mdx:
 
 # Härtung
 
-![Einstellungen, Sicherheit: die vier Schutzmaßnahmen, die standardmäßig aus sind, jede mit dem, was sie kostet.](@site/docs/img/settings-security-de.png)
+![Einstellungen, Sicherheit: die vier zusätzlichen Schutzmaßnahmen, AppArmor an und die anderen drei aus.](@site/docs/img/settings-security-de.png)
 
 `losos.hardening.enable` ist standardmäßig eingeschaltet. Es setzt:
 
@@ -68,6 +68,15 @@ Namen, weil der Name der einzige Weg zu einer Box ohne Bildschirm und ohne
 Shell ist. `nix/tests/hardening.nix` prüft, dass zwei Boxen einander
 weiterhin finden.
 
+## AppArmor
+
+AppArmor ist standardmäßig an (`losos.hardening.apparmor`). Jeder Container
+auf den Dockern der Box läuft unter einem eigenen Profil; was es verweigert,
+steht unter [Docker pro Konto](docker.md#apparmor). Von den eigenen Programmen
+der Box sind nur die wenigen eingeschränkt, für die nixpkgs ein Profil hat.
+Eine Änderung am Schalter gilt ab dem nächsten Neustart, weil der Kernel seine
+Sicherheitsmodule beim Booten wählt.
+
 ## Optional {#opt-in}
 
 Jede dieser Optionen kann etwas kaputt machen, deshalb ist jede standardmäßig
@@ -75,7 +84,6 @@ aus. Schalte sie im Bereich Sicherheit der Einstellungsseite ein oder im
 Terminal mit dem Client `losos`:
 
 ```sh
-losos options set hardening.apparmor true   # mandatory access control
 losos options set hardening.malloc true     # GrapheneOS hardened_malloc
 losos options set hardening.nosmt true      # disable SMT; about half the cores
 losos options set hardening.usbguard true   # block USB devices not present at boot

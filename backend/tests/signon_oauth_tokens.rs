@@ -12,7 +12,7 @@ fn approved(oauth: &Oauth, client: &str, scope: Option<&str>, at: u64) -> String
     let started = oauth
         .authorize(client, scope, "box.local", at)
         .expect("started");
-    assert!(oauth.decide(&started.user_code, "eva", true, at));
+    assert!(oauth.decide(&started.user_code, ("eva", Level::OneFactor), true, at));
     started.device_code
 }
 

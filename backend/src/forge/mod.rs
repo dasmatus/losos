@@ -34,6 +34,7 @@ pub mod auth;
 pub mod code;
 pub mod db;
 pub mod events;
+pub mod fail;
 pub mod gitcmd;
 pub mod internal;
 pub mod matrix;

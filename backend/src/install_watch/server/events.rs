@@ -45,6 +45,7 @@ impl Events {
                     let sent = match event {
                         Ok(WatchEvent::Status(snapshot)) => Self::send_json(&tx, "status", &snapshot).await,
                         Ok(WatchEvent::Log(entry)) => Self::send_json(&tx, "log", &entry).await,
+                        Ok(WatchEvent::Measure(measure)) => Self::send_json(&tx, "measure", &measure).await,
                         Err(tokio::sync::broadcast::error::RecvError::Lagged(_)) => true,
                         Err(tokio::sync::broadcast::error::RecvError::Closed) => break,
                     };

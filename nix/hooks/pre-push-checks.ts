@@ -80,9 +80,9 @@ export const touchesHookProof = (changed: string[]): boolean =>
       hookProofTriggers.includes(file),
   );
 
-// `bots`: the release-channels tests. CI mirrors ci.yml's bots job.
+// `bots`: the Python tests of .github/scripts. CI mirrors ci.yml's bots job.
 export const checkBots = async (): Promise<number> =>
-  spawnForCheck(["python3", ".github/scripts/test_channels.py", "-v"], { cwd: hookRoot() });
+  spawnForCheck(["python3", "-m", "unittest", "discover", "-s", ".github/scripts", "-p", "test_*.py", "-v"], { cwd: hookRoot() });
 
 // `handbook-check`: check in handbook/ (links + braces); install when
 // handbook/node_modules is missing. CI mirrors handbook.yml's build job.
@@ -104,6 +104,8 @@ export const prIssueLinkTriggers = [
 export const botsTriggers = [
   ".github/scripts/channels.py",
   ".github/scripts/test_channels.py",
+  ".github/scripts/package_versions.py",
+  ".github/scripts/test_package_versions.py",
   ".github/workflows/channels.yml",
   ".github/workflows/ci.yml",
 ];

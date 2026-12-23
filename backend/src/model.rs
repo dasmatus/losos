@@ -307,7 +307,7 @@ impl Default for Settings {
             lend_enable: Switch::Off,
             compute_window_start: "23:00".to_string(),
             compute_window_end: "07:00".to_string(),
-            hardening_apparmor: Switch::Off,
+            hardening_apparmor: Switch::On,
             hardening_malloc: Switch::Off,
             hardening_nosmt: Switch::Off,
             hardening_usbguard: Switch::Off,

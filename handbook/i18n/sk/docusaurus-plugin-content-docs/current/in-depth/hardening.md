@@ -7,7 +7,7 @@ mdx:
 
 # Hardening
 
-![Nastavenia, Zabezpečenie: štyri ochrany, ktoré sú predvolene vypnuté, každá s tým, čo stojí.](@site/docs/img/settings-security-sk.png)
+![Nastavenia, Zabezpečenie: štyri ďalšie ochrany, AppArmor zapnutý a ostatné tri vypnuté.](@site/docs/img/settings-security-sk.png)
 
 `losos.hardening.enable` je predvolene zapnuté. Nastavuje:
 
@@ -65,6 +65,14 @@ lebo meno je jediná cesta k zariadeniu bez obrazovky a bez shellu.
 `nix/tests/hardening.nix` overuje, že sa dve zariadenia stále navzájom
 nájdu.
 
+## AppArmor
+
+AppArmor je predvolene zapnutý (`losos.hardening.apparmor`). Každý kontajner
+v Dockeroch zariadenia dostane vlastný profil; čo profil odmieta, opisuje
+[Docker pre každý účet](docker.md#apparmor). Z vlastných programov zariadenia
+sú obmedzené len tie, pre ktoré má profil nixpkgs. Zmena prepínača sa prejaví
+po najbližšom reštarte, lebo jadro si bezpečnostné moduly vyberá pri štarte.
+
 ## Voliteľné {#opt-in}
 
 Každé z nasledujúcich môže niečo pokaziť, preto je každé predvolene vypnuté.
@@ -72,7 +80,6 @@ Zapnite ich v paneli Zabezpečenie na stránke nastavení alebo z terminálu
 klientom `losos`:
 
 ```sh
-losos options set hardening.apparmor true   # mandatory access control
 losos options set hardening.malloc true     # GrapheneOS hardened_malloc
 losos options set hardening.nosmt true      # disable SMT; about half the cores
 losos options set hardening.usbguard true   # block USB devices not present at boot

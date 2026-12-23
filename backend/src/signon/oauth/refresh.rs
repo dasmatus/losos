@@ -6,25 +6,26 @@ use super::clients::{Client, GrantType};
 use super::codes::Opaque;
 use super::problem::Problem;
 use super::token_rows::Pair;
-use super::{Issued, Oauth};
+use super::{Holding, Issued, Oauth};
 
 impl Oauth {
-    /// A new access token for `name`, and a refresh token when the client
+    /// A new access token for `holding`, and a refresh token when the client
     /// refreshes and `offline_access` was granted. With `rotating`, the
     /// grant id and the refresh token's digest it replaces.
     pub(crate) fn mint(
         &self,
         client: &Client,
-        name: &str,
-        scope: &str,
-        host: &str,
+        holding: &Holding<'_>,
         now: u64,
         rotating: Option<(&str, &str)>,
     ) -> Result<Issued, Problem> {
         let fresh = |kind: Opaque| kind.fresh().map_err(|e| Problem::logged(&e));
         let access = fresh(Opaque::Access)?;
         let refreshes = client.allows(GrantType::RefreshToken)
-            && scope.split(' ').any(|granted| granted == "offline_access");
+            && holding
+                .scope
+                .split(' ')
+                .any(|granted| granted == "offline_access");
         let refresh = if refreshes {
             Some(fresh(Opaque::Refresh)?)
         } else {
@@ -37,9 +38,10 @@ impl Oauth {
         let pair = Pair {
             grant_id: grant_id.clone(),
             client: client.id.clone(),
-            name: name.to_owned(),
-            scope: scope.to_owned(),
-            host: host.to_owned(),
+            name: holding.name.to_owned(),
+            scope: holding.scope.to_owned(),
+            host: holding.host.to_owned(),
+            level: holding.level,
             issued: now,
             access: (Opaque::digest(&access), now + client.access_seconds),
             refresh: refresh
@@ -51,14 +53,14 @@ impl Oauth {
             .issue(&pair, rotating.map(|(_, old)| old))
             .map_err(|e| Problem::logged(&e))?;
         if !kept {
-            self.end_reused(&grant_id, name);
+            self.end_reused(&grant_id, holding.name);
             return Err(Problem::InvalidGrant);
         }
         Ok(Issued {
             access_token: access,
             refresh_token: refresh,
             expires_in: client.access_seconds,
-            scope: scope.to_owned(),
+            scope: holding.scope.to_owned(),
         })
     }
 
@@ -100,13 +102,12 @@ impl Oauth {
                 .map_err(|e| Problem::logged(&e))?;
             return Err(Problem::InvalidGrant);
         }
-        self.mint(
-            client,
-            &row.name,
-            &row.scope,
-            &row.host,
-            now,
-            Some((&row.grant_id, &digest)),
-        )
+        let holding = Holding {
+            name: &row.name,
+            level: row.level,
+            scope: &row.scope,
+            host: &row.host,
+        };
+        self.mint(client, &holding, now, Some((&row.grant_id, &digest)))
     }
 }
