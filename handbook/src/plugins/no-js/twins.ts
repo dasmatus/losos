@@ -30,8 +30,10 @@ export function twins(css: string, flag: RegExp, instead: string): string {
 const plain = 'html:not([data-hb-js])';
 const chosen = (theme: string): string => `${plain}:has(#hb-theme-${theme}:checked)`;
 
-/** The landers' own rules for a page that moves. */
-export const moved = (css: string): string => twins(css, /html\[data-hb-js\](?!.*\[data-landed\])/, plain);
+/** The landers' own rules for a page that moves, but for those a script
+ * switches on: the first caption is written with data-on and would never
+ * hide again. drive.css shows the captions. */
+export const moved = (css: string): string => twins(css, /html\[data-hb-js\](?!.*\[data-(?:landed|on)\])/, plain);
 
 /** The colours and the rail, by the sidebar's own radio buttons and
  * checkbox (src/shell/plain.tsx). The rest of a page's dark colours hang on
