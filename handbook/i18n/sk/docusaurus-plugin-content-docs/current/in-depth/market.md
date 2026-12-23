@@ -171,11 +171,12 @@ zmizne, pretože zväzok drží kapacitu v Hiveminde aj po skončení mesiaca.
   k tomu istému zväzku. Zariadenia, ktoré držia repliky Hivemindu, aj edge
   vidia len šifrovaný text restic.
 - **Výpočtový výkon.** Kredit vo vCPU-hodinách, uvedený pod `entitlements`.
-  Prenajatá úloha (`POST /market/compute/rent`) so sieťou na platbu si pred
-  odoslaním vezme svoj najhorší prípad, vCPU krát časový limit zaokrúhlený
-  nahor na celé hodiny, z jednej živej objednávky a beží len na uzle toho
-  predajcu. Úloha bez siete je zadarmo a beží len na vlastnom uzle
-  volajúceho, a len kým ten box zdieľa výpočtový výkon.
+  Platená [úloha](../manual/jobs) (`POST /market/compute/rent` s `paid`) si
+  pred spustením vezme svoj najhorší prípad, vCPU krát časový limit
+  zaokrúhlený nahor na celé hodiny, z jednej živej objednávky a po skončení
+  vráti, čo nepoužila. Beží len na boxe toho predajcu ako jednorazová služba
+  Docker Swarm, kým je jeho výpočtové okno otvorené. Neplatená úloha beží len
+  na vlastnom boxe volajúceho, a len kým ten box zdieľa výpočtový výkon.
 
 :::note[Obmedzenia, ktoré sa zatiaľ nevynucujú]
 Obmedzenia, o ktorých treba vedieť a z ktorých sa zatiaľ žiadne nevynucuje:
@@ -713,11 +714,10 @@ objednávať nedá.
 - **Spory a vrátenia peňazí, ktoré neurobil edge.** Vrátenie peňazí potom,
   ako predajca dostal zaplatené, je vecou kupujúceho a predajcu: escrow už
   platbu uvoľnil.
-- **Meranie výpočtového výkonu.** Prenajatá úloha si vezme svoj najhorší
-  prípad z kreditu a nič nemeria, čo naozaj spotrebovala, takže nevyužitý
-  čas sa nevracia. Čo sa
-  vynucovať dá: kúpené úložisko ohraničuje veľkosť claimu, dvere do záloh
-  sú po skončení plateného času zatvorené (ako hovorí
+- **Meranie na sekundy.** Prenajatá úloha sa účtuje v celých vCPU-hodinách od
+  chvíle, keď edge prvý raz videl, že beží; pozerá sa každých pár sekúnd. Čo
+  edge vynucuje pri ostatnom: kúpené úložisko ohraničuje veľkosť claimu, dvere
+  do záloh sú po skončení plateného času zatvorené (ako hovorí
   [Plnenie](#fulfilment)) a repliky vypršaného stroja sú zastavené.
 - **Dane, fakturácia a overovanie predajcov.** Prevádzka trhoviska prináša právne povinnosti, ktoré
   závisia od toho, kde pôsobíte. Toto je experiment, nie rada.

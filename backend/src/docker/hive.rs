@@ -11,6 +11,8 @@ use crate::mesh_folder::MeshFolder;
 use crate::mesh_sign::{MeshKey, Seal};
 use anyhow::Context as _;
 
+mod node;
+
 /// One box's side of the exchange: its folder, name, key and engine.
 pub struct HiveSwarm {
     folder: MeshFolder,
@@ -56,7 +58,7 @@ impl HiveSwarm {
             box_name: std::env::var(MIRROR_BOX_ENV).unwrap_or_else(|_| "mesh-box".into()),
             key,
             trusted,
-            engine: Daemon::of(Account::Notshared),
+            engine: Daemon::of(Account::Mesh),
         }))
     }
 
@@ -115,13 +117,14 @@ impl HiveSwarm {
                 tracing::warn!(error = ?e, "swarm: a dead entry could not be cleared");
             }
         }
-        let mine = Offer::of(&self.engine, &swarm);
+        let mine = self.own_offer(&swarm);
         let text = mine.text()?;
         let path = format!("{}/swarm", self.box_name);
         self.folder.write(&path, &text)?;
         let seal = self.key.seal(&text, &self.box_name, now);
         self.folder.write(&format!("{path}.sig"), &seal)?;
         let heard = self.heard(now, boxes)?;
+        self.tend_nodes(&swarm, &mine, &heard);
         let step = Offer::plan(&self.box_name, &mine, &swarm, &heard);
         self.act(step, heard.len())
     }

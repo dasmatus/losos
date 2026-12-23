@@ -74,6 +74,7 @@ pub mod install_watch;
 pub mod installer;
 pub mod installer_io;
 pub mod io_backend;
+pub mod jobs;
 pub mod jsx;
 pub mod login;
 pub mod logs;
