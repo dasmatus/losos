@@ -523,10 +523,8 @@ async fn edit_repo(
     let visibility = asked_visibility(body.visibility.as_deref(), body.private)?;
     let room = body.chat_room.as_deref().map(str::trim);
     if let Some(r) = room.filter(|r| !r.is_empty()) {
-        let ok = r.len() <= 255
-            && r.starts_with('!')
-            && r.split_once(':')
-                .is_some_and(|(_, server)| super::matrix::server_name_ok(server));
+        let ok = crate::room_id::RoomId::parse(r)
+            .is_some_and(|id| id.server.is_none_or(super::matrix::server_name_ok));
         if !ok {
             return Err(Fail::bad("That is not a chat room's ID."));
         }
