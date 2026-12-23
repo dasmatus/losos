@@ -6,7 +6,7 @@
 
 import assert from './assert.ts';
 
-const { withUserId, withoutLink, linkedCall, withoutCall } = await import('../src/chat/links.ts');
+const { withUserId, withoutLink, linkedCall, linkedRoom, withoutCall } = await import('../src/chat/links.ts');
 
 const server = 'mattbox.local';
 assert.equal(withUserId('eva', server), '@eva:mattbox.local');
@@ -32,5 +32,13 @@ assert.equal(linkedCall('?with=eva'), null);
 assert.equal(linkedCall('?with=eva&call=fax'), null);
 assert.equal(withoutCall('/chat/?call=video#/room/x'), '/chat/#/room/x');
 assert.equal(withoutCall('/chat/?x=1&call=voice'), '/chat/?x=1');
+
+const hashed = '!Nm-jCFJ2koH0EWUp1O-cQBdALxPqbJYVUnshdvZTtw0';
+assert.deepEqual(linkedRoom('?join=!abc:b.local'), { room: '!abc:b.local', via: ['b.local'] });
+assert.deepEqual(linkedRoom('?join=!abc:b.local:8448'), { room: '!abc:b.local:8448', via: ['b.local:8448'] });
+assert.deepEqual(linkedRoom(`?join=${hashed}&via=b.local`), { room: hashed, via: ['b.local'] });
+assert.deepEqual(linkedRoom(`?join=${hashed}`), { room: hashed, via: [] });
+assert.equal(linkedRoom('?join=abc:b.local'), null);
+assert.equal(linkedRoom('?join=!:b.local'), null);
 
 console.log('chat links: ok');

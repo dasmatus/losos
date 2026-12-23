@@ -166,6 +166,9 @@ fn a_chat_report_names_its_room_and_event() {
         event_ref("!abc:mattbox/$ev_1-x"),
         Some(("!abc:mattbox", "$ev_1-x"))
     );
+    // Room version 12: the id names no server.
+    let hashed = "!Nm-jCFJ2koH0EWUp1O-cQBdALxPqbJYVUnshdvZTtw0";
+    assert_eq!(event_ref(&format!("{hashed}/$ev")), Some((hashed, "$ev")));
     assert_eq!(event_ref("$ev"), None);
     assert_eq!(event_ref("!abc:mattbox/ev"), None);
     assert_eq!(event_ref("abc/$ev"), None);

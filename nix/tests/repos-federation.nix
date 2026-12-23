@@ -329,7 +329,7 @@ pkgs.testers.nixosTest {
         shots("room", "room", "--test", "losos-repos-federation")
         repo = ok("GET", f"/repos/{REPO}")
         room = repo["chat_room"]
-        assert room and room.startswith("!") and room.endswith(":mattbox.local"), repo
+        assert room and room.startswith("!") and repo["chat_via"] == "mattbox.local", repo
         kept = json.loads(mattbox.succeed("cat /var/lib/losos/git-rooms.json"))
         assert kept == {REPO: room}, kept
         # Asked again, the same room.
