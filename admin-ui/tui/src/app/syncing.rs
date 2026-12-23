@@ -2,6 +2,8 @@
 //! Windows and macOS. The session its window holds makes this device's own
 //! app password for `LosOS` Cloud, once.
 
+mod phone;
+
 use std::sync::Arc;
 
 use serde::{Deserialize, Serialize};
@@ -14,6 +16,7 @@ use crate::keychain::Keychain;
 use crate::problem::{Problem, Result};
 use crate::sync::{Folder, Pass, Status, Watch};
 use crate::tr;
+pub use phone::Phone;
 
 /// What the app keeps to sync with one box.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -96,23 +99,36 @@ impl Syncing {
         self.folder.want(true)
     }
 
-    /// Sync while `goes_on` and the folder is wanted.
+    /// Sync while `goes_on` and the folder is wanted. Turned off and on
+    /// again meanwhile, it goes on with the password made then.
     ///
     /// # Errors
     /// Without a kept password, or when another program syncs the folder.
-    pub fn watch(&self, goes_on: impl FnMut() -> bool, seen: impl FnMut(&Status)) -> Result<()> {
-        let kept = self.kept()?;
-        let kept =
-            kept.ok_or_else(|| Problem::new("losos::sync::password", tr!("tui.sync.password")))?;
-        Watch {
-            pass: Pass {
-                folder: &self.folder,
-                credential: &kept.credential,
-                pin: kept.pin.as_deref(),
-                device: &kept.device,
-            },
+    pub fn watch(
+        &self,
+        mut goes_on: impl FnMut() -> bool,
+        mut seen: impl FnMut(&Status),
+    ) -> Result<()> {
+        loop {
+            // The password is kept before the wish is, so read after it.
+            let wish = self.folder.wish();
+            let kept = self
+                .kept()?
+                .ok_or_else(|| Problem::new("losos::sync::password", tr!("tui.sync.password")))?;
+            let folder = self.folder.of_person(&kept.credential.user)?;
+            let ways = Watch {
+                pass: Pass {
+                    folder: &folder,
+                    credential: &kept.credential,
+                    pin: kept.pin.as_deref(),
+                    device: &kept.device,
+                },
+            };
+            ways.run(|| goes_on() && self.folder.wish() == wish, &mut seen)?;
+            if !goes_on() || !self.folder.wanted() {
+                return Ok(());
+            }
         }
-        .run(goes_on, seen)
     }
 }
 

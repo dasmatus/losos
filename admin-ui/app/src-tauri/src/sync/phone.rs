@@ -3,7 +3,7 @@
 
 use std::path::{Path, PathBuf};
 
-use losos::app::Syncing;
+use losos::app::{Phone, Syncing};
 use tauri::{AppHandle, Manager, WebviewWindow};
 
 use super::Sync;
@@ -36,13 +36,14 @@ impl Sync {
         Ok(())
     }
 
-    pub(super) fn device() -> String {
+    pub(super) fn device(window: &WebviewWindow) -> String {
         let kind = if cfg!(target_os = "ios") {
             "iPhone"
         } else {
             "Android phone"
         };
-        kind.to_string()
+        let own = window.path().app_data_dir();
+        own.map_or_else(|_| kind.to_string(), |own| Phone::name(&own, kind))
     }
 
     #[cfg(target_os = "android")]

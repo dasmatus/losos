@@ -13,6 +13,8 @@ pub(super) struct Shelf {
     pub(super) calls: Vec<String>,
     pub(super) id: String,
     pub(super) password: String,
+    /// The path the cloud breaks at.
+    pub(super) breaks: Option<String>,
 }
 
 impl Shelf {
@@ -92,6 +94,7 @@ impl Shelf {
         let etag = held.as_ref().map(|(_, etag)| *etag);
         let stale = asked.matches.is_some() && asked.matches != etag;
         match (method, held) {
+            _ if self.breaks.as_deref() == Some(path) => (503, 0, Vec::new()),
             _ if !asked.proven => (401, 0, Vec::new()),
             ("PROPFIND", _) => (207, 0, self.list(path)),
             ("GET", Some((Some(body), etag))) => (200, etag, body),
