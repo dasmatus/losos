@@ -80,7 +80,6 @@
         "shareCompute",
         "computeWindowStart",
         "computeWindowEnd",
-        "hardeningApparmor",
         "hardeningMalloc",
         "hardeningNosmt",
         "hardeningUsbguard"
@@ -121,10 +120,6 @@
           "type": "string",
           "pattern": "^([01][0-9]|2[0-3]):[0-5][0-9]$",
           "description": "losos.cluster.computeWindow.end, HH:MM. end < start wraps midnight."
-        },
-        "hardeningApparmor": {
-          "type": "boolean",
-          "description": "losos.hardening.apparmor — AppArmor. On by default; it confines every container on the box's Dockers, and few of the host's own programs."
         },
         "hardeningMalloc": {
           "type": "boolean",

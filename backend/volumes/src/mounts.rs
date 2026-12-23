@@ -2,8 +2,6 @@
 //! containers that use it.
 
 use std::collections::{BTreeSet, HashMap};
-use std::fs::Permissions;
-use std::os::unix::fs::{chown, PermissionsExt as _};
 use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
@@ -16,6 +14,7 @@ use crate::device::{Account, Device};
 use crate::placing::Places;
 use crate::record::Record;
 use crate::relay::Relay;
+use crate::rooms::Rooms;
 use crate::share::Shares;
 use crate::writer::Writer;
 
@@ -46,6 +45,7 @@ pub struct Mounts {
     /// Held while a device is picked and connected.
     pub(crate) picking: Mutex<()>,
     pub(crate) shares: Shares,
+    pub(crate) rooms: Rooms,
     places: Mutex<Option<(Instant, Arc<Places>)>>,
 }
 
@@ -59,6 +59,7 @@ impl Mounts {
             slots: Mutex::default(),
             picking: Mutex::default(),
             shares: Shares::default(),
+            rooms: Rooms::default(),
             places: Mutex::default(),
         }
     }
@@ -78,30 +79,6 @@ impl Mounts {
         let fresh = Arc::new(Places::look(&self.hive).await?);
         *places = Some((Instant::now(), fresh.clone()));
         Ok(fresh)
-    }
-
-    /// The folder of an account's volumes. Only its Docker may enter, and
-    /// not even that one may change it: a volume's folder swapped for a link
-    /// would choose where root mounts the volume.
-    /// # Errors
-    /// The folder cannot be made or given to the account.
-    pub fn admit(&self, account: &Account) -> anyhow::Result<()> {
-        let folder = self.root.join(&account.name);
-        std::fs::create_dir_all(&folder)?;
-        let me = rustix::process::geteuid().as_raw();
-        chown(&folder, Some(me), Some(account.group))?;
-        std::fs::set_permissions(&folder, Permissions::from_mode(0o710))?;
-        Ok(())
-    }
-
-    /// The empty folder the volume `name` is mounted on, never a link.
-    pub(crate) fn make_room(&self, name: &str) -> anyhow::Result<PathBuf> {
-        let at = self.folder(name);
-        if !std::fs::symlink_metadata(&at).is_ok_and(|there| there.is_dir()) {
-            let made = std::fs::create_dir(&at);
-            made.with_context(|| format!("no folder at {}", at.display()))?;
-        }
-        Ok(at)
     }
 
     /// Where the volume `name` is mounted: its account's folder, then what
