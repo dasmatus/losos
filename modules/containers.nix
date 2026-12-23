@@ -539,15 +539,15 @@ in
 
     # Header value selectors — see `adminCsp` above for why they are maps.
     # Then the pages without JavaScript: the path the SPA document was asked
-    # for, for its <noscript> (letters, digits and `/_-`, anything else is
-    # the overview), the page a sign-in returns to, and the spare key as a
+    # for, for its <noscript> (letters, digits, `/_-` and a Store's `?view=`,
+    # anything else is the overview), the page a sign-in returns to, and the spare key as a
     # Bearer header.
     appendHttpConfig =
       adminHeaderMaps
       + isolationMaps
       + ''
         map $request_uri $losos_basic_here {
-            "~^(?<p>/[A-Za-z0-9/_-]*)(\?.*)?$" $p;
+            "~^(?<p>/[A-Za-z0-9/_-]*(\?view=[a-z]+)?)(\?.*)?$" $p;
             default "/";
         }
         map $uri $losos_basic_back {
@@ -608,7 +608,7 @@ in
             # With JavaScript off the document sends the browser to the same
             # page under /basic/ (admin-ui/app/index.html's <noscript>). The
             # path is the one the browser asked for, from $losos_basic_here,
-            # which lets letters, digits and `/_-` through and nothing else.
+            # which lets letters, digits, `/_-` and one `?view=` through.
             extraConfig = ''
               ${lanOnly}
               sub_filter_once on;
@@ -940,12 +940,12 @@ in
             # the API; with `git.site.requireSignIn` it is behind LosOS
             # Login like LosOS Cloud's (modules/cloud.nix). Not LAN-guarded
             # like `/`: a visitor through an edge reads public repositories.
-            # Without the admin UI there are no pages, and the socket
-            # answers the rest as before.
+            # `=404` makes /index.html a file served here, not an internal
+            # redirect into the LAN-only `/` that 403'd every visitor.
             "/repos/" =
               if gitPages then
                 {
-                  tryFiles = "$uri /index.html";
+                  tryFiles = "$uri /index.html =404";
                   extraConfig = lib.optionalString (signInRepos && config.losos.repos.site.requireSignIn) ''
                     auth_request /internal/losos-app-sign-in;
                     error_page 401 = @losos-app-sign-in;

@@ -56,7 +56,15 @@ in
   # and the edge VPS keep the nixpkgs default kernel.
   boot.kernelPackages = pkgs.linuxPackages_latest;
 
-  # TPM2-based LUKS unlock in systemd's stage 1.
+  # CPU microcode, loaded before the kernel starts. Several of the side-channel
+  # mitigations modules/hardening.nix asks for need newer microcode than an
+  # old mini-PC's last BIOS carries. Both, since one image installs on either.
+  hardware.cpu.intel.updateMicrocode = true;
+  hardware.cpu.amd.updateMicrocode = true;
+
+  # TPM2-based LUKS unlock in systemd's stage 1. systemd stage 1 is also
+  # required for clean crypttab handling for the keyfile path.
+  boot.initrd.systemd.enable = true;
   boot.initrd.systemd.tpm2.enable = useTpm;
 
   # /persist sits on a LUKS volume that sits on an LVM logical volume

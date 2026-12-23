@@ -20,12 +20,13 @@ export interface ActiveSteps {
   skipTrust: boolean;
 }
 
-export function useActiveSteps(setup: SetupQuery): ActiveSteps {
+/** `keyless`: a password is set, and this tab has no spare key to show. */
+export function useActiveSteps(setup: SetupQuery, keyless: boolean): ActiveSteps {
   const secure = useTrustedHttps();
   const skipTrust = trustFulfilled(setup, secure);
   const steps = React.useMemo(
-    () => (skipTrust ? STEP_IDS.filter((id) => id !== "trust") : STEP_IDS),
-    [skipTrust],
+    () => STEP_IDS.filter((id) => !(skipTrust && id === "trust") && !(keyless && id === "key")),
+    [skipTrust, keyless],
   );
   return { steps, skipTrust };
 }

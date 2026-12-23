@@ -5,12 +5,11 @@
 
 use crate::host::Host;
 use losos_page::i18n::{Locale, Messages};
-use losos_page::icons;
+use losos_page::{icons, store_view::StoreView};
 
 mod backdrop;
 mod me;
 mod settings_entry;
-
 pub use backdrop::Backdrop;
 use losos_page::shell::{self, Assets, Frame, NavEntry, Person, Prefs};
 pub use me::Me;
@@ -112,7 +111,8 @@ pub fn nav(me: &Me, m: &Messages, path: &str, office: bool) -> Vec<NavEntry> {
             }
         };
     let apps = link("apps", "/apps", "shell.nav.apps", icons::LAYOUT_GRID);
-    push_pane(&mut out, apps, "apps", vec![]);
+    let store = StoreView::entries(m, me.admin, me.pane_open("apps"));
+    push_pane(&mut out, apps, "apps", store);
     if office {
         out.push(link(
             "documents",
