@@ -80,6 +80,10 @@ with subtest("an update that does not work goes back"):
     # The worker beside it, which would have worked, is the old one too.
     worker = box.succeed(f"{docker} service inspect --format '{{{{json .Spec.TaskTemplate.ContainerSpec.Env}}}}' app-board_worker")
     assert "VERSION=one" in worker, worker
+    # On the image that ran, although its tag is another image's now.
+    web = box.succeed(f"{docker} ps --quiet --filter name=app-board_web").strip()
+    box.succeed(f"{docker} run --rm localhost/losos-hello:1 test -e /moved")
+    box.fail(f"{docker} exec {web} test -e /moved")
 
 with subtest("an update with a new secret, and the old one goes"):
     install("third", "running")
@@ -95,3 +99,12 @@ with subtest("a service with no port and no data is replaced start first"):
     new, old = [json.loads(box.succeed(f"{docker} inspect {one}"))[0] for one in tasks]
     assert new["Status"]["State"] == "running", new["Status"]
     assert new["CreatedAt"] < old["Status"]["Timestamp"], (new["Status"], old["Status"])
+
+with subtest("one of the box's own apps that is no longer listed goes"):
+    # Marked as one, on a box that lists none.
+    box.succeed(f"touch {held}/app-board/builtin")
+    box.succeed("systemctl restart losos-builtin-gone")
+    box.wait_until_fails(f"{docker} ps --format '{{{{.Names}}}}' | grep app-board", timeout=300)
+    box.fail(f"test -e {held}/app-board")
+    box.fail(f"{docker} image ls --format '{{{{.Tag}}}}' losos-held | grep app-board")
+    box.succeed(f"{docker} ps --format '{{{{.Names}}}}' | grep app-legacy")

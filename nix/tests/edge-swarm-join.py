@@ -49,6 +49,37 @@ with subtest("the edge's Swarm locks at rest and is opened after a restart"):
     edge.wait_until_succeeds(f"{docker} service ls --format '{{{{.Name}}}}' | grep -qx tiny", 300)
     retry(joined, timeout_seconds=600)
 
+with subtest("a box is open only while the edge's file says so"):
+    # The registrar writes the file; here the test does.
+    edge.succeed("systemctl stop losos-mesh-window.timer losos-registrar")
+    windows = "/var/lib/losos-registrar/compute-windows.json"
+    row = {"node_name": "riverbox", "share_compute": True, "idle": True, "tz": "Europe/Berlin"}
+    day = {"window_start": "00:00", "window_end": "23:59"}
+
+    def label(content):
+        """The box's label once the edge has read `content` (None: no file)."""
+        if content is None:
+            edge.succeed(f"rm {windows}")
+        else:
+            edge.succeed(f"cat > {windows} <<'END'\n{content}\nEND")
+        edge.succeed("systemctl start losos-mesh-window")
+        node = ready_workers()[0]["ID"]
+        return edge.succeed(
+            f"{docker} node inspect {node} --format '{{{{index .Spec.Labels \"losos.window\"}}}}'"
+        ).strip()
+
+    opened = json.dumps({"nodes": [row | day]})
+    for shut in [
+        json.dumps({"nodes": []}),
+        json.dumps({"nodes": [row]}),
+        json.dumps({"nodes": [row | day | {"idle": False}]}),
+        "not JSON",
+        None,
+    ]:
+        assert label(opened) == "open"
+        assert label(shut) == "closed", shut
+    edge.succeed("systemctl start losos-registrar losos-mesh-window.timer")
+
 with subtest("a box that lost its state joins again under its name"):
     old = ready_workers()[0]
     box.succeed(

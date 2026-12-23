@@ -1,0 +1,85 @@
+# The mesh's Swarm used to run on the owner's daemon, docker-notshared. It
+# runs on docker-mesh now, and a box that upgrades brings its Swarm along:
+# this unit moves Swarm's saved state to the new daemon before that one
+# starts. So the box keeps its node, its keys and the join tokens, and an
+# edge keeps its services and every box that joined. Their images are pulled
+# again, because each daemon has its own store.
+#
+# Only the mesh's Swarm moves. A Swarm that the owner's daemon has for its
+# apps listens on loopback (modules/stacks/docker.sh), and stays. A box that
+# has left the mesh, or whose docker-mesh is in a Swarm already, sets the old
+# one aside as swarm.old: it would keep the owner's daemon from the apps' own.
+#
+# The state is renamed twice around the change of owner, so a box that loses
+# power in between goes on where it was. On a running box (a rebuild) the
+# owner's daemon is stopped for it and started again with what needs it.
+{
+  config,
+  lib,
+  pkgs,
+  ...
+}:
+let
+  on = config.losos.docker.mesh || config.losos.cluster.enable;
+  old = "losos-docker-notshared.service";
+in
+{
+  config = lib.mkIf config.losos.docker.enable {
+    systemd.services.losos-docker-mesh = lib.mkIf on {
+      requires = [ "losos-swarm-move.service" ];
+      after = [ "losos-swarm-move.service" ];
+    };
+    systemd.services.losos-swarm-move = {
+      description = "Move the mesh's Swarm from the owner's Docker to its own";
+      wantedBy = [ "multi-user.target" ];
+      before = [
+        old
+        "losos-docker-mesh.service"
+      ];
+      path = [
+        pkgs.coreutils
+        pkgs.jq
+        config.systemd.package
+      ];
+      script = ''
+        set -eu
+        from=/var/lib/losos-docker/notshared/data/swarm
+        mesh=/var/lib/losos-docker/mesh
+        to=$mesh/data/swarm
+        stopped=
+        # Not waited for: they come after this unit.
+        # shellcheck disable=SC2086
+        trap '[ -z "$stopped" ] || systemctl start --no-block $stopped' EXIT
+        if jq -e '.ListenAddr | startswith("127.0.0.1:") | not' "$from/docker-state.json" >/dev/null 2>&1; then
+          if systemctl -q is-active ${old}; then
+            for unit in $(systemctl show ${old} -P RequiredBy -P BoundBy); do
+              if systemctl -q is-active "$unit"; then stopped="$stopped $unit"; fi
+            done
+            stopped="${old} $stopped"
+            systemctl stop ${old}
+          fi
+          if ${lib.boolToString on} && ! [ -s "$to/docker-state.json" ]; then
+            install -d -o docker-mesh -g docker-mesh -m 0700 "$mesh" "$mesh/data"
+            mv -T "$from" "$to.moving"
+          else
+            rm -rf "$from.old"
+            mv -T "$from" "$from.old"
+            echo "the owner's Docker has left the mesh's old Swarm"
+          fi
+        fi
+        if ${lib.boolToString on} && [ -e "$to.moving" ]; then
+          chown -R docker-mesh:docker-mesh "$to.moving"
+          # What a docker-mesh without a Swarm left there.
+          rm -rf "$to"
+          mv -T "$to.moving" "$to"
+          echo "the mesh's Swarm runs on docker-mesh from now on"
+        fi
+      '';
+      serviceConfig = {
+        Type = "oneshot";
+        RemainAfterExit = true;
+        UMask = "0077";
+      };
+    };
+  };
+}
