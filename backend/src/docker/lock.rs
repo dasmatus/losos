@@ -47,7 +47,7 @@ impl SwarmLock {
         "swarm-unlock-key"
     }
 
-    /// Set by modules/docker/lock.nix on a box that runs docker-mesh.
+    /// Set by modules/docker/lock.nix on a box that can run docker-mesh.
     fn switch_var() -> &'static str {
         "LOSOS_SWARM_LOCK"
     }
@@ -106,6 +106,10 @@ impl SwarmLock {
     /// # Errors
     /// The daemon does not answer, or the store does not seal or open.
     pub fn pass(&mut self) -> anyhow::Result<LockState> {
+        if Daemon::on_demand() && !self.engine.is_up() {
+            // Nobody has started a Swarm here yet.
+            return Ok(LockState::Nothing);
+        }
         match self.engine.swarm()? {
             Swarm::Manager { .. } => self.keep(),
             swarm if swarm.is_locked() => self.open(),

@@ -236,7 +236,9 @@ one: a box alone in a Swarm with no services leaves it and joins the bigger
 Swarm, or the lowest-named box's when they are the same size. A Swarm with
 a second box or a service never moves. Managers also clear the dead entry a
 box leaves behind when its join fails half way, so it never counts against
-the managers' quorum.
+the managers' quorum. When fewer than three managers are left, they promote
+the lowest-named worker that has offered its node, so the Swarm gets back to
+three. A manager that is only switched off still counts as one.
 
 `nix/tests/swarm-hivemind.nix` boots three boxes that pair over hivemind
 and form one Swarm with three managers by themselves. A service then runs

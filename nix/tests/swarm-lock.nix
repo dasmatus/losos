@@ -1,8 +1,8 @@
 # The mesh Swarm locks at rest (backend/src/docker/lock.rs,
 # modules/docker/lock.nix).
 #
-# One box with a TPM, the real lososd and docker-mesh, a manager on its own.
-# The test checks:
+# One box with a TPM and the real lososd, outside the mesh, so docker-mesh
+# starts only when lososd is asked for a Swarm. The test checks:
 #
 #   1. a Swarm started through lososd gets autolock by itself, and its key is
 #      sealed to the chip, in the store and nowhere else on the disk;
@@ -47,7 +47,6 @@ pkgs.testers.runNixOSTest {
         tpm.enable = true;
         backend.package = lososPkgs.losos-ctl;
         docker.enable = true;
-        cluster.enable = true;
         cluster.nodeName = "riverbox";
       };
       # pasta copies the default route's interface into the daemon's

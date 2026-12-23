@@ -67,13 +67,12 @@ def power_cycle():
 spare = "systemd-creds --name=admin-token decrypt /etc/credstore.encrypted/admin-token -"
 
 box.start()
-box.wait_for_unit("losos-docker-mesh.service")
 box.wait_for_unit("lososd.service")
 box.wait_for_open_port(8082)
-box.wait_until_succeeds(f"{docker} info", 300)
 
 with subtest("a new Swarm gets autolock and its key is sealed to the chip"):
     assert not box.execute(f"test -e {sealed}")[0] == 0, "a key before there is a Swarm"
+    box.fail("systemctl is-active losos-docker-mesh")
     assert api("POST", "/api/swarm/init", {})["state"] == "manager"
     key_is_sealed()
     assert key().startswith("SWMKEY-1-")

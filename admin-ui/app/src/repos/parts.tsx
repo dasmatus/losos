@@ -93,7 +93,7 @@ export function RepoHeader({ repo, children }: { repo: Repo; children?: React.Re
         <div className="ml-auto flex items-center gap-2">
           {children}
           {room !== null && me !== null && (
-            <a href={roomLink(room, me)} className={buttonVariants({ variant: "secondary", size: "sm" })} data-chat-room>
+            <a href={roomLink(room, repo.chat_via, me)} className={buttonVariants({ variant: "secondary", size: "sm" })} data-chat-room>
               <KeylineIcon icon={Message} size={15} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
               {t("git.room.open")}
             </a>

@@ -64,13 +64,29 @@ function checkOf(draft: RuleDraft, number: number, any: string[]): Check {
   }
 }
 
+/** The most words in a rule, and characters in a word (limits.rs). */
+enum Most {
+  Words = 50,
+  Characters = 128,
+}
+
+function wordsOf(draft: RuleDraft): string[] {
+  return draft.words.split(",").map((word) => word.trim()).filter((word) => word !== "");
+}
+
+/** Whether the box takes these words: not too many, none too long. */
+export function wordsFit(draft: RuleDraft): boolean {
+  const any = wordsOf(draft);
+  return any.length <= Most.Words && any.every((word) => [...word].length <= Most.Characters && !/\p{Cc}/u.test(word));
+}
+
 /** The rule the form describes, or null while something is missing. */
 export function ruleOf(draft: RuleDraft): Rule | null {
   const { number: asked, most, words } = fieldsOf(draft.kind);
   const number = Number(draft.number);
   if (asked !== null && (!Number.isInteger(number) || number < 1 || number > most)) return null;
-  const any = draft.words.split(",").map((word) => word.trim()).filter((word) => word !== "");
-  if (words && any.length === 0) return null;
+  const any = wordsOf(draft);
+  if (words && (any.length === 0 || !wordsFit(draft))) return null;
   if (draft.kind === "pattern" && draft.regex === "") return null;
   const label = draft.label.trim();
   const check = checkOf(draft, number, any);

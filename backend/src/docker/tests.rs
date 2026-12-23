@@ -7,6 +7,7 @@ mod autolock_tests;
 mod lock_tests;
 mod offer_tests;
 mod overlay_tests;
+mod promote_tests;
 mod prune_tests;
 mod swarm_init_tests;
 mod tend_tests;
