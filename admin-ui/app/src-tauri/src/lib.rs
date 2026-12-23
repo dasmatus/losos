@@ -4,25 +4,26 @@
 //! a `losos` for this computer, the app signs in with `losos auth login`
 //! (`setup`); the keychain has the token and the web view its session.
 //!
-//! The losos client is blocking (ureq), so every box command runs on
-//! Tauri's blocking pool, never on the main thread.
+//! The losos client blocks, so box commands run on Tauri's blocking pool.
 
 use std::path::PathBuf;
 use std::sync::Arc;
 
 use losos::app::{Client, Host, Probe};
 use losos::discover::Found;
-use losos::problem::Problem;
+use losos::keychain::own::Own;
 use losos::vault::HostKind;
-use serde::Serialize;
 use tauri::{Manager, State, WebviewWindow};
 
+mod agent;
+mod approval;
 mod bridge;
 mod desk;
+mod failure;
+mod frame;
 mod guard;
 #[cfg(target_os = "macos")]
 mod keychain;
-#[cfg(desktop)]
 mod menu;
 mod open;
 #[cfg(any(target_os = "linux", target_os = "macos"))]
@@ -31,43 +32,20 @@ mod saved;
 mod setup;
 mod signing;
 mod start;
+mod sync;
 mod terminal;
+mod titlebar;
 mod window;
 mod work;
 
-use desk::{Desk, Place};
+use desk::Desk;
+use failure::Failure;
 use guard::Guard;
 use open::Open;
 use start::Start;
+#[cfg(desktop)]
+pub use sync::Alone;
 use window::Window;
-
-/// A refusal, as the webview sees it (src/native/glue.ts `Problem`).
-#[derive(Debug, Clone, Serialize)]
-pub struct Failure {
-    code: String,
-    message: String,
-    help: Option<String>,
-}
-
-impl From<Problem> for Failure {
-    fn from(p: Problem) -> Failure {
-        Failure {
-            code: p.code.to_string(),
-            message: p.message,
-            help: p.help,
-        }
-    }
-}
-
-impl Failure {
-    fn new(code: &str, message: impl Into<String>) -> Failure {
-        Failure {
-            code: code.to_string(),
-            message: message.into(),
-            help: None,
-        }
-    }
-}
 
 struct Shared {
     client: Arc<Client>,
@@ -154,25 +132,12 @@ async fn probe(state: State<'_, Shared>, url: String) -> Result<Probe, Failure> 
 #[tauri::command]
 async fn open_box(
     window: WebviewWindow,
-    state: State<'_, Shared>,
-    guard: State<'_, Guard>,
     url: String,
     accepted: Option<String>,
 ) -> Result<(), Failure> {
-    let client = state.client.clone();
-    let boxes = state.boxes.clone();
-    let probe = tauri::async_runtime::spawn_blocking(move || {
-        Open::check(&client, &boxes, &url, accepted.as_deref())
-    })
-    .await
-    .map_err(|e| Failure::new("losos::glue", e.to_string()))??;
-    // Every connection the page makes is checked again, by the gate.
-    guard.hold(&window, &probe)?;
-    window.state::<Desk>().begin(Some(Place {
-        url: probe.url.clone(),
-        pin: probe.certificate,
-    }));
-    Open::navigate(&window, &probe.url)
+    tauri::async_runtime::spawn_blocking(move || Open::enter(&window, &url, accepted.as_deref()))
+        .await
+        .map_err(|error| Failure::new("losos::glue", error.to_string()))?
 }
 
 /// The native header: the title bar's text on the desktop.
@@ -202,43 +167,33 @@ fn set_glass(window: WebviewWindow, level: u8) -> Result<(), Failure> {
 /// When Tauri cannot start the app.
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
+    // Before the bridge, whose script carries the frame's words.
+    losos::i18n::set_locale(losos::i18n::Locale::detect(None, |name| {
+        std::env::var(name).ok()
+    }));
     let boxes: fn(tauri::ipc::Invoke) -> bool =
         tauri::generate_handler![hosts, discover, probe, open_box, set_title, set_glass];
-    tauri::Builder::default()
+    let builder = tauri::Builder::default();
+    #[cfg(target_os = "ios")]
+    let builder = builder.plugin(tauri_plugin_opener::init());
+    builder
         .manage(Desk::default())
         .manage(Start::default())
         .plugin(bridge::Bridge::plugin())
         .setup(|app| {
-            let boxes = app.path().app_data_dir()?.join("boxes.json");
+            let own = app.path().app_data_dir()?;
             app.manage(Shared {
-                client: Arc::new(Client::real()),
-                boxes,
+                client: Arc::new(Client::new(Own::keychain(&own))),
+                boxes: own.join("boxes.json"),
             });
 
-            losos::i18n::set_locale(losos::i18n::Locale::detect(None, |name| {
-                std::env::var(name).ok()
-            }));
-
-            Guard::start(app)?;
-            #[cfg(desktop)]
-            menu::Items::add(app)?;
+            let main = Guard::start(app)?;
+            sync::Sync::start(&main);
+            Open::named(&main);
+            menu::Menus::add(app);
             Ok(())
         })
         .invoke_handler(move |invoke| setup::Setup::invoked(invoke).is_none_or(boxes))
         .run(tauri::generate_context!())
         .expect("the LosOS app could not start");
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn a_problem_reaches_the_webview_whole() {
-        let f = Failure::from(Problem::new("losos::path", "no").help("try /api"));
-        let v = serde_json::to_value(f).unwrap();
-        assert_eq!(v["code"], "losos::path");
-        assert_eq!(v["message"], "no");
-        assert_eq!(v["help"], "try /api");
-    }
 }
