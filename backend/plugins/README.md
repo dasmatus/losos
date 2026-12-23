@@ -15,6 +15,7 @@ host's imports.
 | `look/` | The look: background picture and hand-written widgets (`/api/look*`). |
 | `pins/` | What the owner pinned to the sidebar (`/api/pins`). |
 | `pages/` | The pages as MDX: an administrator's changes and stylesheet, each save a commit in `/var/lib/losos/pages` (`/api/pages*`). |
+| `swarmnet/` | Swarm networking on rootless Docker: load balancing for service addresses and published ports, and the peers of the encrypted data path (`/api/swarm/net`). |
 | `probe/` | A test plugin that tries every import and misbehaves on request. Never shipped. |
 | `../src/plugin/` | Where lososd loads plugins from, and its name. |
 

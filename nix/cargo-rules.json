@@ -1054,15 +1054,8 @@
       "long-doc-comment": 1
     },
     "backend/src/compose.rs": {
-      "constant": 7,
-      "free-function": 19,
-      "long-doc-comment": 2,
-      "short-name": 2
-    },
-    "backend/src/compose/on_disk.rs": {
-      "long-doc-comment": 1
-    },
-    "backend/src/compose/unit_text.rs": {
+      "constant": 4,
+      "free-function": 15,
       "long-doc-comment": 1,
       "short-name": 2
     },
@@ -1538,7 +1531,7 @@
     "backend/src/overrides.rs": {
       "constant": 3,
       "free-function": 18,
-      "long-doc-comment": 13,
+      "long-doc-comment": 12,
       "short-name": 8
     },
     "backend/src/people.rs": {
@@ -1975,9 +1968,9 @@
       "long-doc-comment": 4
     },
     "edge/registrar/src/inference.rs": {
-      "constant": 11,
-      "free-function": 22,
-      "long-doc-comment": 4
+      "constant": 9,
+      "free-function": 7,
+      "long-doc-comment": 3
     },
     "edge/registrar/src/join.rs": {
       "constant": 6,
@@ -2137,9 +2130,8 @@
     },
     "edge/registrar/src/server/vm.rs": {
       "constant": 3,
-      "free-function": 22,
-      "long-doc-comment": 3,
-      "short-name": 2
+      "free-function": 17,
+      "long-doc-comment": 2
     },
     "edge/registrar/src/slots.rs": {
       "constant": 6,
@@ -2183,10 +2175,10 @@
       "short-name": 4
     },
     "edge/registrar/src/vms.rs": {
-      "constant": 14,
-      "free-function": 14,
-      "long-doc-comment": 2,
-      "short-name": 3
+      "constant": 10,
+      "free-function": 9,
+      "long-doc-comment": 1,
+      "short-name": 2
     },
     "edge/registrar/src/window.rs": {
       "free-function": 4,

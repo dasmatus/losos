@@ -36,27 +36,47 @@ engine's socket or address, so an app cannot ask for one.
 
 ## Network
 
-By itself, rootless Docker has no bridges and no overlay networks on a box.
-Every service then runs on the host network, as the app format already asks,
-and rootlesskit gives the daemon a network namespace of its own through
-pasta. A port that a container opens there is opened on the box too. Once the
-daemon joins a Swarm, Swarm adds the encrypted attachable overlay network
-`losos-mesh` for traffic between boxes.
+A service runs on the host network, as the app format already asks, or on an
+overlay network of a Swarm. rootlesskit gives the daemon a network namespace
+of its own through pasta, and a port that a container opens there is opened
+on the box too. Rootless Docker has no default bridge on a box. Once the
+daemon joins a Swarm, Swarm adds the attachable overlay network `losos-mesh`
+for traffic between boxes, and a Swarm can have more overlays beside it. How
+those work without root is under [Swarm](#swarm-networking-without-root).
 
 ## Store services
 
 A service from the Store runs on the Docker of the account it runs as.
-The store's sync worker writes one unit per service,
-`losos-store-service-<id>`, which runs the container as `docker-<account>`
-on the host network, with no capabilities and no new privileges. The
-service's values reach it as the unit's credential, never in the unit's
-text. Its `/data` is its own folder in the account's data domain. The
+The store's sync worker makes each one a stack of its own, `store-<id>`, which
+runs the container under `docker-<account>` on the host network, with no
+capabilities and no new privileges. Its `/data` is its own folder in the
+account's data domain. The
 account's home stays closed to its group and to others: an access list lets
 `docker-<account>` pass through it to that folder, but not list it, and
 leaves what the container writes readable by the account. Add-ons still run on Podman as `notshared`.
-`nix/tests/store-docker.nix` runs a service this way.
+
+PostgreSQL, Redis, MariaDB and MySQL from Docker Hub run as the database user
+of their own image. The box checks that they answer before it calls them
+running, and hands them their password as a Swarm secret. For any other
+image the box uses the health check the image brings, if it has one, and the
+values you typed are settings of the service. An image that must start as
+root with extra rights, such as `nginx`, does not run here.
+`nix/tests/store-docker.nix` runs a service and a database this way.
 
 ![Store showing System services with Jellyfin installed alongside Home Assistant, Paperless-ngx and Immich ready to install.](../img/store-services.png)
+
+## Stacks
+
+Apps ([App format](app-format.md)) and store services are stacks: each
+account's Docker is a Swarm of one box, on loopback ports 2471 to 2473, and
+`losos-stack` sends it one stack per app. Swarm then starts it after every
+reboot, replaces a service that dies, and keeps its secrets and configs. An
+update that does not work is rolled back to the version before it.
+`losos-stack` fetches the images first and waits until every service has run
+steadily, so an install that fails says why.
+
+`127.0.0.1` inside an app is its account's Docker, not the box: apps of one
+account reach each other there, but not the box's own services.
 
 ## KVM
 
@@ -86,36 +106,6 @@ the whole daemon, its unit allows only `/dev/kvm` and `/dev/net/tun` as
 devices, keeps `/usr`, `/boot` and `/etc` read-only, closes kernel modules,
 the kernel log and the clock, and allows only Unix, IP and netlink sockets.
 
-## AppArmor
-
-Every container runs under an AppArmor profile that the kernel enforces, on top
-of the namespaces and Docker's seccomp filter. A container cannot opt out, and
-a privileged one is held to the same profile. The profile refuses:
-
-- mounting anything, and making user namespaces of its own;
-- writing to the kernel's switches in `/proc` and `/sys`, and reading its keys
-  and symbols;
-- raw memory and whole disks;
-- the socket of a container engine;
-- packet sockets, so a container cannot listen in on the network it shares;
-- every capability outside Docker's default set, and signals or tracing
-  towards a process outside a container.
-
-A container's own files and programs, TCP, UDP and Unix sockets are left alone.
-
-Rootless Docker cannot do this by itself, as it may not load a profile into the
-kernel. The box loads the profiles at boot, as root, and a small front before
-the container runtime names the profile in each new container's configuration.
-If the profile is missing, the container does not start.
-
-There are two profiles. `losos-container` is for a container under runc.
-`losos-container-vm` is for the monitor of a container in KVM: the container's
-programs run inside the machine, so the monitor may not start any program on
-the box at all.
-
-`losos.hardening.apparmor` switches it off, from **Settings → Security**.
-`nix/tests/docker-apparmor.nix` checks plain, privileged and Swarm containers.
-
 ## Swarm
 
 Docker Swarm is the box's mesh and its only container orchestration layer,
@@ -138,8 +128,10 @@ Swarm brings its own plumbing:
   `docker swarm init`. Hivemind pools storage over it
   ([Hivemind](hivemind.md)).
 
-Swarm uses ports 2377/tcp (manager), 7946/tcp and 7946/udp (gossip) and
-4789/udp (VXLAN overlay).
+Swarm uses ports 2377/tcp (manager) and 7946/tcp and 7946/udp (gossip).
+Overlay traffic between boxes uses 4790/udp, and boxes show each other their
+public key on 4790/tcp. The box's firewall still decides which published
+ports the LAN reaches.
 
 A box can start or join a Swarm on its LAN without an edge gateway, from
 **Settings → Mesh → Docker Swarm** or lososd's `/api/swarm` routes:
@@ -152,6 +144,44 @@ registrar and joins the manager named by `losos.cluster.serverAddr` through
 `nix/tests/docker-accounts.nix` boots two boxes. It checks which daemons
 run, who owns them and who can open their sockets. It also forms a Swarm of
 the two `notshared` daemons and runs a service that answers on both boxes.
+
+### Swarm networking without root
+
+The kernel refuses a rootless Docker two things a Swarm needs. lososd's
+`swarmnet` plugin and two small units on the box do them instead.
+
+**Load balancing.** Docker spreads requests with IPVS, which only the box's
+own root may set up. Every three seconds the plugin asks each daemon which
+tasks stand behind each service and writes the same rules for nftables.
+`losos-swarm-net@<account>` applies them. It runs as `docker-<account>`
+inside the daemon's own namespaces, so it is root there and nobody on the
+box. A request to a service's address, or to its published port on any box of
+the Swarm, goes to the tasks in turn. When tasks come or go, the rules
+follow within about five seconds.
+
+**The path between boxes.** Each box makes a WireGuard key and keeps it with
+its other [credentials](../reference/credentials.md). `losos-swarm-link` makes the device
+on the box and moves it into the namespace of the daemon that is in the mesh,
+and every overlay's traffic goes through it, encrypted. A box's address there
+is the start of its public key's SHA-256. Swarm tells its members each
+other's addresses, so a key from anyone else fits none of them and is
+refused. A network made with `--opt encrypted` works too, and
+WireGuard is what encrypts it.
+
+Names need nothing more: `web` is a service's address and `tasks.web` are the
+addresses of its tasks, on every box with a container on that network.
+
+`GET /api/swarm/net` shows what the plugin sees: each daemon's overlay
+networks, the tasks behind every service, the boxes the encrypted path
+reaches and any it still waits for.
+
+`nix/tests/swarm-net.nix` boots three boxes and checks all of this from a box
+that runs no task of the service: the names, both tasks answering in turn on
+the published port of every box, nothing readable on the wire, a daemon
+restarted and a box switched off.
+
+An [edge](../types/official-edge.md) that manages a Swarm runs no lososd, so
+overlays and published ports work on the boxes, not on the edge itself.
 
 ### Joining over hivemind
 

@@ -11,6 +11,7 @@ fn box_at(dir: &Path) -> State {
             state_dir: dir.to_path_buf(),
             git: PathBuf::from("git"),
             speedrun: None,
+            hooks: None,
             require_sign_in: false,
             default_private: true,
             push_create: false,

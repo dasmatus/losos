@@ -111,9 +111,9 @@ Kontos bleiben in der App.
 
 ## Installierte Apps \{#installed-apps}
 
-Jede App auf der Box läuft auf rootless Podman als eine Reihe von Quadlets,
-eine systemd-Unit pro Container, als der Benutzer, dem sie gehört, nie als
-root. Eine App im LosOS-App-Format
+Jede App auf der Box läuft als Stack auf dem Docker des Kontos, dem sie
+gehört, nie als root. Ein Update, das nicht funktioniert, geht von selbst auf
+die vorherige Version zurück. Eine App im LosOS-App-Format
 ([App-Format](../in-depth/app-format)) läuft als `notshared`, auf der
 Seite der Platte, die dem Besitzer gehört.
 

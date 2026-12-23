@@ -1185,7 +1185,20 @@ fn vm_tenants() -> Vec<TenantSpec> {
     ]
 }
 
-/// A market edge whose mesh runs machines, published under [`VM_DOMAIN`].
+/// The machine settings of an edge under test.
+fn vm_opts(upload_dir: String, max_upload_bytes: u64) -> losos_registrar::vms::VmOpts {
+    losos_registrar::vms::VmOpts {
+        catalogue: None,
+        shape: losos_registrar::vms::Shape::default(),
+        storage_class: Some("losos-vm-local".to_string()),
+        upload_dir,
+        max_upload_bytes,
+        fetch_base: "https://register.example.test".to_string(),
+        domain: Some(VM_DOMAIN.to_string()),
+    }
+}
+
+/// A market edge that sells machines, published under [`VM_DOMAIN`].
 async fn vm_edge(tag: &str, net: &Net, kube: &KubeStub, max_upload: u64) -> Edge {
     Edge::start_market_tweaked(
         tag,
@@ -1194,15 +1207,7 @@ async fn vm_edge(tag: &str, net: &Net, kube: &KubeStub, max_upload: u64) -> Edge
         MeshFixture::enabled(&kube.base),
         move |opts, dir| {
             let market = opts.market.as_mut().expect("the market is on");
-            market.vms = Some(losos_registrar::vms::VmOpts {
-                catalogue: None,
-                shape: losos_registrar::vms::Shape::default(),
-                storage_class: Some("losos-vm-local".to_string()),
-                upload_dir: dir.path_str("vm-images"),
-                max_upload_bytes: max_upload,
-                fetch_base: "https://register.example.test".to_string(),
-                domain: Some(VM_DOMAIN.to_string()),
-            });
+            market.vms = Some(vm_opts(dir.path_str("vm-images"), max_upload));
         },
     )
     .await
@@ -1245,17 +1250,6 @@ async fn put(edge: &Edge, path: &str, body: Vec<u8>) -> (u16, String) {
         .expect("upload reaches the registrar");
     let status = response.status().as_u16();
     (status, response.text().await.unwrap_or_default())
-}
-
-async fn wait_for_machines(edge: &Edge) -> Value {
-    for _ in 0..100 {
-        let account = buyer_account(edge).await;
-        if account["purchases"][0]["vm"]["created"] == true {
-            return account;
-        }
-        tokio::time::sleep(Duration::from_millis(50)).await;
-    }
-    panic!("the machines were never created");
 }
 
 #[tokio::test]
@@ -1301,7 +1295,7 @@ async fn the_machine_catalogue_is_public_and_needs_machines_on() {
 }
 
 #[tokio::test]
-async fn only_a_box_that_hosts_machines_can_list_them() {
+async fn a_machine_listing_is_refused_until_the_mesh_runs_machines() {
     let net = Net::start().await;
     let kube = KubeStub::start(201).await;
     let edge = vm_edge("vm-list-gate", &net, &kube, 1 << 30).await;
@@ -1314,7 +1308,8 @@ async fn only_a_box_that_hosts_machines_can_list_them() {
 
     join_hosting(&edge, true).await;
     let (status, body) = list(&edge, "vm", 900, 4).await;
-    assert_eq!(status, 201, "{body}");
+    assert_eq!(status, 409, "{body}");
+    assert!(body.contains("not available yet"), "{body}");
     let (status, body) = list(&edge, "vm", 900, 51).await;
     assert_eq!(status, 400, "{body}");
 
@@ -1330,140 +1325,8 @@ async fn only_a_box_that_hosts_machines_can_list_them() {
     drop(net);
 }
 
-/// The two replicas the hosting box was asked for: pinned to it, on its
-/// local disks, with the buyer's cloud-init, and a Service in front.
-fn replicas_made(kube: &KubeStub, stem: &str) {
-    let bodies = kube.bodies();
-    let path = "POST /apis/kubevirt.io/v1/namespaces/market-buyer-box/virtualmachines";
-    let machines: Vec<&Value> = bodies
-        .iter()
-        .filter(|(k, _)| k == path)
-        .map(|(_, v)| v)
-        .collect();
-    assert_eq!(machines.len(), 2);
-    assert_eq!(
-        machines[0]["metadata"]["name"],
-        format!("{stem}-0").as_str()
-    );
-    assert_eq!(
-        machines[1]["metadata"]["name"],
-        format!("{stem}-1").as_str()
-    );
-    let spec = &machines[0]["spec"]["template"]["spec"];
-    assert_eq!(spec["nodeSelector"]["losos.dev/appliance"], "seller-box");
-    assert_eq!(spec["tolerations"][0]["key"], "losos.dev/compute-window");
-    let disk = &machines[0]["spec"]["dataVolumeTemplates"][0]["spec"];
-    let url = disk["source"]["http"]["url"]
-        .as_str()
-        .expect("an http source");
-    assert!(url.starts_with("https://cloud-images.ubuntu.com/"));
-    assert_eq!(disk["storage"]["storageClassName"], "losos-vm-local");
-    assert!(machines[0].to_string().contains("packages: [nginx]"));
-    let service = "POST /api/v1/namespaces/market-buyer-box/services";
-    assert!(bodies.iter().any(|(k, _)| k == service));
-}
-
-#[tokio::test]
-async fn a_machine_order_is_split_in_half_and_becomes_replicas_on_the_hosting_box() {
-    let net = Net::start().await;
-    let kube = KubeStub::expecting_bearer(201, common::KUBE_TOKEN).await;
-    let edge = vm_edge("vm-order", &net, &kube, 1 << 30).await;
-    let seller = ready_seller(&edge).await;
-    join_hosting(&edge, true).await;
-    let (status, body) = list(&edge, "vm", 900, 4).await;
-    assert_eq!(status, 201, "{body}");
-    let listing_id = parse(&body)["listing_id"].as_str().expect("id").to_string();
-
-    // A machine order needs an image and a name.
-    let (status, _) = order(&edge, &listing_id, 2).await;
-    assert_eq!(status, 400);
-    let machine = |image: &str| {
-        with(
-            auth("buyer-box", OTHER_TOKEN),
-            json!({
-                "listing_id": listing_id,
-                "quantity": 2,
-                "image": image,
-                "name": "web",
-                "user_data": "#cloud-config\npackages: [nginx]\n",
-            }),
-        )
-    };
-    let (status, _) = edge.post("/market/orders", machine("no-such-os")).await;
-    assert_eq!(status, 400);
-    let (status, body) = edge.post("/market/orders", machine("ubuntu-24.04")).await;
-    assert_eq!(status, 201, "{body}");
-    let checkout = parse(&body);
-    assert_eq!(checkout["amount"], 1800);
-    assert_eq!(
-        checkout["fee"], 900,
-        "half to the platform, half to the host"
-    );
-    // The invoice the buyer's wallet pays says the same, in USDC.
-    assert_eq!(checkout["stablecoin"]["gross"], "18000000");
-    assert_eq!(checkout["stablecoin"]["fee"], "9000000");
-    let order_id = checkout["order_id"].as_str().expect("order id").to_string();
-    pay_order(&edge, &net, &checkout, &seller, 1).await;
-
-    let account = wait_for_machines(&edge).await;
-    let vm = &account["purchases"][0]["vm"];
-    assert_eq!(vm["image"], "ubuntu-24.04");
-    assert_eq!(vm["name"], "web");
-    let stem = format!("vm-{}", &order_id["ord_".len().."ord_".len() + 12]);
-    assert_eq!(
-        vm["address"],
-        format!("https://{stem}.{VM_DOMAIN}").as_str()
-    );
-    assert_eq!(account["entitlements"]["vm_replicas"], 2);
-
-    replicas_made(&kube, &stem);
-
-    // Traefik is pointed at the Service.
-    let host = format!("Host(`{stem}.{VM_DOMAIN}`)");
-    assert!(
-        edge.wait_for(|| edge.traefik_yaml().is_some_and(|d| d.contains(&host)))
-            .await
-    );
-    let routes = edge.traefik_yaml().expect("the machine's route");
-    assert!(
-        routes.contains(&format!("Host(`{stem}.{VM_DOMAIN}`)")),
-        "{routes}"
-    );
-    assert!(routes.contains(&format!("http://{}:80", common::STUB_CLUSTER_IP)));
-
-    // The buyer sees each replica; the seller and strangers see none.
-    let (status, body) = edge
-        .post("/market/vms/status", auth("buyer-box", OTHER_TOKEN))
-        .await;
-    assert_eq!(status, 200, "{body}");
-    let status_view = parse(&body);
-    assert_eq!(status_view[0]["order_id"], order_id.as_str());
-    assert_eq!(status_view[0]["replicas"][0]["status"], "Running");
-    assert_eq!(status_view[0]["replicas"][1]["status"], "Running");
-    let (status, body) = edge
-        .post("/market/vms/status", auth("seller-box", GOOD_TOKEN))
-        .await;
-    assert_eq!(status, 200);
-    assert_eq!(parse(&body), json!([]));
-
-    // Created once.
-    let posts = || {
-        kube.seen()
-            .iter()
-            .filter(|s| s.starts_with("POST "))
-            .count()
-    };
-    let seen = posts();
-    tokio::time::sleep(Duration::from_millis(300)).await;
-    assert_eq!(posts(), seen);
-
-    edge.shutdown().await;
-    kube.shutdown().await;
-    drop(net);
-}
-
-/// The fetch token is only in the store; read it there, as CDI would be
-/// told it through the `DataVolume`, and fetch the upload whole and ranged.
+/// The fetch token is only in the store; read it there, as the
+/// importer would be told it, and fetch the upload whole and ranged.
 async fn fetched_by_token(edge: &Edge, upload_id: &str, file: &[u8], body: &str) {
     // The harness key is a test key, so the store is the test ledger.
     let store: Value = serde_json::from_str(
@@ -1599,173 +1462,110 @@ async fn an_uploaded_qcow2_is_kept_and_only_its_token_fetches_it() {
     drop(net);
 }
 
-#[tokio::test]
-async fn a_replica_of_an_upload_imports_it_from_the_edge() {
-    let net = Net::start().await;
-    let kube = KubeStub::start(201).await;
-    let edge = vm_edge("vm-upload-order", &net, &kube, 64 * 1024).await;
-    let seller = ready_seller(&edge).await;
-    join_hosting(&edge, true).await;
-    let (_, body) = list(&edge, "vm", 500, 2).await;
-    let listing_id = parse(&body)["listing_id"].as_str().expect("id").to_string();
-
-    let (_, body) = edge
-        .post(
-            "/market/vm-images/ticket",
-            with(
-                auth("buyer-box", OTHER_TOKEN),
-                json!({ "name": "mine", "efi": true }),
-            ),
-        )
-        .await;
-    let ticket_view = parse(&body);
-    let upload_id = ticket_view["upload_id"].as_str().expect("id").to_string();
-    let path = ticket_view["upload_path"]
-        .as_str()
-        .expect("path")
-        .to_string();
-    // Someone else's upload is not an image this buyer can order.
-    let order_body = |id: &str| {
-        with(
-            auth("buyer-box", OTHER_TOKEN),
-            json!({ "listing_id": listing_id, "quantity": 1, "image": id, "name": "own" }),
-        )
-    };
-    let (status, _) = edge.post("/market/orders", order_body(&upload_id)).await;
-    assert_eq!(status, 400, "an upload with no file yet");
-    assert_eq!(put(&edge, &path, qcow2(30 << 30, 4096)).await.0, 201);
-
-    let (status, body) = edge.post("/market/orders", order_body(&upload_id)).await;
-    assert_eq!(status, 201, "{body}");
-    let checkout = parse(&body);
-    // Still being set up: the image cannot be removed from under it.
-    let (status, _) = edge
-        .post(
-            "/market/vm-images/remove",
-            with(
-                auth("buyer-box", OTHER_TOKEN),
-                json!({ "upload_id": upload_id }),
-            ),
-        )
-        .await;
-    assert_eq!(status, 409);
-    pay_order(&edge, &net, &checkout, &seller, 1).await;
-    wait_for_machines(&edge).await;
-
-    let bodies = kube.bodies();
-    let machine = bodies
-        .iter()
-        .find(|(k, _)| k.ends_with("/virtualmachines"))
-        .map(|(_, v)| v)
-        .expect("a machine");
-    let disk = &machine["spec"]["dataVolumeTemplates"][0]["spec"];
-    let url = disk["source"]["http"]["url"].as_str().expect("http source");
-    assert!(url.starts_with("https://register.example.test/market/vm-images/fetch/"));
-    // The disk is at least the image's virtual size.
-    assert_eq!(disk["storage"]["resources"]["requests"]["storage"], "30Gi");
-    assert_eq!(
-        machine["spec"]["template"]["spec"]["domain"]["firmware"]["bootloader"]["efi"]
-            ["secureBoot"],
-        false
-    );
-
-    edge.shutdown().await;
-    kube.shutdown().await;
-    drop(net);
+/// One paid order of two replicas, as an edge that ran them recorded it.
+fn machine_order(id: &str, paid: u64) -> Value {
+    json!({
+        "id": id, "listing_id": "lst_vm", "buyer": "buyer-box", "seller": "seller-box",
+        "kind": "vm", "quantity": 2, "unit_price": 900, "amount": 1800, "fee": 900,
+        "currency": "usd", "status": "paid", "created_at": paid, "paid_at": paid,
+        "expires_at": paid + 30 * 24 * 3600,
+        "vm": {
+            "image": "debian-13", "name": "old", "created": true, "halted": false,
+            "service_ip": "10.43.7.9",
+        },
+    })
 }
 
-#[tokio::test]
-async fn a_lapsed_machine_order_is_halted_and_keeps_its_disks() {
-    let net = Net::start().await;
-    let kube = KubeStub::start(200).await;
-    let order_id = "ord_aaaabbbbccccddddeeeeffff";
-    let paid = now() - 40 * 24 * 3600;
+/// A market edge that sells machines, over a ledger with an older edge's
+/// machine listing, a live machine order and a lapsed one.
+async fn edge_with_old_machines(net: &Net, kube: &KubeStub) -> Edge {
+    let (live, lapsed) = (
+        "ord_aaaabbbbccccddddeeeeffff",
+        "ord_ffffeeeeddddccccbbbbaaaa",
+    );
     let state = json!({
-        "orders": { order_id: {
-            "id": order_id,
-            "listing_id": "lst_000000000000000000000000",
-            "buyer": "buyer-box",
-            "seller": "seller-box",
-            "kind": "vm",
-            "quantity": 2,
-            "unit_price": 900,
-            "amount": 1800,
-            "fee": 900,
-            "currency": "usd",
-            "status": "paid",
-            "created_at": paid,
-            "paid_at": paid,
-            "expires_at": paid + 30 * 24 * 3600,
-            "vm": {
-                "image": "debian-13",
-                "name": "old",
-                "created": true,
-                "halted": false,
-                "service_ip": "10.43.7.9",
-            },
+        "listings": { "lst_vm": {
+            "id": "lst_vm", "seller": "seller-box", "kind": "vm", "unit_price": 900,
+            "capacity": 9, "active": true, "created_at": now(),
         }},
+        "orders": {
+            live: machine_order(live, now() - 3600),
+            lapsed: machine_order(lapsed, now() - 40 * 24 * 3600),
+        },
     });
-    let edge = Edge::start_market_tweaked(
-        "vm-lapse",
+    Edge::start_market_tweaked(
+        "vm-old",
         &vm_tenants(),
         &net.base,
         MeshFixture::enabled(&kube.base),
         move |opts, dir| {
             // The harness key is a test key: seed the test ledger.
-            std::fs::write(
-                dir.join("market-test.json"),
-                serde_json::to_vec(&state).expect("serialize"),
-            )
-            .expect("seed market-test.json");
+            std::fs::write(dir.join("market-test.json"), state.to_string())
+                .expect("seed market-test.json");
             let market = opts.market.as_mut().expect("the market is on");
-            market.vms = Some(losos_registrar::vms::VmOpts {
-                catalogue: None,
-                shape: losos_registrar::vms::Shape::default(),
-                storage_class: None,
-                upload_dir: dir.path_str("vm-images"),
-                max_upload_bytes: 1 << 20,
-                fetch_base: "https://register.example.test".to_string(),
-                domain: Some(VM_DOMAIN.to_string()),
-            });
+            market.vms = Some(vm_opts(dir.path_str("vm-images"), 1 << 20));
         },
     )
-    .await;
+    .await
+}
 
-    let stem = "vm-aaaabbbbcccc";
+#[tokio::test]
+async fn machines_of_an_older_edge_are_forgotten_and_none_can_be_ordered() {
+    let net = Net::start().await;
+    let kube = KubeStub::start(200).await;
+    let edge = edge_with_old_machines(&net, &kube).await;
+    ready_seller(&edge).await;
+    join_hosting(&edge, true).await;
+
+    // The live order counts as not delivered, which is what refunds it.
+    let account = buyer_account(&edge).await;
+    let purchases = account["purchases"].as_array().expect("purchases");
+    let marks: Vec<(bool, bool)> = purchases
+        .iter()
+        .map(|order| {
+            let vm = &order["vm"];
+            assert!(vm["address"].is_null(), "{vm}");
+            (vm["created"] == true, vm["halted"] == true)
+        })
+        .collect();
+    assert_eq!(marks.len(), 2);
+    assert!(marks.contains(&(false, false)), "{marks:?}");
+    assert!(marks.contains(&(true, true)), "{marks:?}");
+    assert!(edge.traefik_yaml().is_none(), "{:?}", edge.traefik_yaml());
+
+    // What still has replicas on record reads as stopped.
+    let (status, body) = edge
+        .post("/market/vms/status", auth("buyer-box", OTHER_TOKEN))
+        .await;
+    assert_eq!(status, 200, "{body}");
+    assert_eq!(parse(&body)[0]["replicas"][1]["status"], "Stopped");
+
+    // The old listing is off the shelf and cannot be ordered from.
+    let shelf = edge.client.get(format!("{}/market/listings", edge.base));
+    let shelf: Value = shelf
+        .send()
+        .await
+        .expect("shelf")
+        .json()
+        .await
+        .expect("JSON");
+    assert_eq!(shelf, json!([]));
+    let machine = json!({
+        "listing_id": "lst_vm", "quantity": 1, "image": "ubuntu-24.04", "name": "web",
+    });
+    let (status, body) = edge
+        .post(
+            "/market/orders",
+            with(auth("buyer-box", OTHER_TOKEN), machine),
+        )
+        .await;
+    assert_eq!(status, 409, "{body}");
+    assert!(body.contains("not available yet"), "{body}");
     assert!(
-        edge.wait_for(|| kube
-            .seen()
-            .iter()
-            .filter(|s| s.starts_with("PATCH "))
-            .count()
-            == 2)
-            .await,
+        !kube.seen().iter().any(|call| call.contains("kubevirt")),
         "{:?}",
         kube.seen()
     );
-    let bodies = kube.bodies();
-    let patch = bodies
-        .iter()
-        .find(|(k, _)| {
-            k == &format!(
-                "PATCH /apis/kubevirt.io/v1/namespaces/market-buyer-box/virtualmachines/{stem}-0"
-            )
-        })
-        .expect("the first replica was patched");
-    assert_eq!(patch.1, json!({ "spec": { "runStrategy": "Halted" } }));
-    assert!(
-        !kube.seen().iter().any(|s| s.starts_with("DELETE ")),
-        "nothing is deleted"
-    );
-    // A halted machine is not published.
-    assert!(
-        edge.wait_for(|| edge.traefik_yaml().is_none()).await,
-        "{:?}",
-        edge.traefik_yaml()
-    );
-    let account = buyer_account(&edge).await;
-    assert_eq!(account["purchases"][0]["vm"]["halted"], true);
-    assert_eq!(account["entitlements"]["vm_replicas"], 0);
 
     edge.shutdown().await;
     kube.shutdown().await;

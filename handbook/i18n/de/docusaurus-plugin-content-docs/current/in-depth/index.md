@@ -39,7 +39,7 @@ erhalten, und zwar auf einer verschlüsselten Partition `/persist`.
 - [KI-Modelle](/in-depth/ai-models.md). Arbeitsspeicher an Modelle verleihen,
   die auf mehrere Boxen verteilt sind, und ihre Antworten pro Token bezahlen.
 - [App-Format](/in-depth/app-format.md). Eine Compose-Datei pro App, als
-  notshared auf Podman ohne root ausgeführt: was die Box damit macht und wie
+  Stack auf dem Docker von notshared ausgeführt: was die Box damit macht und wie
   man eine installiert.
 - [Docker pro Konto](/in-depth/docker.md). Ein Docker ohne root für jedes
   Konto, ausgeführt von einem eigenen Benutzer, den nur lososd erreicht, und

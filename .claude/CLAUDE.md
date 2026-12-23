@@ -140,6 +140,20 @@ one hash, `installFor "<package>"`, the `nodeModules` passthru); `nix/tests/admi
   `kindashared`) is the account mail, Mesh CI and the knowledge bases run as;
   `sideLive` gates them. Chat and calls are not among them: they run on
   every box as `notshared` (`lososInternal.chatUser`).
+- Swarm networking (`docker/swarm-{net,link,unit}.nix`,
+  `backend/plugins/swarmnet`): overlays, the routing mesh and service VIPs on
+  rootless Docker. IPVS's netlink wants the box's own CAP_NET_ADMIN, so the
+  plugin reads each daemon's `/networks/<id>?verbose=true` and writes an
+  nftables table per sandbox (`ingress_sbox` by Docker's mark, `lb_<id>` by
+  VIP) into `/run/losos-swarm-net/plan/<account>`; `losos-swarm-net@<account>`
+  applies them as `docker-<account>` inside the daemon's namespaces. Keep
+  `ip_vs` and `xt_ipvs` loaded though nothing uses them: Docker stops before
+  it marks a port without them. ESP does not cross pasta, so the data path is
+  WireGuard (4790/udp), a device made on the host and moved into the mesh
+  daemon's namespace; its address is `fd` + the SHA-256 of the public key, so
+  a key fetched from 4790/tcp is checked against what Swarm gossips.
+  `/var/lib/docker` is bind-mounted per daemon because libnetwork hard-codes
+  it. `nix/tests/swarm-net.nix` boots three boxes.
 - `daemon.nix` + `backend/`: `lososd` is a root daemon owning
   `/var/lib/losos/state.json`, exporting one D-Bus method per subcommand
   (`org.losos1`, `/org/losos1`, `org.losos.Control1`) and a Bearer-authed
@@ -321,9 +335,9 @@ one hash, `installFor "<package>"`, the `nodeModules` passthru); `nix/tests/admi
   `client_max_body_size 0`: nginx holds the request's length to the
   asking location's limit, and the server's 10m turned every upload over
   10 MB into a 500.
-- `containers.nix`, `cluster.nix`: the box's own k3s server runs only the
-  apps of its shared side (sharing on and in a mesh); `services.rke2`
-  (agent) joins the edge's mesh. nginx holds 80 and 443: `/cloud/`,
+- `containers.nix`, `cluster.nix`: there is no Kubernetes on a box. Apps run
+  in rootless containers, and the mesh is Docker Swarm on the rootless
+  daemons of `docker.nix` (`losos.cluster.enable`). nginx holds 80 and 443: `/cloud/`,
   `/repos/`, admin SPA on `/`. Traefik holds `losos.apps.ports` (modules/apps/).
 - `git.nix` + `backend/src/forge/` (`losos-repos`, a second binary of the
   backend crate): LosOS Repos, the box's Git server.
@@ -361,26 +375,31 @@ one hash, `installFor "<package>"`, the `nodeModules` passthru); `nix/tests/admi
 - `modules/apps/` + `backend/src/apps.rs` + `backend/src/compose.rs`: the run-as
   user picks the account. Apps (a Compose file in the LosOS app format from
   `POST /api/apps/compose`, the box's own `losos.apps.builtin`) run on
-  rootless Podman quadlets as `notshared`, `losos-podman-app@<name>`, no
-  cluster needed; Helm and the chart search are gone, and a chart an older
+  `notshared`'s rootless Docker as Swarm stacks, `app-<name>`, no other box
+  needed; Helm and the chart search are gone, and a chart an older
   box installed is only removable. `losos-app-shape` (`compose.rs`) puts
   every service on the host network without root, turns volumes into
   folders in that user's data domain and refuses privileges. Each one's
   Compose file is committed, as `notshared`, to that user's own Git repo
   `/var/lib/losos-podman/notshared/apps`, apart from `/etc/nixos`.
-  `losos-app-<name>` transient units do the work. `losos-traefik` (its own
+  `losos-app-<name>` transient units do the work through `losos-stack`
+  (`modules/stacks.nix`): secrets and configs named by their hash, health
+  checks, start-first only for a service with no port and no data, and back
+  to the last working stack when an update fails. Each account's Docker is
+  its own one-box Swarm on loopback (2471 to 2473). `losos-traefik` (its own
   user) holds `losos.apps.ports`, an entrypoint `port-<n>` each, LAN only
   through the `lan-only@file` ipAllowList (RFC 1918 minus 10.42/16), IPv4
   only (Go listens on both families, so the firewall resets IPv6 to the
   range; an IPv6 LAN address looks like anyone's). Routes
-  are labels `compose.rs` writes on every service (`app-<name>`, dropping an
-  app's own `traefik.*`/`losos.*`), read through `losos-podman-api`, a
-  socket-activated Podman API of `notshared` only Traefik's group opens; a
-  `shared` app gets a route file in `/var/lib/losos-apps/traefik/`. No
-  nginx forward, no reload. API and metrics on `127.0.0.1:8089`
+  are one file per app in `/var/lib/losos-apps/traefik/` (`app-<name>`; an
+  app's own `traefik.*`/`losos.*` labels are dropped). No nginx forward, no
+  reload. API and metrics on `127.0.0.1:8089`
   (`losos.apps.traefikPort`), the job waits on it. Settings › Statistics and
   the Overview's Statistics tile draw `src/statistics/` (shared with the
-  edge's manage page). `nix/tests/podman-apps.nix` boots it.
+  edge's manage page). `nix/tests/apps.nix` boots it,
+  `nix/tests/apps-update.nix` updates, breaks and rolls one back. The store's
+  services are stacks too, `store-<id>` (`modules/store/`,
+  `nix/tests/store-docker.nix`); its MCPs stay Podman quadlets.
 - `chat.nix` + `backend/src/chat.rs` + `admin-ui/app/src/chat/` (LosOS
   Chat, `/chat/`, its own page of the admin UI): Synapse (unit
   `losos-chat`, SQLite) as `notshared` in `/home/notshared/data/chat/synapse`
@@ -619,8 +638,8 @@ one hash, `installFor "<package>"`, the `nodeModules` passthru); `nix/tests/admi
   `config_repo::plan_follow` holds a box that moved to a slower channel
   until the channel passes it. The installer clones the channel.
 - `logs.nix` (install and edge) caps every log: the journal at
-  `losos.logs.journalMaxUse` and a month, pod logs at three files of 10 MiB
-  per container in all three clusters, logrotate for lososd's `audit.log`
+  `losos.logs.journalMaxUse` and a month, container logs by the
+  daemon that writes them, logrotate for lososd's `audit.log`
   and `moderation.log` and a size bound on nixpkgs' nginx rule, Nix build logs
   after 30 days. A new service that writes its own log file gets a cap
   here or in its own flags. `nix/tests/invariants.nix` pins it.
@@ -706,8 +725,10 @@ one hash, `installFor "<package>"`, the `nodeModules` passthru); `nix/tests/admi
   window it runs in. `nix/tests/swarm-jobs.nix` boots two boxes.
 - `edge/registrar/src/{vms,server/vm}.rs` + `modules/edge-vms.nix`:
   virtual machines on the mesh, sold per replica-month through the market
-  with a fixed 50/50 fee the escrow invoice carries. KubeVirt and CDI from
-  pinned manifests, disks on the hosting box in `losos-vm-local` (Retain).
+  with a fixed 50/50 fee the escrow invoice carries. Nothing runs them yet:
+  `market/machines.rs` refuses new listings and orders
+  (`Kind::sellable`), and at start the edge forgets machines an older
+  build placed, so their held payments are refunded.
   Offered only to a box with `sharingMyStorage` (lososd's `/api/vms`, the
   SPA's `/machines`); uploads stream through lososd to the edge's merged
   transfer router, outside the guard's body limit.
@@ -752,8 +773,6 @@ one hash, `installFor "<package>"`, the `nodeModules` passthru); `nix/tests/admi
 
 1. Anything that must survive a reboot goes into
    `environment.persistence."/persist".directories`, or it is gone next boot.
-   `/etc/rancher` stays listed: the k3s agent's node password lives there and
-   the server rejects a node that regenerates it.
 2. Run `devenv test` before trusting a change, and let the git hooks run. `doCheck` is off in both
    crates, so a green `nix build` ran no tests.
 3. Bump `flake.lock`, the rev in `devenv.yaml` and `devenv.lock` together.
@@ -765,15 +784,15 @@ one hash, `installFor "<package>"`, the `nodeModules` passthru); `nix/tests/admi
    which does not exist.
 5. Keep the `rp_filter = 2`, non-zero `user.max_user_namespaces` and
    executable `/tmp`. Strict rp_filter drops the multicast replies that make
-   the box reachable and breaks Calico, zero namespaces stops both kubelets,
+   the box reachable, zero namespaces stops rootless Docker and Podman,
    noexec `/tmp` stops nix builds. `nix/tests/hardening.nix` asserts all three.
-6. Gate `--disable`, `--flannel-backend` and `--disable-network-policy` on
-   the server role. `k3s agent` crash-loops on an unknown flag.
-7. Leave the two Kubernetes instances as two clusters. The box's own apps in
-   the edge's cluster would go down for any edge outage spanning the 00:07
-   reboot.
-8. Never write a `deny <podCidr>` nginx rule. hostNetwork pods arrive from
-   `127.0.0.1` or the LAN address.
+6. No Kubernetes on a box: no k3s, no rke2, no system containerd.
+   Containers run on rootless Podman and Docker, and
+   `nix/tests/invariants.nix` fails when one of them comes back.
+7. Never run the box's own apps in the mesh. They would go down for any mesh
+   outage spanning the 00:07 reboot.
+8. Never write an nginx `deny` rule for a container subnet. Containers use
+   the host's network and arrive from `127.0.0.1` or the LAN address.
 9. `lanOnly` denies loopback on purpose: the edge's tunnel delivers from
    `127.0.0.1`. Test against lososd's `:8082` or with a LAN source address.
 10. LosOS Cloud listens on a Unix socket only nginx's group may open; that
@@ -805,7 +824,7 @@ one hash, `installFor "<package>"`, the `nodeModules` passthru); `nix/tests/admi
     `--tpm2-pcrs=` (no PCRs), and list an old plaintext path under `legacy`
     so the boot unit adopts and deletes it.
 17. The compute window's time zone travels with its bounds and the edge
-    evaluates `now` per node in `modules/edge.nix`. Hoisting it enforced a
+    evaluates `now` per node in `modules/edge-mesh.nix`. Hoisting it enforced a
     Berlin window in UTC and slid an hour at each DST change.
 18. `tenantsJson` in `modules/edge.nix` must keep the `market` key or every
     trade 403s. The `/api/market*` relay answers 200 `{available:false}`
@@ -863,13 +882,13 @@ one hash, `installFor "<package>"`, the `nodeModules` passthru); `nix/tests/admi
 | Excuse | Why it fails |
 |---|---|
 | "`allow 127.0.0.1` fixes the 403 in the VM test" | It opens the admin surface to the internet whenever the proxy tunnel is on. |
-| "Strict rp_filter is on every hardening checklist" | It drops the mDNS replies of an SSH-less box and Calico stops working. |
+| "Strict rp_filter is on every hardening checklist" | It drops the mDNS replies of an SSH-less box. |
 | "One cluster is simpler" | Midnight reboots plus an edge outage take the owner's LosOS Repos down. |
 | "Raw random bytes are a stronger key" | disko's command substitution drops NULs; the volume is formatted with one key and unlocked with another. |
 | "Pure evaluation is cleaner, drop `--impure`" | A `github:` upgrade flips a keyfile box to TPM, forgets its drives and resets every setting. |
 | "`nix build` passed" | It compiled. The suites run in `devenv test` and CI only. |
 | "A `192.168.*` wildcard is simpler than a header" | It trusts `192.168.attacker.example` too. |
-| "A pod-CIDR deny adds depth" | There is no pod CIDR to match; the pods share the host's netns. |
+| "A container-subnet deny adds depth" | There is no subnet to match; the containers share the host's netns. |
 | "It is only a few lines over 200" | The baseline only shrinks. Split the file by purpose instead of growing it. |
 | "Attribution trailers are standard practice" | Not here. The hook refuses them and the bot rewrites history to remove them. |
 
@@ -941,7 +960,7 @@ missing.
 `boot.nix`): the root is tmpfs; `/persist` is LUKS-encrypted ext4 (with the
 `encrypt` feature, because fscrypt needs it and btrfs cannot provide it). Only the
 dirs in `environment.persistence."/persist".directories` survive a reboot
-(`/nix`, `/var`, `/etc/ssh`, `/etc/keys`, `/etc/nixos`, `/etc/rancher`,
+(`/nix`, `/var`, `/etc/ssh`, `/etc/keys`, `/etc/nixos`,
 `/etc/credstore.encrypted`, the two data homes, `machine-id`). **Anything new that must persist across reboot must be added
 to that list** or it silently vanishes on the next boot. `/persist` is
 `neededForBoot` so impermanence bind-mounts resolve before the sysroot is
@@ -1062,8 +1081,8 @@ quotes (it used to cut inside them, which mangled the default
 **Workloads and the single front door** (`modules/containers.nix` +
 `modules/cluster.nix` + `modules/cloud.nix` + `modules/repos.nix`):
 systemd-nspawn is gone. LosOS Cloud and
-LosOS Repos are host services of their own on Unix sockets, and the box's own
-k3s cluster runs only the apps of its shared side. Nginx holds the web ports
+LosOS Repos are host services of their own on Unix sockets, and apps run
+in rootless containers. Nginx holds the web ports
 (Traefik holds only the installed apps' LAN range): path-based routing on the appliance's mDNS name
 (`/cloud/` plus the app client addresses, `/repos/`) and the admin SPA on
 the same vhost. `admin-ui/design-system/` (`tokens.css` + `losos.css`, plus
@@ -1094,8 +1113,8 @@ records both sources. A new picture needs a licence that allows use in a
 logo, and Pixabay's does not. The old
 pixel-art fish was dropped over a copyright worry and does not go back in. The rest of the upstream marketing goes by config (no skeleton
 files, no help or sign-up links, no "Powered by").
-`admin-ui/themes/default.nix` is plain data every caller imports. The workload pods are
-`hostNetwork` (the local cluster runs no CNI), so they answer on loopback — see
+`admin-ui/themes/default.nix` is plain data every caller imports. The containers use
+the host's network, so they answer on loopback — see
 the gotcha about what that costs the `lanOnly` guard.
 
 **The Vercel demo host** (`edge/vercel/`): a third Rust crate, outside the
@@ -1163,8 +1182,8 @@ sandboxing on `nginx`/`lososd`. mDNS is systemd-resolved (`mdns.nix`,
 physical interface and with LLMNR off; there is no Avahi. `apparmor` is on; three opt-in flags, `malloc`,
 `nosmt` and `usbguard`, carry what can break something. Not imported by
 `iso`: the live medium needs squashfs. `nix/tests/hardening.nix` asserts both halves,
-including that nothing blocks the kernel surface k3s, rke2, containerd and
-Longhorn need.
+including that nothing blocks the kernel surface rootless Docker, containerd
+and Docker Swarm need.
 
 **Online growth** (`grow.rs` + `losos.storage.fillPercent`): the LV deliberately
 stops short of the whole volume group, so `/persist` — which *is* `/nix`, via
@@ -1220,8 +1239,8 @@ A separate `midnight-reboot.timer` reboots unconditionally at 00:07 with
 - **Three hardening settings are deliberately *not* applied**, and all three are
   on every checklist you will be tempted to copy from. `rp_filter` is `2`
   (loose), not `1` — strict drops the multicast replies that make an SSH-less
-  box reachable, *and* Calico does not work under it. `user.max_user_namespaces`
-  stays non-zero — zeroing it stops both kubelets and containerd.
+  box reachable. `user.max_user_namespaces`
+  stays non-zero — zeroing it stops rootless Docker and Podman.
   `/tmp` is not `noexec` — nix builds execute there and the nightly unattended
   rebuild is the only self-repair path. `nix/tests/hardening.nix` asserts all three
   absent, so "fixing" one turns a test red instead of bricking a box.
@@ -1318,33 +1337,10 @@ A separate `midnight-reboot.timer` reboots unconditionally at 00:07 with
   `/etc/credstore.encrypted`; lososd reads `%d/admin-token`.
   `losos.admin.tokenFile` is only the old plaintext path, adopted once and
   deleted. Don't declare it as a store path.
-- **`/etc/rancher` must stay persisted** (`impermanence.nix`). `/var` covers
-  the bulk of both Kubernetes instances' state, but the agent writes
-  `/etc/rancher/node/password` on its first join and the server stores a hash of
-  it keyed by node name. On a tmpfs root that file is regenerated every boot and
-  the server then refuses the rejoin ("Node password rejected"). Drop the line
-  and the box silently falls out of the mesh on the first reboot after enrolling.
-- **`--disable`, `--flannel-backend` and `--disable-network-policy` are
-  server-only flags.** `k3s agent` hard-errors on an unknown flag, so passing any
-  of them to an agent crash-loops the unit forever — on a box with no shell.
-  nixpkgs' own `nixos/tests/rancher/multi-node.nix` gives its server nodes
-  `disable` and its agent node neither; rke2's `role` description says the same.
-  Gate every server-only flag on the role.
-- **The two Kubernetes instances are different clusters on purpose.**
-  `services.k3s` (role `server`) runs *this box's* shared apps;
-  `services.rke2` (role `agent`) joins the edge's mesh. An agent's kubelet cannot
-  start while its server is unreachable, and `midnight-reboot.timer` fires
-  unconditionally at 00:07 — so putting the box's own services in the edge's
-  cluster would take them down for any outage spanning midnight. Don't "simplify"
-  this into one cluster. rke2 rather than a second k3s because nixpkgs builds both
-  from one name-parameterized generator, so their state dirs
-  (`/var/lib/rancher/{k3s,rke2}`) and unit names don't collide — and there is no
-  `dataDir` option to make a second k3s work.
-- **`hostNetwork` pods have no distinguishable source address.** The local
-  cluster runs `--flannel-backend=none`, so its pods share the host's netns and
-  nginx sees them as `127.0.0.1` or the LAN IP. The old nspawn design relied on
+- **Containers have no distinguishable source address.** The
+  box's containers share the host's netns, so nginx sees them as `127.0.0.1` or the LAN IP. The old nspawn design relied on
   containers having their own subnet, and the `lanOnly` guard denied it first.
-  That depth is gone: never write a `deny <podCidr>` rule, because it can't match.
+  That depth is gone: never write a `deny` rule for a container subnet, because it can't match.
 - **The compute window is enforced on the edge, in the appliance's zone.** A
   box's Swarm node can only be labelled by a manager, and the edge's
   `losos-mesh-window` sets `losos.window=open|closed` on it

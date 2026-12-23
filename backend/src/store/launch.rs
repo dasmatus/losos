@@ -1,6 +1,6 @@
 //! How an install runs. A catalogue's install reference is display text
 //! ("npm:@scope/pkg", "npx -y pkg", "postgres:latest"); the sync worker in
-//! modules/quadlets.nix takes a runtime and a package it checks itself. This
+//! modules/store/ takes a runtime and a package it checks itself. This
 //! is the one translation between the two.
 
 use std::sync::OnceLock;

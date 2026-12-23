@@ -46,7 +46,9 @@ Položka na bočnom paneli zmizne a adresa chatu vedie späť na stránky správ
 
 Otvorte **Chat** na bočnom paneli alebo prejdite na
 `https://<name>.local/chat/`. Chat je jedna zo [správcovských stránok](admin-pages), vedľa
-rovnakého bočného panela, a zaberá zvyšok okna: konverzácie vľavo a otvorená vedľa nich.
+rovnakého bočného panela. Konverzácie sa rozbalia pod položkou **Chat** na
+tomto paneli a otvorená zaberá zvyšok okna. Na každej inej stránke ich podľa názvu ukáže šípka vedľa položky
+**Chat**. V telefóne sa Chat otvorí na zozname.
 Používa vaše prihlásenie do LosOS Login.
 Samostatné heslo do chatu neexistuje.
 
@@ -86,7 +88,7 @@ potvrďte z toho, ktoré už používate, tak, že porovnáte emoji, ktoré uká
 obe. Keď napíšete kľúč na obnovenie, chat zapečatí kľúče prístupovým
 kľúčom aj pre túto adresu, takže ho napíšete iba raz.
 
-Tlačidlo s kľúčom nad zoznamom konverzácií kedykoľvek otvorí **Kľúče
+Tlačidlo s kľúčom pod zoznamom konverzácií kedykoľvek otvorí **Kľúče
 správ**. Uvádza vaše zariadenia, každé z nich môžete overiť a na
 zariadení, ktoré má správy odomknuté, ukáže váš kľúč na obnovenie.
 Uložte si ho na bezpečné miesto mimo tohto počítača: je to cesta späť,
@@ -118,7 +120,7 @@ bezpečný režim správ](super-duper-secure-messaging).
 - **Miestnosť:** kliknite na **Nová miestnosť**, plus vedľa **Miestnosti**, pomenujte ju a vyberte, či
   je na zariadení verejná, alebo len na pozvanie. Ľudí pozvete z hlavičky
   miestnosti.
-- **Nájsť miestnosti** uvádza verejné miestnosti na zariadení.
+- **Nájsť miestnosti**, ikona ľudí vedľa nadpisu **Miestnosti**, uvádza verejné miestnosti na zariadení.
 - **Konverzáciu nájdete** vyhľadávaním hore na bočnom paneli (Ctrl+K).
   Hľadá konverzácie podľa názvu z každej stránky.
 
@@ -128,7 +130,7 @@ Keď podržíte ukazovateľ nad správou, môžete na ňu odpovedať, odpovedať
 vlákne, upraviť ju alebo zmazať. Rýchle reakcie sa ukážu v lište pod ňou:
 stlačením jednu pridáte a ďalším stlačením ju vezmete späť. To isté, a navyše kopírovanie
 textu, ponúka kliknutie pravým tlačidlom na správu. Vlákna miestnosti sú uvedené
-pod ňou v zozname konverzácií, najnovšie prvé; kliknutím vlákno otvoríte a
+pod ňou na bočnom paneli, najnovšie prvé; kliknutím vlákno otvoríte a
 šípkou hore sa vrátite.
 
 Keď niekto píše, nad správami a pod názvom konverzácie v zozname sa
@@ -171,7 +173,7 @@ ako obyčajný text.
 
 Malý rad tvárí pod správou ukazuje, kto už čítal až potiaľto.
 
-![Jurajova konverzácia s Evou Lipkovou v LosOS Chat: jej vlákno je riadok pod Eviným menom v zozname a vedľa je jeho upravená správa o časoch spúšťania, jej otázka s dvoma reakciami a odpoveďou vo vlákne, jeho odpoveď s obrázkom, a kancelárska spinka, tlačidlo cloudu a mikrofón.](@site/docs/img/chat-sk.png)
+![Jurajova konverzácia s Evou Lipkovou v LosOS Chat: jej vlákno je riadok pod Eviným menom na bočnom paneli a vedľa je jeho upravená správa o časoch spúšťania, jej otázka s dvoma reakciami a odpoveďou vo vlákne, jeho odpoveď s obrázkom, a kancelárska spinka, tlačidlo cloudu a mikrofón.](@site/docs/img/chat-sk.png)
 
 ## GIFy
 

@@ -114,11 +114,10 @@ let
       id = "apps";
       units = [
         "losos-traefik.service"
-        "losos-podman-api.service"
-        "losos-podman-apps.service"
-        "losos-app-routes.service"
+        "losos-apps-from-podman.service"
+        "losos-docker-notshared.service"
+        "losos-stacks-tidy.service"
         "losos-app-*.service"
-        "losos-podman-app@*.service"
       ];
     }
     {
@@ -139,7 +138,6 @@ let
     {
       id = "mesh";
       units = [
-        "k3s.service"
         "losos-docker-mesh.service"
         "losos-mesh-join.service"
       ];
