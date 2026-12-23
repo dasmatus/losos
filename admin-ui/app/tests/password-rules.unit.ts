@@ -5,11 +5,14 @@
  *   bun tests/password-rules.unit.ts */
 
 import assert from './assert.ts';
-import shared from '../../../backend/password-rules.json';
 import { keeps } from '../src/lib/password-rules/check.ts';
 import { emptyDraft, ruleOf } from '../src/lib/password-rules/draft.ts';
 import { presets } from '../src/lib/password-rules/presets.ts';
 import type { Check } from '../src/lib/password-rules/types.ts';
+
+// The nix check hands the file over by path: it lives outside this package.
+const file = Bun.env.LOSOS_PASSWORD_RULE_CASES ?? `${import.meta.dir}/../../../backend/password-rules.json`;
+const shared = await Bun.file(file).json();
 
 for (const { check, password, name, now, met } of shared.cases) {
   assert.equal(keeps(check as Check, password, { name, now }), met, `${JSON.stringify(check)} on ${password}`);
