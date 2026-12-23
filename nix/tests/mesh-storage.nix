@@ -18,14 +18,10 @@
 #
 # What this test cannot prove, so nobody reads it as proof:
 #
-#   The real mesh storage driver is not exercised here. This harness checks
-#   the prerequisites — one Swarm, distinct node identities, and a working
-#   path between the appliances — not a volume written on one box and read on
-#   another. Firewalls are off, so reachability says something about the LAN,
-#   not about the appliance's real port posture.
-# The mesh join is stubbed; tokens are fixtures and
-# the script joins with the real `docker swarm join`.
-# Local-only gate.
+#   The mesh storage driver is not exercised: no volume is written on one box
+#   and read on another. Firewalls are off, so reachability says something
+#   about the LAN, not about the appliance's real port posture. The mesh join
+#   is stubbed; the script joins with the real `docker swarm join`.
 { pkgs }:
 
 let
@@ -202,8 +198,12 @@ pkgs.testers.nixosTest {
         count = edge.succeed("docker node ls -q | wc -l").strip()
         assert count == "3", f"expected edge plus two appliances, got {count} nodes"
         print("swarm nodes:", edge.succeed("docker node ls"))
-        network = edge.succeed("docker network inspect losos-mesh --format '{{json .}}'")
-        assert '"Driver":"overlay"' in network and '"Attachable":true' in network and '"encrypted":"true"' in network, network
+        network = json.loads(
+            edge.succeed("docker network inspect losos-mesh --format '{{json .}}'")
+        )
+        assert network["Driver"] == "overlay" and network["Attachable"], network
+        # A bare `--opt encrypted` is kept as an empty string: the key counts.
+        assert "encrypted" in network["Options"], network
 
     with subtest("the two appliances can see each other over the mesh LAN"):
         ip_of_b = appliance_a.succeed("cat /etc/losos-test-peer-ip").strip()
