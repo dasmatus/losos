@@ -61,7 +61,7 @@ fn a_read_comes_back_with_its_status_and_validators() {
     assert_eq!(a.etag, "\"v1\"");
     assert_eq!(a.last_modified, "Wed, 21 Oct 2026 07:28:00 GMT");
     assert_eq!(a.body, b"BEGIN:VCALENDAR");
-    assert!(a.error.is_empty());
+    assert_eq!(a.error, "");
     // Through the fetcher's own protocol.
     let mut out = Vec::new();
     serve_one(
@@ -83,5 +83,5 @@ fn a_read_comes_back_with_its_status_and_validators() {
         },
     );
     assert_eq!(a.error, "the server's name was not found");
-    assert!(a.body.is_empty());
+    assert_eq!(a.body, [] as [u8; 0]);
 }

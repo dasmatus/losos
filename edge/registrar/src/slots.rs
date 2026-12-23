@@ -248,7 +248,7 @@ fn volume_watch(state: &MarketState, now: u64) -> BTreeSet<String> {
 
 /// Count the time since the last pass against every bought volume that did
 /// not answer (`answers` has `false`, or nothing, for it). `can_tell` is
-/// false when the edge could not have probed at all (no apiserver); such a
+/// false when the edge could not have probed at all (no control API); such a
 /// pass, and one that comes more than `max_gap` seconds after the last,
 /// counts nothing — an edge outage never turns into refunds.
 ///
@@ -511,7 +511,6 @@ mod tests {
             boxes: None,
         }
     }
-
     fn state_of(orders: Vec<Order>) -> MarketState {
         let mut state = MarketState::default();
         for o in orders {
@@ -519,7 +518,6 @@ mod tests {
         }
         state
     }
-
     fn online(ids: &[&str]) -> BTreeSet<String> {
         ids.iter().map(|s| (*s).to_string()).collect()
     }
@@ -533,7 +531,6 @@ mod tests {
             t += step;
         }
     }
-
     #[test]
     fn a_paid_slot_locks_its_listing_until_it_ends() {
         let state = state_of(vec![order("a", "s", 1_000)]);
@@ -551,7 +548,6 @@ mod tests {
         let state = state_of(vec![pending, expired]);
         assert_eq!(locked_until(&state, "lst_1", PAID + 1), None);
     }
-
     #[test]
     fn a_coin_sale_locks_its_listing_though_nothing_is_held() {
         let mut coin = order("c", "s", 1_000);
@@ -560,7 +556,6 @@ mod tests {
         assert!(locked_until(&state, "lst_1", PAID + 1).is_some());
         assert!(watched(&state, PAID + 1).is_empty());
     }
-
     #[test]
     fn only_offline_time_the_edge_watched_counts() {
         let mut state = state_of(vec![order("a", "s", 1_000)]);
@@ -580,7 +575,6 @@ mod tests {
         assert_eq!(state.presence["s"].streak, 0);
         assert_eq!(state.presence["s"].offline, 600);
     }
-
     #[test]
     fn a_day_offline_refunds_the_share_not_delivered() {
         let mut state = state_of(vec![order("a", "s", 3_000)]);
@@ -589,7 +583,7 @@ mod tests {
         let gone = PAID + 10 * DAY;
         observe(&mut state, &online(&["s"]), gone, true, 600);
         offline_for(&mut state, gone + 300, gone + DAY - 300, 300);
-        assert!(refund_offline(&mut state, gone + DAY - 300, DAY).is_empty());
+        assert_eq!(refund_offline(&mut state, gone + DAY - 300, DAY).len(), 0);
         observe(&mut state, &online(&[]), gone + DAY, true, 600);
         let now = gone + DAY;
         let due = refund_offline(&mut state, now, DAY);
@@ -602,10 +596,9 @@ mod tests {
         assert_eq!(e.reason, Some(RefundReason::SellerOffline));
         assert_eq!(o.expires_at, Some(now));
         // Once.
-        assert!(refund_offline(&mut state, now + 60, DAY).is_empty());
+        assert_eq!(refund_offline(&mut state, now + 60, DAY).len(), 0);
         assert!(locked_until(&state, "lst_1", now + 60).is_none());
     }
-
     #[test]
     fn a_box_offline_from_the_start_refunds_everything() {
         let mut state = state_of(vec![order("a", "s", 3_000)]);
@@ -618,7 +611,6 @@ mod tests {
         assert_eq!(c.step, EscrowStep::Refund);
         assert_eq!(c.refund, None);
     }
-
     #[test]
     fn a_box_that_blinks_back_once_a_day_is_refunded_too() {
         // Online for one pass a day, offline the rest: never a day in a row.
@@ -702,7 +694,7 @@ mod tests {
         let mut state = state_of(vec![coin]);
         offline_for(&mut state, PAID, PAID + 3 * DAY, 600);
         assert!(state.presence.is_empty());
-        assert!(refund_offline(&mut state, PAID + 3 * DAY, DAY).is_empty());
+        assert_eq!(refund_offline(&mut state, PAID + 3 * DAY, DAY).len(), 0);
     }
 
     #[test]
@@ -742,7 +734,7 @@ mod tests {
         let mut state = state_of(vec![o]);
         let end = PAID + ENTITLEMENT_SECS;
         assert!(!releasable(&state.orders["a"], end));
-        assert!(release_due(&mut state, end + AUTO_PAYOUT_SECS).is_empty());
+        assert_eq!(release_due(&mut state, end + AUTO_PAYOUT_SECS).len(), 0);
         state.orders.get_mut("a").unwrap().volume = Some("market-b/ord-a".into());
         assert!(releasable(&state.orders["a"], end));
     }
@@ -751,9 +743,9 @@ mod tests {
     fn the_edge_pays_out_by_itself_a_day_after_the_slot() {
         let mut state = state_of(vec![order("a", "s", 1_000)]);
         let end = PAID + ENTITLEMENT_SECS;
-        assert!(release_due(&mut state, end + AUTO_PAYOUT_SECS - 1).is_empty());
+        assert_eq!(release_due(&mut state, end + AUTO_PAYOUT_SECS - 1).len(), 0);
         assert_eq!(release_due(&mut state, end + AUTO_PAYOUT_SECS), ["a"]);
-        assert!(release_due(&mut state, end + AUTO_PAYOUT_SECS).is_empty());
+        assert_eq!(release_due(&mut state, end + AUTO_PAYOUT_SECS).len(), 0);
     }
 
     #[test]
@@ -764,7 +756,10 @@ mod tests {
         let mut state = state_of(vec![o]);
         let deadline = usdc_deadline(&state.orders["a"]);
         assert!(deadline > PAID + ENTITLEMENT_SECS - 3 * DAY);
-        assert!(release_due(&mut state, deadline - DEADLINE_MARGIN_SECS - 1).is_empty());
+        assert_eq!(
+            release_due(&mut state, deadline - DEADLINE_MARGIN_SECS - 1).len(),
+            0
+        );
         assert_eq!(
             release_due(&mut state, deadline - DEADLINE_MARGIN_SECS),
             ["a"]
@@ -784,7 +779,10 @@ mod tests {
         let mut o = order("a", "s", 1_000);
         o.kind = Kind::Storage;
         let mut state = state_of(vec![o, order("b", "s", 500)]);
-        assert!(refund_undelivered(&mut state, PAID + UNDELIVERED_SECS - 1).is_empty());
+        assert_eq!(
+            refund_undelivered(&mut state, PAID + UNDELIVERED_SECS - 1).len(),
+            0
+        );
         assert_eq!(
             refund_undelivered(&mut state, PAID + UNDELIVERED_SECS),
             ["a"]
@@ -931,7 +929,7 @@ mod tests {
     fn a_probe_the_edge_could_not_make_counts_nothing() {
         let mut state = state_of(vec![storage("a", "s", 1_000)]);
         keyed(&mut state, &["a"]);
-        // The apiserver never answered (can_tell=false): no offline time,
+        // The control API never answered (can_tell=false): no offline time,
         // however long the edge was blind.
         let mut ids = BTreeMap::new();
         ids.insert("a".to_string(), false);

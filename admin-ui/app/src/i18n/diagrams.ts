@@ -70,6 +70,8 @@ export default defineMessages({
   "dg.tool.shape": { en: "Shapes", sk: "Tvary", de: "Formen" },
   "dg.tool.template": { en: "Template", sk: "Šablóna", de: "Vorlage" },
   "dg.tool.text": { en: "Text", sk: "Text", de: "Text" },
+  "dg.toast.startedNew": { en: "Started a new diagram.", sk: "Začal sa nový diagram.", de: "Ein neues Diagramm ist offen." },
+  "dg.toast.bringBack": { en: "Bring the old one back", sk: "Vrátiť predošlý", de: "Vorheriges zurückholen" },
   "dg.undo": { en: "Undo", sk: "Späť", de: "Rückgängig" },
   "dg.where.browser": {
     en: "Kept in this browser",

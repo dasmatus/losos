@@ -46,7 +46,7 @@ pub fn note_step(title: &str, n: usize, total: usize) {
 }
 
 fn current_step() -> (String, usize, usize) {
-    STEP.lock().map(|s| s.clone()).unwrap_or_default()
+    STEP.lock().map_or_default(|s| s.clone())
 }
 
 fn env_path(name: &str, default: &str) -> PathBuf {
@@ -468,13 +468,12 @@ pub fn journal() -> Vec<String> {
         ])
         .stderr(Stdio::null())
         .output()
-        .map(|o| {
+        .map_or_default(|o| {
             String::from_utf8_lossy(&o.stdout)
                 .lines()
                 .map(str::to_owned)
                 .collect()
         })
-        .unwrap_or_default()
 }
 
 /// What a failed install left: the step it stopped at, the error and the
@@ -732,7 +731,7 @@ mod tests {
         for p in [95, 96, 50] {
             tr.sample(p, "Downloading", None);
         }
-        assert!(tr.clone().finish().is_empty());
+        assert_eq!(tr.clone().finish(), [] as [losos_report::install::Spike; 0]);
         let nix = Process {
             name: "nix".into(),
             rss_mib: 3000,

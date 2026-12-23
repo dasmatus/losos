@@ -128,12 +128,12 @@ export default defineMessages({
     sk: "Prečítala sa len prvá časť, zvyšok sa nezmestil.",
     de: "Nur der erste Teil wurde gelesen, der Rest passte nicht hinein.",
   },
-  "together.ai.modelDownload": {
-    en: "Getting the AI model onto this device (330 MB, once)",
-    sk: "Načítava sa AI model na toto zariadenie (330 MB, raz)",
-    de: "Das KI-Modell wird auf dieses Gerät geholt (330 MB, einmalig)",
+  "together.ai.reasoning": { en: "Thinking it through…", sk: "Premýšľa nad tým…", de: "Denkt darüber nach…" },
+  "together.ai.repeated": {
+    en: "The answer began to repeat itself, so it stops here.",
+    sk: "Odpoveď sa začala opakovať, preto tu končí.",
+    de: "Die Antwort begann sich zu wiederholen und endet deshalb hier.",
   },
-  "together.ai.answeredOnDevice": { en: "Answered on this device", sk: "Odpovedalo sa na tomto zariadení", de: "Auf diesem Gerät beantwortet" },
   "together.ai.answeredOnBox": { en: "Answered on the box", sk: "Odpovedalo sa na boxe", de: "Auf der Box beantwortet" },
   "together.ai.failed": {
     en: "The box's AI could not answer",

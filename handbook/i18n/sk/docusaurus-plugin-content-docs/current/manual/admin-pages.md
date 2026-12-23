@@ -56,7 +56,8 @@ zariadenie, ktoré samo prihlasuje ľudí.
 ## Vyhľadávanie \{#search}
 
 Lupa v hornej časti bočného panela otvorí jeden zoznam, ktorý nájde stránky,
-aplikácie, súbory, repozitáre aj úlohy. Na ktorejkoľvek správcovskej stránke ho
+aplikácie, súbory, poznámky, repozitáre aj úlohy, a vie aj niečo spustiť: novú udalosť,
+zálohu či hovor. Na ktorejkoľvek správcovskej stránke ho
 otvorí aj Ctrl+Shift+P (na Macu Cmd+Shift+P), rovnako Ctrl+K (na Macu Cmd+K)
 a tiež dvojbodka napísaná kdekoľvek mimo textového poľa. Nájde:
 
@@ -64,6 +65,8 @@ a tiež dvojbodka napísaná kdekoľvek mimo textového poľa. Nájde:
   „hostname“, v jazyku na obrazovke alebo v angličtine
 - aplikácie v LosOS Cloud a LosOS Repos
 - súbory a priečinky v LosOS Cloud, podľa mena
+- [poznámky](notes-and-knowledge-bases#find-a-note), podľa mena aj slov v
+  nich, a ich štítky po znaku `#`
 - LosOS Sheets a vaše zošity, podľa mena
 - repozitáre v LosOS Repos
 - úlohy v LosOS Repos, podľa slov alebo kľúča ako `BT-12`; keď nič
@@ -71,12 +74,30 @@ a tiež dvojbodka napísaná kdekoľvek mimo textového poľa. Nájde:
 - text vnútri súborov, keď napíšete tri písmená: vo vašich súboroch v LosOS
   Cloud a na hlavnej vetve každého repozitára v LosOS Repos
 - vaše pripnuté položky
-- niekoľko akcií: svetlá alebo tmavá téma, jazyk, prehliadka, táto príručka
-  a odhlásenie
+- [čo môžete urobiť](#actions-in-the-search), na tejto stránke alebo v inej
+  aplikácii
 
 Šípky sa pohybujú po zozname, Enter otvorí zvýraznenú položku a Escape
 zoznam zavrie. Súbory a repozitáre sa otvárajú vo vlastnej aplikácii a
 Ctrl+Enter alebo Cmd+Enter otvorí položku na novej karte.
+
+### Akcie vo vyhľadávaní \{#actions-in-the-search}
+
+- Prvé sú tlačidlá a prepínače stránky, na ktorej ste, alebo vlastný zoznam
+  otvorenej aplikácie: každý nástroj LosOS Office, ponuka Súbor v LosOS
+  Diagrams, stav a priorita otvorenej úlohy.
+- To, čo vie aplikácia začať, sa ponúka na každej stránke. Vyberte „Nová
+  udalosť“ v Úložisku a zariadenie otvorí Kalendár s novou udalosťou
+  pripravenou na vyplnenie. Rovnako nový dokument, poznámku, priečinok, kontakt,
+  úlohu, repozitár či diagram, e-mail, zálohu, disk, človeka alebo prístupový token.
+- „Zavolať“ alebo „Videohovor“ s menom človeka mu zazvoní v LosOS Chat.
+- Je tam aj svetlá alebo tmavá téma, jazyk, prehliadka, táto príručka a
+  odhlásenie.
+
+Ak najprv napíšete `>`, uvidíte len akcie. Ponúka sa iba to, čo na tomto
+zariadení beží a čo smiete používať. Akcia zo zoznamu urobí to isté ako jej
+tlačidlo, takže ak sa pred mazaním pýta, spýta sa aj tu. Enter sám nikdy
+nevyberie prepínač ani červené tlačidlo: prejdite naň šípkami alebo kliknite.
 
 :::note[Vyhľadávanie súborov potrebuje heslo aplikácie zariadenia]
 Vyhľadávanie súborov používa heslo aplikácie, ktoré zariadenie dostane od
@@ -228,6 +249,14 @@ Krátke stavové správy sa objavujú vpravo hore: zmena sa práve používa,
 zmena sa podarila, widget pribudol. Otázka, na ktorú musíte odpovedať,
 napríklad reset zariadenia alebo použitie rezervy, namiesto toho otvorí
 dialóg. Bezpečná voľba je v ňom prvá.
+
+Zvonček dole v bočnom paneli si necháva to, čo môžete potrebovať neskôr:
+chyby, správy, zmeškané hovory a pripomienky, koniec použitia zmien a zmeny
+v tom, kto sa môže prihlásiť, napríklad odhlásené zariadenie. Vaše vlastné
+drobné zmeny, ako uložený profil, sa ukážu len na chvíľu. Čo sa dá
+s upozornením robiť, ukazuje ikona na ňom, vpravo hore aj pod zvončekom:
+odpovedať, zavolať, otvoriť alebo stránka príručky k chybe. Názov ikony
+ukáže kurzor, keď na nej postojí.
 
 ![Panel nastavení so zmenou, ktorá ešte nie je použitá: lišta dole s tlačidlami Zahodiť a Použiť.](@site/docs/img/settings-apply-bar-sk.png)
 

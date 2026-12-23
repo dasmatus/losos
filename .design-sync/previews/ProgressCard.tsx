@@ -5,7 +5,7 @@ export const Building = () => (
     <ProgressCard
       kind="building"
       title="Applying settings…"
-      log="activating unit container@nextcloud…"
+      log="activating unit container@losos-cloud…"
     />
   </div>
 );

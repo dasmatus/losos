@@ -1,8 +1,6 @@
-//! How the installer medium runs the plan's commands: losos-install-core's
-//! [`Runner`] with LosOS's console. Long commands run in a pseudo-terminal
-//! mirrored to tty2, short ones quietly, each with the splash's activity
-//! line; the clone waits for a network and retries; and every note and
-//! LosOS step ([`Extra`]) says what it does in the installer's own words.
+//! LosOS's console [`Runner`]: long commands in a pseudo-terminal mirrored to
+//! tty2, short ones quietly, each with the splash's activity line; the clone
+//! waits for a network and retries; notes and [`Extra`] use the installer's words.
 
 use crate::install_screen::{self, Progress};
 use crate::installer::{Extra, Options};
@@ -20,15 +18,46 @@ pub struct Console {
     pub opts: Options,
     /// The splash and what it shows, when there is one.
     pub screen: Option<(Splash, Progress)>,
+    pub(crate) current: usize,
+    pub(crate) activity: Option<String>,
+    pub(crate) network_wait: Option<u64>,
 }
 
 impl Console {
     /// Show `activity` under the current step, or none.
     pub fn set_activity(&mut self, activity: Option<&str>) {
+        self.activity = activity.map(str::to_owned);
         if let Some((splash, progress)) = self.screen.as_mut() {
-            progress.activity = activity.map(str::to_owned);
+            progress.activity.clone_from(&self.activity);
             splash.show(&install_screen::progress(progress));
         }
+        crate::install_watch::Watch::update_progress(
+            self.current,
+            self.activity.clone(),
+            self.network_wait,
+        );
+    }
+
+    pub fn set_current(&mut self, current: usize) {
+        self.current = current;
+        self.sync_watch();
+    }
+
+    pub fn set_network_wait(&mut self, secs: Option<u64>) {
+        self.network_wait = secs;
+        if let Some((splash, progress)) = self.screen.as_mut() {
+            progress.network_wait = secs;
+            splash.show(&install_screen::progress(progress));
+        }
+        self.sync_watch();
+    }
+
+    fn sync_watch(&self) {
+        crate::install_watch::Watch::update_progress(
+            self.current,
+            self.activity.clone(),
+            self.network_wait,
+        );
     }
 
     /// Run a long command live with `activity` on the screen.
@@ -121,10 +150,9 @@ impl Runner for Console {
     }
 
     /// Seal the keyfile with Clevis to the TPM2 and the Tang servers: the key
-    /// in on stdin, the JWE out into a 0600 file, never an argument. The
-    /// policy carries each server's thumbprint, so Clevis asks nothing (`-y`
-    /// covers the TPM2 pin's question). A server that cannot be reached
-    /// fails the install here, before the long copy.
+    /// in on stdin, the JWE out into a 0600 file, never an argument. The policy
+    /// carries each server's thumbprint, so Clevis asks nothing (`-y` covers
+    /// the TPM2 pin's question). An unreachable server fails before the copy.
     fn seal(
         &mut self,
         argv: &[String],

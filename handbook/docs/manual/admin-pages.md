@@ -56,7 +56,8 @@ people in itself.
 ## Search
 
 The magnifier at the top of the sidebar opens one list that finds pages,
-apps, files, repositories and issues. Ctrl+Shift+P on any admin page opens it too
+apps, files, notes, repositories and issues, and does things: a new event, a
+backup, a call. Ctrl+Shift+P on any admin page opens it too
 (Cmd+Shift+P on a Mac), as does Ctrl+K (Cmd+K on a Mac), and so does typing a
 colon anywhere outside a text field. It finds:
 
@@ -64,6 +65,8 @@ colon anywhere outside a text field. It finds:
   "hostname", in the language on screen or in English
 - the apps in LosOS Cloud, and LosOS Repos
 - files and folders in LosOS Cloud, by name
+- [notes](notes-and-knowledge-bases#find-a-note), by name and by the words
+  in them, and their tags after a `#`
 - LosOS Sheets and your workbooks, by name
 - repositories in LosOS Repos
 - issues in LosOS Repos, by their words or their key such as `BT-12`; with
@@ -71,12 +74,29 @@ colon anywhere outside a text field. It finds:
 - text inside files, once you type three letters: in your LosOS Cloud files,
   and on the main branch of every repository in LosOS Repos
 - your pins
-- a few actions: the light or dark theme, the language, the tour, this
-  handbook and signing out
+- [what you can do](#actions-in-the-search), on this page or in another app
 
 The arrow keys move through the list, Enter opens the highlighted entry and
 Escape closes the list. Files and repositories open in their own app, and
 Ctrl+Enter or Cmd+Enter opens one in a new tab.
+
+### Actions in the search
+
+- The buttons and switches of the page you are on come first, or the open
+  app's own list: every tool of LosOS Office, the File menu of LosOS Diagrams,
+  the status and priority of an open issue.
+- What an app can start is offered on every page. Pick "New event" while you
+  are in Storage, and the box opens Calendar with the new event ready to fill
+  in. The same goes for a new document, note, folder, contact, issue,
+  repository or diagram, an email, a backup, a disk, a person or an access token.
+- "Call" or "Video call" with a person's name rings them in LosOS Chat.
+- The light or dark theme, the language, the tour, this handbook and signing
+  out are there too.
+
+Type `>` first to see actions alone. You are only offered what this box runs
+and you may use. An action from the list does what its button does, so one
+that asks before it deletes still asks. Enter never picks a switch or a red
+button by itself: move to it with the arrow keys, or click it.
 
 :::note[File search needs the box's app password]
 File search uses an app password the box gets from LosOS Cloud when the
@@ -223,6 +243,14 @@ Short status messages appear at the top right: a change being applied, a
 change that took, a widget added. A question that needs your answer, such as
 resetting the box or using the reserve, opens a dialog instead. The safe
 choice comes first.
+
+The bell at the foot of the sidebar keeps what you may need later: errors,
+messages, missed calls and reminders, the end of an Apply, and changes to
+who can sign in, such as a device you signed out. Your own small changes,
+such as a saved profile, only show for a moment. What you can do about a
+notification is an icon on it, both at the top right and under the bell:
+reply, call, open, or the handbook page for an error. Rest the pointer on an
+icon for its name.
 
 ![A settings pane with a change not applied yet: the apply bar at the bottom with Discard and Apply.](../img/settings-apply-bar.png)
 

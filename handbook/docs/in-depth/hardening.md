@@ -57,8 +57,8 @@ losos options set hardening.usbguard true   # block USB devices not present at b
 Each command is one Apply, with its own rebuild.
 
 :::note[What hardened_malloc does not reach]
-`hardened_malloc` works by preloading, so it does not reach k3s, rke2 or
-containerd, which are static Go binaries, nor anything inside a pod.
+`hardened_malloc` works by preloading, so it does not reach Docker,
+containerd or static Go binaries, nor anything inside a container.
 :::
 
 ## Left out on purpose
@@ -67,6 +67,6 @@ containerd, which are static Go binaries, nor anything inside a pod.
 
 | Setting               | Why not                                                         |
 | --------------------- | --------------------------------------------------------------- |
-| strict `rp_filter`    | Drops mDNS replies (the only way to find the box) and breaks Calico. It is `2` (loose). |
-| no user namespaces    | Stops both kubelets and containerd.                             |
+| strict `rp_filter`    | Drops mDNS replies (the only way to find the box) and breaks overlay networking. It is `2` (loose). |
+| no user namespaces    | Stops rootless Docker and containerd.                           |
 | `noexec` on `/tmp`    | Nix builds run there, and the nightly rebuild must work.        |

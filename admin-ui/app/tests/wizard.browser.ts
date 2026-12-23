@@ -1,18 +1,11 @@
 /* What a browser actually shows the owner of a box that has just been plugged
- * in, and of one that has not.
- *
- * `tsc --noEmit` says the code is well typed and says nothing about which of
- * the two screens a new owner lands on, which is the only thing that matters
- * here: the page used to open on a dialog asking for an admin key that nothing
- * on the appliance prints, so a box out of the carton could not be set up at
- * all. That failure typechecked perfectly.
- *
- * Runs against the real production bundle from `bun build.ts`, served over
- * http://127.0.0.1 so the page is a secure context (localhost is one by
- * specification, whatever the box is doing). lososd is not here — it owns
- * org.losos1 on the system bus and the policy for that ships in a NixOS module
- * — so the API is stubbed with page.route(), which also lets one run flip the
- * box between claimed and unclaimed without any state to reset.
+ * in, and of one that has not. Typechecking cannot say which screen a new
+ * owner lands on; this file runs against the real production bundle from
+ * `bun build.ts`, served over http://127.0.0.1 so the page is a secure context
+ * (localhost is one by specification, whatever the box is doing). lososd owns
+ * org.losos1 on the system bus and its policy ships in a NixOS module, so the
+ * API is stubbed with page.route(), which also lets one run flip the box
+ * between claimed and unclaimed without any state to reset.
  *
  * Needs `bun run build` first and a browsers dir:
  *   PLAYWRIGHT_BROWSERS_PATH=$(nix build --print-out-paths --no-link \
@@ -174,7 +167,7 @@ const { check, finish } = runner();
 console.log('admin-ui browser checks');
 
 await check('a box nobody has set up opens the wizard, not a key prompt', async () => {
-  const { page, errors } = await open({ claimed: false });
+  const { page, errors } = await open({ claimed: false, tls: true });
   const shown = await showsWizard(page);
   assert.ok(
     shown,
@@ -185,6 +178,24 @@ await check('a box nobody has set up opens the wizard, not a key prompt', async 
     !/Sign in to this box|spare admin key/i.test(text),
     'a fresh box must never ask for the admin key: nothing on the appliance prints it',
   );
+  await page.close();
+});
+
+await check('tls on over plain http shows the trust step as step 1 of 3', async () => {
+  const { page } = await open({ claimed: false, tls: true, at: 'http://mattbox.local' });
+  await page.getByText('Trust this box').first().waitFor({ timeout: 10_000 });
+  const text = await page.locator('body').innerText();
+  assert.ok(/Step 1 of 3/.test(text), `expected step 1 of 3:\n${text}`);
+  await page.close();
+});
+
+await check('tls off lands on sign-in as step 1 of 2 with no Back button', async () => {
+  const { page } = await open({ claimed: false, tls: false });
+  await page.getByText('Choose how you sign in').first().waitFor({ timeout: 10_000 });
+  const text = await page.locator('body').innerText();
+  assert.ok(/Step 1 of 2/.test(text), `expected step 1 of 2:\n${text}`);
+  assert.ok(!/Trust this box/i.test(text), 'the trust step is still on screen');
+  assert.equal(await page.getByRole('button', { name: /^Back$/ }).count(), 0, 'Back is shown on the first step');
   await page.close();
 });
 
@@ -275,7 +286,7 @@ await check('a box without the installers offers the download only', async () =>
  * passkeysPossibleHere(). The assertion is the agreement, not either value,
  * because which way it goes depends on where the test runs. */
 await check('step 1 does not promise something step 2 contradicts', async () => {
-  const { page } = await open({ claimed: false, tls: false });
+  const { page } = await open({ claimed: false, tls: true });
   const step1 = await page.locator('body').innerText();
   const promisedNoPasskey = /next step will not offer a passkey/i.test(step1);
 
@@ -294,7 +305,7 @@ await check('step 1 does not promise something step 2 contradicts', async () => 
  * value" lives in a readout, not in a sentence, so this only looks at prose
  * that has a space on both sides of the dash. */
 await check('no em dash reappears in the wizard copy', async () => {
-  const { page } = await open({ claimed: false });
+  const { page } = await open({ claimed: false, tls: true });
   const text = await page.locator('body').innerText();
   const offenders = text.split('\n').filter((line) => / — /.test(line));
   assert.deepStrictEqual(
@@ -316,15 +327,14 @@ await check('no em dash reappears in the wizard copy', async () => {
  * exactly once. The owner would never see it and would not know. */
 for (const path of ['/settings', '/settings/reset', '/storage', '/mesh', '/apps']) {
   await check(`an unclaimed box shows setup at ${path}, not the page`, async () => {
-    const { page } = await open({ claimed: false, path });
+    const { page } = await open({ claimed: false, tls: true, path });
     const shown = await showsWizard(page);
     assert.ok(shown, `${path} reached the app on a box with no owner`);
     await page.close();
   });
 }
 
-/* Walk step 2 for real: Continue past the certificate, type a password twice,
- * submit. Returns the page, every request the page sent, and the body text
+/* Walk step 2 for real: type a password twice, submit. Returns the page, every request the page sent, and the body text
  * after lososd (stubbed) has answered. */
 async function claimThroughStepTwo(
   password: string = 'Correct-horse battery staple 1',
@@ -334,7 +344,6 @@ async function claimThroughStepTwo(
   const requests: { method: string; url: string }[] = [];
   page.on('request', (req) => requests.push({ method: req.method(), url: new URL(req.url()).pathname }));
 
-  await page.getByRole('button', { name: /^Continue$/ }).click();
   await page.locator('input[name="username"]').fill('matus');
   await page.locator('input[name="new-password"]').fill(password);
   await page.locator('input[name="confirm-password"]').fill(password);
@@ -412,7 +421,6 @@ await check('step 2 shows the spare admin key from the claim, since nothing else
  * rules and not one; four is also why they still fit on screen. */
 await check('step 2 shows the four password rules up front and ticks them as they are met', async () => {
   const { page } = await open({ claimed: false });
-  await page.getByRole('button', { name: /^Continue$/ }).click();
   const rules = page.locator('[data-testid="password-rules"] li');
   assert.strictEqual(await rules.count(), 4, 'expected exactly four rules');
   const met = async () => rules.evaluateAll((items) => items.map((li) => li.dataset.met));
@@ -473,7 +481,6 @@ await check('step 2 waits with the reason on screen while the box is not ready, 
   });
   const requests: { method: string; url: string }[] = [];
   page.on('request', (req) => requests.push({ method: req.method(), url: new URL(req.url()).pathname }));
-  await page.getByRole('button', { name: /^Continue$/ }).click();
   await page.waitForTimeout(400);
   const text = await page.locator('body').innerText();
   assert.ok(/finish starting/i.test(text), `no waiting panel while not ready:\n${text}`);
@@ -497,7 +504,6 @@ await check('step 2 opens on its own once the box reports ready, then claims', a
     ready: () => installed,
     waitingFor: 'LosOS Login is still starting.',
   });
-  await page.getByRole('button', { name: /^Continue$/ }).click();
   await page.waitForTimeout(300);
   assert.ok(await page.locator('input[name="new-password"]').isDisabled(), 'expected to start out waiting');
   installed = true;
@@ -525,11 +531,10 @@ await check('step 2 opens on its own once the box reports ready, then claims', a
  * panel that followed. Before the first answer the form is disabled and
  * nothing is shown. */
 await check('step 2 keeps the form disabled until the first readiness answer, without flashing the panel', async () => {
-  const { page } = await open({ claimed: false, ready: true });
+  const { page } = await open({ claimed: false, ready: true, tls: true });
   let release: (value?: unknown) => void = () => {};
   const held = new Promise((r) => { release = r; });
-  // Registered after open()'s routes, so it wins: the first answer waits
-  // until the test lets it go.
+  // Registered after open()'s routes so it wins: the first answer waits until released.
   await page.route('**/api/setup/claim', async (route) => {
     if (route.request().method() !== 'GET') return route.fallback();
     await held;
@@ -560,7 +565,6 @@ await check('a 503 from the claim itself sends step 2 back to waiting', async ()
       body: JSON.stringify({ error: 'LosOS Login is restarting right now.', ready: false, waitingFor: 'LosOS Login is restarting right now.' }),
     });
   });
-  await page.getByRole('button', { name: /^Continue$/ }).click();
   await page.locator('input[name="username"]').fill('matus');
   await page.locator('input[name="new-password"]').fill('Correct-horse battery staple 1');
   await page.locator('input[name="confirm-password"]').fill('Correct-horse battery staple 1');
@@ -599,7 +603,6 @@ await check('a claim whose reply was lost is asked again, and the second answer 
       body: JSON.stringify({ claimed: true, user: 'notshared', token: '7'.repeat(64), replayed: true }),
     });
   });
-  await page.getByRole('button', { name: /^Continue$/ }).click();
   await page.locator('input[name="username"]').fill('matus');
   await page.locator('input[name="new-password"]').fill('Correct-horse battery staple 1');
   await page.locator('input[name="confirm-password"]').fill('Correct-horse battery staple 1');
@@ -635,7 +638,6 @@ await check('a 409 from the claim is shown and not asked again', async () => {
       body: JSON.stringify({ error: 'this box has already been set up' }),
     });
   });
-  await page.getByRole('button', { name: /^Continue$/ }).click();
   await page.locator('input[name="username"]').fill('matus');
   await page.locator('input[name="new-password"]').fill('Correct-horse battery staple 1');
   await page.locator('input[name="confirm-password"]').fill('Correct-horse battery staple 1');
@@ -647,9 +649,8 @@ await check('a 409 from the claim is shown and not asked again', async () => {
   await page.close();
 });
 
-/* Steps 1 and 2, up to the Continue that opens step 3. */
+/* Step 2, up to the Continue that opens step 3. */
 async function throughStepTwo(page: Page) {
-  await page.getByRole('button', { name: /^Continue$/ }).click();
   await page.locator('input[name="username"]').fill('matus');
   await page.locator('input[name="new-password"]').fill('Correct-horse battery staple 1');
   await page.locator('input[name="confirm-password"]').fill('Correct-horse battery staple 1');
@@ -856,7 +857,6 @@ await check('the OS picker is a Toggle Group: arrow keys switch the command too'
 
 await check('the form is the sign-in name, the password and its repeat as three Fields, and a refusal marks both passwords invalid with one announced error', async () => {
   const { page } = await open({ claimed: false });
-  await page.getByRole('button', { name: /^Continue$/ }).click();
   const all = page.locator('form [data-slot="field"]');
   assert.equal(await all.count(), 3, 'expected the name, the password and its repeat as three fields');
   assert.equal(await all.first().locator('input[name="username"]').count(), 1, 'the sign-in name is not the first field');

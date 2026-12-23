@@ -6,6 +6,7 @@ import { KeylineIcon } from "@/lib/icon";
 
 import { Drawer, DrawerContent, DrawerDescription, DrawerTitle } from "@/components/ui/drawer";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
+import { useStoredOpen } from "@/components/ui/sidebar-open";
 import { cn } from "@/lib/utils";
 import { LiquidGlass } from "@/components/ui/opaline/liquid-glass";
 import { PanelLeft } from "@keyline-icons/react";
@@ -35,14 +36,13 @@ import { PanelLeft } from "@keyline-icons/react";
  *   - A selected entry is FILLED with the accent and its text is --surface,
  *     the macOS System Settings look, and every entry starts with a small
  *     glyph tile (SidebarMenuIcon).
- *   - The expanded/collapsed choice is kept in localStorage, not a cookie:
- *     there is no server render to read it. A browser that refuses storage
- *     gets the default every time, which is fine. */
+ *   - The expanded/collapsed choice is kept in localStorage, not a cookie
+ *     (sidebar-open.ts): no server is there to read it. A browser that
+ *     refuses storage gets the default every time, which is fine. */
 
 const SIDEBAR_WIDTH = "15rem";
 const SIDEBAR_WIDTH_ICON = "3.25rem";
 const SIDEBAR_KEYBOARD_SHORTCUT = "b";
-const STORAGE_KEY = "losos-sidebar";
 const MOBILE_QUERY = "(max-width: 767px)";
 /* Foldables keep the side panel. A foldable held like a book reports two
  * viewport segments side by side (the Viewport Segments API): the panel
@@ -80,15 +80,6 @@ export function useSidebar(): SidebarContextValue {
   return context;
 }
 
-function readStored(fallback: boolean): boolean {
-  try {
-    const value = window.localStorage.getItem(STORAGE_KEY);
-    return value === null ? fallback : value === "expanded";
-  } catch {
-    return fallback;
-  }
-}
-
 function useIsMobile(): boolean {
   return React.useSyncExternalStore(
     (listener) => {
@@ -111,17 +102,8 @@ function SidebarProvider({
   ...props
 }: React.ComponentProps<"div"> & { defaultOpen?: boolean }) {
   const isMobile = useIsMobile();
-  const [open, setOpenState] = React.useState(() => readStored(defaultOpen));
+  const [open, setOpen] = useStoredOpen(defaultOpen);
   const [openMobile, setOpenMobile] = React.useState(false);
-
-  const setOpen = React.useCallback((next: boolean) => {
-    setOpenState(next);
-    try {
-      window.localStorage.setItem(STORAGE_KEY, next ? "expanded" : "collapsed");
-    } catch {
-      // Storage refused: the choice lasts as long as the page.
-    }
-  }, []);
 
   const toggleSidebar = React.useCallback(() => {
     if (isMobile) setOpenMobile((current) => !current);

@@ -22,13 +22,16 @@ It edits these types in place:
 | Text | `.md`, `.markdown`, `.paper` |
 | Presentations | `.slides` |
 
-Older Microsoft and OpenDocument formats are not edited in place. Opening one
-offers to import it into a native copy: `.odt`, `.docx`, `.docm`, `.dotx`,
-`.doc`, `.rtf`, `.txt`, `.ods`, `.xlsx`, `.xlsm`, `.xlsb`, `.xls` and `.csv`
-become a `.paper` document, and `.odp`, `.pptx`, `.pptm`, `.ppsx`, `.ppt` and
-`.odg` become a `.slides` presentation. The import keeps the text, headings,
-lists, tables and pictures it can read, and the original file is left as it
-is.
+Older Microsoft and OpenDocument formats are not edited in place. Opening
+one offers to import it into a native copy:
+
+| Imported formats | Native copy |
+| --- | --- |
+| `.odt`, `.docx`, `.docm`, `.dotx`, `.doc`, `.rtf`, `.txt`, `.ods`, `.xlsx`, `.xlsm`, `.xlsb`, `.xls`, `.csv` | `.paper` document |
+| `.odp`, `.pptx`, `.pptm`, `.ppsx`, `.ppt`, `.odg` | `.slides` presentation |
+
+The import keeps the text, headings, lists, tables and pictures it can read,
+and leaves the original file untouched.
 
 It shows PDF files without changing them, and Office does not open Visio
 drawings or Apple's Pages, Numbers and Keynote files.
@@ -74,7 +77,7 @@ version of the file, and your computers' sync apps pick up the new one.
 
 ### Native documents and presentations
 
-LosOS's own `.paper` documents and `.slides` presentations open in the editor the box draws. One strip above the page holds every tool once: undo, redo and find, the paragraph style, bold, italic and the other marks, lists, the **Insert** menu (a table, picture, chart, equation, callout, page break, footnote, comment or speaker notes), page setup or the slide layout, the comments and slides panels, and zoom. Printing and presenting sit beside the document's name. While a document is open, the command palette (**Ctrl Shift P**) lists the same actions, and a few the strip leaves out, such as find and replace or moving a slide.
+LosOS's own `.paper` documents and `.slides` presentations open in the editor the box draws. One strip above the page holds every tool once: undo, redo and find, the paragraph style, bold, italic and the other marks, lists, the **Insert** menu (a table, picture, chart, equation, callout, page break, footnote, comment or speaker notes), page setup or the slide layout, the comments and slides panels, and zoom. Printing, exporting a PDF and presenting sit beside the document's name. While a document is open, the command palette (**Ctrl Shift P**) lists the same actions, and a few the strip leaves out, such as find and replace or moving a slide.
 
 To comment on a passage, select it and press **Comment** in the bar that appears over it, then write the comment and press Enter. In a document the comment also goes to the document's room in LosOS Chat with a link back to the passage. The **Comments** panel beside the page lists every comment; **Resolve** takes one off once it is dealt with.
 
@@ -122,6 +125,67 @@ See <Ref to="ports" />.
 
 GitHub's Markdown works as written: tables, task lists (click a box to tick it), ~~strikethrough~~, footnotes, fenced code, and addresses like `https://…` or `name@host` that become links as you type them.
 
+### Footnotes and PDF
+
+**Insert → Footnote** cites a source. The citation is a small raised number, and the note's text goes at the foot of the page, under a short rule, the way Slovak papers set them ("pod čiarou"). Notes are numbered through the whole document in the order they are cited. A source cited twice gets two numbers, and its note is printed again under the second one, so every page carries the notes of its own citations. On the screen the notes stand at the end of the document under the same rule, with the same numbers; each note lists the numbers that cite it.
+
+In the file a citation is a GitHub footnote:
+
+```mdx
+LosOS keeps the root in memory.[^handbook]
+
+[^handbook]: LosOS Handbook. Impermanence. https://losos.dasmat.us/
+```
+
+**Export PDF**, beside **Print**, lays the document out on the box with real pages: the page size and margins from **Page setup**, each footnote at the foot of the page that cites it, and the table of contents with each heading's page number. Pictures beside the document or inside a packed one go in; pictures from other sites are left out. The PDF is made on the box by WeasyPrint, with no network, and downloads as the document's name with `.pdf`. **Print** stays the browser's own print, with the notes at the end.
+
+### Templates and the page's look
+
+A document's look lives in its properties at the top of the file: margins on each side, the font and its size, line spacing, justified or left-aligned text, paragraph indent, where the page number goes, a title page, and numbered chapters. **New template** makes a `.tmplt` file with a title page, a page break and a first chapter. Everything before the first page break is the title page: centred, its heading the largest line, and no page number on it, however many lines it gets.
+
+```mdx
+---
+template: stn-01-6910
+headings:
+  numbered: true
+---
+```
+
+`template` names either a built-in look (`stn-01-6910`, the Slovak rules for writing documents) or a template file in LosOS Cloud, given relative to the document's folder or from the root with a leading `/`. The template's properties apply first and the document's own override them, so a document can keep a template's margins and change only its font.
+
+To start a document from a template, right-click the template and choose **New document from template**, or use the same item in the selection bar. An open template also offers **New document from this template** on its toolbar and in the command palette, and the **New** menu in LosOS Cloud lists templates from the current folder and the top-level `Templates` folder.
+
+The new document is packed (`.paperx`). It starts with the template's text and copies its other properties (such as language), while its look continues to follow the template. Only the properties below are read from a template; a template cannot bring a stylesheet or script.
+
+| Property | Values |
+| --- | --- |
+| `page.margins` | `top`, `right`, `bottom`, `left` in mm, for example `25mm` |
+| `page.font`, `page.fontSize`, `page.lineSpacing` | a font name, `12pt`, `1`, `1.5` or `2` |
+| `page.align` | `left` or `justify` |
+| `page.paragraph` | `indent` and `spacing`, for example `12.5mm` and `6pt` |
+| `page.numbers` | `none`, `bottom-center`, `bottom-center-dashed`, `bottom-right`, `top-center` or `top-right` |
+| `page.titlePage`, `page.firstPageNumber` | `true` or `false` |
+| `headings` | `numbered`, `sizes` (such as `[16pt, 14pt, 12pt]`), `center`, `bold` and `pageBreakBefore`, the last level each applies to |
+
+A table of contents leaves the title page out and starts at the chapters, with their numbers when they are numbered.
+
+
+### Issues and boards from Repos
+
+A document or a presentation can show issues from [LosOS Repos](issues.md) as they are now. **Insert → Issue** opens a search over the issues you may see: type a few words or a key, narrow it by project, state, person or label, and pick one. **Insert → Issue board** takes the same filters and adds every issue they match, as a list or as a column per state, with a title of your own. Select one in the page and **Change…** in the bar under the strip opens the search again.
+
+Both stay live. The page reads them again every half minute and whenever you come back to it, so a state, a title or a label changed in Repos shows without reopening the document. Each person sees them as Repos lets them: an issue you may not see shows its key and **Not available**, and nothing else of it, and a board leaves such issues out. A copy without script, such as a printout or an export, has a link to the issue or to the filtered list instead.
+
+In the file they are self-closing elements:
+
+```mdx
+Waiting on <Issue id="LOS-12" />.
+
+<Board project="LOS" state="open" assignee="me" label="bug" layout="board" title="My bugs" />
+```
+
+`state` takes `open`, `closed`, `backlog`, `unstarted`, `started`, `done` and `canceled`; `assignee` takes logins, `me` and `none`; `project`, `state`, `assignee` and `label` take several values separated by commas. `q` keeps search words and `limit` caps the board (50 unless it says).
+
 ## Working together
 
 When a second person opens the same document, both of you are in the same
@@ -131,22 +195,23 @@ save keeps everyone's changes.
 
 ## Markdown documents and presentations
 
-**New document** and **New presentation** in LosOS Cloud's files bar make
+**New document** and **New presentation** in LosOS Cloud's **New** menu make
 a Markdown file in the folder you are in, named *Untitled document* or
 *Untitled presentation*, and open it in LosOS Office. Click the name at the
 top to change it. Markdown files are LosOS's own, so they open like any other
 document, and any `.md` file offers **Open in LosOS Office** in its right-click
-menu. The same bar's **New workbook** opens a workbook in LosOS Sheets.
+menu. The same menu's **New workbook** opens a workbook in LosOS Sheets.
 
-The bar above the text has a button for everything Markdown can write, in
-the form GitHub and Obsidian both read: headings, bold, italic,
-strikethrough, highlight, code, subscript and superscript, keys, hidden
-comments, bulleted, numbered and task lists, quotes, code blocks, formulas
-in a line or on their own, tables, folded sections, lines across, callouts,
-links, pictures, links to notes and embeds, tags, block link targets,
-footnotes and properties. Select some text first and the button marks it;
-press it again and the mark comes off. **Ctrl B**, **Ctrl I**, **Ctrl K**
-and **Ctrl E** work too.
+The toolbar above the editor covers the Markdown syntax that GitHub and
+Obsidian both read: headings, inline formatting (bold, italic,
+strikethrough, highlight, code, subscript, superscript, keys, hidden
+comments), lists (bulleted, numbered, task), quotes, code blocks, inline
+and display formulas, tables, folded sections, horizontal rules, callouts,
+links, pictures, note links and embeds, tags, block link targets, footnotes
+and properties.
+
+Select text and click a button to apply a mark; click it again to remove
+it. **Ctrl B**, **Ctrl I**, **Ctrl K** and **Ctrl E** work too.
 Selected text also gets a small bar above it with the marks used most,
 links, mentions and **Ask AI**; see
 [the bar over a selection](admin-pages#the-bar-over-a-selection).

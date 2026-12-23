@@ -840,7 +840,7 @@ pub fn view(
                 address: w.address.clone(),
                 bound_at: w.bound_at,
                 record: ens_record(&w.address),
-                published: published.map(|p| p.names.clone()).unwrap_or_default(),
+                published: published.map_or_default(|p| p.names.clone()),
                 published_at: published.map(|p| p.checked_at),
             }
         }),
@@ -1136,7 +1136,7 @@ pub fn parse_doh_named(body: &Value) -> Result<NamedAnswers, String> {
     let answers = body
         .get("Answer")
         .and_then(Value::as_array)
-        .map(|answers| {
+        .map_or_default(|answers| {
             answers
                 .iter()
                 .filter_map(|a| {
@@ -1146,8 +1146,7 @@ pub fn parse_doh_named(body: &Value) -> Result<NamedAnswers, String> {
                     Some((name, t, data))
                 })
                 .collect()
-        })
-        .unwrap_or_default();
+        });
     let validated = body.get("AD").and_then(Value::as_bool) == Some(true);
     Ok((answers, validated))
 }
@@ -1744,7 +1743,7 @@ mod tests {
             Some(challenge_token("x.example.org", UUID, "a").as_str())
         );
         assert_eq!(v.addresses, ["203.0.113.7", "2001:db8::7"]);
-        assert!(view(&s, "b", None, Some(&vouched()), &o).domains.is_empty());
+        assert_eq!(view(&s, "b", None, Some(&vouched()), &o).domains.len(), 0);
     }
 
     #[test]

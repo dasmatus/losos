@@ -28,7 +28,8 @@ import { explain } from "./dialogs";
 import { formatBytes, formatFull, formatMonth } from "./format";
 import { useRevision } from "./store";
 import { ArrowLeft, ArrowRight, Download, Image, Info, X } from "@keyline-icons/react";
-import { Hint, HintMark } from "@/components/hint";
+import { HintMark } from "@/components/hint";
+import { ViewHeader } from "./view-header";
 
 type By = "date" | "person" | "camera" | "place";
 const BY: readonly By[] = ["date", "person", "camera", "place"];
@@ -127,26 +128,25 @@ export function PhotosView() {
   const strip = (data?.people ?? []).filter((p) => p.name !== "" || p.photos > 1);
 
   const header = (
-    <div className="flex flex-wrap items-center gap-3">
-      {person !== undefined || personId !== null ? (
-        <Button variant="ghost" size="sm" className="-ml-2" onClick={() => set("person", null)}>
-          <KeylineIcon icon={ArrowLeft} size={16} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
-          {t("cloud.photos.allPhotos")}
-        </Button>
-      ) : data?.index.faces === true ? (
-        <Hint text={t("cloud.photos.private")}>
-          <h1 className="flex min-h-9 items-center text-[19px] leading-tight font-semibold tracking-tight">{t("cloud.nav.photos")}</h1>
-        </Hint>
-      ) : (
-        <h1 className="flex min-h-9 items-center text-[19px] leading-tight font-semibold tracking-tight">{t("cloud.nav.photos")}</h1>
-      )}
+    <ViewHeader
+      title={t("cloud.nav.photos")}
+      summary={t(data?.index.faces === true ? "cloud.photos.private" : "cloud.photos.emptyBody")}
+      lead={
+        personId !== null && (
+          <Button size="sm" variant="ghost" className="-ml-2" onClick={() => set("person", null)}>
+            <KeylineIcon icon={ArrowLeft} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
+            {t("cloud.photos.allPhotos")}
+          </Button>
+        )
+      }
+    >
       {data !== null && data.photos.length > 0 && (
-        <label className="ml-auto flex items-center gap-2 text-[13px] text-muted">
+        <label className="flex items-center gap-2 text-[13px] text-muted">
           {t("cloud.photos.groupBy")}
           <NativeSelect
             value={by}
             onChange={(event) => set("by", event.target.value === "date" ? null : event.target.value)}
-            className="[&_select]:h-8 [&_select]:text-[13px]"
+            className="[&_select]:text-[13px]"
             data-photos-by
           >
             {BY.filter((b) => b !== "person" || data.index.faces).map((b) => (
@@ -157,7 +157,7 @@ export function PhotosView() {
           </NativeSelect>
         </label>
       )}
-    </div>
+    </ViewHeader>
   );
 
   return (

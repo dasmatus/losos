@@ -37,7 +37,7 @@ let
   forEachCrate = cmd: lib.concatMapStringsSep "\n" (c: ''echo "── ${c}"; ${cmd c}'') crates;
   forEachLinted = cmd: lib.concatMapStringsSep "\n" (c: ''echo "── ${c}"; ${cmd c}'') linted;
 
-  # mold as the linker, ccache in front of gcc, sccache in front of rustc:
+  # lld as the linker, ccache in front of gcc, sccache in front of rustc:
   # the stdenv nix/packages.nix builds the crates with and flake.nix's
   # devShells carry, imported here so `cargo` under devenv links and caches
   # the same way. A function of `pkgs` precisely so this standalone shell
@@ -141,7 +141,7 @@ in
   name = "losos";
 
   # The shell's own stdenv, so `cc` on PATH is ccache in front of gcc with
-  # mold behind it; `env` puts sccache in front of rustc.
+  # lld behind it; `env` puts sccache in front of rustc.
   inherit (fast) stdenv env;
 
   # ── Toolchain ────────────────────────────────────────────────────────────

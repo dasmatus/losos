@@ -12,7 +12,7 @@
 #     model and the one window, picked by memory, and a 4 GiB box gets 0.8B;
 #   * Ollama keeps it loaded and reports the tool calling Tag relies on;
 #   * a question through /api/assistant is answered by it without
-#     thinking first, within the time a person waits on a two-core box;
+#     reasoning first (`ai.thinking` off here) and without repeating itself;
 #   * a Build with AI shaped request afterwards does not load the model
 #     again, and the box never runs out of memory.
 #
@@ -155,9 +155,9 @@ pkgs.testers.nixosTest {
       # No browser here: an empty page in place of the admin UI.
       admin.ui = pkgs.runCommand "no-admin-ui" { } "mkdir $out; touch $out/index.html";
       cloud.enable = true;
-      forgejo.enable = false;
       # A new box has the master switch on and these features off.
       ai.disable = false;
+      ai.thinking = false;
       builder.enable = true;
       tag.enable = true;
       # ai.model and ai.contextTokens stay at their defaults: on 4 GiB,

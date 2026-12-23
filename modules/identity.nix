@@ -27,11 +27,10 @@
 #     claim, and a path unit starts the service when it appears.
 #
 # lososd is the only writer of the people file (backend/src/people.rs):
-# argon2id hashes, JSON, root-owned and readable by LosOS Login's group.
-# There is no password reset by mail: there is no mail on the box, and
-# lososd owns the file. Authenticator apps and passkeys are kept by LosOS
-# Login; lososd reads which ones each person has, and sets the rules an
-# administrator chose (backend/src/login.rs).
+# argon2id hashes, JSON, root-owned and readable by LosOS Login's group,
+# and everyone's address, <name>@ the mail domain, with or without Mail.
+# LosOS Login keeps authenticator apps and passkeys; lososd reads who has
+# which, and sets an administrator's rules (backend/src/login.rs).
 #
 # The session cookie is host-only, so it needs no list of names: it works
 # on <host>.local, each LAN address and every public name an edge routes to
@@ -228,7 +227,6 @@ let
     proxy_set_header X-Forwarded-For $remote_addr;
   '';
 
-
   # Who nginx says is calling, on every location that proxies to lososd.
   # Empty when LosOS Login was skipped (the spare key) or not asked (a public
   # route), and nginx sends no header for an empty value, so whatever the
@@ -324,6 +322,7 @@ in
 
     systemd.services.lososd.environment = {
       LOSOS_PEOPLE_FILE = peopleFile;
+      LOSOS_PEOPLE_DOMAIN = config.lososInternal.mail.domain;
       LOSOS_PEOPLE_GROUP = fileGroup;
       # lososd believes `Remote-User` only when this is set, so a box
       # without this module ignores the header whoever sends it.
@@ -337,8 +336,9 @@ in
       # people in: LosOS Login's own API, as its sign-in page would.
       LOSOS_LOGIN_URL = "http://127.0.0.1:${toString port}";
       LOSOS_OIDC_SECRET_FILE = "%d/oidc-lososd";
+    } // lib.optionalAttrs cfg.rqlite.enable {
+      LOSOS_LOGIN_RQLITE_URL = "http://127.0.0.1:${toString cfg.rqlite.httpPort}";
     };
-
 
     # The scheme the person's browser used. The edge ends TLS and sends the
     # request through the tunnel as http from 127.0.0.1 with
@@ -520,7 +520,6 @@ in
           ${passPerson}
         '';
         "/api/".extraConfig = askSignIn;
-        "= /api/vms/images".extraConfig = askSignIn;
         "= /api/market/llm/chat".extraConfig = askSignIn;
       }
       # LosOS Login's cookie is Secure, so the pages without JavaScript are

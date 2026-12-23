@@ -16,10 +16,8 @@
 #
 # The market requires the mesh (`losos.edgeGateway.market.enable -> cluster.enable`),
 # because paid storage is fulfilled there. The mesh itself is not what this
-# file is about, and rke2's control plane cannot start in a VM without its
-# airgap images, so rke2 and the RBAC extractor are switched off here. No
-# chain is reached: the RPC URL points at a closed port, and nothing in this
-# file asks the registrar to read the chain.
+# file is about: the Swarm manager is not exercised, and no chain is reached.
+# The RPC URL points at a closed port, and nothing here reads the chain.
 { pkgs }:
 
 let
@@ -75,8 +73,6 @@ pkgs.testers.nixosTest {
       };
 
       # See the header: the mesh is required by the market but not exercised.
-      services.rke2.enable = lib.mkForce false;
-      systemd.services.losos-mesh-rbac.enable = false;
 
       systemd.tmpfiles.rules = [
         "d /var/secrets 0700 root root - -"

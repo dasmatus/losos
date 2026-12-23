@@ -178,7 +178,6 @@ mod tests {
     fn r(t: Target, closes: bool) -> Reference {
         Reference { target: t, closes }
     }
-
     #[test]
     fn closing_words_close_what_follows() {
         assert_eq!(
@@ -199,7 +198,6 @@ mod tests {
             vec![r(Target::Key("LOS".into(), 2), true)]
         );
     }
-
     #[test]
     fn a_mention_is_a_link_only() {
         assert_eq!(
@@ -214,7 +212,6 @@ mod tests {
             vec![r(Target::Key("LOS".into(), 7), false)]
         );
     }
-
     #[test]
     fn named_twice_closes_once() {
         assert_eq!(
@@ -222,19 +219,20 @@ mod tests {
             vec![r(Target::Key("LOS".into(), 3), true)]
         );
     }
-
     #[test]
     fn code_and_ordinary_words_name_nothing() {
-        assert!(references("```\nfixes #1\n```\nfix-3 is a branch, not-an-issue").is_empty());
-        assert!(references("utf-8 and x-1 and #0").is_empty());
+        assert_eq!(
+            references("```\nfixes #1\n```\nfix-3 is a branch, not-an-issue").len(),
+            0
+        );
+        assert_eq!(references("utf-8 and x-1 and #0").len(), 0);
     }
-
     #[test]
     fn mentions_are_people() {
         assert_eq!(
             mentions("@eva and @Matus, write to eva@box.local. @eva"),
             vec!["eva".to_string(), "matus".to_string()]
         );
-        assert!(mentions("```\n@eva\n```").is_empty());
+        assert_eq!(mentions("```\n@eva\n```"), [] as [std::string::String; 0]);
     }
 }

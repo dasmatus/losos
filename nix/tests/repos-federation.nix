@@ -40,7 +40,7 @@ let
     preBuild = ''
       for f in core-pkg/losos_lab_core; do
         mkdir -p "src/lab/$(dirname "$f")"
-        echo 'export default function init() { throw new Error("not in this build"); } export class Lab {}' > "src/lab/$f.js"
+        echo 'export default function init() { throw new Error("not in this build"); } export class DiagramCore {}' > "src/lab/$f.js"
         : > "src/lab/''${f}_bg.wasm"
       done
     '';
@@ -238,7 +238,6 @@ pkgs.testers.nixosTest {
         assert code == 200, (code, doc)
         b.wait_for_unit("losos-login.service")
         b.wait_for_open_port(9091)
-        host = base.removeprefix("https://")
 
     def sign_in(base, name, password):
         body = json.dumps({"username": name, "password": password})

@@ -407,7 +407,7 @@ function NewTokenSection({
         <Group>
           <FieldRow id={ids.name} title={t("access.form.name")}>
             <Input
-              id={ids.name}
+              id={ids.name} data-task="new-token"
               value={draft.name}
               placeholder={t("access.form.namePlaceholder")}
               maxLength={64}

@@ -17,6 +17,8 @@ Kopie erhalten, deine Änderungen an einer Vorlage werden also nie
 überschrieben. Die Vorlagen kommen mit der Box; Liste und Installation
 erreichen nichts außerhalb.
 
+![Store, Vorlagen mit dem Abschnitt für Briefe und Anträge samt DIN 5008 Form B, Úradný list STN 01 6910 und ÖNORM A 1080 mit Installieren-Schaltflächen sowie Abschnitten für wissenschaftliche Arbeiten und Unternehmen.](@site/docs/img/store-templates-de.png)
+
 ## Briefe und Anträge
 
 | Vorlage | Land | Gestaltung |

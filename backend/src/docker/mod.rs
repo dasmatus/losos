@@ -7,12 +7,18 @@
 mod account;
 mod daemon;
 mod engine;
+mod hive;
+pub mod mesh;
+mod offer;
+mod prune;
 mod swarm;
 
 pub use account::Account;
 pub use daemon::Daemon;
 pub use engine::Engine;
-pub use swarm::{Swarm, SwarmJoin};
+pub use hive::HiveSwarm;
+pub use offer::{Offer, Step};
+pub use swarm::{Swarm, SwarmJoin, SwarmNode, SwarmStatus};
 
 #[cfg(test)]
 mod tests;

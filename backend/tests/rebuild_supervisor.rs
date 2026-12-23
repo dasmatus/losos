@@ -1,22 +1,14 @@
 //! What happens to a rebuild nobody is watching any more.
-//!
-//! `nixos-rebuild switch` restarts `lososd` during activation, so the watcher
-//! thread that started a rebuild dies partway through it. The re-attach in
-//! `start_supervisor` is the only thing that stops the state file saying
-//! `building` for ever, and the job comparison in `finish` is the only thing
-//! that stops a stale watcher stamping its outcome on the rebuild that replaced
-//! it. Both are one line, and neither used to be covered.
-//!
-//! Nothing here sleeps or waits on a clock: the watcher's view of systemd is a
-//! scripted [`Units`], and a watcher that asks for one verdict more than the
-//! script holds panics rather than spinning — a hang would burn CI's whole cap
-//! with nothing to show for it.
+//! `nixos-rebuild switch` restarts `lososd` and with it the watcher. Only the
+//! re-attach keeps the state from saying `building` for ever, and only the job
+//! comparison keeps a stale watcher off the rebuild that replaced it. systemd
+//! is a scripted [`Units`]; asked for one verdict too many, it panics.
 
 use assert_fs::TempDir;
 use losos_ctl::io_backend::{read_state, write_state, IoLosos, Paths};
 use losos_ctl::model::{Rebuild, RebuildState, State};
 use losos_ctl::supervisor::{
-    classify_show, spawn_rebuild_with, start_supervisor_with, watch_unit, Poll, Units,
+    classify_show, spawn_rebuild_with, start_supervisor_with, watch_unit, Output, Poll, Units,
     MAX_UNKNOWN_POLLS,
 };
 use std::collections::VecDeque;
@@ -38,6 +30,7 @@ struct Tape {
     launched: Vec<String>,
     /// When set, `launch` refuses with this detail instead of starting a unit.
     launch_error: Option<String>,
+    reason: String,
     /// Inter-poll pauses taken. No wall-clock time passes for any of them.
     pauses: u32,
 }
@@ -93,6 +86,16 @@ impl Units for Script {
 
     fn pause(&mut self) {
         self.tape().pauses += 1;
+    }
+}
+
+impl Output for Script {
+    fn last_line(&self, job: &str) -> String {
+        self.reason(job)
+    }
+
+    fn reason(&self, _job: &str) -> String {
+        self.tape().reason.clone()
     }
 }
 
@@ -187,7 +190,7 @@ fn a_fresh_appliance_has_nothing_to_reattach_to() {
 
     let script = Script::polling([Poll::Done(0)]);
     assert!(start_supervisor_with(&backend, script.clone()).is_none());
-    assert!(script.tape().polled.is_empty());
+    assert_eq!(script.tape().polled, [] as [std::string::String; 0]);
 }
 
 #[test]
@@ -195,13 +198,10 @@ fn a_reattached_watcher_reports_why_the_rebuild_failed() {
     let dir = TempDir::new().unwrap();
     let backend = appliance(&dir);
     record(&backend, JOB, RebuildState::Building);
-    std::fs::write(
-        backend.paths.rebuild_log(),
-        "building '/nix/store/aaaa-etc.drv'\nerror: attribute 'foo' missing\n",
-    )
-    .unwrap();
+    let script = Script::polling([Poll::Done(1)]);
+    script.tape().reason = "error: attribute 'foo' missing".to_string();
 
-    start_supervisor_with(&backend, Script::polling([Poll::Done(1)]))
+    start_supervisor_with(&backend, script)
         .unwrap()
         .join()
         .unwrap();

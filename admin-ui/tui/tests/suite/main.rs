@@ -3,6 +3,7 @@
 
 mod agents;
 mod app;
+mod auth;
 mod bfs;
 mod commands;
 mod common;

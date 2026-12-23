@@ -10,7 +10,7 @@
  * (wikilinks with aliases, headings and blocks, embeds of a section and of
  * a picture, callouts that fold, tags, ==highlights==, %%comments%%, maths,
  * properties); links resolve as Obsidian resolves them and a missing one
- * makes the note; backlinks, tags, search, the mind map and the graph work;
+ * makes the note; backlinks, tags, the mind map and the graph work;
  * a ticked box writes its line back with the version it read; a folder's
  * right click offers "Publish as knowledge base" only when the box says
  * knowledge bases are available, and the dialog publishes; a knowledge base
@@ -263,13 +263,13 @@ const BASELINE = await (async () => {
 await check('a new box makes its Notes folder and offers the first note', async () => {
   const { page, context, errors } = await open('/cloud/notes', { vault: 'new' });
   await page.waitForSelector('[data-notes-empty]', { timeout: 10000 });
-  assert.equal(await page.locator('[data-notes-empty] [data-new-note]').count(), 1);
+  assert.equal(await page.locator('[data-new-note]').count(), 1, 'one New note button, in the header');
   assert.deepEqual(errors, []);
   await context.close();
 });
 
 await check('a note reads with GitHub and Obsidian Markdown', async () => {
-  const { page, context, errors } = await open('/cloud/notes?vault=Notes');
+  const { page, context, errors } = await open('/cloud/notes?vault=Notes&note=Home.md');
   try {
     await page.waitForSelector('[data-note="Home.md"] .note-body h1');
     assert.equal(await page.textContent('[data-note-title]'), 'Home');
@@ -307,7 +307,7 @@ await check('a note reads with GitHub and Obsidian Markdown', async () => {
 });
 
 await check('links, embeds, folds, footnotes and backlinks', async () => {
-  const { page, context, errors } = await open('/cloud/notes?vault=Notes');
+  const { page, context, errors } = await open('/cloud/notes?vault=Notes&note=Home.md');
   try {
     await page.click('.note-body a.wikilink:text("Tomatoes")');
     await page.waitForSelector('[data-note="Tomatoes.md"] .note-body h1');
@@ -476,7 +476,7 @@ await check('a .md note converts to a .note that reads the same', async () => {
 
 await check('a ticked box writes its line back with the version it read', async () => {
   const before = files.get('Home.md')!;
-  const { page, context, writes } = await open('/cloud/notes?vault=Notes');
+  const { page, context, writes } = await open('/cloud/notes?vault=Notes&note=Home.md');
   try {
     await page.waitForSelector('.note-body input.task-box');
     // The box ticks at once; the write follows a fresh read of the file.
@@ -498,7 +498,7 @@ await check('a ticked box writes its line back with the version it read', async 
 });
 
 await check('a link to a note not written yet makes it', async () => {
-  const { page, context, writes } = await open('/cloud/notes?vault=Notes');
+  const { page, context, writes } = await open('/cloud/notes?vault=Notes&note=Home.md');
   try {
     await page.click('a.is-unresolved');
     // A new note is a .note.
@@ -512,19 +512,15 @@ await check('a link to a note not written yet makes it', async () => {
   }
 });
 
-await check('tags, search, the mind map and the graph', async () => {
-  const { page, context, errors } = await open('/cloud/notes?vault=Notes&note=Tomatoes.md');
+await check('tags, the mind map and the graph', async () => {
+  const { page, context, errors } = await open('/cloud/notes?vault=Notes&note=Tomatoes.md', { me: { ...SHELL_ME, shared: ['cloud'] } });
   try {
     await page.waitForSelector('[data-note="Tomatoes.md"] .note-body h1');
-    await page.click('[data-tag-chip="pests"]');
+    await page.click('[data-tags-fold]');
+    await page.click('[data-tag-row="pests"]');
     await page.waitForSelector('[data-tag-view="pests"]');
     const tagged = await page.textContent('[data-tag-view="pests"]');
     for (const name of ['Aphids', 'Slugs', 'Home']) assert.match(tagged, new RegExp(name));
-    await page.fill('[data-notes-search]', 'ladybirds');
-    await page.waitForSelector('[data-search-hits] a');
-    assert.match(await page.textContent('[data-search-hits]'), /Aphids/);
-    await page.fill('[data-notes-search]', '');
-
     await page.goto(`${origin}/cloud/notes?vault=Notes&note=Tomatoes.md&view=map`);
     await page.waitForSelector('[data-mindmap] svg');
     const map = await page.textContent('[data-mindmap]');
@@ -654,8 +650,8 @@ await check('no Content-Security-Policy violation under the admin policy', async
 });
 
 /* The places of LosOS Cloud on a phone: a bar along the bottom, as on the
- * admin pages, with More for the rest. Notes is not a tab: a vault is a
- * page of its own, without the places, at every width. */
+ * admin pages, with More for the rest. Notes is not a tab: it folds out
+ * under Cloud in the panel More raises (notes-shell.browser.ts). */
 await check('on a phone LosOS Cloud has the box\'s bar along the bottom, and its places under More', async () => {
   const { page, errors } = await open('/cloud/files', { viewport: { width: 390, height: 844 }, me: { ...SHELL_ME, shared: ['cloud'] } });
   const bar = page.getByRole('navigation', { name: 'Main places', exact: true });

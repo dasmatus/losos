@@ -74,7 +74,7 @@ impl Mesh for Arc<FakeMesh> {
     fn take_artifact(&self, id: &str, name: &str) -> anyhow::Result<Vec<u8>> {
         let mut all = self.artifacts.lock().unwrap();
         let at = all.iter().position(|a| a.0 == id && a.1 == name);
-        Ok(at.map(|i| all.remove(i).2).unwrap_or_default())
+        Ok(at.map_or_default(|i| all.remove(i).2))
     }
 }
 

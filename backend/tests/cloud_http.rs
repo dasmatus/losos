@@ -1,5 +1,5 @@
-//! LosOS Cloud over HTTP: the routes the Nextcloud apps, file managers and
-//! the web app use, against the real server on a temporary folder.
+//! LosOS Cloud over HTTP: the routes the sync apps, file managers and the
+//! web app use, against the real server on a temporary folder.
 
 use actix_web::http::StatusCode;
 use actix_web::test::{call_service, init_service, read_body, TestRequest};
@@ -53,7 +53,7 @@ fn basic(u: &str, p: &str) -> String {
 }
 
 const PROPS: &str = r#"<?xml version="1.0"?>
-<d:propfind xmlns:d="DAV:" xmlns:oc="http://owncloud.org/ns" xmlns:nc="http://nextcloud.org/ns">
+<d:propfind xmlns:d="DAV:" xmlns:oc="http://owncloud.org/ns" xmlns:nc="http://losos.cloud/ns">
  <d:prop><d:getetag/><d:resourcetype/><d:getcontentlength/><oc:fileid/><oc:id/><oc:permissions/><oc:size/><oc:checksums/><nc:has-preview/><oc:favorite/><x:nope xmlns:x="urn:x"/></d:prop>
 </d:propfind>"#;
 
@@ -534,10 +534,7 @@ async fn login_flow_v2_end_to_end() {
             .uri("/index.php/login/v2")
             .insert_header(("host", "box.local"))
             .insert_header(("x-forwarded-proto", "https"))
-            .insert_header((
-                "user-agent",
-                "Mozilla/5.0 (Linux) mirall/3.16.0 (Nextcloud)",
-            ))
+            .insert_header(("user-agent", "Mozilla/5.0 (Linux) mirall/3.16.0"))
             .to_request(),
     )
     .await;
@@ -577,7 +574,7 @@ async fn login_flow_v2_end_to_end() {
     )
     .await;
     let v: serde_json::Value = serde_json::from_str(&text(r).await).unwrap();
-    assert_eq!(v["client"], "Nextcloud desktop on Linux");
+    assert_eq!(v["client"], "Desktop sync client on Linux");
     let r = call_service(
         &app,
         as_alice(TestRequest::post().uri(&format!("/cloud/api/connect/{token}")))
@@ -807,9 +804,7 @@ async fn login_flow_v1_hands_the_phone_app_a_password() {
         as_alice(TestRequest::post().uri("/cloud/api/connect-v1"))
             .insert_header(("origin", origin))
             .insert_header(("x-forwarded-proto", "https"))
-            .set_json(
-                serde_json::json!({ "client": "Mozilla/5.0 (Android) Nextcloud-android/3.30.0" }),
-            )
+            .set_json(serde_json::json!({ "client": "Mozilla/5.0 (Android) SyncApp/3.30.0" }))
             .to_request()
     };
     assert_eq!(
@@ -832,7 +827,7 @@ async fn login_flow_v1_hands_the_phone_app_a_password() {
     )
     .await;
     let v: serde_json::Value = serde_json::from_str(&text(r).await).unwrap();
-    assert_eq!(v["devices"][0]["name"], "Nextcloud on Android");
+    assert_eq!(v["devices"][0]["name"], "Android sync client");
 
     // An app password cannot mint another one.
     let r = call_service(
@@ -1076,7 +1071,7 @@ async fn office_opens_and_imports_a_cloud_document() {
         .store
         .read_bytes("alice", imported["name"].as_str().unwrap())
         .unwrap();
-    assert!(!bytes.is_empty());
+    assert_ne!(bytes, [] as [u8; 0]);
     assert!(created.id > 0);
 }
 
@@ -1195,7 +1190,7 @@ async fn deleting_a_folder_and_its_content_together_works() {
     )
     .await;
     let v: serde_json::Value = serde_json::from_str(&text(r).await).unwrap();
-    assert!(v["entries"].as_array().unwrap().is_empty());
+    assert_eq!(v["entries"].as_array().unwrap().as_slice().len(), 0);
 }
 
 #[path = "cloud_http/office_document.rs"]

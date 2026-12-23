@@ -335,7 +335,7 @@ fn the_look_is_served_by_its_plugin() {
     let a = d.admin("GET", "/api/look", &Value::Null);
     assert_eq!(a.status, 200);
     let doc = a.json();
-    assert_eq!(doc["background"]["kind"], "none");
+    assert_eq!(doc["background"]["name"], "pixels");
     assert_eq!(doc["veil"], 60);
     assert_eq!(doc["shipped"][0], "tide");
 
@@ -437,9 +437,9 @@ fn each_person_keeps_their_own_background() {
     assert_eq!(a.status, 200, "{}", String::from_utf8_lossy(&a.body));
     assert_eq!(a.json()["personal"], true);
     assert_eq!(a.json()["background"]["name"], "dusk");
-    // Ada starts plain: the box's picture is not hers.
+    // Ada starts on the default: the box's picture is not hers.
     let a = d.person("ada", "GET", "/api/look");
-    assert_eq!(a.json()["background"]["kind"], "none");
+    assert_eq!(a.json()["background"]["name"], "pixels");
     assert_eq!(a.json()["veil"], 60);
     // Her upload is hers, read back with her sign-in and nobody else's.
     let a = d.call(

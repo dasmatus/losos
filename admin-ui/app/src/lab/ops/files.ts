@@ -18,14 +18,26 @@ export class FileOps {
     private readonly room: RoomOps,
   ) {}
 
+  /** An empty canvas. What it replaced can be had back from the toast: this
+   *  browser may have held the only copy. */
   startNew(): void {
     const s = this.s;
+    const before = s.snap.nodes.length === 0 ? null : { text: s.core.export().text, file: s.cloudFile };
     setLive(null);
     s.core.startNew();
     s.cloudFile = null;
     s.ui = { ...s.ui, sel: nothingPicked(), editing: null, arm: null };
     s.refresh();
     s.fit();
+    if (before !== null) s.toast(t("dg.toast.startedNew"), { label: t("dg.toast.bringBack"), onClick: () => this.bringBack(before.text, before.file) });
+  }
+
+  private bringBack(text: string, file: DiagramStore["cloudFile"]): void {
+    setLive(null);
+    if (!this.load(text, "")) return;
+    this.s.cloudFile = file;
+    this.s.emit("model");
+    if (file?.id !== undefined) void this.room.join(file.id);
   }
 
   /** Reads `text` into the canvas; false (with a toast) when it is not a diagram. */

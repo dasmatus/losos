@@ -29,9 +29,7 @@ naraz a tie isté slová ponúkne aj vyhľadávaniu v príručke.
 
 Priestor je wiki repozitára v [LosOS Repos](losos-repos). Jeho stránky sú
 súbory v Markdowne vo vlastnom repozitári Git vedľa kódu,
-`<repozitár>.wiki.git`, v rovnakom usporiadaní ako vo Forgejo a na GitHube.
-Box, ktorý prešiel z Forgejo, tam svoje wiki už má a zobrazia sa ako
-priestory bez akéhokoľvek importu.
+`<repozitár>.wiki.git`, v rovnakom usporiadaní ako na GitHube.
 
 Kto smie čo, sa riadi repozitárom:
 
@@ -86,7 +84,7 @@ poslané Gitom sú tie isté súbory.
 
 ## Zverejnená stránka \{#the-published-site}
 
-![Priestor garden ako zverejnená stránka.](@site/docs/img/wiki-site-sk.png)
+![Priestor Salmon Linux ako zverejnená stránka.](@site/docs/img/wiki-site-sk.png)
 
 Každý priestor je aj stránka na adrese
 `https://<box>/wiki/<vlastník>/<repozitár>/`, podobne ako stránky projektu

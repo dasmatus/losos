@@ -180,8 +180,7 @@ impl Migration {
             "{}-0.15",
             self.legacy_store
                 .file_name()
-                .map(|n| n.to_string_lossy().into_owned())
-                .unwrap_or_default()
+                .map_or_default(|n| n.to_string_lossy().into_owned())
         ));
         std::fs::rename(&self.legacy_store, &kept)
             .map_err(|e| format!("{}: {e}", self.legacy_store.display()))?;

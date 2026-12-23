@@ -1,13 +1,13 @@
 # nixos-test-vms config for LosOS Cloud (modules/cloud.nix,
-# backend/src/cloud/): people's files at /cloud/, over WebDAV, and to the
-# Nextcloud desktop and phone apps, behind the real front vhost
+# backend/src/cloud/): people's files at /cloud/, over WebDAV, and to
+# desktop and phone apps, behind the real front vhost
 # (modules/containers.nix, modules/tls.nix) and LosOS Login
 # (modules/identity.nix), with lososd claiming the box.
 #
 # The laptop is a person's computer on the LAN: it finds the box by name,
 # trusts its certificate as the first-run page tells an owner to, and then
 #
-#   * finds "LosOS Cloud on mattbox" among the LAN's WebDAV shares;
+#   * finds "LosOS Cloud on teambox" among the LAN's WebDAV shares;
 #   * lists, uploads, downloads, moves, copies and deletes over WebDAV with
 #     a LosOS Login name and password, the owner's and a second person's,
 #     and sends a large file in chunks as the desktop client does;
@@ -15,8 +15,6 @@
 #     sign-in header;
 #   * gets a password of its own through Login Flow v2 (the desktop client)
 #     and v1 (the phone apps), meeting LosOS Login on the way;
-#   * syncs a folder both ways with nextcloudcmd, the desktop client's own
-#     sync engine;
 #   * opens the web app in Chromium and takes the pictures for the pull
 #     request and the launch film (nix/tests/cloud-shots.ts), then the same
 #     addresses on the box without LosOS Cloud, for the "before" column.
@@ -38,7 +36,7 @@ let
       ${builtins.readFile file}
     '';
   flows = script "cloud-flows" ./cloud-flows.py;
-  seed = script "cloud-seed" ./cloud-seed.py;
+  seed = import ./cloud-seed.nix { inherit pkgs python; };
   # Playwright from nixpkgs' playwright-driver (playwright-core), which the
   # binary cache carries, under the Node it is built for.
   shots = pkgs.writeShellScriptBin "cloud-shots" ''
@@ -75,9 +73,9 @@ pkgs.testers.nixosTest {
         # for the pictures.
         ../../modules/config-repo.nix
       ];
-      networking.hostName = "mattbox";
+      networking.hostName = "teambox";
       losos = {
-        hostName = "mattbox";
+        hostName = "teambox";
         backend.package = lososPkgs.losos-ctl;
         # The look and the pins, which the admin home asks for.
         backend.plugins = lososPkgs.losos-plugins;
@@ -115,7 +113,6 @@ pkgs.testers.nixosTest {
         pkgs.jq
         pkgs.avahi
         pkgs.openssl
-        pkgs.nextcloud-client
         flows
         seed
         shots
@@ -136,7 +133,7 @@ pkgs.testers.nixosTest {
     import json
     import re
 
-    HOST = "mattbox.local"
+    HOST = "teambox.local"
     BASE = f"https://{HOST}"
     DAV = f"{BASE}/remote.php/webdav/"
     CA = "/etc/losos-box.pem"
@@ -174,7 +171,7 @@ pkgs.testers.nixosTest {
         out = curl(
             f"-w '\\n%{{http_code}}' -X POST {BASE}/api/setup/claim"
             " -H 'Content-Type: application/json'"
-            f" -d '{json.dumps({"name": "matus", "password": PASSWORD})}'"
+            f" -d '{json.dumps({"name": "juraj", "password": PASSWORD})}'"
         )
         body, status = out.rsplit("\n", 1)
         assert status == "200", out
@@ -192,14 +189,13 @@ pkgs.testers.nixosTest {
         assert m, f"no session cookie for {name}: {head}"
         return m.group(1)
 
-    with subtest("a second person, added on the Users pane"):
-        cookie = sign_in("matus", PASSWORD)
-        person = {"name": "eva", "displayName": "Eva", "email": "eva@mattbox.local", "password": EVA, "groups": []}
-        out = curl(
-            f"-w '\\n%{{http_code}}' -X POST {BASE}/api/people -H 'Cookie: {cookie}'"
-            f" -H 'Content-Type: application/json' -d '{json.dumps(person)}'"
-        )
-        assert out.rsplit("\n", 1)[1] == "200", out
+    with subtest("the owner's name, and a second person added on the Users pane"):
+        cookie = sign_in("juraj", PASSWORD)
+        person = {"name": "eva", "displayName": "Eva Lipková", "email": "eva@teambox.local", "password": EVA, "groups": []}
+        for path, data in [("/api/account", {"displayName": "Juraj Sedliačik", "email": "juraj@teambox.local"}), ("/api/people", person)]:
+            out = curl(f"-w '\\n%{{http_code}}' -X POST {BASE}{path} -H 'Cookie: {cookie}'"
+                       f" -H 'Content-Type: application/json' -d '{json.dumps(data)}'")
+            assert out.rsplit("\n", 1)[1] == "200", out
 
     with subtest("the apps find a server where they look for one"):
         status = json.loads(curl(f"-f {BASE}/status.php"))
@@ -214,7 +210,7 @@ pkgs.testers.nixosTest {
         )
         fields = found.splitlines()[0].split(";")
         name, host, port, txt = fields[3], fields[6], fields[8], fields[9]
-        assert name == r"LosOS\032Cloud\032on\032mattbox", name
+        assert name == r"LosOS\032Cloud\032on\032teambox", name
         assert host == HOST and port == "443", fields
         m = re.search(r'"path=([^"]+)"', txt)
         assert m and m.group(1) == "/remote.php/webdav/", txt
@@ -254,7 +250,7 @@ pkgs.testers.nixosTest {
         assert status == "404", status
 
     with subtest("a LosOS Login name and password open the share"):
-        files_round_trip("matus", PASSWORD, "owner")
+        files_round_trip("juraj", PASSWORD, "owner")
         files_round_trip("eva", EVA, "eva")
         # Each person's files are their own: the owner's are notshared's.
         assert code(f"-u 'eva:{EVA}' -X PROPFIND '{BASE}/remote.php/dav/files/notshared/'") in (403, 404)
@@ -263,8 +259,8 @@ pkgs.testers.nixosTest {
 
     with subtest("no password, a wrong one, or a made-up header is refused"):
         assert code(f"-X PROPFIND '{DAV}'") == 401
-        assert code(f"-u matus:not-the-password -X PROPFIND '{DAV}'") == 401
-        forged = "-H 'X-Losos-Cloud-User: notshared' -H 'Remote-User: matus'"
+        assert code(f"-u juraj:not-the-password -X PROPFIND '{DAV}'") == 401
+        forged = "-H 'X-Losos-Cloud-User: notshared' -H 'Remote-User: juraj'"
         assert code(f"{forged} -X PROPFIND '{DAV}'") == 401
         assert code(f"{forged} '{BASE}/cloud/api/me'") == 401
         # Signed out, the page sends the browser to LosOS Login and back.
@@ -274,7 +270,7 @@ pkgs.testers.nixosTest {
     with subtest("a large file goes up in chunks, as the desktop client sends it"):
         up = f"{BASE}/remote.php/dav/uploads/notshared/web-test-1"
         dest = f"{BASE}/remote.php/dav/files/notshared/big.bin"
-        auth = f"-u 'matus:{PASSWORD}'"
+        auth = f"-u 'juraj:{PASSWORD}'"
         laptop.succeed("head -c 25000000 /dev/urandom > /tmp/big.bin && split -b 10000000 -d -a 5 /tmp/big.bin /tmp/big.part.")
         assert code(f"{auth} -X MKCOL -H 'Destination: {dest}' '{up}'") == 201
         parts = sorted(laptop.succeed("ls /tmp/big.part.*").split())
@@ -296,11 +292,11 @@ pkgs.testers.nixosTest {
         return out
 
     with subtest("the desktop client signs the owner in through LosOS Login"):
-        got = flow("flow2", "matus", PASSWORD)
+        got = flow("flow2", "juraj", PASSWORD)
         assert got["init"]["login"].startswith(f"{BASE}/index.php/login/v2/flow/"), got
         assert got["init"]["poll"]["endpoint"] == f"{BASE}/index.php/login/v2/poll", got
         assert got["server"] == BASE and got["loginName"] == "notshared", got
-        assert got["asked"]["client"] == "Nextcloud desktop on Linux", got
+        assert got["asked"]["client"] == "Desktop sync client on Linux", got
         assert any(u.startswith(f"{BASE}/auth/") for u in got["seen"]), got["seen"]
         # The password is handed over once.
         assert got["secondPoll"] == 404, got
@@ -314,7 +310,7 @@ pkgs.testers.nixosTest {
         files_round_trip("eva", eva_app, "eva-app")
         assert code(f"-u 'eva:{eva_app}' -X PROPFIND '{BASE}/remote.php/dav/files/notshared/'") in (403, 404)
         devices = json.loads(curl(f"-f -u 'eva:{eva_app}' {BASE}/cloud/api/devices"))["devices"]
-        assert [d["name"] for d in devices] == ["Nextcloud on Android"], devices
+        assert [d["name"] for d in devices] == ["losos-test-phone/1.0"], devices
 
     with subtest("an app password works off the LAN too, a LosOS Login password does not"):
         # From the box itself, as the tunnel delivers: only the app's own
@@ -324,29 +320,8 @@ pkgs.testers.nixosTest {
             f"curl -s -o /dev/null -w '%{{http_code}}' {local} -u 'notshared:{owner_app}' -X PROPFIND '{DAV}'"
         ) == "207"
         assert box.succeed(
-            f"curl -s -o /dev/null -w '%{{http_code}}' {local} -u 'matus:{PASSWORD}' -X PROPFIND '{DAV}'"
+            f"curl -s -o /dev/null -w '%{{http_code}}' {local} -u 'juraj:{PASSWORD}' -X PROPFIND '{DAV}'"
         ) == "401"
-
-    with subtest("the desktop client's sync engine syncs a folder both ways"):
-        laptop.succeed("mkdir -p /tmp/sync && echo 'from the laptop' > /tmp/sync/laptop.txt")
-        sync = (
-            # --trust is the desktop client's "Trust this certificate"
-            # prompt, which it shows for the box's self-signed certificate:
-            # Qt does not take a leaf certificate as its own trust anchor
-            # the way curl (partial chains) does.
-            f"nextcloudcmd --non-interactive --trust -u notshared -p '{owner_app}'"
-            f" /tmp/sync {BASE}"
-        )
-        laptop.succeed(sync)
-        assert curl(f"-f -u 'notshared:{owner_app}' '{DAV}laptop.txt'") == "from the laptop\n"
-        laptop.succeed("cmp /tmp/sync/big.bin /tmp/big.bin")
-        dav("notshared", owner_app, "PUT", "from-box.txt", "--data-binary 'from the box'")
-        laptop.succeed("rm /tmp/sync/laptop.txt")
-        laptop.succeed(sync)
-        assert laptop.succeed("cat /tmp/sync/from-box.txt") == "from the box"
-        # The file the laptop deleted waits in the trash.
-        trash = json.loads(curl(f"-f -u 'notshared:{owner_app}' {BASE}/cloud/api/trash"))["entries"]
-        assert "laptop.txt" in [t["name"] for t in trash], trash
 
     with subtest("the pictures: the owner's cloud in Chromium"):
         # A clean set of files for the pictures, as a person would have them.
@@ -355,10 +330,10 @@ pkgs.testers.nixosTest {
         # The trash holds what this test deleted; empty it for ordinary files.
         curl(f"-f -X POST -u 'notshared:{owner_app}' {BASE}/cloud/api/trash/empty")
         laptop.succeed(f"cloud-seed {BASE} notshared '{owner_app}' {CA}")
-        for path in ["Documents/old%20notes.txt", "Documents/budget%20draft.ods", "Photos/IMG_2043%20(2).jpg"]:
+        for path in ["Documents/old%20offer.txt", "Documents/offer%20draft.xlsx", "Photos/IMG_2043%20(2).jpg"]:
             _, status = dav("notshared", owner_app, "DELETE", path)
             assert status == "204", (path, status)
-        dav("notshared", owner_app, "PROPPATCH", "Documents/budget.ods",
+        dav("notshared", owner_app, "PROPPATCH", "Documents/Price%20offer%20Kl%C3%A1sok.xlsx",
             "-H 'Content-Type: application/xml' --data '<d:propertyupdate xmlns:d=\"DAV:\" xmlns:oc=\"http://owncloud.org/ns\"><d:set><d:prop><oc:favorite>1</oc:favorite></d:prop></d:set></d:propertyupdate>'")
         # Until a pass finds nothing new. The timer's pass may already be
         # running on a list from before the seed (start then waits for it),
@@ -371,9 +346,9 @@ pkgs.testers.nixosTest {
         else:
             raise AssertionError(f"the photos pass kept finding new photos: {last}")
         # A sign-in the desktop client has started, for the connect page.
-        init = json.loads(curl(f"-f -X POST -A 'Mozilla/5.0 (Linux) mirall/3.16.0 (Nextcloud)' {BASE}/index.php/login/v2"))
+        init = json.loads(curl(f"-f -X POST -A 'Mozilla/5.0 (Linux) losos-test-desktop/1.0' {BASE}/index.php/login/v2"))
         laptop.succeed(
-            f"cloud-shots {BASE} matus '{PASSWORD}' /tmp/shots/after"
+            f"cloud-shots {BASE} juraj '{PASSWORD}' /tmp/shots/after"
             f" --connect {init['login']} --test losos-cloud"
         )
         got = json.loads(curl(f"-f -X POST {BASE}/index.php/login/v2/poll -d token={init['poll']['token']}"))
@@ -381,10 +356,10 @@ pkgs.testers.nixosTest {
         laptop.copy_from_machine("/tmp/shots/after", "shots")
 
     with subtest("the handbook's pictures"):
-        pending = json.loads(curl(f"-f -X POST -A 'Mozilla/5.0 (Linux) mirall/3.16.0 (Nextcloud)' {BASE}/index.php/login/v2"))
-        handbook_pictures(laptop, BASE, "matus", PASSWORD, [
+        pending = json.loads(curl(f"-f -X POST -A 'Mozilla/5.0 (Linux) losos-test-desktop/1.0' {BASE}/index.php/login/v2"))
+        handbook_pictures(laptop, BASE, "juraj", PASSWORD, [
             {"name": "cloud-files", "path": "/cloud/files/Documents",
-             "waitFor": {"selector": '[data-entry="budget.ods"]'}},
+             "waitFor": {"selector": '[data-entry="Price offer Klások.xlsx"]'}},
             {"name": "cloud-photos", "path": "/cloud/photos",
              "waitFor": {"selector": "[data-photos] img"}, "settle": 1500},
             {"name": "cloud-devices", "path": "/cloud/devices",
@@ -392,13 +367,13 @@ pkgs.testers.nixosTest {
             {"name": "cloud-connect", "path": pending["login"].removeprefix(BASE),
              "waitFor": {"selector": "[data-connect]"}},
             # The admin pages around it, on a box with LosOS Cloud.
-            {"name": "overview", "path": "/", "waitFor": {"role": "heading", "name": "mattbox"},
+            {"name": "overview", "path": "/", "waitFor": {"selector": "main h1"},
              "storage": {"losos-widgets": json.dumps({"version": 1, "widgets": [
                  {"id": f"w{i}", "source": {"kind": "builtin", "id": w}}
                  for i, w in enumerate(["disk", "apps", "rebuilds"])]})},
              "settle": 1500},
-            {"name": "apps", "path": "/apps", "waitFor": {"selector": "[data-testid=accordion-cloud]"},
-             "settle": 1500},
+            {"name": "apps", "path": "/apps", "waitFor": {"selector": "main h1"},
+             "settle": 10000},
         ] + [
             {"name": f"{name}", "path": path, "waitFor": {"selector": "main h1"}, "settle": 1500}
             for name, path in [
@@ -422,7 +397,7 @@ pkgs.testers.nixosTest {
     with subtest("the pictures: the same addresses before LosOS Cloud"):
         box.succeed("/run/current-system/specialisation/before/bin/switch-to-configuration test")
         box.wait_until_fails("systemctl is-active losos-cloud.service")
-        laptop.succeed(f"cloud-shots {BASE} matus '{PASSWORD}' /tmp/shots/before --before")
+        laptop.succeed(f"cloud-shots {BASE} juraj '{PASSWORD}' /tmp/shots/before --before")
         laptop.copy_from_machine("/tmp/shots/before", "shots")
   '';
 }

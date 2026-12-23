@@ -293,8 +293,8 @@ pub fn enrollable(b: &SyncBox) -> bool {
     dns_label(&b.id) && dns_name(&b.hostname) && !b.token.trim().is_empty()
 }
 
-/// The rke2 server token of a cluster's control plane, derived from the
-/// cluster secret so every gateway of the cluster arrives at the same one
+/// The Docker Swarm manager token of a cluster's control plane, derived from
+/// the cluster secret so every gateway of the cluster arrives at the same one
 /// without another value to hand around; the tests pin the derivation.
 #[must_use]
 pub fn rke2_token(secret: &str) -> String {
@@ -571,7 +571,7 @@ mod tests {
         let mut moved = own.clone();
         moved.name = "lab".into();
         assert_eq!(peers.urls(&moved, self_url), ["http://gw-a.local:8443"]);
-        assert!(peers.members().is_empty());
+        assert_eq!(peers.members(), [] as [std::string::String; 0]);
     }
 
     #[test]

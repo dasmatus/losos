@@ -47,8 +47,7 @@ impl Inbox {
         };
         let resource = url::form_urlencoded::parse(req.query_string().as_bytes())
             .find(|(k, _)| k == "resource")
-            .map(|(_, v)| v.into_owned())
-            .unwrap_or_default();
+            .map_or_default(|(_, v)| v.into_owned());
         let Some(name) = ap::WebFinger::name(&resource, &host).map(str::to_string) else {
             return HttpResponse::NotFound().finish();
         };

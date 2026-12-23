@@ -17,7 +17,7 @@ status page an audience can watch. It is **not** a replacement for the edge VPS
 | Reconciler (prune by TTL, Traefik routes, tunnel config file) | timer, every 15 s | runs once per request; the tunnel file lands on the function's scratch disk and `/status/traefik` shows the routes Traefik's HTTP provider would read |
 | Tunnel server (`:2333`, QUIC with a TCP fallback) | yes | **no** — a listener holding long-lived connections has no serverless shape |
 | Traefik, per-tenant TLS, `*.publicDomain` routing | yes | **no** — nothing to forward to without the tunnel |
-| rke2 mesh control plane, `/cluster/join` | optional | **no** (`/cluster/join` → 503, as on a proxy-only edge) |
+| Docker Swarm mesh control plane, `/cluster/join` | optional | **no** (`/cluster/join` → 503, as on a proxy-only edge) |
 | Market (USDC and coins), `/market/*` | optional | **no** (`/market/*` → 503, as on an edge with the market off) |
 | `/tunnel-pin` | yes | 404 (no tunnel to pin a certificate for) |
 | `/identity`, `/identity/public-key`, `/identity/cert` | yes | 404 (no disk to keep an identity key on; this host is never official) |

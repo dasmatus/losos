@@ -53,9 +53,12 @@ Speichern, ohne Rebuild.
 ### Hintergrund {#background}
 
 Alle wählen ihren eigenen, und er begleitet sie in jeden Browser, in dem sie
-sich anmelden; die Wahl von jemand anderem ändert ihre Seite nicht. Wähle
-eines der drei mitgelieferten Bilder oder lade ein eigenes hoch (PNG, JPEG,
-WebP oder GIF, bis 8 MiB). Der Regler **Schleier** legt die Seitenfarbe
+sich anmelden; die Wahl von jemand anderem ändert ihre Seite nicht. Solange
+niemand etwas wählt, sind es *Pixel*, ein Feld aus wandernden Quadraten in
+der Farbe der Person. Wähle stattdessen eines der drei mitgelieferten Bilder
+oder lade ein GIF, PNG, JPEG oder WebP bis 24 MiB hoch. Ein GIF läuft, außer
+in einem Browser, der weniger Bewegung wünscht; der zeigt sein erstes Bild.
+Der Regler **Schleier** legt die Seitenfarbe
 über das Bild, von 20 % bis 90 %, damit Text im hellen wie im dunklen Theme
 lesbar bleibt. *Schlicht* entfernt das Bild wieder. LosOS Cloud und LosOS
 Git zeigen ihn auch hinter ihren Seiten.
@@ -198,8 +201,10 @@ nennen. Die Namen `notshared`, `shared` und `losos` sind für die
 eigenen Konten der Box reserviert.
 
 Jede Person mit der Gruppe `losos-account` (Eigenes Konto im Bereich
-Benutzer) pflegt ihren eigenen Namen, ihre E-Mail-Adresse und ihr Passwort
-über `GET` und `POST /api/account`. Authenticator-App und Passkeys hält
+Benutzer) pflegt ihren eigenen Namen und ihr Passwort über `GET` und
+`POST /api/account`. Ihre E-Mail-Adresse, `<name>@` und dahinter
+`losos.mail.domain`, macht lososd und schreibt sie bei jedem Start neu in die
+Personendatei. Authenticator-App und Passkeys hält
 LosOS Login, der eigene Anmeldedienst der Box, in seiner Datenbank unter
 `/var/lib/losos-login`, und das Geheimnis jeder App versiegelt es mit einem
 Schlüssel aus dem Speicher der Zugangsdaten. Der Bereich Dein Konto fügt sie
@@ -304,7 +309,7 @@ Appliance es nie liest.
 
 Jedes Apply, jede Speicheränderung und jedes Zurücksetzen auf
 Werkseinstellungen ist ein Commit in `/etc/nixos`, dem Repository, das
-`losos-ctl install` angelegt hat. Der Commit ist nach den Einstellungen
+der Installer angelegt hat. Der Commit ist nach den Einstellungen
 benannt, die er geändert hat, `Change hostName, cluster.enable`, mit dem
 Vorher und Nachher jeder Einstellung im Body. **Einstellungen, Historie** listet
 die letzten vierzig.
@@ -340,24 +345,6 @@ losos-config.git`). Das Repository ist privat, ein Rechner braucht daher
 ein eigenes Token (`losos repos setup`, [Der Terminal-Client](../manual/terminal)).
 lososd spricht mit LosOS Repos über dessen Loopback-Port mit dem Admin-Token
 und handelt mit `X-Losos-As` als Eigentümer, wo ein Aufruf dessen ist.
-
-### Umzug von Forgejo {#moving-from-forgejo}
-
-Eine Box, auf der Forgejo lief, bringt dessen Einträge selbst nach LosOS
-Git, beim ersten Start nach dem Update und bevor LosOS Repos antwortet:
-Repositorys, Konten, Mitarbeitende, Zugriffstokens (die alten Werte
-funktionieren weiter für git und die API), Labels, Issues, Pull Requests,
-Kommentare, Zuständige und Anhänge. Aus einer Organisation wird ein Konto
-mit demselben Namen.
-
-Der Bericht ist `/var/lib/losos-repos/forgejo/import.json`. Er zählt, was
-Forgejo hatte und was übernommen wurde, Tabelle für Tabelle, und nennt,
-was nicht übernommen wurde, etwa Meilensteine, Releases und
-Zeitleisteneinträge. Daneben bleibt ein vollständiger Dump der Datenbank
-von Forgejo (`forgejo.sql`, auf einer nativen Box `forgejo.db`), und der
-Ordner von Forgejo sowie die Postgres-Daten bleiben, wo sie waren. Schlägt
-der Umzug fehl, ändert sich nichts, und er wird beim nächsten Start erneut
-versucht; LosOS Repos bedient die Repositorys solange.
 
 ### Box-weite App-Einstellungen {#box-wide-app-settings}
 
@@ -478,7 +465,7 @@ werden, sodass er auch ohne offenen Tab weiterläuft:
 5. `losos-factory-wipe.service` läuft früh im nächsten Bootvorgang, vor
    `sysinit.target` und vor jedem Dienst, dem die Daten gehören, und löscht
    alles unter `/var` auf `/persist`: die Daten und Datenbanken jeder App,
-   den Zustand beider Kubernetes-Instanzen, die Personendatei, die
+   den Zustand von Rootless Docker und Docker Swarm, die Personendatei, die
    Passwort-Hashes der Windows-Freigaben, die Onion-Schlüssel, die
    Geheimnisse, die Logs und die Caches. Er behält nur, was nichts vom
    Besitzer enthält: die UIDs der Konten, den Bericht des Löschens, welcher

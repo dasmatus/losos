@@ -424,12 +424,12 @@ await check('the palette offers the issues given to the person, finds one by key
 await check('without LosOS Repos the palette shows no issues group at all', async () => {
   const { page } = await open({ pins: [] });
   await page.route('**/repos/api/v1/tracker**', (route) => json(route, 404, { error: 'not found' }));
+  const answered = page.waitForResponse('**/repos/api/v1/tracker**');
   const field = await openPalette(page);
   await field.fill('storage');
   const palette = page.locator('dialog[open]');
-  await palette.getByRole('option').first().waitFor();
-  await page.waitForTimeout(400);
-  assert.equal(await palette.getByRole('group', { name: 'Issues in LosOS Repos', exact: true }).count(), 0);
+  await Promise.all([answered, palette.getByRole('option').first().waitFor()]);
+  await palette.getByRole('group', { name: 'Issues in LosOS Repos', exact: true }).waitFor({ state: 'detached' });
   await page.close();
 });
 

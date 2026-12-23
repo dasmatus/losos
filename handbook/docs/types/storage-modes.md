@@ -25,7 +25,8 @@ anywhere else. The disk has two parts:
 ## Shared with the mesh
 
 The box lends room it is not using to the mesh. That room joins a
-replicated pool, which Longhorn runs across the boxes of one edge. In return
+replicated pool, which Hivemind runs across the boxes of the Docker Swarm
+mesh over the encrypted `losos-mesh` overlay. In return
 the box can claim room in the pool itself. Three things hold:
 
 ![The mesh: three boxes each keep their owner's files to themselves and lend the room they are not using to one replicated pool; below, a 23:00 to 07:00 window when spare time is lent, only while idle.](../img/mesh.svg)
@@ -37,7 +38,9 @@ the box can claim room in the pool itself. Three things hold:
   box does not load the key, and the directory is unreadable even to the box
   itself. Your own files, under `notshared`, and the shared data cannot read
   each other.
-- Sharing needs a reachable edge. Without one, the box refuses the switch.
+- Sharing with the edge-routed pool needs a reachable edge. Without one, the
+  box refuses the switch; a Docker Swarm mesh on the LAN can still start or
+  join without an edge.
 - The switch sits on the **Market** pane, because lending disk and being paid
   for it are one decision. It works whether or not the edge offers the
   market to this box.

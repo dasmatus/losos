@@ -1,9 +1,9 @@
 //! Second factors in the session file, beside the sessions: one sealed
 //! authenticator app secret per person, any number of passkeys, and the
 //! random handle each person's passkeys carry. Plain SQL over a borrowed
-//! connection, so `losos-login` and lososd ([`crate::login`]) share it.
+//! database, so `losos-login` and lososd ([`crate::login`]) share it.
 
-use rusqlite::{params, Connection, OptionalExtension};
+use crate::signon::sql::{SqlDb, SqlValue};
 
 /// A person's authenticator app.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -32,15 +32,15 @@ pub struct Summary {
     pub passkeys: Vec<String>,
 }
 
-/// The factor tables through one connection.
+/// The factor tables through one database.
 pub struct Rows<'c> {
-    pub(super) conn: &'c Connection,
+    pub(super) db: &'c SqlDb,
 }
 
 impl<'c> Rows<'c> {
     #[must_use]
-    pub fn new(conn: &'c Connection) -> Rows<'c> {
-        Rows { conn }
+    pub fn new(db: &'c SqlDb) -> Rows<'c> {
+        Rows { db }
     }
 
     pub(super) fn stamp(seconds: u64) -> i64 {
@@ -54,51 +54,56 @@ impl<'c> Rows<'c> {
     /// Make the tables if they are missing.
     ///
     /// # Errors
-    /// When SQLite fails.
-    pub fn create(&self) -> rusqlite::Result<()> {
-        self.conn.execute_batch(
+    /// When the database fails.
+    pub fn create(&self) -> anyhow::Result<()> {
+        self.db.execute_batch(&[
             "CREATE TABLE IF NOT EXISTS totp (
                name TEXT PRIMARY KEY, sealed BLOB NOT NULL, created INTEGER NOT NULL,
-               used_step INTEGER);
-             CREATE TABLE IF NOT EXISTS passkeys (
+               used_step INTEGER)",
+            "CREATE TABLE IF NOT EXISTS passkeys (
                id BLOB PRIMARY KEY, name TEXT NOT NULL, label TEXT NOT NULL, cose BLOB NOT NULL,
-               sign_count INTEGER NOT NULL, created INTEGER NOT NULL, used INTEGER);
-             CREATE INDEX IF NOT EXISTS passkeys_name ON passkeys (name);
-             CREATE TABLE IF NOT EXISTS passkey_people (
-               name TEXT PRIMARY KEY, handle BLOB NOT NULL UNIQUE);",
-        )?;
+               sign_count INTEGER NOT NULL, created INTEGER NOT NULL, used INTEGER)",
+            "CREATE INDEX IF NOT EXISTS passkeys_name ON passkeys (name)",
+            "CREATE TABLE IF NOT EXISTS passkey_people (
+               name TEXT PRIMARY KEY, handle BLOB NOT NULL UNIQUE)",
+        ])?;
         self.add_carried_columns()
     }
 
     /// `name`'s authenticator app, if they added one.
     ///
     /// # Errors
-    /// When SQLite fails.
-    pub fn app(&self, name: &str) -> rusqlite::Result<Option<AppRow>> {
-        self.conn
-            .query_row(
-                "SELECT sealed, created, used_step FROM totp WHERE name = ?1",
-                params![name],
-                |row| {
-                    Ok(AppRow {
-                        sealed: row.get(0)?,
-                        created: Self::seconds(row.get(1)?),
-                        used_step: row.get::<_, Option<i64>>(2)?.map(Self::seconds),
-                    })
-                },
-            )
-            .optional()
+    /// When the database fails.
+    pub fn app(&self, name: &str) -> anyhow::Result<Option<AppRow>> {
+        let row = self.db.query_opt(
+            "SELECT sealed, created, used_step FROM totp WHERE name = ?1",
+            &[SqlValue::text(name)],
+        )?;
+        row.map(|row| {
+            Ok(AppRow {
+                sealed: row.blob(0)?,
+                created: Self::seconds(row.int(1)?),
+                used_step: row.opt_int(2)?.map(Self::seconds),
+            })
+        })
+        .transpose()
     }
 
     /// Keep `sealed` as `name`'s app, replacing one they had, with the
     /// step its first code was taken in.
     ///
     /// # Errors
-    /// When SQLite fails.
-    pub fn put_app(&self, name: &str, sealed: &[u8], step: u64, now: u64) -> rusqlite::Result<()> {
-        self.conn.execute(
-            "INSERT OR REPLACE INTO totp (name, sealed, created, used_step) VALUES (?1, ?2, ?3, ?4)",
-            params![name, sealed, Self::stamp(now), Self::stamp(step)],
+    /// When the database fails.
+    pub fn put_app(&self, name: &str, sealed: &[u8], step: u64, now: u64) -> anyhow::Result<()> {
+        self.db.execute(
+            "INSERT OR REPLACE INTO totp (name, sealed, created, used_step)
+             VALUES (?1, ?2, ?3, ?4)",
+            &[
+                SqlValue::text(name),
+                SqlValue::blob(sealed),
+                SqlValue::Int(Self::stamp(now)),
+                SqlValue::Int(Self::stamp(step)),
+            ],
         )?;
         Ok(())
     }
@@ -107,11 +112,11 @@ impl<'c> Rows<'c> {
     /// later one was taken already, so a code is good once.
     ///
     /// # Errors
-    /// When SQLite fails.
-    pub fn use_step(&self, name: &str, step: u64) -> rusqlite::Result<bool> {
-        let changed = self.conn.execute(
+    /// When the database fails.
+    pub fn use_step(&self, name: &str, step: u64) -> anyhow::Result<bool> {
+        let changed = self.db.execute(
             "UPDATE totp SET used_step = ?2 WHERE name = ?1 AND (used_step IS NULL OR used_step < ?2)",
-            params![name, Self::stamp(step)],
+            &[SqlValue::text(name), SqlValue::Int(Self::stamp(step))],
         )?;
         Ok(changed == 1)
     }
@@ -119,11 +124,11 @@ impl<'c> Rows<'c> {
     /// Remove `name`'s app; whether there was one.
     ///
     /// # Errors
-    /// When SQLite fails.
-    pub fn remove_app(&self, name: &str) -> rusqlite::Result<bool> {
+    /// When the database fails.
+    pub fn remove_app(&self, name: &str) -> anyhow::Result<bool> {
         Ok(self
-            .conn
-            .execute("DELETE FROM totp WHERE name = ?1", params![name])?
+            .db
+            .execute("DELETE FROM totp WHERE name = ?1", &[SqlValue::text(name)])?
             > 0)
     }
 }

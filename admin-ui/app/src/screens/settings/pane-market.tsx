@@ -436,7 +436,7 @@ function ShelfRow({
       toast.status(
         t("panes.market.orderPlaced"),
         invoicePayDetail(t, reply.stablecoin, chain),
-        { id: ORDER_STATUS, duration: Infinity },
+        { id: ORDER_STATUS, duration: Infinity, keep: true },
       );
       return;
     }

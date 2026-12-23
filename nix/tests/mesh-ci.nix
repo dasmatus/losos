@@ -23,12 +23,11 @@
 #
 # Without KVM the boxes are slow; every wait here is generous for that.
 #
-# `screens = true` (the check losos-mesh-ci-screens) also gives boxa the
-# real admin UI behind LosOS Login and puts a laptop with a browser on the
-# LAN, which takes the pull request's pictures of the Mesh CI pages once the
-# runs are done. `before`, a path to an earlier admin-ui/app, builds that UI
-# instead, boots only boxa and the laptop, and takes the same addresses,
-# for the Before column:
+# `screens = true` (check losos-mesh-ci-screens) gives boxa the real admin UI
+# behind LosOS Login and a laptop on the LAN that shoots the Mesh CI pages and
+# the Mesh pane with the edge. `before`, a path to an earlier admin-ui/app,
+# builds that UI instead, boots only boxa and the laptop, and takes the same
+# addresses, for the Before column:
 #
 #   nix build --impure --expr '(import ./nix/tests/mesh-ci.nix {
 #     pkgs = (builtins.getFlake (toString ./.)).inputs.nixpkgs.legacyPackages.x86_64-linux;
@@ -61,14 +60,6 @@ let
     # The earlier UI shares this one's lock file, so its node_modules too.
     lososPkgs.losos-admin-ui.overrideAttrs (_: lib.optionalAttrs (!after) { src = before; })
   );
-
-  stubOcc = pkgs.writeShellScriptBin "nextcloud-occ" ''
-    case "$1" in
-      status) echo '{"installed":true,"maintenance":false,"needsDbUpgrade":false}' ;;
-      user:resetpassword) echo "Successfully reset password for $2" ;;
-      *) echo "stub occ: $*" >&2; exit 1 ;;
-    esac
-  '';
 
   # The pictures. The run's address is known only once it exists, so the
   # test script writes the run's shots itself (see `shoot_run` below).
@@ -159,7 +150,7 @@ let
 
   workflows = {
     ci = pkgs.writeText "ci.yml" ''
-      name: CI
+      name: Salmon Linux
       on: [push]
       jobs:
         services:
@@ -186,7 +177,7 @@ let
         ${builtins.readFile ./mesh-ci/build-jobs.yml}
     '';
     slow = pkgs.writeText "slow.yml" ''
-      name: Slow
+      name: Nightly ISO
       on: [workflow_dispatch]
       jobs:
         wait:
@@ -214,7 +205,7 @@ let
             - run: echo after the links
     '';
     private = pkgs.writeText "private.yml" ''
-      name: Private
+      name: Offer totals
       on: [push]
       jobs:
         home:
@@ -228,12 +219,12 @@ let
     networking.firewall.allowedTCPPorts = [ 8443 ];
     environment.etc."losos-test/tenants.json".text = builtins.toJSON {
       boxa = {
-        hostname = "mattbox";
+        hostname = "teambox";
         token_file = "/var/lib/reg/boxa.token";
         cluster = true;
       };
       boxb = {
-        hostname = "evabox";
+        hostname = "labbox";
         token_file = "/var/lib/reg/boxb.token";
         cluster = true;
       };
@@ -302,12 +293,7 @@ let
         ../../modules/tls.nix
         ../../modules/identity.nix
       ];
-      # The real UI signs in through LosOS Login, which claims the box with
-      # a password lososd also gives LosOS Cloud: a stand-in answers that.
-      systemd.services.lososd = lib.mkIf real {
-        path = lib.mkBefore [ stubOcc ];
-        environment.LOSOS_NEXTCLOUD_MODE = lib.mkForce "native";
-      };
+      # The real UI signs in through LosOS Login, which claims the box.
       # lososd reads the owner's choices from overrides.nix, as the admin UI
       # saves them; without it the pages would say the box is in no mesh.
       environment.etc."nixos/modules/overrides.nix" = lib.mkIf real {
@@ -325,11 +311,10 @@ let
         backend.package = lososPkgs.losos-ctl;
         backend.plugins = lososPkgs.losos-plugins;
         admin.ui = if real then ui else stubUi;
-        nextcloud.mode = lib.mkIf real "native";
         git.enable = true;
         identity.enable = real;
         sharingMyStorage = true;
-        # In a mesh as far as the gate goes; rke2 is not imported.
+        # In a mesh as far as the gate goes; the cluster module is not imported.
         cluster.enable = true;
         shared.fscrypt.enable = false;
         edgeGateway = {
@@ -397,7 +382,7 @@ let
         boxa.wait_for_open_port(443)
         # lososd's unit is active a moment before its API answers.
         boxa.wait_until_succeeds("curl -fsS 127.0.0.1:8082/api/health")
-        body = json.dumps({"name": "matus", "password": PASSWORD})
+        body = json.dumps({"name": "juraj", "password": PASSWORD})
         out = laptop.succeed(
             f"curl -sk -w '\\n%{{http_code}}' -X POST https://{BOX}/api/setup/claim "
             f"-H 'Host: {BOX}' -H 'Content-Type: application/json' -d '{body}'"
@@ -412,7 +397,7 @@ let
     def capture(name, plan="/etc/losos-test/plan-pages.json", timeout=1800):
         laptop.succeed(
             f"losos-capture --base https://{BOX} --plan {plan} "
-            f"--out /tmp/screens/{name} --user matus --password '{PASSWORD}'",
+            f"--out /tmp/screens/{name} --user juraj --password '{PASSWORD}'",
             timeout=timeout,
         )
   '';
@@ -495,9 +480,9 @@ let
                  "the overview: Mesh CI in the sidebar",
                  {"ci": {"role": "link", "name": "Mesh CI"}},
                  {"kind": "click", "target": "ci"}),
-            shot("/ci", {"text": "CI #1"},
+            shot("/ci", {"text": "Salmon Linux #1"},
                  "Mesh CI: this box's runner and the runs of the mesh",
-                 {"run": {"text": "CI #1"}, "runner": {"text": "This box's runner"}},
+                 {"run": {"text": "Salmon Linux #1"}, "runner": {"text": "This box's runner"}},
                  {"kind": "click", "target": "run"}),
             shot(run_page, {"text": "services"},
                  "a push's run: two jobs, one on each box",
@@ -529,7 +514,7 @@ let
                       [{"freeze": True}] + dialog),
                  clip={"fps": 60, "ms": 300}),
         ]
-        typed = "matus/site"
+        typed = "juraj/salmon-linux"
         for i in range(1, len(typed) + 1):
             last = i == len(typed)
             film.append(shot(
@@ -590,7 +575,8 @@ let
                 frame.unlink()
 
     with subtest("the handbook's pictures"):
-        handbook_pictures(laptop, f"https://{BOX}", "matus", PASSWORD, [
+        handbook_pictures(laptop, f"https://{BOX}", "juraj", PASSWORD, [
+            {"name": "mesh-list", "path": "/mesh", "waitFor": {"selector": "main"}, "settle": 2000},
             {"name": "mesh-ci", "path": "/ci",
              "waitFor": {"selector": f"a[href='/ci/runs/{site_run}']"}, "settle": 1500},
             {"name": "mesh-ci-run", "path": f"/ci/runs/{site_run}", "waitFor": {"text": "services"},
@@ -670,7 +656,7 @@ let
         # The plugin answers for lci-* containers only.
         refused = boxa.fail(
             "runuser -u shared -- env XDG_CONFIG_HOME=${lososPkgs.losos-ci-pm-plugin}"
-            " ${pm}/bin/pm container stop nextcloud 2>&1"
+            " ${pm}/bin/pm container stop not-a-ci-container 2>&1"
         )
         assert "not a Mesh CI container" in refused, refused
         # Unsigned, it does not load: a copy without the signature is refused.
@@ -689,38 +675,38 @@ let
             timeout=180,
         )
 
-    # Matus and two repositories on boxa, a public one and a private one.
-    forge(boxa, "PUT", "/admin/users/matus", {"full_name": "Matus"})
-    forge(boxa, "PUT", "/admin/users/matus/repos/site", {"private": False})
-    forge(boxa, "PUT", "/admin/users/matus/repos/notes", {"private": True})
-    token = forge(boxa, "POST", "/admin/users/matus/tokens",
+    # Juraj and two repositories on boxa, a public one and a private one.
+    forge(boxa, "PUT", "/admin/users/juraj", {"full_name": "Juraj Sedliačik"})
+    forge(boxa, "PUT", "/admin/users/juraj/repos/salmon-linux", {"private": False})
+    forge(boxa, "PUT", "/admin/users/juraj/repos/price-offers", {"private": True})
+    token = forge(boxa, "POST", "/admin/users/juraj/tokens",
                   {"name": "edge", "scopes": ["write:repository"], "replace": True})["token"]
     key = "${recipe}/key"
     edge.succeed(
-        "mkdir -p /tmp/site/.github/workflows /tmp/notes/.github/workflows",
-        "cp -r ${recipe}/pkg /tmp/site/pkg",
-        f"sed \"s/KEY/$(cat {key})/\" ${workflows.ci} > /tmp/site/.github/workflows/ci.yml",
-        "cp ${workflows.slow} /tmp/site/.github/workflows/slow.yml",
-        "cp ${workflows.links} /tmp/site/.github/workflows/links.yml",
-        "cp ${workflows.private} /tmp/notes/.github/workflows/private.yml",
+        "mkdir -p /tmp/salmon-linux/.github/workflows /tmp/price-offers/.github/workflows",
+        "cp -r ${recipe}/pkg /tmp/salmon-linux/pkg",
+        f"sed \"s/KEY/$(cat {key})/\" ${workflows.ci} > /tmp/salmon-linux/.github/workflows/ci.yml",
+        "cp ${workflows.slow} /tmp/salmon-linux/.github/workflows/slow.yml",
+        "cp ${workflows.links} /tmp/salmon-linux/.github/workflows/links.yml",
+        "cp ${workflows.private} /tmp/price-offers/.github/workflows/private.yml",
     )
 
     def push(repo):
         edge.succeed(
             f"cd /tmp/{repo} && git init -q -b main && git add -A"
-            " && git -c user.name=Matus -c user.email=m@x commit -qm 'Workflows'"
-            f" && git push -q http://matus:{token}@192.168.1.1/git/matus/{repo}.git main"
+            " && git -c user.name='Juraj Sedliačik' -c user.email=juraj@teambox.local commit -qm 'Add the Mesh CI workflows'"
+            f" && git push -q http://juraj:{token}@192.168.1.1/git/juraj/{repo}.git main"
         )
         return edge.succeed(f"git -C /tmp/{repo} rev-parse HEAD").strip()
 
     with subtest("a push runs the workflow's jobs on both boxes of the mesh"):
-        sha = push("site")
+        sha = push("salmon-linux")
         boxa.wait_until_succeeds(
             "curl -fsS -H \"Authorization: Bearer $(" + ADMIN_TOKEN + ")\""
-            " '127.0.0.1:8082/api/ci/runs?owner=matus&repo=site' | jq -e '.runs | length == 1'",
+            " '127.0.0.1:8082/api/ci/runs?owner=juraj&repo=salmon-linux' | jq -e '.runs | length == 1'",
             timeout=300,
         )
-        run_id = api(boxa, "GET", "/api/ci/runs?owner=matus&repo=site")["runs"][0]["id"]
+        run_id = api(boxa, "GET", "/api/ci/runs?owner=juraj&repo=salmon-linux")["runs"][0]["id"]
         site_run = run_id
         run = run_done(boxa, run_id)
         logs = {j["name"]: log_of(boxa, j["id"]) for j in run["jobs"]}
@@ -744,17 +730,17 @@ let
     ${builtins.readFile ./mesh-ci/artifacts.py}
 
     with subtest("a build is no check: the commit carries no Mesh CI status"):
-        statuses = forge(boxa, "GET", f"/repos/matus/site/commits/{sha}/statuses")
+        statuses = forge(boxa, "GET", f"/repos/juraj/salmon-linux/commits/{sha}/statuses")
         assert statuses["statuses"] == [], statuses
 
     with subtest("a private repository's job stays on its own box"):
-        push("notes")
+        push("price-offers")
         boxa.wait_until_succeeds(
             "curl -fsS -H \"Authorization: Bearer $(" + ADMIN_TOKEN + ")\""
-            " '127.0.0.1:8082/api/ci/runs?owner=matus&repo=notes' | jq -e '.runs | length == 1'",
+            " '127.0.0.1:8082/api/ci/runs?owner=juraj&repo=price-offers' | jq -e '.runs | length == 1'",
             timeout=300,
         )
-        run_id = api(boxa, "GET", "/api/ci/runs?owner=matus&repo=notes")["runs"][0]["id"]
+        run_id = api(boxa, "GET", "/api/ci/runs?owner=juraj&repo=price-offers")["runs"][0]["id"]
         run = run_done(boxa, run_id, timeout=900)
         assert run["state"] == "success", run
         job = run["jobs"][0]
@@ -769,7 +755,7 @@ let
                 "chown shared:shared /home/shared/data/canary",
             )
         run_id = api(boxa, "POST", "/api/ci/dispatch",
-                     {"owner": "matus", "repo": "site", "workflow": ".github/workflows/links.yml"})["id"]
+                     {"owner": "juraj", "repo": "salmon-linux", "workflow": ".github/workflows/links.yml"})["id"]
         run = run_done(boxa, run_id, timeout=900)
         job = run["jobs"][0]
         text = log_of(boxa, job["id"])
@@ -784,7 +770,7 @@ let
 
     with subtest("a run started by hand is cancelled, and its containers go"):
         run_id = api(boxa, "POST", "/api/ci/dispatch",
-                     {"owner": "matus", "repo": "site", "workflow": ".github/workflows/slow.yml"})["id"]
+                     {"owner": "juraj", "repo": "salmon-linux", "workflow": ".github/workflows/slow.yml"})["id"]
         boxa.wait_until_succeeds(
             "curl -fsS -H \"Authorization: Bearer $(" + ADMIN_TOKEN + ")\""
             f" 127.0.0.1:8082/api/ci/runs/{run_id} | jq -e '.jobs[0].state == \"running\"'",
@@ -825,14 +811,14 @@ pkgs.testers.nixosTest {
   nodes = {
     boxa = boxNode {
       id = "boxa";
-      hostName = "mattbox";
+      hostName = "teambox";
       real = shoot;
     };
   }
   // lib.optionalAttrs after {
     boxb = boxNode {
       id = "boxb";
-      hostName = "evabox";
+      hostName = "labbox";
     };
     edge = edgeNode;
   }

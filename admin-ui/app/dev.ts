@@ -8,8 +8,10 @@
  * build.ts bundles it. The fixed-name files build.ts writes beside the
  * pages are made here on request instead. */
 import index from "./index.html";
+import answer from "./chat/answer.html";
 import chat from "./chat/index.html";
 import manage from "./manage/index.html";
+import install from "./install/index.html";
 import cloud from "./cloud/index.html";
 import kb from "./kb/index.html";
 import wiki from "./wiki/index.html";
@@ -21,9 +23,6 @@ import { devWorkers, workers } from "./bundler";
 
 const root = import.meta.dirname;
 const api = Bun.env["LOSOS_API_ORIGIN"] ?? "http://127.0.0.1:8082";
-/* On-device AI's model files (nix build .#losos-on-device-ai), served at
- * /ai-model/ when named; otherwise the dev server has none. */
-const onDeviceAiDir = Bun.env["LOSOS_ON_DEVICE_AI_DIR"];
 // LosOS Cloud's API: `losos-cloud serve --listen 127.0.0.1:8095
 // --trust-header` and a header-setting proxy, or a box.
 const cloudApi = Bun.env["LOSOS_CLOUD_ORIGIN"] ?? "http://127.0.0.1:8095";
@@ -58,7 +57,7 @@ const css = { "Content-Type": "text/css", "Cache-Control": "no-store" };
 /* Each page's own route, under /_page/, is Bun's bundled HTML; the paths
  * a browser asks for answer with that HTML, its placeholder made into the
  * classic tag (build.ts's classicScripts). */
-const PAGES = { index, chat, manage, cloud, kb, wiki, diagrams, guest };
+const PAGES = { index, chat, answer, manage, install, cloud, kb, wiki, diagrams, guest };
 type Page = keyof typeof PAGES;
 const pageRoutes = Object.fromEntries(Object.entries(PAGES).map(([name, html]) => [`/_page/${name}`, html]));
 
@@ -91,15 +90,6 @@ const server = Bun.serve({
     "/app-frame/runtime.js": async () => new Response((await appFrame(false)).js, { headers: js }),
     "/app-frame/runtime.css": async () => new Response((await appFrame(false)).css, { headers: css }),
     ...Object.fromEntries(copiedFiles().map(([path, src]) => [`/${path}`, () => new Response(Bun.file(src))])),
-    "/ai-model/*": async (req: Request) => {
-      if (onDeviceAiDir === undefined || onDeviceAiDir === "") return new Response("not found", { status: 404 });
-      const url = new URL(req.url);
-      const rel = decodeURIComponent(url.pathname.slice("/ai-model/".length));
-      if (rel.includes("..") || rel.startsWith("/")) return new Response("no", { status: 403 });
-      const file = Bun.file(`${onDeviceAiDir}/${rel}`);
-      if (await file.exists()) return new Response(file);
-      return new Response("not found", { status: 404 });
-    },
     ...Object.fromEntries([...built.files].map(([path, blob]) => [path, () => new Response(blob, { headers: js })])),
     "/api/*": proxy(api),
     // The first-run wizard's step 1 reads /setup/state.json, the box's name
@@ -114,8 +104,10 @@ const server = Bun.serve({
     }),
     // A knowledge base's data, read as nobody.
     "/kb/api/*": proxy(cloudApi, { keepHost: true }),
+    "/chat/answer.html": page("answer"),
     "/chat/*": page("chat"),
     "/manage/*": page("manage"),
+    "/install/*": page("install"),
     "/cloud/*": page("cloud"),
     "/kb/*": page("kb"),
     // LosOS Repos is a screen of the admin SPA; /git/* falls through to index.

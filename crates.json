@@ -118,6 +118,12 @@
       "why": "losos, the terminal client (admin-ui/tui/README.md). Its suite runs a mock box and edge over TLS and, where util-linux `script` exists, the built binary in a pseudo-terminal."
     },
     {
+      "path": "admin-ui/app/pin-gate",
+      "fmt": true,
+      "test": true,
+      "why": "The LosOS app's pinning gate: the loopback proxy its web view goes through, which holds every connection to a box to the certificate saved for it. Apart from src-tauri so it is linted and tested without WebKitGTK."
+    },
+    {
       "path": "admin-ui/app/src-tauri",
       "fmt": false,
       "test": false,

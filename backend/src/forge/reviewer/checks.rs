@@ -604,7 +604,7 @@ mod tests {
         let ts = "@@ -1,1 +1,2 @@\n x\n+db.query(`SELECT * FROM t WHERE id = ${id}`);\n";
         assert_eq!(found("a.ts", ts), vec![(2, "sql")]);
         let fine = "@@ -1,1 +1,2 @@\n x\n+println!(\"{count} rows SELECTed from the table\");\n";
-        assert!(found("a.rs", fine).is_empty());
+        assert_eq!(found("a.rs", fine), [] as [(u32, &str); 0]);
     }
 
     #[test]
@@ -657,18 +657,18 @@ mod tests {
             vec![(14, "effect-dependencies")]
         );
         let with = "@@ -8,3 +8,4 @@\n   useEffect(() => {\n+    fetch(url).then(setItems);\n   }, [url]);\n";
-        assert!(found("list.tsx", with).is_empty());
+        assert_eq!(found("list.tsx", with), [] as [(u32, &str); 0]);
         // The effect opens above the diff's context: only the whole file
         // shows it.
         let far = "@@ -18,3 +18,3 @@\n       live = false;\n     };\n-  }, [url]);\n+  });\n";
-        assert!(found("list.tsx", far).is_empty());
+        assert_eq!(found("list.tsx", far), [] as [(u32, &str); 0]);
         let head = "x\n".repeat(13)
             + "  useEffect(() => {\n    let live = true;\n    fetch(url).then(setItems);\n    return () => {\n      live = false;\n    };\n  });\n";
         let all = leads("list.tsx", &piece(far), Some(&head));
         assert_eq!(all.len(), 1);
         assert_eq!(all[0].line, 20);
         let multi = "@@ -8,3 +8,6 @@\n   useEffect(() => {\n+    go(a, b);\n   }, [\n+    a,\n+    b,\n+  ]);\n";
-        assert!(found("list.tsx", multi).is_empty());
+        assert_eq!(found("list.tsx", multi), [] as [(u32, &str); 0]);
     }
 
     #[test]
@@ -686,7 +686,7 @@ mod tests {
     #[test]
     fn comments_are_not_code() {
         let p = "@@ -1,1 +1,3 @@\n x\n+# rm -rf $TARGET\n+// x == y\n";
-        assert!(found("a.sh", p).is_empty());
-        assert!(found("a.ts", "@@ -1,1 +1,2 @@\n x\n+// x == y\n").is_empty());
+        assert_eq!(found("a.sh", p), [] as [(u32, &str); 0]);
+        assert_eq!(found("a.ts", "@@ -1,1 +1,2 @@\n x\n+// x == y\n").len(), 0);
     }
 }

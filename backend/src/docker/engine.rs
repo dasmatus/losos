@@ -1,6 +1,6 @@
 //! What lososd asks a Docker daemon.
 
-use super::{Swarm, SwarmJoin};
+use super::{Swarm, SwarmJoin, SwarmNode};
 
 /// One account's container engine. [`super::Daemon`] is the real one.
 pub trait Engine {
@@ -27,6 +27,29 @@ pub trait Engine {
     /// # Errors
     /// The engine refuses: a wrong token, or no manager answers.
     fn swarm_join(&self, join: &SwarmJoin, advertise: &str) -> anyhow::Result<()>;
+
+    /// The nodes the Swarm has, as `/nodes` reports them.
+    ///
+    /// # Errors
+    /// The socket refuses, or the answer is not Docker's.
+    fn swarm_nodes(&self) -> anyhow::Result<Vec<SwarmNode>>;
+
+    /// Joins a Swarm through the given managers with this join token.
+    ///
+    /// # Errors
+    /// The engine refuses: a wrong token, or no manager answers.
+    fn swarm_join_token(
+        &self,
+        managers: &[String],
+        token: &str,
+        advertise: &str,
+    ) -> anyhow::Result<()>;
+
+    /// How many services the Swarm runs; only a manager can say.
+    ///
+    /// # Errors
+    /// The socket refuses, or this engine is no manager.
+    fn swarm_services(&self) -> anyhow::Result<usize>;
 
     /// Leaves the Swarm, forced, so the last manager can leave too.
     ///

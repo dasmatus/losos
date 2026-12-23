@@ -72,10 +72,7 @@ impl Repo {
         // directory holding each lockfile found in the tree.
         for path in files.keys() {
             let base = path.rsplit('/').next().unwrap_or(path);
-            let dir = path
-                .rsplit_once('/')
-                .map(|(d, _)| d.to_string())
-                .unwrap_or_default();
+            let dir = path.rsplit_once('/').map_or_default(|(d, _)| d.to_string());
             if base == "package.json" {
                 if let Ok(text) = fs::read_to_string(self.root.join(path)) {
                     let set = signals.package_scripts.entry(dir.clone()).or_default();

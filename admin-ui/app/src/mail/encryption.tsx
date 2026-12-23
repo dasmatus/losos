@@ -204,7 +204,7 @@ export function KeyDialog({
     setAgain("");
     setArmored("");
     setCurrent("");
-    toast.done(t("mail.pgp.done.set"));
+    toast.done(t("mail.pgp.done.set"), undefined, { keep: true });
   };
 
   const readFile = async (file: File | undefined) => {
@@ -360,7 +360,7 @@ export function KeyDialog({
                           lockKey();
                           onOwn(null);
                           setConfirmRemove(false);
-                          toast.done(t("mail.pgp.done.removed"));
+                          toast.done(t("mail.pgp.done.removed"), undefined, { keep: true });
                         })
                       }
                     >

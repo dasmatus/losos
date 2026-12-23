@@ -72,6 +72,11 @@ export default defineMessages({
     sk: "{subject} bol zastavený: zariadeniu došla pamäť",
     de: "{subject} wurde beendet: der Box ging der Speicher aus",
   },
+  "problems.kind.stoodStill": {
+    en: "The box stood still for more than a minute",
+    sk: "Zariadenie na viac ako minútu zastalo",
+    de: "Die Box stand länger als eine Minute still",
+  },
   "problems.kind.failed": {
     en: "{subject} stopped with an error ({result})",
     sk: "{subject} skončil chybou ({result})",
@@ -90,7 +95,6 @@ export default defineMessages({
   },
   "problems.read": { en: "Read the report", sk: "Prečítať hlásenie", de: "Bericht lesen" },
   "problems.readAndSend": { en: "Read and send", sk: "Prečítať a odoslať", de: "Lesen und senden" },
-  "problems.whatToDo": { en: "What to do", sk: "Čo robiť", de: "Was tun" },
   "problems.dismiss": { en: "Dismiss", sk: "Skryť", de: "Ausblenden" },
   "problems.dismissFailed": {
     en: "Could not dismiss the problem.",

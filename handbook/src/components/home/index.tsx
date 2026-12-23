@@ -206,36 +206,15 @@ export function Tiles({items}: {items: Feature[]}): ReactNode {
   );
 }
 
-export type Step = {title: ReactNode; body: ReactNode; to: string; link: ReactNode};
-
-export function Steps({items}: {items: Step[]}): ReactNode {
-  return (
-    <ol className={styles.steps}>
-      {items.map((s, i) => (
-        <li key={i} className={styles.step}>
-          <span className={styles.stepNumber} aria-hidden="true">
-            {i + 1}
-          </span>
-          <h3 className={styles.itemTitle}>{s.title}</h3>
-          <p className={styles.itemBody}>{s.body}</p>
-          <Link className={styles.more} to={s.to}>
-            {s.link}
-          </Link>
-        </li>
-      ))}
-    </ol>
-  );
-}
-
 /* Planned, each with the page that says how far along it is, and its parts
  * in order with the ones already shipped crossed off. The list is the
  * project page's "What is done and what is planned" plus what the code
  * shows unfinished: nix/gateway/images.nix and payouts.nix are empty, so no box
- * sees an official edge to trade through yet. Longhorn's chart is pinned in
- * modules/options.nix and wired into the edge's rke2 deployment; the remaining pooling gaps are listed in
- * nix/demo/edge-lan/CHECKLIST.md. Nothing goes here that is not built or
- * started. Once every part of a card is done, the card says so; move it up to
- * the features then. */
+ * sees an official edge to trade through yet. Hivemind pools storage over
+ * Docker Swarm's encrypted losos-mesh overlay (modules/cluster.nix); the
+ * remaining pooling gaps are listed in nix/demo/edge-lan/CHECKLIST.md.
+ * Nothing goes here that is not built or started. Once every part of a
+ * card is done, the card says so; move it up to the features then. */
 type Part = {done: boolean; text: ReactNode};
 type Planned = Feature & {parts: Part[]};
 

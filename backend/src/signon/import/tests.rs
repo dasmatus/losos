@@ -10,6 +10,7 @@ use super::source::Source;
 use crate::signon::factor::rows::Rows;
 use crate::signon::factor::seal::SealKey;
 use crate::signon::factor::totp::Totp;
+use crate::signon::sql::SqlDb;
 use rusqlite::Connection;
 
 fn material() -> &'static str {
@@ -45,11 +46,11 @@ fn passkey<'a>(id: &'a [u8], cose: &'a [u8], rp_id: &'a str) -> AutheliaPasskey<
     }
 }
 
-fn import(dir: &tempfile::TempDir, conn: &Connection, now: u64) -> Report {
+fn import(dir: &tempfile::TempDir, db: &SqlDb, now: u64) -> Report {
     let source = Source::open(&dir.path().join("db.sqlite3")).expect("source");
     let carry =
         Carry::new(source, format!("{}\n", material()).as_bytes(), seal(), now).expect("carry");
-    let rows = Rows::new(conn);
+    let rows = Rows::new(db);
     rows.create().expect("tables");
     carry.run(&rows).expect("run")
 }
@@ -60,11 +61,11 @@ fn every_schema_opens_and_a_carried_app_takes_the_old_codes() {
         let dir = tempfile::tempdir().expect("dir");
         let db = AutheliaDb::make(&dir.path().join("db.sqlite3"), version, material());
         db.add_app("eva", ("SHA1", 6, 30), rfc_secret());
-        let conn = Connection::open_in_memory().expect("db");
+        let db = SqlDb::from_connection(Connection::open_in_memory().expect("db"));
         let now = 1_111_111_111;
-        let report = import(&dir, &conn, now);
+        let report = import(&dir, &db, now);
         assert_eq!((report.apps.carried, report.schema), (1, version));
-        let row = Rows::new(&conn).app("eva").expect("read").expect("kept");
+        let row = Rows::new(&db).app("eva").expect("read").expect("kept");
         let secret = seal().open("eva", &row.sealed).expect("opens for eva");
         let app = Totp::from_bytes(secret);
         let original = Totp::from_bytes(b"12345678901234567890".to_vec());
@@ -87,10 +88,10 @@ fn a_passkey_keeps_its_id_key_counter_handle_and_name() {
     let db = AutheliaDb::make(&dir.path().join("db.sqlite3"), 29, material());
     let cose = cose();
     db.add_passkey(&passkey(b"credential-one", &cose, "box.local"));
-    let conn = Connection::open_in_memory().expect("db");
-    let report = import(&dir, &conn, 2_000_000_000);
+    let db = SqlDb::from_connection(Connection::open_in_memory().expect("db"));
+    let report = import(&dir, &db, 2_000_000_000);
     assert_eq!(report.passkeys.carried, 1);
-    let rows = Rows::new(&conn);
+    let rows = Rows::new(&db);
     let kept = rows
         .passkey(b"credential-one")
         .expect("read")
@@ -121,14 +122,14 @@ fn a_second_run_changes_nothing_and_a_factor_set_up_here_stays() {
     db.add_app("oma", ("SHA1", 6, 30), rfc_secret());
     let cose = cose();
     db.add_passkey(&passkey(b"credential-one", &cose, "box.local"));
-    let conn = Connection::open_in_memory().expect("db");
-    let rows = Rows::new(&conn);
+    let db = SqlDb::from_connection(Connection::open_in_memory().expect("db"));
+    let rows = Rows::new(&db);
     rows.create().expect("tables");
     rows.put_app("oma", b"her own app", 5, 6).expect("put");
-    let first = import(&dir, &conn, 1_000);
+    let first = import(&dir, &db, 1_000);
     assert_eq!((first.apps.carried, first.apps.present), (1, 1));
     let before = rows.app("eva").expect("read");
-    let second = import(&dir, &conn, 9_000);
+    let second = import(&dir, &db, 9_000);
     assert_eq!((second.apps.carried, second.apps.present), (0, 2));
     assert_eq!((second.passkeys.carried, second.passkeys.present), (0, 1));
     assert_eq!(rows.app("eva").expect("read"), before);
@@ -149,8 +150,8 @@ fn what_cannot_be_carried_is_named_without_secrets() {
     let mut odd = passkey(b"odd-kind", b"\xa1\x01\x02", "box.local");
     odd.label = "Odd";
     db.add_passkey(&odd);
-    let conn = Connection::open_in_memory().expect("db");
-    let report = import(&dir, &conn, 1_000);
+    let db = SqlDb::from_connection(Connection::open_in_memory().expect("db"));
+    let report = import(&dir, &db, 1_000);
     assert_eq!((report.apps.found, report.apps.carried), (1, 0));
     assert_eq!((report.passkeys.found, report.passkeys.carried), (3, 0));
     let reasons: Vec<(Kind, Reason)> = report

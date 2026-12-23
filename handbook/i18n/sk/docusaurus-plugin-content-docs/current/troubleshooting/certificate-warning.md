@@ -65,6 +65,15 @@ certifikátov a telefón ich má v nastaveniach zabezpečenia.
 - **Chrome hlási, že certifikát „nie je platný pre tento názov“** po
   premenovaní: rovnaká príčina, rovnaké riešenie.
 
+## Inštalácia LosOS ako aplikácie \{#installing-losos-as-an-app}
+
+Prehliadač, ktorý certifikátu nedôveruje, LosOS ako aplikáciu nenainštaluje.
+Chrome a Edge namiesto toho vytvoria odkaz: otvorí sa v okne s nápisom
+„Nezabezpečené“ v lište a stránky sa neotvoria offline. LosOS vtedy ukáže
+pruh **Dôverovať tomuto zariadeniu**, ktorý otvorí ten istý krok ako
+sprievodca. Nainštalujte certifikát, reštartujte prehliadač, odstráňte odkaz
+a nainštalujte LosOS znova.
+
 ## Nemám to jednoducho preklikať? \{#should-i-just-click-through}
 
 Vo vašej vlastnej LAN, pri zariadení, ktoré ste si sami nainštalovali, nie

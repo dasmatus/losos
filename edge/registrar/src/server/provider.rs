@@ -135,7 +135,7 @@ impl Discovery {
             .0
             .read()
             .unwrap_or_else(std::sync::PoisonError::into_inner);
-        s.tenants.as_ref().map(Routes::hosts).unwrap_or_default()
+        s.tenants.as_ref().map_or_default(Routes::hosts)
     }
 
     /// Each service's address, boxes and machines alike

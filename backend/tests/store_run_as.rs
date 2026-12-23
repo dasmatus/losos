@@ -51,7 +51,10 @@ fn a_closed_side_is_a_conflict_with_its_reason_and_writes_nothing() {
         assert_eq!(*closed, Closed::Account(reason));
         assert_eq!(closed.reason(), Some(reason.as_str()));
     }
-    assert!(fake.store.installed.is_empty());
+    assert_eq!(
+        fake.store.installed,
+        [] as [losos_ctl::store::StoreInstalled; 0]
+    );
 }
 
 #[test]

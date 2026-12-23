@@ -1,0 +1,74 @@
+// The crates.json manifest: which crates are linted, and which ones a set
+// of changed files reaches, its path dependents included.
+
+import { existsSync, readdirSync, readFileSync } from "node:fs";
+import * as path from "node:path";
+import { hookRoot } from "./state.ts";
+
+// crates.json lists the workspace's crates and the gates on each
+// (nix/check-crates.ts holds it to the workspace; devenv.nix reads it too).
+// A path ending in /* is every child directory with a Cargo.toml. Read
+// lazily: pre-push re-points hookRoot at a temporary worktree.
+type Crate = { path: string; fmt: boolean; test: boolean };
+
+function expandCrate(c: Crate): Crate[] {
+  if (!c.path.endsWith("/*")) return [c];
+  const parent = c.path.slice(0, -2);
+  return readdirSync(path.join(hookRoot(), parent), { withFileTypes: true })
+    .filter((e) => e.isDirectory() && existsSync(path.join(hookRoot(), parent, e.name, "Cargo.toml")))
+    .map((e) => ({ ...c, path: `${parent}/${e.name}` }))
+    .sort((a, b) => a.path.localeCompare(b.path));
+}
+
+function crateManifest(): Crate[] {
+  return (JSON.parse(readFileSync(path.join(hookRoot(), "crates.json"), "utf8")) as {
+    crates: Crate[];
+  }).crates.flatMap(expandCrate);
+}
+
+/** Every linted crate, as devenv.nix's `linted` and CI's clippy job list them. */
+export function hookCrates(): string[] {
+  return crateManifest()
+    .filter((c) => c.fmt)
+    .map((c) => c.path);
+}
+
+/** The crates a set of changed files reaches, its dependents included: a crate
+ *  that depends on another by path is linted and tested with it, as CI does
+ *  by running every crate. */
+export function hookCratesFor(files: string): string[] {
+  const want = new Set<string>();
+  for (const f of files.split("\n").filter(Boolean)) {
+    for (const c of hookCrates()) {
+      if (f.startsWith(`${c}/`)) want.add(c);
+    }
+    if (f.startsWith("backend/access/")) {
+      want.add("backend");
+      want.add("edge/registrar");
+      want.add("edge/vercel");
+      want.add("admin-ui/tui");
+    }
+    if (f.startsWith("backend/plugins/")) want.add("backend");
+    if (f === "Cargo.toml" || f === "Cargo.lock") for (const c of hookCrates()) want.add(c); // the workspace's
+    if (f.startsWith("edge/registrar/")) want.add("edge/vercel");
+    // speedrun's two crates keep no tests of their own: speedrun-tests has them.
+    if (
+      f.startsWith("tools/speedrun/speedrun/") ||
+      f.startsWith("tools/speedrun/speedrun-core/")
+    ) {
+      want.add("tools/speedrun/speedrun-tests");
+    }
+    if (f === "modules/overrides.nix") want.add("backend");
+    if (
+      f.startsWith("admin-ui/app/src/i18n/") ||
+      f === "admin-ui/app/src/styles/tokens.css" ||
+      f === "admin-ui/app/src/screens/settings/panes.ts" ||
+      f === "admin-ui/themes/brand/salmon-128.png"
+    ) {
+      want.add("admin-ui/tui");
+    }
+  }
+  // The backend crate's path dependencies live inside it.
+  if (want.has("backend/access")) want.add("backend");
+  return hookCrates().filter((c) => want.has(c));
+}

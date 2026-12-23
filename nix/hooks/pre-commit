@@ -11,7 +11,8 @@
 //   pins                  nix/check-pins.ts                   a lock or devenv.yaml
 //   crates                nix/check-crates.ts                 crates.json or a Cargo.toml
 //   line-limit            nix/check-lines.ts: no staged file  any file staged
-//                         over 200 lines, no long file grows
+//                         over 200 lines, no long file grows, and
+//                         nix/line-limit.json follows a shrinking file
 //   cargo-rules           cargo losos-rules: methods only,    a .rs or Cargo.toml staged
 //                         no constants, short docs, no allow,
 //                         no unsafe, the workspace's lints
@@ -28,24 +29,28 @@
 // The tests, the wasm32 lint, Playwright and the VM tests are pre-push's.
 // The checks read the working tree, so unstaged edits count; pre-push runs
 // on exactly the commits it sends.
+import * as path from "node:path";
 import {
   hookBendArgv,
   hookBun,
   hookCargo,
   hookCratesFor,
   hookEvalChecks,
-  hookFinish,
   hookFlake,
   hookFmtAll,
   hookLanes,
   hookNeedNix,
+  hookRecords,
   hookRoot,
   hookStart,
+  hookSummary,
   laneOn,
   run,
   setHookTree,
   spawnForCheck,
 } from "./lib.ts";
+import { hookLineLimit } from "./line-limit.ts";
+import { writePreCommitRecord } from "./proof.ts";
 
 const git = (args: string[], allowFail = false): string => {
   const p = Bun.spawnSync(["git", ...args], { cwd: hookRoot() });
@@ -61,8 +66,15 @@ const staged = git(["diff", "--cached", "--name-only", "--diff-filter=ACMRD"]);
 if (!staged) process.exit(0);
 
 hookStart("pre-commit");
-if (gitQuiet(["diff", "--quiet"])) {
-  // The working tree is the index: what passes here is what is committed.
+// No unstaged edits, so the working tree is the index: what passes here is
+// what is committed, and a check may write to it. Not so for `git commit
+// <path>`, which hands the hook a temporary index: what a check writes
+// there is committed, but never reaches the index.
+const clean = gitQuiet(["diff", "--quiet"]);
+const given = process.env.GIT_INDEX_FILE;
+const realIndex = path.join(git(["rev-parse", "--absolute-git-dir"]), "index");
+const ownIndex = given === undefined || path.resolve(given) === realIndex;
+if (clean) {
   setHookTree(git(["write-tree"]));
 } else {
   console.log("  note: unstaged edits in the working tree are checked too");
@@ -99,12 +111,15 @@ if (stagedLines.some((l) => l === "crates.json" || /(^|\/)Cargo\.toml$/.test(l))
 }
 
 // Files stay within 200 lines (nix/line-limit.json); the ones already
-// longer may not grow. Only the staged files, so this takes a moment.
+// longer may not grow. Only the staged files, so this takes a moment. A
+// deleted one is among them: the check skips it, the update drops it.
+// --update reads the working tree and stages its file: what it writes is
+// what this commit holds only when that is the index, the repository's own.
+await hookLineLimit(stagedLines, clean && ownIndex);
+
+// The code rules (nix/code-rules.json), the same way, for the staged files
+// that still exist.
 const kept = git(["diff", "--cached", "--name-only", "--diff-filter=ACMR"]).split("\n").filter(Boolean);
-if (kept.length > 0) {
-  await run("line-limit", () => hookBun(["nix/check-lines.ts", ...kept]));
-}
-// The code rules (nix/code-rules.json), the same way.
 const sources = kept.filter((l) => /\.tsx?$/.test(l));
 if (sources.length > 0) {
   await run("code-rules", () => hookBun(["nix/check-rules.ts", ...sources]));
@@ -171,4 +186,8 @@ if (stagedLines.some((l) => l === "LAWS.bend" || l === "PROOF.bend" || l.endsWit
   });
 }
 
-hookFinish();
+const rc = hookSummary();
+if (rc === 0) {
+  writePreCommitRecord({ root: hookRoot(), records: hookRecords });
+}
+process.exit(rc);

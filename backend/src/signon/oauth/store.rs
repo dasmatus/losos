@@ -1,15 +1,14 @@
-//! The device flow's SQLite file: device codes waiting for a person, and
-//! the tokens handed out. Every code and token is kept as its SHA-256, so
-//! a copy of the file opens nothing. [`super::device_rows`] has the codes
-//! and [`super::token_rows`] the tokens.
+//! The device flow's store: device codes waiting for a person, and the
+//! tokens handed out, in SQLite or rqlite. Every code and token is kept as
+//! its SHA-256, so a copy opens nothing. [`super::device_rows`] has the
+//! codes and [`super::token_rows`] the tokens.
 
-use rusqlite::Connection;
+use crate::signon::sql::SqlDb;
 use std::path::Path;
-use std::sync::{Mutex, MutexGuard};
 
-/// The file.
+/// The grants store.
 pub struct Grants {
-    pub(super) conn: Mutex<Connection>,
+    pub(super) db: SqlDb,
 }
 
 impl Grants {
@@ -18,7 +17,7 @@ impl Grants {
     /// # Errors
     /// When SQLite cannot open or set up the file.
     pub fn open(path: &Path) -> anyhow::Result<Grants> {
-        Self::setup(Connection::open(path)?)
+        Self::setup(SqlDb::open_sqlite(path)?)
     }
 
     /// A store in memory, for tests.
@@ -26,33 +25,35 @@ impl Grants {
     /// # Errors
     /// When SQLite cannot set up the tables.
     pub fn memory() -> anyhow::Result<Grants> {
-        Self::setup(Connection::open_in_memory()?)
+        Self::setup(SqlDb::memory_sqlite()?)
     }
 
-    fn setup(conn: Connection) -> anyhow::Result<Grants> {
-        conn.execute_batch(
-            "PRAGMA journal_mode = WAL;
-             CREATE TABLE IF NOT EXISTS device_codes (
+    /// A store backed by an rqlite node at `url`.
+    ///
+    /// # Errors
+    /// When `url` is not a usable `http://` rqlite URL or setup fails.
+    pub fn rqlite(url: &str) -> anyhow::Result<Grants> {
+        Self::setup(SqlDb::open_rqlite(url)?)
+    }
+
+    fn setup(db: SqlDb) -> anyhow::Result<Grants> {
+        if !db.is_rqlite() {
+            db.execute_batch(&["PRAGMA journal_mode = WAL;"])?;
+        }
+        db.execute_batch(&[
+            "CREATE TABLE IF NOT EXISTS device_codes (
                digest TEXT PRIMARY KEY, user_code TEXT NOT NULL UNIQUE, client TEXT NOT NULL,
                scope TEXT NOT NULL, host TEXT NOT NULL, expires INTEGER NOT NULL,
-               interval INTEGER NOT NULL, polled INTEGER, answer INTEGER NOT NULL, name TEXT);
-             CREATE TABLE IF NOT EXISTS tokens (
+               interval INTEGER NOT NULL, polled INTEGER, answer INTEGER NOT NULL, name TEXT)",
+            "CREATE TABLE IF NOT EXISTS tokens (
                digest TEXT PRIMARY KEY, kind INTEGER NOT NULL, grant_id TEXT NOT NULL,
                client TEXT NOT NULL, name TEXT NOT NULL, scope TEXT NOT NULL,
                host TEXT NOT NULL, issued INTEGER NOT NULL, expires INTEGER NOT NULL,
-               used INTEGER NOT NULL DEFAULT 0);
-             CREATE INDEX IF NOT EXISTS tokens_grant ON tokens (grant_id);
-             CREATE INDEX IF NOT EXISTS tokens_name ON tokens (name);",
-        )?;
-        Ok(Grants {
-            conn: Mutex::new(conn),
-        })
-    }
-
-    pub(super) fn lock(&self) -> MutexGuard<'_, Connection> {
-        self.conn
-            .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner)
+               used INTEGER NOT NULL DEFAULT 0)",
+            "CREATE INDEX IF NOT EXISTS tokens_grant ON tokens (grant_id)",
+            "CREATE INDEX IF NOT EXISTS tokens_name ON tokens (name)",
+        ])?;
+        Ok(Grants { db })
     }
 
     /// Seconds as SQLite keeps them.

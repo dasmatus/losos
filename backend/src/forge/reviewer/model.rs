@@ -1,13 +1,8 @@
-//! The box's code model: the Ollama that Build with AI runs
-//! (`modules/builder.nix`), asked one question at a time over loopback.
-//!
-//! Every request carries the builder's context size. Ollama loads the model
-//! again whenever `num_ctx` changes, so a review asking with another size
-//! would throw away the builder's loaded model, and the builder the
-//! reviewer's, each time the two took turns. Ollama answers one request at
-//! a time (`OLLAMA_NUM_PARALLEL=1`) and queues four; the reviewer never has
-//! more than one waiting, so a build waits at most for one of its
-//! questions.
+//! The box's one model on its Ollama (`modules/builder.nix`), asked one
+//! question at a time over loopback with the context size every feature
+//! shares: Ollama reloads the model whenever `num_ctx` changes. Ollama
+//! answers one request at a time and queues four; the reviewer never has
+//! more than one waiting.
 
 use serde_json::{json, Value};
 use std::io::Write;
@@ -23,6 +18,8 @@ pub struct Config {
     pub context: u32,
     /// `curl`.
     pub curl: String,
+    /// Reason before a written answer (`LOSOS_AI_THINKING`).
+    pub thinking: bool,
 }
 
 impl Config {
@@ -52,6 +49,7 @@ impl Config {
             model,
             context,
             curl,
+            thinking: std::env::var("LOSOS_AI_THINKING").is_ok_and(|on| on.trim() == "1"),
         })
     }
 }
@@ -123,7 +121,7 @@ pub(crate) fn read_reply(doc: &Value) -> anyhow::Result<Reply> {
     let first = doc["logprobs"]
         .get(0)
         .and_then(|t| t["top_logprobs"].as_array())
-        .map(|all| {
+        .map_or_default(|all| {
             all.iter()
                 .filter_map(|t| {
                     Some((
@@ -132,8 +130,7 @@ pub(crate) fn read_reply(doc: &Value) -> anyhow::Result<Reply> {
                     ))
                 })
                 .collect()
-        })
-        .unwrap_or_default();
+        });
     Ok(Reply {
         text,
         first,

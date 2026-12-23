@@ -54,7 +54,7 @@ export function HivePairing({ locked, onPaired }: { locked: boolean; onPaired: (
     setBusy(true);
     pairHive(address, code)
       .then(({ name }) => {
-        toast.done(t("hive.pair.done", { name }));
+        toast.done(t("hive.pair.done", { name }), undefined, { keep: true });
         setAddress("");
         setCode("");
         onPaired();

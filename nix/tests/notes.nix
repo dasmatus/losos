@@ -12,10 +12,10 @@
 #     finds the vault from a note deep inside it, and searches its text;
 #   * Chromium opens Notes before there is any note, which makes the
 #     Notes folder and offers the first note;
-#   * Chromium opens it in Notes, reads a note with its embeds, callouts and
-#     backlinks, draws its mind map and the vault's graph, types a link into
-#     a note with the box saving it, searches, and publishes the folder as a
-#     knowledge base from its right click (nix/tests/notes-shots.ts);
+#   * Chromium opens it in Notes, on the page and in the sidebar, reads a
+#     note with its embeds and backlinks, draws the mind map and the graph,
+#     types a link, finds a note by its text in the box's search, and
+#     publishes the folder from its right click (nix/tests/notes-shots.ts);
 #   * the site reads without signing in, from the LAN and through the
 #     tunnel, leaves out the private note and anything outside the folder,
 #     and ignores a made-up sign-in header; kept to people on the box, it

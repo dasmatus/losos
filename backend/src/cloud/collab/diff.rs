@@ -81,7 +81,7 @@ mod tests {
 
     #[test]
     fn unchanged_text_has_no_edits() {
-        assert!(edits("a\nb\n", "a\nb\n").is_empty());
+        assert_eq!(edits("a\nb\n", "a\nb\n"), [] as [Edit; 0]);
     }
 
     #[test]

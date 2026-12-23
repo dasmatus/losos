@@ -11,11 +11,11 @@ export const AllStates = () => (
 export const ServiceRow = () => (
   <div style={{ width: 260, display: 'flex', flexDirection: 'column', gap: 6 }}>
     <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-      <span>Nextcloud</span>
+      <span>LosOS Cloud</span>
       <StatusDot state="up" label="Up" />
     </div>
     <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-      <span>Forgejo</span>
+      <span>LosOS Repos</span>
       <StatusDot state="down" label="Down" />
     </div>
     <div style={{ display: 'flex', justifyContent: 'space-between' }}>

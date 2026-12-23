@@ -138,7 +138,7 @@ pkgs.testers.nixosTest {
         laptop.wait_until_succeeds(f"curl -sf http://{BOX}/auth/api/health", timeout=60)
         matus = sign_in("matus", PASSWORD)
         code, body = api("/api/people", matus, method="POST", data={
-            "name": "eva", "displayName": "Eva Novak", "email": "eva@mattbox.local",
+            "name": "eva", "displayName": "Eva Novak",
             "password": EVA_PASSWORD, "groups": ["losos-account"],
         })
         assert code == 200, (code, body)
@@ -159,7 +159,7 @@ pkgs.testers.nixosTest {
         assert e["displayName"] == "Eva Novak" and e["picture"] is None and e["banner"] is None, e
         assert e["accent"] in ["teal", "blue", "violet", "rose", "amber", "green"], e
         assert e["accentChosen"] is False, e
-        assert "eva@mattbox.local" not in body and "email" not in e, body
+        assert "eva@mattbox.home.arpa" not in body and "email" not in e, body
         # Signed out, nothing.
         assert api("/api/profiles")[0] == 401
         assert api("/api/profiles/eva/picture?v=1")[0] == 401
@@ -271,7 +271,7 @@ pkgs.testers.nixosTest {
         assert names == ["matus"], names
         # The name taken again starts after every version the old Eva had.
         code, body = api("/api/people", matus, method="POST", data={
-            "name": "eva", "displayName": "Eva Again", "email": "eva@mattbox.local",
+            "name": "eva", "displayName": "Eva Again",
             "password": EVA_PASSWORD, "groups": ["losos-account"],
         })
         assert code == 200, (code, body)

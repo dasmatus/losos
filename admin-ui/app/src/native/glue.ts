@@ -1,6 +1,6 @@
 /* The app's one way to the box: Tauri commands (src-tauri/src/lib.rs).
  * Connect checks a box's certificate and opens the box's own web UI in
- * this window, where LosOS Login signs in; the app keeps no token.
+ * this window; signing in with `losos` and setting up are in desk.ts.
  *
  * `window.__TAURI__` is Tauri's own global (app.withGlobalTauri in
  * tauri.conf.json), so the bundle needs no npm package of Tauri's. */
@@ -59,7 +59,7 @@ export function inApp(): boolean {
   return invoker() !== null;
 }
 
-async function run<T>(command: string, args?: Record<string, unknown>): Promise<T> {
+export async function run<T>(command: string, args?: Record<string, unknown>): Promise<T> {
   const invoke = invoker();
   if (invoke === null) throw new GlueError({ code: "losos::not_app", message: "Not inside the LosOS app" });
   try {
@@ -82,6 +82,12 @@ export const glue = {
   /** Native vibrancy under the window on macOS: on above 0, off at 0. */
   setGlass: (level: number) => run<void>("set_glass", { level }),
 };
+
+/** A refusal in the person's words, with what to do about it. */
+export function words(refused: unknown): string {
+  if (!(refused instanceof GlueError)) return String(refused);
+  return [refused.message, refused.help].filter(Boolean).join(" ");
+}
 
 /** A fingerprint in groups of four, as `losos login` prints it. */
 export function groupPin(pin: string): string {

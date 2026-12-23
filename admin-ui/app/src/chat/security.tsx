@@ -16,13 +16,16 @@ import { Spinner } from "@/components/ui/spinner";
 import { toast } from "@/components/ui/toast";
 import { useT } from "@/lib/i18n-react";
 import { cn } from "@/lib/utils";
-import { recoveryKeyBytes, type SecretKeys } from "./session";
+import { recoveryKeyBytes } from "./session";
+import type { ChatKeys } from "./keys/flow";
+import { ChatPasskey } from "./keys/passkey";
+import { RecoveryKey } from "./keys/recovery";
 import { HintMark } from "@/components/hint";
 
-/* End-to-end encryption on this page: cross-signing, the recovery key that
- * keeps the keys in secret storage on the box (encrypted with it, so the box
- * cannot read them), the key backup that brings old messages to a new
- * device, and verifying a device by comparing emoji. */
+/* End-to-end encryption by hand, for where chat cannot do it alone
+ * (keys/flow.ts does it with a passkey): the recovery key on a browser
+ * without the passkey PRF extension, typing it on a new device, the
+ * person's devices, and verifying a device by comparing emoji. */
 
 export type Trust = "loading" | "new" | "unverified" | "ready";
 
@@ -67,7 +70,7 @@ function saveText(name: string, text: string): void {
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
-/** First device: make cross-signing keys, a recovery key and a backup. */
+/** First device, without a passkey: a recovery key to copy, and a backup. */
 function SetUp({ client, onDone }: { client: MatrixClient; onDone: () => void }) {
   const t = useT();
   const [key, setKey] = React.useState<string | null>(null);
@@ -157,36 +160,28 @@ function SetUp({ client, onDone }: { client: MatrixClient; onDone: () => void })
 }
 
 /** Another device of the person's: the recovery key, or emoji. */
-function Unlock({ client, keys, onDone, onVerify }: { client: MatrixClient; keys: SecretKeys; onDone: () => void; onVerify: (request: VerificationRequest) => void }) {
+function Unlock({ chatKeys, onDone, onVerify, client }: { client: MatrixClient; chatKeys: ChatKeys; onDone: () => void; onVerify: (request: VerificationRequest) => void }) {
   const t = useT();
   const [text, setText] = React.useState("");
   const [busy, setBusy] = React.useState(false);
   const [wrong, setWrong] = React.useState(false);
 
   const useKey = async (): Promise<void> => {
-    const crypto = client.getCrypto();
     const bytes = recoveryKeyBytes(text);
-    if (crypto === undefined || bytes === null) {
+    if (bytes === null) {
       setWrong(true);
       return;
     }
     setBusy(true);
     setWrong(false);
     try {
-      const found = await client.secretStorage.getKey();
-      if (found === null) throw new Error("no secret storage key");
-      const [keyId, info] = found;
-      if (!(await client.secretStorage.checkKey(bytes, info as Parameters<typeof client.secretStorage.checkKey>[1]))) {
+      if (!(await chatKeys.open(bytes))) {
         setWrong(true);
         return;
       }
-      keys.set(keyId, bytes);
-      // Takes the cross-signing keys out of secret storage and signs this device.
-      await crypto.bootstrapCrossSigning({});
-      await crypto.loadSessionBackupPrivateKeyFromSecretStorage().catch(() => undefined);
-      const backup = await crypto.checkKeyBackupAndEnable();
-      if (backup !== null) await crypto.restoreKeyBackup().catch(() => undefined);
       toast.done(t("chat.security.unlocked"));
+      // Sealed with a passkey for this host, so this is the last time.
+      if (await ChatPasskey.hasPrf()) await chatKeys.seal(bytes, false).catch(() => undefined);
       onDone();
     } catch (error) {
       toast.error(t("chat.security.unlockFailed"), error instanceof Error ? error.message : String(error), { help: "chat" });
@@ -313,7 +308,7 @@ function Devices({ client, onVerify }: { client: MatrixClient; onVerify: (reques
 
 export interface SecurityDialogProps {
   client: MatrixClient;
-  keys: SecretKeys;
+  chatKeys: ChatKeys;
   trust: Trust;
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -321,7 +316,7 @@ export interface SecurityDialogProps {
   onVerify: (request: VerificationRequest) => void;
 }
 
-export function SecurityDialog({ client, keys, trust, open, onOpenChange, onChanged, onVerify }: SecurityDialogProps) {
+export function SecurityDialog({ client, chatKeys, trust, open, onOpenChange, onChanged, onVerify }: SecurityDialogProps) {
   const t = useT();
   // What the dialog opened for stays on screen until it closes: setting up
   // makes this device ready halfway through, and the recovery key must not
@@ -349,7 +344,7 @@ export function SecurityDialog({ client, keys, trust, open, onOpenChange, onChan
       {open && view === "unverified" && (
         <Unlock
           client={client}
-          keys={keys}
+          chatKeys={chatKeys}
           onDone={done}
           onVerify={(request) => {
             onOpenChange(false);
@@ -358,7 +353,8 @@ export function SecurityDialog({ client, keys, trust, open, onOpenChange, onChan
         />
       )}
       {open && view === "ready" && (
-        <DialogBody>
+        <DialogBody className="flex flex-col gap-3">
+          <RecoveryKey chatKeys={chatKeys} />
           <Devices
             client={client}
             onVerify={(request) => {

@@ -8,18 +8,18 @@
 //! * **Tang**: the TPM2 AND a Tang server on the box's network (`--tang`);
 //! * **Tang + edge**: the TPM2 AND the box's own edge (`--tang-edge`).
 //!
-//! Nobody is asked. A flag typed on the command line decides, then a fixed
-//! preset baked into the medium (`losos.installer.unlock`, passed as
-//! `LOSOS_UNLOCK`, and `LOSOS_UNLOCK_TANG` for a Tang server). With neither,
-//! the installer decides by itself ([`automatic`]): the edge's Tang key when
-//! the medium's edge answers `/health`, unless the install is edgeless
+//! A flag typed on the command line decides, then a fixed preset baked into
+//! the medium (`losos.installer.unlock`, passed as `LOSOS_UNLOCK`, and
+//! `LOSOS_UNLOCK_TANG` for a Tang server). With neither, and a TPM2 chip in
+//! the machine, the installer's screen asks ([`menu`]) and counts down to
+//! Automatic. Automatic ([`automatic`]) is the edge's Tang key when the
+//! medium's edge answers `/health`, unless the install is edgeless
 //! (`--edgeless`), otherwise the TPM2, or the keyfile where no chip is
-//! visible. The choice is written to the install log only; there is no
-//! screen and no status line for it.
+//! visible.
 //!
 //! This module is the pure half: parsing, validation and the mapping to
-//! what the installer already takes. The probe and the logging are the
-//! installer's (`bin/losos-ctl.rs`).
+//! what the installer already takes. The probe, the keys and the logging
+//! are the installer's (`bin/losos-ctl.rs`).
 
 use crate::installer::{parse_tang, Tang};
 
@@ -122,7 +122,7 @@ pub fn plan(mode: Mode, preset: &Preset, edge: bool) -> Result<Plan, String> {
 /// preset chose: the edge's Tang key when an edge answered its `/health`
 /// probe and the install is not edgeless, otherwise nothing, which leaves
 /// the installer's own default (the TPM2 where a chip is visible, else the
-/// keyfile). Nobody is asked, and nothing about it goes on the screen.
+/// keyfile).
 /// `chip` says a TPM2 is visible: the edge's Tang key is sealed together
 /// with the chip, so without one the installer's own default stays.
 #[must_use]
@@ -147,6 +147,8 @@ pub fn log_line(mode: Option<Mode>, why: &str) -> String {
     };
     format!("losos-install: disk unlock: {way} ({why})")
 }
+
+pub mod menu;
 
 #[cfg(test)]
 mod tests;

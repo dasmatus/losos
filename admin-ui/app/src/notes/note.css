@@ -2,6 +2,8 @@
  * both themes. Bundled, so the page's `style-src 'self'` allows it; the
  * HTML it styles carries classes only, never a style attribute. */
 
+@import "../mdx/footnotes.css";
+
 .note {
   color: var(--ink);
   font-size: 15px;
@@ -225,19 +227,6 @@
 }
 .note-body .math-error {
   color: var(--crit);
-}
-
-/* Footnotes (markdown-it-footnote). */
-.note-body .footnotes {
-  font-size: 0.9em;
-  color: var(--muted);
-}
-.note-body .footnotes-sep {
-  margin: 2em 0 1em;
-}
-.note-body .footnote-ref a,
-.note-body .footnote-backref {
-  text-decoration: none;
 }
 
 /* Callouts and GitHub's alerts: a tint and a title in the kind's colour. */

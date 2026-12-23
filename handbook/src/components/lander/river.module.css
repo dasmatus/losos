@@ -1,0 +1,199 @@
+/* The river. As written it is one still picture with its words set out
+ * below: what a browser without scripts, or with motion reduced, shows.
+ * The media query at the end pins the picture and lets the page drive it. */
+.river {
+  --u: calc(100vh / 900);
+  --u: calc(100svh / 900);
+  position: relative;
+  background: var(--ground);
+}
+.pin {
+  position: relative;
+  container-type: inline-size;
+}
+.picture {
+  position: absolute;
+  inset: 0 0 auto;
+  height: calc(900 * var(--u));
+  overflow: clip;
+  background: linear-gradient(var(--sky), var(--ground) 62%);
+}
+
+/* ── The layers, moved by the camera ──────────────────────────────────── */
+.picture svg {
+  --x: var(--camera-x, calc(760 * var(--u) - 64cqw));
+  --y: var(--camera-y, calc(285 * var(--u)));
+}
+.picture svg,
+.layer {
+  position: absolute;
+  top: 0;
+  left: 0;
+  display: block;
+  max-width: none;
+  will-change: transform;
+}
+.mountains {
+  width: calc(4000 * var(--u));
+  height: calc(700 * var(--u));
+  fill: var(--far);
+  transform: translate3d(calc(-0.22 * var(--x) - 250 * var(--u)), calc(150 * var(--u) - 0.3 * var(--y)), 0);
+}
+.shore {
+  width: calc(5200 * var(--u));
+  height: calc(800 * var(--u));
+  fill: var(--mid);
+  transform: translate3d(calc(-0.62 * var(--x) - 200 * var(--u)), calc(260 * var(--u) - 0.62 * var(--y)), 0);
+}
+.world {
+  width: calc(8000 * var(--u));
+  height: calc(1250 * var(--u));
+  transform: translate3d(calc(-1 * var(--x) - 1500 * var(--u)), calc(-1 * var(--y)), 0);
+}
+.mosaic,
+.flood {
+  image-rendering: pixelated;
+}
+.mosaic {
+  --hole: calc(var(--cell, 16px) - 2px);
+  mask:
+    repeating-linear-gradient(90deg, #000 0 var(--hole), #0000 0 var(--cell, 16px)),
+    repeating-linear-gradient(#000 0 var(--hole), #0000 0 var(--cell, 16px));
+  mask-composite: intersect;
+}
+.flood {
+  color: var(--flood);
+  display: none;
+}
+.fish {
+  width: calc(520 * var(--u));
+  height: auto;
+  background: 66.4% 48.9% / 81.4% auto no-repeat;
+  transform: translate3d(calc(64cqw - 55%), calc(725 * var(--u) - 50%), 0);
+}
+.spray {
+  width: 100%;
+  height: 100%;
+  color: var(--foam);
+}
+
+/* ── What the drawings are made of ────────────────────────────────────── */
+.pines { fill: var(--pine); }
+.bank { fill: var(--bank); }
+.sea { fill: var(--water); }
+.deep { fill: var(--deep); }
+.weed { fill: none; stroke: var(--bank); stroke-width: 14; stroke-linecap: round; }
+.bed { fill: var(--bed); }
+.bedrock { fill: var(--bedrock); }
+.rocks { fill: var(--rock); }
+.roof { fill: var(--roof); }
+.wall { fill: var(--wall); }
+.side { fill: var(--side); }
+.pane { fill: var(--pane); }
+.lit { fill: var(--lit); }
+.box { fill: #18212a; }
+.led { fill: #48b3c0; }
+.jetty { fill: var(--jetty); }
+
+/* ── The words ────────────────────────────────────────────────────────── */
+.captions {
+  position: relative;
+  margin: 0 max(clamp(20px, 5cqw, 64px), calc((100cqw - 1240px) / 2));
+  padding: clamp(28px, 11vh, 108px) 0 40px;
+  list-style: none;
+}
+.caption {
+  max-width: 35rem;
+  margin: 0 0 32px;
+}
+.caption:first-child {
+  min-height: calc(910 * var(--u) - clamp(28px, 11vh, 108px));
+}
+.title {
+  margin: 0;
+  font-size: clamp(38px, 5.6cqw, 76px);
+  font-weight: 700;
+  line-height: 1.05;
+  letter-spacing: -0.035em;
+  text-wrap: balance;
+}
+h1.title {
+  font-size: clamp(42px, 6.4cqw, 88px);
+}
+.words {
+  max-width: 29rem;
+  margin: 16px 0 24px;
+  font-size: clamp(16px, 1.6cqw, 19px);
+  line-height: 1.5;
+}
+/* The site's name, where no sidebar shows it. */
+.brand {
+  display: none;
+}
+@media (max-width: 47.99rem) {
+  .brand {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin: 0 0 20px;
+    font-size: 18px;
+    font-weight: 650;
+  }
+}
+:global(html[data-hb-ready] [data-slot='sidebar']) ~ * .brand {
+  display: none;
+}
+@container (max-width: 820px) {
+  .fish {
+    width: calc(322 * var(--u));
+  }
+}
+@container (min-width: 600px) and (max-width: 1000px) {
+  .words {
+    max-width: 23em;
+  }
+}
+@media (max-height: 760px) {
+  .title,
+  h1.title {
+    font-size: clamp(30px, min(7.4vh, 10cqw), 56px);
+  }
+  .words {
+    margin: 8px 0 14px;
+    font-size: 15px;
+  }
+  .brand {
+    margin-bottom: 10px;
+  }
+  .captions {
+    padding-top: clamp(16px, 6vh, 48px);
+  }
+}
+
+/* ── Driven by the page ───────────────────────────────────────────────── */
+@media (prefers-reduced-motion: no-preference) {
+  :global(html[data-hb-js]) .river {
+    height: 1150vh;
+  }
+  :global(html[data-hb-js]) .pin {
+    position: sticky;
+    top: 0;
+    height: calc(900 * var(--u));
+    overflow: clip;
+  }
+  :global(html[data-hb-js]) .flood {
+    display: block;
+  }
+  :global(html[data-hb-js]) .caption {
+    --in: clamp(0, (var(--p, 0) - var(--from)) * 28, 1);
+    --out: clamp(0, (var(--p, 0) - var(--to)) * 28, 1);
+    position: absolute;
+    min-height: 0;
+    visibility: hidden;
+    opacity: calc(var(--in) - var(--out));
+    transform: translateY(calc((1 - var(--in) - var(--out)) * 22px));
+  }
+  :global(html[data-hb-js]) .caption[data-on] {
+    visibility: visible;
+  }
+}

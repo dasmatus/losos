@@ -8,6 +8,14 @@ use clap::{ArgAction, Args, CommandFactory, FromArgMatches, Parser, Subcommand};
 use crate::i18n::t;
 use crate::VERSION;
 
+mod auth;
+mod computer;
+mod help;
+
+pub use auth::AuthCommand;
+pub use computer::{CloudCommand, ReposCommand};
+use help::Help;
+
 #[derive(Debug, Parser)]
 #[command(
     name = "losos",
@@ -40,6 +48,9 @@ pub struct Global {
     #[arg(long, global = true, value_name = "dark|light", value_parser = ["dark", "light"], hide_possible_values = true)]
     pub theme: Option<String>,
 
+    #[arg(long = "json", global = true)]
+    pub events: bool,
+
     #[arg(short, long, global = true, action = ArgAction::Count)]
     pub verbose: u8,
 
@@ -67,6 +78,10 @@ pub enum Command {
     Logout {
         #[arg(value_name = "URL")]
         url: String,
+    },
+    Auth {
+        #[command(subcommand)]
+        command: AuthCommand,
     },
     Hosts,
     Key {
@@ -124,6 +139,14 @@ pub enum Command {
         no_container: bool,
         #[arg(long = "dry-run")]
         dry_run: bool,
+    },
+    SelfUpdate {
+        #[arg(long)]
+        check: bool,
+        #[arg(long, value_name = "TAG")]
+        tag: Option<String>,
+        #[arg(long)]
+        force: bool,
     },
 }
 
@@ -192,28 +215,6 @@ pub enum OptionsCommand {
 }
 
 #[derive(Debug, Subcommand)]
-pub enum CloudCommand {
-    Setup {
-        #[arg(long, value_name = "NAME")]
-        device: Option<String>,
-    },
-}
-
-#[derive(Debug, Subcommand)]
-pub enum ReposCommand {
-    Setup {
-        #[arg(long, value_name = "NAME")]
-        device: Option<String>,
-    },
-    /// git's credential helper protocol, for the helper `git setup` names.
-    #[command(hide = true)]
-    Credential {
-        #[arg(value_name = "ACTION")]
-        action: String,
-    },
-}
-
-#[derive(Debug, Subcommand)]
 pub enum KeyCommand {
     Import {
         #[arg(value_name = "FILE", required_unless_present = "gpg")]
@@ -272,105 +273,8 @@ pub enum CiCommand {
     },
 }
 
-/// Every subcommand's path and the catalogue key of its one-line help.
-const ABOUT: &[(&[&str], &str)] = &[
-    (&["open"], "tui.help.cmd.open"),
-    (&["login"], "tui.help.cmd.login"),
-    (&["logout"], "tui.help.cmd.logout"),
-    (&["hosts"], "tui.help.cmd.hosts"),
-    (&["key"], "tui.help.cmd.key"),
-    (&["key", "import"], "tui.help.cmd.keyImport"),
-    (&["key", "list"], "tui.help.cmd.keyList"),
-    (&["key", "remove"], "tui.help.cmd.keyRemove"),
-    (&["call"], "tui.help.cmd.call"),
-    (&["edge"], "tui.help.cmd.edge"),
-    (&["edge", "secret"], "tui.help.cmd.secret"),
-    (&["edge", "secret", "list"], "tui.help.cmd.secretList"),
-    (&["edge", "secret", "set"], "tui.help.cmd.secretSet"),
-    (&["edge", "reconcile"], "tui.help.cmd.reconcile"),
-    (&["edge", "escrow"], "tui.help.cmd.escrow"),
-    (&["edge", "escrow", "releaser"], "tui.help.cmd.releaser"),
-    (&["ci"], "tui.help.cmd.ci"),
-    (&["ci", "setup"], "tui.help.cmd.ciSetup"),
-    (&["cloud"], "tui.help.cmd.cloud"),
-    (&["cloud", "setup"], "tui.help.cmd.cloudSetup"),
-    (&["repos"], "tui.help.cmd.git"),
-    (&["repos", "setup"], "tui.help.cmd.gitSetup"),
-    (&["agents"], "tui.help.cmd.agents"),
-    (&["agents", "list"], "tui.help.cmd.agentsList"),
-    (&["agents", "install"], "tui.help.cmd.agentsInstall"),
-    (&["agents", "remove"], "tui.help.cmd.agentsRemove"),
-    (&["mcp"], "tui.help.cmd.mcp"),
-    (&["credentials"], "tui.help.cmd.credentials"),
-    (&["credentials", "list"], "tui.help.cmd.credentialsList"),
-    (&["credentials", "rotate"], "tui.help.cmd.credentialsRotate"),
-    (&["options"], "tui.options.help"),
-    (&["options", "list"], "tui.options.helpList"),
-    (&["options", "get"], "tui.options.helpGet"),
-    (&["options", "set"], "tui.options.helpSet"),
-    (&["options", "unset"], "tui.options.helpUnset"),
-    (&["bfs"], "tui.bfs.help"),
-];
-
-/// Every argument's id and the catalogue key of its help.
-const ARGS: &[(&str, &str)] = &[
-    ("host", "tui.help.opt.host"),
-    ("lang", "tui.help.opt.lang"),
-    ("theme", "tui.help.opt.theme"),
-    ("verbose", "tui.help.opt.verbose"),
-    ("help", "tui.help.opt.help"),
-    ("version", "tui.help.opt.version"),
-    ("url", "tui.help.arg.url"),
-    ("key", "tui.help.opt.key"),
-    ("fingerprint", "tui.help.opt.fingerprint"),
-    ("file", "tui.help.arg.file"),
-    ("gpg", "tui.help.cmd.keyImportGpg"),
-    ("method", "tui.help.arg.method"),
-    ("path", "tui.help.arg.path"),
-    ("json", "tui.help.arg.json"),
-    ("name", "tui.help.arg.name"),
-    ("make", "tui.help.opt.newReleaser"),
-    ("replace", "tui.help.opt.replaceReleaser"),
-    ("edge", "tui.help.arg.edge"),
-    ("repo", "tui.help.opt.repo"),
-    ("print", "tui.help.opt.print"),
-    ("device", "tui.help.opt.device"),
-    ("tools", "tui.help.arg.tools"),
-    ("yes", "tui.help.opt.yes"),
-    ("filter", "tui.options.argFilter"),
-    ("value", "tui.options.argValue"),
-    ("flake", "tui.bfs.argFlake"),
-    ("out_link", "tui.bfs.argOutLink"),
-    ("dry_run", "tui.bfs.argDryRun"),
-    ("out_dir", "tui.bfs.argOutDir"),
-    ("no_container", "tui.bfs.argNoContainer"),
-];
-
-/// An argument whose help differs in one command from the table above.
-const ARGS_AT: &[(&[&str], &str, &str)] = &[
-    (&["bfs"], "edge", "tui.bfs.argEdge"),
-    (
-        &["key", "remove"],
-        "fingerprint",
-        "tui.help.arg.keyFingerprint",
-    ),
-    (
-        &["credentials", "rotate"],
-        "name",
-        "tui.help.arg.credentialName",
-    ),
-];
-
-fn arg_help(path: &[&str], id: &str) -> Option<&'static str> {
-    ARGS_AT
-        .iter()
-        .find(|(p, a, _)| *p == path && *a == id)
-        .map(|(_, _, key)| *key)
-        .or_else(|| ARGS.iter().find(|(a, _)| *a == id).map(|(_, key)| *key))
-}
-
 fn localize(mut cmd: clap::Command, path: &[&str]) -> clap::Command {
-    if let Some((_, key)) = ABOUT.iter().find(|(p, _)| *p == path) {
+    if let Some((_, key)) = Help::about().iter().find(|(p, _)| *p == path) {
         cmd = cmd.about(t(key));
     }
     let ids: Vec<String> = cmd
@@ -378,7 +282,7 @@ fn localize(mut cmd: clap::Command, path: &[&str]) -> clap::Command {
         .map(|a| a.get_id().to_string())
         .collect();
     for id in ids {
-        if let Some(key) = arg_help(path, &id) {
+        if let Some(key) = Help::arg_help(path, &id) {
             let options = t("tui.help.options");
             cmd = cmd.mut_arg(id, |a| {
                 let a = a.help(t(key));

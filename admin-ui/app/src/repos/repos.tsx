@@ -36,7 +36,7 @@ export function RepoList() {
       <div className="flex min-h-9 flex-wrap items-center gap-3">
         <PageTitle>{t(visitor ? "git.visitor.title" : "git.repos.title")}</PageTitle>
         {!visitor && (
-          <Button size="sm" className="ml-auto" onClick={() => setCreating(true)}>
+          <Button size="sm" className="ml-auto" onClick={() => setCreating(true)} data-task="new-repository">
             <KeylineIcon icon={Plus} size={15} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
             {t("git.repos.new")}
           </Button>

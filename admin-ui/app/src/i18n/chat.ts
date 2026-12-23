@@ -37,42 +37,6 @@ export default defineMessages({
   "chat.office.comment.open": { en: "Open the sentence", sk: "Otvoriť vetu", de: "Satz öffnen" },
   "chat.back": { en: "Back to the list", sk: "Späť na zoznam", de: "Zurück zur Liste" },
 
-  // ── anchor bots: the teammate agents the box's own model answers ──
-  "chat.anchor.open": { en: "Anchor bots", sk: "Anchor boty", de: "Anchor-Bots" },
-  "chat.anchor.list": { en: "Anchor bots", sk: "Anchor boty", de: "Anchor-Bots" },
-  "chat.anchor.new": { en: "New session", sk: "Nová relácia", de: "Neue Sitzung" },
-  "chat.anchor.empty": {
-    en: "No anchor sessions yet. The plus above opens one with your teammate agents.",
-    sk: "Zatiaľ žiadne relácie s anchormi. Plus vyššie otvorí jednu s vašimi agentmi.",
-    de: "Noch keine Anchor-Sitzungen. Das Plus oben öffnet eine mit deinen Teammate-Agenten.",
-  },
-  "chat.anchor.pick": {
-    en: "Pick an anchor session on the left, or open a new one with the plus.",
-    sk: "Vyberte reláciu vľavo, alebo otvorte novú plusom.",
-    de: "Wähle links eine Anchor-Sitzung, oder öffne mit dem Plus eine neue.",
-  },
-  "chat.anchor.sessionName": { en: "Session name", sk: "Názov relácie", de: "Sitzungsname" },
-  "chat.anchor.noAgents": { en: "No agents yet — make one first.", sk: "Zatiaľ žiadni agenti — najprv jedného vytvorte.", de: "Noch keine Agenten — erstelle zuerst einen." },
-  "chat.anchor.newAgent": { en: "New agent", sk: "Nový agent", de: "Neuer Agent" },
-  "chat.anchor.agentName": { en: "Name", sk: "Meno", de: "Name" },
-  "chat.anchor.agentTitle": { en: "What it is", sk: "Čo je", de: "Was es ist" },
-  "chat.anchor.agentWhat": { en: "What it does, in a sentence", sk: "Čo robí, jednou vetou", de: "Was es tut, in einem Satz" },
-  "chat.anchor.agentMake": { en: "Put it on the roster", sk: "Dať na zoznam", de: "Auf die Liste setzen" },
-  "chat.anchor.agentFailed": { en: "The roster refused that agent.", sk: "Zoznam agenta odmietol.", de: "Die Liste hat den Agenten abgelehnt." },
-  "chat.anchor.sessionFailed": { en: "The session could not be opened.", sk: "Reláciu sa nepodarilo otvoriť.", de: "Die Sitzung konnte nicht geöffnet werden." },
-  "chat.anchor.answering": { en: "Answering agent", sk: "Agent, ktorý odpovedá", de: "Antwortender Agent" },
-  "chat.anchor.delete": { en: "Delete session", sk: "Odstrániť reláciu", de: "Sitzung löschen" },
-  "chat.anchor.thinking": { en: "Thinking…", sk: "Premýšľa…", de: "Denkt nach…" },
-  "chat.anchor.stop": { en: "Stop", sk: "Zastaviť", de: "Stoppen" },
-  "chat.anchor.placeholder": { en: "Write to your agents…", sk: "Napíšte agentom…", de: "Schreib deinen Agenten…" },
-  "chat.anchor.send": { en: "Send", sk: "Poslať", de: "Senden" },
-  "chat.anchor.turnFailed": { en: "The turn failed. Try again.", sk: "Otočka zlyhala. Skúste znova.", de: "Der Zug ist gescheitert. Versuch es noch einmal." },
-  "chat.anchor.turnLost": { en: "The box stopped answering this turn.", sk: "Box prestal odpovedať na túto otočku.", de: "Die Box antwortet auf diesen Zug nicht mehr." },
-  "chat.anchor.closed": {
-    en: "This session is gone from the box.",
-    sk: "Táto relácia je preč z boxu.",
-    de: "Diese Sitzung ist von der Box verschwunden.",
-  },
   "chat.offline": {
     en: "The box is not answering. Chat reconnects by itself.",
     sk: "Box neodpovedá. Chat sa pripojí znova sám.",
@@ -167,9 +131,9 @@ export default defineMessages({
   "chat.message.deleted": { en: "Message deleted", sk: "Správa vymazaná", de: "Nachricht gelöscht" },
   "chat.message.decrypting": { en: "Decrypting…", sk: "Dešifruje sa…", de: "Wird entschlüsselt…" },
   "chat.message.undecryptable": {
-    en: "This device has no key for this message. Use your recovery key in Secure messages to read it.",
-    sk: "Toto zariadenie nemá kľúč k tejto správe. Na jej prečítanie použite kľúč na obnovenie v časti Zabezpečené správy.",
-    de: "Dieses Gerät hat keinen Schlüssel für diese Nachricht. Verwende deinen Wiederherstellungsschlüssel unter Sichere Nachrichten, um sie zu lesen.",
+    en: "This device has no key for this message. Unlock your messages with your passkey, or under Message keys, to read it.",
+    sk: "Toto zariadenie nemá kľúč k tejto správe. Na jej prečítanie odomknite správy prístupovým kľúčom alebo v časti Kľúče správ.",
+    de: "Dieses Gerät hat keinen Schlüssel für diese Nachricht. Entsperre deine Nachrichten mit deinem Passkey oder unter Nachrichtenschlüssel, um sie zu lesen.",
   },
   "chat.message.sending": { en: "Sending…", sk: "Odosiela sa…", de: "Wird gesendet…" },
   "chat.message.notSent": { en: "Not sent.", sk: "Neodoslané.", de: "Nicht gesendet." },
@@ -280,9 +244,9 @@ export default defineMessages({
   "chat.dialog.failed": { en: "That did not work", sk: "To sa nepodarilo", de: "Das hat nicht funktioniert" },
   "chat.newRoom.title": { en: "New room", sk: "Nová miestnosť", de: "Neuer Raum" },
   "chat.newRoom.lead": {
-    en: "A room is a conversation for a group. You can invite people once it is made.",
-    sk: "Miestnosť je konverzácia pre skupinu. Ľudí pozvete, keď bude vytvorená.",
-    de: "Ein Raum ist eine Unterhaltung für eine Gruppe. Personen lädst du ein, sobald er erstellt ist.",
+    en: "A room is a conversation for a group of people and assistants. You can invite more later.",
+    sk: "Miestnosť je konverzácia pre skupinu ľudí a asistentov. Ďalších môžete pozvať neskôr.",
+    de: "Ein Raum ist eine Unterhaltung für eine Gruppe aus Personen und Assistenten. Weitere kannst du später einladen.",
   },
   "chat.newSpace.title": { en: "New space", sk: "Nový priestor", de: "Neuer Bereich" },
   "chat.newSpace.lead": {
@@ -292,6 +256,13 @@ export default defineMessages({
   },
   "chat.newRoom.name": { en: "Name", sk: "Názov", de: "Name" },
   "chat.newRoom.topic": { en: "Topic", sk: "Téma", de: "Thema" },
+  "chat.newRoom.invite": { en: "Who is in it", sk: "Kto v nej bude", de: "Wer dabei ist" },
+  "chat.newRoom.uninvite": { en: "Leave {name} out", sk: "Vynechať {name}", de: "{name} weglassen" },
+  "chat.newRoom.inTheClear": {
+    en: "Assistants can't read encrypted rooms, so this room is not end-to-end encrypted.",
+    sk: "Asistenti nevedia čítať šifrované miestnosti, preto táto nebude šifrovaná end-to-end.",
+    de: "Assistenten können verschlüsselte Räume nicht lesen, deshalb ist dieser Raum nicht Ende-zu-Ende-verschlüsselt.",
+  },
   "chat.newRoom.public": { en: "Anyone on the box can join", sk: "Pripojiť sa môže ktokoľvek na boxe", de: "Jeder auf der Box kann beitreten" },
   "chat.newRoom.publicOn": {
     en: "Listed among the box's rooms.",
@@ -314,6 +285,11 @@ export default defineMessages({
   "chat.people.search": { en: "Name or @name:server", sk: "Meno alebo @meno:server", de: "Name oder @name:server" },
   "chat.people.none": { en: "Nobody found.", sk: "Nikto sa nenašiel.", de: "Niemand gefunden." },
   "chat.invite.title": { en: "Invite to {room}", sk: "Pozvať do {room}", de: "In {room} einladen" },
+  "chat.invite.encrypted": {
+    en: "{name} can't join: assistants can't read encrypted rooms. Make a new room with it instead.",
+    sk: "{name} sa nemôže pripojiť: asistenti nevedia čítať šifrované miestnosti. Vytvorte s ním novú miestnosť.",
+    de: "{name} kann nicht beitreten: Assistenten können verschlüsselte Räume nicht lesen. Erstelle stattdessen einen neuen Raum mit ihm.",
+  },
   "chat.invite.sent": { en: "{name} is invited", sk: "{name} je pozvaný(á)", de: "{name} ist eingeladen" },
   "chat.join.title": { en: "Rooms on this box", sk: "Miestnosti na tomto boxe", de: "Räume auf dieser Box" },
   "chat.join.spaceTitle": { en: "Rooms in this space", sk: "Miestnosti v tomto priestore", de: "Räume in diesem Bereich" },
@@ -370,8 +346,8 @@ export default defineMessages({
   "chat.settings.leave": { en: "Leave the room", sk: "Opustiť miestnosť", de: "Raum verlassen" },
   "chat.settings.leaveConfirm": { en: "Leave {room}?", sk: "Opustiť {room}?", de: "{room} verlassen?" },
 
-  // ── secure messages ──
-  "chat.security.title": { en: "Secure messages", sk: "Zabezpečené správy", de: "Sichere Nachrichten" },
+  // ── message keys ──
+  "chat.security.title": { en: "Message keys", sk: "Kľúče správ", de: "Nachrichtenschlüssel" },
   "chat.security.newLead": {
     en: "Set up encryption once, on your first device, so your other devices can read your messages too.",
     sk: "Šifrovanie nastavte raz, na prvom zariadení, aby vaše správy mohli čítať aj ostatné zariadenia.",
@@ -387,21 +363,18 @@ export default defineMessages({
     sk: "Toto zariadenie vie čítať vaše šifrované správy. Vaše zariadenia:",
     de: "Dieses Gerät kann deine verschlüsselten Nachrichten lesen. Deine Geräte:",
   },
-  "chat.security.whyNew": {
-    en: "Make a recovery key, so you can read your encrypted messages on another device and after a reset.",
-    sk: "Vytvorte si kľúč na obnovenie, aby ste šifrované správy prečítali aj na inom zariadení a po resete.",
-    de: "Erstelle einen Wiederherstellungsschlüssel, damit du deine verschlüsselten Nachrichten auch auf einem anderen Gerät und nach einem Zurücksetzen lesen kannst.",
+  "chat.keys.unlock": { en: "Unlock messages", sk: "Odomknúť správy", de: "Nachrichten entsperren" },
+  "chat.keys.keep": { en: "Keep my message keys", sk: "Uchovať kľúče správ", de: "Nachrichtenschlüssel aufbewahren" },
+  "chat.keys.passkeyHint": {
+    en: "Chat keeps your message keys on the box, sealed with a passkey of yours. The box cannot open them; your passkey opens them on each new device.",
+    sk: "Chat uchováva kľúče vašich správ na boxe, zapečatené vaším prístupovým kľúčom. Box ich nevie otvoriť; váš prístupový kľúč ich otvorí na každom novom zariadení.",
+    de: "Der Chat bewahrt deine Nachrichtenschlüssel auf der Box auf, versiegelt mit einem Passkey von dir. Die Box kann sie nicht öffnen; dein Passkey öffnet sie auf jedem neuen Gerät.",
   },
-  "chat.security.whyUnverified": {
-    en: "This browser has no keys for your earlier encrypted messages yet.",
-    sk: "Tento prehliadač ešte nemá kľúče k vašim starším šifrovaným správam.",
-    de: "Dieser Browser hat noch keine Schlüssel für deine älteren verschlüsselten Nachrichten.",
-  },
-  "chat.security.bannerNew": { en: "Set up secure messages", sk: "Nastaviť zabezpečené správy", de: "Sichere Nachrichten einrichten" },
-  "chat.security.bannerUnverified": {
-    en: "Unlock this device to read encrypted messages",
-    sk: "Odomknite toto zariadenie na čítanie šifrovaných správ",
-    de: "Entsperre dieses Gerät, um verschlüsselte Nachrichten zu lesen",
+  "chat.keys.showRecovery": { en: "Show recovery key", sk: "Ukázať kľúč na obnovenie", de: "Wiederherstellungsschlüssel zeigen" },
+  "chat.keys.recoveryHint": {
+    en: "Your passkey opens your messages on this address. On another address of the box, or without the passkey, the recovery key does.",
+    sk: "Váš prístupový kľúč otvára správy na tejto adrese. Na inej adrese boxu alebo bez prístupového kľúča ich otvorí kľúč na obnovenie.",
+    de: "Dein Passkey öffnet deine Nachrichten unter dieser Adresse. Unter einer anderen Adresse der Box oder ohne den Passkey tut es der Wiederherstellungsschlüssel.",
   },
   "chat.security.setupLead": {
     en: "Chat makes a recovery key for you. It unlocks your messages on a new device and after you sign out.",

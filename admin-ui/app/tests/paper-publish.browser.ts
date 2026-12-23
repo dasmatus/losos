@@ -35,7 +35,7 @@ await check('a document goes to the blog as MDX under its own heading as title',
   assert.equal(await dialog.locator('[data-field=title]').inputValue(), 'Trip plan');
   await dialog.locator('[data-field=summary]').fill('Where we go');
   await dialog.locator('[data-action=publishNow]').click();
-  await page.getByText('Published on your blog').waitFor();
+  await page.getByText('Published on your blog', { exact: true }).waitFor();
   assert.equal(sent.length, 1);
   assert.deepEqual(sent[0], { title: 'Trip plan', summary: 'Where we go', body: 'Leave early and take water.\n' });
   assert.deepEqual(errors, []);

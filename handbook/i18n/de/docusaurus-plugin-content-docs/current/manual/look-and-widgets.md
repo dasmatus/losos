@@ -27,11 +27,14 @@ dich in jeden Browser, in dem du dich anmeldest, LosOS Cloud und LosOS Repos
 eingeschlossen. Eine Änderung wirkt, sobald du sie speicherst, ohne
 Neuaufbau.
 
-![Einstellungen, Aussehen: die Hintergründe Schlicht, Gezeiten, Raster, Abenddämmerung und dein eigenes Bild, der Schieberegler für den Schleier und die von Hand geschriebenen Widgets auf dieser Box.](@site/docs/img/settings-look-de.png)
+![Einstellungen, Aussehen: die Hintergründe Schlicht, Gezeiten, Raster, Abenddämmerung, Pixel und dein eigenes Bild oder GIF, der Schieberegler für den Schleier und die von Hand geschriebenen Widgets auf dieser Box.](@site/docs/img/settings-look-de.png)
 
-- **Dein Hintergrund**: eines von drei mitgelieferten Bildern (Gezeiten,
-  Raster, Abenddämmerung), ein eigenes hochgeladenes Bild (PNG, JPEG, WebP
-  oder GIF, bis 8 MiB) oder Schlicht.
+- **Dein Hintergrund**: Alle beginnen mit Pixel, einem Feld aus langsam
+  wandernden Quadraten in deiner Farbe. Du kannst eines von drei
+  mitgelieferten Bildern wählen (Gezeiten, Raster, Abenddämmerung), ein
+  eigenes GIF, PNG, JPEG oder WebP bis 24 MiB hochladen oder Schlicht nehmen.
+  Ein GIF läuft hinter deinen Seiten. Wünscht dein Gerät weniger Bewegung,
+  stehen Pixel und GIF still.
 - **Schleier**: legt die Seitenfarbe über das Bild, von 20 % bis 90 %, damit
   Text im hellen und im dunklen Design lesbar bleibt.
 - **Von Hand geschriebene Widgets**: die von Hand geschriebenen Widgets, die

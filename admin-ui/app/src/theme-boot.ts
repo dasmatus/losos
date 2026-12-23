@@ -13,17 +13,22 @@
  * It starts presentation mode's watch too (lib/presenting.ts), so a page
  * loaded while presenting paints its secrets as bars from the first frame.
  *
- * Keep it importing nothing but lib/theme.ts, lib/person-accent.ts,
- * lib/tv.ts and lib/presenting.ts, and keep all four free of React: whatever this file reaches
+ * And it reloads the page once when a start-up script was lost on the way
+ * (lib/boot-retry.ts), because nothing in that script can.
+ *
+ * Keep it importing nothing but lib/theme.ts, lib/person-accent.ts, lib/tv.ts,
+ * lib/presenting.ts and lib/boot-retry.ts, and keep all five free of React: whatever this file reaches
  * ends up inlined into that script, and a
  * blocking script in <head> is the one place in the app where every byte is
  * paid for before the user sees anything.
  */
+import { retryLostScripts } from "./lib/boot-retry";
 import { applyStoredPersonAccent } from "./lib/person-accent";
 import { watchPresenting } from "./lib/presenting";
 import { applyStoredTheme } from "./lib/theme";
 import { applyStoredTvLayout } from "./lib/tv";
 
+retryLostScripts();
 applyStoredTheme();
 applyStoredPersonAccent();
 applyStoredTvLayout();

@@ -59,6 +59,13 @@ impl BoxLink {
         }
     }
 
+    /// The access token as it stands, renewed first when it runs out soon.
+    /// # Errors
+    /// When the sign-in has ended or the box cannot be reached.
+    pub fn access_token(&self) -> Result<String> {
+        Ok(self.current(false)?.access_token)
+    }
+
     fn ended(&self) -> Problem {
         Problem::new("losos::login", tr!("tui.login.ended", url = &self.url))
             .help(tr!("tui.login.endedHelp", url = &self.url))

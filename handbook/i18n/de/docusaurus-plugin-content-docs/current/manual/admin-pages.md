@@ -59,7 +59,8 @@ Personen anmeldet.
 ## Suche \{#search}
 
 Die Lupe oben in der Seitenleiste öffnet eine Liste, die Seiten, Apps,
-Dateien, Repositorys und Issues findet. Strg+Umschalt+P öffnet sie auf jeder
+Dateien, Notizen, Repositorys und Issues findet und auch etwas tut: einen neuen
+Termin, eine Sicherung, einen Anruf. Strg+Umschalt+P öffnet sie auf jeder
 Admin-Seite ebenfalls (Cmd+Umschalt+P auf einem Mac), ebenso Strg+K (Cmd+K
 auf einem Mac), und genauso ein Doppelpunkt, den du irgendwo außerhalb eines
 Textfelds tippst. Sie findet:
@@ -68,6 +69,8 @@ Textfelds tippst. Sie findet:
   „gpu“ oder „hostname“, in der Sprache auf dem Bildschirm oder auf Englisch
 - die Apps in LosOS Cloud und LosOS Repos
 - Dateien und Ordner in LosOS Cloud, nach Namen
+- [Notizen](notes-and-knowledge-bases#find-a-note), nach Namen und nach den
+  Wörtern darin, und ihre Tags nach einem `#`
 - LosOS Sheets und deine Arbeitsbücher, nach Namen
 - Repositorys in LosOS Repos
 - Issues in LosOS Repos, nach ihren Wörtern oder ihrem Kürzel wie `BT-12`;
@@ -75,13 +78,34 @@ Textfelds tippst. Sie findet:
 - Text in Dateien, sobald du drei Buchstaben tippst: in deinen Dateien in
   LosOS Cloud und im Hauptzweig jedes Repositorys in LosOS Repos
 - deine angehefteten Einträge
-- ein paar Aktionen: helles oder dunkles Design, die Sprache, die Tour,
-  dieses Handbuch und das Abmelden
+- [was du tun kannst](#actions-in-the-search), auf dieser Seite oder in einer
+  anderen App
 
 Mit den Pfeiltasten bewegst du dich durch die Liste, Enter öffnet den
 markierten Eintrag, und Escape schließt die Liste. Dateien und Repositorys
 öffnen sich in ihrer eigenen App, und Strg+Enter oder Cmd+Enter öffnet einen
 Eintrag in einem neuen Tab.
+
+### Aktionen in der Suche \{#actions-in-the-search}
+
+- Zuerst kommen die Knöpfe und Schalter der Seite, auf der du bist, oder die
+  eigene Liste der offenen App: jedes Werkzeug von LosOS Office, das
+  Dateimenü von LosOS Diagrams, Status und Priorität eines offenen Issues.
+- Was eine App beginnen kann, steht auf jeder Seite bereit. Wähle „Neuer
+  Termin“, während du im Speicher bist, und die Box öffnet den Kalender mit
+  dem neuen Termin zum Ausfüllen. Genauso ein neues Dokument, eine Notiz, einen
+  Ordner, einen Kontakt, ein Issue, ein Repository oder Diagramm, eine E-Mail, eine
+  Sicherung, ein Laufwerk, eine Person oder ein Zugriffstoken.
+- Der Name einer Person mit „anrufen“ oder „Videoanruf“ lässt es bei ihr in
+  LosOS Chat klingeln.
+- Das helle oder dunkle Design, die Sprache, die Tour, dieses Handbuch und
+  das Abmelden sind auch da.
+
+Tippst du zuerst `>`, siehst du nur Aktionen. Angeboten wird nur, was auf
+dieser Box läuft und was du benutzen darfst. Eine Aktion aus der Liste tut
+dasselbe wie ihr Knopf: Fragt er vor dem Löschen nach, wird auch hier
+gefragt. Enter wählt nie von selbst einen Schalter oder einen roten Knopf:
+Geh mit den Pfeiltasten hin oder klick ihn an.
 
 :::note[Die Dateisuche braucht das App-Passwort der Box]
 Die Dateisuche benutzt ein App-Passwort, das die Box von LosOS Cloud
@@ -247,6 +271,15 @@ angewendet wird, eine Änderung, die übernommen wurde, ein hinzugefügtes
 Widget. Eine Frage, die deine Antwort braucht, etwa das Zurücksetzen der Box
 oder das Freigeben der Reserve, öffnet stattdessen einen Dialog. Die sichere
 Wahl steht an erster Stelle.
+
+Die Glocke unten in der Seitenleiste behält, was du später brauchen
+könntest: Fehler, Nachrichten, verpasste Anrufe und Erinnerungen, das Ende
+eines Anwendens und Änderungen daran, wer sich anmelden kann, etwa ein
+abgemeldetes Gerät. Deine eigenen kleinen Änderungen, wie ein gespeichertes
+Profil, erscheinen nur kurz. Was du mit einer Benachrichtigung tun kannst,
+zeigt ein Symbol darauf, oben rechts und unter der Glocke: antworten,
+anrufen, öffnen oder die Handbuchseite zu einem Fehler. Den Namen eines
+Symbols zeigt der Mauszeiger, wenn er darauf ruht.
 
 ![Ein Einstellungsbereich mit einer noch nicht angewendeten Änderung: unten die Leiste mit Verwerfen und Anwenden.](@site/docs/img/settings-apply-bar-de.png)
 

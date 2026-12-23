@@ -46,15 +46,16 @@ neodpovedá zo svojich údajov.
 ## Boti
 
 Každý bot je skutočný účastník chatu — `@LosOS` je ten vstavaný —
-s menom, farbou a maskotom, viditeľnosťou a tvorcom. **Nový bot**
-otvorí jeden kompaktný dialóg na vytvorenie aj úpravu; maskot, ktorého
+s menom, farbou a maskotom, viditeľnosťou a tvorcom. **Nový asistent**
+otvorí jeden kompaktný dialóg na vytvorenie aj úpravu. Jednou či dvoma
+vetami v ňom napíšte, čo asistent robí; maskot, ktorého
 vyberiete, zobrazí chat. Označte ho v správe a odpovie; označte dvoch a
 odpovedia obaja, a odpoveď, ktorá označí iného bota, odovzdá ťah ďalej,
 najviac tri odovzdania, takže dvaja boti môžu niesť vlákno medzi sebou
 bez nekonečnej slučky. Bot číta len do vlastnej viditeľnosti, nech jeho
 persona hovorí čokoľvek: nastavenie boxu je pravidlo, nie nálada modelu.
 
-Bota môžete vytvoriť aj priamo v Chate: **Napísať niekomu > Nový bot**
+Bota môžete vytvoriť aj priamo v Chate: **Napísať niekomu > Nový asistent**
 otvorí ten istý dialóg a nový asistent sa pridá do výberu ako účastník,
 ktorému môžete napísať.
 
@@ -67,6 +68,28 @@ je po anglicky, nech je stránka v akomkoľvek jazyku.
 ![Miestnosť v LosOS Chat, kde sa Matus spýtal @LosOS, ktorý trajekt rezervovali: pod jeho správou je jediný riadok LosOS Tag, LosOS Tag is reading what it found…](@site/docs/img/losos-tag-status-sk.png)
 
 ![Tá istá miestnosť po dokončení: odpoveď stojí tam, kde bol riadok, označená ako upravená.](@site/docs/img/losos-tag-answer-sk.png)
+
+## V skupinovom chate
+
+Asistent je členom miestnosti ako ktokoľvek iný. Vyberte ho pri vytváraní
+miestnosti v časti **Kto v nej bude** alebo ho pozvite neskôr. Potom
+odpovedá na správy, ktoré ho oslovia cez `@`, spomenú ho alebo odpovedajú na
+jeho správu, a inak mlčí. V miestnosti, kde ste iba vy a asistent, odpovedá
+na všetko. Odobrať ho môžete v nastaveniach miestnosti.
+
+Asistent počuje iba miestnosti, ktorých je členom. Pred odpoveďou si
+prečíta posledné správy miestnosti vrátane toho, čo povedali ostatní
+asistenti, takže sa nemusíte opakovať. Okrem otázok, ktoré dostane, drží to, čo
+počul, iba v pamäti a na disk to nezapisuje. Slovo sa odovzdá iba asistentovi,
+ktorý je v tej istej miestnosti.
+
+Asistenti nevedia čítať miestnosti šifrované end-to-end. Miestnosť, ktorú
+vytvoríte s asistentom, preto nie je šifrovaná a dialóg vám to povie.
+Pozvanie do šifrovanej miestnosti asistent odmietne, a ak niekto zapne
+šifrovanie v miestnosti, kde už je, odíde z nej.
+
+Miestnosti s asistentmi sú bežné miestnosti Matrixu, takže rovnako fungujú
+aj z Elementu alebo inej aplikácie Matrix prihlásenej k vášmu boxu.
 
 ## Zručnosti
 

@@ -63,8 +63,14 @@ fn an_announced_box_is_read_whole() {
 
 #[test]
 fn other_services_are_not_boxes() {
-    assert!(parse(&response("gateway", "_losos-edge._tcp.local")).is_empty());
-    assert!(parse(&response("laptop", "_workstation._tcp.local")).is_empty());
+    assert_eq!(
+        parse(&response("gateway", "_losos-edge._tcp.local")),
+        [] as [crate::discover::Found; 0]
+    );
+    assert_eq!(
+        parse(&response("laptop", "_workstation._tcp.local")),
+        [] as [crate::discover::Found; 0]
+    );
 }
 
 #[test]
@@ -73,12 +79,15 @@ fn a_broken_packet_reads_as_nothing() {
     for cut in 0..whole.len() {
         let _ = parse(&whole[..cut]);
     }
-    assert!(parse(&whole[..whole.len() - 3]).is_empty());
+    assert_eq!(
+        parse(&whole[..whole.len() - 3]),
+        [] as [crate::discover::Found; 0]
+    );
     // A name that points at itself.
     let looped = [
         0, 0, 0x84, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0xC0, 12, 0, 12, 0, 1, 0, 0, 0, 0, 0, 0,
     ];
-    assert!(parse(&looped).is_empty());
+    assert_eq!(parse(&looped), [] as [crate::discover::Found; 0]);
 }
 
 #[test]

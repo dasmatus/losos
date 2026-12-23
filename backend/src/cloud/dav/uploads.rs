@@ -33,8 +33,7 @@ impl Uploads {
     }
 
     /// Chunk names in the order they are joined: by number where they are
-    /// numbers (`1`…`10000`, or Nextcloud's older zero-padded offsets), else by
-    /// name.
+    /// numbers (`1`…`10000`, or older zero-padded offsets), else by name.
     pub fn chunk_order(names: &mut [String]) {
         names.sort_by(|a, b| {
             let key = |s: &str| {

@@ -43,14 +43,11 @@ impl Me {
     pub fn from_json(json: &Value) -> Me {
         let v = json;
         let strings = |key: &str| -> Vec<String> {
-            v[key]
-                .as_array()
-                .map(|a| {
-                    a.iter()
-                        .filter_map(|s| s.as_str().map(str::to_string))
-                        .collect()
-                })
-                .unwrap_or_default()
+            v[key].as_array().map_or_default(|a| {
+                a.iter()
+                    .filter_map(|s| s.as_str().map(str::to_string))
+                    .collect()
+            })
         };
         let text = |key: &str| {
             v[key]

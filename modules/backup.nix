@@ -35,7 +35,7 @@
 # journal.
 #
 # WHY THE WIPE IS AT BOOT. On a running box LosOS Cloud, LosOS Repos, both
-# Kubernetes instances and lososd itself hold files open in exactly the
+# local cluster and lososd itself hold files open in exactly the
 # directories that have to go. Deleting them underneath live services leaves
 # half-written state behind for whatever restarts first. Early in the next
 # boot nothing has started yet: the unit is ordered before sysinit.target and

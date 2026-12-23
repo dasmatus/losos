@@ -10,7 +10,7 @@ slug: /manual/losos-cloud
 
 LosOS Cloud je vlastná súborová služba zariadenia: vaše súbory v
 prehliadači, sieťový priečinok pre správcu súborov, server, s ktorým sa
-synchronizujú aplikácie Nextcloud pre počítač a telefón, a vaše kalendáre a
+synchronizuje aplikácia LosOS, a vaše kalendáre a
 kontakty pre akúkoľvek kalendárovú aplikáciu.
 
 Otvorte ho na `https://<name>.local/cloud/`. `<name>` je meno zariadenia,
@@ -25,7 +25,7 @@ pruh hore aj rovnaký bočný panel, jeho miesta sú pod položkou **Cloud**.
 
 - **Súbory** zobrazujú vaše priečinky. Súbory alebo celé priečinky
   nahráte tak, že ich pustíte na stránku, alebo cez **Nahrať**. Súbor
-  pridaný inak, cez sieťové zdieľanie alebo z aplikácie v počítači, sa v
+  pridaný inak, cez sieťové zdieľanie alebo z aplikácie LosOS, sa v
   otvorenom priečinku ukáže sám do niekoľkých sekúnd. Zaškrtnuté
   súbory môžete stiahnuť, premenovať, presunúť, skopírovať či vymazať
   alebo si pozrieť ich staršie verzie.
@@ -83,8 +83,8 @@ zariadení z nich nevidia nič.
 
 ## Aplikácie pre počítač a telefón \{#desktop-and-phone-apps}
 
-Klient Nextcloud pre počítač a aplikácie Nextcloud pre Android a iOS s
-LosOS Cloud fungujú. Zadajte im adresu zariadenia bez cesty:
+Aplikácia LosOS funguje s LosOS Cloud. Zadajte jej adresu zariadenia bez
+cesty:
 
 ```text
 https://<name>.local
@@ -108,7 +108,7 @@ https://<name>.local
 ```
 
 Prihláste sa menom do LosOS Login a heslom aplikácie z prihlásenia
-aplikácie pre počítač alebo telefón, alebo v sieti zariadenia heslom do
+aplikácie LosOS, alebo v sieti zariadenia heslom do
 LosOS Login. Kalendárová aplikácia, ktorá chce celú adresu, dostane
 `https://<name>.local/remote.php/dav/`.
 
@@ -129,22 +129,8 @@ Cloud on `<name>`**. Windows a macOS ho pridajú podľa adresy, ako v
 v [prvom spustení, kroku 1](../start/first-run#step-1-trust-this-box).
 
 V sieti zariadenia zdieľanie prijme vaše meno a heslo do LosOS Login. Cez
-internet prijme len vlastné heslo aplikácie, preto tam použite aplikáciu
-pre počítač alebo telefón.
-
-## Zariadenie, na ktorom bežal Nextcloud \{#a-box-that-ran-nextcloud}
-
-Pred LosOS Cloud zariadenie držalo vaše súbory v Nextcloude. Pri prvom
-spustení bez neho všetko presunie samo, skôr než sa LosOS Cloud otvorí:
-súbory každého účtu s ich košom, kalendáre, kontakty a úlohy, tabule z Deck
-a heslá, ktoré už mali aplikácie pre počítač a telefón, takže sa
-synchronizujú ďalej bez nového prihlásenia. Aplikácie nastavené so starou
-adresou končiacou na `/nextcloud` fungujú tiež.
-
-Súbory sa presúvajú, nekopírujú, takže presun nepotrebuje miesto navyše. To,
-čo Nextcloud držal popri nich, zostane, kde bolo; vymaže to iba
-[vymazanie zariadenia](backup-and-erase) spolu so všetkým ostatným. Ak sa presun nepodarí, LosOS Cloud sa neotvorí nad prázdnym
-priečinkom: zariadenie to skúsi znova pri ďalšom spustení.
+internet prijme len vlastné heslo aplikácie LosOS, preto tam použite
+aplikáciu LosOS.
 
 ## Nastavenia \{#settings}
 

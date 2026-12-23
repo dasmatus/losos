@@ -6,17 +6,13 @@
 //! process crashed or that ended in a failed result, and the kernel's about
 //! a process it killed for memory or that crashed outside any unit. Each
 //! becomes a problem kept by its fingerprint in `problems.json`, so a
-//! service that fails every night is one problem seen many times. A failed
-//! unit whose log says what the handbook already explains (`known.json` of
-//! `losos-report`) is marked documented, and the page links the handbook
-//! instead of offering a report.
+//! service that fails every night is one problem seen many times. One the
+//! handbook already explains (`known.json` of `losos-report`) links there.
 //!
 //! Nothing leaves the box by itself. `GET /api/problems/{id}` writes the
 //! report from the box's own records, with addresses, the box's name and
-//! the people on it taken out, and the page shows the whole text. Only
-//! `POST …/send` starts the sending, as a job: GitHub's device flow, whose
-//! code the page shows and the owner enters at github.com/login/device. The
-//! token lives in the job's memory for that one report.
+//! the people on it taken out. Only `POST …/send` sends it, as a job over
+//! GitHub's device flow, whose token lives in the job's memory.
 //!
 //! ```text
 //! GET  /api/problems              the list, and where reports go
@@ -27,8 +23,11 @@
 //! POST /api/problems/{id}/dismiss hide it until it happens again
 //! ```
 
+pub mod found;
 pub mod model;
+pub mod stall;
 
+use found::Found;
 use losos_plugin::{exec, fs, http, Cache, Clock, Config, Dispatch, Fs, Jobs, Lock, Log};
 use losos_plugin::{Plugin, Request, Response};
 use losos_report::problem::{self, Evidence, Kind};
@@ -37,6 +36,7 @@ use losos_report::{
 };
 use model::{Sent, State};
 use serde_json::{json, Value};
+use stall::Stall;
 
 /// What the owner adds is quoted under this, before the report.
 const NOTE_HEADING: &str = "From the box's owner:";
@@ -151,12 +151,12 @@ fn scan() {
     };
     let mut state = load();
     let (entries, cursor) = read_journal(state.cursor.as_deref());
-    let events = model::distinct(entries.iter().filter_map(model::event_of).collect());
+    let events = Found::among(&entries).distinct().without(Stall::noticed());
     let new = state.record(&events);
     for id in &new {
         let Some(kept) = state.get(id) else { continue };
         let problem = kept.problem();
-        if problem.kind == Kind::Failed {
+        if matches!(problem.kind, Kind::Failed | Kind::StoodStill) {
             let evidence = gather(&problem, kept.first, kept.last, kept.count);
             let documented = problem::documented(&problem, &evidence).map(|k| k.id);
             if let Some(kept) = state.get_mut(id) {
@@ -233,8 +233,7 @@ fn gather(problem: &problem::Problem, first: u64, last: u64, count: u64) -> Evid
         state: problem
             .unit
             .as_deref()
-            .map(|u| unit_state(u, false))
-            .unwrap_or_default(),
+            .map_or_default(|u| unit_state(u, false)),
         journal,
         count,
         first,

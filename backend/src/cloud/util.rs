@@ -29,10 +29,6 @@ pub(crate) fn sha256_hex(bytes: &[u8]) -> String {
     hex(ring::digest::digest(&ring::digest::SHA256, bytes).as_ref())
 }
 
-pub(crate) fn sha512_hex(bytes: &[u8]) -> String {
-    hex(ring::digest::digest(&ring::digest::SHA512, bytes).as_ref())
-}
-
 pub(crate) fn hex(bytes: &[u8]) -> String {
     use std::fmt::Write;
     let mut s = String::with_capacity(bytes.len() * 2);

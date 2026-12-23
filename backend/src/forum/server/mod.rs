@@ -102,8 +102,7 @@ impl Forum {
 
     fn assets(&self) -> Assets {
         self.ui_file("index.html")
-            .map(|b| Assets::from_index(&String::from_utf8_lossy(&b)))
-            .unwrap_or_default()
+            .map_or_default(|b| Assets::from_index(&String::from_utf8_lossy(&b)))
     }
 }
 
@@ -117,6 +116,7 @@ mod deliver;
 mod forms;
 mod frame;
 mod inbox;
+mod person;
 mod publish;
 mod request;
 mod routes;
@@ -133,6 +133,7 @@ pub use deliver::*;
 use forms::{ArticleForm, BodyForm, CategoryForm, Forms, ModerateForm, TopicForm};
 use frame::Frames;
 use inbox::Inbox;
+use person::PersonActivity;
 pub use request::*;
 pub use routes::*;
 use save::Saving;

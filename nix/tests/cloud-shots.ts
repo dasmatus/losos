@@ -9,7 +9,7 @@
 //   bun cloud-shots.ts BASE NAME PASSWORD OUT [--before] [--commit SHA]
 //                        [--test NAME] [--connect LOGIN_URL] [--ca FILE]
 //
-// BASE is the box (https://mattbox.local), OUT a folder for NN-slug.png and
+// BASE is the box (https://teambox.local), OUT a folder for NN-slug.png and
 // manifest.json. The browser trusts the box's certificate by its public key
 // (--ca, default /etc/losos-box.pem). --before takes the same addresses on a
 // box without LosOS Cloud, for the "before" column. --connect also takes the
@@ -144,8 +144,8 @@ async function after(s, base) {
     places: p.getByRole("navigation", { name: "Places" }),
   });
   await link("Documents").click();
-  await p.waitForSelector('[data-entry="budget.ods"]');
-  const budget = p.getByRole("checkbox", { name: "Select budget.ods" });
+  await p.waitForSelector('[data-entry="Price offer Klások.xlsx"]');
+  const budget = p.getByRole("checkbox", { name: "Select Price offer Klások.xlsx" });
   await s.take("documents", "the Documents folder", { kind: "click", target: "budget" }, {
     budget,
     breadcrumb: p.getByRole("navigation", { name: "Folder path" }),
@@ -169,17 +169,10 @@ async function after(s, base) {
   await p.keyboard.press("Escape");
   await link("Recent").click();
   await p.waitForSelector("[data-files]");
-  const field = p.getByRole("searchbox");
-  await s.take("recent", "what changed lately", { kind: "click", target: "search" }, { search: field });
-  await field.click();
-  let typed = "";
-  for (const ch of "budget") {
-    typed += ch;
-    await field.press(ch);
-    await s.take(`search-${typed}`, `typing “${typed}”`, { kind: "type", target: "search" }, { search: field });
-  }
-  await field.press("Enter");
-  await p.waitForSelector('[data-entry="budget.ods"]');
+  await s.take("recent", "what changed lately");
+  // The page has no search field now; its results are an address.
+  await p.goto(`${base}/cloud/search?q=offer`);
+  await p.waitForSelector('[data-entry="Price offer Klások.xlsx"]');
   await s.take("search-results", "what the search found", { kind: "click", target: "devices" }, {
     devices: link("Devices"),
   });
@@ -189,17 +182,7 @@ async function after(s, base) {
   await link("Trash").click();
   await p.waitForSelector("[data-trash]");
   await s.take("trash", "deleted files, ready to come back", { kind: "none" }, { list: p.locator("[data-trash]") });
-  // The admin pages around it: the Overview's tile and the Apps pane's
-  // LosOS Cloud fold, which holds its one box-wide setting.
-  await p.goto(`${base}/`);
-  await p.getByRole("link", { name: "Files" }).first().waitFor();
-  await s.take("overview", "the admin home with LosOS Cloud's tiles");
-  await p.goto(`${base}/apps`);
-  const fold = p.getByTestId("accordion-cloud");
-  await fold.getByRole("button").first().click();
-  await p.getByTestId("site-cloud").waitFor();
-  await fold.scrollIntoViewIfNeeded();
-  await s.take("apps-cloud", "LosOS Cloud's fold on the Apps pane", { kind: "none" }, { fold });
+  // The Overview has no Files tile now, and the Apps pane no Cloud fold.
 }
 
 /** The page the desktop client opens to sign in, before and after Allow. */

@@ -11,6 +11,7 @@
 import { fromBase64, randomKey, SendKey, toBase64 } from './e2ee';
 import type { TransformOptions, WorkerIn, WorkerOut, WorkerStats } from './e2ee-protocol';
 import { GuestKeys, parseSecret, type RelayBody } from './guests';
+import { streamPid } from './stream-id';
 import { AUDIO_SEND, CAMERA_SEND, degrade, SCREEN_SEND } from './quality';
 
 export interface Member {
@@ -61,6 +62,8 @@ export interface CallEvents {
   /* A member's camera and microphone, or with `screen` their screen. */
   track(pid: number, stream: MediaStream, screen: boolean): void;
   stats(stats: WorkerStats): void;
+  /* Someone the call rang said no to it. */
+  declined?(user: string): void;
 }
 
 export interface CallOptions {
@@ -104,13 +107,6 @@ const hasEncodedStreams =
 export function canEncrypt(): boolean {
   return hasScriptTransform || hasEncodedStreams;
 }
-
-/* `p<pid>` is a member's camera and microphone, `p<pid>-screen` their
- * screen (backend/src/calls/wire.rs). */
-export const streamPid = (id: string): { pid: number; screen: boolean } | null => {
-  const m = /^p(\d+)(-screen)?$/.exec(id);
-  return m ? { pid: Number(m[1]), screen: m[2] !== undefined } : null;
-};
 
 type Encodable = Omit<RTCRtpSender | RTCRtpReceiver, 'transform'> & {
   transform?: unknown;
@@ -248,6 +244,9 @@ export class CallSession {
         if (typeof m.from === 'number' && typeof m.body === 'object' && m.body !== null) {
           await this.onRelay(m.from, m.body as RelayBody);
         }
+        break;
+      case 'declined':
+        this.opts.events.declined?.(String(m.user));
         break;
       case 'error':
         this.fail(String(m.code));

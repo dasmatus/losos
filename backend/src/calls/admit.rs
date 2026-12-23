@@ -53,7 +53,7 @@ impl UserId {
     }
 
     pub(crate) fn server(&self) -> &str {
-        self.0.split_once(':').map(|(_, s)| s).unwrap_or_default()
+        self.0.split_once(':').map_or_default(|(_, s)| s)
     }
 
     pub(crate) fn as_str(&self) -> &str {
@@ -792,7 +792,7 @@ mod tests {
         calls.admit(&cid(1), 2, uid("@m:b"), "D", now).unwrap();
         calls.mark_agent(&cid(1), 2);
         assert!(calls.has_people(&cid(1)));
-        assert!(calls.stranded_guests(&cid(1)).is_empty());
+        assert_eq!(calls.stranded_guests(&cid(1)), [] as [u64; 0]);
 
         // An agent invites nobody and streams nothing.
         assert_eq!(
@@ -913,7 +913,7 @@ mod tests {
 
         // With the room's people gone the guest is stranded, and the link
         // lets nobody else in.
-        assert!(calls.stranded_guests(&cid(1)).is_empty());
+        assert_eq!(calls.stranded_guests(&cid(1)), [] as [u64; 0]);
         assert!(calls.has_people(&cid(1)));
         calls.leave(1, t0);
         assert_eq!(calls.stranded_guests(&cid(1)), vec![3]);

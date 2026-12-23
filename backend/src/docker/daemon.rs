@@ -1,6 +1,6 @@
 //! [`Engine`] over a daemon's Unix socket, Docker's Engine API.
 
-use super::{Account, Engine, Swarm, SwarmJoin};
+use super::{Account, Engine, Swarm, SwarmJoin, SwarmNode};
 use anyhow::{bail, Context};
 use serde_json::{json, Value};
 use std::path::PathBuf;
@@ -22,8 +22,13 @@ impl Daemon {
     }
 
     /// One call: the status, and the body read as JSON (null when empty).
-    fn call(&self, method: &str, path: &str, body: Option<&Value>) -> anyhow::Result<(u16, Value)> {
-        let sent = body.map(Value::to_string).unwrap_or_default();
+    pub(super) fn call(
+        &self,
+        method: &str,
+        path: &str,
+        body: Option<&Value>,
+    ) -> anyhow::Result<(u16, Value)> {
+        let sent = body.map_or_default(Value::to_string);
         let kind = body.map(|_| "application/json");
         let (status, raw) = crate::ci::net::unix_http(
             &self.socket,
@@ -44,7 +49,12 @@ impl Daemon {
     }
 
     /// A call that must answer 200; anything else is the daemon's message.
-    fn expect_ok(&self, method: &str, path: &str, body: Option<&Value>) -> anyhow::Result<Value> {
+    pub(super) fn expect_ok(
+        &self,
+        method: &str,
+        path: &str,
+        body: Option<&Value>,
+    ) -> anyhow::Result<Value> {
         let (status, answer) = self.call(method, path, body)?;
         if status != 200 {
             let said = answer["message"]
@@ -59,6 +69,11 @@ impl Daemon {
     /// address is not the namespace's, so listen on all and advertise it.
     fn addresses(advertise: &str) -> Value {
         json!({ "ListenAddr": "0.0.0.0:2377", "AdvertiseAddr": advertise })
+    }
+
+    /// The string in `value`, or empty when it is not one.
+    fn text(value: &Value) -> String {
+        value.as_str().unwrap_or_default().to_string()
     }
 }
 
@@ -113,6 +128,18 @@ impl Engine for Daemon {
 
     fn swarm_init(&self, advertise: &str) -> anyhow::Result<()> {
         self.expect_ok("POST", "/swarm/init", Some(&Self::addresses(advertise)))?;
+        let network = json!({
+            "Name": "losos-mesh",
+            "Driver": "overlay",
+            "Attachable": true,
+            "CheckDuplicate": true,
+            "Options": { "encrypted": "true" }
+        });
+        let (status, answer) = self.call("POST", "/networks/create", Some(&network))?;
+        if status != 200 && status != 201 && status != 409 {
+            let said = answer["message"].as_str().unwrap_or_default();
+            bail!("POST /networks/create: {status}: {said}");
+        }
         Ok(())
     }
 
@@ -122,6 +149,42 @@ impl Engine for Daemon {
         body["JoinToken"] = json!(join.worker_token);
         self.expect_ok("POST", "/swarm/join", Some(&body))?;
         Ok(())
+    }
+
+    fn swarm_nodes(&self) -> anyhow::Result<Vec<SwarmNode>> {
+        let answer = self.expect_ok("GET", "/nodes", None)?;
+        let nodes = answer
+            .as_array()
+            .into_iter()
+            .flatten()
+            .map(|n| SwarmNode {
+                id: Self::text(&n["ID"]),
+                hostname: Self::text(&n["Description"]["Hostname"]),
+                role: Self::text(&n["Spec"]["Role"]),
+                status: Self::text(&n["Status"]["State"]),
+                availability: Self::text(&n["Spec"]["Availability"]),
+                addr: Self::text(&n["Status"]["Addr"]),
+            })
+            .collect();
+        Ok(nodes)
+    }
+
+    fn swarm_join_token(
+        &self,
+        managers: &[String],
+        token: &str,
+        advertise: &str,
+    ) -> anyhow::Result<()> {
+        let mut body = Self::addresses(advertise);
+        body["RemoteAddrs"] = json!(managers);
+        body["JoinToken"] = json!(token);
+        self.expect_ok("POST", "/swarm/join", Some(&body))?;
+        Ok(())
+    }
+
+    fn swarm_services(&self) -> anyhow::Result<usize> {
+        let answer = self.expect_ok("GET", "/services", None)?;
+        Ok(answer.as_array().map_or(0, Vec::len))
     }
 
     fn swarm_leave(&self) -> anyhow::Result<()> {

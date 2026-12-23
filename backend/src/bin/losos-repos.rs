@@ -1,15 +1,13 @@
 //! `losos-repos` — LosOS Repos, the box's own Git server.
 //!
-//! `serve`, run by `losos-repos.service`, `import-forgejo`, run once by
-//! `losos-repos-forgejo-import.service` on a box that ran Forgejo
-//! (`modules/repos.nix`), `import-boards`, run once by
+//! `serve`, run by `losos-repos.service`, `import-boards`, run once by
 //! `losos-repos-boards-import.service` to take LosOS Cloud's boards into the
 //! issue tracker, and `review-diff`, which reviews a diff the way the
 //! reviewer reviews a pull request and prints the review.
 //! Everything it does is described in [`losos_ctl::forge`].
 
 use clap::{Parser, Subcommand};
-use losos_ctl::forge::{db::Store, import, server, tracker, Config};
+use losos_ctl::forge::{db::Store, server, tracker, Config};
 use std::path::PathBuf;
 
 #[path = "losos-repos/review_diff.rs"]
@@ -75,14 +73,6 @@ enum Cmd {
         #[arg(long)]
         matrix_server_name: Option<String>,
     },
-    /// Carry Forgejo's records into LosOS Repos from the export in `--from`
-    /// (`<from>/tables/*.json`), and write `<from>/import.json`.
-    ImportForgejo {
-        #[arg(long, default_value = "/var/lib/losos-repos")]
-        state_dir: PathBuf,
-        #[arg(long)]
-        from: PathBuf,
-    },
     /// Take LosOS Cloud's boards into the issue tracker from a copy of the
     /// cloud's database, and write `<report>`.
     ImportBoards {
@@ -111,25 +101,6 @@ enum Cmd {
 fn main() -> anyhow::Result<()> {
     losos_trace::Stderr::init("info");
     match Cli::parse().command {
-        Cmd::ImportForgejo { state_dir, from } => {
-            let store = Store::open(&state_dir.join("git.db"))?;
-            let report = import::import(&store, &state_dir, &from)?;
-            let text = serde_json::to_string_pretty(&serde_json::json!({
-                "complete": true,
-                "when": losos_ctl::forge::now(),
-                "forgejo": report.forgejo,
-                "imported": report.imported,
-                "notImported": report.not_imported,
-            }))?;
-            std::fs::write(from.join("import.json"), text + "\n")?;
-            // What Forgejo had as issues is the tracker's now.
-            tracker::adopt::adopt_repo_issues(&store)?;
-            for line in &report.not_imported {
-                println!("not imported: {line}");
-            }
-            println!("imported: {}", serde_json::to_string(&report.imported)?);
-            Ok(())
-        }
         Cmd::ImportBoards {
             state_dir,
             from,

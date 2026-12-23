@@ -1,6 +1,6 @@
 import * as React from "react";
 import type { MatrixClient } from "matrix-js-sdk";
-import { BotAvatar } from "@/bots/bot-dialog";
+import { BotAvatar } from "@/bots/bot-look";
 import { PersonAvatar, type AvatarSize } from "@/components/person";
 import { ACCENTS, getProfiles, type Profile } from "@/lib/api";
 import { cn } from "@/lib/utils";

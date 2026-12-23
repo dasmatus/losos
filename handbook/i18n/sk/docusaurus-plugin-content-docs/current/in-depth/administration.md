@@ -50,9 +50,11 @@ bez prestavby.
 ### Pozadie {#background}
 
 Každý si vyberá vlastné a sprevádza ho v každom prehliadači, kde sa
-prihlási; voľba nikoho iného jeho stránku nezmení. Vyberte jeden z troch
-dodaných obrázkov alebo nahrajte vlastný (PNG, JPEG, WebP alebo GIF, do
-8 MiB). Posuvník **Závoj** kladie farbu stránky cez obrázok, od 20 % do
+prihlási; voľba nikoho iného jeho stránku nezmení. Kým si nevyberie, sú to
+*Pixely*, pole pohybujúcich sa štvorčekov vo farbe daného človeka. Namiesto
+nich vyberte jeden z troch dodaných obrázkov alebo nahrajte GIF, PNG, JPEG
+alebo WebP do 24 MiB. GIF sa prehráva, okrem prehliadača, ktorý žiada menej
+pohybu; ten ukáže jeho prvú snímku. Posuvník **Závoj** kladie farbu stránky cez obrázok, od 20 % do
 90 %, aby text zostal čitateľný vo svetlej aj tmavej téme. *Bez obrázka*
 obrázok opäť odstráni. LosOS Cloud a LosOS Repos ho ukazujú za svojimi
 stránkami tiež.
@@ -181,8 +183,10 @@ na zariadení nemôže ani jednej aplikácii pomenovať človeka. Mená
 `notshared`, `shared` a `losos` sú vyhradené pre vlastné účty zariadenia.
 
 Každý človek so skupinou `losos-account` (Vlastný účet na paneli
-Používatelia) si spravuje vlastné meno, e-mailovú adresu a heslo cez `GET` a
-`POST /api/account`. Overovaciu aplikáciu a prístupové kľúče drží LosOS Login,
+Používatelia) si spravuje vlastné meno a heslo cez `GET` a
+`POST /api/account`. E-mailovú adresu, `<meno>@` a za tým
+`losos.mail.domain`, mu vytvorí lososd a pri každom štarte ju znova zapíše do
+súboru ľudí. Overovaciu aplikáciu a prístupové kľúče drží LosOS Login,
 vlastná prihlasovacia služba zariadenia, vo svojej databáze v
 `/var/lib/losos-login` a tajomstvo každej aplikácie zapečatí kľúčom z
 úložiska prihlasovacích údajov. Panel Váš účet ich pridáva a odstraňuje cez
@@ -275,7 +279,7 @@ nečíta.
 ### História a LosOS Repos {#history-and-losos-repos}
 
 Každé Použiť, zmena úložiska a obnovenie továrenských nastavení je jeden
-commit v `/etc/nixos`, repozitári, ktorý vytvoril `losos-ctl install`. Commit
+commit v `/etc/nixos`, repozitári, ktorý vytvoril inštalátor. Commit
 je pomenovaný podľa nastavení, ktoré zmenil, `Change hostName, cluster.enable`,
 s hodnotou pred a po každého z nich v tele. **Nastavenia,
 História** vypisuje posledných štyridsať.
@@ -311,22 +315,6 @@ losos-config.git`). Repozitár je súkromný, takže počítač potrebuje vlastn
 token (`losos repos setup`, [Terminálový klient](../manual/terminal)). lososd
 komunikuje s LosOS Repos cez jeho port na loopbacku s admin tokenom a tam,
 kde ide o volanie vlastníka, koná za neho s `X-Losos-As`.
-
-### Prechod z Forgejo {#moving-from-forgejo}
-
-Zariadenie, na ktorom bežal Forgejo, prenesie jeho záznamy do LosOS Repos
-samo, pri prvom štarte po aktualizácii a skôr, ako LosOS Repos odpovie:
-repozitáre, účty, spolupracovníkov, prístupové tokeny (staré hodnoty
-fungujú ďalej pre git aj API), štítky, issues, pull requesty, komentáre,
-priradených ľudí a prílohy. Z organizácie sa stane účet s rovnakým menom.
-
-Správa je `/var/lib/losos-repos/forgejo/import.json`. Počíta, čo mal Forgejo
-a čo prešlo, tabuľku po tabuľke, a pomenuje, čo neprešlo, napríklad
-míľniky, vydania a záznamy časovej osi. Vedľa nej zostáva úplný dump
-databázy Forgejo (`forgejo.sql`, na natívnom zariadení `forgejo.db`) a
-priečinok Forgejo aj dáta Postgresu zostávajú, kde boli. Ak sa prechod
-nepodarí, nič sa nezmení a skúsi sa znova pri ďalšom štarte; LosOS Repos
-medzitým repozitáre obsluhuje.
 
 ### Nastavenia aplikácií pre celé zariadenie {#box-wide-app-settings}
 
@@ -434,7 +422,7 @@ fázach uložených v `state.json`, takže pokračuje aj bez otvorenej karty:
 5. `losos-factory-wipe.service` beží skoro pri ďalšom štarte, pred
    `sysinit.target` a pred akoukoľvek službou, ktorá vlastní dáta, a vymaže
    všetko pod `/var` na `/persist`: dáta a databázy každej aplikácie, stav
-   oboch inštancií Kubernetes, súbor ľudí, hashe hesiel zdieľaní pre
+   rootless Dockeru a Docker Swarmu, súbor ľudí, hashe hesiel zdieľaní pre
    Windows, kľúče onion adries, tajomstvá, logy a cache. Ponechá iba to, čo
    nič od vlastníka neobsahuje: UID účtov, správu o vymazaní, ktorý slot
    kľúča disku drží kód na obnovenie (aby sa starý kód odstránil, keď

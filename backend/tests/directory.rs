@@ -1,8 +1,7 @@
 //! LosOS Desktop computers joined to the box, as a real `lososd` meets them
-//! (`src/directory.rs`): an administrator joins one and gets its token
-//! once, the token reads the people list and nothing else, and a computer
-//! taken out stops reading. A person who is not an administrator cannot
-//! join a computer or read the list.
+//! (`src/directory.rs`): an administrator, and nobody else, joins one and
+//! gets its token once, the token reads the people list and nothing else,
+//! and a computer taken out stops reading.
 
 use assert_fs::TempDir;
 use serde_json::{json, Value};
@@ -66,6 +65,7 @@ impl Daemon {
         );
         let child = Command::new(env!("CARGO_BIN_EXE_lososd"))
             .env("LOSOS_NO_DBUS", "1")
+            .env("LOSOS_PEOPLE_DOMAIN", "box.example")
             .env("LOSOS_CI_SOCKET", &ci_socket)
             .env("LOSOS_STATE_DIR", dir.path().join("state"))
             .env("LOSOS_OVERRIDES", dir.path().join("overrides.nix"))
@@ -169,7 +169,7 @@ fn a_joined_computer_reads_the_people_list_and_nothing_else() {
     let people = list["people"].as_array().unwrap();
     let ada = people.iter().find(|p| p["name"] == "ada").unwrap();
     assert_eq!(ada["displayName"], "Ada Lovelace");
-    assert_eq!(ada["email"], "ada@example.com");
+    assert_eq!(ada["email"], "ada@box.example");
     assert_eq!(ada["groups"], json!(["losos-admins"]));
     let bob = people.iter().find(|p| p["name"] == "bob").unwrap();
     assert_eq!(bob["disabled"], true);

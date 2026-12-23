@@ -11,11 +11,11 @@ use serde::{Deserialize, Serialize};
 mod switch;
 pub use switch::Switch;
 
-/// Sharing posture. `local` keeps storage private; `mesh` contributes it to the
-/// Longhorn pool on the edge's rke2 cluster (and is the sole source of truth
-/// for `sharingMyStorage`). It used to mean the Tahoe-LAFS grid; Tahoe is gone,
-/// but the two wire spellings are unchanged because `state.json` files, the VM
-/// tests and the admin SPA all carry them.
+/// Sharing posture. `local` keeps storage private; `mesh` joins the Docker
+/// Swarm cluster (and is the sole source of truth for `sharingMyStorage`).
+/// It used to mean the Tahoe-LAFS grid; Tahoe is gone, but the two wire
+/// spellings are unchanged because `state.json` files, the VM tests and the
+/// admin SPA all carry them.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum Mode {
@@ -247,15 +247,16 @@ where
 /// and the admin SPA reads these exact key names.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Settings {
-    pub sharing_my_storage: bool,
+    pub sharing_my_storage: Switch,
     /// `losos.sharingLocally`: share as `kindashared`, with the local
     /// gateways of this box's own network only.
-    pub sharing_locally: bool,
+    pub sharing_locally: Switch,
     pub host_name: String,
     pub gpu_enable: Switch,
     pub proxy_enable: Switch,
-    pub cluster_enable: bool,
+    pub cluster_enable: Switch,
     pub share_compute: Switch,
+    pub lend_enable: Switch,
     /// The nightly compute window, as two separate `HH:MM` fields rather than
     /// one `"23:00-07:00"` range. `options.nix` declares
     /// `losos.cluster.computeWindow.start` and `.end` as two options, and
@@ -263,13 +264,11 @@ pub struct Settings {
     /// <value>;` per line — a single combined key would need a second parser
     /// and a second validator to buy nothing. It also lets the SPA use a pair
     /// of `<input type="time">`, which emits precisely this format.
-    ///
     /// `end` earlier than `start` is legal and wraps midnight; that is the
     /// default case, not an edge case.
     pub compute_window_start: String,
     pub compute_window_end: String,
     /// The four opt-in hardening flags (`losos.hardening.*`).
-    ///
     /// They are settings rather than build-time constants for one reason: this
     /// appliance has no SSH and no shell login, so `modules/overrides.nix` —
     /// the file this struct is the parse of — is the only way to change a
@@ -298,13 +297,14 @@ impl Default for Settings {
     /// fallback whenever a key is missing from the file being parsed.
     fn default() -> Self {
         Settings {
-            sharing_my_storage: false,
-            sharing_locally: false,
+            sharing_my_storage: Switch::Off,
+            sharing_locally: Switch::Off,
             host_name: "losos".to_string(),
             gpu_enable: Switch::Off,
             proxy_enable: Switch::Off,
-            cluster_enable: false,
+            cluster_enable: Switch::Off,
             share_compute: Switch::Off,
+            lend_enable: Switch::Off,
             compute_window_start: "23:00".to_string(),
             compute_window_end: "07:00".to_string(),
             hardening_apparmor: Switch::Off,
@@ -320,12 +320,12 @@ impl Settings {
     /// order `schema.json` fixes.
     pub(crate) fn to_json(&self) -> serde_json::Value {
         serde_json::json!({
-            "sharingMyStorage": self.sharing_my_storage,
-            "sharingLocally": self.sharing_locally,
+            "sharingMyStorage": self.sharing_my_storage.on(),
+            "sharingLocally": self.sharing_locally.on(),
             "hostName": self.host_name,
             "gpuEnable": self.gpu_enable.on(),
             "proxyEnable": self.proxy_enable.on(),
-            "clusterEnable": self.cluster_enable,
+            "clusterEnable": self.cluster_enable.on(),
             "shareCompute": self.share_compute.on(),
             "computeWindowStart": self.compute_window_start,
             "computeWindowEnd": self.compute_window_end,

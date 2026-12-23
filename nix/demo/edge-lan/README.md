@@ -4,7 +4,7 @@ This directory is the reference deployment of the two halves of LosOS on
 one network: an **edge gateway** (`modules/edge.nix`, the piece that holds a
 mesh together and makes boxes reachable) and **boxes** installed from the
 installer ISO beside it. `run.ts` stands the whole thing up on one machine,
-as QEMU VMs on a private virtual switch, and walks through what the boxes do
+as QEMU VMs on a private virtual LAN, and walks through what the boxes do
 on their own, in the order of the verification checklist
 ([CHECKLIST.md](CHECKLIST.md)): **scenario A, no edge anywhere** — both boxes
 search their network, find nothing, refuse to turn sharing on and say why,
@@ -14,21 +14,42 @@ within a scan, the Mesh pane says so and sharing is allowed; the edge is
 powered off and both notice; it returns and the gate reopens. The same
 script is the demo and the rehearsal for a real site.
 
-    nix/demo/edge-lan/run.ts build          # or: build --iso path/to/losos.iso
+    nix/demo/edge-lan/run.ts build          # download the latest release images
+    nix/demo/edge-lan/run.ts build --tag TAG
+                                            # download a specific release tag
+    nix/demo/edge-lan/run.ts build --iso PATH --edge-qcow2 PATH
+                                            # use local images (either can be set alone)
     nix/demo/edge-lan/run.ts up             # LAN, edge, install both boxes, boot, claim
     nix/demo/edge-lan/run.ts walk           # scenario A (edge off), then B, over the API
     nix/demo/edge-lan/run.ts edge off|on    # take the edge away, bring it back
     nix/demo/edge-lan/run.ts publish        # name the boxes, turn their edge path on, reach them through the edge
     nix/demo/edge-lan/run.ts down           # stop (keeps the disks); `clean` wipes
 
+`build` downloads the release assets `losos-installer-<tag>.iso` and
+`losos-edge-gateway-<tag>.qcow2` (with their `.sha256` sidecars when the
+release has them) from GitHub Releases into the state directory's `images/`,
+then links them as `losos.iso` and `edge-base.qcow2`. It takes the newest
+stable release that has both, or the newest pre-release while there is no
+stable one; `--tag TAG` (or `LOSOS_RELEASE_TAG`) names one instead. `--iso` and
+`--edge-qcow2` skip the matching download and use the files you give. `aria2c`
+is used when it is on PATH (16 connections, resumable) and cached files are
+checksum-verified; without `aria2c` the download falls back to
+`curl -fSL -C -`, then built-in `fetch()`.
+
 Open <http://127.0.0.1:8080/mesh> (box 1) and <http://127.0.0.1:8081/mesh>
 (box 2) while it runs and sign in with the password `up` printed, to watch
-the Mesh panes move. The host needs `nix` with flakes; QEMU, VDE and swtpm
-come through `nix shell`, nothing runs as root, and the only host ports are
-the forwards on 127.0.0.1. With `/dev/kvm` the whole thing takes minutes;
-without it, budget about an hour per box for the install and another for its
-first boot. `LOSOS_BOXES=1` runs it with one box. Requirements, knobs and the
-state directory are listed at the top of `run.ts`.
+the Mesh panes move. The host needs `bun`; it does not need Nix when system
+`qemu-system-x86_64`, `qemu-img`, `swtpm` and OVMF firmware are installed. The
+VMs share QEMU's built-in loopback multicast socket LAN
+(`socket,id=lan,mcast=230.0.0.1:<port>,localaddr=127.0.0.1`), so no
+`vde_switch` is needed; set `LOSOS_LAN_PORT` to change the port (default
+`23458`). A missing runtime tool falls back to
+`nix shell nixpkgs#<pkg>` only when Nix is present on the host. Nothing runs
+as root, and the only host ports are the forwards on 127.0.0.1. With
+`/dev/kvm` the whole thing takes minutes; without it, budget about an hour
+per box for the install and another for its first boot. `LOSOS_BOXES=1` runs
+it with one box. Requirements, knobs and the state directory are listed at
+the top of `run.ts`.
 
 ## The recording
 
@@ -54,24 +75,26 @@ edge gateway reachable": a box's **own** disk grows without any edge
 (rke2 server, Longhorn, the registrar) runs on the edge machine, so there is
 nothing to pool into without one. For a site with no internet, the edge is
 one always-on PC on the LAN running `nixosModules.edge` with
-`losos.edgeGateway.lan.advertise = true`, exactly as `edge-vm.nix` does here: the
-boxes find it over mDNS and pooling works with the WAN cable unplugged. That
-is the intended shape; a box acting as its own LAN's edge is not planned.
+`losos.edgeGateway.lan.advertise = true` (the release gateway image enables
+it): the boxes find it over mDNS and pooling works with the WAN cable
+unplugged. That is the intended shape; a box acting as its own LAN's edge is
+not planned.
 
 ## What the pieces are
 
 | In the demo | On a company network |
 | --- | --- |
-| `vde_switch`, a unix socket | the office switch |
-| `edge-vm.nix`: `nixosModules.edge` with `losos.edgeGateway.lan.advertise = true`, plus DHCP, DNS and NAT for the LAN on its second NIC | one always-on machine or VM running `nixosModules.edge` with `lan.advertise` on; the existing router keeps DHCP and DNS if it has them (the module does not need to be the router, the demo's is only so the LAN has one) |
+| QEMU's loopback multicast socket LAN (`mcast 230.0.0.1`) | the office switch |
+| the release edge gateway QCOW2 (`losos-edge-gateway-<tag>.qcow2`) with `losos.edgeGateway.lan.advertise = true`, booted on the multicast LAN | one always-on machine or VM running `nixosModules.edge` with `lan.advertise` on; the existing router keeps DHCP and DNS if it has them (the module does not need to be the router) |
 | the boxes: the stock installer ISO, unattended, twice | the same ISO, written to a USB stick, one per mini-PC |
 | `run.ts walk` over `/api/*` | the Mesh pane in a browser on the same LAN, [CHECKLIST.md](CHECKLIST.md) in hand |
 
 Nothing on a box is demo-specific: it is the published `install`
 configuration, and finding the edge is what every box does
 (`backend/src/edge.rs`, [Mesh — Finding the edge](https://losos.dasmat.us/in-depth/mesh#finding-the-edge)).
-`edge-vm.nix` is `modules/edge.nix` plus the LAN-side plumbing; the edge-side
-option it turns on, `losos.edgeGateway.lan.advertise`, is the one a real site sets
+The release gateway image is the appliance preset (`modules/edge-gateway.nix`),
+booted here with a second NIC on the multicast LAN; the edge-side option it turns on,
+`losos.edgeGateway.lan.advertise`, is the one a real site sets
 ([Edge gateway — Edge on the same LAN](https://losos.dasmat.us/in-depth/master-proxy#edge-on-the-same-lan)).
 
 ## What is demo-only

@@ -78,7 +78,21 @@ export function paperCloud(browser: Browser, origin: string) {
       login = 'matus',
       name = 'Matus',
       perm = 'edit',
-    }: { files?: Entry[]; taken?: string[]; byId?: Record<string, Entry>; room?: Room | null; login?: string; name?: string; perm?: string } = {},
+      templates = {},
+      routes,
+    }: {
+      files?: Entry[];
+      taken?: string[];
+      byId?: Record<string, Entry>;
+      room?: Room | null;
+      login?: string;
+      name?: string;
+      perm?: string;
+      /** A template's text by its id, for GET /office/template/{id}. */
+      templates?: Record<string, string>;
+      /** More stubs on the context, before the page loads. */
+      routes?: (context: BrowserContext) => Promise<void>;
+    } = {},
   ): Promise<{ page: Page; context: BrowserContext; errors: string[]; made: Made[] }> {
     const context = await browser.newContext({ viewport: { width: 1280, height: 900 }, locale: 'en-US', colorScheme: 'light' });
     const errors: string[] = [];
@@ -123,9 +137,15 @@ export function paperCloud(browser: Browser, origin: string) {
           me: { name, address: `${login}@mattbox.local` },
         });
       }
+      const tm = /^\/office\/template\/(\d+)$/.exec(p);
+      if (tm) {
+        const text = templates[tm[1]!];
+        return text === undefined ? json(route, 404, { error: 'notFound' }) : route.fulfill({ status: 200, contentType: 'text/plain', body: text });
+      }
       if (p === '/office/open') return json(route, 500, { error: 'no embedded editor' });
       return json(route, 200, {});
     });
+    if (routes !== undefined) await routes(context);
     if (room !== null) await routeWebSocket(context as unknown as Page, /\/cloud\/api\/collab\/ws/, (ws) => room.connect(ws, login));
     await context.addInitScript(() => {
       window.__violations = [];
@@ -137,7 +157,11 @@ export function paperCloud(browser: Browser, origin: string) {
 
   /** Opens `name` from a room holding `source`, and waits until the page is
    * live and drawn. */
-  async function openPaper(name: string, source: string, extra: { room?: Room; login?: string; name?: string } = {}) {
+  async function openPaper(
+    name: string,
+    source: string,
+    extra: { room?: Room; login?: string; name?: string; files?: Entry[]; templates?: Record<string, string>; routes?: (context: BrowserContext) => Promise<void> } = {},
+  ) {
     const room = extra.room ?? yroom(source);
     rooms.add(room);
     const byId: Record<string, Entry> = { 77: entry(77, name, mimeOf(name)) };

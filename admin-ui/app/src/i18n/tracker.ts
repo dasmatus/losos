@@ -115,9 +115,9 @@ export default defineMessages({
   },
   "tracker.empty.noProjects": { en: "There are no projects yet.", sk: "Zatiaľ tu nie sú žiadne projekty.", de: "Es gibt noch keine Projekte." },
   "tracker.empty.noProjectsBody": {
-    en: "Make one under Projects, or open Issues in a repository.",
-    sk: "Vytvorte ho v časti Projekty alebo otvorte Úlohy v repozitári.",
-    de: "Leg eins unter Projekte an oder öffne Issues in einem Repository.",
+    en: "Make a board for any work, or open Issues in a repository.",
+    sk: "Vytvorte tabuľu na akúkoľvek prácu alebo otvorte Úlohy v repozitári.",
+    de: "Leg ein Board für beliebige Arbeit an oder öffne Issues in einem Repository.",
   },
   "tracker.selection.label": {
     en: { one: "{count} issue picked", other: "{count} issues picked" },
@@ -150,37 +150,6 @@ export default defineMessages({
   "tracker.project.backlogOf": { en: "{name} backlog", sk: "Zásobník projektu {name}", de: "Backlog von {name}" },
   "tracker.project.cyclesOf": { en: "{name} cycles", sk: "Cykly projektu {name}", de: "Zyklen von {name}" },
   "tracker.project.missing": { en: "There is no such project.", sk: "Taký projekt tu nie je.", de: "Dieses Projekt gibt es nicht." },
-  "tracker.project.new": { en: "New project", sk: "Nový projekt", de: "Neues Projekt" },
-  "tracker.project.name": { en: "Name", sk: "Názov", de: "Name" },
-  "tracker.project.key": { en: "Key", sk: "Kľúč", de: "Kürzel" },
-  "tracker.project.keyHint": {
-    en: "Its issues are numbered with it, as {example}.",
-    sk: "Úlohy projektu sa ním číslujú, napríklad {example}.",
-    de: "Seine Issues werden damit nummeriert, etwa {example}.",
-  },
-  "tracker.project.description": { en: "What it is about", sk: "O čom je", de: "Worum es geht" },
-  "tracker.project.visibility": { en: "Who may see it", sk: "Kto ho vidí", de: "Wer es sieht" },
-  "tracker.project.private": { en: "Its people", sk: "Jeho ľudia", de: "Seine Leute" },
-  "tracker.project.internal": { en: "Everyone on the box", sk: "Každý na boxe", de: "Alle auf der Box" },
-  "tracker.project.privateHint": {
-    en: "You, the people you add and the people of its repository.",
-    sk: "Vy, ľudia, ktorých pridáte, a ľudia jeho repozitára.",
-    de: "Du, die Leute, die du hinzufügst, und die Leute seines Repositorys.",
-  },
-  "tracker.project.internalHint": {
-    en: "Everyone signed in to this box may read and add issues.",
-    sk: "Každý prihlásený na tomto boxe môže čítať a pridávať úlohy.",
-    de: "Alle, die auf dieser Box angemeldet sind, können Issues lesen und anlegen.",
-  },
-  "tracker.project.repo": { en: "Repository", sk: "Repozitár", de: "Repository" },
-  "tracker.project.noRepo": { en: "None", sk: "Žiadny", de: "Keins" },
-  "tracker.project.repoHint": {
-    en: "Commits and pull requests there that name an issue link to it.",
-    sk: "Commity a pull requesty v ňom, ktoré spomenú úlohu, sa k nej pripoja.",
-    de: "Commits und Pull-Requests dort, die ein Issue nennen, werden damit verknüpft.",
-  },
-  "tracker.project.make": { en: "Make the project", sk: "Vytvoriť projekt", de: "Projekt anlegen" },
-  "tracker.project.made": { en: "{name} is ready, its issues are {key}.", sk: "{name} je pripravený, úlohy budú {key}.", de: "{name} ist bereit, seine Issues heißen {key}." },
   "tracker.cycle.new": { en: "New cycle", sk: "Nový cyklus", de: "Neuer Zyklus" },
   "tracker.cycle.name": { en: "Name", sk: "Názov", de: "Name" },
   "tracker.cycle.starts": { en: "First day", sk: "Prvý deň", de: "Erster Tag" },
@@ -296,9 +265,9 @@ export default defineMessages({
   "tracker.inbox.pick": { en: "Pick something on the left.", sk: "Vyberte niečo vľavo.", de: "Wähle links etwas aus." },
 
   // ── Find anything, keys ───────────────────────────────────────────────
-  "tracker.palette.label": { en: "Find an issue or a place", sk: "Nájsť úlohu alebo miesto", de: "Issue oder Ort finden" },
-  "tracker.palette.placeholder": { en: "Find an issue, a project, a view…", sk: "Nájsť úlohu, projekt, pohľad…", de: "Issue, Projekt, Ansicht finden…" },
-  "tracker.palette.nothing": { en: "Nothing by that name.", sk: "Nič také tu nie je.", de: "Nichts unter diesem Namen." },
+  "tracker.act.priority": { en: "Set priority: {name}", sk: "Nastaviť prioritu: {name}", de: "Priorität setzen: {name}" },
+  "tracker.act.menu": { en: "Change {field}", sk: "Zmeniť: {field}", de: "{field} ändern" },
+  "tracker.act.mine": { en: "Assign to me", sk: "Prideliť mne", de: "Mir zuweisen" },
   "tracker.shortcuts.title": { en: "Keyboard shortcuts", sk: "Klávesové skratky", de: "Tastenkürzel" },
   "tracker.shortcuts.create": { en: "New issue", sk: "Nová úloha", de: "Neues Issue" },
   "tracker.shortcuts.move": { en: "Next and previous issue", sk: "Ďalšia a predošlá úloha", de: "Nächstes und voriges Issue" },
@@ -315,7 +284,7 @@ export default defineMessages({
   "tracker.shortcuts.labels": { en: "Labels", sk: "Štítky", de: "Labels" },
   "tracker.shortcuts.board": { en: "List or board", sk: "Zoznam alebo tabuľa", de: "Liste oder Board" },
   "tracker.shortcuts.search": { en: "Search", sk: "Hľadať", de: "Suchen" },
-  "tracker.shortcuts.palette": { en: "Find anything", sk: "Nájsť čokoľvek", de: "Alles finden" },
+  "tracker.shortcuts.palette": { en: "Find or do anything", sk: "Nájsť alebo spustiť čokoľvek", de: "Alles finden und tun" },
   "tracker.shortcuts.close": { en: "Close the issue, drop the picks", sk: "Zavrieť úlohu, zrušiť výber", de: "Issue schließen, Auswahl aufheben" },
 
   // ── Done and failed ───────────────────────────────────────────────────

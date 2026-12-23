@@ -2,9 +2,8 @@ import * as React from "react";
 import { KeylineIcon } from "@/lib/icon";
 
 import { useT } from "@/lib/i18n-react";
-import { Button } from "./button";
+import { NotificationActions } from "@/components/notification-actions";
 import { reportConfirmationsHeight } from "./corner";
-import { HelpLink } from "./help-link";
 import {
   Toast,
   ToastClose,
@@ -68,20 +67,12 @@ export function Confirmations({ className }: { className?: string } = {}) {
             {item.description !== undefined && item.description.length > 0 ? (
               <ToastDescription>{item.description}</ToastDescription>
             ) : null}
-            {item.help !== undefined ? <HelpLink entry={item.help} className="mt-1.5" /> : null}
-            {item.action !== undefined ? (
-              <Button
-                size="xs"
-                variant="secondary"
-                className="mt-2"
-                onClick={() => {
-                  item.action?.onClick();
-                  dismissConfirmation(item.id);
-                }}
-              >
-                {item.action.label}
-              </Button>
-            ) : null}
+            <NotificationActions
+              actions={item.actions ?? []}
+              className="mt-2"
+              // The error stays beside its handbook page.
+              onFollow={(action) => action.kind !== "help" && dismissConfirmation(item.id)}
+            />
           </div>
           <ToastClose aria-label={t("ui.dismiss")} />
         </Toast>

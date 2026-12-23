@@ -37,7 +37,7 @@ on:
 
 # ── What this is ────────────────────────────────────────────────────────────
 #
-# The only CI lane. It began as a port of a Codeberg (Forgejo Actions) lane,
+# The only CI lane. It began as a port of an earlier hosted CI lane,
 # retired on 2026-09-30 when the project left Codeberg; the history below
 # explains choices that lane's 10-minute, 8 GB runners forced. It is kept in
 # step by hand with devenv.nix's `lint`, `test-rust`, `check-flake`,
@@ -130,18 +130,12 @@ jobs:
   pins:
     name: "pins: the three locks agree · crates.json covers every Cargo.toml · files within 200 lines"
     runs-on: ubuntu-latest
-    # Gates that need no nix (bun ships on the runner image), the same
-    # scripts devenv's `check-*` scripts and the pre-commit hook run:
-    #
-    # nix/check-pins.ts — flake.lock pins the nixpkgs that builds the
-    # appliance, devenv.yaml and devenv.lock the one that lints and tests
-    # it, and nothing but this comparison keeps them on one tree.
-    # Dependabot bumped flake.lock alone (PR #4) and `devenv test` failed
-    # on main for two weeks before anyone ran it.
-    #
-    # nix/check-crates.ts — crates.json, devenv's and the hooks' crate list,
-    # names every Cargo.toml.
-    #
+    # Gates that need no nix (bun ships on the runner image), as devenv's
+    # check-* scripts and the pre-commit hook run them:
+    # nix/check-pins.ts — flake.lock, devenv.yaml and devenv.lock must pin
+    # one nixpkgs tree; Dependabot bumped flake.lock alone (PR #4) and
+    # `devenv test` failed on main for two weeks before anyone ran it.
+    # nix/check-crates.ts — crates.json, devenv's and the hooks' crate list, names every Cargo.toml.
     # nix/check-lines.ts, nix/check-rules.ts — no file over 200 lines, short
     # TypeScript doc comments, enums; the files that broke a rule when it
     # came in (nix/line-limit.json, nix/code-rules.json) do not get worse.
@@ -153,6 +147,12 @@ jobs:
       - run: bun nix/check-pins.ts
       - run: bun nix/check-crates.ts
       - run: bun test ./nix/code-rules && bun nix/check-lines.ts && bun nix/check-rules.ts
+      - name: no hook proofs in the tree
+        run: |
+          set -euo pipefail
+          # Proofs belong on refs/hook-proofs/*, never in the tree.
+          stray=$(git ls-files .github/hook-proofs '*hook-proof*.json' | grep -Ev '^(\.github/scripts|nix/hooks)/' || true)
+          test -z "$stray" || { echo "::error::hook proofs must not be checked in:"; printf '%s\n' "$stray"; exit 1; }
 
   # The release channels' bot (.github/workflows/channels.yml) against a fake
   # GitHub over a real repository: cuts, a hotfix's cherry-pick and upload,
@@ -273,7 +273,7 @@ jobs:
       # this step they would start empty every time and cache nothing. Keyed
       # on the lock files: a dependency bump starts from the nearest older
       # cache (restore-keys) rather than from nothing, and an unchanged lock
-      # gets its exact cache back. mold needs no cache; it is just faster.
+      # gets its exact cache back. lld needs no cache; it is just faster.
       - uses: actions/cache@v6
         with:
           path: |
@@ -303,10 +303,9 @@ jobs:
               exit 1
             fi
           '
-      # rustfmt is only *checked* on pull requests. On a push to main fmt-bot
-      # fixes it instead — checking it here too would mean this job goes red
-      # for something another job repairs a minute later, leaving a permanent
-      # failure on a commit that is already fine.
+      # rustfmt is only *checked* on pull requests. On a push to main,
+      # fmt-bot opens a pull request with the formatted tree; checking it
+      # here would leave a permanent red on the unformatted commit.
       - name: rustfmt (pull requests only)
         if: github.event_name == 'pull_request' && matrix.id == 'backend'
         run: |
@@ -1094,7 +1093,7 @@ jobs:
         with:
           name: losos-tui
           path: dev-machine
-      - uses: oras-project/setup-oras@ac735097e22fe643015b0d19645f7c9a69942128 # v2.0.4
+      - uses: oras-project/setup-oras@7aaaa39a92a58d993bf61fb110ec1fe52ce4b965 # v2.0.5
       - name: push the binary to GHCR as the proxy's images artifact
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -1162,29 +1161,29 @@ jobs:
   fmt-bot:
     name: "bot: cargo fmt, push back"
     runs-on: ubuntu-latest
-    # Pushes to a BRANCH only. Two exclusions, both deliberate:
+    # Runs on a BRANCH push only. Two exclusions, both deliberate:
     #
     # Not pull requests: on one from a fork the automatic token is read-only,
     # and pushing to somebody else's branch is not this job's business anyway —
     # the clippy job checks formatting there instead.
     #
     # Not tags: a tag push is also a push event, and github.ref_name is then
-    # the tag, so the commit-and-push below would try to move a tag rather than
-    # a branch. Reformatting a released tag would be wrong even if it worked.
+    # the tag. Reformatting a released tag would be wrong even if it worked.
+    #
+    # On the default branch the job opens a pull request instead of pushing:
+    # the ruleset refuses a bot push to `main` (required `result` and CodeQL).
+    # On any other branch it pushes the formatting commit back, as before.
     if: github.event_name == 'push' && startsWith(github.ref, 'refs/heads/')
     permissions:
       contents: write
+      pull-requests: write
+      actions: write
     steps:
       - uses: actions/checkout@v7
         with:
           # Check out the branch, not the detached commit: a detached HEAD has
           # nothing to commit onto.
           ref: ${{ github.ref_name }}
-          # Left at the default `persist-credentials: true` on purpose. It
-          # stores GITHUB_TOKEN as a git http.extraheader, so the push below
-          # needs no remote URL rewriting and no token ever appears in a URL or
-          # in the log — which is what the Forgejo copy's `git remote set-url`
-          # dance is working around.
       - uses: ./.github/actions/setup-nix
       # Same toolchain as the clippy job and as buildRustPackage — devShells.ci
       # from this flake's pinned nixpkgs. Formatting with a different rustfmt
@@ -1193,34 +1192,14 @@ jobs:
           nix develop .#ci -c bash -euo pipefail -c '
             cargo fmt --all
           '
-      - name: commit and push if anything changed
-        run: |
-          set -euo pipefail
-          if git diff --quiet; then
-            echo "already formatted; nothing to do"
-            exit 0
-          fi
-          echo "rustfmt changed:"
-          git --no-pager diff --stat
-
-          git config user.name  "losos-fmt-bot"
-          git config user.email "losos-fmt-bot@users.noreply.github.com"
-
-          # [skip ci] is belt-and-braces rather than load-bearing: a push
-          # authenticated with GITHUB_TOKEN does not trigger workflow runs at
-          # all, so there is no loop to break here. It keeps working if this
-          # job is ever moved to a PAT — which WOULD retrigger.
-          git commit -am "style: cargo fmt [skip ci]"
-
-          # A human push landing between checkout and here makes this a
-          # non-fast-forward. Rebasing our one mechanical commit on top is
-          # always safe: it touches only formatting.
-          git pull --rebase origin "${GITHUB_REF_NAME}"
-          # If this fails with a protected-branch error, that is a repository
-          # setting and not a bug here: either allow this workflow to push to
-          # the branch, or drop this job and let the clippy job's rustfmt check
-          # run on pushes too.
-          git push origin "HEAD:${GITHUB_REF_NAME}"
+      - name: commit and push or open a pull request
+        env:
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+          GH_TOKEN: ${{ secrets.LOCKFILE_UPDATE_TOKEN || github.token }}
+          HAS_PUSH_TOKEN: ${{ secrets.LOCKFILE_UPDATE_TOKEN != '' }}
+          WORKFLOW_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: bash .github/scripts/fmt-bot.sh
 
   iso:
     name: "nix: build the installer ISO"

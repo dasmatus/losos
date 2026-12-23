@@ -49,13 +49,12 @@ impl Filter {
                 }
             }
             Some("week") => {
-                let end = chrono::NaiveDate::parse_from_str(cx.today, "%Y-%m-%d")
-                    .map(|d| {
+                let end =
+                    chrono::NaiveDate::parse_from_str(cx.today, "%Y-%m-%d").map_or_default(|d| {
                         (d + chrono::Duration::days(7))
                             .format("%Y-%m-%d")
                             .to_string()
-                    })
-                    .unwrap_or_default();
+                    });
                 if !ticket
                     .due
                     .as_deref()

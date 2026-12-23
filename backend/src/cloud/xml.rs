@@ -13,7 +13,7 @@ use quick_xml::NsReader;
 
 pub const DAV: &str = "DAV:";
 pub const OC: &str = "http://owncloud.org/ns";
-pub const NC: &str = "http://nextcloud.org/ns";
+pub const NC: &str = "http://losos.cloud/ns";
 pub const SABRE: &str = "http://sabredav.org/ns";
 pub const CALDAV: &str = "urn:ietf:params:xml:ns:caldav";
 pub const CARDDAV: &str = "urn:ietf:params:xml:ns:carddav";
@@ -222,7 +222,7 @@ pub(crate) fn prefix(ns: &str) -> Option<&'static str> {
     }
 }
 
-pub const ROOT_NAMESPACES: &str = r#"xmlns:d="DAV:" xmlns:oc="http://owncloud.org/ns" xmlns:nc="http://nextcloud.org/ns" xmlns:s="http://sabredav.org/ns" xmlns:cal="urn:ietf:params:xml:ns:caldav" xmlns:card="urn:ietf:params:xml:ns:carddav" xmlns:cs="http://calendarserver.org/ns/" xmlns:x1="http://apple.com/ns/ical/""#;
+pub const ROOT_NAMESPACES: &str = r#"xmlns:d="DAV:" xmlns:oc="http://owncloud.org/ns" xmlns:nc="http://losos.cloud/ns" xmlns:s="http://sabredav.org/ns" xmlns:cal="urn:ietf:params:xml:ns:caldav" xmlns:card="urn:ietf:params:xml:ns:carddav" xmlns:cs="http://calendarserver.org/ns/" xmlns:x1="http://apple.com/ns/ical/""#;
 
 /// `<p:local>inner</p:local>`, with the namespace declared inline when it
 /// has no prefix of ours.
@@ -330,7 +330,7 @@ pub(crate) fn multistatus(responses: &[Response]) -> String {
     out
 }
 
-/// A Sabre-style error body, which the Nextcloud clients show the message of.
+/// A Sabre-style error body, which the clients show the message of.
 pub(crate) fn error(exception: &str, message: &str) -> String {
     format!(
         r#"<?xml version="1.0" encoding="utf-8"?>
@@ -362,8 +362,7 @@ pub(crate) fn parse_propfind(body: &str) -> Result<PropRequest, XmlError> {
     if root.child(DAV, "allprop").is_some() {
         let include = root
             .child(DAV, "include")
-            .map(|i| i.children.iter().map(|c| c.name.clone()).collect())
-            .unwrap_or_default();
+            .map_or_default(|i| i.children.iter().map(|c| c.name.clone()).collect());
         return Ok(PropRequest::AllProp(include));
     }
     match root.child(DAV, "prop") {

@@ -1,7 +1,7 @@
 import { defineMessages } from "./define";
 
 /* Your account (screens/settings/pane-account.tsx): a person's own name,
- * email address, password and second factors on LosOS Login. The pane's
+ * password and second factors on LosOS Login. The pane's
  * name, summary and search words live under settings.panes.account.* with
  * the other panes'. */
 
@@ -48,7 +48,6 @@ export default defineMessages({
   // ── Details ──────────────────────────────────────────────────────────
   "account.details.title": { en: "Your details", sk: "Vaše údaje", de: "Deine Angaben" },
   "account.details.name": { en: "Full name", sk: "Celé meno", de: "Vollständiger Name" },
-  "account.details.email": { en: "Email address", sk: "E-mailová adresa", de: "E-Mail-Adresse" },
   "account.details.save": { en: "Save", sk: "Uložiť", de: "Speichern" },
   "account.details.saved": {
     en: "Your details are saved",
@@ -56,9 +55,9 @@ export default defineMessages({
     de: "Deine Angaben sind gespeichert",
   },
   "account.details.caption": {
-    en: "LosOS Cloud and LosOS Repos show the same name and address. Only an administrator can change your @name.",
-    sk: "LosOS Cloud a LosOS Repos zobrazujú to isté meno a adresu. Vaše @meno môže zmeniť iba správca.",
-    de: "LosOS Cloud und LosOS Repos zeigen denselben Namen und dieselbe Adresse. Deinen @Namen kann nur ein Administrator ändern.",
+    en: "LosOS Cloud and LosOS Repos show the same name. Only an administrator can change your @name.",
+    sk: "LosOS Cloud a LosOS Repos zobrazujú to isté meno. Vaše @meno môže zmeniť iba správca.",
+    de: "LosOS Cloud und LosOS Repos zeigen denselben Namen. Deinen @Namen kann nur ein Administrator ändern.",
   },
 
   // ── Password ─────────────────────────────────────────────────────────

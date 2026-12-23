@@ -36,7 +36,7 @@ pub struct FakeLosos {
     pub state: State,
     /// Stands in for `overrides.nix` (see the module docs).
     pub config: Vec<String>,
-    /// Lines the "rebuild log" would contain.
+    /// Lines the rebuild would have printed.
     pub log: Vec<String>,
     pub job_counter: u32,
     pub spawned: bool,
@@ -277,7 +277,7 @@ impl Losos for FakeLosos {
         Ok(())
     }
 
-    fn rebuild_log_tail(&mut self) -> anyhow::Result<String> {
+    fn rebuild_log_tail(&mut self, _job: &str) -> anyhow::Result<String> {
         Ok(crate::supervisor::last_log_line(&self.log))
     }
 
@@ -494,8 +494,7 @@ impl Losos for FakeLosos {
         let mut tree = head
             .as_ref()
             .and_then(|h| self.app_commits.get(h))
-            .map(|c| c.files.clone())
-            .unwrap_or_default();
+            .map_or_default(|c| c.files.clone());
         let before = tree.clone();
         for (name, text) in files {
             tree.insert(name.to_string(), text.clone());
@@ -672,9 +671,8 @@ impl Losos for FakeLosos {
         Ok(self.remote_commits.last().cloned())
     }
 
-    fn config_repair(&mut self) -> anyhow::Result<()> {
-        self.set_quirk(Quirk::Broken, false);
-        Ok(())
+    fn config_heal(&mut self) -> anyhow::Result<bool> {
+        Ok(self.quirks.remove(&Quirk::Broken))
     }
 
     fn config_is_ancestor(&mut self, ancestor: &str, of: &str) -> anyhow::Result<bool> {

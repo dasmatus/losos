@@ -31,6 +31,8 @@ weiterhin, wenn die Box nicht erreichbar ist, und ein Banner oben zeigt
 **Offline**. Der Browser prüft, ob die Box wieder erreichbar ist, und das
 Banner verschwindet von selbst, sobald sie es ist.
 
+![Die Übersicht im Offline-Zustand mit einem Offline-Banner oben, dem Hinweis, dass gespeicherte Seiten weiter öffnen, einer Schaltfläche zum erneuten Versuch und der Offline-Anzeige unten in der Seitenleiste.](@site/docs/img/offline-banner-de.png)
+
 Offline öffnet sich die Web-App für die Person, die sich zuletzt an dieser
 Box angemeldet hat. Sie merkt sich nur, wer das war, nie ein Passwort oder
 einen Schlüssel, und vergisst es bei der Abmeldung. Wer sich in diesem
@@ -85,6 +87,38 @@ Release-Seite unter **Assets**.
   Ordner Programme. Sie ist noch nicht notarisiert: Klicke beim ersten Mal
   mit der rechten Maustaste darauf, wähle **Öffnen** und dann noch einmal
   **Öffnen**.
+
+### Den Computer aus der App einrichten \{#set-up-from-the-app}
+
+Unter 64-Bit-x86-Linux bringt die App auch `losos` mit, den
+[Terminal-Client](terminal), und benutzt ihn für dich. Wähle deine Box,
+vergleiche ihr Zertifikat und melde dich einmal bei LosOS Login an. Die App
+hat dann:
+
+1. `losos` aus dem neuesten Release nach `~/.local/bin` geladen und gegen
+   die veröffentlichte Prüfsumme geprüft, falls in deinem `PATH` noch kein
+   `losos` liegt, das dies kann;
+2. `losos` angemeldet, so wie `losos auth login`, mit der Anmeldung im
+   Schlüsselbund des Desktops;
+3. ihr eigenes Fenster mit derselben Anmeldung angemeldet.
+
+Danach kommt **Diesen Computer einrichten** mit je einem Schalter für LosOS
+Repos, LosOS Cloud und die gefundenen KI-Werkzeuge. **Einrichten** führt
+`losos repos setup`, `losos cloud setup` und `losos agents install` für
+alles aus, was eingeschaltet bleibt. Die KI-Werkzeuge bekommen eine eigene
+Anmeldung, deshalb fragt LosOS Login für sie noch einmal.
+
+Die Seite steht immer im Menü **LosOS** der App, neben **Terminal-Client
+verwenden**, das `losos` in deinem Terminal öffnet. In der App verweisen auch
+dein Konto, die Geräteseite von LosOS Cloud und ein leeres Repository in
+LosOS Repos darauf.
+
+Lässt sich `losos` nicht laden oder erreicht es den Schlüsselbund nicht, sagt
+die App warum. **Ohne ihn öffnen** öffnet die Box, und LosOS Login fragt im
+Fenster. Unter Windows und auf dem Mac öffnet die App die Box immer so, denn
+dafür gibt es noch kein `losos`.
+
+![Diesen Computer einrichten in der LosOS-App: LosOS Repos, LosOS Cloud und die KI-Werkzeuge, jeweils mit Schalter.](@site/docs/img/app-set-up-de.png)
 
 ## Die LosOS-App auf dem Handy \{#the-losos-app-on-a-phone}
 

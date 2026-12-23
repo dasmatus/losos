@@ -2583,7 +2583,7 @@ export function postCredentialRotate(
 
 // ── Problems (the Problems pane, backend/plugins/problems) ─────────────────
 
-export type ProblemKind = "failed" | "crashed" | "out-of-memory";
+export type ProblemKind = "failed" | "crashed" | "out-of-memory" | "stood-still";
 
 /** A problem the box noticed in its journal, kept by its fingerprint. */
 export interface Problem {
@@ -2901,11 +2901,11 @@ export function getAccount(options: RequestOptions = {}): Promise<Account> {
   return call<Account>("/api/account", options);
 }
 
-/** POST /api/account — their own name and email address. */
+/** POST /api/account — their own name. */
 export function postAccount(
-  details: { displayName: string; email: string },
+  details: { displayName: string },
   options: RequestOptions = {},
-): Promise<{ name: string; displayName: string; email: string }> {
+): Promise<{ name: string; displayName: string }> {
   return postJson("/api/account", details, options);
 }
 
@@ -4727,204 +4727,8 @@ export async function suggestContacts(
   }
 }
 
-// ── The box's AI on what the person shows it (backend/plugins/assistant) ──
-
-export interface AssistantStatus {
-  /** The box runs a language model at all. */
-  available: boolean;
-  /** Its model is pulled and answering. */
-  ready?: boolean;
-  model?: string;
-  /** Ask AI in LosOS Office may run. Unset on an older box means yes. */
-  office?: boolean;
-  /** Ask AI in the other apps may run. Unset on an older box means yes. */
-  assistant?: boolean;
-}
-
-/** GET /api/ai: the master switch and each feature as they are now. */
-export interface AiView {
-  disable: boolean;
-  office: boolean;
-  assistant: boolean;
-  builder: boolean;
-  tag: boolean;
-  review: boolean;
-  issues: boolean;
-  lend: boolean;
-  skypilot: boolean;
-  callsAgent: boolean;
-  faces: boolean;
-}
-
-/** GET /api/ai. */
-export function getAi(options: RequestOptions = {}): Promise<AiView> {
-  return call<AiView>("/api/ai", options);
-}
-
-/** Something the person chose to show the model: a file, a note, a thread. */
-export interface AssistantSource {
-  title: string;
-  text: string;
-}
-
-export interface AssistantAsk {
-  id: string;
-  state: "queued" | "running" | "done" | "failed" | "stopped";
-  answer: string;
-  /** Some of the material did not fit and was cut. */
-  cut: boolean;
-  error?: string;
-}
-
-/** GET /api/assistant. */
-export function getAssistant(options: RequestOptions = {}): Promise<AssistantStatus> {
-  return call<AssistantStatus>("/api/assistant", options);
-}
-
-/** POST /api/assistant/asks. A 429 means the model is busy with another. */
-export function askAssistant(
-  ask: { question: string; sources: AssistantSource[]; lang: string; context: string },
-  options: RequestOptions = {},
-): Promise<AssistantAsk> {
-  return call<AssistantAsk>("/api/assistant/asks", {
-    ...options,
-    method: "POST",
-    contentType: "application/json",
-    body: JSON.stringify(ask),
-  });
-}
-
-/** GET /api/assistant/asks/{id}. */
-export function getAssistantAsk(id: string, options: RequestOptions = {}): Promise<AssistantAsk> {
-  return call<AssistantAsk>(`/api/assistant/asks/${encodeURIComponent(id)}`, options);
-}
-
-/** DELETE /api/assistant/asks/{id}: stop it. */
-export function stopAssistantAsk(id: string): Promise<AssistantAsk> {
-  return call<AssistantAsk>(`/api/assistant/asks/${encodeURIComponent(id)}`, { method: "DELETE" });
-}
-
-/* ── Anchor bots: OpenBot-style teammate agents with their own sessions
- * (backend/plugins/anchor). A turn is backgrounded like an assistant ask:
- * post a message, poll the turn, and the agent's answer lands in the
- * session as a message. */
-
-/** One teammate agent on the box. */
-export interface AnchorAgent {
-  slug: string;
-  display: string;
-  title: string;
-  description: string;
-}
-
-/** One chat with one or more agents. */
-export interface AnchorSession {
-  id: string;
-  name: string;
-  /** Agent slugs, at least one. */
-  members: string[];
-  created: number;
-}
-
-/** One message in a session: person, agent, tool. */
-export interface AnchorMessage {
-  id: string;
-  kind: string;
-  author: string;
-  text: string;
-  at: number;
-}
-
-/** Where a turn stands, as the page polls it. */
-export interface AnchorTurn {
-  id: string;
-  session: string;
-  agent: string;
-  state: string;
-  reply: string;
-  tool?: string;
-  error?: string;
-}
-
-/** GET /api/anchor/agents. */
-export function getAnchorAgents(options: RequestOptions = {}): Promise<{ agents: AnchorAgent[] }> {
-  return call<{ agents: AnchorAgent[] }>("/api/anchor/agents", options);
-}
-
-/** POST /api/anchor/agents: put one agent on the roster, by slug. */
-export function putAnchorAgent(agent: AnchorAgent, options: RequestOptions = {}): Promise<{ ok: true }> {
-  return call<{ ok: true }>("/api/anchor/agents", {
-    ...options,
-    method: "POST",
-    contentType: "application/json",
-    body: JSON.stringify(agent),
-  });
-}
-
-/** GET /api/anchor/sessions, this person's own. */
-export function getAnchorSessions(options: RequestOptions = {}): Promise<{ sessions: AnchorSession[] }> {
-  return call<{ sessions: AnchorSession[] }>("/api/anchor/sessions", options);
-}
-
-/** POST /api/anchor/sessions: open one chat with its agent members. */
-export function openAnchorSession(
-  session: { name: string; members: string[] },
-  options: RequestOptions = {},
-): Promise<AnchorSession> {
-  return call<AnchorSession>("/api/anchor/sessions", {
-    ...options,
-    method: "POST",
-    contentType: "application/json",
-    body: JSON.stringify(session),
-  });
-}
-
-/** GET /api/anchor/sessions/{id}: the session and its messages. */
-export function getAnchorSession(
-  id: string,
-  options: RequestOptions = {},
-): Promise<{ session: AnchorSession; messages: AnchorMessage[] }> {
-  return call<{ session: AnchorSession; messages: AnchorMessage[] }>(
-    `/api/anchor/sessions/${encodeURIComponent(id)}`,
-    options,
-  );
-}
-
-/** POST /api/anchor/sessions/{id}/messages. A 429 means the model is busy
- *  with another turn; `agent` is optional when the session has one member. */
-export function postAnchorMessage(
-  id: string,
-  message: { text: string; agent?: string },
-  options: RequestOptions = {},
-): Promise<AnchorTurn> {
-  return call<AnchorTurn>(`/api/anchor/sessions/${encodeURIComponent(id)}/messages`, {
-    ...options,
-    method: "POST",
-    contentType: "application/json",
-    body: JSON.stringify(message),
-  });
-}
-
-/** GET /api/anchor/sessions/{id}/turns/{turn}. */
-export function getAnchorTurn(session: string, turnId: string, options: RequestOptions = {}): Promise<AnchorTurn> {
-  return call<AnchorTurn>(
-    `/api/anchor/sessions/${encodeURIComponent(session)}/turns/${encodeURIComponent(turnId)}`,
-    options,
-  );
-}
-
-/** DELETE /api/anchor/sessions/{id}/turns/{turn}: stop it. */
-export function stopAnchorTurn(session: string, turnId: string): Promise<AnchorTurn> {
-  return call<AnchorTurn>(
-    `/api/anchor/sessions/${encodeURIComponent(session)}/turns/${encodeURIComponent(turnId)}`,
-    { method: "DELETE" },
-  );
-}
-
-/** DELETE /api/anchor/sessions/{id}: the person frees the session's slot. */
-export function deleteAnchorSession(id: string): Promise<void> {
-  return call<void>(`/api/anchor/sessions/${encodeURIComponent(id)}`, { method: "DELETE" });
-}
+// ── The box's AI on what the person shows it: ./assistant-api.ts ──
+export * from "./assistant-api";
 
 /* A person's own folders and filters: the mail plugin
  * (backend/plugins/mail). LosOS Mail's own folders, the ones with a role,

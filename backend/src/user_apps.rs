@@ -800,7 +800,6 @@ mod tests {
             source: source.into(),
         }
     }
-
     fn message(e: &anyhow::Error) -> String {
         e.downcast_ref::<Invalid>().expect("an Invalid").0.clone()
     }
@@ -822,14 +821,12 @@ mod tests {
         }
         l
     }
-
     const URL: &str = "http://127.0.0.1:3000/notshared/app-notes-2.git";
 
     fn head_files(l: &FakeLosos, id: &str) -> std::collections::BTreeMap<String, String> {
         let head = &l.app_heads[id];
         l.app_commits[head].files.clone()
     }
-
     #[test]
     fn every_save_is_a_commit_and_the_first_one_has_the_readme() {
         let mut l = FakeLosos::default();
@@ -856,7 +853,6 @@ mod tests {
         cmd_delete(&mut l, "u1").unwrap();
         assert!(!l.app_heads.contains_key("u1"));
     }
-
     #[test]
     fn with_git_off_the_versions_stay_on_the_box() {
         let mut l = FakeLosos::default();
@@ -864,10 +860,9 @@ mod tests {
         let out = cmd_sync(&mut l).unwrap();
         assert_eq!(out["apps"][0]["repo"]["state"], "local");
         assert_eq!(out["apps"][0]["repo"]["url"], Value::Null);
-        assert!(l.app_pushes.is_empty());
-        assert!(l.git_calls.is_empty());
+        assert_eq!(l.app_pushes, [] as [std::string::String; 0]);
+        assert_eq!(l.git_calls, [] as [std::string::String; 0]);
     }
-
     #[test]
     fn a_saved_app_gets_a_private_repository_with_a_free_name_and_is_pushed() {
         let mut l = with_git(&["losos-config", "app-notes"]);
@@ -890,7 +885,6 @@ mod tests {
         assert_eq!(l.app_pushes.len(), 1);
         assert_eq!(l.user_apps.apps[0].repo.as_ref().unwrap().state, "synced");
     }
-
     #[test]
     fn a_pushed_version_that_passes_the_checks_becomes_the_app() {
         let mut l = with_git(&["app-notes"]);
@@ -1076,10 +1070,14 @@ mod tests {
             "{}",
             message(&e)
         );
-        assert!(cmd_list(&mut l).unwrap()["apps"]
-            .as_array()
-            .unwrap()
-            .is_empty());
+        assert_eq!(
+            cmd_list(&mut l).unwrap()["apps"]
+                .as_array()
+                .unwrap()
+                .as_slice()
+                .len(),
+            0
+        );
     }
 
     #[test]

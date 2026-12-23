@@ -2,7 +2,7 @@ use super::*;
 
 #[test]
 fn every_entry_has_its_three_languages_and_an_other_form() {
-    for (key, e) in messages::TUI.iter().chain(web::WEB.iter()) {
+    for (key, e) in self_update::SelfUpdate::entries().chain(web::WEB.iter()) {
         for text in [e.en, e.sk, e.de] {
             if let Text::Plural(forms) = text {
                 assert!(
@@ -13,7 +13,7 @@ fn every_entry_has_its_three_languages_and_an_other_form() {
         }
     }
     let mut seen = std::collections::HashSet::new();
-    for (key, _) in messages::TUI {
+    for (key, _) in self_update::SelfUpdate::entries() {
         assert!(seen.insert(*key), "{key} is listed twice");
         assert!(key.starts_with("tui."), "{key} is not a tui. key");
     }

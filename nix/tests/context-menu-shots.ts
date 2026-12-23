@@ -191,12 +191,12 @@ async function desktop(scheme: string) {
 
   // LosOS Cloud.
   await page.goto(`${base}/cloud/files/Documents`);
-  await page.waitForSelector('[data-entry="budget.ods"]');
+  await page.waitForSelector('[data-entry="Price offer Klások.xlsx"]');
   await settle(page);
-  const budget = page.locator('[data-entry="budget.ods"]');
+  const budget = page.locator('[data-entry="Price offer Klások.xlsx"]');
   await rightClick(page, budget, { x: (await budget.boundingBox()).x + 420, y: (await budget.boundingBox()).y + 20 });
   if (!before) {
-    assert.equal(await menu(page).getAttribute("aria-label"), "budget.ods");
+    assert.equal(await menu(page).getAttribute("aria-label"), "Price offer Klások.xlsx");
     const got = await texts(page);
     for (const want of ["Open", "Download", "Rename… F2", "Move…", "Copy…", "Versions…", "Share…", "Copy link", "Delete Del"]) {
       assert.ok(got.includes(want), `${want} missing from ${JSON.stringify(got)}`);
@@ -285,9 +285,9 @@ async function desktop(scheme: string) {
 async function phone() {
   const { context, page } = await session("light", PHONE, true);
   await page.goto(`${base}/cloud/files/Documents`);
-  await page.waitForSelector('[data-entry="budget.ods"]');
+  await page.waitForSelector('[data-entry="Price offer Klások.xlsx"]');
   await settle(page);
-  const row = page.locator('[data-entry="budget.ods"]');
+  const row = page.locator('[data-entry="Price offer Klások.xlsx"]');
   // On a phone the places sit above the list and push the row down.
   await row.scrollIntoViewIfNeeded();
   await page.waitForTimeout(400);
@@ -332,10 +332,10 @@ async function handbook(locale: string, suffix: string) {
   await close(page);
 
   await page.goto(`${base}/cloud/files/Documents`);
-  await page.waitForSelector('[data-entry="budget.ods"]');
+  await page.waitForSelector('[data-entry="Price offer Klások.xlsx"]');
   await settle(page);
-  const budget = await page.locator('[data-entry="budget.ods"]').boundingBox();
-  await rightClick(page, page.locator('[data-entry="budget.ods"]'), { x: budget.x + 420, y: budget.y + 20 });
+  const budget = await page.locator('[data-entry="Price offer Klások.xlsx"]').boundingBox();
+  await rightClick(page, page.locator('[data-entry="Price offer Klások.xlsx"]'), { x: budget.x + 420, y: budget.y + 20 });
   await page.locator("[data-selection]").waitFor();
   await shoot("context-menu-file");
   await close(page);

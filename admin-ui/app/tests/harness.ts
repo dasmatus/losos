@@ -32,7 +32,7 @@ export const ADMIN_CSP = [
   "style-src 'self'",
   "img-src 'self' data: blob:",
   "font-src 'self'",
-  "connect-src 'self'",
+  "connect-src 'self'", "media-src 'self'",
   "frame-src 'self'",
   "manifest-src 'self'",
 ].join('; ');
@@ -258,7 +258,7 @@ export async function serve({ csp = false, dist = DIST }: ServeOptions = {}): Pr
         : file.startsWith('/manage/') || file === 'manage/index.html'
           ? MANAGE_CSP
           : file.startsWith('/chat/') || file === 'chat/index.html'
-            ? CHAT_CSP
+            ? file === '/chat/answer.html' ? CHAT_CSP.replace("frame-ancestors 'none'", "frame-ancestors 'self'") : CHAT_CSP
           : ADMIN_CSP;
     return new Response(body, {
       headers: {

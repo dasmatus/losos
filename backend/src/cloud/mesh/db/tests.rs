@@ -62,6 +62,9 @@ fn outgoing_round_trip() {
     assert_eq!(db.outgoing("x"), Some(s.clone()));
     assert_eq!(db.unsent_remotes(), vec!["boxb".to_string()]);
     db.set_out_state("x", OutState::Pending).unwrap();
-    assert!(db.unsent_to("boxb").is_empty());
+    assert_eq!(
+        db.unsent_to("boxb"),
+        [] as [crate::cloud::mesh::db::Outgoing; 0]
+    );
     assert_eq!(db.outgoing_of("alice")[0].state, OutState::Pending);
 }

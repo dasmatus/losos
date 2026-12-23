@@ -1,5 +1,5 @@
-//! The parts of Nextcloud's own API the desktop and phone apps need before
-//! they get to `WebDAV`: discovery, sign-in and the account.
+//! The app API the sync apps need before they get to `WebDAV`: discovery,
+//! sign-in and the account.
 //!
 //!   * `GET /status.php` says a server is here and which version it speaks;
 //!   * `GET /ocs/v{1,2}.php/cloud/capabilities` says what it can do, and the
@@ -26,7 +26,7 @@ use actix_web::{HttpRequest, HttpResponse};
 use serde_json::{json, Value};
 use std::fmt::Write as _;
 
-/// The Nextcloud version the server reports. The apps warn about servers
+/// The app API version the server reports. The apps warn about servers
 /// they think too old, so it is a current one; the box speaks the client
 /// API of this release.
 pub const NC_VERSION: [u32; 4] = [34, 0, 4, 1];
@@ -251,8 +251,8 @@ pub fn user(req: &HttpRequest, cloud: &Cloud, who: &Who) -> HttpResponse {
 }
 
 /// A name for the Devices list from what the app calls itself:
-/// "Mozilla/5.0 (Linux) mirall/3.16.0 (Nextcloud, nixos)" is the desktop
-/// client on Linux, "Nextcloud-android/3.30.0" the Android app.
+/// "Mozilla/5.0 (Linux) mirall/3.16.0" is the desktop client on Linux, an
+/// Android user agent the Android app.
 pub(crate) fn device_name(agent: &str) -> String {
     let lower = agent.to_ascii_lowercase();
     let os = if lower.contains("windows") {
@@ -264,19 +264,16 @@ pub(crate) fn device_name(agent: &str) -> String {
     } else {
         None
     };
-    if lower.contains("nextcloud-android") {
-        return "Nextcloud on Android".to_owned();
+    if lower.contains("android") {
+        return "Android sync client".to_owned();
     }
-    if lower.contains("nextcloud-ios") || lower.contains("iphone") || lower.contains("ipad") {
-        return "Nextcloud on iPhone or iPad".to_owned();
+    if lower.contains("iphone") || lower.contains("ipad") {
+        return "iOS sync client".to_owned();
     }
-    if lower.contains("mirall")
-        || lower.contains("nextcloud-desktop")
-        || lower.contains("nextcloudcmd")
-    {
+    if lower.contains("mirall") || lower.contains("desktop") || lower.contains("cmd") {
         return match os {
-            Some(os) => format!("Nextcloud desktop on {os}"),
-            None => "Nextcloud desktop".to_owned(),
+            Some(os) => format!("Desktop sync client on {os}"),
+            None => "Desktop sync client".to_owned(),
         };
     }
     let trimmed: String = agent.chars().filter(|c| !c.is_control()).take(80).collect();
@@ -288,7 +285,7 @@ pub(crate) fn device_name(agent: &str) -> String {
 }
 
 /// `getapppassword`: a real password in, an app password out. Refused for
-/// a request that already uses an app password, as Nextcloud does.
+/// a request that already uses an app password.
 pub fn get_app_password(req: &HttpRequest, cloud: &Cloud, who: &Who) -> HttpResponse {
     if matches!(who.via, Via::AppPassword(_)) {
         return ocs(
@@ -371,12 +368,11 @@ pub fn flow_poll(req: &HttpRequest, cloud: &Cloud, body: &[u8]) -> HttpResponse 
     let token = form
         .split('&')
         .find_map(|p| p.strip_prefix("token="))
-        .map(|t| {
+        .map_or_default(|t| {
             percent_encoding::percent_decode_str(t)
                 .decode_utf8_lossy()
                 .into_owned()
-        })
-        .unwrap_or_default();
+        });
     match crate::cloud::auth::Auth::poll_flow(&cloud.store, &token) {
         Ok(Some((login, pw))) => HttpResponse::Ok().json(json!({
             "server": origin(req),

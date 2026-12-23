@@ -218,14 +218,8 @@ impl Contact {
         for fallback in [
             self.nickname.clone(),
             self.org.clone(),
-            self.emails
-                .first()
-                .map(|e| e.value.clone())
-                .unwrap_or_default(),
-            self.phones
-                .first()
-                .map(|p| p.value.clone())
-                .unwrap_or_default(),
+            self.emails.first().map_or_default(|e| e.value.clone()),
+            self.phones.first().map_or_default(|p| p.value.clone()),
         ] {
             if self.name.is_empty() {
                 self.name = fallback;
@@ -947,7 +941,7 @@ mod tests {
         assert_eq!(c.phones[1].label, "home");
         assert_eq!(c.birthday, "1980-02-29");
         assert_eq!(c.matrix, "@john:example.com");
-        assert!(c.urls.is_empty());
+        assert_eq!(c.urls, [] as [crate::vcard::Labelled; 0]);
         assert_eq!(card.photo.as_deref(), Some(&b"\xFF\xD8\xFFpicture"[..]));
     }
 
@@ -1037,9 +1031,9 @@ mod tests {
         assert_eq!(c.name.chars().count(), MAX_FIELD);
         assert_eq!(c.note.chars().count(), MAX_NOTE);
         assert_eq!(c.emails.len(), MAX_LIST);
-        assert!(c.urls.is_empty());
-        assert!(c.matrix.is_empty());
-        assert!(c.birthday.is_empty());
+        assert_eq!(c.urls, [] as [crate::vcard::Labelled; 0]);
+        assert_eq!(c.matrix, "");
+        assert_eq!(c.birthday, "");
     }
 
     #[test]

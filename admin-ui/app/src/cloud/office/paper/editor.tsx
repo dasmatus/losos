@@ -16,6 +16,7 @@
  * header, footer and page numbers in the margins. */
 
 import * as React from "react";
+import { useDocumentTitle } from "@/lib/use-document-title";
 import { useNavigate } from "react-router-dom";
 import { baseKeymap, chainCommands, exitCode } from "prosemirror-commands";
 import { dropCursor } from "prosemirror-dropcursor";
@@ -31,7 +32,6 @@ import { KeylineIcon } from "@/lib/icon";
 import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
-import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { getProfile, type Profile } from "@/lib/api";
 import { useLocale, useT } from "@/lib/i18n-react";
 import { intlTag } from "@/lib/i18n";
@@ -72,8 +72,10 @@ import { FindBar } from "./find-bar";
 import { findPlugin } from "./find";
 import { SelectionBar } from "./selection-bar";
 import { ShortcutsDialog } from "./shortcuts";
-import { DEFAULT_PAGE, pageOf, printRule, properties, TEMPLATE_PRINT_RULE, withPage, type PageSetup } from "./page";
-import { drawMarks, letterOf, letterPrintRule, useLetterSheet } from "./letter";
+import { properties, withPage, type PageSetup } from "./page";
+import { layoutPlugin } from "./layout";
+import { useLook, yamlOf } from "./use-look";
+import { drawMarks, letterOf, useLetterSheet } from "./letter";
 import { printCopy } from "./print";
 import { PublishMenu } from "./publish";
 import { PageMenu } from "./page-menu";
@@ -84,15 +86,18 @@ import { Strip } from "./strip";
 import { paperSync, STEP, syncKey } from "./sync";
 import { nodeViews, tocPlugin, type ViewLabel } from "./views";
 import { figuresPlugin } from "./figures";
+import { footnotesPlugin } from "./footnotes";
+import { PrintButtons } from "./print-buttons";
 import { autolinks, taskBoxes } from "./gfm";
 import "prosemirror-view/style/prosemirror.css";
 import "prosemirror-tables/style/tables.css";
 import "prosemirror-gapcursor/style/gapcursor.css";
 import "./paper.css";
 import "./figures.css";
-import "../template.css";
+import "./footnotes.css";
+import "./setup.css";
 import "./letter.css";
-import { ArrowLeft, Play, Printer } from "@keyline-icons/react";
+import { ArrowLeft, Play } from "@keyline-icons/react";
 
 /** The shared text's name; the box uses the same (room.rs, TEXT). */
 const TEXT = "content";
@@ -116,26 +121,6 @@ function commentTargetPlugin() {
       decorations: (state) => commentTargetKey.getState(state) ?? DecorationSet.empty,
     },
   });
-}
-
-/** The page's header text, and its footer as text with null for each
- * page number, for the print's margin boxes. */
-function edgesOf(state: EditorState): { header: string | null; footer: (string | null)[] | null } {
-  let header: string | null = null;
-  let footer: (string | null)[] | null = null;
-  state.doc.forEach((node) => {
-    if (node.type.name === "page_header") header = node.textContent;
-    if (node.type.name === "page_footer") {
-      const parts: (string | null)[] = [];
-      node.forEach((child) => {
-        if (child.type.name === "page_number") parts.push(null);
-        else if (child.isText) parts.push(child.text ?? "");
-        else if (child.type.name === "hard_break") parts.push(" ");
-      });
-      footer = parts;
-    }
-  });
-  return { header, footer };
 }
 
 /** The address of a picture beside the document, by the name it is
@@ -218,9 +203,7 @@ export function PaperOffice({ entry: first, onClose }: { entry: Entry; onClose: 
     return () => ac.abort();
   }, [entry.id]);
 
-  React.useEffect(() => {
-    document.title = `${shownName(entry.name)} · LosOS`;
-  }, [entry.name]);
+  useDocumentTitle(`${shownName(entry.name)} · LosOS`);
 
   const login = meta === null ? null : loginOf(meta.me.address);
   const [profile, setProfile] = React.useState<Profile | null>(null);
@@ -415,8 +398,10 @@ export function PaperOffice({ entry: first, onClose }: { entry: Entry; onClose: 
         dropCursor({ class: "paper-drop" }),
         gapCursor(),
         tableEditing(),
+        layoutPlugin(),
         tocPlugin(ctx),
         figuresPlugin(ctx),
+        footnotesPlugin(),
         autolinks(),
         taskBoxes(),
         commentTargetPlugin(),
@@ -476,32 +461,20 @@ export function PaperOffice({ entry: first, onClose }: { entry: Entry; onClose: 
     view?.setProps({ editable: () => !readOnly });
   }, [readOnly, view]);
 
-  // The page setup and the print's page rule, from the front matter.
-  const yaml = state?.doc.firstChild?.type.name === "front_matter" ? String(state.doc.firstChild.attrs["yaml"]) : null;
-  const page = React.useMemo<PageSetup>(() => (ready ? pageOf(properties(yaml)) : DEFAULT_PAGE), [yaml, ready]);
-  const edges = state === null ? { header: null, footer: null } : edgesOf(state);
   // A letter template's blocks and marks (letter.ts).
+  const yaml = yamlOf(state);
   const letter = React.useMemo(() => (ready ? letterOf(properties(yaml)) : null), [yaml, ready]);
   useLetterSheet(letter);
   React.useEffect(() => {
     const sheet = mountRef.current?.parentElement;
     if (sheet) drawMarks(sheet, letter);
   }, [letter]);
-  // A letter prints inside its own margins: the blocks count from them.
-  const rule =
-    letter !== null
-      ? letterPrintRule(letter)
-      : kind === "tmplt"
-      ? TEMPLATE_PRINT_RULE
-      : printRule(kind === "slides" ? { size: "A4", orientation: "landscape", margin: "narrow" } : page, edges.header, edges.footer);
-  React.useEffect(() => {
-    const sheet = new CSSStyleSheet();
-    sheet.replaceSync(`@media print { ${rule} }`);
-    document.adoptedStyleSheets = [...document.adoptedStyleSheets, sheet];
-    return () => {
-      document.adoptedStyleSheets = document.adoptedStyleSheets.filter((s) => s !== sheet);
-    };
-  }, [rule]);
+  // The document's look and the print's page rule, from the front matter
+  // over its template's (use-look.ts); a letter prints inside its own
+  // margins, so its rule goes before the template's.
+  const pageRef = React.useRef<HTMLDivElement>(null);
+  const { look, print: lookPrint } = useLook({ view, state, kind, folder, page: pageRef, letter });
+  const page = look.page;
 
   const applyPage = (next: PageSetup) => {
     if (view === null) return;
@@ -535,7 +508,7 @@ export function PaperOffice({ entry: first, onClose }: { entry: Entry; onClose: 
     view.focus();
   };
 
-  const printPage = () => view !== null && printCopy(view, kind, letter);
+  const printPage = () => view !== null && printCopy(view, kind, letter, lookPrint);
 
   const comments = state === null ? [] : commentsOf(state);
   const sync = state === null ? null : (syncKey.getState(state) ?? null);
@@ -703,12 +676,7 @@ export function PaperOffice({ entry: first, onClose }: { entry: Entry; onClose: 
         {readOnly && <Badge variant="secondary">{t("office.readOnly")}</Badge>}
         <span className="ml-auto" />
         {meta !== null && <Faces people={people} me={meta.me.address} />}
-        <Tooltip>
-          <TooltipTrigger render={<Button variant="ghost" size="icon-sm" aria-label={t("paper.print")} onClick={printPage} data-action="print" />}>
-            <KeylineIcon icon={Printer} size={16} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
-          </TooltipTrigger>
-          <TooltipContent side="bottom">{t("paper.print")}</TooltipContent>
-        </Tooltip>
+        <PrintButtons onPrint={printPage} pdf={kind === "slides" ? null : { id: entry.id, name: entry.name, view }} />
         {kind === "paper" && <PublishMenu view={view} name={shownName(entry.name)} disabled={!loaded} />}
         {kind === "slides" && (
           <Button size="sm" onClick={() => setPresenting(current)} disabled={slides.length === 0} data-testid="paper-present">
@@ -733,12 +701,12 @@ export function PaperOffice({ entry: first, onClose }: { entry: Entry; onClose: 
               history.current?.redo();
               view?.focus();
             }}
-            onPicture={() => fileInput.current?.click()}
-            onPageSetup={() => setSetup(true)}
+            onPicture={() => fileInput.current?.click()} onPageSetup={() => setSetup(true)}
             onFind={(replace) => openFind.current(replace)}
             onShortcuts={() => setShortcuts(true)}
             zoom={zoom}
             onZoom={setZoom}
+            onFromTemplate={kind === "tmplt" ? () => navigate(`/office/new?template=${entry.id}`) : null}
             filmstrip={showFilmstrip}
             onFilmstrip={setShowFilmstrip}
             comments={showComments}
@@ -810,11 +778,10 @@ export function PaperOffice({ entry: first, onClose }: { entry: Entry; onClose: 
               "paper-page",
               kind === "slides"
                 ? "paper-deck"
-                : kind === "tmplt"
-                  ? "paper-template"
-                  : [`paper-size-${page.size.toLowerCase()}`, `paper-${page.orientation}`, `paper-margin-${page.margin}`],
+                : [`paper-size-${page.size.toLowerCase()}`, `paper-${page.orientation}`, `paper-margin-${page.margin}`],
               letter !== null && "paper-letter",
             )}
+            ref={pageRef}
             data-testid="paper-page"
             data-size={page.size}
             data-orientation={page.orientation}

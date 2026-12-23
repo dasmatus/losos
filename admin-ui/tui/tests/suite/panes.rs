@@ -654,7 +654,7 @@ fn a_person_sees_only_the_panes_their_role_opens() {
         "sections": ["storage", "account"],
         "locked": ["password"],
     });
-    assert!(visible_panes(&held).is_empty());
+    assert_eq!(visible_panes(&held), [] as [losos::tui::panes::PaneId; 0]);
 }
 
 #[test]

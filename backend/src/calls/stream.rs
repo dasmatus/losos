@@ -215,7 +215,7 @@ async fn serve(
         "p{} stopped streaming call {}{}",
         hello.pid,
         call.0,
-        error.map(|e| format!(": {e}")).unwrap_or_default()
+        error.map_or_default(|e| format!(": {e}"))
     );
     end(session, error).await;
 }

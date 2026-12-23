@@ -37,10 +37,12 @@ nemôže požiadať.
 
 ## Sieť
 
-Docker bez roota nemá na zariadení mosty ani prekryvné siete. Každá služba
-beží na sieti hostiteľa, ako to formát aplikácií už vyžaduje. rootlesskit dá
-démonovi vlastný sieťový menný priestor cez pasta. Port, ktorý tam kontajner
-otvorí, sa otvorí aj na zariadení.
+Samotný Docker bez roota nemá na zariadení mosty ani prekryvné siete. Každá
+služba potom beží na sieti hostiteľa, ako to formát aplikácií už vyžaduje, a
+rootlesskit dá démonovi vlastný sieťový menný priestor cez pasta. Port, ktorý
+tam kontajner otvorí, sa otvorí aj na zariadení. Keď sa démon pripojí k Swarmu,
+Swarm pridá šifrovanú pripojiteľnú prekryvnú sieť `losos-mesh` na komunikáciu
+medzi zariadeniami.
 
 ## Služby z obchodu
 
@@ -54,6 +56,8 @@ zatvorený pre jeho skupinu aj ostatných: zoznam prístupov pustí
 `docker-<účet>` cez neho k tomuto priečinku, ale nedovolí mu ho vypísať, a
 nechá to, čo kontajner zapíše, čitateľné pre účet. Doplnky stále bežia na
 Podmane ako `notshared`. `nix/tests/store-docker.nix` takto spustí službu.
+
+![Obchod so zobrazením systémových služieb: nainštalovaný Jellyfin spolu s Home Assistant, Paperless-ngx a Immich pripravenými na inštaláciu.](@site/docs/img/store-services-sk.png)
 
 ## KVM
 
@@ -84,14 +88,61 @@ hodiny a povoľuje len sokety Unix, IP a netlink.
 
 ## Swarm
 
-Ten istý démon môže byť správcom alebo pracovníkom Swarmu. Rola sa volí až za
-behu, takže každé zariadenie štartuje ten istý obraz. Swarm počúva na
-všetkých adresách v mennom priestore a ohlasuje adresu zariadenia v LAN. Port
-2377 potom vedie k správcovi rovnako ako ktorýkoľvek port kontajnera.
+Docker Swarm je sieť mesh zariadenia a jeho jediná vrstva orchestrácie
+kontajnerov; nahrádza Kubernetes, k3s, rke2, kubectl a Helm. Ten istý démon
+môže byť správcom alebo pracovníkom Swarmu. Rola sa volí až za behu, takže
+každé zariadenie štartuje ten istý obraz. Swarm počúva na všetkých adresách v
+mennom priestore a ohlasuje adresu zariadenia v LAN, takže port 2377 vedie k
+správcovi rovnako ako ktorýkoľvek port kontajnera.
+
+Swarm prináša vlastnú infraštruktúru:
+
+- **vstavanú routing mesh** na vstupnej prekryvnej sieti, takže publikovaný
+  port služby odpovedá na každom zariadení Swarmu;
+- **vstavaný load balancer** (virtuálna IP a interné DNS vyhľadávanie služieb),
+  ktorý rozdeľuje požiadavky medzi zdravé repliky služby;
+- replikáciu služieb, obmedzenia umiestnenia, tajomstvá a konfigurácie;
+- **šifrovanú pripojiteľnú prekryvnú sieť** `losos-mesh`, vytvorenú pri
+  `docker swarm init`. Hivemind cez ňu spája úložisko ([Hivemind](hivemind.md)).
+
+Swarm používa porty 2377/tcp (správca), 7946/tcp a 7946/udp (gossip) a
+4789/udp (VXLAN prekryv).
+
+Zariadenie môže spustiť alebo sa pripojiť k Swarmu v LAN bez edge brány, cez
+**Nastavenia → Mesh → Docker Swarm** alebo trasy `/api/swarm` v lososd:
+`GET /api/swarm` hlási stav a uzly a `POST /api/swarm/init`, `/api/swarm/join`
+a `/api/swarm/leave` Swarm spustia, pripoja alebo opustia. Zariadenie
+pripojené k edge bráne si namiesto toho stiahne join token pracovníka z
+registra edge brány a pripojí sa k správcovi uvedenému v
+`losos.cluster.serverAddr` cez `losos-mesh-join`.
 
 `nix/tests/docker-accounts.nix` spustí dve zariadenia. Overí, ktoré démony
 bežia, komu patria a kto môže otvoriť ich sockety. Potom spojí dvoch démonov
 `notshared` do Swarmu a spustí službu, ktorá odpovedá na oboch zariadeniach.
+
+### Pripojenie cez hivemind
+
+Box v sieti (`losos.cluster.enable`) si svoj Swarm zostaví aj sám, s boxmi,
+s ktorými je spárovaný cez [Hivemind](hivemind.md), bez edge a bez
+vpisovania tokenu. Každých 20 sekúnd lososd zapíše ponuku boxu do vlastného
+priečinka hivemindu: v ktorom Swarme je, jeho správcov a pri správcovi aj
+tokeny na pripojenie. Ponuka je podpísaná kľúčom boxu pre sieť, tým istým,
+ktorým sa podpisuje konfigurácia siete, a box prijme len ponuky podpísané
+kľúčom, ktorému dôveruje (`losos.autoprovision.trustedKeys`), a podpísané
+za posledné tri minúty. Box, ktorý nie je v žiadnom Swarme, sa pripojí k
+Swarmu boxu s najnižším menom: ako správca, kým nie sú pripravení traja
+správcovia, potom ako pracovník. Keď žiadny Swarm ponúknutý nie je, jeden
+založí box s najnižším menom. Boxy, ktoré si každý založili vlastný Swarm
+skôr, než o sebe vedeli, skončia v jednom: box sám vo Swarme bez služieb ho
+opustí a pripojí sa k väčšiemu Swarmu, pri rovnakej veľkosti k Swarmu boxu
+s najnižším menom. Swarm s druhým boxom alebo so službou sa nikdy nepresúva.
+Správcovia tiež odstránia mŕtvy záznam, ktorý po sebe nechá box, keď sa jeho
+pripojenie zastaví v polovici, takže sa nikdy nezapočíta do kvóra správcov.
+
+`nix/tests/swarm-hivemind.nix` spustí tri boxy, ktoré sa spárujú cez
+hivemind a samy zostavia jeden Swarm s tromi správcami. Potom na všetkých
+troch beží služba a jeden box sa vypne, kým Swarm presunie jeho úlohu na
+živý box. Služba nemá stav: zväzok zostáva na boxe, ktorý ho zapísal.
 
 ## Obmedzenia
 

@@ -32,18 +32,9 @@ const browser = await launch();
 const { check, finish } = runner();
 
 const SETTINGS = {
-  sharingMyStorage: false,
-  hostName: 'mattbox',
-  gpuEnable: false,
-  proxyEnable: false,
-  clusterEnable: false,
-  shareCompute: false,
-  computeWindowStart: '23:00',
-  computeWindowEnd: '07:00',
-  hardeningApparmor: false,
-  hardeningMalloc: false,
-  hardeningNosmt: false,
-  hardeningUsbguard: false,
+  sharingMyStorage: false, hostName: 'mattbox', gpuEnable: false, proxyEnable: false, clusterEnable: false,
+  shareCompute: false, computeWindowStart: '23:00', computeWindowEnd: '07:00',
+  hardeningApparmor: false, hardeningMalloc: false, hardeningNosmt: false, hardeningUsbguard: false,
 };
 
 const CRASH = {
@@ -62,7 +53,11 @@ const OOM = {
   title: 'ollama was stopped: out of memory', first: 1793200000, last: 1793200000, count: 1,
   dismissed: true, documented: null, sent: null,
 };
-const VIEW = { reporting: { repository: 'dasmatus/losos' }, problems: [CRASH, FULL, OOM] };
+const still = {
+  ...FULL, id: '57111bad', kind: 'stood-still', unit: null, result: null, title: 'The box stood still',
+  documented: { id: 'stood-still', page: 'troubleshooting/stood-still', title: { en: 'The box stood still', sk: 'Zariadenie zastalo', de: 'Die Box stand still' } },
+};
+const VIEW = { reporting: { repository: 'dasmatus/losos' }, problems: [CRASH, FULL, still, OOM] };
 
 const json = (route: Route, status: number, body: unknown) =>
   route.fulfill({ status, contentType: 'application/json', body: JSON.stringify(body) });
@@ -79,7 +74,7 @@ interface SendState {
 
 interface OpenOptions {
   path?: string;
-  view?: { reporting: { repository: string } | null; problems: (typeof CRASH | typeof FULL | typeof OOM)[] } | number;
+  view?: { reporting: { repository: string } | null; problems: (typeof CRASH | typeof FULL | typeof still | typeof OOM)[] } | number;
   sending?: SendState[];
 }
 
@@ -120,7 +115,6 @@ async function open({ path = '/settings/problems', view = VIEW, sending = [{ sta
       return json(route, 200, states.length > 1 ? states.shift() : states[0]);
     }
     calls.push({ id: id!, what: what!, method: request.method(), body: request.postData() ?? '' });
-    if (what === 'send') return json(route, 202, { state: 'starting', repository: 'dasmatus/losos' });
     if (what === 'send') return json(route, 202, { state: 'starting', repository: 'dasmatus/losos' });
     return json(route, 200, {});
   }));
@@ -183,9 +177,13 @@ await check('the list says where reports go and draws each kind', async () => {
 
   // The handbook explains the full disk: its page, and no report.
   const full = row(page, FULL.id);
-  assert.ok((await full.innerText()).includes('In the handbook: Out of room'));
-  assert.equal(await full.getByRole('link', { name: 'What to do' }).getAttribute('href'), '/handbook/troubleshooting/out-of-room/');
+  assert.equal(await full.getByRole('link', { name: 'In the handbook: Out of room' }).getAttribute('href'), '/handbook/troubleshooting/out-of-room/');
+  assert.deepEqual(await full.locator('[data-slot="badge"]').allInnerTexts(), ['In the handbook: Out of room'], 'the link is not the only label');
   assert.equal(await full.getByRole('button', { name: /Read/ }).count(), 0);
+
+  // So is a pause of the whole box, which names no service.
+  assert.ok((await row(page, still.id).innerText()).includes('The box stood still for more than a minute'));
+  assert.equal(await row(page, still.id).getByRole('link', { name: /^In the handbook/ }).getAttribute('href'), '/handbook/troubleshooting/stood-still/');
 
   // A dismissed one sits under its own heading, without Dismiss.
   const oom = row(page, OOM.id);

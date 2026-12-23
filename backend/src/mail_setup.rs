@@ -119,8 +119,7 @@ pub fn resolve(value: &Value, found: &Found) -> Result<Value, String> {
             if let Some(r) = map.get("$ref") {
                 let parts: Vec<&str> = r
                     .as_array()
-                    .map(|a| a.iter().filter_map(Value::as_str).collect())
-                    .unwrap_or_default();
+                    .map_or_default(|a| a.iter().filter_map(Value::as_str).collect());
                 if parts.len() != 3 || map.len() != 1 {
                     return Err(format!("not a reference: {r}"));
                 }
@@ -440,7 +439,7 @@ pub fn account_made(resp: &Value) -> Result<(), String> {
 pub fn legacy_people(resp: &Value) -> Vec<(String, String)> {
     resp.pointer("/data/items")
         .and_then(Value::as_array)
-        .map(|items| {
+        .map_or_default(|items| {
             items
                 .iter()
                 .filter(|p| p.get("type").and_then(Value::as_str) == Some("individual"))
@@ -454,7 +453,6 @@ pub fn legacy_people(resp: &Value) -> Vec<(String, String)> {
                 })
                 .collect()
         })
-        .unwrap_or_default()
 }
 
 /// What Vandelay copies: the mail, its folders, the identities a person

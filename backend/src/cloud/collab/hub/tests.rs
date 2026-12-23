@@ -165,6 +165,15 @@ async fn only_text_opens() {
 }
 
 #[tokio::test]
+async fn a_packed_document_is_held_to_its_text_not_its_pictures() {
+    let (dir, store) = (tempdir(), Arc::new(MemStore::new()));
+    let paper = store.add("alice", None, "talk.paperx", Some(b"# Talk\n"));
+    store.report_size(paper, MAX_TEXT as u64 + 1);
+    let doc = hub(&store, &dir).open(DocKey::File(paper)).await;
+    assert_eq!(doc.ok().map(|d| d.room.text()), Some("# Talk\n".into()));
+}
+
+#[tokio::test]
 async fn a_copy_keeps_its_state_with_no_file() {
     let dir = tempdir();
     let store = Arc::new(MemStore::new());

@@ -981,7 +981,7 @@ fn binances_onramp_parses_beside_usdc_on_base() {
     assert_eq!(opts.api_url, "https://api.example.binance.com");
     assert_eq!(opts.client_id, "losos");
     assert!(opts.key_file.ends_with("/binance-connect-key"));
-    assert!(!opts.webhook_key.is_empty());
+    assert_ne!(opts.webhook_key, [] as [u8; 0]);
     assert!(serve_opts(&[]).onramp.is_none());
 }
 

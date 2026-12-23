@@ -11,8 +11,8 @@ serves its own data with nothing else reachable.**
 
 Three things change:
 
-1. **k3s** replaces systemd-nspawn as the container runtime for Nextcloud and
-   Forgejo (`losos.<svc>.mode == "container"` now means a Kubernetes workload).
+1. **k3s** replaces systemd-nspawn as the container runtime for LosOS Cloud and
+   LosOS Repos (`losos.<svc>.mode == "container"` now means a Kubernetes workload).
 2. **Rancher Longhorn** replaces Tahoe-LAFS as the distributed storage layer,
    and also backs the two services' volumes.
 3. A **mesh toggle** (`losos.cluster.enable`) enrolls the box in a cluster whose
@@ -50,7 +50,7 @@ A k3s **agent**'s kubelet cannot start while its server is unreachable — it
 fetches node config and certificates from the server on every start. This
 appliance reboots unconditionally at 00:07 (`midnight-reboot.timer`, with
 `Persistent = true` so it catches up if the box was off). Therefore any edge
-outage spanning midnight would take Nextcloud and Forgejo down on **every**
+outage spanning midnight would take LosOS Cloud and LosOS Repos down on **every**
 joined appliance and keep them down for the rest of the outage — silently, on a
 box with no shell, no SSH, and a dashboard that cannot be reached to diagnose
 it.
@@ -66,8 +66,8 @@ on the appliance                         on the edge VPS
 --disable-kube-proxy                     unit rke2-agent.service
 hostNetwork pods only                    canal CNI + kube-proxy from server
 
-  * Nextcloud   (this box's own)           * Longhorn (needs ONE cluster
-  * Forgejo     (this box's own)             spanning boxes to replicate)
+  * LosOS Cloud   (this box's own)           * Longhorn (needs ONE cluster
+  * LosOS Repos     (this box's own)             spanning boxes to replicate)
                                            * mesh compute workloads
 boots with the edge DOWN
 no off-box apiserver dependency          gated on losos.cluster.enable
@@ -102,7 +102,7 @@ is the second instance**, and it is used as-is:
 | Role | `server` (this box) | `agent` (joins the edge) |
 | State | `/var/lib/rancher/k3s` | `/var/lib/rancher/rke2` |
 | Unit | `k3s.service` | `rke2-agent.service` (`serviceName = "rke2-${cfg.role}"`) |
-| Runs | this box's Nextcloud + Forgejo | Longhorn, mesh compute |
+| Runs | this box's LosOS Cloud + LosOS Repos | Longhorn, mesh compute |
 
 No vendoring, no hand-rolled unit, and the mesh side keeps the full option
 surface (`images`, `manifests`, `charts`, the tmpfiles wiring). The edge runs
@@ -203,7 +203,7 @@ layer. This must be recorded in the disko.nix header and the CLAUDE.md gotchas.
 
 ### Images and the binary cache
 
-Nextcloud as an OCI image is roughly 2.6 GiB, and `system.autoUpgrade` runs
+LosOS Cloud as an OCI image is roughly 2.6 GiB, and `system.autoUpgrade` runs
 `nixos-rebuild switch` on the appliance at 03:00 — three hours before an
 unconditional reboot, on a tmpfs root. Building that locally every nixpkgs bump
 is not viable on a mini-PC.
@@ -230,7 +230,7 @@ Appliance:
 - `cluster.serverAddr`, `cluster.tokenFile`, `cluster.nodeName`
 - `cluster.dataDir` (mesh instance), `cluster.kubeletPort`
 - `cluster.shareCompute`, `cluster.computeWindow.{start,end}`
-- `workloads.{pauseImage,nextcloudImage,forgejoImage}` (internal, wired by `defaults.nix`)
+- `workloads.{pauseImage,cloudImage,reposImage}` (internal, wired by `defaults.nix`)
 - `shared.fscrypt.{enable,keyFile}`
 
 Edge:
@@ -270,9 +270,9 @@ These are **verified** against the pinned nixpkgs. Do not re-derive them.
   distinguishable source address; that depth is gone. The admin-surface guard
   must move off source-IP for the local cluster, or keep a distinguishable
   identity. Do not ship deny rules that cannot match.
-- **`pkgs.nextcloud34` has no `phpPackage` passthru** (`passthru` is
+- **`pkgs.cloud34` has no `phpPackage` passthru** (`passthru` is
   `{ tests; packages; }`). Build the PHP env explicitly with `php84.buildEnv`
-  and the extension list `services.nextcloud` uses.
+  and the extension list `services.cloud` uses.
 - **Every appliance ships `losos.hostName = "mattbox"`**, so node names collide
   on the second box to join. Default the mesh node name to
   `losos.proxy.applianceId` (already the unique registry key) and assert it is
@@ -282,16 +282,16 @@ These are **verified** against the pinned nixpkgs. Do not re-derive them.
   ("duplicate hostname"). The registrar's join route must delete the stale node
   and its password secret for that tenant before returning a token.
 - **Nothing creates `/var/secrets/losos-proxy-token`** — unlike the admin token
-  (minted by lososd) and the Nextcloud adminpass, it is provisioned out of band.
+  (minted by lososd) and the LosOS Cloud adminpass, it is provisioned out of band.
   If the mesh join reuses it, flipping the cluster toggle on a box that never
   set up the master proxy must fail *visibly*, not by wedging k3s.
-- **`losos.nextcloud.apachePort` is runtime-tunable from the SPA**, so it must
+- **`losos.cloud.apachePort` is runtime-tunable from the SPA**, so it must
   not be baked into an OCI image. Render port-bearing config in module context
   and hostPath-mount it.
 - **`modules/edge.nix`'s `tenantsJson` hardcodes its attribute set.** Any new
   per-tenant option must be added there too or it never reaches the registrar.
-- **`losos-nextcloud-adminpass.service`** is ordered before `nextcloud-setup`
-  and `phpfpm-nextcloud`, neither of which exists on the k8s path. Re-order it
+- **`losos-cloud-adminpass.service`** is ordered before `cloud-setup`
+  and `phpfpm-cloud`, neither of which exists on the k8s path. Re-order it
   against whatever consumes it now.
 
 ### The compute window's timezone
@@ -348,7 +348,7 @@ onto somebody who is using their machine.
 The measure is the one-minute load average per core against
 `losos.cluster.idleLoadThreshold`, default 0.25. Deliberately unclever: there
 is no session to attribute work to on a box with no logins, per-process
-accounting cannot tell the owner's Nextcloud from the mesh's pod, and anything
+accounting cannot tell the owner's LosOS Cloud from the mesh's pod, and anything
 sampling faster than the load average already does would flap — and every flap
 costs a pod eviction and a reschedule. The default is not near zero because an
 idle losos box runs two kubelets, containerd, Postgres, Redis and a PHP-FPM

@@ -79,7 +79,7 @@ fn a_terminal_token_is_the_person_who_approved_it() {
 
 #[test]
 fn another_clients_token_an_old_one_or_an_inactive_one_is_nobody() {
-    assert_eq!(judge(&active("forgejo"), 1_500), None);
+    assert_eq!(judge(&active("gitlab"), 1_500), None);
     assert_eq!(judge(&active("losos-companion"), 2_000), None);
     assert_eq!(judge(&json!({ "active": false }), 1_500), None);
     let mut odd = active("losos-companion");

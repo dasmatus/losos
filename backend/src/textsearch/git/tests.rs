@@ -32,7 +32,10 @@ fn parses_grep_output() {
             ("d/x:y.md".to_string(), 12, "tax rate".to_string()),
         ]
     );
-    assert!(parse(b"garbage").is_empty());
+    assert_eq!(
+        parse(b"garbage"),
+        [] as [(std::string::String, u64, std::string::String); 0]
+    );
 }
 
 #[test]

@@ -29,6 +29,7 @@ import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { HelpLink } from "@/components/ui/help-link";
 import { passkeysPossibleHere } from "./passkey";
 import { TrustCommand } from "./TrustCommand";
+import { useTrustedHttps } from "@/offline/trust";
 import type { SetupQuery } from "./useSetupState";
 import { Alert as AlertIcon, BadgeCheck, CircleCheck, Download, Globe, Info, ShieldLock, SquareArrowOutUpRight } from "@keyline-icons/react";
 import { HintMark } from "@/components/hint";
@@ -91,15 +92,14 @@ function LoadingTrust() {
   );
 }
 
-function ReadyTrust({
+export function ReadyTrust({
   query,
 }: {
   query: Extract<SetupQuery, { kind: "ready" }>;
 }) {
   const t = useT();
   const { fqdn, tls, certificate } = query.state;
-  const secure =
-    window.isSecureContext && window.location.protocol === "https:";
+  const secure = useTrustedHttps();
   const onTheRightName = secure && window.location.hostname === fqdn;
 
   if (!tls || certificate === null) {

@@ -71,7 +71,7 @@ app:
 - **Hide the message** removes a reported chat message from LosOS Chat on
   every device. The room keeps a note that a message was deleted. It works
   for messages from people on this box.
-- **Take it down** removes a reported profile picture or banner.
+- **Take it down** removes a reported profile picture, a banner or accolades.
 - **Dealt with** closes a report you handled some other way, for example by
   talking to the person.
 - **Nothing wrong** closes a report that needs nothing.

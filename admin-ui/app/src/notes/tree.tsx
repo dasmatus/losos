@@ -11,14 +11,15 @@ import { ArrowDown, ArrowRight, Folder as FolderIcon, LayoutDashboard, StickyNot
  * way to the open note start unfolded. Shared by Notes in LosOS Cloud and
  * a knowledge base's pages. */
 
-interface Folder {
+export interface Folder {
   name: string;
   path: string;
   folders: Folder[];
   notes: VaultNote[];
 }
 
-function build(vault: Vault): Folder {
+/** A vault's folders and notes, by name, folders first. */
+export function buildTree(vault: Vault): Folder {
   const root: Folder = { name: "", path: "", folders: [], notes: [] };
   const byPath = new Map<string, Folder>([["", root]]);
   const folder = (path: string): Folder => {
@@ -46,17 +47,8 @@ function build(vault: Vault): Folder {
   return root;
 }
 
-export interface VaultTreeProps {
-  vault: Vault;
-  current: string | null;
-  /** A note's address, for the link's href (opening in a new tab). */
-  href: (path: string) => string;
-  onOpen: (path: string) => void;
-  label: string;
-}
-
-export function VaultTree({ vault, current, href, onOpen, label }: VaultTreeProps) {
-  const tree = React.useMemo(() => build(vault), [vault]);
+/** The unfolded folders: the way to the open note, and those pressed. */
+export function useUnfolded(current: string | null): { open: ReadonlySet<string>; toggle: (path: string) => void } {
   const [open, setOpen] = React.useState<Set<string>>(() => new Set());
 
   // Unfold the way to the open note whenever it changes.
@@ -77,6 +69,21 @@ export function VaultTree({ vault, current, href, onOpen, label }: VaultTreeProp
       if (!next.delete(path)) next.add(path);
       return next;
     });
+  return { open, toggle };
+}
+
+export interface VaultTreeProps {
+  vault: Vault;
+  current: string | null;
+  /** A note's address, for the link's href (opening in a new tab). */
+  href: (path: string) => string;
+  onOpen: (path: string) => void;
+  label: string;
+}
+
+export function VaultTree({ vault, current, href, onOpen, label }: VaultTreeProps) {
+  const tree = React.useMemo(() => buildTree(vault), [vault]);
+  const { open, toggle } = useUnfolded(current);
 
   const list = (folder: Folder, depth: number): React.ReactNode => (
     <ul className={cn("flex flex-col", depth > 0 && "ml-2.5 border-l border-hair pl-1.5")}>

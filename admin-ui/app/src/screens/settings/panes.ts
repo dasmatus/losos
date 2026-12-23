@@ -242,7 +242,6 @@ export const SETTINGS_PANES: readonly [SettingsPane, ...SettingsPane[]] = [
     "profile",
     "me",
     "name",
-    "email",
     "password",
     "two-factor",
     "2fa",

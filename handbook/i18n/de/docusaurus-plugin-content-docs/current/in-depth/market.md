@@ -119,7 +119,7 @@ läuft, sodass keine Seite mit dem Anteil der anderen davongehen kann.
   des Volumes, der nur gelingt, wenn das Volume dahinter antwortet. 24
   Stunden am Stück oder insgesamt 48 Stunden Stille beenden den Zeitraum, und
   der Käufer wird genauso schadlos gehalten wie bei einer offline Box. Zeit,
-  die die Edge nicht prüfen konnte — sie war ausgefallen, oder der Apiserver
+  die die Edge nicht prüfen konnte — sie war ausgefallen, oder der Swarm-Manager
   antwortete nicht — zählt gegen niemanden.
 - **Nichts eingerichtet, nichts bezahlt.** Ist das Gekaufte nicht innerhalb
   von 23 Stunden nach der Zahlung eingerichtet, bekommt der Käufer alles
@@ -138,7 +138,7 @@ läuft, sodass keine Seite mit dem Anteil der anderen davongehen kann.
 
 | Art       | Einheit      | Bedeutung                                              |
 | --------- | ------------ | ------------------------------------------------------ |
-| `storage` | GiB-Monat    | Kapazität im Longhorn-Pool des Mesh                    |
+| `storage` | GiB-Monat    | Kapazität im Hivemind-Pool des Mesh                    |
 | `compute` | vCPU-Stunde  | Scheduling auf dem Node des Verkäufers, in seinem Fenster |
 | `vm`      | Replikat-Monat | Ein Replikat einer virtuellen Maschine auf der Box des Verkäufers, 50/50 geteilt |
 
@@ -153,70 +153,71 @@ insgesamt mindestens 50 kleinste Einheiten betragen.
 
 Eine bezahlte Bestellung ist ein **Anspruch für 30 Tage** (`expires_at`).
 Recheneinheiten gehen nach Ablauf an das Angebot zurück. Speichereinheiten
-kehren erst zurück, wenn der Claim verschwunden ist, denn der Claim belegt
-nach Monatsende weiterhin Longhorn-Kapazität.
+kehren erst zurück, wenn das Volume verschwunden ist, denn das Volume belegt
+nach Monatsende weiterhin Hivemind-Kapazität.
 
-- **Speicher.** Die Edge legt im Mesh-Cluster den Namespace
-  `market-<buyer id>` an sowie einen `PersistentVolumeClaim` in der gekauften
-  Größe, benannt nach der Bestellung (`ord-...`), aus
-  `losos.edgeGateway.market.storageClass` (Standard `longhorn`). Das läuft nach
-  jedem Reconcile-Durchlauf und direkt nachdem die Zahlung bestätigt ist.
-  Es ist idempotent, da eine `AlreadyExists`-Antwort als erledigt zählt, und
-  wird in jedem Reconcile-Intervall wiederholt, wenn der Apiserver ablehnt.
-  Die Bestellung gilt erst als erfüllt, wenn der Claim `Bound` ist. Ein Claim,
-  der `Pending` bleibt (keine solche Storage Class oder keine Kapazität), wird
-  bei jedem Durchlauf erneut geprüft. Das setzt eine Klasse mit
-  `Immediate`-Binding voraus, was die Standardklasse von Longhorn ist. Eine
-  `WaitForFirstConsumer`-Klasse bindet nie, weil noch nichts den Claim
-  einhängt. Die Kontoansicht meldet einen gebundenen Claim als
-  `volume: "<namespace>/<claim>"` und `volume_ok` danach, ob er auf die
-  letzte Prüfung der Edge geantwortet hat. Die Edge notiert den Namen des Claims,
-  bevor sie ihn anfordert, sodass ein Claim, der nie bindet, oder einer, der
-  kurz vor dem Anhalten der Edge entstand, seine Einheiten auch nach
-  Monatsende verkauft hält.
+- **Speicher.** Die Edge legt ein Docker-Swarm-Volume für die Bestellung
+  (`ord-...`) in der gekauften Größe aus dem Hivemind-Pool des Mesh an, mit
+  `losos.edgeGateway.market.storageClass` (die Hivemind-Pool-Klasse). Das läuft
+  nach jedem Reconcile-Durchlauf und direkt nachdem die Zahlung bestätigt ist.
+  Es ist idempotent, da eine „already exists“-Antwort als erledigt zählt, und
+  wird in jedem Reconcile-Intervall wiederholt, wenn der Swarm-Manager
+  ablehnt. Die Bestellung gilt erst als erfüllt, wenn das Volume bereit ist.
+  Ein Volume, das im Wartezustand bleibt (keine Kapazität), prüft die Edge bei
+  jedem Durchlauf erneut. Die Kontoansicht meldet ein bereites Volume und
+  `volume_ok` danach, ob es auf die letzte Prüfung der Edge geantwortet hat.
+  Die Edge notiert den Namen des Volumes, bevor sie ihn anfordert, sodass ein
+  Volume, das nie bereit wird, oder eines, das kurz vor dem Anhalten der Edge
+  entstand, seine Einheiten auch nach Monatsende verkauft hält.
 - **Backups auf gekauftem Speicher.** Die Box des Käufers kann ihre Backups
   auf einer gebundenen Speicherbestellung ablegen (Einstellungen, Backup).
   Die Box verschlüsselt mit restic, bevor etwas sie verlässt, wie bei einem
   Bucket, und spricht mit `/market/storage/<order>/` auf der Edge, das
   restics REST-Protokoll bedient. Die Edge startet beim ersten Zugriff —
   oder früher, wenn die unten beschriebene Gesundheitsprüfung schneller ist —
-  einen
-  `rest-server` pro Bestellung neben dem Claim, aus einem Image, das sie
-  mitbringt (`losos.edgeGateway.market.backups.enable`, standardmäßig an) und nie
+  einen `rest-server` pro Bestellung als Swarm-Dienst im Mesh neben dem
+  Volume, aus einem Image, das sie mitbringt
+  (`losos.edgeGateway.market.backups.enable`, standardmäßig an) und nie
   zieht. Das einzige Konto des Servers ist das der Edge, mit einem Passwort
   nur für diese Bestellung, also öffnen ihn die Mesh-Boxen nicht, die seine
-  Cluster-Adresse erreichen. Die Edge öffnet diesen Pfad nur für einen
-  Schlüssel, den sie als
-  SHA-256-Hash speichert. Die Box des Käufers setzt ihn mit
-  `POST /market/storage-door` und leitet ihn aus ihrem
+  Overlay-Adresse des Swarms erreichen. Die Edge öffnet diesen Pfad nur für
+  einen Schlüssel, den sie als SHA-256-Hash speichert. Die Box des Käufers
+  setzt ihn mit `POST /market/storage-door` und leitet ihn aus ihrem
   Wiederherstellungscode und der Bestell-ID ab. Eine neue Box mit demselben
   Wiederherstellungscode erreicht also dasselbe Volume. Die Boxen mit
-  Longhorns Replikaten und die Edge sehen nur restics Chiffretext.
+  Hiveminds Replikaten und die Edge sehen nur restics Chiffretext.
 - **Rechenleistung.** Ein Guthaben in vCPU-Stunden, aufgeführt unter
-  `entitlements`. Noch misst nichts dagegen und plant nichts danach.
+  `entitlements`. Ein gemieteter Job (`POST /market/compute/rent`) mit
+  Abrechnungsnetz nimmt vor dem Absenden seinen ungünstigsten Fall, vCPUs mal
+  Zeitgrenze, aufgerundet auf ganze Stunden, von einer laufenden Bestellung
+  und läuft nur auf dem Node dieses Verkäufers. Ein Job ohne Netz ist
+  kostenlos und läuft nur auf dem eigenen Node des Aufrufers, und nur,
+  solange diese Box Rechenleistung teilt.
 
 :::note[Noch nicht durchgesetzte Grenzen]
 Grenzen, die du kennen solltest und von denen noch keine durchgesetzt wird:
 
-- Der Claim ist nicht an den Node des Verkäufers gebunden. Longhorn verteilt
-  Replikate über den Pool, also wird der Verkäufer für seinen Beitrag dazu
-  bezahlt, nicht dafür, genau dieses Volume zu hosten.
-- Der einzige Weg zum Claim ist der Backup-Pfad oben. Nichts anderes hängt
-  ihn ein.
+- Das Volume ist nicht an den Node des Verkäufers gebunden. Hivemind verteilt
+  Replikate über den Pool über das Overlay-Netzwerk von Docker Swarm, also
+  wird der Verkäufer für seinen Beitrag dazu bezahlt, nicht dafür, genau
+  dieses Volume zu hosten.
+- Der einzige Weg zum Volume ist der Backup-Pfad oben. Nichts anderes hängt
+  es ein.
 - Es wird nie etwas gelöscht. Ein abgelaufener Anspruch wird nicht mehr
   gemeldet, und seine Backup-Tür ist zu — der Server vor dem Volume wird
   gestoppt und sein Passwort verworfen — aber das Volume enthält die Daten
   des Käufers, und das Entfernen
-  entscheidet der Betreiber. Bis der Betreiber den Claim löscht, bleiben
+  entscheidet der Betreiber. Bis der Betreiber das Volume löscht, bleiben
   seine GiB verkauft, sodass dieselbe Kapazität nie zweimal verkauft wird. Das
-  gilt auch für einen Claim, der noch `Pending` ist, da er noch binden kann.
-  Der Reconcile-Durchlauf prüft jeden abgelaufenen Claim und gibt seine
-  Einheiten wieder in den Verkauf, sobald der Apiserver für ihn 404 antwortet.
-- Der ServiceAccount des Registrars erhält clusterweit `get`/`create` auf
-  Namespaces und PersistentVolumeClaims, wenn der Marktplatz aktiviert ist,
-  und auf Deployments und Services (und `create` auf Secrets), wenn Backups
-  auf gekauftem Speicher an sind — plus `patch` auf Deployments, womit der
-  Server einer abgelaufenen Bestellung auf null skaliert wird. Kubernetes-RBAC kann keines davon auf `market-*`-Namen einschränken.
+  gilt auch für ein Volume, das noch im Wartezustand ist, da es noch bereit
+  werden kann. Der Reconcile-Durchlauf prüft jedes abgelaufene Volume und gibt
+  seine Einheiten wieder in den Verkauf, sobald der Swarm-Manager meldet,
+  dass es weg ist.
+- Das Token des Registrars erhält bei aktiviertem Marktplatz
+  `get`/`create`/`delete` auf Swarm-Volumes, -Diensten und -Secrets und kann
+  den Dienst einer abgelaufenen Bestellung auf null skalieren, wenn Backups
+  auf gekauftem Speicher an sind. Docker-Swarm-Labels beschränken diese auf
+  `market-*`-Namen.
 :::
 
 ## Admin-UI {#admin-ui}
@@ -790,8 +791,9 @@ der nur Coins annimmt, kann bis dahin nicht bestellt werden.
 - **Streitfälle und Erstattungen, die nicht die Edge vorgenommen hat.** Eine
   Erstattung, nachdem der Verkäufer bezahlt wurde, ist Sache von Käufer und
   Verkäufer: Der Escrow hat die Zahlung schon freigegeben.
-- **Messung von Rechenleistung.** Das Rechenleistungsguthaben ist ein
-  Ledger-Eintrag, und nichts plant danach, also gibt es nichts zu messen.
+- **Messung von Rechenleistung.** Ein gemieteter Job nimmt seinen
+  ungünstigsten Fall vom Guthaben, und nichts misst, was er wirklich
+  gebraucht hat, also kommt ungenutzte Zeit nicht zurück.
   Was sich durchsetzen lässt: Gekaufter Speicher ist auf die Größe seines
   Claims begrenzt, die Backup-Tür ist nach Ende der bezahlten Zeit zu (das
   beschreibt die [Erfüllung](#fulfilment)), und die Replikate einer

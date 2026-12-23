@@ -14,41 +14,11 @@
 use crate::{known, Known, Limit, LogLines, Report, ReportText, Source, System};
 use std::fmt::Write as _;
 
+mod kind;
+pub use kind::Kind;
+
 /// How many journal lines a report carries.
 pub const JOURNAL_LINES: usize = 200;
-
-/// What went wrong.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Kind {
-    /// A unit ended in a failed result.
-    Failed,
-    /// A process ended on a signal that means a bug: SEGV, ABRT, BUS, ILL,
-    /// FPE, SYS or TRAP.
-    Crashed,
-    /// The kernel killed a process because memory ran out.
-    OutOfMemory,
-}
-
-impl Kind {
-    #[must_use]
-    pub fn as_str(self) -> &'static str {
-        match self {
-            Kind::Failed => "failed",
-            Kind::Crashed => "crashed",
-            Kind::OutOfMemory => "out-of-memory",
-        }
-    }
-
-    #[must_use]
-    pub fn parse(s: &str) -> Option<Kind> {
-        match s {
-            "failed" => Some(Kind::Failed),
-            "crashed" => Some(Kind::Crashed),
-            "out-of-memory" => Some(Kind::OutOfMemory),
-            _ => None,
-        }
-    }
-}
 
 /// One problem, as the journal named it.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -92,6 +62,9 @@ impl Problem {
     /// What it happened in: the unit, else the program.
     #[must_use]
     pub fn subject(&self) -> &str {
+        if self.kind == Kind::StoodStill {
+            return "The box";
+        }
         self.unit
             .as_deref()
             .or(self.process.as_deref())
@@ -112,6 +85,7 @@ impl Problem {
             Kind::Crashed => format!("{subject} {}", self.signal.as_deref().unwrap_or(""))
                 .fingerprint_in("crashed"),
             Kind::OutOfMemory => subject.fingerprint_in("out of memory"),
+            Kind::StoodStill => self.subject().fingerprint_in("stood still"),
         }
     }
 
@@ -123,6 +97,7 @@ impl Problem {
             Kind::Failed => format!("failed ({})", self.result.as_deref().unwrap_or("failed")),
             Kind::Crashed => format!("crashed (SIG{})", self.signal.as_deref().unwrap_or("?")),
             Kind::OutOfMemory => "was killed: out of memory".to_owned(),
+            Kind::StoodStill => "stood still".to_owned(),
         };
         format!("{subject} {what} [{}]", self.fingerprint())
     }
@@ -148,6 +123,7 @@ impl Problem {
             (Kind::OutOfMemory, _, Some(p)) => {
                 format!("The kernel killed **{p}** because the box ran out of memory.")
             }
+            (Kind::StoodStill, _, _) => "The box stood still for more than a minute.".to_owned(),
             _ => format!("**{}** stopped.", self.subject()),
         }
     }
@@ -167,9 +143,12 @@ pub struct Evidence {
 }
 
 /// The handbook page for this problem, when it is one the handbook
-/// explains: only a failed unit can be, by its own log's last lines.
+/// explains: a box that stood still, or a failed unit by its log's last lines.
 #[must_use]
 pub fn documented(problem: &Problem, evidence: &Evidence) -> Option<Known> {
+    if problem.kind == Kind::StoodStill {
+        return known::documented(&problem.sentence());
+    }
     if problem.kind != Kind::Failed {
         return None;
     }

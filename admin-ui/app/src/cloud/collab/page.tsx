@@ -1,4 +1,5 @@
 import * as React from "react";
+import { useDocumentTitle } from "@/lib/use-document-title";
 import { Link, useParams, useSearchParams } from "react-router-dom";
 import { KeylineIcon } from "@/lib/icon";
 
@@ -95,9 +96,7 @@ export function EditPage() {
     return () => window.clearInterval(timer);
   }, []);
 
-  React.useEffect(() => {
-    if (meta !== null) document.title = `${meta.name} · LosOS Cloud`;
-  }, [meta]);
+  useDocumentTitle(meta === null ? null : `${meta.name} · LosOS Cloud`);
 
   // This person's colour and picture from their profile on this box; until
   // it answers, the colour their name gives.

@@ -138,6 +138,8 @@ let
   seededKeys = config.losos.access.gpgKeys;
   seededKeysFile = pkgs.writeText "losos-access-keys.asc" (lib.concatStringsSep "\n" seededKeys);
 
+  # The box's first commit has to outlive a power cut right after it.
+  gitEnv = lib.mapAttrsToList (name: value: "--set ${name} ${value}") (import ../nix/durable-git.nix);
   # The mesh's configuration mirror (losos.autoprovision.mirror), as a
   # set-default: a medium built for a mesh carries the address, and
   # `--mirror` still outranks it. Nothing when the medium has none —
@@ -161,7 +163,7 @@ let
   ];
 
   # The medium's unlock preset (losos.installer.unlock): nothing for `ask`,
-  # so the installer decides by itself. A flag typed on the CLI outranks it.
+  # so the installer's screen asks. A flag typed on the CLI outranks it.
   unlockEnv =
     lib.optionals (config.losos.installer.unlock != "ask") [
       "--set-default LOSOS_UNLOCK ${lib.escapeShellArg config.losos.installer.unlock}"
@@ -237,10 +239,8 @@ let
       )
       ''
         install -Dm755 ${lib.getExe inner} $out/bin/${binName}
-        wrapProgram $out/bin/${binName} --prefix PATH : ${tools} ${lib.concatStringsSep " " reportEnv} \
-          ${lib.concatStringsSep " " mirrorEnv} \
-          ${lib.concatStringsSep " " unlockEnv} \
-          ${lib.concatStringsSep " " registrarEnv} \
+        wrapProgram $out/bin/${binName} --prefix PATH : ${tools} \
+          ${lib.concatStringsSep " " (gitEnv ++ reportEnv ++ mirrorEnv ++ unlockEnv ++ registrarEnv)} \
           --set-default LOSOS_FLAKE_BRANCH ${lib.escapeShellArg config.losos.configRepo.upstream.branch}${
             lib.optionalString (
               bundledFlakeUrl != null

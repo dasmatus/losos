@@ -11,11 +11,11 @@
 //
 // PHASE is one of
 //
-//   tracker  my issues, the backup-tool project as a list, an issue a commit
+//   tracker  my issues, the salmon-linux project as a list, an issue a commit
 //            closed, the board and a card dragged to In Progress, the
 //            status menu from the keyboard, the palette (Ctrl+K) finding an
 //            issue a pull request closed, a new issue typed word by word,
-//            the inbox, the cycles, the Garden board LosOS Cloud had, the
+//            the inbox, the cycles, the Hron Tech Days board LosOS Cloud had, the
 //            repository with its issues in the sidebar, then the rest of
 //            the box: an issue pinned from its top bar and another from
 //            its right-click menu, both on the admin page's sidebar, and
@@ -104,7 +104,7 @@ class Shots {
     await this.page.screenshot({ path: join(this.out, file), timeout: 180_000 });
     const found = {};
     for (const [key, loc] of Object.entries(targets)) {
-      const b = await loc.boundingBox().catch(() => null);
+      const b = await loc.boundingBox({ timeout: 10_000 }).catch(() => null);
       if (b) found[key] = { x: Math.round(b.x), y: Math.round(b.y), w: Math.round(b.width), h: Math.round(b.height) };
     }
     const url = new URL(this.page.url());
@@ -136,6 +136,9 @@ async function signIn(page, base: string, name: string, password: string) {
 
 const row = (p, key: string) => p.locator(`[data-issue-key="${key}"]`).first();
 
+/** A page of LosOS Repos, on the sidebar every page has. */
+const sidebar = (p, name: string) => p.getByRole("navigation", { name: "Sections", exact: true }).getByRole("link", { name, exact: true }).first();
+
 /** Typed one word at a time, a picture after each, as the film shows typing. */
 async function typeWords(s, text: string, slug: string, title: string, targets) {
   const words = text.split(" ");
@@ -149,23 +152,23 @@ async function tracker(s, base: string) {
   const p = s.page;
   await p.goto(`${base}/repos/issues`);
   await p.locator("[data-tracker-scope=mine]").waitFor();
-  await row(p, "BT-5").waitFor();
-  const project = p.locator("[data-slot=sidebar-menu-button]", { hasText: "backup-tool" }).first();
+  await row(p, "SL-5").waitFor();
+  const project = p.locator("[data-tracker-scope]").getByText("salmon-linux", { exact: true }).first();
   await s.take("my-issues", "the issues given to me, across projects", { kind: "click", target: "project" }, {
     project,
-    inbox: p.locator("[data-slot=sidebar-menu-button]", { hasText: "Inbox" }).first(),
+    inbox: sidebar(p, "Inbox"),
   });
 
-  await project.click();
+  await p.goto(`${base}/repos/issues/p/SL`);
   await p.locator("[data-tracker-scope=project]").waitFor();
-  await row(p, "BT-7").waitFor();
-  await s.take("project", "the backup-tool project, grouped by status", { kind: "click", target: "issue" }, {
-    issue: row(p, "BT-1"),
+  await row(p, "SL-7").waitFor();
+  await s.take("project", "the salmon-linux project, grouped by status", { kind: "click", target: "issue" }, {
+    issue: row(p, "SL-1"),
     create: p.getByRole("button", { name: /New issue/ }),
   });
 
   // Done is folded, so the issue opened here is one still to do.
-  await row(p, "BT-7").click();
+  await row(p, "SL-7").click();
   await p.locator("[data-timeline]").waitFor();
   await s.take("issue", "an issue beside the list, with its properties and history", { kind: "press", target: "status" }, {
     status: p.locator("[data-prop=state]"),
@@ -185,25 +188,25 @@ async function tracker(s, base: string) {
 
   await p.locator("[data-layout-board]").click();
   await p.locator("[data-board]").waitFor();
-  const card = p.locator('[data-card][data-issue-key="BT-8"]');
+  const card = p.locator('[data-card][data-issue-key="SL-8"]');
   const doing = p.locator('[data-column="In Progress"]');
   await card.waitFor();
   await s.take("board", "the same issues as a board", { kind: "drag", target: "card" }, { card, doing });
   await card.dragTo(doing);
-  await doing.locator('[data-issue-key="BT-8"]').waitFor();
+  await doing.locator('[data-issue-key="SL-8"]').waitFor();
   await s.take("board-moved", "a card dragged to In Progress", { kind: "none" }, {
-    card: doing.locator('[data-issue-key="BT-8"]'),
+    card: doing.locator('[data-issue-key="SL-8"]'),
   });
 
-  // Ctrl+K finds any issue by its words.
+  // The search finds any issue by its words.
   await p.keyboard.press("Control+k");
-  const palette = p.locator("[data-palette]");
+  const palette = p.getByRole("dialog").filter({ has: p.getByRole("combobox") });
   await palette.waitFor();
   await typeWords(s, "free space", "palette", "the palette", () => ({ palette }));
   const found = p.getByRole("option", { name: /Check free space/ });
   await found.waitFor();
   await s.take("palette-found", "the issue a pull request closed", { kind: "press", target: "found" }, { found });
-  await p.keyboard.press("Enter");
+  await found.click();
   await p.locator("[data-links]").waitFor();
   await p.locator("[data-links]").scrollIntoViewIfNeeded();
   await s.take("closed-by-pull", "closed by Eva's merged pull request", { kind: "none" }, {
@@ -217,17 +220,14 @@ async function tracker(s, base: string) {
   await p.keyboard.press("c");
   const dialog = p.getByRole("dialog");
   await dialog.waitFor();
-  await typeWords(s, "Rotate the backup key every year", "create", "a new issue", () => ({ dialog }));
+  await typeWords(s, "Write the comparison with other systems", "create", "a new issue", () => ({ dialog }));
   await p.keyboard.press("Control+Enter");
   await dialog.waitFor({ state: "hidden" });
-  // The palette's issue opened in its project's list, so the new issue
-  // opens there too.
-  await p.locator("[data-issue-key]", { hasText: "Rotate the backup key every year" }).first().waitFor();
-  await s.take("created", "the new issue, open beside the list", { kind: "click", target: "inbox" }, {
-    inbox: p.locator("[data-slot=sidebar-menu-button]", { hasText: "Inbox" }).first(),
-  });
+  await p.locator("[data-issue-key]", { hasText: "Write the comparison with other systems" }).first().waitFor();
+  await s.take("created", "the new issue, open beside the list", { kind: "none" });
 
-  await p.locator("[data-slot=sidebar-menu-button]", { hasText: "Inbox" }).first().click();
+  // Inbox sits in the Repos group of the sidebar, folded here.
+  await p.goto(`${base}/repos/issues/inbox`);
   await p.locator("[data-inbox-item]").first().waitFor();
   await s.take("inbox", "what happened to the issues I follow", { kind: "click", target: "item" }, {
     item: p.locator("[data-inbox-item]").first(),
@@ -236,31 +236,31 @@ async function tracker(s, base: string) {
   await p.locator("[data-timeline]").waitFor();
   await s.take("inbox-open", "a mention, read beside the list");
 
-  await p.goto(`${base}/repos/issues/p/BT/cycles`);
+  await p.goto(`${base}/repos/issues/p/SL/cycles`);
   await p.locator("[data-cycle]").first().waitFor();
   await s.take("cycles", "the cycles and how far each is", { kind: "none" }, { cycle: p.locator("[data-cycle]").first() });
 
-  await p.goto(`${base}/repos/issues/p/GAR?layout=board`);
+  await p.goto(`${base}/repos/issues/p/HTD?layout=board`);
   await p.locator("[data-board]").waitFor();
-  await p.locator("[data-card]", { hasText: "Plant tomatoes" }).waitFor();
-  await s.take("garden", "the Garden board from LosOS Cloud, now a project", { kind: "none" }, {
-    card: p.locator("[data-card]", { hasText: "Plant tomatoes" }),
+  await p.locator("[data-card]", { hasText: "Print the booth banner" }).waitFor();
+  await s.take("garden", "the Hron Tech Days board from LosOS Cloud, now a project", { kind: "none" }, {
+    card: p.locator("[data-card]", { hasText: "Print the booth banner" }),
   });
 
-  await p.goto(`${base}/repos/notshared/backup-tool`);
+  await p.goto(`${base}/repos/notshared/salmon-linux`);
   await p.locator("[data-readme]").waitFor();
   await s.take("repository", "the repository, with its issues in the sidebar", { kind: "none" }, {
-    issues: p.locator("[data-slot=sidebar-menu-button]", { hasText: "Issues" }).last(),
+    issues: sidebar(p, "Issues"),
   });
 
   // The rest of the box: pins on the admin page's sidebar and its search.
-  await p.goto(`${base}/repos/issues/p/BT?open=BT-5`);
-  const pin = p.locator('[data-pin="issue:BT-5"]');
+  await p.goto(`${base}/repos/issues/p/SL?open=SL-5`);
+  const pin = p.locator('[data-pin="issue:SL-5"]');
   await pin.waitFor();
   await s.take("pin-button", "the pin at the top of an issue", { kind: "click", target: "pin" }, { pin });
   await pin.click();
-  await p.locator('[data-pin="issue:BT-5"][aria-pressed="true"]').waitFor();
-  await row(p, "BT-1").click({ button: "right" });
+  await p.locator('[data-pin="issue:SL-5"][aria-pressed="true"]').waitFor();
+  await row(p, "SL-1").click({ button: "right" });
   const rowMenu = p.locator('[data-slot="context-menu"]');
   const pinItem = rowMenu.getByRole("menuitem", { name: "Pin to sidebar" });
   await pinItem.waitFor();
@@ -270,12 +270,10 @@ async function tracker(s, base: string) {
 
   await p.goto(`${base}/`);
   const pinned = p.getByRole("navigation", { name: "Sections", exact: true }).getByRole("group", { name: "Pinned" });
-  await pinned.getByRole("link", { name: /Backup runs twice/ }).waitFor();
-  const tile = p.getByRole("main").getByRole("link", { name: /^Issues/ }).first();
-  await tile.waitFor();
-  await s.take("sidebar-pins", "two issues on the admin page's sidebar, and the Issues tile", { kind: "press", target: "search" }, {
+  await pinned.getByRole("link", { name: /Pick the kernel/ }).waitFor();
+  // The Overview has no Issues tile now; the pins are the picture.
+  await s.take("sidebar-pins", "two issues on the admin page's sidebar", { kind: "press", target: "search" }, {
     pinned,
-    tile,
   });
 
   await p.keyboard.press("Control+Shift+P");
@@ -292,14 +290,14 @@ async function tracker(s, base: string) {
   await hit.waitFor();
   await s.take("search-found", "an issue found from the admin page", { kind: "click", target: "hit" }, { hit });
   await hit.click();
-  await p.waitForURL(/\/git\/issues\/BT-6/);
+  await p.waitForURL(/\/repos\/issues\/.*SL-6/);
   await p.locator("[data-reader]").waitFor();
   await s.take("search-opened", "the issue, opened from the admin page");
 }
 
 async function before(s, base: string) {
   const p = s.page;
-  await p.goto(`${base}/repos/notshared/backup-tool`);
+  await p.goto(`${base}/repos/notshared/salmon-linux`);
   await p.locator("[data-readme]").waitFor();
   await s.take("repository", "the repository");
   await p.goto(`${base}/repos/issues`);
@@ -347,8 +345,8 @@ page.setDefaultTimeout(180_000);
 page.setDefaultNavigationTimeout(180_000);
 await signIn(page, base, name, password);
 // What the admin page logs on a plain load is the baseline; the issue
-// pages may log nothing beyond it.
-const baseline = new Set();
+// pages may log nothing beyond it. This box runs no Chat.
+const baseline = new Set(["404 GET /api/chat/people"]);
 const listen = (sink) => {
   const onConsole = (m) => {
     if (m.type() === "error" && !m.text().startsWith("Failed to load resource")) sink(m.text());

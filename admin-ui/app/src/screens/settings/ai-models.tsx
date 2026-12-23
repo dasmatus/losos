@@ -516,7 +516,7 @@ function ReadyModels({
       if (signer === null) return;
       await askBack(chain, signer, BigInt(wallet.balance));
       const when = formatWhen(Math.floor(Date.now() / 1000) + data.noticeSecs);
-      toast.success(t("panes.market.ai.withdraw.askedTitle"), t("panes.market.ai.withdraw.askedBody", { when }));
+      toast.success(t("panes.market.ai.withdraw.askedTitle"), t("panes.market.ai.withdraw.askedBody", { when }), { keep: true });
     });
 
   const take = (wallet: LlmWallet) =>

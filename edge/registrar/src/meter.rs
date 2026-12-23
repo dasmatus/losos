@@ -821,14 +821,12 @@ mod tests {
             })
             .collect()
     }
-
     fn key_of(address: &str) -> Option<[u8; 32]> {
         let n = u8::from_str_radix(address.trim_start_matches("0x"), 16).ok()?;
         let mut k = [0u8; 32];
         k[31] = n;
         Some(k)
     }
-
     fn ids() -> impl FnMut(&str) -> Option<String> {
         let mut n = 0;
         move |p: &str| {
@@ -836,7 +834,6 @@ mod tests {
             Some(format!("{p}_{n}"))
         }
     }
-
     fn spec(payees: &[Payee], spend: u64) -> QuoteSpec<'_> {
         QuoteSpec {
             buyer: "buyer",
@@ -859,7 +856,6 @@ mod tests {
         confirm(&mut state, &id, &chain, key_of, |_| "0xwallet".into(), NOW).unwrap();
         (state, id)
     }
-
     fn chain_of(state: &Taps, meter: &str, wallet: u8) -> BTreeMap<String, ChainTap> {
         state.meters[meter]
             .taps
@@ -882,7 +878,6 @@ mod tests {
             })
             .collect()
     }
-
     fn rich() -> WalletView {
         WalletView {
             balance: 50_000_000,
@@ -890,7 +885,6 @@ mod tests {
             not_before: 0,
         }
     }
-
     #[test]
     fn shares_follow_the_memory_and_always_add_up() {
         assert_eq!(shares(&payees(&[2, 1, 1])), [500_000, 250_000, 250_000]);
@@ -899,7 +893,6 @@ mod tests {
         assert_eq!(odd, [333_334, 333_333, 333_333]);
         assert_eq!(shares(&payees(&[7])), [1_000_000]);
     }
-
     #[test]
     fn the_rates_together_allow_at_least_what_the_buyer_allowed() {
         let s = shares(&payees(&[3, 3, 3]));
@@ -907,7 +900,6 @@ mod tests {
         assert!((1_000_000..1_000_003).contains(&total), "{total}");
         assert_eq!(rate_for(1, 1), 1);
     }
-
     #[test]
     fn a_quote_needs_a_sane_limit_and_one_to_sixteen_boxes() {
         let mut state = Taps::default();
@@ -920,7 +912,6 @@ mod tests {
         assert!(quote(&mut state, &spec(&p, MAX_SPEND_PER_HOUR + 1), ids()).is_err());
         assert!(state.meters.is_empty() && state.taps.is_empty());
     }
-
     #[test]
     fn a_buyer_cannot_pile_up_quotes() {
         let mut state = Taps::default();
@@ -934,7 +925,6 @@ mod tests {
         assert!(state.meters.values().all(|m| m.state == MeterState::Lapsed));
         quote(&mut state, &spec(&p, 1_000_000), &mut ids).unwrap();
     }
-
     #[test]
     fn confirm_wants_every_tap_as_quoted_from_one_wallet() {
         let p = payees(&[2, 1]);
@@ -981,7 +971,6 @@ mod tests {
         let late = chain_of(&state, &id2, 7);
         assert!(confirm(&mut state, &id2, &late, key_of, wallet, NOW).is_err());
     }
-
     #[test]
     fn billing_splits_by_share_and_adds_up_exactly() {
         let (mut state, id) = open(1_000_000);
@@ -996,7 +985,6 @@ mod tests {
         assert_eq!(state.meters[&id].tokens_out, 20);
         assert_eq!(state.meters[&id].requests, 1);
     }
-
     #[test]
     fn a_request_may_cost_no_more_than_the_wallet_holds() {
         let (mut state, id) = open(100_000_000);
@@ -1023,7 +1011,6 @@ mod tests {
             Err(Refusal::Balance)
         );
     }
-
     #[test]
     fn a_request_may_cost_no_more_than_the_hour_allows() {
         // A dollar an hour over three taps.
@@ -1049,7 +1036,6 @@ mod tests {
         let week = headroom(&state, &id, &rich(), NOW + MAX_ACCRUAL_SECS).unwrap();
         assert_eq!(year, week);
     }
-
     #[test]
     fn a_closed_or_ending_meter_serves_nothing() {
         let (mut state, id) = open(1_000_000);
@@ -1068,22 +1054,24 @@ mod tests {
         );
         assert!(!end(&mut state, &id, EndReason::Buyer));
     }
-
     #[test]
     fn settles_wait_for_a_dollar_or_a_day_and_never_exceed_the_cap() {
         let (mut state, id) = open(10_000_000);
         let views = BTreeMap::from([("0xwallet".to_string(), rich())]);
         let at = NOW + HOUR;
         bill(&mut state, &id, 900_000 * E6, 1, 1);
-        assert!(due(
-            &state,
-            at,
-            "base",
-            EVM_SETTLE_EVERY_SECS,
-            EVM_SETTLE_AT,
-            &views
-        )
-        .is_empty());
+        assert_eq!(
+            due(
+                &state,
+                at,
+                "base",
+                EVM_SETTLE_EVERY_SECS,
+                EVM_SETTLE_AT,
+                &views
+            )
+            .len(),
+            0
+        );
         bill(&mut state, &id, 300_000 * E6, 1, 1);
         // The first tap has half of 1.2 dollars; the others a quarter each.
         let d = due(
@@ -1105,12 +1093,14 @@ mod tests {
         );
         assert_eq!(d.iter().map(|d| d.amount).sum::<u64>(), 1_200_000);
         // Another network's cadence does not touch it.
-        assert!(due(&state, NOW + 30 * HOUR, "solana", 1, 0, &views).is_empty());
+        assert_eq!(
+            due(&state, NOW + 30 * HOUR, "solana", 1, 0, &views).len(),
+            0
+        );
         // Over the cap (one second after the tap opened), only the cap.
         let d = due(&state, NOW + 1, "base", 0, 0, &views);
         assert!(d.iter().all(|d| d.amount <= 10_000_000 / 3600 + 1), "{d:?}");
     }
-
     #[test]
     fn settles_never_bill_past_the_balance() {
         let (mut state, id) = open(10_000_000);
@@ -1126,42 +1116,50 @@ mod tests {
         let d = due(&state, NOW + 2 * HOUR, "base", 0, 0, &views);
         assert_eq!(d.iter().map(|d| d.amount).sum::<u64>(), 2_000_000);
     }
-
     #[test]
     fn an_ask_to_withdraw_or_a_close_settles_at_once() {
         let (mut state, id) = open(10_000_000);
         bill(&mut state, &id, 3 * E6, 1, 1);
         let quiet = BTreeMap::from([("0xwallet".to_string(), rich())]);
         let at = NOW + HOUR;
-        assert!(due(
-            &state,
-            at,
-            "base",
-            EVM_SETTLE_EVERY_SECS,
-            EVM_SETTLE_AT,
-            &quiet
-        )
-        .is_empty());
+        assert_eq!(
+            due(
+                &state,
+                at,
+                "base",
+                EVM_SETTLE_EVERY_SECS,
+                EVM_SETTLE_AT,
+                &quiet
+            )
+            .len(),
+            0
+        );
         let asking = BTreeMap::from([("0xwallet".to_string(), WalletView { asked: 1, ..rich() })]);
-        assert!(!due(
-            &state,
-            at,
-            "base",
-            EVM_SETTLE_EVERY_SECS,
-            EVM_SETTLE_AT,
-            &asking
-        )
-        .is_empty());
+        assert_ne!(
+            due(
+                &state,
+                at,
+                "base",
+                EVM_SETTLE_EVERY_SECS,
+                EVM_SETTLE_AT,
+                &asking
+            )
+            .len(),
+            0
+        );
         end(&mut state, &id, EndReason::Buyer);
-        assert!(!due(
-            &state,
-            at,
-            "base",
-            EVM_SETTLE_EVERY_SECS,
-            EVM_SETTLE_AT,
-            &quiet
-        )
-        .is_empty());
+        assert_ne!(
+            due(
+                &state,
+                at,
+                "base",
+                EVM_SETTLE_EVERY_SECS,
+                EVM_SETTLE_AT,
+                &quiet
+            )
+            .len(),
+            0
+        );
         assert_eq!(to_close(&state, "base").len(), 3);
     }
 

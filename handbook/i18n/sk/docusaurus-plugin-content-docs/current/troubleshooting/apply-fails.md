@@ -41,9 +41,17 @@ vašich súborov.
    ukazuje na GitHub a internet nefunguje, prestavba, ktorá potrebuje niečo
    stiahnuť, zlyhá. Počkajte alebo zmeny použite, keď sa internet vráti.
    Vlastný popis zariadenia internet nikdy nepotrebuje.
+6. **Zariadeniu počas ukladania vypadol prúd.** Záznam zmien sa vtedy môže
+   poškodiť a použitie zmien hneď zlyhalo s chybou "corrupted loose
+   reference" alebo "reference broken". Zariadenie to teraz pri ďalšom
+   použití zmien zistí, záznam opraví a pokračuje. Vaše nastavenia zostanú.
+   História zmien sa môže od toho dňa začať odznova.
 
 ## Čo robiť, keď to stále zlyháva \{#what-to-do-when-it-keeps-failing}
 
+- Prečítajte si dôvod. Widget Zmeny ukazuje chybu, ktorou sa prestavba
+  skončila, a v [Nastavenia › Záznamy](../manual/logs) je pod
+  **Aktualizácie a zmeny** všetko, čo vypísala.
 - Počkajte na najbližšiu 03:00. Nočná prestavba spustí tú istú úlohu s tým
   istým súborom nastavení. Ak zlyhá aj ona, nechá zariadenie tak, ako je.
 - **Nastavenia → Reset** vráti všetky nastavenia späť a zariadenie prestavia

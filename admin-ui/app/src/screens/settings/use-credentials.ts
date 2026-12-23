@@ -74,7 +74,7 @@ export function useCredentials(enabled: boolean): CredentialsData {
       setRotating(credential.name);
       try {
         await postCredentialRotate(credential.name);
-        toast.done(t("credentials.rotated", { name: credentialTitle(credential) }));
+        toast.done(t("credentials.rotated", { name: credentialTitle(credential) }), undefined, { keep: true });
         return true;
       } catch (error) {
         if (!isUnauthorized(error)) {

@@ -17,22 +17,38 @@ verleihen und dafür bezahlt zu werden eine einzige Entscheidung ist. Der
 Schalter funktioniert, ob die Edge dieser Box den Marktplatz anbietet oder
 nicht.
 
-## Zwei Cluster {#two-clusters}
+## Docker-Swarm-Mesh {#docker-swarm-mesh}
 
-Jede Box betreibt zwei Kubernetes-Instanzen:
+Jede Box betreibt rootless Docker pro Konto (`notshared`, `shared`,
+`kindashared`) und nutzt **Docker Swarm** als ihr einziges Mesh und ihre
+einzige Schicht zur Container-Orchestrierung; es ersetzt Kubernetes, k3s,
+rke2, kubectl, Helm und KubeVirt. Die eigenen Apps der Box laufen auf ihren
+lokalen rootless Daemons; das Mesh ist die Swarm-Schicht, der Boxen beitreten,
+um Speicher und Rechenleistung zu teilen.
 
-|                     | Lokal (k3s)                 | Mesh (rke2-Agent)                |
-| ------------------- | --------------------------- | -------------------------------- |
-| Führt aus           | als shared installierte Apps | Longhorn-Speicher, geteilte Rechenleistung |
-| Server              | diese Box                   | der Edge-VPS                     |
-| Braucht das Netzwerk | nein                       | ja                               |
+Docker Swarm bringt die Infrastruktur des Mesh selbst mit, ohne separate
+Kubernetes-Control-Plane:
 
-:::warning[Halte die beiden Cluster getrennt]
-Ein Kubernetes-Agent kann nicht starten, solange sein Server nicht erreichbar
-ist, und die Box startet jede Nacht neu. Liefen deine eigenen Dienste im
-Mesh-Cluster, würde ein Edge-Ausfall über Mitternacht sie offline nehmen.
-Halte sie getrennt.
+|                     | Docker-Swarm-Mesh                                         |
+| ------------------- | --------------------------------------------------------- |
+| Routing             | eingebautes Routing-Mesh im Ingress-Overlay               |
+| Auffinden & Lastverteilung | eingebauter Lastverteiler und interne DNS-Dienstsuche |
+| Transport           | verschlüsseltes, anfügbares Overlay-Netz `losos-mesh`     |
+| Speicher            | Hivemind bündelt Speicher über `losos-mesh`               |
+| Ports               | 2377/tcp (Manager), 7946/tcp+udp (Gossip), 4789/udp (VXLAN) |
+
+:::warning[Halte deine eigenen Dienste aus dem Mesh heraus]
+Deine eigenen Apps laufen auf den rootless Docker-Daemons der Box, nicht im
+Mesh. Die Box startet jede Nacht um 00:07 neu, und ein Mesh-Ausfall darf deine
+eigenen Dienste niemals offline nehmen. Halte sie getrennt.
 :::
+
+Eine Box kann im LAN ohne Edge-Gateway einen Swarm starten oder ihm beitreten,
+über **Einstellungen → Mesh → Docker Swarm** oder die `/api/swarm`-Routen von
+lososd (`GET /api/swarm`, `POST /api/swarm/init`, `/api/swarm/join` und
+`/api/swarm/leave`). Eine edge-verbundene Box holt stattdessen ihr
+Worker-Join-Token vom Registrar der Edge und tritt dem Manager unter
+`losos.cluster.serverAddr` über `losos-mesh-join` bei.
 
 ## Rechenleistung teilen {#sharing-compute}
 
@@ -53,9 +69,10 @@ Fenster in der Zeitzone der Appliance aus.
 
 ## Das Edge-Gateway finden {#finding-the-edge}
 
-Das Mesh sind andere Boxen hinter einer Edge. Eine Box ohne erreichbare Edge
-kann nichts teilen, egal was ihre Schalter sagen, deshalb sucht `lososd` alle
-20 Sekunden nach einer:
+Edge-geführtes Teilen braucht eine erreichbare Edge. Das Docker-Swarm-Mesh im
+LAN funktioniert auch ohne (siehe oben), aber eine Box ohne erreichbare Edge
+kann Registrar und Markt der Edge nicht nutzen, egal was ihre Schalter sagen,
+deshalb sucht `lososd` alle 20 Sekunden nach einer:
 
 - **im lokalen Netzwerk**, per DNS-SD, ohne Konfiguration. Eine Edge mit
   `losos.edgeGateway.lan.advertise = true` veröffentlicht `_losos-edge._tcp` über
@@ -74,9 +91,9 @@ Edge-Gateway oben mit Häkchen, darunter **Verfügbar in diesem Netzwerk**
 für die übrigen, oder "Suche nach Edge-Gateways…" samt dem, wann zuletzt
 gesucht wurde. Die Liste ändert sich, wenn Gateways erscheinen oder
 verschwinden. Teilen ist erlaubt, solange irgendeine davon antwortet. Die
-eigene Festplatte einer Box zu vergrößern braucht überhaupt keine Edge.
-Speicher über Boxen hinweg zu bündeln schon, weil die Control Plane des
-Mesh auf der Edge läuft. In einem LAN ohne Internet ist diese Edge ein
+eigene Festplatte einer Box zu vergrößern braucht überhaupt keine Edge, ein
+LAN-Swarm auch nicht. Eine Edge braucht es weiterhin für den Internet-Tunnel
+und edge-geführtes Teilen. In einem LAN ohne Internet ist diese Edge ein
 ständig eingeschalteter PC mit dem Edge-Modul, siehe [Edge-Gateway, Edge
 im selben LAN](/in-depth/master-proxy.md#edge-on-the-same-lan).
 
@@ -84,13 +101,12 @@ im selben LAN](/in-depth/master-proxy.md#edge-on-the-same-lan).
 
 ![Der Bereich Mesh mit einem verbundenen Edge-Gateway und weiteren in diesem Netzwerk.](@site/docs/img/mesh-list-de.png)
 
-Solange nichts antwortet, weigert sich die Box, netzwerkabhängiges Teilen
-einzuschalten. Der Wechsel in den Mesh-Modus und jedes Apply, das
-`losos.sharingMyStorage` oder `losos.cluster.enable` einschaltet, werden mit
-409 und dem Grund beantwortet, und die Schalter sind mit demselben Satz
-ausgegraut. Teilen auszuschalten ist immer erlaubt, und alles andere lässt
-sich auch während eines Ausfalls ändern. Deine eigenen Dateien und Apps
-hängen nie von der Edge ab.
+Solange nichts antwortet, kann die Box im LAN trotzdem einen Docker Swarm
+starten oder ihm beitreten. Nur `losos.sharingMyStorage` wird mit 409 und dem
+Grund beantwortet, und dieser Schalter ist mit demselben Satz ausgegraut.
+Teilen auszuschalten ist immer erlaubt, und alles andere lässt sich auch
+während eines Ausfalls ändern. Deine eigenen Dateien und Apps hängen nie von
+der Edge ab.
 
 Eine Box, die ihren Speicher teilt und dann zehn Minuten lang keine Edge
 findet, schaltet das Teilen selbst aus, so wie es ihr Schalter täte, und der
@@ -133,18 +149,16 @@ sie aus ist; fscrypt schützt dieses Verzeichnis, wenn sie läuft.
 
 Beigesteuerte Dateien sind pro Maschine in eigenen Namespaces abgelegt.
 
-Die Edge betreibt Longhorn im Mesh-Cluster, installiert aus einem
-festgelegten Chart (`losos.edgeGateway.cluster.longhornChart`). Die Datenträger
-liegen nur auf den Boxen: Eine Box, die dem Mesh beitritt, bekommt das Label
-`node.longhorn.io/create-default-disk=true`, und die Edge, die es nicht hat,
-speichert keine Replikate. Speicherbestellungen aus dem Markt beziehen ihre
-Volumes aus Longhorns Storage-Class `longhorn`. Der fscrypt-Schlüssel schützt
-die Platte des Verleihers, liegt aber auf dessen Box, also kann ein Verleiher
-lesen, was in seinem Anteil landet. Backups eines Käufers auf so einem Volume
-werden deshalb zuerst auf der Box des Käufers verschlüsselt, mit restic und
-dem Wiederherstellungscode des Käufers ([Marktplatz](/in-depth/market.md)). Longhorn auf der Edge sucht
-nicht nach Updates, sendet keine Nutzungsdaten, und seine Weboberfläche wird
-nicht bereitgestellt.
+Hivemind bündelt Speicher über die Boxen im Mesh und führt ihn über Docker
+Swarms verschlüsseltes Overlay-Netz `losos-mesh`. Es ersetzt Longhorn: Es gibt
+keine Kubernetes-Storage-Class und kein Chart auf der Edge. Jede Box, die dem
+Mesh beitritt, steuert ihre `shared`-Datendomäne bei, und die Speicher-Volumes
+des Markts werden zwischen den beisteuernden Boxen über das Swarm-Overlay
+repliziert. Der fscrypt-Schlüssel schützt die Platte des Verleihers, liegt
+aber auf dessen Box, also kann ein Verleiher lesen, was in seinem Anteil
+landet. Backups eines Käufers auf so einem Volume werden deshalb zuerst auf
+der Box des Käufers verschlüsselt, mit restic und dem Wiederherstellungscode
+des Käufers ([Marktplatz](/in-depth/market.md)).
 
 ## Verkaufen {#selling}
 
@@ -156,6 +170,8 @@ erreichbar ist. Siehe [Marktplatz](/in-depth/market.md).
 
 ## Persistenz {#persistence}
 
-Der Mesh-Agent schreibt beim ersten Beitritt `/etc/rancher/node/password`.
-Dieser Pfad muss in der Persistenzliste bleiben, sonst lehnt der Server die
-Box nach dem nächsten Neustart ab.
+Docker Swarm hält seinen Knotenzustand im State-Verzeichnis des Daemons unter
+`/var/lib/losos-docker/notshared`, und das Worker-Join-Token liegt unter
+`/var/secrets/losos-mesh-token`. `/var` steht auf der Persistenzliste, sodass
+die Box über Neustarts hinweg Swarm-Mitglied bleibt; ohne sie würde die Box
+beim nächsten Neustart aus dem Mesh fallen.

@@ -11,7 +11,10 @@ use std::collections::BTreeSet;
 use serde_json::Value;
 
 use super::admit::{Refusal, UserId};
+use super::rings::Sign;
 use crate::chat::{encode, ChatError, Homeserver, Reply};
+
+mod sign;
 
 /// The question the SFU asks before it opens a room's call.
 pub trait Rooms: Send + Sync {
@@ -20,6 +23,12 @@ pub trait Rooms: Send + Sync {
     /// # Errors
     /// A refusal when the token is not `user`'s or `user` is not joined.
     fn joined(&self, room: &str, user: &UserId, token: &str) -> Result<BTreeSet<UserId>, Refusal>;
+
+    /// How `user`'s call in `room` introduces itself, or none when it does
+    /// not ring the room's people.
+    /// # Errors
+    /// A refusal when the homeserver does not answer.
+    fn sign(&self, room: &str, user: &UserId, token: &str) -> Result<Option<Sign>, Refusal>;
 }
 
 /// The box's own homeserver on loopback.
@@ -63,18 +72,21 @@ impl Rooms for Synapse {
             .body
             .get("joined")
             .and_then(Value::as_object)
-            .map(|joined| {
+            .map_or_default(|joined| {
                 joined
                     .keys()
                     .filter_map(|u| UserId::parse(u).ok())
                     .collect()
-            })
-            .unwrap_or_default();
+            });
         if members.contains(user) {
             Ok(members)
         } else {
             Err(Refusal::NotInRoom)
         }
+    }
+
+    fn sign(&self, room: &str, user: &UserId, token: &str) -> Result<Option<Sign>, Refusal> {
+        self.sign_of(room, user, token)
     }
 }
 

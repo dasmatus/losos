@@ -1,5 +1,4 @@
-//! The documents open on this box, and keeping each one in step with its
-//! file.
+//! The documents open on this box, each kept in step with its file.
 //!
 //! A document is open while someone is in it, and for [`Hub::idle`] after
 //! the last person leaves. While it is open a task writes its text back to
@@ -19,7 +18,6 @@
 //! A copy of a document that lives on another box has no file here; its
 //! state alone is saved, as `<dir>/c<share>-<file>.ydoc`.
 
-use crate::cloud::convert::Index;
 use std::collections::HashMap;
 use std::io;
 use std::path::{Path, PathBuf};
@@ -108,13 +106,8 @@ pub struct Hub {
 
 impl Hub {
     pub fn new(store: Arc<dyn CollabStore>, dir: PathBuf) -> Arc<Self> {
-        Arc::new(Hub {
-            store,
-            dir,
-            docs: Mutex::new(HashMap::new()),
-            pause: Duration::from_millis(800),
-            idle: Duration::from_secs(30),
-        })
+        let (pause, idle) = (Duration::from_millis(800), Duration::from_secs(30));
+        Self::with_timing(store, dir, pause, idle)
     }
 
     /// The same hub with other timings, for tests.
@@ -201,10 +194,13 @@ impl Hub {
         if info.folder {
             return Err(OpenError::Folder);
         }
-        if info.size.index() > MAX_TEXT {
+        if !info.may_open() {
             return Err(OpenError::TooLarge);
         }
         let bytes = self.store.read(*id)?;
+        if bytes.len() > MAX_TEXT {
+            return Err(OpenError::TooLarge);
+        }
         let text = String::from_utf8(bytes).map_err(|_| OpenError::NotText)?;
         if text.contains('\0') {
             return Err(OpenError::NotText);

@@ -31,8 +31,7 @@ zariadenie vo vašej LAN.
 na bootovacom oddiele.
 
 **LosOS Cloud.** Vlastná súborová služba zariadenia: súbory, fotky,
-kalendáre, kontakty a tabule, s ktorou sa synchronizujú aplikácie Nextcloud
-pre počítač a telefón.
+kalendáre, kontakty a tabule, s ktorou sa synchronizuje aplikácia LosOS.
 
 **LosOS Repos.** Vlastný Git server zariadenia: repozitáre.
 

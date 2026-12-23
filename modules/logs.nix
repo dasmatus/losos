@@ -9,25 +9,25 @@
 #
 #   journal         Most services log only to it. Capped at
 #                   losos.logs.journalMaxUse and a month.
-#   pod logs        The apps write to stdout, which
-#                   the kubelet keeps under /var/log/pods: three files of
-#                   10 MiB per container, in both clusters and on the edge.
+#   pod logs        The apps write to stdout, which the local k3s kubelet
+#                   keeps under /var/log/pods: three files of 10 MiB per
+#                   container. Docker Swarm containers use the daemon's
+#                   json-file driver limits.
 #   nginx           /var/log/nginx/*.log, rotated by nixpkgs' own rule
 #                   weekly; this adds a size bound for a busy week.
-#   lososd          audit.log (one line per admin call), moderation.log
-#                   and rebuild.log (every Apply appends a whole
-#                   nixos-rebuild) are lososd's
-#                   own; rotated at 10 MiB, three kept.
+#   lososd          audit.log (one line per admin call) and moderation.log
+#                   are lososd's own; rotated at 10 MiB, three kept. A
+#                   rebuild's output is in the journal.
 #   nix             A compressed build log per derivation built on the
 #                   machine, under /nix/var/log/nix/drvs. The garbage
 #                   collector leaves them, so they are cleaned after 30 days.
 #
-# Capped by the program itself, left alone here: rke2 writes its kubelet and
-# containerd logs to files that it rotates at 50 MB, libvirt's virtlogd
-# rotates the Lab's guest logs, the edge's apiserver rotates its audit log
-# (empty under rke2's default policy), and the edge's coin daemons are set in
-# modules/edge.nix (bitcoind to the journal only, the Monero wallet service
-# at 10 MiB a file, two old ones kept).
+# Capped by the program itself, left alone here: the local k3s cluster writes
+# its kubelet and containerd logs to files it rotates, Docker manages the
+# Swarm daemon/container log rotation, libvirt's virtlogd rotates the Lab's
+# guest logs, and the edge's coin daemons are set in modules/edge.nix
+# (bitcoind to the journal only, the Monero wallet service at 10 MiB a file,
+# two old ones kept).
 #
 # Imported by both `install` and nixosModules.edge.
 { config, lib, ... }:
@@ -49,12 +49,9 @@ in
       # The moderators' log (backend/src/moderation.rs) is opened per line
       # too, created 0600; the Moderation pane reads the current file only.
       losos-moderation.path = "/var/lib/losos/moderation.log";
-      # A rebuild unit holds rebuild.log open in append mode for as long as
-      # it runs, so the file is copied and truncated in place.
-      losos-rebuild = {
-        path = "/var/lib/losos/rebuild.log";
-        copytruncate = true;
-      };
     };
   };
+
+  # Rebuilds logged to this file once; nothing writes or reads it now.
+  systemd.tmpfiles.rules = lib.mkIf lososd [ "r /var/lib/losos/rebuild.log" ];
 }
