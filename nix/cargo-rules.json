@@ -597,7 +597,7 @@
     },
     "backend/src/add_disk.rs": {
       "constant": 2,
-      "free-function": 9,
+      "free-function": 8,
       "long-doc-comment": 1,
       "short-name": 3
     },

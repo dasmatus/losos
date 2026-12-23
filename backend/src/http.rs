@@ -4911,7 +4911,7 @@ async fn post_tag_assistant(
             Ok(next) => next,
             Err(e) => return err(StatusCode::BAD_REQUEST, &format!("an assistant: {e}")),
         };
-        match api.tag.put_assistant(&person, admin, next.clone()) {
+        match api.tag.save_assistant(&person, admin, next.clone()) {
             Ok(()) => {
                 let localpart = crate::tag::matrix_localpart(&next.slug);
                 if let Err(e) = api.chat.ensure_agent(&localpart, &next.display) {
