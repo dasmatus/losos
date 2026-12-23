@@ -17,6 +17,7 @@ import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty";
+import { useSidebar } from "@/components/ui/sidebar";
 import { Hint } from "@/components/hint";
 import { Spinner } from "@/components/ui/spinner";
 import { useT } from "@/lib/i18n-react";
@@ -42,6 +43,8 @@ import { blackOut } from "@/lib/sensitive";
 import { directPartner, directRooms, plainBody, ROOM_EVENTS, roomName, unread, useEmitted } from "./model";
 import { type OpenPlace, placeHash, useChatPlace } from "./route";
 import { useKeptConversations } from "./use-conversations";
+import { ListPlace } from "./list-place";
+import { ListTools } from "./list-tools";
 import { RoomList } from "./room-list";
 import { isStartNotice, liveCall } from "./rtc";
 import { SecurityDialog, useTrust, VerificationDialog } from "./security";
@@ -52,13 +55,14 @@ import { SuggestPill } from "./suggest";
 import { RoomTimeline, type RowActions } from "./timeline";
 import { ThreadPanel } from "./thread-panel";
 import { ChatPerson } from "./who";
-import { ArrowLeft, Bell, Key, Lock, MessageSquare, Phone, Settings, UserPlus, Video } from "@keyline-icons/react";
+import { ArrowLeft, Lock, MessageSquare, Phone, Settings, UserPlus, Video } from "@keyline-icons/react";
 
 /* LosOS Chat, a screen of the admin pages at /chat/ (App.tsx), beside their
  * sidebar, over the whole window as a document in LosOS Office is: one card
- * with the conversations and their threads beside the open one. On a phone
- * the card shows one column at a time. Conversations are found by name in
- * the search at the top of the sidebar (palette/chats.ts).
+ * with the open conversation. The list of them, with their threads, is
+ * under Chat in the sidebar; on a phone it is the page's first screen
+ * (list-place.tsx). They are found by name in the search at the top of the
+ * sidebar (palette/chats.ts).
  *
  * The document has to be loaded at /chat/: nginx serves it there under
  * chat's own policy (modules/containers.nix), which adds 'wasm-unsafe-eval'
@@ -247,6 +251,7 @@ function useTitle(client: MatrixClient): void {
 function ChatHome({ signed }: { signed: Signed }) {
   const t = useT();
   const { client } = signed;
+  const { isMobile } = useSidebar();
   const me = client.getSafeUserId();
   const [{ room: current, thread }, setCurrent] = useChatPlace();
   const superDuperRoute = useSuperDuperRoute();
@@ -255,7 +260,6 @@ function ChatHome({ signed }: { signed: Signed }) {
   const [trust, recheck] = useTrust(client);
   const chatKeys = useChatKeys(signed, trust, recheck);
   const [syncState, setSyncState] = React.useState<SyncState | null>(client.getSyncState());
-  const [notify, setNotify] = React.useState(typeof Notification !== "undefined" ? Notification.permission : "denied");
   useEmitted(client, ROOM_EVENTS);
   useNotifications(client, current);
   useTitle(client);
@@ -338,37 +342,30 @@ function ChatHome({ signed }: { signed: Signed }) {
   return (
     <div className="flex min-h-0 flex-1 flex-col">
       <Card className="flex min-h-0 flex-1 overflow-hidden" data-chat-frame="">
-        <section
-          aria-label={t("chat.list.label")}
-          className={cn("min-w-0 flex-1 flex-col md:flex md:w-72 md:flex-none md:border-r md:border-line lg:w-80", anyConversation ? "hidden" : "flex")}
-        >
-          <div className="flex h-14 shrink-0 items-center gap-1 border-b border-hair px-4">
-            <Hint text={t("chat.summary", { id: me })}>
-              <h1 className="min-w-0 flex-1 truncate text-[15px] font-semibold tracking-tight">{t("chat.list.label")}</h1>
-            </Hint>
-            {notify === "default" && (
-              <Button variant="ghost" size="icon-sm" aria-label={t("chat.notify.ask")} title={t("chat.notify.ask")} onClick={() => void Notification.requestPermission().then(setNotify)}>
-                <KeylineIcon icon={Bell} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
-              </Button>
-            )}
-            <Button variant="ghost" size="icon-sm" aria-label={t("chat.security.title")} title={t("chat.security.title")} data-trust={trust} onClick={() => setDialog("security")}>
-              <KeylineIcon icon={Key} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
-            </Button>
-          </div>
-          <KeysButton state={chatKeys} trust={trust} onDialog={() => setDialog("security")} />
-          {syncState === SyncState.Error || syncState === SyncState.Reconnecting ? (
-            <p className="border-b border-hair bg-sunk px-4 py-1.5 text-[12.5px] text-warn">{t("chat.offline")}</p>
-          ) : null}
-          <RoomList
-            client={client}
-            current={current}
-            thread={thread}
-            onOpen={setCurrent}
-            onNewRoom={() => setDialog("room")}
-            onNewChat={() => setDialog("chat")}
-            onJoin={() => setDialog("join")}
-          />
-        </section>
+        {!isMobile && <h1 className="sr-only">{t("chat.list.label")}</h1>}
+        <div className={cn("min-w-0 flex-1 flex-col", isMobile && !anyConversation ? "flex" : "hidden")}>
+          <ListPlace>
+            <section aria-label={t("chat.list.label")} className="flex min-h-0 flex-1 flex-col">
+              {isMobile && (
+                <h1 className="flex h-14 shrink-0 items-center border-b border-hair px-4 text-[15px] font-semibold tracking-tight">{t("chat.list.label")}</h1>
+              )}
+              <KeysButton state={chatKeys} trust={trust} onDialog={() => setDialog("security")} />
+              {syncState === SyncState.Error || syncState === SyncState.Reconnecting ? (
+                <p className="border-b border-hair bg-sunk px-4 py-1.5 text-[12.5px] text-warn">{t("chat.offline")}</p>
+              ) : null}
+              <RoomList
+                client={client}
+                current={current}
+                thread={thread}
+                onOpen={setCurrent}
+                onNewRoom={() => setDialog("room")}
+                onNewChat={() => setDialog("chat")}
+                onJoin={() => setDialog("join")}
+                tools={<ListTools trust={trust} onSecurity={() => setDialog("security")} />}
+              />
+            </section>
+          </ListPlace>
+        </div>
         {superDuperConversation !== null ? (
           <SuperDuperConversation
             key={`${superDuperConversation.kind}-${superDuperConversation.id}`}
@@ -378,13 +375,15 @@ function ChatHome({ signed }: { signed: Signed }) {
         ) : room !== null ? (
           <RoomView key={room.roomId} signed={signed} room={room} thread={thread} onOpen={setCurrent} onBack={() => setCurrent(null)} onDialog={setDialog} />
         ) : (
-          <section className="hidden min-w-0 flex-1 items-center justify-center p-6 md:flex">
+          <section className={cn("min-w-0 flex-1 items-center justify-center p-6", isMobile ? "hidden" : "flex")}>
             <Empty className="border-0">
               <EmptyHeader>
                 <EmptyMedia variant="icon">
                   <KeylineIcon icon={MessageSquare} strokeWidth={1.5} aria-hidden="true" />
                 </EmptyMedia>
-                <EmptyTitle>{t("chat.empty.title")}</EmptyTitle>
+                <Hint text={t("chat.summary", { id: me })}>
+                  <EmptyTitle>{t("chat.empty.title")}</EmptyTitle>
+                </Hint>
                 <EmptyDescription>{t("chat.empty.lead")}</EmptyDescription>
               </EmptyHeader>
             </Empty>
