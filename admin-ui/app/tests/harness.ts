@@ -17,15 +17,15 @@ const TYPES: Record<string, string> = {
   '.png': 'image/png',
   '.jpg': 'image/jpeg',
   '.wasm': 'application/wasm',
+  '.woff2': 'font/woff2',
 };
 
 /* The admin vhost's Content-Security-Policy (modules/containers.nix,
  * `adminCsp`), up to frame-src, which the board needs for /widget-frame/.
  * LosOS Diagrams at /diagrams runs under it too.
  * A check that passes `csp: true` to serve() gets its pages under it, so a
- * library that styles itself with an injected <style> element, or a
- * component that sets a style attribute, fails here before it fails on the
- * box. */
+ * library that injects a <style> element, or a component that sets a style
+ * attribute, fails here before it fails on the box. */
 export const ADMIN_CSP = [
   "default-src 'none'",
   "script-src 'self' 'wasm-unsafe-eval'",
@@ -237,8 +237,7 @@ const SOCKET_EVENTS: Bun.WebSocketHandler<WsData> = {
   },
 };
 
-/* Serves dist/ with an SPA fallback (`try_files $uri /index.html`). Without it
- * a deep link 404s and the test would be asserting against an error page. */
+/* Serves dist/ with an SPA fallback: a deep link gets the page, not a 404. */
 export interface ServeOptions {
   csp?: boolean;
   dist?: string;
@@ -264,6 +263,7 @@ export async function serve({ csp = false, dist = DIST }: ServeOptions = {}): Pr
       headers: {
         'Content-Type': TYPES[file.match(/\.[^./]*$/)?.[0] ?? ''] ?? 'application/octet-stream',
         ...(csp ? { 'Content-Security-Policy': policy } : {}),
+        ...(file.includes('/slop-sans-') ? { 'Access-Control-Allow-Origin': '*' } : {}),
       },
     });
   };

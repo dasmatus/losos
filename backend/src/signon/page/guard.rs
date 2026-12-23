@@ -10,7 +10,7 @@ impl SignInPage {
     /// The page's policy: its own files only, its one script included.
     #[must_use]
     pub fn policy() -> &'static str {
-        "default-src 'none'; script-src 'self'; connect-src 'self'; style-src 'self'; img-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'"
+        "default-src 'none'; script-src 'self'; connect-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'"
     }
 
     pub fn guarded(mut builder: HttpResponseBuilder) -> HttpResponseBuilder {

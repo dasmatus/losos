@@ -27,7 +27,7 @@
     ".github/workflows/native-app.yml": 230,
     "admin-ui/app/build.ts": 243,
     "admin-ui/app/public/sw.js": 315,
-    "admin-ui/app/public/widget-frame/index.html": 330,
+    "admin-ui/app/public/widget-frame/index.html": 328,
     "admin-ui/app/scripts/bundler.ts": 541,
     "admin-ui/app/scripts/dev.ts": 266,
     "admin-ui/app/src/App.tsx": 958,

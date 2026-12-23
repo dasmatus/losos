@@ -41,6 +41,16 @@ Neuaufbau.
   auf dieser Box gespeichert sind, für die Leute, die das Aussehen der Box
   ändern dürfen. Du kannst jedes bearbeiten oder löschen.
 
+## Die rote Linie unter Floskeln \{#the-red-line-under-stock-phrases}
+
+Die Weboberfläche verwendet die Schrift Slop Sans. Sie kennt abgedroschene
+englische Wendungen wie „let that sink in“ und unterstreicht sie rot, wo immer
+sie stehen: in dem, was du schreibst, in Nachrichten und Mails von anderen und
+auf den Wiki- und Forumseiten, die du veröffentlichst. Das macht die Schrift
+selbst, kein Text wird irgendwohin gesendet. Die Linie ist ein Hinweis zum
+Stil, kein Rechtschreibfehler und kein Beweis dafür, wer den Text geschrieben
+hat. Auf gedruckten Seiten fehlt sie.
+
 ## Ein Widget schreiben \{#writing-a-widget}
 
 **Eins schreiben**, in der Galerie oder im Bereich Aussehen, öffnet einen

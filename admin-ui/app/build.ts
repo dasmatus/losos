@@ -8,6 +8,7 @@
  * and a handful of files are written at fixed names beside them. */
 import tailwind from "bun-plugin-tailwind";
 import { losos, workers } from "./bundler";
+import { fontFiles, guestFonts } from "./fonts";
 import { basicClasses } from "./scripts/basic-classes.ts";
 import { loginField } from "./login-field";
 import { compilePages } from "./pages";
@@ -19,7 +20,7 @@ const dist = `${root}/dist`;
 /* Bun's bundler for the classic scripts below: one file, no imports left.
  * A failed build throws with Bun's messages rather than emitting nothing. */
 async function bundle(config: Bun.BuildConfig): Promise<Bun.BuildOutput> {
-  const result = await Bun.build({ target: "browser", throw: false, ...config });
+  const result = await Bun.build({ target: "browser", throw: false, external: ["/assets/slop-sans-*"], ...config });
   if (!result.success) {
     for (const log of result.logs) console.error(log);
     throw new Error(`bundling ${config.entrypoints.join(", ")} failed`);
@@ -128,7 +129,7 @@ export function copiedFiles(): [string, string][] {
   const nudity = Bun.env["LOSOS_NUDITY_MODEL"];
   if (nudity) list.push(["nudity/model.onnx", nudity]);
   if (Bun.env["LOSOS_RINGTONE"]) list.push(["chat/ringtone.wav", Bun.env["LOSOS_RINGTONE"]]);
-  return list;
+  return [...list, ...fontFiles()];
 }
 
 /* The pages for a browser with JavaScript off (/basic/, the `basic` plugin
@@ -150,16 +151,14 @@ async function basicMessages() {
   }
 }
 
-/* The default pages' sources and their table, beside the bundle under
- * pages/, for the `pages` plugin (pages.ts says why). */
+/* The default pages' sources and table under pages/, for the `pages` plugin. */
 async function pageSources() {
   const { registry, sources } = await compilePages(root);
   await Bun.write(`${dist}/pages/blocks.json`, registry);
   for (const [id, source] of Object.entries(sources)) await Bun.write(`${dist}/pages/${id}.mdx`, source);
 }
 
-/* Every page's HTML as the bundler wrote it, with its placeholders made
- * into the classic tags. */
+/* Every page's placeholders made into the classic tags. */
 async function finishPages(outputs: Bun.BuildArtifact[]) {
   for (const out of outputs) {
     if (!out.path.endsWith(".html")) continue;
@@ -224,6 +223,7 @@ async function main() {
     plugins: [tailwind, losos({ publicPath: "/calls/guest/", workers: guestWorkers.urls })],
   });
   await finishPages(guest.outputs);
+  await guestFonts(guest.outputs);
 
   await Bun.write(`${dist}/theme-boot.js`, await themeBoot(true));
   await loginField(root, dist);
