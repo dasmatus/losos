@@ -545,7 +545,8 @@ one hash, `installFor "<package>"`, the `nodeModules` passthru); `nix/tests/admi
   makes new values for the rotatable ones; no value is ever in the API.
   `nix/tests/credentials.nix` boots it with and without a TPM.
 - `hardening.nix` (install only): KSPP primitives, on by default, with
-  `apparmor` on for the containers and `malloc`, `nosmt`, `usbguard` opt-in.
+  AppArmor always on for the containers (`lososInternal.apparmor`; the old
+  `losos.hardening.apparmor` is retired) and `malloc`, `nosmt`, `usbguard` opt-in.
   `modules/docker/apparmor.nix` holds the containers' profiles: rootless
   dockerd can apply none, so the host loads them and `docker/runtime.nix`, a
   front before runc and krun, names one in each container's config. Never
@@ -1076,7 +1077,7 @@ through LosOS Repos's admin API (admin token at
 when behind, and when a clone has pushed ahead fast-forwards, gates
 the new `overrides.nix` the same way, and rebuilds; a diverged history is
 reported, never touched. There is deliberately **no CI runner**
-behind this. `POST /api/config/sync` runs one pass on demand. The fifteen settings the other panes own are linked
+behind this. `POST /api/config/sync` runs one pass on demand. The fourteen settings the other panes own are linked
 from the Advanced pane, not edited twice; `OWNED` in
 `admin-ui/app/src/lib/option-value.ts` and `OWNED_NAMES` in `lib/api.ts`
 are that list, and `buildOverridesNix` filters extras against it so the
@@ -1186,7 +1187,7 @@ blocks explicit `modprobe` (plain `boot.blacklistedKernelModules` does **not** â
 it only stops alias autoloading), `boot.tmp.useTmpfs`, dbus-broker, and systemd
 sandboxing on `nginx`/`lososd`. mDNS is systemd-resolved (`mdns.nix`,
 `losos.mdns.*`, set by modules and kept off the Advanced pane), on every
-physical interface and with LLMNR off; there is no Avahi. `apparmor` is on; three opt-in flags, `malloc`,
+physical interface and with LLMNR off; there is no Avahi. AppArmor is always on; three opt-in flags, `malloc`,
 `nosmt` and `usbguard`, carry what can break something. Not imported by
 `iso`: the live medium needs squashfs. `nix/tests/hardening.nix` asserts both halves,
 including that nothing blocks the kernel surface rootless Docker, containerd
