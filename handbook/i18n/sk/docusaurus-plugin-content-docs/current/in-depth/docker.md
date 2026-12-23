@@ -301,6 +301,10 @@ spoločný kľúč a každý si zapečatí svoju kópiu. Worker kópiu Swarmu ne
 nemá čo zamykať. Brána, ktorá spravuje Swarm, robí to isté bez lososd, v
 `losos-mesh-swarm`.
 
+Povýšený worker sa stane managerom, až keď sa ostatní dostanú na jeho port 2377.
+Ak sa nedostanú, Docker svoj Swarm zastaví a zamknutý sa sám znova nespustí.
+lososd preto démona reštartuje, kým sa box nepripojí.
+
 Ak sa kľúč stratí, napríklad preto, že niekto vymazal TPM, kópiu tohto boxu už
 nič neotvorí. Keď spárovaný box ponúka Swarm, box sa svojej zamknutej kópie
 vzdá a pripojí sa znova ako nový uzol. Box, ktorý je sám, ostane zamknutý.

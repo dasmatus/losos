@@ -298,6 +298,10 @@ share one key, and each seals its own copy. A worker holds no copy of the
 Swarm and has nothing to lock. An edge that manages a Swarm does the same
 without lososd, in `losos-mesh-swarm`.
 
+A worker that is promoted becomes a manager only once the others reach its
+port 2377. When they do not, Docker stops its Swarm, and a locked one does not
+start again by itself, so lososd restarts the daemon until it gets in.
+
 If the key is lost, for instance because the TPM was cleared, nothing can
 open that box's copy again. When a paired box offers a Swarm, the box gives
 its locked copy up and joins again as a new node. A box on its own stays

@@ -13,6 +13,9 @@ pub enum Unlocking {
     Opened,
     /// The key is not this Swarm's.
     WrongKey,
+    /// The key fits, but the Swarm's managers could not reach this one, so
+    /// Docker stopped its Swarm part. Only a restart starts it again.
+    Stopped,
 }
 
 impl Daemon {
@@ -68,6 +71,9 @@ impl Daemon {
             400 | 401 => Ok(Unlocking::WrongKey),
             _ => {
                 let said = answer["message"].as_str().unwrap_or_default();
+                if said.contains("swarm component could not be started") {
+                    return Ok(Unlocking::Stopped);
+                }
                 bail!("POST /swarm/unlock: {status}: {said}")
             }
         }

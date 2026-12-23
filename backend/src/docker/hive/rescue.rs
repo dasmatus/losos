@@ -18,8 +18,9 @@ impl HiveSwarm {
         if !swarm.is_locked() {
             return Ok(Offer::plan(&self.box_name, mine, swarm, heard));
         }
-        let lock = SwarmLock::of_mesh().open()?;
-        let step = Offer::rescue(&self.box_name, mine, lock, heard);
+        let lock = SwarmLock::of_mesh();
+        let found = lock.settle(lock.open()?)?;
+        let step = Offer::rescue(&self.box_name, mine, found, heard);
         if step != Step::Stay {
             tracing::warn!("swarm: no key on this box opens its Swarm; joining it again");
         }

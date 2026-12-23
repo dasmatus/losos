@@ -35,11 +35,16 @@ fn a_wrong_key_is_told_from_a_refusal() {
             r#"{"message":"swarm could not be unlocked: invalid key provided"}"#,
         ),
         (400, r#"{"message":"invalid key string"}"#),
+        (
+            500,
+            r#"{"message":"swarm component could not be started: manager stopped"}"#,
+        ),
         (409, r#"{"message":"swarm is not locked"}"#),
     ]);
     assert_eq!(daemon.unlock("SWMKEY-1-a").unwrap(), Unlocking::Opened);
     assert_eq!(daemon.unlock("SWMKEY-1-b").unwrap(), Unlocking::WrongKey);
     assert_eq!(daemon.unlock("not a key").unwrap(), Unlocking::WrongKey);
+    assert_eq!(daemon.unlock("SWMKEY-1-c").unwrap(), Unlocking::Stopped);
     let refused = daemon.unlock("SWMKEY-1-c").unwrap_err().to_string();
     assert!(refused.contains("not locked"), "{refused}");
     assert!(!refused.contains("SWMKEY"), "{refused}");
@@ -67,6 +72,7 @@ fn a_box_with_a_lost_key_joins_again_only_where_a_swarm_is_offered() {
         }
     );
     assert_eq!(step(LockState::Opened, &heard), Step::Stay);
+    assert_eq!(step(LockState::Stopped, &heard), Step::Stay);
     // Alone, or beside a box with no Swarm: the owner decides.
     assert_eq!(step(LockState::Lost, &[]), Step::Stay);
     let idle = vec![("beta".to_owned(), Offer::default())];

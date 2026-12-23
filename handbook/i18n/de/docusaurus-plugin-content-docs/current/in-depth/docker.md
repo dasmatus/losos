@@ -326,6 +326,11 @@ sich einen Schlüssel, und jeder versiegelt seine eigene Kopie. Ein Worker hat
 keine Kopie des Swarms und damit nichts zu sperren. Ein Edge, der einen Swarm
 verwaltet, macht dasselbe ohne lososd, in `losos-mesh-swarm`.
 
+Ein beförderter Worker wird erst Manager, wenn die anderen seinen Port 2377
+erreichen. Gelingt das nicht, hält Docker seinen Swarm an, und ein gesperrter
+startet nicht von selbst wieder. lososd startet den Daemon dann neu, bis die Box
+dabei ist.
+
 Ist der Schlüssel verloren, etwa weil das TPM gelöscht wurde, kann nichts die
 Kopie dieser Box wieder öffnen. Bietet eine gekoppelte Box einen Swarm an,
 gibt die Box ihre gesperrte Kopie auf und tritt als neuer Knoten wieder bei.

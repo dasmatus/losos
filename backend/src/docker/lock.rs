@@ -20,6 +20,8 @@ pub enum LockState {
     /// The daemon is locked and this box has no key that fits: its copy of
     /// the Swarm cannot be read again.
     Lost,
+    /// The key fits, but Docker gave up on its Swarm: it needs a restart.
+    Stopped,
 }
 
 impl LockState {
@@ -29,6 +31,7 @@ impl LockState {
             Self::Locked => "the Swarm locks at rest and its key is sealed",
             Self::Opened => "unlocked the Swarm after a restart",
             Self::Lost => "the Swarm is locked and no key on this box opens it",
+            Self::Stopped => "the other managers did not reach this one; restarting docker-mesh",
         }
     }
 }
@@ -89,7 +92,7 @@ impl SwarmLock {
     fn run(mut self) {
         let mut last = String::new();
         loop {
-            let said = match self.pass() {
+            let said = match self.pass().and_then(|state| self.settle(state)) {
                 Ok(state) => state.said().to_owned(),
                 Err(e) => format!("the lock could not be kept: {e:#}"),
             };
@@ -172,6 +175,19 @@ impl SwarmLock {
         Ok(match self.engine.unlock(&key)? {
             Unlocking::Opened => LockState::Opened,
             Unlocking::WrongKey => LockState::Lost,
+            Unlocking::Stopped => LockState::Stopped,
         })
+    }
+
+    /// Restart a daemon that stopped its Swarm, so that it is locked and
+    /// unlocked anew: this is how a promoted worker gets in on a later try.
+    ///
+    /// # Errors
+    /// systemctl refuses.
+    pub fn settle(&self, state: LockState) -> anyhow::Result<LockState> {
+        if state == LockState::Stopped {
+            self.engine.restart_mesh()?;
+        }
+        Ok(state)
     }
 }
