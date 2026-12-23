@@ -830,7 +830,7 @@ one hash, `installFor "<package>"`, the `nodeModules` passthru); `nix/tests/admi
     `--tpm2-pcrs=` (no PCRs), and list an old plaintext path under `legacy`
     so the boot unit adopts and deletes it.
 17. The compute window's time zone travels with its bounds and the edge
-    evaluates `now` per node in `modules/edge.nix`. Hoisting it enforced a
+    evaluates `now` per node in `modules/edge-mesh.nix`. Hoisting it enforced a
     Berlin window in UTC and slid an hour at each DST change.
 18. `tenantsJson` in `modules/edge.nix` must keep the `market` key or every
     trade 403s. The `/api/market*` relay answers 200 `{available:false}`
