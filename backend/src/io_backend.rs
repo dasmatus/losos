@@ -11,6 +11,7 @@
 
 mod config_health;
 mod edge_path;
+mod turns;
 
 use crate::losos::Losos;
 use crate::model::State;
@@ -23,7 +24,7 @@ use std::io::Write;
 use std::os::unix::fs::{DirBuilderExt, OpenOptionsExt};
 use std::path::{Component, Path, PathBuf};
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
-use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
+use std::sync::{Arc, Mutex, PoisonError};
 
 /// Where everything lives. Resolved once from the environment.
 #[derive(Debug, Clone)]
@@ -1911,6 +1912,8 @@ fn remove_if_present(path: &Path) -> anyhow::Result<()> {
 pub struct IoLosos {
     pub paths: Paths,
     state_lock: Arc<Mutex<()>>,
+    /// Held while a push to LosOS Repos runs, outside the state lock.
+    push_lock: Arc<Mutex<()>>,
     /// The latest edge scan (`crate::edge`), shared by every clone. `None`
     /// until the scanner thread has run once; `GET /api/edge` then answers
     /// `discovery.state = searching` rather than blocking on a browse.
@@ -1934,6 +1937,7 @@ impl IoLosos {
         IoLosos {
             paths,
             state_lock: Arc::new(Mutex::new(())),
+            push_lock: Arc::new(Mutex::new(())),
             edge: Arc::new(Mutex::new(None)),
             scanning: Arc::new(AtomicBool::new(false)),
             edge_watch,
@@ -2210,39 +2214,6 @@ impl IoLosos {
             .unwrap_or_else(PoisonError::into_inner)
             .clone()
             .unwrap_or_else(crate::edge::EdgeStatus::unknown)
-    }
-
-    /// Take the state lock.
-    ///
-    /// Poisoning is recovered from on purpose. The mutex guards no in-memory
-    /// invariant — the state is a file, and a corrupt one already reads as the
-    /// default — so honouring the poison would turn one panicked command into a
-    /// permanently dead admin surface on a box with no shell to repair it.
-    pub(crate) fn lock_state(&self) -> MutexGuard<'_, ()> {
-        self.state_lock.lock().unwrap_or_else(|poisoned| {
-            tracing::warn!("state lock was poisoned by a panicking command; recovering");
-            poisoned.into_inner()
-        })
-    }
-
-    /// Run one command with the state lock held from the first effect to the
-    /// last.
-    ///
-    /// Per-effect locking would not do: a command is a read-modify-write spread
-    /// over several trait calls (`load_state`, mutate, `save_state`,
-    /// `spawn_rebuild`), and two of them interleaving is exactly the race this
-    /// prevents.
-    ///
-    /// Not reentrant — never call it from inside `f`.
-    /// # Errors
-    /// When the command fails.
-    pub fn serialized<T>(
-        &self,
-        f: impl FnOnce(&mut IoLosos) -> anyhow::Result<T>,
-    ) -> anyhow::Result<T> {
-        let _guard = self.lock_state();
-        let mut backend = self.clone();
-        f(&mut backend)
     }
 }
 
@@ -3037,8 +3008,8 @@ impl Losos for IoLosos {
         Ok(())
     }
 
-    fn config_push(&mut self, url: &str, branch: &str) -> anyhow::Result<()> {
-        let refspec = format!("HEAD:refs/heads/{branch}");
+    fn config_push(&mut self, url: &str, branch: &str, sha: &str) -> anyhow::Result<()> {
+        let refspec = format!("{sha}:refs/heads/{branch}");
         git_ok(&self.paths, true, &["push", "-q", url, &refspec])?;
         Ok(())
     }

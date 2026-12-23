@@ -707,8 +707,8 @@ impl Losos for FakeLosos {
         Ok(())
     }
 
-    fn config_push(&mut self, url: &str, _branch: &str) -> anyhow::Result<()> {
-        self.remote_commits = self.commits.iter().map(|c| c.sha.clone()).collect();
+    fn config_push(&mut self, url: &str, _branch: &str, sha: &str) -> anyhow::Result<()> {
+        self.remote_commits = self.history(sha);
         self.pushed.push(url.to_string());
         Ok(())
     }

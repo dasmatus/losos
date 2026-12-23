@@ -302,7 +302,8 @@ pri prvej synchronizácii ako správca LosOS Repos. Reconciler v lososd beží
 každých 30 s:
 
 - commitne všetko necommitnuté a pushne vetvu zariadenia, keď LosOS Repos
-  zaostáva;
+  zaostáva. Prvý push nového zariadenia nesie celý strom a môže trvať minúty.
+  História dovtedy ukazuje *Čaká sa* a Použiť medzitým funguje;
 - keď je LosOS Repos napred, lebo ste repozitár naklonovali, upravili
   `modules/overrides.nix` a pushli, skontroluje nové `overrides.nix` tak, ako
   sa kontroluje Použiť, posunie sa naň fast-forwardom a spustí prestavbu.

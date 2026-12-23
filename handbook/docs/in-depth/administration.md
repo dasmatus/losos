@@ -297,7 +297,9 @@ lososd creates the account on the first sync, as LosOS Repos's administrator. A
 reconciler in lososd runs every 30 s:
 
 - it commits anything uncommitted and pushes the box's branch when LosOS
-  Git is behind;
+  Git is behind. The first push of a new box carries the whole tree and can
+  take minutes; History says *Waiting* until it is done, and Apply works
+  meanwhile;
 - when LosOS Repos is ahead, because you cloned the repository, edited
   `modules/overrides.nix` and pushed, it checks the new `overrides.nix` the
   way Apply is checked, fast-forwards to it and starts a rebuild. A push
