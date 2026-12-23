@@ -108,8 +108,8 @@ Repos, LosOS Cloud und die gefundenen KI-Werkzeuge. **Einrichten** führt
 alles aus, was eingeschaltet bleibt. Alle benutzen die Anmeldung, die du
 erlaubt hast, LosOS Login fragt also nicht noch einmal.
 
-Die Seite steht immer unten in der Seitenleiste der App, neben **Terminal-Client
-verwenden**, das `losos` in deinem Terminal öffnet. In der App verweisen auch
+**Diesen Computer einrichten** bleibt in der App auf der Übersicht, neben
+**Terminal-Client verwenden**, das `losos` in deinem Terminal öffnet. In der App verweisen auch
 dein Konto, die Geräteseite von LosOS Cloud und ein leeres Repository in
 LosOS Repos darauf.
 
@@ -135,6 +135,9 @@ Namen, deine unter einem Namen wie `notes (laptop 2026-12-22 16.30).md`. Eine
 im Ordner gelöschte Datei landet im Papierkorb der Cloud. Fehlt der ganze
 Ordner, etwa weil ein Laufwerk nicht angeschlossen ist, hält der Abgleich an
 und löscht nichts.
+
+Ein anderes Konto derselben Box bekommt einen eigenen Ordner, zum Beispiel
+`LosOS (jana)`, damit die Dateien des einen nie zum anderen gelangen.
 
 Unter Windows hat der Ordner im Explorer einen eigenen Eintrag **LosOS**, und
 jede Datei zeigt, ob sie auf der Box gleich ist. Mit einem Rechtsklick und

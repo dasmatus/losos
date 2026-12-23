@@ -1,6 +1,7 @@
 //! What is kept between passes: which folder, and what both sides agreed
 //! on. Losing it loses no file: the next pass compares contents instead.
 
+use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
 use std::io;
 use std::path::{Path as File, PathBuf};
@@ -19,6 +20,12 @@ pub(super) struct Base {
     /// The top folder's `ETag`, while everything below it was agreed on.
     pub(super) etag: String,
     pub(super) agreed: Tree<Agreed>,
+    /// Where the files of the box's other accounts are, by login.
+    #[serde(default)]
+    pub(super) others: BTreeMap<String, PathBuf>,
+    /// The folders this pass did not finish.
+    #[serde(skip)]
+    pub(super) doubted: BTreeSet<String>,
 }
 
 impl Base {
@@ -48,8 +55,12 @@ impl Base {
         fs::rename(new, file)
     }
 
-    /// Record `agreed` for `path`.
-    pub(super) fn agree(&mut self, path: &str, agreed: Agreed) {
+    /// Record `agreed` for `path`; a folder this pass did not finish is
+    /// listed again by the next.
+    pub(super) fn agree(&mut self, path: &str, mut agreed: Agreed) {
+        if self.doubted.contains(path) {
+            agreed.etag.clear();
+        }
         self.agreed.insert(path.to_string(), agreed);
     }
 
@@ -80,6 +91,7 @@ impl Base {
     pub(super) fn doubt(&mut self, path: &str) {
         self.etag.clear();
         for parent in super::tree::Path::parents(path) {
+            self.doubted.insert(parent.to_string());
             if let Some(agreed) = self.agreed.get_mut(parent) {
                 agreed.etag.clear();
             }

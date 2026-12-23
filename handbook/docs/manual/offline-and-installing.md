@@ -100,7 +100,7 @@ LosOS Cloud and the AI tools it found. **Set up** runs `losos repos setup`,
 `losos cloud setup` and `losos agents install` for the ones left on. They all
 use the sign-in you approved, so LosOS Login does not ask again.
 
-The page is always at the foot of the app's sidebar, next to **Use the
+**Set up this computer** stays on the Overview in the app, next to **Use the
 terminal client**, which opens `losos` in your terminal. In the app, **Your account**,
 the devices page of LosOS Cloud and an empty repository in LosOS Repos link to
 it too.
@@ -125,6 +125,9 @@ A file changed on both sides is kept twice: the box's under its own name,
 yours under a name such as `notes (laptop 2026-12-22 16.30).md`. A file you
 delete in the folder goes to the cloud's bin. If the whole folder is gone, as
 with a drive that is not plugged in, syncing stops and deletes nothing.
+
+Another account of the same box gets a folder of its own, such as
+`LosOS (jana)`, so the files of one never go to the other.
 
 On Windows the folder has its own **LosOS** entry in File Explorer, and every
 file shows whether it is the same on the box. Right-click a file and choose

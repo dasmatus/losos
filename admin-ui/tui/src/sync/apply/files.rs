@@ -106,19 +106,27 @@ impl Apply<'_> {
             }
         }
         let when = chrono::Local::now().format("%Y-%m-%d %H.%M").to_string();
-        let second = Name::second(path, self.device, &when);
-        match self.local.look(&second) {
-            Ok(None) => {}
-            // Twice in a minute: the next pass has a new minute.
-            Ok(Some(_)) => return Ok(Outcome::Again),
+        let second = match self.free(path, &when) {
+            Ok(second) => second,
             Err(error) => return Ok(Outcome::Skipped(error.to_string())),
-        }
+        };
         if let Err(error) = fs::rename(self.local.at(path), self.local.at(&second)) {
             return Ok(Outcome::Skipped(error.to_string()));
         }
         self.base.forget(path);
         self.base.doubt(path);
         Ok(Outcome::Again)
+    }
+
+    /// The name for the copy of `when`, numbered when it is taken.
+    fn free(&self, path: &str, when: &str) -> io::Result<String> {
+        let mut second = Name::second(path, self.device, when);
+        let mut number = 1;
+        while self.local.look(&second)?.is_some() || self.there.contains_key(&second) {
+            number += 1;
+            second = Name::second(path, self.device, &format!("{when} {number}"));
+        }
+        Ok(second)
     }
 
     fn sum(&self, path: &str) -> Result<String> {

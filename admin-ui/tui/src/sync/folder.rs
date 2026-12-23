@@ -64,14 +64,14 @@ impl Folder {
             .filter_map(|entry| Some(entry.ok()?.path()))
             .filter(|other| *other != state)
             .map(|other| Base::load(&other))
-            .find(|other| {
-                !other.folder.as_os_str().is_empty()
-                    && (other.folder.starts_with(&at) || at.starts_with(&other.folder))
+            .find_map(|other| {
+                let folder = other.folders().find(|(_, own)| Folder::share(own, &at))?;
+                Some((folder.1.clone(), other))
             });
-        if let Some(other) = taken {
+        if let Some((folder, other)) = taken {
             let said = tr!(
                 "tui.sync.taken",
-                folder = other.folder.display().to_string(),
+                folder = folder.display().to_string(),
                 url = &other.url
             );
             return Err(Problem::new("losos::sync::folder", said));
@@ -79,24 +79,44 @@ impl Folder {
         Ok(Folder { at, state })
     }
 
-    /// Forget what both sides agreed on: the next pass compares every file
-    /// and deletes none.
+    /// Whether one folder is the other or is in it, whatever links lead
+    /// there.
+    pub(super) fn share(one: &Path, other: &Path) -> bool {
+        let (one, other) = (Folder::real(one), Folder::real(other));
+        one.starts_with(&other) || other.starts_with(&one)
+    }
+
+    /// `path` without links, as far as it exists.
+    fn real(path: &Path) -> PathBuf {
+        let found = path.ancestors().find_map(|above| {
+            let real = fs::canonicalize(above).ok()?;
+            Some(real.join(path.strip_prefix(above).ok()?))
+        });
+        found.unwrap_or_else(|| path.to_path_buf())
+    }
+
+    /// Forget what both sides agreed on, but not whose files these are: the
+    /// next pass compares every file and deletes none.
     ///
     /// # Errors
-    /// When the record cannot be removed.
+    /// When the record cannot be written.
     pub fn forget(&self) -> Result<()> {
-        match fs::remove_file(Base::file(&self.state)) {
-            Err(error) if error.kind() != std::io::ErrorKind::NotFound => {
-                Err(Problem::new("losos::sync::folder", error.to_string()))
-            }
-            _ => Ok(()),
-        }
+        let base = Base::load(&self.state);
+        base.turned(&base.url, &base.user, &base.folder)
+            .save(&self.state)
+            .map_err(|error| Problem::new("losos::sync::folder", error.to_string()))
     }
 
     /// Whether the person wants it synced; no answer yet is a no.
     #[must_use]
     pub fn wanted(&self) -> bool {
         self.state.join("wanted").exists()
+    }
+
+    /// The person's last yes, which differs from the one before.
+    #[must_use]
+    pub fn wish(&self) -> Option<String> {
+        fs::read_to_string(self.state.join("wanted")).ok()
     }
 
     /// Say whether to sync it. Whatever syncs it now stops at a no.
@@ -106,7 +126,8 @@ impl Folder {
     pub fn want(&self, on: bool) -> Result<()> {
         let mark = self.state.join("wanted");
         let done = if on {
-            fs::create_dir_all(&self.state).and_then(|()| fs::write(mark, ""))
+            fs::create_dir_all(&self.state)
+                .and_then(|()| fs::write(mark, format!("{:016x}", rand::random::<u64>())))
         } else {
             fs::remove_file(mark).or_else(|error| match error.kind() {
                 std::io::ErrorKind::NotFound => Ok(()),
