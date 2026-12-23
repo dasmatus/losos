@@ -6,6 +6,12 @@ slug: /manual/machines
 
 # Stroje
 
+:::note[Zatiaľ nedostupné]
+Stroje sa zatiaľ nedajú ponúkať ani objednať, lebo ich v sieti mesh nemá čo
+spustiť. Táto stránka opisuje, ako sa budú predávať a bežať. Zadržaná platba
+za stroj sa vráti kupujúcemu.
+:::
+
 **Stroje** pod Mesh v bočnom paneli (na `/machines`) je miesto, kde box
 prenajíma virtuálne stroje v sieti mesh a hosťuje stroje pre iné boxy. Stroj
 sa predáva po **replikách**: každá replika je jedna kópia stroja s vlastným

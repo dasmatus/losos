@@ -7,6 +7,13 @@ mdx:
 
 # Virtuelle Maschinen
 
+:::note[Noch nicht verfügbar]
+Maschinen lassen sich noch nicht anbieten oder bestellen, weil im Mesh nichts
+sie ausführt. Diese Seite beschreibt, wie sie dann verkauft und betrieben
+werden. Eine noch einbehaltene Zahlung für eine Maschine geht an die Käuferin
+oder den Käufer zurück.
+:::
+
 ![Der Bereich Mesh auf einer Box ohne Edge; Maschinen liegt unter Mesh.](@site/docs/img/mesh-none-de.png)
 
 Eine Box, die ihre Festplatte mit dem Mesh teilt, kann im Mesh virtuelle

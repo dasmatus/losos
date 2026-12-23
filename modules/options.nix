@@ -108,7 +108,6 @@ in
       (alias [ "ai" "lend" "enable" ] [ "inference" "lend" "enable" ])
       (alias [ "ai" "callsAgent" "enable" ] [ "calls" "agent" "enable" ])
       (alias [ "ai" "faces" "enable" ] [ "cloud" "photos" "faces" ])
-      (alias [ "ai" "skypilot" "enable" ] [ "edgeGateway" "skypilot" "enable" ])
     ]
     ++ [
       # Edge gateway: old names keep evaluating with a deprecation warning.
@@ -226,17 +225,6 @@ in
       (rename [ "edge" "vms" "hostPath" ] [ "edgeGateway" "vms" "hostPath" ])
       (rename [ "edge" "vms" "domain" ] [ "edgeGateway" "vms" "domain" ])
       (rename [ "edge" "vms" "uploadMaxGiB" ] [ "edgeGateway" "vms" "uploadMaxGiB" ])
-      (rename [ "edge" "skypilot" "enable" ] [ "edgeGateway" "skypilot" "enable" ])
-      (rename [ "edge" "skypilot" "port" ] [ "edgeGateway" "skypilot" "port" ])
-      (rename [ "edge" "skypilot" "rentableImages" ] [ "edgeGateway" "skypilot" "rentableImages" ])
-      (rename
-        [ "edge" "skypilot" "computePricePerCpuHour" ]
-        [ "edgeGateway" "skypilot" "computePricePerCpuHour" ]
-      )
-      (rename
-        [ "edge" "skypilot" "computePricePerMibHour" ]
-        [ "edgeGateway" "skypilot" "computePricePerMibHour" ]
-      )
       (rename [ "edge" "inference" "enable" ] [ "edgeGateway" "inference" "enable" ])
       (rename [ "edge" "inference" "package" ] [ "edgeGateway" "inference" "package" ])
       (rename [ "edge" "inference" "models" ] [ "edgeGateway" "inference" "models" ])
@@ -293,8 +281,6 @@ in
       (rename [ "edge" "cluster" "cni" ] [ "edgeGateway" "cluster" "cni" ])
       (rename [ "edge" "cluster" "longhornChart" ] [ "edgeGateway" "cluster" "longhornChart" ])
       (rename [ "edge" "gateway" "enable" ] [ "edgeGateway" "appliance" "enable" ])
-      (rename [ "edge" "gateway" "skypilot" "enable" ] [ "edgeGateway" "appliance" "skypilot" "enable" ])
-      (rename [ "edge" "gateway" "skypilot" "port" ] [ "edgeGateway" "appliance" "skypilot" "port" ])
       # Rathole names already warned once when the tunnel moved to QUIC; they
       # now point at the unified edge-gateway options, still silently.
       (alias [ "proxy" "edgeRatholeEndpoint" ] [ "edgeGateway" "tunnelEndpoint" ])
@@ -780,7 +766,7 @@ in
     # a cohesive security policy" — so modules/hardening.nix splits the safe
     # part from the parts that can break something, and the second group is
     # opt-in. Every flag is asserted in nix/tests/hardening.nix, which also asserts
-    # that nothing here blocks the kernel surface k3s, Docker Swarm and
+    # that nothing here blocks the kernel surface Docker Swarm and
     # containerd need.
     hardening.enable = lib.mkOption {
       type = lib.types.bool;
@@ -816,7 +802,7 @@ in
         (environment.memoryAllocator.provider). Be clear about the blast
         radius: it works by LD_PRELOAD, so it covers the host's dynamically
         linked processes (nginx, resolved, lososd) and neither the static Go
-        binaries of k3s/containerd/dockerd nor anything inside a container, which has
+        binaries of containerd/dockerd nor anything inside a container, which has
         its own rootfs. A real hardening win over a smaller surface than it
         first appears, at a throughput and memory cost.
       '';
@@ -1159,21 +1145,11 @@ in
     };
 
     # ── Compute mesh (appliance side) ───────────────────────────────────────
-    # Two container layers run on the appliance and they are deliberately
-    # different. See
-    # docs/superpowers/specs/2026-09-09-k3s-mesh-design.md.
-    #
-    #   LOCAL  services.k3s, role=server, /var/lib/rancher/k3s — runs THIS
-    #          box's `shared` apps from the catalogue, while the box shares
-    #          and is in a mesh. It has no off-box dependency, so the appliance
-    #          boots and serves its own data with the edge unreachable.
-    #   MESH   Docker Swarm on rootless Docker (modules/docker.nix) — joins
-    #          the LAN mesh for storage and compute, or starts one alone.
-    #          Gated on losos.cluster.enable; no edge is required.
-    #
-    # The split exists because the mesh must not take this box's own services
+    # Docker Swarm on the rootless daemons (modules/docker.nix). A box joins
+    # the mesh on its LAN or through an edge, or starts one alone; no edge is
+    # required. The box's own services never run in it: it must not take them
     # down when an edge is unreachable, and this box reboots unconditionally
-    # at 00:07 (modules/updates.nix). Keep local workloads off the mesh.
+    # at 00:07 (modules/updates.nix).
     cluster.enable = lib.mkOption {
       type = lib.types.bool;
       default = false;
@@ -1215,16 +1191,6 @@ in
         ships the same stock hostName ("losos") and the second box to join
         would collide — the edge rejects a duplicate node name permanently.
         The appliance id is already required to be unique.
-      '';
-    };
-
-    cluster.kubeletPort = lib.mkOption {
-      type = lib.types.port;
-      default = 10260;
-      description = ''
-        Compatibility option retained for the local cluster's manifests and
-        existing configurations. The Docker Swarm mesh has no kubelet; the
-        local k3s server still holds the default 10250.
       '';
     };
 
@@ -1484,7 +1450,7 @@ in
         and can never grant it outside one.
 
         The default is 0.25 rather than something near zero because an idle
-        losos box is not at rest: kubelet, containerd, dockerd, Postgres, Redis and
+        losos box is not at rest: containerd, dockerd, Postgres, Redis and
         a PHP-FPM pool all tick over, so a threshold near zero would mean
         "never idle" and compute sharing would quietly never happen. 1.0 per
         core is the other end — fully committed, by which point the owner is
@@ -1520,43 +1486,6 @@ in
         default. Note that midnight-reboot.timer (00:07) and system.autoUpgrade
         (03:00) both fall inside the default window.
       '';
-    };
-
-    cluster.rke2.package = lib.mkOption {
-      type = lib.types.package;
-      default = pkgs.docker;
-      defaultText = lib.literalExpression "pkgs.docker";
-      description = "Compatibility option retained for existing configurations; the mesh runs on Docker Swarm.";
-    };
-
-    cluster.k3s.package = lib.mkOption {
-      type = lib.types.package;
-      default = pkgs.k3s;
-      defaultText = lib.literalExpression "pkgs.k3s";
-      description = "k3s derivation for the appliance-side local cluster server.";
-    };
-
-    # ── Workload images ─────────────────────────────────────────────────────
-    # The OCI images the LOCAL cluster runs, wired by modules/defaults.nix to
-    # this flake's own derivations (nix/images.nix). Internal: they are an
-    # implementation detail of container mode, not a knob.
-    #
-    # They are listed in the k3s instance's `images` option, which symlinks each
-    # into /var/lib/rancher/k3s/agent/images for the agent to import, so the
-    # pods can run with imagePullPolicy: Never and nothing is fetched from a
-    # container registry at runtime.
-    #
-    # The images themselves are NOT built on the appliance: an image is
-    # hundreds of MiB, and system.autoUpgrade would rebuild it at 03:00 on a mini-PC
-    # with a tmpfs root, three hours before the unconditional 00:07 reboot.
-    # They come from this project's own Nix binary cache instead. That is a
-    # deliberate, documented relaxation: nothing is pulled from a *container*
-    # registry, but the box does substitute from a cache it trusts.
-    workloads.pauseImage = lib.mkOption {
-      type = lib.types.nullOr lib.types.package;
-      default = null;
-      internal = true;
-      description = "Pause (sandbox) image for the local cluster's pods.";
     };
 
     # ── The credential manager (modules/credentials.nix) ────────────────────
@@ -2074,7 +2003,7 @@ in
       description = ''
         Master switch: when on (the default), every AI feature on this box
         is off. No language model is pulled or started, no Ask AI, Build
-        with AI, Tag, review, issue breakdown, lending, SkyPilot, call
+        with AI, Tag, review, issue breakdown, lending, call
         agent or face grouping runs, and their UI entry points are hidden
         or disabled. Turn this off to let each feature follow its own
         toggle. Only Ask AI in LosOS Office is on by default once this is
@@ -2695,6 +2624,30 @@ in
       internal = true;
       visible = false;
       description = "Retired with rathole. Accepted and ignored.";
+    };
+
+    # The local k3s and the rke2 mesh, replaced by rootless containers and
+    # Docker Swarm.
+    cluster.kubeletPort = lib.mkOption {
+      type = lib.types.anything;
+      default = 10260;
+      internal = true;
+      visible = false;
+      description = "Retired with Kubernetes. Accepted and ignored.";
+    };
+    cluster.k3s = lib.mkOption {
+      type = lib.types.attrsOf lib.types.anything;
+      default = { };
+      internal = true;
+      visible = false;
+      description = "Retired with Kubernetes. Accepted and ignored.";
+    };
+    cluster.rke2 = lib.mkOption {
+      type = lib.types.attrsOf lib.types.anything;
+      default = { };
+      internal = true;
+      visible = false;
+      description = "Retired with Kubernetes. Accepted and ignored.";
     };
 
     # ── GPU hardware acceleration ──────────────────────────────────────────
@@ -3391,23 +3344,6 @@ in
         nixosModules.edge and set this on an existing NixOS machine for the
         same thing without the image.
       '';
-    };
-
-    edgeGateway.appliance.skypilot = {
-      enable = lib.mkOption {
-        type = lib.types.bool;
-        default = false;
-        description = ''
-          Run a gateway-local SkyPilot API server, so
-          kinda-shared capacity in this network is schedulable without
-          involving the official edge (Phase 3).
-        '';
-      };
-      port = lib.mkOption {
-        type = lib.types.port;
-        default = 46581;
-        description = "Port the gateway-local SkyPilot API server listens on.";
-      };
     };
 
     edgeGateway.publicDomain = lib.mkOption {
@@ -4247,8 +4183,7 @@ in
     };
 
     # ── Virtual machines on the mesh (edge side) ────────────────────────────
-    # KubeVirt and CDI on the edge's rke2 cluster, sold through the market by
-    # the replica (edge/registrar/src/vms.rs,
+    # Sold through the market by the replica (edge/registrar/src/vms.rs,
     # handbook/docs/in-depth/virtual-machines.md). Boxes host them only while
     # they share their storage.
     edgeGateway.vms.enable = lib.mkOption {
@@ -4319,52 +4254,6 @@ in
       type = lib.types.ints.between 1 512;
       default = 32;
       description = "The largest QCOW2 image a buyer may upload, in GiB. Uploads are kept in the registrar's state directory.";
-    };
-
-    # ── SkyPilot on the edge (modules/skypilot.nix) ────────────────────────
-    edgeGateway.skypilot.enable = lib.mkOption {
-      type = lib.types.bool;
-      default = false;
-      description = ''
-        Run the SkyPilot API server on this edge's mesh, so AI jobs
-        (model serving, fine-tuning, batch) can be scheduled over the boxes
-        that join the mesh. Experimental. Phase 1 of the SkyPilot
-        mesh-serving work. Needs the master switch off (`ai.disable`).
-      '';
-    };
-
-    edgeGateway.skypilot.port = lib.mkOption {
-      type = lib.types.port;
-      default = 46580;
-      description = "Port the SkyPilot API server listens on.";
-    };
-
-    edgeGateway.skypilot.rentableImages = lib.mkOption {
-      type = lib.types.listOf lib.types.str;
-      default = [ ];
-      description = ''
-        Allow-listed container image references that market buyers may rent
-        for fenced SkyPilot jobs (Phase 4). Empty means no rented compute.
-        Images must be pinned and loaded offline (no runtime registry pulls).
-      '';
-    };
-
-    edgeGateway.skypilot.computePricePerCpuHour = lib.mkOption {
-      type = lib.types.ints.unsigned;
-      default = 0;
-      description = ''
-        USDC base units per vCPU-hour for rented raw compute (Phase 4).
-        0 disables billing/listing of rented compute.
-      '';
-    };
-
-    edgeGateway.skypilot.computePricePerMibHour = lib.mkOption {
-      type = lib.types.ints.unsigned;
-      default = 0;
-      description = ''
-        USDC base units per MiB-hour for rented raw compute (Phase 4).
-        0 disables billing/listing of rented compute.
-      '';
     };
 
     # ── Models split across boxes (edge side, modules/edge-inference.nix) ───
