@@ -143,7 +143,7 @@ Es gibt zwei Profile. `losos-container` gilt für einen Container unter runc.
 des Containers laufen in der Maschine, deshalb darf der Monitor auf der Box gar
 kein Programm starten.
 
-`losos.hardening.apparmor` schaltet es unter **Einstellungen → Sicherheit** aus.
+AppArmor ist immer an, keine Einstellung schaltet es aus.
 `nix/tests/docker-apparmor.nix` prüft normale, privilegierte und Swarm-Container.
 
 ## Swarm

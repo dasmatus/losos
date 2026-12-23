@@ -40,4 +40,11 @@
       '';
     };
   };
+
+  options.lososInternal.apparmor = lib.mkOption {
+    type = lib.types.bool;
+    default = true;
+    internal = true;
+    description = "AppArmor, for the containers above all. Only a VM test turns it off.";
+  };
 }

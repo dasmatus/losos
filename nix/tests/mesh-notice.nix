@@ -8,8 +8,8 @@
 #   * a box that shares its storage but has not joined a mesh shows the
 #     banner on the Overview and on the Mesh pane, in both themes and at
 #     phone width, and names no feature;
-#   * the Dismiss button hides it, and a page opened afterwards in the same
-#     browser does not show it again;
+#   * the Dismiss button hides it (that a reload keeps it hidden is
+#     admin-ui/app/tests/app.browser.ts's check);
 #   * once the box has joined, a fresh browser sees no banner.
 #
 # The laptop's pictures are the ones the pull request shows: the
@@ -55,7 +55,6 @@ let
         losos.cluster.shareCompute = false;
         losos.cluster.computeWindow.start = "23:00";
         losos.cluster.computeWindow.end = "07:00";
-        losos.hardening.apparmor = false;
         losos.hardening.malloc = false;
         losos.hardening.nosmt = false;
         losos.hardening.usbguard = false;
@@ -65,13 +64,14 @@ let
   banner = {
     selector = "[data-notice=\"mesh\"]";
   };
-  # The Overview has drawn once the box's name is its heading.
-  overviewReady = {
-    role = "heading";
-    name = "kitchenbox";
-  };
+  # The Overview has drawn once it greets the person.
+  overviewReady.selector = "[data-testid=overview-greeting]";
   # Before the banner existed there is nothing to wait for but the page.
   seeBanner = lib.optional after { waitFor = banner; };
+
+  # losos-capture opens every page with the notice put away; here it is
+  # the subject, so each page starts with nothing dismissed.
+  undismissed = map (shot: shot // { storage."losos-mesh-notice" = ""; });
 
   plan =
     name: attrs:
@@ -82,6 +82,9 @@ let
           height = 800;
         }
         // attrs
+        // {
+          shots = undismissed attrs.shots;
+        }
       )
     );
 
@@ -118,19 +121,6 @@ let
               };
             }
             { gone = banner; }
-          ];
-        }
-        # A new page in the same browser: the dismissal holds.
-        {
-          name = "dismissed-reload";
-          path = "/mesh";
-          waitFor = {
-            role = "switch";
-            name = "Join the mesh";
-          };
-          steps = [
-            { sleep = 3000; }
-            { absent = banner; }
           ];
         }
       ];
