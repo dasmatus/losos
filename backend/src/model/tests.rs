@@ -43,7 +43,6 @@ fn settings_json_uses_camel_case_keys() {
         "shareCompute",
         "computeWindowStart",
         "computeWindowEnd",
-        "hardeningApparmor",
         "hardeningMalloc",
         "hardeningNosmt",
         "hardeningUsbguard",
@@ -52,5 +51,6 @@ fn settings_json_uses_camel_case_keys() {
     }
     // Legacy internal spellings must never leak onto the wire.
     assert!(!out.contains("aioApachePort"));
+    assert!(!out.contains("hardeningApparmor"));
     assert!(!out.contains("aioInterfacePort"));
 }
