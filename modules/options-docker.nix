@@ -5,6 +5,7 @@
   imports = [
     ./docker.nix
     ./swarm-drain.nix
+    ./docker/apparmor.nix
   ];
 
   options.losos.docker = {

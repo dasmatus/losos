@@ -800,12 +800,11 @@ in
 
     hardening.apparmor = lib.mkOption {
       type = lib.types.bool;
-      default = false;
+      default = true;
       description = ''
-        Enable AppArmor. Off by default: nixpkgs ships profiles for only a
-        fraction of what runs here, so it confines less than it looks like it
-        does, and an unconfined-but-confinable process is a policy decision
-        rather than a free win.
+        Enable AppArmor. It confines every container on the box's Dockers
+        (modules/docker/apparmor.nix). Of the host's own programs only the
+        few nixpkgs has a profile for are confined. Takes a reboot.
       '';
     };
 

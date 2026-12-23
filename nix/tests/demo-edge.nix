@@ -27,8 +27,6 @@ let
       ];
       losos.backend.package = lososPkgs.losos-ctl;
       losos.mdns.enable = true;
-      # The installed box's stage 1, where systemd first reads credentials.
-      boot.initrd.systemd.enable = true;
       environment.systemPackages = [ pkgs.jq ];
       virtualisation = {
         memorySize = 1024;

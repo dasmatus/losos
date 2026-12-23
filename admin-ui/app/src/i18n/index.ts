@@ -5,6 +5,8 @@
 import access from "./access";
 import account from "./account";
 import ownFactors from "./own-factors";
+import passwordRules from "./password-rules";
+import passwordRuleSentences from "./password-rule-sentences";
 import advanced from "./advanced";
 import apps from "./apps";
 import basic from "./basic";
@@ -103,11 +105,9 @@ export type { Entry, Plural, Text } from "./define";
 export const MESSAGES = {
   ...shell,
   ...tv,
-  ...home,
-  ...homeDesk,
+  ...home, ...homeDesk,
   ...offline,
-  ...wizard,
-  ...wizardPage,
+  ...wizard, ...wizardPage,
   ...settings,
   ...sheets,
   ...panes,
@@ -139,8 +139,8 @@ export const MESSAGES = {
   ...problems,
   ...users,
   ...moderation,
-  ...account,
-  ...ownFactors,
+  ...account, ...ownFactors,
+  ...passwordRules, ...passwordRuleSentences,
   ...profile, ...profilePage,
   ...diagrams,
   ...diagramsCards,

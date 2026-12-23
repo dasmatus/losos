@@ -22,9 +22,8 @@
 //! none of which five more minutes of requests will change, and all of which are clearer in the
 //! journal as one line than as sixty.
 //!
-//! Idempotent by construction: it always calls the edge (that call is what triggers the
-//! stale-node cleanup, which is the whole reason a *reinstalled* box can rejoin) and always
-//! rewrites the token file. Re-running it is the reinstall path.
+//! Idempotent by construction: it always calls the edge and always rewrites the token file.
+//! Re-running it is the reinstall path.
 
 use std::time::{Duration, Instant};
 

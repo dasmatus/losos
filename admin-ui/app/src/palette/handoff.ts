@@ -71,7 +71,8 @@ class Watch {
     if (waiting === null) return forget();
     const { task, until } = waiting;
     let arrived = false;
-    const isThere = (): boolean => window.location.pathname.replace(/\/+$/, "") === task.path;
+    const bare = (path: string): string => path.replace(/\/+$/, "");
+    const isThere = (): boolean => bare(window.location.pathname) === bare(task.path);
     const look = (): void => {
       const there = isThere();
       if (!there && arrived) return end();

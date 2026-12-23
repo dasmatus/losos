@@ -91,7 +91,7 @@ fn a_job_runs_to_its_end_and_keeps_what_it_wrote() {
 
     *jobs.engine.state.lock().unwrap() = Some(State::Done);
     jobs.pass(110).unwrap();
-    assert!(jobs.engine.running().is_empty());
+    assert_eq!(jobs.engine.running(), [""; 0]);
     let (ended, text) = jobs.logs(&job.id).unwrap();
     assert_eq!(
         (ended.outcome, text.as_str()),
@@ -112,7 +112,7 @@ fn a_job_over_its_time_or_stopped_loses_its_service() {
     let job = jobs.start("ada", "loft", ask(), 200).unwrap();
     let stopped = jobs.stop(&job.id, 201).unwrap();
     assert_eq!(stopped.outcome, Some(Outcome::Stopped));
-    assert!(jobs.engine.running().is_empty());
+    assert_eq!(jobs.engine.running(), [""; 0]);
 }
 
 #[test]
@@ -151,7 +151,7 @@ fn a_job_that_cannot_start_leaves_no_record() {
     let big = Ask { vcpu: 65, ..ask() };
     let big = refusing.start("ada", "loft", big, 100);
     assert!(matches!(big, Err(JobError::Refused(_))));
-    assert!(refusing.store.all().unwrap().is_empty());
+    assert_eq!(refusing.store.all().unwrap(), Vec::new());
 
     let (_dir, alone) = jobs(Fake {
         alone: true,

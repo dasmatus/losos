@@ -2,7 +2,7 @@
  * reconnection that keeps trying while the box reboots. */
 
 import * as React from "react";
-import { ConnectionState, InstallStatus, type LogEntry, type WatchSnapshot } from "./types";
+import { ConnectionState, InstallStatus, type LogEntry, type Measure, type WatchSnapshot } from "./types";
 
 enum Timing {
   TickMs = 1000,
@@ -74,6 +74,10 @@ export function useInstallWatch(): InstallWatch {
       };
       source.addEventListener("snapshot", onSnapshot);
       source.addEventListener("status", onSnapshot);
+      source.addEventListener("measure", (event) => {
+        const measure = parseEvent<Measure>(event);
+        if (measure !== null && !stopped) setSnapshot((prev) => (prev === null ? prev : { ...prev, measure }));
+      });
       source.addEventListener("log", (event) => {
         const entry = parseEvent<LogEntry>(event);
         if (entry !== null && !stopped) setLogs((prev) => mergeLogs(prev, [entry]));

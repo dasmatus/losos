@@ -92,6 +92,7 @@ pub mod office;
 pub mod office_rooms;
 pub mod options;
 pub mod overrides;
+pub mod password_rules;
 pub mod people;
 pub mod percent;
 pub mod pictures;

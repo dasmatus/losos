@@ -243,6 +243,8 @@
     "POST /api/people/remove": "admin",
     "POST /api/people/age": "admin",
     "POST /api/people/rules": "admin",
+    "POST /api/people/password-rules": "admin",
+    "GET /api/password-rules": "signed-in",
     "POST /api/people/two-factor/reset": "admin",
     "GET /api/account": "account",
     "POST /api/account": "account",

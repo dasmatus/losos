@@ -61,7 +61,7 @@ async fn a_stopped_job_that_never_ran_costs_nothing() {
     let (status, stopped) = rig.call("/market/compute/jobs/stop", id.clone()).await;
     assert_eq!((status, &stopped["outcome"]), (200, &json!("stopped")));
     assert_eq!(stopped["vcpuHoursCharged"], 0);
-    assert!(rig.docker.specs().await.is_empty());
+    assert_eq!(rig.docker.specs().await, Vec::<serde_json::Value>::new());
     let whole = json!({ "vcpu": 5 });
     assert_eq!(rig.rent(whole).await.0, 202, "all ten hours are back");
 }
@@ -88,7 +88,7 @@ async fn what_the_rules_forbid_is_refused_before_anything_is_drawn() {
         let (status, answer) = rig.rent(bad).await;
         assert_eq!(status, 400, "{answer}");
     }
-    assert!(rig.docker.specs().await.is_empty());
+    assert_eq!(rig.docker.specs().await, Vec::<serde_json::Value>::new());
     assert_eq!(rig.rent(json!({ "vcpu": 5 })).await.0, 202);
 }
 

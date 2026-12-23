@@ -37,11 +37,7 @@
 //! `/var/secrets/losos-proxy-token` is what proves it may enrol — and it adds
 //! exactly one authorisation bit, `losos.edgeGateway.tenants.<id>.cluster`, because a
 //! Swarm worker joins the edge's Docker Swarm while a proxy tenant only gets
-//! HTTP forwarded to it. Before handing back the Swarm worker join token it
-//! deletes the caller's stale node record and node-password `Secret`: a
-//! `factory-reset` or reinstall wipes `/persist`, the box regenerates its node
-//! identity, and the Swarm manager then refuses the rejoin *permanently* as a
-//! duplicate hostname — on an appliance with no shell to diagnose it from.
+//! HTTP forwarded to it.
 //!
 //! Handler errors use the concrete [`ApiError`] enum (thiserror), mapped to
 //! HTTP status codes at the boundary — `?` converts io/serde/registry via
@@ -199,16 +195,13 @@ const COMPUTE_WINDOWS_FILE_MODE: u32 = 0o600;
 /// same operator-only inventory `registry.json` holds.
 const ROUTE_TABLE_FILE_MODE: u32 = 0o600;
 
-/// Budget for one request to the mesh control API. Two of these (the stale
-/// node delete and the node-password `Secret` delete) plus a TLS handshake
-/// have to fit inside [`REQUEST_TIMEOUT`], or the join comes back as the
-/// guard's 504 instead of this module's 503 — same retry for the client, but
-/// a far less useful line in the journal. The control API is on loopback, so
-/// 2s is already generous.
+/// Budget for one request to the mesh control API, which is on loopback. It
+/// has to fit inside [`REQUEST_TIMEOUT`], or a caller gets the guard's 504
+/// and the journal a far less useful line.
 const KUBE_TIMEOUT: Duration = Duration::from_secs(2);
 
-/// Longest node name the cleanup will build a URL from. Docker Swarm node
-/// names are DNS subdomains, capped at 253 characters.
+/// Longest node name accepted. Docker Swarm node names are DNS subdomains,
+/// capped at 253 characters.
 const MAX_NODE_NAME_LEN: usize = 253;
 
 /// An official edge's route table for boxes behind local edges.
@@ -1192,22 +1185,17 @@ async fn deregister(
 
 /// Enrol this appliance as a worker in the edge's Docker Swarm cluster.
 ///
-/// Four gates, in order, then a cleanup, then the token — and the order is the
-/// point of the route:
+/// Five gates, in order, then the token:
 ///
 /// 1. [`authenticate`]: the existing closed-enrollment path, unmodified.
 /// 2. `cluster`: proxy membership does not imply mesh membership.
-/// 3. `node_name == appliance_id`: this is what makes the delete below safe.
-///    The only node record a caller can ever remove is the one named after
-///    itself, so no tenant can evict a neighbour from the Swarm.
-/// 4. the window bounds are `HH:MM`. A browser is not a trust boundary and
-///    neither is lososd: this body arrives from anything holding the token.
+/// 3. `node_name == appliance_id`: no tenant publishes a window for a
+///    neighbour.
+/// 4. the window bounds are `HH:MM` and its zone is one the edge can resolve.
+/// 5. the name is one a Swarm node can carry.
 ///
-/// The cleanup runs *before* the token is read, and a cleanup failure returns
-/// early. Handing out a Swarm worker join token after a failed cleanup
-/// reproduces exactly the permanent lockout this route exists to prevent: the
-/// worker starts, the Swarm manager sees a node of that name it already has a
-/// different password for, and rejects it for good.
+/// Nothing is cleaned up first: a Swarm gives every join a node id of its
+/// own, so a reinstalled box rejoins beside its old, `Down` entry.
 async fn cluster_join(
     State(st): State<AppState>,
     Json(req): Json<ClusterJoinReq>,
@@ -1230,15 +1218,12 @@ async fn cluster_join(
     }
 
     // Presence is checked here so an edge with `losos.edgeGateway.cluster.enable =
-    // false` answers 503 before touching the control API or the filesystem; the
-    // token itself is read after the cleanup.
+    // false` answers 503 before touching the filesystem.
     let (Some(agent_token_file), Some(server_addr)) =
         (&st.opts.mesh_agent_token_file, &st.opts.mesh_server_addr)
     else {
         return Err(ApiError::MeshUnconfigured);
     };
-
-    cleanup_stale_node(&st, &req.node_name).await?;
 
     let agent_token = match tokio::fs::read_to_string(agent_token_file).await {
         Ok(content) => content,
@@ -1258,6 +1243,17 @@ async fn cluster_join(
         tracing::error!(
             target: Action::Join.target(),
             "mesh agent token file {agent_token_file} is {fault} — refusing every join until an operator fixes it",
+        );
+        return Err(ApiError::MeshUnconfigured);
+    }
+
+    // The name equals a whitelist key by now, so a bad one is the operator's
+    // mistake and not the caller's: loud in the journal, a plain 503 outside.
+    if let Some(fault) = kube_name_fault(&req.node_name) {
+        tracing::error!(
+            target: Action::Join.target(),
+            "appliance id {:?} is {fault}, so it cannot be a Docker Swarm node name",
+            req.node_name,
         );
         return Err(ApiError::MeshUnconfigured);
     }
@@ -2754,8 +2750,7 @@ struct KubeAccess {
 }
 
 /// Build the mesh control API client from `--kube-*`. Every failure is an edge
-/// *configuration* fault: loud in the journal, opaque to the caller. See
-/// [`cleanup_stale_node`] for what the CA pin buys.
+/// *configuration* fault: loud in the journal, opaque to the caller.
 async fn kube_access(st: &AppState) -> Result<KubeAccess, ApiError> {
     let Some(token_file) = &st.opts.kube_token_file else {
         tracing::error!(
@@ -2827,69 +2822,6 @@ async fn kube_access(st: &AppState) -> Result<KubeAccess, ApiError> {
         token: token.to_string(),
         api: st.opts.kube_api.clone(),
     })
-}
-
-/// Delete the caller's stale node record and node-password `Secret` from the
-/// mesh cluster, so a reinstalled box can rejoin under the same name.
-///
-/// 404 is success: it means this is a first join and there was nothing to
-/// clean. Any other non-2xx, and any transport failure, is a 503 — never a
-/// success, because the whole reason the route deletes anything is that
-/// proceeding without the delete is what bricks the rejoin.
-///
-/// Transport is the crate's existing reqwest+rustls, one bearer token, no
-/// credential-file parsing and no client certificates. The root store is
-/// *pinned* to the cluster CA (`tls_built_in_root_certs(false)`): the control
-/// API's certificate is issued by the mesh's own CA, so trusting the public
-/// webpki roots here would only widen who can impersonate it.
-///
-/// `--kube-ca-file` is required only for an `https://` control API, mirroring
-/// `announce`'s conditional `https_only`: the VM tests point `--kube-api` at a
-/// plain-HTTP stub on loopback, and demanding a PEM there would mean the join
-/// path could only ever be exercised on a box with a real cluster on it.
-/// `modules/edge.nix` always generates `https://127.0.0.1:6443`, so in
-/// production the pin is on — and a plain-HTTP value logs a warning naming what
-/// it costs, since the `ServiceAccount` bearer token then crosses in cleartext.
-async fn cleanup_stale_node(st: &AppState, node_name: &str) -> Result<(), ApiError> {
-    // The name is interpolated into a request path. It reaches here having
-    // already been proved equal to a whitelist key, so this is an edge
-    // *configuration* fault, not an attack — but a key carrying a slash would
-    // let the path escape the collection it is meant to address, and a name
-    // Docker Swarm cannot hold is one the worker could never register under
-    // either. Loud in the journal, opaque 503 to the caller.
-    if let Some(fault) = kube_name_fault(node_name) {
-        tracing::error!(
-            target: Action::Join.target(),
-            "appliance id {node_name:?} is {fault}, so it cannot be a Docker Swarm node name",
-        );
-        return Err(ApiError::KubeApi(format!("unusable node name: {fault}")));
-    }
-
-    let kube = kube_access(st).await?;
-    let targets = [
-        format!("{}/api/v1/nodes/{node_name}", kube.api),
-        format!(
-            "{}/api/v1/namespaces/kube-system/secrets/{node_name}.node-password.rke2",
-            kube.api,
-        ),
-    ];
-    for url in targets {
-        let response = kube
-            .client
-            .delete(&url)
-            .bearer_auth(&kube.token)
-            .send()
-            .await
-            .map_err(|e| ApiError::KubeApi(format!("DELETE {url}: {e}")))?;
-        let status = response.status();
-        // 404 is the first-join case: nothing to clean is a clean result.
-        if status.is_success() || status.as_u16() == 404 {
-            tracing::debug!(target: Action::Join.target(), "DELETE {url} -> {status}");
-            continue;
-        }
-        return Err(ApiError::KubeApi(format!("DELETE {url} -> {status}")));
-    }
-    Ok(())
 }
 
 /// Why `name` cannot be a Docker Swarm node name, or `None` if it can.
