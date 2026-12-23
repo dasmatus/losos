@@ -1002,10 +1002,10 @@
         losos-docker-limits = import ./nix/tests/docker-limits.nix { inherit pkgs; };
         losos-docker-apparmor = import ./nix/tests/docker-apparmor.nix { inherit pkgs; commonHardening = common.nixosModules.hardening; };
         losos-swarm-hivemind = import ./nix/tests/swarm-hivemind.nix { inherit pkgs; };
+        # A box joins the Swarm of an edge through /cluster/join.
+        losos-edge-swarm-join = import ./nix/tests/edge-swarm-join.nix { inherit pkgs; };
         losos-erase = import ./nix/tests/erase.nix { inherit pkgs common; };
-        # Backups on storage bought on the mesh: through the edge's backup
-        # door to a rest-server per order, ciphertext only on the volume and
-        # on the edge (nix/tests/mesh-backup.nix).
+        # Backups on storage bought on the mesh, ciphertext only on the edge.
         losos-mesh-backup = import ./nix/tests/mesh-backup.nix { inherit pkgs common; };
         # Two appliances join one Swarm through an edge and reach each other on
         # the mesh LAN; no volume moves between them (nix/tests/mesh-storage.nix).

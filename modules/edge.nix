@@ -1452,9 +1452,8 @@ in
 
     # ── Mesh control plane (Docker Swarm manager) ─────────────────────────
     # The edge runs the same rootless Docker daemon as an appliance
-    # (modules/docker.nix) and initialises a Swarm on its LAN address. The
-    # worker join token it writes is what the registrar hands to enrolled
-    # tenants over the join route.
+    # (modules/docker.nix) and initialises a Swarm on its LAN address. It
+    # writes the worker token the registrar hands out over the join route.
     losos.docker.enable = lib.mkIf meshEnabled true;
 
     systemd.services.losos-mesh-swarm = lib.mkIf meshEnabled {
@@ -1475,7 +1474,8 @@ in
 
       script = ''
         set -eu
-        state=$(docker info --format '{{.Swarm.LocalNodeState}}' 2>/dev/null || true)
+        ${import ./docker/wait.nix}
+        state=$(docker info --format '{{.Swarm.LocalNodeState}}')
         if [ "$state" != "active" ]; then
           docker swarm init \
             --advertise-addr ${lib.escapeShellArg cfg.cluster.advertiseAddr} \
