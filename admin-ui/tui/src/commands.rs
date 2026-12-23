@@ -1187,7 +1187,7 @@ fn options(io: &mut Io, host: Option<&str>, command: Option<OptionsCommand>) -> 
     Ok(0)
 }
 
-/// GET /api/settings, the twelve owned settings; no unwrapping.
+/// GET /api/settings, the eleven owned settings; no unwrapping.
 #[cfg(not(target_arch = "wasm32"))]
 fn read_settings(
     session: &std::sync::Arc<dyn crate::envelope::Transport>,

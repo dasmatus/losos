@@ -23,24 +23,22 @@ impl super::Routes {
 
     /// Start docker-mesh first when this box runs it on demand, for a caller
     /// the route lets in. The wait runs on the blocking pool, so a slow start
-    /// holds no request worker.
+    /// holds no request worker. A refusal or a failed start is audited here,
+    /// since the handler then never reaches `guarded`.
     async fn woken(api: &Api, req: &HttpRequest, route: &str) -> Result<(), Box<HttpResponse>> {
         if !Daemon::on_demand() || Self::daemon().is_up() {
             return Ok(());
         }
-        super::gate_at(api, req, route, None, false)?;
+        let who = super::gate_at(api, req, route, None, true)?;
         let limit = std::time::Duration::from_secs(300);
-        match web::block(move || Self::daemon().wake(limit)).await {
-            Ok(Ok(())) => Ok(()),
-            Ok(Err(e)) => Err(Box::new(err(
-                StatusCode::SERVICE_UNAVAILABLE,
-                &e.to_string(),
-            ))),
-            Err(_) => Err(Box::new(err(
-                StatusCode::SERVICE_UNAVAILABLE,
-                "docker-mesh did not start",
-            ))),
-        }
+        let failed = match web::block(move || Self::daemon().wake(limit)).await {
+            Ok(Ok(())) => return Ok(()),
+            Ok(Err(e)) => e.to_string(),
+            Err(_) => "docker-mesh did not start".to_owned(),
+        };
+        let resp = err(StatusCode::SERVICE_UNAVAILABLE, &failed);
+        super::audit_outcome(api, req, route, &resp, &who);
+        Err(Box::new(resp))
     }
 
     fn advertise(given: Option<&Value>) -> Option<String> {

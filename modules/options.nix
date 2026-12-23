@@ -783,14 +783,13 @@ in
       '';
     };
 
+    # Always on now. A box installed before it has `false` in its overrides.nix.
     hardening.apparmor = lib.mkOption {
-      type = lib.types.bool;
-      default = true;
-      description = ''
-        Enable AppArmor. It confines every container on the box's Dockers
-        (modules/docker/apparmor.nix). Of the host's own programs only the
-        few nixpkgs has a profile for are confined. Takes a reboot.
-      '';
+      type = lib.types.anything;
+      default = null;
+      internal = true;
+      visible = false;
+      description = "Retired: AppArmor is always on. Accepted and ignored.";
     };
 
     hardening.malloc = lib.mkOption {

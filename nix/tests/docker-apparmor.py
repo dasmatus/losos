@@ -72,14 +72,26 @@ with subtest("a Swarm service's task is confined"):
     assert label == "losos-container (enforce)", label
     box.succeed(f"{DOCKER} service rm web")
 
+with subtest("a container made with the runtime of an older LosOS is confined from the next start"):
+    box.succeed(f"{DOCKER} create --network host --runtime runc --name old tiny:1")
+    box.succeed("systemctl restart losos-docker-notshared")
+    box.wait_until_succeeds(f"{DOCKER} info >/dev/null", timeout=900)
+    box.succeed(f"{DOCKER} start old")
+    label = box.succeed(f"{DOCKER} exec old cat {LABEL}").strip()
+    assert label == "losos-container (enforce)", label
+    box.succeed(f"{DOCKER} rm -f old")
+
 with subtest("krun's monitor runs in its own profile, which refuses it nothing"):
     # The daemon's unit admits /dev/kvm only if it is there when the unit
     # starts; an emulated box does not wait for it (start.nix).
     box.wait_until_succeeds("test -c /dev/kvm", timeout=120)
     box.succeed("systemctl restart losos-docker-notshared")
     box.wait_until_succeeds(f"{DOCKER} info >/dev/null", timeout=900)
+    # Emulated KVM ends the machine within seconds, so the watch starts first.
+    seen = "ps -eo label:40,comm | grep -q '^losos-container-vm (enforce) *VM:'"
+    box.succeed(f"(until {seen}; do sleep 0.1; done; touch /tmp/vm-seen) >/dev/null 2>&1 &")
     box.succeed(f"{DOCKER} run -d --network host --runtime krun --name vm tiny:1")
-    box.wait_until_succeeds("ps -eo label:40,comm | grep -q '^losos-container-vm (enforce) *VM:'", timeout=60)
+    box.wait_until_succeeds("test -e /tmp/vm-seen", timeout=60)
     assert refusals("losos-container-vm") == "", refusals("losos-container-vm")
     box.fail(f"{DOCKER} exec vm true")
     box.succeed(f"{DOCKER} rm -f vm")
@@ -93,6 +105,9 @@ with subtest("a container given /dev/kvm is not put inside another machine"):
         assert label == "losos-container (enforce)", label
     box.succeed(f"{DOCKER} exec machine sh -c ': <>/dev/kvm'")
     box.succeed(f"{DOCKER} rm -f machine")
+    box.wait_until_fails(
+        "ls -d /sys/fs/cgroup/user.slice/*/user@*.service/user.slice/docker-*.scope", timeout=60
+    )
 
 with subtest("a profile that is missing stops the container"):
     box.succeed("systemctl stop apparmor.service")

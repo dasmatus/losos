@@ -35,7 +35,8 @@ impl Account {
     /// # Errors
     /// `name` cannot name a volume.
     pub fn volume(&self, name: &str) -> anyhow::Result<String> {
-        ensure!(Record::valid_name(name), "{name:?} cannot name a volume");
+        let fits = Record::valid_name(name) && name.len() <= 128;
+        ensure!(fits, "{name:?} cannot name a volume");
         Ok(format!("{}.{name}", self.name))
     }
 

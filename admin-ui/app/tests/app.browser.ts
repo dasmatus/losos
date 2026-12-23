@@ -157,7 +157,6 @@ const SETTINGS = {
   shareCompute: false,
   computeWindowStart: '23:00',
   computeWindowEnd: '07:00',
-  hardeningApparmor: false,
   hardeningMalloc: false,
   hardeningNosmt: false,
   hardeningUsbguard: false,
@@ -1308,7 +1307,7 @@ await check('a pane summary lives in a tooltip named with aria-describedby, not 
   await heading.waitFor();
   const describedBy = await heading.getAttribute('aria-describedby');
   assert.ok(describedBy, 'the heading has no aria-describedby');
-  assert.match((await page.locator(`[id="${describedBy}"]`).textContent()) ?? '', /Four extra protections/);
+  assert.match((await page.locator(`[id="${describedBy}"]`).textContent()) ?? '', /Three extra protections/);
   const header = heading.locator('xpath=ancestor::header[1]');
   assert.equal(await header.locator('p:not(.sr-only)').count(), 0, 'the grey summary line is still under the title');
   await heading.focus();
@@ -1412,7 +1411,6 @@ const SWITCH_PANES = {
   '/settings/security': [
     'Ignore USB devices plugged in later',
     'Stricter memory handling',
-    'Confine the programs that face the network',
     'Halve the processor to close a leak between jobs',
   ],
   '/mesh': ['Join the mesh', 'Lend this box while I sleep'],
