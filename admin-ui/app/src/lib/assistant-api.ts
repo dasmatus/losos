@@ -25,7 +25,6 @@ export interface AiView {
   review: boolean;
   issues: boolean;
   lend: boolean;
-  skypilot: boolean;
   callsAgent: boolean;
   faces: boolean;
 }

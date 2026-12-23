@@ -199,7 +199,6 @@ const ALIASES: &[(&str, &str)] = &[
     ("ai.lend.enable", "inference.lend.enable"),
     ("ai.callsAgent.enable", "calls.agent.enable"),
     ("ai.faces.enable", "cloud.photos.faces"),
-    ("ai.skypilot.enable", "edgeGateway.skypilot.enable"),
 ];
 
 fn canonical(key: &str) -> &str {

@@ -22,7 +22,6 @@ impl ServeOpts {
                 socket_dir: arg(rest, "--llm-socket-dir")
                     .unwrap_or("/run/losos-llm-heads")
                     .to_string(),
-                skypilot_api: arg(rest, "--skypilot-api").map(str::to_string),
             }),
         })
     }

@@ -682,8 +682,10 @@ one hash, `installFor "<package>"`, the `nodeModules` passthru); `nix/tests/admi
   each run). The buyer's box encrypts first, so lenders hold ciphertext.
 - `edge/registrar/src/{vms,server/vm}.rs` + `modules/edge-vms.nix`:
   virtual machines on the mesh, sold per replica-month through the market
-  with a fixed 50/50 fee the escrow invoice carries. KubeVirt and CDI from
-  pinned manifests, disks on the hosting box in `losos-vm-local` (Retain).
+  with a fixed 50/50 fee the escrow invoice carries. Nothing runs them yet:
+  `market/machines.rs` refuses new listings and orders
+  (`Kind::sellable`), and at start the edge forgets machines an older
+  build placed, so their held payments are refunded.
   Offered only to a box with `sharingMyStorage` (lososd's `/api/vms`, the
   SPA's `/machines`); uploads stream through lososd to the edge's merged
   transfer router, outside the guard's body limit.
