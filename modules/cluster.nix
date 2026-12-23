@@ -493,8 +493,8 @@ in
               install -m 0600 ${joinArgsFile} ${lib.escapeShellArg joinStamp}
             fi
 
-            # The token is now a Swarm worker join token. Unless this daemon
-            # is already in a Swarm, join the manager the registrar named.
+            # Join the manager, unless this daemon is already in a Swarm.
+            ${import ./docker/wait.nix}
             if docker info --format '{{.Swarm.LocalNodeState}}' 2>/dev/null | grep -qx active; then
               echo "mesh join: already in a Swarm; not re-joining"
               exit 0

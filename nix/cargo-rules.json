@@ -2083,8 +2083,8 @@
     },
     "edge/registrar/src/server.rs": {
       "constant": 22,
-      "free-function": 107,
-      "long-doc-comment": 22,
+      "free-function": 106,
+      "long-doc-comment": 20,
       "short-name": 4
     },
     "edge/registrar/src/server/ci.rs": {
@@ -2212,9 +2212,6 @@
     },
     "edge/registrar/tests/calls_relay.rs": {
       "constant": 2
-    },
-    "edge/registrar/tests/cluster_join.rs": {
-      "long-doc-comment": 2
     },
     "edge/registrar/tests/common/chain.rs": {
       "constant": 5
