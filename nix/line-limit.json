@@ -628,7 +628,7 @@
     "edge/vercel/tests/host.rs": 221,
     "flake.nix": 1194,
     "handbook/src/components/home/home.module.css": 217,
-    "handbook/src/components/home/index.tsx": 328,
+    "handbook/src/components/home/index.tsx": 290,
     "modules/backup.nix": 340,
     "modules/cache.nix": 210,
     "modules/calls.nix": 265,
