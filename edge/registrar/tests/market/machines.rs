@@ -6,6 +6,9 @@ use super::common::Edge;
 use super::rig::Rig;
 use super::{buyer_account, now, Net};
 
+#[path = "machine_delivery.rs"]
+mod delivery;
+
 /// An order for two machines paid 40 days ago, as the ledger keeps it.
 fn lapsed_order(order_id: &str) -> Value {
     let paid = now() - 40 * 24 * 3600;

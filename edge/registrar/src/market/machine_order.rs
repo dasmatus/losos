@@ -85,9 +85,7 @@ impl Market {
             image: image.to_string(),
             name: name.to_string(),
             user_data: new.user_data.clone(),
-            created: false,
-            halted: false,
-            places: Vec::new(),
+            ..VmOrder::default()
         }))
     }
 }

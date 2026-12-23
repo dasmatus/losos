@@ -12,6 +12,13 @@ pub struct ReplicaStatus {
     pub status: String,
 }
 
+impl ReplicaStatus {
+    #[must_use]
+    pub fn is_running(&self) -> bool {
+        self.status == "Running"
+    }
+}
+
 /// The market's services and their tasks, as Swarm listed them.
 #[derive(Debug)]
 pub struct Seen {

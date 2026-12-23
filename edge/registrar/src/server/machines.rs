@@ -9,6 +9,8 @@ use crate::machines::{Hosts, Label, Machine, Place, ReplicaStatus, Seen};
 use crate::market::{Market, MarketError};
 use crate::vms::{self, VmOpts, VmProvision};
 
+mod delivery;
+
 /// The mesh's Docker and the market whose machines run on it.
 pub(super) struct Keeper<'a> {
     pub(super) engine: Socket,
@@ -44,12 +46,14 @@ impl<'a> Keeper<'a> {
         vm::sweep(market, opts).await;
         let pending = market.pending_vms().await;
         let lapsed = market.lapsed_vms().await;
-        if !pending.is_empty() || !lapsed.is_empty() {
+        let unproven = market.unproven_vms().await;
+        if !(pending.is_empty() && lapsed.is_empty() && unproven.is_empty()) {
             match Keeper::of(st, market, opts) {
                 Ok(keeper) => {
                     let windows = st.reg.compute_windows().await;
                     keeper.name(&Hosts(&windows)).await;
                     keeper.fulfil(pending, lapsed).await;
+                    keeper.prove(unproven).await;
                 }
                 Err(why) => tracing::error!(
                     target: Action::Market.target(),

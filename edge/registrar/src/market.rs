@@ -1085,13 +1085,13 @@ fn holds_replicas(order: &Order) -> bool {
 }
 
 /// Whether what a paid order bought exists: the storage claim bound, the
-/// machines created. Compute is a ledger credit and exists once paid. The
+/// machines seen running. Compute is a ledger credit and exists once paid. The
 /// escrow pays the seller only after this, so a buyer never pays for a
 /// volume the mesh could not give them.
 pub(crate) fn delivered(order: &Order) -> bool {
     match order.kind {
         Kind::Storage => order.volume.is_some(),
-        Kind::Vm => order.vm.as_ref().is_some_and(VmOrder::made),
+        Kind::Vm => order.vm.as_ref().is_some_and(VmOrder::delivered),
         Kind::Compute => true,
     }
 }
@@ -4283,10 +4283,7 @@ mod tests {
         o.vm = Some(VmOrder {
             image: "debian-13".to_string(),
             name: "web".to_string(),
-            user_data: None,
-            created: false,
-            halted: false,
-            places: Vec::new(),
+            ..VmOrder::default()
         });
         o
     }

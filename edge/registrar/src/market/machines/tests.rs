@@ -39,13 +39,17 @@ fn a_machine_an_older_edge_ran_is_paid_back_not_released() {
 }
 
 #[test]
-fn once_made_again_on_the_swarm_it_counts_as_delivered() {
+fn once_it_ran_on_the_swarm_it_counts_as_delivered() {
     let mut order = from_an_older_edge();
     let vm = order.vm.as_mut().expect("a machine order");
     vm.places = vec![Place {
         slot: 0,
         edge_port: 24000,
     }];
+    // Its services exist, and the guest may never start.
+    assert!(!delivered(&order));
+    assert_eq!(refunds(order.clone()), (1, EscrowStep::Refund));
+    order.vm.as_mut().expect("a machine order").ran = true;
     assert!(delivered(&order));
     assert_eq!(refunds(order), (0, EscrowStep::Held));
 }

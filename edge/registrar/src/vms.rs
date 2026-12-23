@@ -42,7 +42,7 @@ use std::collections::BTreeSet;
 
 use serde::{Deserialize, Serialize};
 
-use crate::machines::Place;
+pub use crate::machines::VmOrder;
 use crate::market::MarketError;
 
 /// The platform's half of a machine sale, in basis points. Not an operator
@@ -240,27 +240,6 @@ pub fn check_user_data(text: &str) -> Result<(), MarketError> {
         return Err(MarketError::Invalid("cloud-init has a NUL byte"));
     }
     Ok(())
-}
-
-/// What the buyer asked for on a machine order, and what the edge has done
-/// about it. Rides on [`crate::market::Order`] as `vm`.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-pub struct VmOrder {
-    /// A catalogue id or one of the buyer's upload ids (`upl_…`).
-    pub image: String,
-    /// What the buyer calls it.
-    pub name: String,
-    #[serde(default)]
-    pub user_data: Option<String>,
-    /// Every replica's Swarm service exists.
-    #[serde(default)]
-    pub created: bool,
-    /// Every replica was halted after the order lapsed.
-    #[serde(default)]
-    pub halted: bool,
-    /// Where each replica is reached, chosen before it is made.
-    #[serde(default)]
-    pub places: Vec<Place>,
 }
 
 /// The hostname-safe stem of an order: `vm-` and the first twelve hex digits

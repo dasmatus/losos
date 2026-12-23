@@ -171,17 +171,19 @@ impl EngineStub {
         ready(Json(json!({ "ID": id })))
     }
 
-    /// Every service that should run has one running task.
+    /// Every service that should run has one running task; one labelled
+    /// `stuck` never gets past starting.
     fn tasks(State(kept): State<Kept>) -> Ready<Json<Vec<Value>>> {
         let state = kept.lock().expect("state");
         let wanted =
             |spec: &&Value| state.lingers || spec["Mode"]["Replicated"]["Replicas"] != json!(0);
         let tasks = state.services.iter().filter(wanted).map(|spec| {
+            let stuck = spec["Labels"]["stuck"] == true;
             json!({
                 "ID": "t",
                 "ServiceID": Self::id(spec),
                 "DesiredState": "running",
-                "Status": { "State": "running" },
+                "Status": { "State": if stuck { "starting" } else { "running" } },
             })
         });
         ready(Json(tasks.collect()))

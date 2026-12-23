@@ -8,27 +8,7 @@ use super::{
 use crate::machines::{Place, Places};
 use crate::vms::{self, VmOrder, VmProvision};
 
-impl VmOrder {
-    /// Made as Swarm services. An order from before machines had places was
-    /// not: what ran it is gone, so it is made anew or paid back.
-    #[must_use]
-    pub fn made(&self) -> bool {
-        self.created && !self.places.is_empty()
-    }
-
-    /// Made and not switched off again.
-    #[must_use]
-    pub fn running(&self) -> bool {
-        self.made() && !self.halted
-    }
-
-    /// Holds its places: from the moment they are written down, which is
-    /// before its first replica is made, until every replica is off.
-    #[must_use]
-    pub fn occupies(&self) -> bool {
-        !self.places.is_empty() && !self.halted
-    }
-}
+mod delivery;
 
 impl Order {
     /// Sold, held by a live checkout, or still occupied by what it bought.

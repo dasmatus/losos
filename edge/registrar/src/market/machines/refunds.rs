@@ -56,7 +56,9 @@ fn a_machine_an_older_edge_ran_is_refunded_whole_though_its_seller_is_offline() 
 fn a_machine_that_ran_until_its_box_went_away_is_split() {
     let mut sale = OfflineSeller::new();
     let order = sale.state.orders.get_mut("ord").expect("the order");
-    order.vm.as_mut().expect("a machine order").places = vec![Place {
+    let vm = order.vm.as_mut().expect("a machine order");
+    vm.ran = true;
+    vm.places = vec![Place {
         slot: 0,
         edge_port: 24000,
     }];

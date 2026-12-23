@@ -5,6 +5,7 @@
 //! carries to the edge. A lapsed one is scaled to nothing and keeps its disk.
 
 mod hosts;
+mod order;
 mod place;
 mod service;
 mod status;
@@ -13,6 +14,7 @@ mod status;
 mod tests;
 
 pub use hosts::Hosts;
+pub use order::VmOrder;
 pub use place::{Place, Places};
 pub use service::{Label, Machine};
 pub use status::{ReplicaStatus, Seen};
