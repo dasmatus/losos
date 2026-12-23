@@ -7,6 +7,8 @@
 #   docker-notshared    always, for the owner's apps
 #   docker-shared       while the shared side is live (lososInternal.sharedSide)
 #   docker-kindashared  while the box shares with its local gateways
+#   docker-mesh         while in the mesh (cluster.enable, or an edge): the
+#                       mesh Swarm's tasks only, labelled with the node name
 #
 # The daemon user is not the account: it has no home, no password, no login
 # and no data of its own beyond its image store, so a container that breaks
@@ -16,7 +18,7 @@
 # group and no TCP port reaches it.
 #
 # Rootless means rootlesskit around dockerd, in a user namespace from the
-# user's own sub-id range (500000, 600000, 700000; Podman's accounts hold
+# user's own sub-id range (500000 to 800000; Podman's accounts hold
 # 200000 to 400000). The network is pasta: the daemon has a namespace of
 # its own, and a port a container binds there is bound on the host too.
 # There are no local bridges: every service runs on the host network
@@ -62,7 +64,13 @@ let
       live = internal.kindasharedSide;
       subIds = 700000;
     };
+    mesh = {
+      live = cfg.mesh || config.losos.cluster.enable;
+      subIds = 800000;
+    };
   };
+  # The engine label an edge finds a box's node by (compute windows).
+  labels = account: lib.optional (account == "mesh") "--label=losos.node=${config.losos.cluster.nodeName}";
 
   run = account: "/run/losos-docker/${account}";
 
@@ -94,7 +102,7 @@ let
       "native.cgroupdriver=systemd"
     ]
     + " "
-    + lib.escapeShellArgs (import ./docker/runtimes.nix { inherit pkgs; });
+    + lib.escapeShellArgs (import ./docker/runtimes.nix { inherit pkgs; } ++ labels account);
 
   # The default runtime is picked at each start, so a box that gains or
   # loses /dev/kvm follows on its next boot.
@@ -105,29 +113,7 @@ let
 
   manager = import ./docker/user-manager.nix { inherit pkgs lib; };
 
-  user = account: a: {
-    name = "docker-${account}";
-    value = {
-      isSystemUser = true;
-      group = "docker-${account}";
-      home = "/var/empty";
-      createHome = false;
-      linger = true;
-      description = "Rootless Docker for ${account}";
-      subUidRanges = [
-        {
-          startUid = a.subIds;
-          count = 65536;
-        }
-      ];
-      subGidRanges = [
-        {
-          startGid = a.subIds;
-          count = 65536;
-        }
-      ];
-    };
-  };
+  user = import ./docker/user.nix;
 
   service = account: _: {
     name = "losos-docker-${account}";

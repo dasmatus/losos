@@ -6517,6 +6517,7 @@ dependencies = [
  "losos-gate",
  "losos-grow",
  "losos-install-core",
+ "losos-jobs",
  "losos-logs",
  "losos-mdx",
  "losos-names",
@@ -6658,6 +6659,15 @@ source = "git+https://github.com/losos-project/common?rev=3f38aa1b1040a428c37cf0
 dependencies = [
  "serde",
  "serde_json",
+]
+
+[[package]]
+name = "losos-jobs"
+version = "0.1.0"
+dependencies = [
+ "serde",
+ "serde_json",
+ "thiserror 2.0.21",
 ]
 
 [[package]]
@@ -6902,6 +6912,7 @@ dependencies = [
  "if-addrs",
  "k256 0.14.0",
  "losos-access",
+ "losos-jobs",
  "md-5",
  "miette",
  "orchard",

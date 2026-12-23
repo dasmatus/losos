@@ -40,7 +40,8 @@ Every Rust crate is a member of one Cargo workspace (`Cargo.toml` at the
 root, one `Cargo.lock`, one vendored copy in `nix/rust-workspace.nix`;
 `docs/decisions/0003-one-cargo-workspace.md`), and `[workspace.lints]`
 forbids `unsafe_code`: `backend/` (lososd +
-losos-ctl), `backend/access` (the terminal envelope, a path dependency of
+losos-ctl), `backend/jobs` (run-once jobs on the Swarm, pure, shared by lososd and the
+registrar), `backend/access` (the terminal envelope, a path dependency of
 lososd, the registrar and the client), `backend/edge-path` (lososd's edge
 path rule, also read by LosOS Desktop's network machine), `backend/hivemind`
 and `backend/hivemind-server`, `backend/plugins/*`
@@ -689,6 +690,20 @@ one hash, `installFor "<package>"`, the `nodeModules` passthru); `nix/tests/admi
   the SHA-256 of a key the buyer's box derives from its recovery code and
   the order (`backup.rs` `door_secret`, `modules/backup.nix` makes it again
   each run). The buyer's box encrypts first, so lenders hold ciphertext.
+- `backend/jobs` (`losos-jobs`, pure: the request, the Swarm service, the
+  state, the logs, the record) + `backend/src/jobs/` (`/api/jobs`) +
+  `edge/registrar/src/server/jobs.rs` (`losos.edgeGateway.jobs.*`,
+  `/market/compute/{rent,jobs}`): run-once containers as Docker Swarm
+  `replicated-job` services on `docker-mesh`, which replaced SkyPilot. A job
+  has no network, a read-only root, no capabilities and uid 65534; its output
+  comes back as `docker service logs` through the manager, so a box opens no
+  port. `engine.labels.losos.node` places it, `node.labels.losos.window ==
+  open` keeps a rented one inside the seller's window, and its run is never
+  restarted. A box runs any image for its administrators; an edge only the
+  digests its operator listed, paid from a compute order (worst case drawn at
+  the start, the rest given back at the end). `idle/owner.rs` leaves
+  `docker-mesh`'s CPU out of the owner's load, or a rented job would close the
+  window it runs in. `nix/tests/swarm-jobs.nix` boots two boxes.
 - `edge/registrar/src/{vms,server/vm}.rs` + `modules/edge-vms.nix`:
   virtual machines on the mesh, sold per replica-month through the market
   with a fixed 50/50 fee the escrow invoice carries. KubeVirt and CDI from
@@ -1330,9 +1345,12 @@ A separate `midnight-reboot.timer` reboots unconditionally at 00:07 with
   nginx sees them as `127.0.0.1` or the LAN IP. The old nspawn design relied on
   containers having their own subnet, and the `lanOnly` guard denied it first.
   That depth is gone: never write a `deny <podCidr>` rule, because it can't match.
-- **The compute window is enforced on the edge, in the appliance's zone.** The
-  NoSchedule taint can only be written by the edge (NodeRestriction lets no one
-  else), so the comparison happens on a machine that is not the owner's — an
+- **The compute window is enforced on the edge, in the appliance's zone.** A
+  box's Swarm node can only be labelled by a manager, and the edge's
+  `losos-mesh-window` sets `losos.window=open|closed` on it
+  (`modules/edge-mesh.nix`, the node found by the `losos.node` engine label of
+  `docker-mesh`); windowed work is constrained to `open`, and a service paid
+  around the clock is not. So the comparison happens on a machine that is not the owner's — an
   edge VPS running UTC against an appliance shipping `Europe/Berlin`. The zone
   therefore travels with the two bounds (`--window-tz`, `ComputeWindow.tz`) and
   the edge evaluates each node with `TZ="$tz" date`. Before that it read its own
@@ -1340,7 +1358,9 @@ A separate `midnight-reboot.timer` reboots unconditionally at 00:07 with
   winter and 01:00–09:00 in summer, sliding an hour at each DST change — which
   handed strangers' pods the first hours of the owner's working day, the exact
   thing the feature exists to prevent. Don't hoist `now` back out of the
-  per-node loop in `modules/edge.nix`: it is per-node because the zone is.
+  per-node loop in `modules/edge-mesh.nix`: it is per-node because the zone
+  is. lososd's node tending (`docker/tend.rs`) keeps every label it does not
+  set, `losos.window` included, and only undoes its own drain.
 - **The market is the registrar's third opt-in.** `/market/*` (USDC and coins,
   `edge/registrar/src/market.rs`, `handbook/docs/in-depth/market.md`) answers 503 unless
   `losos.edge.market.enable`, and 403 unless `losos.edge.tenants.<id>.market`.

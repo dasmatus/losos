@@ -170,12 +170,14 @@ gone, because the volume still holds Hivemind capacity after the month ends.
   order id. A replacement box with the same recovery code can therefore
   reach the same volume, and both the edge and Hivemind replica boxes see
   only restic ciphertext.
-- **Compute.** A credit in vCPU-hours, listed under `entitlements`. A
-  rented job (`POST /market/compute/rent`) with a billing network takes its
+- **Compute.** A credit in vCPU-hours, listed under `entitlements`. A paid
+  [job](../manual/jobs) (`POST /market/compute/rent` with `paid`) takes its
   worst case, vCPU times its time cap rounded up to whole hours, from one
-  live order before it is submitted, and runs only on that seller's node.
-  A job without a network is free and runs only on the caller's own node,
-  and only while that box shares compute.
+  live order before it starts, and gives back what it did not use when it
+  ends. It runs only on that seller's box, as a run-once Docker Swarm
+  service, while that box's compute window is open. A job that is not paid
+  for runs only on the caller's own box, and only while that box shares
+  compute.
 
 :::note[Limits not enforced yet]
 Limits to know about, none of which are enforced yet:
@@ -718,11 +720,10 @@ from until then.
 - **Disputes, and refunds the edge did not make.** A refund after the seller
   was paid is between the buyer and the seller: the escrow has already
   released the payment.
-- **Metering compute.** A rented job draws its worst case from the
-  credit, and nothing meters what it really used, so unused time is not
-  given back. What can be
-  enforced is: bought storage is capped by its claim's size, the backup
-  door is shut once the paid time is over
+- **Metering by the second.** A rented job is charged in whole vCPU-hours
+  from when the edge first saw it run, looking every few seconds. What the
+  edge enforces for the rest: bought storage is capped by its claim's size,
+  the backup door is shut once the paid time is over
   ([Fulfilment](#fulfilment) says how), and a lapsed machine's replicas are
   stopped.
 - **Tax, invoicing and seller verification.** Running a marketplace has legal duties that depend on where you

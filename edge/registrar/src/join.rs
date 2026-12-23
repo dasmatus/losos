@@ -1,7 +1,7 @@
 //! `losos-registrar join` — the appliance-side mesh enrolment client.
 //!
 //! Runs once per boot from `losos-mesh-join.service`, ordered before
-//! `losos-docker-notshared.service` and `Requires=`d by it. It POSTs
+//! `losos-docker-mesh.service` and `Requires=`d by it. It POSTs
 //! `/cluster/join` with the *same* `/var/secrets/losos-proxy-token` the
 //! announce client uses — mesh enrolment mints no second credential — and
 //! writes the Docker Swarm worker join token the edge returns to
@@ -223,7 +223,7 @@ async fn finish(opts: &JoinOpts, response: ClusterJoinResp) -> Result<()> {
     }
 
     // Same atomic temp+fsync+rename every other secret this crate writes gets:
-    // `losos-docker-notshared.service` reads the token the moment this unit
+    // `losos-docker-mesh.service` reads the token the moment this unit
     // exits, and a torn token file is a Swarm join that fails with no clear cause.
     crate::fsutil::atomic_write(
         std::path::Path::new(&opts.out_token_file),
