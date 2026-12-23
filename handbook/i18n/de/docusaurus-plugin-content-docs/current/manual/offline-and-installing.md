@@ -105,10 +105,10 @@ hat dann:
 Danach kommt **Diesen Computer einrichten** mit je einem Schalter für LosOS
 Repos, LosOS Cloud und die gefundenen KI-Werkzeuge. **Einrichten** führt
 `losos repos setup`, `losos cloud setup` und `losos agents install` für
-alles aus, was eingeschaltet bleibt. Die KI-Werkzeuge bekommen eine eigene
-Anmeldung, deshalb fragt LosOS Login für sie noch einmal.
+alles aus, was eingeschaltet bleibt. Alle benutzen die Anmeldung, die du
+erlaubt hast, LosOS Login fragt also nicht noch einmal.
 
-Die Seite steht immer im Menü **LosOS** der App, neben **Terminal-Client
+Die Seite steht immer unten in der Seitenleiste der App, neben **Terminal-Client
 verwenden**, das `losos` in deinem Terminal öffnet. In der App verweisen auch
 dein Konto, die Geräteseite von LosOS Cloud und ein leeres Repository in
 LosOS Repos darauf.
@@ -119,6 +119,50 @@ Fenster. Unter Windows und auf dem Mac öffnet die App die Box immer so, denn
 dafür gibt es noch kein `losos`.
 
 ![Diesen Computer einrichten in der LosOS-App: LosOS Repos, LosOS Cloud und die KI-Werkzeuge, jeweils mit Schalter.](@site/docs/img/app-set-up-de.png)
+
+### Deine Dateien auf diesem Gerät \{#sync-with-the-app}
+
+**Dateien mit diesem Gerät abgleichen** unten in der Seitenleiste der App hält
+den Ordner `LosOS` in deinem Benutzerordner mit deinen Dateien in LosOS Cloud
+gleich, in beide Richtungen. Das geht unter Linux, Windows und auf dem Mac,
+beginnt nach jeder Anmeldung am Computer von selbst und läuft auch bei
+geschlossener App weiter. Die Seitenleiste zeigt den Stand, ein Klick darauf
+öffnet den Ordner, und **Abgleich beenden** hört auf und lässt die Dateien
+liegen.
+
+Eine auf beiden Seiten geänderte Datei bleibt doppelt: die der Box unter ihrem
+Namen, deine unter einem Namen wie `notes (laptop 2026-12-22 16.30).md`. Eine
+im Ordner gelöschte Datei landet im Papierkorb der Cloud. Fehlt der ganze
+Ordner, etwa weil ein Laufwerk nicht angeschlossen ist, hält der Abgleich an
+und löscht nichts.
+
+Unter Windows hat der Ordner im Explorer einen eigenen Eintrag **LosOS**, und
+jede Datei zeigt, ob sie auf der Box gleich ist. Mit einem Rechtsklick und
+**Speicherplatz freigeben** bleibt sie nur auf der Box; beim Öffnen kommt sie
+zurück. **Abgleich beenden** holt vorher alle solchen Dateien zurück.
+
+Jedes Gerät hat in LosOS Cloud unter **Geräte** einen Eintrag; wer ihn dort
+löscht, beendet den Abgleich. Dasselbe macht
+[`losos sync`](terminal#keep-a-folder-in-sync) im Terminal.
+
+![Die LosOS-App: die Fensterknöpfe oben rechts, der Stand des Abgleichs unten in der Seitenleiste.](@site/docs/img/app-sync.png)
+
+### Das Fenster der App \{#the-apps-window}
+
+Die App richtet sich nach den Einstellungen deines Computers.
+
+- **Mac.** In der Menüleiste stehen die Seiten der Seitenleiste unter **Gehe
+  zu**, die Suche unter **Bearbeiten**, Seitenleiste und Zoom unter
+  **Darstellung** und der abgeglichene Ordner unter **Ablage**. Eine App wie
+  LosOS Office hat ein eigenes Menü, solange sie offen ist. Ab macOS 26 ist die
+  Seitenleiste aus Liquid Glass und folgt dem Regler in den
+  Systemeinstellungen.
+- **Windows und Linux.** Die Fensterknöpfe sind oben rechts. Unter Linux
+  richten sie sich nach dem Desktop: nach seiner Anordnung der Knöpfe und
+  seinem Symbolthema, und wo er eigene zeichnet, gibt es keine.
+- **Größe.** Die App folgt der Textgröße von Windows, vom Linux-Desktop und vom
+  Handy. **Strg** mit **+**, **-** und **0** (auf dem Mac **Cmd**) macht die
+  Seite größer oder kleiner.
 
 ## Die LosOS-App auf dem Handy \{#the-losos-app-on-a-phone}
 
@@ -139,3 +183,14 @@ auf der Release-Seite unter **Assets**.
 Wenn sich die App zum ersten Mal mit einer Box verbindet, zeigt sie den
 Fingerabdruck ihres Zertifikats. Vergleiche ihn mit dem unter **Zugriff** in
 der Weboberfläche der Box, bevor du **Sie stimmen überein** wählst.
+
+**Dateien mit diesem Gerät abgleichen** steht auch auf dem Handy in der
+Seitenleiste.
+
+- **Android.** Deine Dateien erscheinen auch in der Dateien-App und in der
+  Dateiauswahl jeder App unter **LosOS**. Dort lassen sie sich öffnen, ändern,
+  hinzufügen und löschen. Solange der Abgleich läuft, zeigt Android eine
+  Benachrichtigung.
+- **iPhone und iPad.** Deine Dateien liegen in der Dateien-App unter **Auf
+  meinem iPhone**, **LosOS**. Bei geschlossener App entscheidet iOS, wann
+  abgeglichen wird.

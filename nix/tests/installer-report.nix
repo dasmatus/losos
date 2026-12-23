@@ -82,7 +82,6 @@ pkgs.testers.nixosTest {
       };
 
       boot.initrd.kernelModules = [ "bochs" ];
-      boot.initrd.systemd.enable = true;
       virtualisation = {
         memorySize = 2048;
         cores = 2;

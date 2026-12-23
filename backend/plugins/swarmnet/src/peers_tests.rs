@@ -39,7 +39,7 @@ fn only_a_key_swarm_knows_the_address_of_is_admitted() {
     assert!(!peers.admit(key(9), endpoint, &wanted), "a stranger's key");
     assert!(peers.admit(key(1), endpoint, &wanted));
     assert!(!peers.admit(key(1), endpoint, &wanted), "twice");
-    assert!(peers.missing(&wanted).is_empty());
+    assert_eq!(peers.missing(&wanted), Vec::<std::net::Ipv6Addr>::new());
 }
 
 #[test]

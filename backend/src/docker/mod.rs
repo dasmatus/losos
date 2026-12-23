@@ -5,6 +5,7 @@
 //! what the rest of lososd asks; [`Daemon`] answers it over the socket.
 
 mod account;
+mod call;
 mod daemon;
 mod engine;
 mod hive;
@@ -13,6 +14,7 @@ mod offer;
 mod overlay;
 mod prune;
 mod swarm;
+mod tend;
 
 pub use account::Account;
 pub use daemon::Daemon;
@@ -20,6 +22,7 @@ pub use engine::Engine;
 pub use hive::HiveSwarm;
 pub use offer::{Offer, Step};
 pub use swarm::{Swarm, SwarmJoin, SwarmNode, SwarmStatus};
+pub use tend::NodeWish;
 
 #[cfg(test)]
 mod tests;

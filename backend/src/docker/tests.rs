@@ -7,6 +7,7 @@ mod offer_tests;
 mod overlay_tests;
 mod prune_tests;
 mod swarm_init_tests;
+mod tend_tests;
 /// A stand-in daemon: answers each request in turn with the next canned
 /// `(status, body)` and sends back the request line and body it got.
 fn fake(
@@ -187,14 +188,4 @@ fn status_hides_tokens_unless_asked_and_survives_no_socket() {
     };
     let down = Mesh::status_of(&gone, true);
     assert!(!down.available && down.state == "unavailable");
-}
-
-#[test]
-fn a_join_needs_a_host_port_manager_and_a_token() {
-    let joined = Mesh::validate_join(" 192.168.1.2:2377 ", " tok ").unwrap();
-    assert_eq!(joined, ("192.168.1.2:2377".to_string(), "tok".to_string()));
-    for bad in ["", "192.168.1.2", "host:port", ":2377"] {
-        assert!(Mesh::validate_join(bad, "tok").is_err(), "{bad}");
-    }
-    assert!(Mesh::validate_join("192.168.1.2:2377", "  ").is_err());
 }

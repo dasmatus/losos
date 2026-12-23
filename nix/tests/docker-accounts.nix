@@ -17,7 +17,7 @@
 #      worker) and run a global service that answers on both boxes;
 #   6. a daemon restarted keeps its images (state under /var/lib);
 #   7. krun is offered and is the default only where KVM can run it (the
-#      daemon user opens /dev/kvm, not in an emulator; runc otherwise); the
+#      daemon user opens /dev/kvm, not in an emulator; losos-runc otherwise); the
 #      daemon's unit admits only its two devices.
 #
 # Slow without KVM: containerd's first start under TCG takes minutes.
@@ -118,8 +118,8 @@ pkgs.testers.runNixOSTest {
     with subtest("a container on the host network answers on the LAN"):
         for m in (a, b):
             m.succeed(f"{at('notshared')} load < ${image}")
-        # runc, so the process is on the box to look at; krun has its own subtest.
-        a.succeed(f"{at('notshared')} run -d --runtime runc --name hello --network host tiny:1")
+        # losos-runc, so the process is on the box to look at; krun has its own subtest.
+        a.succeed(f"{at('notshared')} run -d --runtime losos-runc --name hello --network host tiny:1")
         ip = lan(a)
         b.wait_until_succeeds(f"curl -s -o /dev/null -w '%{{http_code}}' http://{ip}:18080/ | grep -q 404", timeout=300)
         users = a.succeed("ps -eo user:20,comm | awk '/dockerd|containerd/ {print $1}' | sort -u").split()
@@ -150,11 +150,11 @@ pkgs.testers.runNixOSTest {
         runtimes = a.succeed(f"{at('notshared')} info --format '{{{{json .Runtimes}}}}'")
         assert '"krun"' in runtimes, runtimes
         # Under TCG the VM has an emulated AMD-V and a /dev/kvm that cannot
-        # run libkrun's guest, so the daemon keeps runc and says why.
+        # run libkrun's guest, so the daemon keeps losos-runc and says why.
         emulated = a.succeed("systemd-detect-virt --vm || true").strip() == "qemu"
         usable = a.execute("runuser -u docker-notshared -- sh -c 'test -c /dev/kvm -a -r /dev/kvm -a -w /dev/kvm'")[0] == 0
         default = a.succeed(f"{at('notshared')} info --format '{{{{.DefaultRuntime}}}}'").strip()
-        assert default == ("krun" if usable and not emulated else "runc"), (default, emulated, usable)
+        assert default == ("krun" if usable and not emulated else "losos-runc"), (default, emulated, usable)
         a.succeed(f"journalctl -b -u losos-docker-notshared | grep -q 'default runtime: {default}'")
         unit = a.succeed("systemctl show -p DevicePolicy -p DeviceAllow losos-docker-notshared")
         assert "DevicePolicy=closed" in unit, unit

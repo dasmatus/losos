@@ -1,14 +1,12 @@
 //! The loopback admin HTTP API.
 //!
 //! Bound to `127.0.0.1` only; Nginx proxies `/api/*` here for the admin UI.
-//! A call is made by one of two principals ([`Principal`]):
+//! A call is made by one of four principals ([`Principal`]):
 //!
 //!   * **a person**, signed in by LosOS Login (`modules/identity.nix`).
-//!     nginx asks LosOS Login about every `/api/` request and passes the
-//!     answer on as `Remote-User`, overwriting whatever the client sent;
-//!     lososd looks the name up in the people file (`crate::people`) and
-//!     lets the person through to the sections their groups open
-//!     (`crate::sections`);
+//!     nginx asks it about every `/api/` request and passes the answer on as
+//!     `Remote-User`, over whatever the client sent; lososd looks it up in
+//!     `crate::people` and opens the person's sections (`crate::sections`);
 //!   * **the spare key**, `Authorization: Bearer <token>` with the file at
 //!     `$LOSOS_ADMIN_TOKEN_FILE`. It opens everything, and nginx lets it past
 //!     LosOS Login so the box can still be run when LosOS Login cannot;
@@ -26,9 +24,8 @@
 use crate::guard::{retry_after_secs, Audit, Throttle};
 use crate::io_backend::{atomic_write_secret, IoLosos};
 use crate::losos::{
-    cmd_apply, cmd_change, cmd_config, cmd_config_sync, cmd_edge, cmd_edge_path, cmd_factory_reset,
-    cmd_grow, cmd_options, cmd_recovery, cmd_set_password, cmd_settings, cmd_state, cmd_status,
-    cmd_storage,
+    cmd_apply, cmd_change, cmd_config, cmd_edge, cmd_edge_path, cmd_factory_reset, cmd_grow,
+    cmd_options, cmd_recovery, cmd_set_password, cmd_settings, cmd_state, cmd_status, cmd_storage,
 };
 use crate::model::Mode;
 use crate::overrides::validate_apply;
@@ -40,12 +37,15 @@ use std::time::Instant;
 
 mod chat_sso;
 mod edge_refusal;
+mod market_jobs;
+mod password_rules;
 mod plugin_route;
 mod profile_page;
 mod reach;
 mod refusal;
 mod routes_box;
 mod routes_chat;
+mod routes_jobs;
 mod routes_market;
 mod routes_people;
 mod routes_store;
@@ -56,7 +56,7 @@ mod tag_hear;
 mod tag_listen;
 mod tag_mention;
 mod together;
-/// Default loopback port; overridden by `$LOSOS_ADMIN_PORT`.
+/// Default loopback port, unless `$LOSOS_ADMIN_PORT`.
 const DEFAULT_PORT: u16 = 8082;
 /// Default token location; overridden by `$LOSOS_ADMIN_TOKEN_FILE`.
 const DEFAULT_TOKEN_FILE: &str = "/var/secrets/losos-admin-token";
@@ -821,7 +821,7 @@ async fn post_person(api: web::Data<Api>, req: HttpRequest, body: web::Bytes) ->
         if let Err(e) = crate::people::validate_name(name) {
             return err(StatusCode::BAD_REQUEST, &e);
         }
-        let secret = match crate::setup::validate_password(password) {
+        let secret = match api.new_password(name, password) {
             Ok(s) => s,
             Err(e) => return err(StatusCode::BAD_REQUEST, &e),
         };
@@ -1010,7 +1010,7 @@ async fn post_person_password(
             .get("password")
             .and_then(|p| p.as_str())
             .ok_or_else(|| "a password is needed".to_string())
-            .and_then(crate::setup::validate_password)
+            .and_then(|p| api.new_password(&name, p))
         {
             Ok(s) => s,
             Err(e) => return err(StatusCode::BAD_REQUEST, &e),
@@ -4264,7 +4264,7 @@ fn post_own_password(api: &Api, person: &crate::people::Person, body: &[u8]) -> 
     else {
         return err(StatusCode::BAD_REQUEST, SHAPE);
     };
-    let secret = match crate::setup::validate_password(&password) {
+    let secret = match api.new_password(&person.name, &password) {
         Ok(s) => s,
         Err(e) => return err(StatusCode::BAD_REQUEST, &e),
     };
@@ -4306,10 +4306,9 @@ fn post_set_password_inner(api: &Api, body: &[u8]) -> HttpResponse {
     let Some(password) = doc.get("password").and_then(|p| p.as_str()) else {
         return err(StatusCode::BAD_REQUEST, SHAPE);
     };
-    // Validated a second time inside the command; doing it here as well is what
-    // turns "too short" into a 400 the wizard can show next to the field
-    // instead of a 500 that says to read the journal.
-    if let Err(e) = crate::setup::validate_password(password) {
+    // Validated a second time inside the command; here it turns "too short"
+    // into a 400 to show next to the field, not a 500.
+    if let Err(e) = api.new_owner_password(password) {
         return err(StatusCode::BAD_REQUEST, &e);
     }
     if let Err(e) = crate::setup::validate_user(&user) {
@@ -6872,12 +6871,13 @@ async fn get_config(api: web::Data<Api>, req: HttpRequest) -> HttpResponse {
     guarded(&api, &req, "/api/config", false, || run(&api, cmd_config))
 }
 
-/// `POST /api/config/sync` — one sync with LosOS Repos, now, then the same
-/// document as the read. Mutating (it can push, fast-forward and rebuild),
-/// so audited.
+/// `POST /api/config/sync` — one sync, then the same document. Audited.
 async fn post_config_sync(api: web::Data<Api>, req: HttpRequest) -> HttpResponse {
     guarded(&api, &req, "/api/config/sync", true, || {
-        run(&api, cmd_config_sync)
+        match api.backend.sync_config() {
+            Ok(document) => HttpResponse::Ok().json(document),
+            Err(e) => error_response(&e),
+        }
     })
 }
 

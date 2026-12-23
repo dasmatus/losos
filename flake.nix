@@ -561,9 +561,9 @@
             # The boot screen, which draws that same status under the logo
             # and stays up after boot.
             ./modules/splash.nix
-            # The end of the launch film's score, played when the box is
-            # switched on.
+            # The end of the launch film's score, played at power-on.
             ./modules/startup-sound.nix
+            ./modules/dbus-reply-fix.nix
             # The AI master switch and the effective flags lososd reads.
             ./modules/ai.nix
             # The model the widget builder asks, on loopback.
@@ -805,8 +805,7 @@
         # gateways in one secondary cluster, a box; failover, bans, the hold.
         losos-edge-clusters = import ./nix/tests/edge-clusters.nix { inherit pkgs; };
         losos-edge-lan-two-boxes = import ./nix/demo/edge-lan/two-boxes.nix { inherit pkgs; };
-        # Two boxes and an edge gateway between them, the light mode of the
-        # demo nix/demo/box-edge-box/bootstrap.ts sets up.
+        # Two boxes and an edge gateway: nix/demo/box-edge-box/bootstrap.ts's light mode.
         losos-box-edge-box = import ./nix/demo/box-edge-box/demo.nix { inherit pkgs; };
         losos-edge-market = import ./nix/tests/market-vm.nix { inherit pkgs; };
         losos-edge-dns = import ./nix/tests/edge-dns.nix { inherit pkgs; };
@@ -872,6 +871,7 @@
         losos-home = import ./nix/tests/home.nix { inherit pkgs; };
         losos-search-actions = import ./nix/tests/search-actions.nix { inherit pkgs; };
         losos-person-card = import ./nix/tests/person-card.nix { inherit pkgs; };
+        losos-password-rules = import ./nix/tests/password-rules.nix { inherit pkgs; };
         # The handbook at /handbook/ on the web UI's frame, desktop and phone, with and without JavaScript.
         losos-handbook = import ./nix/tests/handbook.nix { inherit pkgs; };
         # The cursor's explanations, before and after (nix/tests/hints.nix).
@@ -988,8 +988,7 @@
           callsPackage = self.packages.${system}.losos-ctl;
           voice = self.packages.${system}.losos-voice;
         };
-        # Not a VM: the option document of the install configuration
-        # (nix/options-doc.nix via modules/config-repo.nix), forced here so
+        # Not a VM: the option document (nix/options-doc.nix), forced here so
         # `nix flake check --no-build` fails the moment an option is declared
         # with a type the Advanced pane has no editor for.
         losos-options-doc =
@@ -997,14 +996,16 @@
         losos-credentials = import ./nix/tests/credentials.nix { inherit pkgs; };
         # hivemind: three boxes pair, a candidate reads lazily, drops its copy.
         losos-hivemind = import ./nix/tests/hivemind.nix { inherit pkgs; };
-        # Rootless Docker per account; three boxes in one Swarm with no token typed; Swarm's overlays, routing mesh and DNS on three boxes.
+        # Rootless Docker per account, its limits, its AppArmor profiles, Swarms and their networks.
         losos-docker-accounts = import ./nix/tests/docker-accounts.nix { inherit pkgs; };
+        losos-docker-limits = import ./nix/tests/docker-limits.nix { inherit pkgs; };
+        losos-docker-apparmor = import ./nix/tests/docker-apparmor.nix { inherit pkgs; commonHardening = common.nixosModules.hardening; };
         losos-swarm-hivemind = import ./nix/tests/swarm-hivemind.nix { inherit pkgs; };
         losos-swarm-net = import ./nix/tests/swarm-net.nix { inherit pkgs; };
+        losos-swarm-jobs = import ./nix/tests/swarm-jobs.nix { inherit pkgs; };
+        losos-edge-swarm-join = import ./nix/tests/edge-swarm-join.nix { inherit pkgs; };
         losos-erase = import ./nix/tests/erase.nix { inherit pkgs common; };
-        # Backups on storage bought on the mesh: through the edge's backup
-        # door to a rest-server per order, ciphertext only on the volume and
-        # on the edge (nix/tests/mesh-backup.nix).
+        # Backups on storage bought on the mesh, ciphertext only on the edge.
         losos-mesh-backup = import ./nix/tests/mesh-backup.nix { inherit pkgs common; };
         # Two appliances join one Swarm through an edge and reach each other on
         # the mesh LAN; no volume moves between them (nix/tests/mesh-storage.nix).
@@ -1014,15 +1015,13 @@
         # its sandbox, PDFs, a changed file, the Git search and who may ask
         # (nix/tests/search.nix).
         losos-search = import ./nix/tests/search.nix { inherit pkgs; };
-        # Not a VM: the Sheets module's service, socket and nginx route
-        # (nix/tests/sheets.nix).
+        # Not a VM: the Sheets module's service, socket and nginx route.
         losos-sheets = import ./nix/tests/sheets.nix {
           inherit pkgs;
           inherit (nixpkgs) lib;
           inherit (self.nixosConfigurations.install) config;
         };
-        # LosOS Forum and the blogs, with a fediverse server of the test's
-        # own (nix/tests/forum.nix).
+        # LosOS Forum and the blogs, with a fediverse server of the test's own.
         losos-forum = import ./nix/tests/forum.nix { inherit pkgs; };
         # Not a VM: the browser package of the Sheets formula engine, loaded
         # the way the CSR page loads it (nix/tests/sheets-wasm.nix).

@@ -7,6 +7,7 @@ use tracing::{error, info, warn};
 use super::requests::{HeartbeatReq, RegisterReq};
 use super::{CONNECT_TIMEOUT, REQUEST_TIMEOUT};
 use crate::action::Action;
+use crate::idle;
 use crate::opts::AnnounceOpts;
 
 /// What a heartbeat came to.
@@ -26,6 +27,7 @@ pub(super) struct Announcer<'a> {
     token: String,
     register_url: String,
     heartbeat_url: String,
+    owner: idle::OwnerMeter,
 }
 
 impl<'a> Announcer<'a> {
@@ -74,6 +76,7 @@ impl<'a> Announcer<'a> {
             token,
             register_url: format!("{base}/register"),
             heartbeat_url: format!("{base}/heartbeat"),
+            owner: idle::OwnerMeter::new(),
         })
     }
 
@@ -115,12 +118,9 @@ impl<'a> Announcer<'a> {
 
     /// One heartbeat, with this box's state as it is now.
     pub(super) async fn heartbeat(&self, pass: Option<&str>) -> Beat {
-        // Measured per heartbeat rather than cached: the whole value of
-        // this bit is that it is current. An unreadable /proc/loadavg
-        // reports BUSY, because "I could not tell" and "I am free" must
-        // never be the same answer to the mesh.
-        let idle = crate::idle::current_load()
-            .is_some_and(|load| crate::idle::is_idle(load, self.opts.idle_load_threshold));
+        // Measured per heartbeat: the whole value of this bit is that it is
+        // current.
+        let idle = self.owner.is_idle(self.opts.idle_load_threshold);
         let req = HeartbeatReq {
             appliance_id: &self.opts.appliance_id,
             token: &self.token,

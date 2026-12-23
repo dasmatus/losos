@@ -182,10 +182,10 @@ bevorzugten Server.
 ## Die Desktop- und Handy-Apps \{#the-desktop-and-phone-apps}
 
 Die Freigabe ist dafür da, Dateien dort zu öffnen, wo sie liegen. Um eine
-Kopie eines Ordners synchron zu halten oder Fotos vom Handy hochzuladen,
-nimm die LosOS-App, die mit LosOS Cloud synchronisiert. Gib ihr die Adresse
-`https://<name>.local`. Zum Anmelden öffnet sie LosOS Login im Browser und
-behält danach ein eigenes App-Passwort.
+Kopie deiner Dateien auf dem Computer oder Handy zu haben, nimm die LosOS-App
+und schalte darin den Abgleich ein; siehe [Deine Dateien auf diesem
+Gerät](offline-and-installing#sync-with-the-app). Sie nutzt die Anmeldung, die
+die App schon hat.
 
 Auf einem Linux-Computer mit dem Terminal-Client `losos` richtet
 `losos cloud setup` den Dateimanager für dich ein; siehe
