@@ -313,7 +313,9 @@ which macOS keeps in the undocumented `NSGlassTintAmount`.
 `losos sync` (`admin-ui/tui/src/sync/`) compares the folder, LosOS Cloud over
 WebDAV and what both were after the last pass, and carries the difference out
 with `If-Match`, so a file changed meanwhile is never overwritten. The record
-is in the client's state folder. `sync background on` registers a systemd user
+is in the client's state folder. It also names whose files a folder has
+(`sync/owner.rs`): another account of the box syncs beside it, in
+`LosOS (<login>)`. `sync background on` registers a systemd user
 unit, a launch agent or a value of the Windows Run key.
 
 The app uses the same code. On Linux it runs `losos sync background on`. On
@@ -330,7 +332,8 @@ There is no File Provider extension for Apple systems: it needs a signed app
 with a developer team, and the app is not signed.
 
 LosOS Cloud replaces a computer's app password when the same
-computer asks again, so each has one entry under Devices.
+computer asks again, so each has one entry under Devices. A phone has no name
+to go by, so the app adds a number it makes once (`app/syncing/phone.rs`).
 
 ## The AI agent companion
 
