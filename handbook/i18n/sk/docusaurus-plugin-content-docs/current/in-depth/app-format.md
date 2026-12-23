@@ -140,6 +140,10 @@ Ak sa nová verzia nespustí alebo jej kontrola neprejde, zariadenie sa samo
 vráti k predchádzajúcej verzii vrátane súborov, tajomstiev a nastavení.
 Aplikácia je potom `failed` s týmto dôvodom a stará verzia beží ďalej.
 
+Aktualizácia použije obraz, ktorý už zariadenie má. S `pull_policy: always`
+ho najprv stiahne znova, pre značku ako `latest`, ktorá sa posúva. Návrat
+vždy spustí obraz, ktorý bežal predtým, aj keď sa jeho značka posunula.
+
 ## Inštalácia
 
 `POST /api/apps/compose` prijme súbor a súbory vedľa neho:

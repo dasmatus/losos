@@ -4,6 +4,7 @@ use super::super::{refuse, EnvFile};
 use super::Shipped;
 use crate::apps::Refusal;
 use serde_json::{json, Map, Value};
+use std::collections::BTreeSet;
 
 /// A shaped service, and where it is going.
 pub(super) struct Service<'a> {
@@ -17,10 +18,13 @@ pub(super) struct Service<'a> {
 }
 
 impl Service<'_> {
-    /// The image, and the platform it is for if the app names one.
-    pub(super) fn image(&self) -> (String, Option<String>) {
-        let text = |key: &str| self.shaped[key].as_str().map(str::to_string);
-        (text("image").unwrap_or_default(), text("platform"))
+    /// The app's files a shaped service mounts.
+    pub(super) fn mounted(shaped: &Value) -> BTreeSet<String> {
+        let mounts = shaped["volumes"].as_array().into_iter().flatten();
+        mounts
+            .filter(|mount| mount["type"] == "shipped")
+            .filter_map(|mount| mount["source"].as_str().map(str::to_string))
+            .collect()
     }
 
     /// The service in the form a stack file takes.

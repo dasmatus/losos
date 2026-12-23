@@ -26,6 +26,7 @@ use std::collections::BTreeSet;
 mod access_list;
 mod env_file;
 mod labels;
+mod mounted_files;
 mod on_disk;
 mod service_text;
 mod shape;
@@ -37,7 +38,7 @@ pub use env_file::EnvFile;
 pub use on_disk::OnDisk;
 pub use service_text::ServiceText;
 pub use socket_scan::SocketScan;
-pub use stack::{Shipped, Stack};
+pub use stack::{Image, Shipped, Stack};
 pub use tree::Tree;
 
 /// Where every app's stack lives: the files it mounts, under its account,
@@ -74,8 +75,6 @@ pub struct Project {
     pub compose: Value,
     /// Folders in the user's data domain to make.
     pub dirs: Vec<String>,
-    /// Shipped files and folders a service mounts, relative to the app.
-    pub mounted: BTreeSet<String>,
     /// Services that hold a port, so an update stops the old one first.
     pub listeners: BTreeSet<String>,
     /// Every TCP port a service listens on.
@@ -215,6 +214,7 @@ const KEPT: &[&str] = &[
     "stop_grace_period",
     "init",
     "platform",
+    "pull_policy",
     "shm_size",
     "stdin_open",
     "tty",
@@ -243,7 +243,6 @@ const DROPPED: &[&str] = &[
     "dns",
     "dns_search",
     "mac_address",
-    "pull_policy",
 ];
 
 /// Shape a Compose file to run on this box as `ctx.run_as`. `shipped` is
