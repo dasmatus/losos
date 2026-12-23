@@ -3,6 +3,7 @@
 
 use std::future::ready;
 
+use actix_web::error::InternalError;
 use actix_web::http::StatusCode;
 use actix_web::{web, HttpRequest, HttpResponse};
 
@@ -20,10 +21,33 @@ pub(super) struct Wanted {
     example: String,
 }
 
+/// The most bytes a save may carry: thirty rules full of words.
+#[repr(u32)]
+enum Body {
+    MostBytes = 262_144,
+}
+
 impl Wanted {
     pub(super) fn routes(cfg: &mut web::ServiceConfig) {
         cfg.route("/api/password-rules", web::get().to(Wanted::read))
-            .route("/api/people/password-rules", web::post().to(Wanted::save));
+            .service(
+                web::resource("/api/people/password-rules")
+                    .app_data(Wanted::config())
+                    .route(web::post().to(Wanted::save)),
+            );
+    }
+
+    /// Typed body only, capped, and refused with the shape named.
+    fn config() -> web::JsonConfig {
+        web::JsonConfig::default()
+            .limit(Body::MostBytes as usize)
+            .error_handler(|why, _| {
+                let answer = err(
+                    StatusCode::BAD_REQUEST,
+                    &format!("body must be JSON: {{\"rules\": {{\"rules\": [...]}}, \"example\": \"...\"}} ({why})"),
+                );
+                InternalError::from_response(why, answer).into()
+            })
     }
 
     /// `GET /api/password-rules`: anyone signed in, since anyone may be
@@ -36,26 +60,31 @@ impl Wanted {
     }
 
     /// `POST /api/people/password-rules`: replace them all.
-    async fn save(api: web::Data<Api>, req: HttpRequest, body: web::Bytes) -> HttpResponse {
+    async fn save(
+        api: web::Data<Api>,
+        req: HttpRequest,
+        wanted: web::Json<Wanted>,
+    ) -> HttpResponse {
         ready(()).await;
+        let wanted = wanted.into_inner();
         guarded_as(&api, &req, "/api/people/password-rules", true, |who| {
             if !api.people.headers {
                 return not_standalone();
             }
-            let wanted = match serde_json::from_slice::<Wanted>(&body) {
-                Ok(wanted) => wanted,
-                Err(why) => {
-                    return err(
-                        StatusCode::BAD_REQUEST,
-                        &format!("body must be JSON: {{\"rules\": {{\"rules\": [...]}}, \"example\": \"...\"}} ({why})"),
-                    )
-                }
-            };
             let setting = Setting {
                 name: who.person().map_or("", |person| person.name.as_str()),
                 now: crate::login::now(),
             };
-            if let Err(why) = wanted.rules.validate(&wanted.example, setting) {
+            let people = match api.people.list() {
+                Ok(people) => people,
+                Err(why) => return error_response(&why),
+            };
+            let names = people.iter().map(|person| person.name.as_str());
+            let fits = wanted
+                .rules
+                .validate(&wanted.example, setting)
+                .and_then(|()| wanted.rules.suit(&wanted.example, setting.now, names));
+            if let Err(why) = fits {
                 return err(StatusCode::BAD_REQUEST, &why);
             }
             match api.login.set_password_rules(&wanted.rules) {
