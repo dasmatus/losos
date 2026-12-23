@@ -1,13 +1,13 @@
-//! The unit-text checks, case by case.
+//! The service-text checks, case by case.
 
-use super::super::UnitText;
+use super::super::ServiceText;
 use serde_json::{json, Value};
 
 fn check(services: &Value) -> Result<(), String> {
     let Value::Object(m) = services else {
         panic!("services is a map")
     };
-    UnitText::new(m).check().map_err(|r| r.0)
+    ServiceText::new(m).check().map_err(|r| r.0)
 }
 
 #[test]
@@ -70,8 +70,10 @@ fn an_image_or_platform_that_is_not_one_is_refused() {
 
 #[test]
 fn names_and_orderings_stay_inside_the_app() {
-    let e = check(&json!({ "../x": { "image": "a" } })).unwrap_err();
-    assert!(e.contains("cannot name a unit"), "{e}");
+    for name in ["../x", "a.b", "web-", "_web"] {
+        let e = check(&json!({ name: { "image": "a" } })).unwrap_err();
+        assert!(e.contains("cannot name a service here"), "{name}: {e}");
+    }
     let e = check(&json!({ "web": { "image": "a", "depends_on": { "sshd": {} } } })).unwrap_err();
     assert!(e.contains("sshd"), "{e}");
 }

@@ -47,17 +47,36 @@ those work without root is under [Swarm](#swarm-networking-without-root).
 ## Store services
 
 A service from the Store runs on the Docker of the account it runs as.
-The store's sync worker writes one unit per service,
-`losos-store-service-<id>`, which runs the container as `docker-<account>`
-on the host network, with no capabilities and no new privileges. The
-service's values reach it as the unit's credential, never in the unit's
-text. Its `/data` is its own folder in the account's data domain. The
+The store's sync worker makes each one a stack of its own, `store-<id>`, which
+runs the container under `docker-<account>` on the host network, with no
+capabilities and no new privileges. Its `/data` is its own folder in the
+account's data domain. The
 account's home stays closed to its group and to others: an access list lets
 `docker-<account>` pass through it to that folder, but not list it, and
 leaves what the container writes readable by the account. Add-ons still run on Podman as `notshared`.
-`nix/tests/store-docker.nix` runs a service this way.
+
+PostgreSQL, Redis, MariaDB and MySQL from Docker Hub run as the database user
+of their own image. The box checks that they answer before it calls them
+running, and hands them their password as a Swarm secret. For any other
+image the box uses the health check the image brings, if it has one, and the
+values you typed are settings of the service. An image that must start as
+root with extra rights, such as `nginx`, does not run here.
+`nix/tests/store-docker.nix` runs a service and a database this way.
 
 ![Store showing System services with Jellyfin installed alongside Home Assistant, Paperless-ngx and Immich ready to install.](../img/store-services.png)
+
+## Stacks
+
+Apps ([App format](app-format.md)) and store services are stacks: each
+account's Docker is a Swarm of one box, on loopback ports 2471 to 2473, and
+`losos-stack` sends it one stack per app. Swarm then starts it after every
+reboot, replaces a service that dies, and keeps its secrets and configs. An
+update that does not work is rolled back to the version before it.
+`losos-stack` fetches the images first and waits until every service has run
+steadily, so an install that fails says why.
+
+`127.0.0.1` inside an app is its account's Docker, not the box: apps of one
+account reach each other there, but not the box's own services.
 
 ## KVM
 

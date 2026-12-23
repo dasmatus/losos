@@ -3,27 +3,8 @@
 # every system declares them).
 { lib, ... }:
 {
-  # The seam modules/apps/ hands to modules/quadlets.nix: the SAME
-  # compose-to-quadlet jq generator and the SAME rootless [Service] stub the
-  # installed apps use, so a store service and an app service cannot drift
-  # apart in how they are hardened. Internal: nothing outside the modules
-  # chooses these paths.
+  # What modules/apps/ hands to modules/quadlets.nix.
   options.lososInternal.apps = {
-    quadletGenerator = lib.mkOption {
-      type = lib.types.path;
-      internal = true;
-      description = "The jq filter that turns one shaped Compose service into a .container file.";
-    };
-    quadletService = lib.mkOption {
-      type = lib.types.path;
-      internal = true;
-      description = "The [Service] lines for Podman rootless as `notshared`, appended to every generated .container file.";
-    };
-    quadletServices = lib.mkOption {
-      type = lib.types.lazyAttrsOf lib.types.path;
-      internal = true;
-      description = "The same [Service] lines for each account an app or a store service may run as.";
-    };
     traefikDir = lib.mkOption {
       type = lib.types.str;
       internal = true;
@@ -37,7 +18,7 @@
     syncScript = lib.mkOption {
       type = lib.types.path;
       internal = true;
-      description = "The script lososd triggers (and the path unit watches) to regenerate store quadlets from the records.";
+      description = "The script lososd triggers (and the path unit watches) to make the store's units and stacks from the records.";
     };
   };
 }

@@ -49,17 +49,37 @@ je v časti [Swarm](#siete-swarmu-bez-roota).
 ## Služby z obchodu
 
 Služba z panela Obchod beží na Dockeri účtu, pod ktorým beží. Synchronizácia
-obchodu zapíše pre každú službu jednu jednotku,
-`losos-store-service-<id>`, ktorá spustí kontajner ako `docker-<účet>` na
-sieti hostiteľa, bez oprávnení navyše a bez nových privilégií. Hodnoty služby
-k nej prídu ako poverenie jednotky, nikdy v jej texte. Jej `/data` je jej
+obchodu z každej služby urobí samostatný stack, `store-<id>`, ktorý spustí
+kontajner pod `docker-<účet>` na sieti hostiteľa, bez oprávnení navyše a bez
+nových privilégií. Jej `/data` je jej
 vlastný priečinok v dátovej doméne účtu. Domovský priečinok účtu zostáva
 zatvorený pre jeho skupinu aj ostatných: zoznam prístupov pustí
 `docker-<účet>` cez neho k tomuto priečinku, ale nedovolí mu ho vypísať, a
 nechá to, čo kontajner zapíše, čitateľné pre účet. Doplnky stále bežia na
-Podmane ako `notshared`. `nix/tests/store-docker.nix` takto spustí službu.
+Podmane ako `notshared`.
+
+PostgreSQL, Redis, MariaDB a MySQL z Docker Hubu bežia ako databázový
+používateľ z vlastného obrazu. Zariadenie overí, že odpovedajú, skôr než ich
+označí za spustené, a heslo im odovzdá ako tajomstvo Swarmu. Pri každom inom
+obraze použije kontrolu stavu, ktorú prináša obraz, ak nejakú má, a hodnoty,
+ktoré ste zadali, sú nastavenia služby. Obraz, ktorý musí štartovať ako root s
+právami navyše, napríklad `nginx`, tu nebeží.
+`nix/tests/store-docker.nix` takto spustí službu a databázu.
 
 ![Obchod so zobrazením systémových služieb: nainštalovaný Jellyfin spolu s Home Assistant, Paperless-ngx a Immich pripravenými na inštaláciu.](@site/docs/img/store-services-sk.png)
+
+## Stacky
+
+Aplikácie ([Formát aplikácií](app-format.md)) a služby z obchodu sú stacky:
+Docker každého účtu je Swarm s jedným zariadením na loopback portoch 2471 až
+2473 a `losos-stack` mu pošle jeden stack na aplikáciu. Swarm ho potom spustí
+po každom reštarte, nahradí službu, ktorá spadne, a uchováva jej tajomstvá a
+konfigurácie. Aktualizácia, ktorá nefunguje, sa vráti na predchádzajúcu
+verziu. `losos-stack` najprv stiahne obrazy a počká, kým každá služba beží
+ustálene, takže neúspešná inštalácia povie prečo.
+
+`127.0.0.1` v aplikácii je Docker jej účtu, nie zariadenie: aplikácie jedného
+účtu sa tam navzájom dosiahnu, vlastné služby zariadenia nie.
 
 ## KVM
 

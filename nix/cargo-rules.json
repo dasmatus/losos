@@ -1054,15 +1054,8 @@
       "long-doc-comment": 1
     },
     "backend/src/compose.rs": {
-      "constant": 7,
-      "free-function": 19,
-      "long-doc-comment": 2,
-      "short-name": 2
-    },
-    "backend/src/compose/on_disk.rs": {
-      "long-doc-comment": 1
-    },
-    "backend/src/compose/unit_text.rs": {
+      "constant": 4,
+      "free-function": 15,
       "long-doc-comment": 1,
       "short-name": 2
     },

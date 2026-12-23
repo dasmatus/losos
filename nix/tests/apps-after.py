@@ -1,5 +1,5 @@
-# nix/tests/podman-apps.nix, part two: statistics, the apps repo, a reboot
-# and removal. Runs after podman-apps-install.py in the same script.
+# nix/tests/apps.nix, part two: statistics, the apps repo, a reboot
+# and removal. Runs after apps-install.py in the same script.
 with subtest("GET /api/statistics counts what the laptop asked for"):
     notes_front = apps()["notes"]["frontPort"]
     hello_front = apps()["hello"]["frontPort"]
@@ -49,25 +49,14 @@ with subtest("the apps' Compose files are in notshared's own Git repo"):
     assert repo("show HEAD~1:notes/compose.yaml") == sent, "the stored file is not the one sent"
     repo("diff --quiet HEAD")
 
-# Read once while the unit exists: removal deletes it, the store stays.
-storage_conf = box.succeed(
-  "systemctl show -p Environment losos-app-notes-web.service "
-  "| grep -o 'CONTAINERS_STORAGE_CONF=[^ ]*' | cut -d= -f2"
-).strip()
-podman = (
-  "runuser -u notshared -- env XDG_RUNTIME_DIR=/run/user/1000 "
-  f"CONTAINERS_STORAGE_CONF={storage_conf} podman"
-)
-
 with subtest("nothing an app runs reaches lososd"):
-    box.fail(f"{podman} exec losos-app-notes-writer wget -qO- -T 5 http://127.0.0.1:8082/api/health")
+    writer = box.succeed(f"{docker} ps --quiet --filter name=app-notes_writer").strip()
+    box.succeed(f"{docker} exec {writer} wget -qO /dev/null -T 5 http://web:8097/")
+    box.fail(f"{docker} exec {writer} wget -qO- -T 5 http://127.0.0.1:8082/api/health")
 
 with subtest("after a reboot every app is back"):
     box.shutdown()
     box.start()
-    box.wait_for_unit("losos-podman-apps.service")
-    for release in ["notes", "hello"]:
-        box.wait_for_unit(f"losos-podman-app@{release}.service", timeout=900)
     box.wait_for_unit("losos-builtin-welcome.service", timeout=900)
     laptop.wait_until_succeeds("curl -fsS http://box/welcome/ | grep -q \"box's own app\"", timeout=300)
     box.wait_until_succeeds("curl -fsS 127.0.0.1:8082/api/health", timeout=600)
@@ -78,30 +67,23 @@ with subtest("after a reboot every app is back"):
     record("reboot", "After a reboot every app is back.", [pane("apps-after-reboot", "text=Notes")])
 
 with subtest("removing an app stops it, closes its port and keeps its data"):
-    # A container of the app the Compose file no longer names, as an
-    # update that renamed a service leaves behind. Removal takes it too.
-    box.succeed(
-      f"{podman} run --detach --name losos-app-notes-old --network host "
-      "--label losos.app=notes localhost/losos-hello:1 sleep 3600"
-    )
     out = box.succeed(
       f"{api}/api/apps/remove -X POST -H 'Content-Type: application/json' "
       "--data '{\"release\": \"notes\"}' -w '\\n%{http_code}'"
     )
     assert out.endswith("200"), out
     box.wait_until_succeeds(f"! {api}/api/apps | jq -e '.apps[] | select(.release == \"notes\")'", timeout=300)
-    box.fail("systemctl is-active losos-podman-app@notes.service")
     box.fail("ps -o args= -C httpd | grep -q 8097")
-    # The port closed with the containers: Traefik still listens there,
+    # The port closed with the app: Traefik still listens there,
     # but routes it nowhere.
     laptop.wait_until_succeeds(
       f"test \"$(curl -s -o /dev/null -w '%{{http_code}}' -m 5 http://box:{notes_front}/)\" = 404", timeout=60
     )
-    box.fail(f"curl -fsS {traefik}/api/http/routers/app-notes@docker")
+    box.fail(f"curl -fsS {traefik}/api/http/routers/app-notes@file")
     box.succeed("test -s /home/notshared/data/apps/notes/data/uid")
-    box.fail("test -e /var/lib/losos-podman/notshared/projects/notes")
-    box.fail("test -e /etc/containers/systemd/losos-apps/notes")
-    assert box.succeed(f"{podman} ps --all --quiet --filter label=losos.app=notes").strip() == ""
+    box.fail("test -e /var/lib/losos-stacks/notshared/notes")
+    box.fail("test -e /var/lib/losos-stacks/held/app-notes")
+    assert box.succeed(f"{docker} ps --all --quiet --filter label=losos.app=notes").strip() == ""
     assert repo("log -1 --format=%s").strip() == "Remove notes"
     tracked = repo("ls-files").split()
     assert not any(f.startswith("notes/") for f in tracked) and "hello/compose.yaml" in tracked, tracked

@@ -1,7 +1,6 @@
-# The apps nix/tests/app-unit-text.nix installs: one whose words hold
-# quotes, `$`, `%`, backslashes and line breaks, three whose image,
-# platform or command would break out of its unit, the compose.json
-# notshared writes over its project, and what the quoted app must read.
+# The apps nix/tests/app-text.nix installs: one whose words hold quotes,
+# `$`, `%`, backslashes and line breaks, three whose image, platform or
+# command would break out of its value, and what the quoted app must read.
 { pkgs }:
 
 let
@@ -58,7 +57,7 @@ let
     };
   };
 
-  # Each would have root run `touch /pwned` from the unit it wrote.
+  # Each would be a line or a flag of its own where root writes the text.
   hostile = {
     image = {
       image = "localhost/losos-hello:1\n[Service]\nExecStartPre=+/bin/sh -c 'touch /pwned'";
@@ -86,12 +85,6 @@ let
       '') hostile
     )
   );
-  # What notshared writes over its own project's compose.json.
-  tampered = pkgs.writeText "compose.json" (
-    builtins.toJSON {
-      services.web.image = "localhost/losos-hello:1\n[Service]\nExecStartPre=+/bin/touch /pwned";
-    }
-  );
   expected = pkgs.writeText "expected.json" (
     builtins.toJSON {
       inherit word pem note;
@@ -100,5 +93,5 @@ let
   );
 in
 {
-  inherit bodies tampered expected;
+  inherit bodies expected;
 }

@@ -101,6 +101,8 @@ let
       "--default-network-opt=overlay=com.docker.network.driver.mtu=1350"
       "--exec-opt"
       "native.cgroupdriver=systemd"
+      # A stack file has no word for it, so the daemon says it for all.
+      "--no-new-privileges"
     ]
     + " "
     + lib.escapeShellArgs (import ./docker/runtimes.nix { inherit pkgs; } ++ labels account);
@@ -134,6 +136,7 @@ let
         "/run/wrappers"
         pkgs.docker
         pkgs.rootlesskit
+        (import ./docker/pasta.nix { inherit pkgs account; })
         pkgs.passt
         pkgs.iproute2
         pkgs.util-linux
@@ -141,6 +144,8 @@ let
       environment = {
         XDG_RUNTIME_DIR = run account;
         HOME = state account;
+        # A task runs the image the box has; losos-stack fetches new ones.
+        DOCKER_SERVICE_PREFER_OFFLINE_IMAGE = "1";
       };
       serviceConfig = {
         User = "docker-${account}";

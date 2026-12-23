@@ -965,15 +965,15 @@
         # together again (nix/tests/mesh-collab.nix).
         losos-mesh-collab = import ./nix/tests/mesh-collab.nix { inherit pkgs; };
         losos-windows = import ./nix/tests/windows.nix { inherit pkgs; };
-        # Apps run as notshared on rootless Podman, with no cluster: the box's
-        # own and one in the LosOS app format (nix/tests/podman-apps.nix).
-        losos-podman-apps = import ./nix/tests/podman-apps.nix { inherit pkgs; };
-        # What an app may write into the units root makes of it: a line
-        # break, a quote or a flag stays inside its value, and root makes
-        # them from its own copy of the shaped project.
-        losos-app-unit-text = import ./nix/tests/app-unit-text.nix { inherit pkgs; };
-        # Not a VM: the same generator and Podman's quadlet in dry-run mode.
-        losos-app-quadlet-text = import ./nix/tests/app-quadlet-text.nix { inherit pkgs; };
+        # Apps as Swarm stacks of notshared's Docker, with no cluster: the
+        # box's own and ones in the LosOS app format (nix/tests/apps.nix).
+        losos-apps = import ./nix/tests/apps.nix { inherit pkgs; };
+        # A bad update rolls back; an app from before Docker moves over.
+        losos-apps-update = import ./nix/tests/apps-update.nix { inherit pkgs; };
+        # What an app may write into its stack stays inside its value.
+        losos-app-text = import ./nix/tests/app-text.nix { inherit pkgs; };
+        # Not a VM: a store MCP's quadlet in Podman's dry-run mode.
+        losos-store-quadlet-text = import ./nix/tests/store-quadlet-text.nix { inherit pkgs; };
         losos-admin-ui = import ./nix/tests/admin-ui.nix {
           inherit pkgs;
           # The real option document, so the Advanced pane is drawn from
