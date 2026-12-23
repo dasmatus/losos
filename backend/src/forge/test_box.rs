@@ -22,6 +22,7 @@ pub(crate) fn state_at(dir: &Path) -> State {
             state_dir: dir.to_path_buf(),
             git: "git".into(),
             speedrun: None,
+            hooks: None,
             require_sign_in: false,
             default_private: true,
             push_create: true,

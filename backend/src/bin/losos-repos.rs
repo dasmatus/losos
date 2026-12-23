@@ -39,8 +39,13 @@ enum Cmd {
         git: PathBuf,
         /// The speedrun binary: keep every repository in a speedrun store
         /// and serve git from its export.
-        #[arg(long)]
+        #[arg(long, requires = "hooks")]
         speedrun: Option<PathBuf>,
+        /// The folder of git hooks that keeps the stores in step with the
+        /// server's own writes. `--speedrun` needs it: without the hook a merge
+        /// on the web would not reach the store.
+        #[arg(long)]
+        hooks: Option<PathBuf>,
         /// Nobody sees anything, public repositories included, without
         /// signing in.
         #[arg(long)]
@@ -132,6 +137,7 @@ fn main() -> anyhow::Result<()> {
             listen,
             git,
             speedrun,
+            hooks,
             require_sign_in,
             public_by_default,
             push_create,
@@ -150,6 +156,7 @@ fn main() -> anyhow::Result<()> {
                     state_dir,
                     git,
                     speedrun,
+                    hooks,
                     require_sign_in,
                     default_private: !public_by_default,
                     push_create,

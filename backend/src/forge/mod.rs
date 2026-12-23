@@ -66,6 +66,9 @@ pub struct Config {
     /// The `speedrun` binary. With it every repository's history lives in
     /// a speedrun store and the `.git` is its export ([`store`]).
     pub speedrun: Option<PathBuf>,
+    /// The folder every git the server runs takes its hooks from: the one
+    /// that keeps the speedrun stores in step (`modules/repos/speedrun-hook.nix`).
+    pub hooks: Option<PathBuf>,
     /// Nobody sees anything without signing in, public repositories included.
     pub require_sign_in: bool,
     /// What a new repository is when its maker does not say.
