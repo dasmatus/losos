@@ -18,14 +18,10 @@
 #
 # What this test cannot prove, so nobody reads it as proof:
 #
-#   The real mesh storage driver is not exercised here. This harness checks
-#   the prerequisites — one Swarm, distinct node identities, and a working
-#   path between the appliances — not a volume written on one box and read on
-#   another. Firewalls are off, so reachability says something about the LAN,
-#   not about the appliance's real port posture.
-# The mesh join is stubbed as in cluster-vm.nix; tokens are fixtures and
-# the script joins with the real `docker swarm join`.
-# Local-only gate, like nix/tests/cluster-vm.nix.
+#   The mesh storage driver is not exercised: no volume is written on one box
+#   and read on another. Firewalls are off, so reachability says something
+#   about the LAN, not about the appliance's real port posture. The mesh join
+#   is stubbed; the script joins with the real `docker swarm join`.
 { pkgs }:
 
 let

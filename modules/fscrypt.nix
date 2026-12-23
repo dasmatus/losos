@@ -173,7 +173,6 @@ let
       ];
       requires = [ "losos-fscrypt-setup.service" ];
       before = [
-        "k3s.service"
         "losos-docker-${d.user}.service"
       ];
       serviceConfig = {
@@ -343,8 +342,8 @@ in
       # restarts it), and it drives the domain to whichever state the toggle
       # now says.
       #
-      # Ordered before the local cluster and Docker Swarm: both mount the shared
-      # domain, and a container that starts
+      # Ordered before Docker: its containers mount the shared
+      # domain, and one that starts
       # against a locked directory sees an empty encrypted view rather than an
       # error.
       // lib.listToAttrs (map domainUnit domains);

@@ -7,6 +7,12 @@ mdx:
 
 # Virtuálne stroje
 
+:::note[Zatiaľ nedostupné]
+Stroje sa zatiaľ nedajú ponúkať ani objednať, lebo ich v sieti mesh nemá čo
+spustiť. Táto stránka opisuje, ako sa budú predávať a bežať. Zadržaná platba
+za stroj sa vráti kupujúcemu.
+:::
+
 ![Panel Mesh na zariadení bez edge; Stroje sú pod Mesh.](@site/docs/img/mesh-none-sk.png)
 
 Zariadenie, ktoré zdieľa svoj disk so sieťou mesh, si v nej môže prenajať

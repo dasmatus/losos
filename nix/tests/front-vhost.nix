@@ -13,13 +13,12 @@
 #     curling the admin routes *from* that source address.
 #
 # The subnet and that deny rule are both gone, and this test must not pretend
-# otherwise. The box's own pods are hostNetwork pods in its own k3s cluster
-# (modules/cluster.nix): they share the host's network
+# otherwise. The box's containers share the host's network
 # namespace, so nginx sees them as 127.0.0.1 or as the box's own LAN address,
-# and there is no pod CIDR left to reject. containers.nix deleted the rule and
+# and there is no container subnet left to reject. containers.nix deleted the rule and
 # forbids re-adding one, because a deny that cannot match reads like protection.
 #
-# What the guard lost, and how it got it back: a pod that connects over
+# What the guard lost, and how it got it back: a container that connects over
 # loopback matches no `allow` and falls through to `deny all`, which the
 # loopback subtest below covers. A pod that source-binds the box's own LAN
 # address used to pass as a laptop on that LAN; the guard now refuses any
@@ -53,8 +52,8 @@
 #   appliance — losos.admin.enable = true  (192.168.1.1)
 #   noadmin   — losos.admin.enable = false (192.168.1.2)
 #
-# Nothing heavy is built: no k3s, no kubelet, no workload pod. The routes under
-# test are nginx's, and a hostNetwork pod is nothing but a process listening on
+# Nothing heavy is built and no container runs. The routes under
+# test are nginx's, and a container on the host's network is nothing but a process listening on
 # the host's loopback, and LosOS Repos is a process on a Unix socket, so an
 # extra nginx server block on the socket the front vhost proxies to is a
 # faithful stand-in rather than a simplification.

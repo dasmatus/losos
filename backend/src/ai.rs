@@ -56,7 +56,6 @@ pub fn view() -> Value {
         "review": allowed("REVIEW"),
         "issues": allowed("ISSUES"),
         "lend": allowed("LEND"),
-        "skypilot": allowed("SKYPILOT"),
         "callsAgent": allowed("CALLS_AGENT"),
         "faces": allowed("FACES"),
     })
@@ -80,7 +79,6 @@ mod tests {
             "LOSOS_AI_REVIEW",
             "LOSOS_AI_ISSUES",
             "LOSOS_AI_LEND",
-            "LOSOS_AI_SKYPILOT",
             "LOSOS_AI_CALLS_AGENT",
             "LOSOS_AI_FACES",
         ];

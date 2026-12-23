@@ -68,7 +68,7 @@ pkgs.testers.nixosTest {
       losos.sharingLocally = true;
       # No TPM in this VM: the keyfile path, a supported configuration.
       losos.tpm.enable = false;
-      # There is no k3s and no LosOS Cloud service in this VM, so the
+      # There is no LosOS Cloud service in this VM, so the
       # restore's stop and start of the apps find nothing to do.
       losos.reset.graceMinutes = 1;
       losos.gpu.enable = false;

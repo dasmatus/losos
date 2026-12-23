@@ -68,7 +68,7 @@ let
     "command nix eval --raw --apply 'as: builtins.concatStringsSep \" \" (builtins.attrNames as)' .#${output}.x86_64-linux";
 
   # Package-name prefixes whose outputs are gigabytes rather than megabytes:
-  # the OCI images the local cluster runs (nix/images.nix) and the bootable
+  # the OCI image an edge runs (nix/images.nix) and the bootable
   # media — the demo QCOW2 and the closure-carrying ISO (nix/disk-images.nix).
   # `build-pkgs` skips both sets, and each gets its own opt-in script below.
   #
@@ -361,24 +361,16 @@ in
   '';
   scripts.build-pkgs.description = "Build every flake package except the images and media.";
 
-  # The image the LOCAL k3s cluster builds its pods on (nix/images.nix,
-  # wired to losos.workloads.pauseImage in modules/defaults.nix).
+  # restic's REST server, which an edge runs on a bought volume
+  # (nix/images.nix).
   #
-  # Opt-in, and deliberately not part of `devenv test`: pause's tarball is
-  # 51 MiB, small, but realising it is still a build the enterTest block below
-  # promises not to start unasked.
-  #
-  # It has to be gated *somewhere*, though, and until CI grows a job for it
-  # this is the only place. The appliance never builds these: it substitutes
-  # them from a binary cache during system.autoUpgrade at 03:00, on a
-  # repurposed mini-PC with a tmpfs root, no shell and nobody watching, three
-  # hours before an unconditional reboot. `check-flake` does not cover it —
-  # `nix flake check --no-build` evaluates these derivations, and evaluation
-  # cannot see an entrypoint that fails shellcheck (writeShellApplication runs
-  # it at build time) or a buildEnv whose paths collide. Run this before
-  # pushing anything that touches nix/images.nix.
+  # Opt-in, and not part of `devenv test`: realising it is a build the
+  # enterTest block below promises not to start unasked. `check-flake` does
+  # not cover it, because evaluation cannot see a buildEnv whose paths
+  # collide. CI's `images` job builds it; run this before pushing anything
+  # that touches nix/images.nix.
   scripts.build-images.exec = buildMatching "losos-image-";
-  scripts.build-images.description = "Build the OCI image the local cluster runs (opt-in).";
+  scripts.build-images.description = "Build the OCI image an edge runs (opt-in).";
 
   # The two bootable media (nix/disk-images.nix), built off the same
   # `install` system the ISO installs:

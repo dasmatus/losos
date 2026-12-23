@@ -181,8 +181,8 @@ let
         parts=("''${running[@]}" "''${parts[@]}")
       }
 
-      # Global IPv4 addresses on real interfaces. The local k3s cluster
-      # and any container runtime add bridges and veths whose addresses mean
+      # Global IPv4 addresses on real interfaces. A
+      # container runtime adds bridges and veths whose addresses mean
       # nothing to a person on the LAN.
       addresses() {
         ip -4 -o addr show scope global 2>/dev/null \

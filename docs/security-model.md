@@ -189,17 +189,16 @@ the UI does not write cannot be turned on at all. A test in
 `backend/src/overrides.rs` checks that the module and the daemon's default
 body agree.
 
-**Not covered.** `hardened_malloc` is preloaded, so it does not reach k3s,
-rke2 or containerd (static Go binaries) or anything in a pod. Hardening does
+**Not covered.** `hardened_malloc` is preloaded, so it does not reach
+dockerd or containerd (static Go binaries) or anything in a container. Hardening does
 not address the limitations below.
 
 **Omitted settings.** `nix/tests/hardening.nix` checks that these stay off:
 
 - **Strict `rp_filter`.** It is `2` (loose). Strict mode drops mDNS replies on
-  a multi-homed host, and mDNS is how the box is found. Calico also fails
-  under it.
-- **Disabling user namespaces.** `user.max_user_namespaces = 0` stops both
-  kubelets and containerd.
+  a multi-homed host, and mDNS is how the box is found.
+- **Disabling user namespaces.** `user.max_user_namespaces = 0` stops
+  rootless Docker and Podman.
 - **`noexec` on `/tmp`.** Nix builds run there, and the nightly rebuild is the
   box's only self-repair path.
 

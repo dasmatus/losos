@@ -15,11 +15,11 @@ with subtest("graphene-hardened malloc is actually loaded"):
     # passes vacuously on a box where the allocator is off and fails on one
     # where it is on, which is exactly backwards.
     #
-    # Worth knowing what this does NOT cover: k3s, Docker, containerd are
-    # static Go binaries and ignore preloading entirely, and a pod has its
-    # own rootfs and therefore its own (absent) preload file. So this
+    # Worth knowing what this does NOT cover: Docker and containerd are
+    # static Go binaries and ignore preloading entirely, and a container has
+    # its own rootfs and therefore its own (absent) preload file. So this
     # hardens the host's dynamically linked processes — nginx, resolved,
-    # lososd — and nothing inside Kubernetes.
+    # lososd — and nothing inside a container.
     preload = full.succeed("cat /etc/ld-nix.so.preload")
     assert "hardened_malloc" in preload, f"ld-nix.so.preload: {preload!r}"
 
