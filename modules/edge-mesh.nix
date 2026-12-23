@@ -39,7 +39,11 @@ let
   window = pkgs.writeShellScript "losos-mesh-window" ''
     set -euo pipefail
     windows=/var/lib/losos-registrar/compute-windows.json
-    [ -e "$windows" ] || exit 0
+    # No file is no windows: every node closes.
+    if [ ! -e "$windows" ]; then
+      windows=/run/losos-mesh-window/none.json
+      echo '{"nodes":[]}' > "$windows"
+    fi
     in_window() {
       local now s e tz="$3"
       case "$1" in [0-9][0-9]:[0-9][0-9]) ;; *) return 1 ;; esac
@@ -64,21 +68,25 @@ let
       > /run/losos-mesh-window/nodes
     jq -r '.nodes[] | [ .node_name, (.share_compute | tostring),
         (.window_start // ""), (.window_end // ""), (.tz // "UTC"),
-        ((.idle // false) | tostring) ] | @tsv' "$windows" |
-    while IFS=$'\t' read -r name share start end tz idle; do
-      while IFS=$'\t' read -r id label now; do
-        [ "$label" = "$name" ] || continue
+        ((.idle // false) | tostring) ] | @tsv' "$windows" \
+      > /run/losos-mesh-window/windows
+    # Every node, so one whose window was removed closes too.
+    while IFS=$'\t' read -r id label now; do
+      want=closed
+      while IFS=$'\t' read -r name share start end tz idle; do
+        [ -n "$label" ] && [ "$label" = "$name" ] || continue
         # Sharing on, inside the hours the owner gave, and not in use.
-        want=closed
         if [ "$share" = true ] && [ "$idle" = true ] && in_window "$start" "$end" "$tz"; then
           want=open
         fi
-        if [ "$now" != "$want" ]; then
-          docker node update --label-add "losos.window=$want" "$id" >/dev/null
-          echo "$name: $want"
-        fi
-      done < /run/losos-mesh-window/nodes
-    done
+      done < /run/losos-mesh-window/windows
+      # A node that never had a window, the edge's own, stays unlabelled.
+      [ -n "$now" ] || [ "$want" = open ] || continue
+      if [ "$now" != "$want" ]; then
+        docker node update --label-add "losos.window=$want" "$id" >/dev/null
+        echo "''${label:-$id}: $want"
+      fi
+    done < /run/losos-mesh-window/nodes
   '';
 in
 {

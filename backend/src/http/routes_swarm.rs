@@ -21,11 +21,26 @@ impl super::Routes {
         Daemon::of(Account::Mesh)
     }
 
-    /// docker-mesh, started first when this box runs it on demand.
-    fn woken() -> anyhow::Result<Daemon> {
-        let daemon = Self::daemon();
-        daemon.wake(std::time::Duration::from_secs(300))?;
-        Ok(daemon)
+    /// Start docker-mesh first when this box runs it on demand, for a caller
+    /// the route lets in. The wait runs on the blocking pool, so a slow start
+    /// holds no request worker.
+    async fn woken(api: &Api, req: &HttpRequest, route: &str) -> Result<(), Box<HttpResponse>> {
+        if !Daemon::on_demand() || Self::daemon().is_up() {
+            return Ok(());
+        }
+        super::gate_at(api, req, route, None, false)?;
+        let limit = std::time::Duration::from_secs(300);
+        match web::block(move || Self::daemon().wake(limit)).await {
+            Ok(Ok(())) => Ok(()),
+            Ok(Err(e)) => Err(Box::new(err(
+                StatusCode::SERVICE_UNAVAILABLE,
+                &e.to_string(),
+            ))),
+            Err(_) => Err(Box::new(err(
+                StatusCode::SERVICE_UNAVAILABLE,
+                "docker-mesh did not start",
+            ))),
+        }
     }
 
     fn advertise(given: Option<&Value>) -> Option<String> {
@@ -53,7 +68,9 @@ impl super::Routes {
         req: HttpRequest,
         body: web::Bytes,
     ) -> HttpResponse {
-        ready(()).await;
+        if let Err(refused) = Self::woken(&api, &req, "/api/swarm/init").await {
+            return *refused;
+        }
         guarded(&api, &req, "/api/swarm/init", true, || {
             let doc = serde_json::from_slice::<Value>(&body).ok();
             let Some(addr) = Self::advertise(doc.as_ref().and_then(|d| d.get("advertiseAddr")))
@@ -63,10 +80,7 @@ impl super::Routes {
                     "no LAN address to advertise; pass advertiseAddr",
                 );
             };
-            let daemon = match Self::woken() {
-                Ok(daemon) => daemon,
-                Err(e) => return err(StatusCode::SERVICE_UNAVAILABLE, &e.to_string()),
-            };
+            let daemon = Self::daemon();
             match daemon.swarm_init(&addr) {
                 Ok(()) => HttpResponse::Ok().json(Mesh::status_of(&daemon, true)),
                 Err(e) => error_response(&e),
@@ -79,7 +93,9 @@ impl super::Routes {
         req: HttpRequest,
         body: web::Bytes,
     ) -> HttpResponse {
-        ready(()).await;
+        if let Err(refused) = Self::woken(&api, &req, "/api/swarm/join").await {
+            return *refused;
+        }
         guarded(&api, &req, "/api/swarm/join", true, || {
             let Ok(doc) = serde_json::from_slice::<Value>(&body) else {
                 return err(
@@ -104,10 +120,7 @@ impl super::Routes {
                     "no LAN address to advertise; pass advertiseAddr",
                 );
             };
-            let daemon = match Self::woken() {
-                Ok(daemon) => daemon,
-                Err(e) => return err(StatusCode::SERVICE_UNAVAILABLE, &e.to_string()),
-            };
+            let daemon = Self::daemon();
             match daemon.swarm_join_token(&[manager], &token, &addr) {
                 Ok(()) => HttpResponse::Ok().json(Mesh::status_of(&daemon, true)),
                 Err(e) => error_response(&e),

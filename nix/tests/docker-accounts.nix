@@ -17,8 +17,10 @@
 #      worker) and run a global service that answers on both boxes;
 #   6. a daemon restarted keeps its images (state under /var/lib);
 #   7. b, outside the mesh, has docker-mesh set up but not running; once
-#      started and in a Swarm, its path unit brings it back after a stop,
-#      and after leaving the Swarm it stays down;
+#      started and in a Swarm, a joins it through b's firewall (its ports
+#      open only while the daemon runs), b's path
+#      unit brings it back after a stop and after a reboot, and after
+#      leaving the Swarm it stays down;
 #   8. krun is offered and is the default only where KVM can run it (the
 #      daemon user opens /dev/kvm, not in an emulator; losos-runc otherwise); the
 #      daemon's unit admits only its two devices.
@@ -59,7 +61,9 @@ let
         address = "192.168.1.254";
         interface = "eth1";
       };
-      firewall.enable = false;
+      # b keeps its firewall, so a join proves the Swarm ports it opens.
+      firewall.enable = !shares;
+      firewall.allowedTCPPorts = [ 18080 ];
     };
     losos = {
       docker.enable = true;
@@ -140,16 +144,28 @@ pkgs.testers.runNixOSTest {
         b.wait_until_succeeds(f"{at('mesh')} info >/dev/null", timeout=900)
         b.succeed(f"{at('mesh')} swarm init --listen-addr 0.0.0.0:2377 --advertise-addr {lan(b)}")
         b.succeed("test -e /var/lib/losos-docker/mesh/data/swarm/docker-state.json")
+        b.succeed("${pkgs.iptables}/bin/iptables -w -S losos-mesh-in | grep -q 2377")
+        token = b.succeed(f"{at('mesh')} swarm join-token -q worker").strip()
+        a.wait_until_succeeds(f"{at('mesh')} info >/dev/null", timeout=900)
+        a.succeed(f"{at('mesh')} swarm join --listen-addr 0.0.0.0:2377 --advertise-addr {lan(a)} --token {token} {lan(b)}:2377")
+        b.wait_until_succeeds(f"{at('mesh')} node ls | grep -c Ready | grep -qx 2", timeout=300)
         b.succeed("systemctl stop losos-docker-mesh")
         b.wait_until_succeeds(f"{at('mesh')} info >/dev/null", timeout=900)
+        b.shutdown()
+        b.start()
+        b.wait_for_unit("multi-user.target")
+        b.wait_until_succeeds(f"{at('mesh')} node ls | grep -c Ready | grep -qx 2", timeout=900)
+        a.succeed(f"{at('mesh')} swarm leave --force")
         b.succeed(f"{at('mesh')} swarm leave --force")
         b.succeed("systemctl stop losos-docker-mesh")
         b.sleep(10)
         b.fail("systemctl is-active losos-docker-mesh")
+        b.fail("${pkgs.iptables}/bin/iptables -w -S losos-mesh-in | grep -q 2377")
 
     with subtest("the notshared daemons of two boxes form a Swarm"):
         ip, bip = lan(a), lan(b)
         flags = "--listen-addr 0.0.0.0:2377"
+        b.wait_until_succeeds(f"{at('notshared')} info >/dev/null", timeout=900)
         a.succeed(f"{at('notshared')} swarm init {flags} --advertise-addr {ip}")
         token = a.succeed(f"{at('notshared')} swarm join-token -q worker").strip()
         b.succeed(f"{at('notshared')} swarm join {flags} --advertise-addr {bip} --token {token} {ip}:2377")
