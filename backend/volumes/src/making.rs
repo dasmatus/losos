@@ -5,6 +5,7 @@ use futures_util::future::join_all;
 
 use crate::link::Link as _;
 use crate::message::{Holder, Reply, Request};
+use crate::naming::Clash;
 use crate::placing::Places;
 use crate::record::Record;
 use crate::state::{About, State};
@@ -14,7 +15,7 @@ impl Places {
     /// boxes that share their storage and have the most room.
     ///
     /// # Errors
-    /// Too few boxes can hold one, or one of them refuses.
+    /// Too few boxes can hold one, or one refuses: a [`Clash`] over the name.
     pub async fn create(&self, name: &str, blocks: u64, copies: usize) -> anyhow::Result<Record> {
         let mut boxes = self.choose(copies)?;
         boxes.sort();
@@ -31,16 +32,21 @@ impl Places {
             };
             match self.link(at).ask_soon(create).await.map(|got| got.head) {
                 Ok(Reply::Done { .. }) => None,
-                Ok(Reply::Refused { why }) => Some(format!("{at}: {why}")),
-                other => Some(format!("{at}: {other:?}")),
+                Ok(Reply::Taken) => Some((true, format!("{at}: another volume has this name"))),
+                Ok(Reply::Refused { why }) => Some((false, format!("{at}: {why}"))),
+                other => Some((false, format!("{at}: {other:?}"))),
             }
         });
-        let refused: Vec<String> = join_all(asks).await.into_iter().flatten().collect();
+        let refused: Vec<(bool, String)> = join_all(asks).await.into_iter().flatten().collect();
         if refused.is_empty() {
             return Ok(made);
         }
         self.drop_copies(record).await;
-        bail!("not every copy could be made: {}", refused.join("; "))
+        let clash = refused.iter().any(|(taken, _)| *taken);
+        let why: Vec<String> = refused.into_iter().map(|(_, why)| why).collect();
+        let why = format!("not every copy could be made: {}", why.join("; "));
+        ensure!(!clash, Clash(why));
+        bail!(why)
     }
 
     /// Boxes for `copies` copies, each paired with every other, so any of
@@ -71,7 +77,7 @@ impl Places {
         Ok(chosen.into_iter().map(|about| about.name.clone()).collect())
     }
 
-    fn fresh_id() -> anyhow::Result<String> {
+    pub(crate) fn fresh_id() -> anyhow::Result<String> {
         let mut bytes = [0u8; 16];
         aws_lc_rs::rand::fill(&mut bytes)
             .ok()
