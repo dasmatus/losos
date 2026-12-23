@@ -17,7 +17,7 @@ def app(release):
     return {one["release"]: one for one in listing}.get(release)
 
 
-def install(body, wanted, timeout=2400):
+def install(body, wanted, timeout=2400, release="board"):
     out = box.succeed(
         f"{api}/api/apps/compose -X POST -H 'Content-Type: application/json' "
         f"--data @{BODIES}/{body}.json -w '\\n%{{http_code}}'"
@@ -25,14 +25,14 @@ def install(body, wanted, timeout=2400):
     assert out.endswith("200"), out
     deadline = time.monotonic() + timeout
     while time.monotonic() < deadline:
-        board = app("board")
+        board = app(release)
         if board and board["phase"] in ("running", "failed"):
             if board["phase"] != wanted:
-                print(box.succeed("cat /var/lib/losos/apps/board/job.log || true"))
+                print(box.succeed(f"cat /var/lib/losos/apps/{release}/job.log || true"))
             assert board["phase"] == wanted, board
             return board
         time.sleep(5)
-    raise Exception(f"board never reached {wanted}")
+    raise Exception(f"{release} never reached {wanted}")
 
 
 def version():
@@ -99,6 +99,9 @@ with subtest("a service with no port and no data is replaced start first"):
     new, old = [json.loads(box.succeed(f"{docker} inspect {one}"))[0] for one in tasks]
     assert new["Status"]["State"] == "running", new["Status"]
     assert new["CreatedAt"] < old["Status"]["Timestamp"], (new["Status"], old["Status"])
+
+with subtest("a service that keeps ending does not count as running"):
+    install("ends", "failed", release="ends")
 
 with subtest("one of the box's own apps that is no longer listed goes"):
     # Marked as one, on a box that lists none.
