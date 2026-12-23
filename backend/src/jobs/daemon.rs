@@ -14,7 +14,7 @@ enum Tail {
 }
 
 impl Tail {
-    fn most(&self) -> usize {
+    fn most(&self) -> u32 {
         match self {
             Self::Lines => 2000,
             Self::Bytes => 64 << 10,
@@ -28,6 +28,11 @@ impl Daemon {
         let filters = filters.to_string();
         let filters = utf8_percent_encode(&filters, NON_ALPHANUMERIC);
         self.expect_ok("GET", &format!("{path}?filters={filters}"), None)
+    }
+
+    fn too_long(why: &anyhow::Error) -> bool {
+        why.downcast_ref::<std::io::Error>()
+            .is_some_and(|why| why.kind() == std::io::ErrorKind::FileTooLarge)
     }
 
     fn job_box(node: &Value) -> Option<JobBox> {
@@ -89,14 +94,18 @@ impl JobEngine for Daemon {
     }
 
     fn logs(&self, id: &str) -> anyhow::Result<Logs> {
-        let tail = Tail::Lines.most();
-        let path = format!("/services/{id}/logs?stdout=true&stderr=true&tail={tail}");
-        let (status, raw) = self.raw("GET", &path, None)?;
-        match status {
-            200 => Ok(Logs::read(&raw, Tail::Bytes.most())),
-            404 => Ok(Logs::read(&[], 0)),
-            _ => anyhow::bail!("GET {path}: {status}"),
+        let most = usize::try_from(Tail::Bytes.most())?;
+        for tail in Logs::tails(Tail::Lines.most()) {
+            let path = format!("/services/{id}/logs?stdout=true&stderr=true&tail={tail}");
+            match self.raw("GET", &path, None) {
+                Ok((200, raw)) => return Ok(Logs::read(&raw, most)),
+                Ok((404, _)) => return Ok(Logs::read(&[], 0)),
+                Ok((status, _)) => anyhow::bail!("GET {path}: {status}"),
+                Err(why) if Self::too_long(&why) => {}
+                Err(why) => return Err(why),
+            }
         }
+        anyhow::bail!("the last line of {id} is too long to read")
     }
 
     fn remove(&self, id: &str) -> anyhow::Result<()> {

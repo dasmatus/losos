@@ -13,15 +13,25 @@ import android.provider.DocumentsProvider
 import android.webkit.MimeTypeMap
 import java.io.File
 import java.io.FileNotFoundException
+import org.json.JSONObject
 
 /**
  * The synced folder in Android's Files and in every app that opens or saves
  * documents, to read and to write. What is written here `losos sync` sends
- * to the box; a document's id is its path in the folder.
+ * to the box; a document's id is its path from the folder's own name on.
  */
 class LososFiles : DocumentsProvider() {
+  private val home: File
+    get() = File(requireNotNull(context).applicationInfo.dataDir)
+
+  /** The one synced last: a box's second account has a folder of its own. */
   private val folder: File
-    get() = File(requireNotNull(context).applicationInfo.dataDir, "LosOS")
+    get() {
+      val states = File(home, "sync").listFiles().orEmpty().map { File(it, "status.json") }
+      val last = states.filter(File::isFile).maxByOrNull(File::lastModified)
+      val name = runCatching { File(JSONObject(requireNotNull(last).readText()).getString("folder")).name }.getOrNull()
+      return File(home, name?.takeIf { it.startsWith("LosOS") } ?: "LosOS")
+    }
 
   override fun onCreate() = true
 
@@ -31,7 +41,7 @@ class LososFiles : DocumentsProvider() {
     rows
       .newRow()
       .add(Root.COLUMN_ROOT_ID, ROOT)
-      .add(Root.COLUMN_DOCUMENT_ID, TOP)
+      .add(Root.COLUMN_DOCUMENT_ID, id(folder))
       .add(Root.COLUMN_TITLE, "LosOS")
       .add(Root.COLUMN_ICON, requireNotNull(context).applicationInfo.icon)
       .add(Root.COLUMN_AVAILABLE_BYTES, folder.usableSpace)
@@ -62,7 +72,7 @@ class LososFiles : DocumentsProvider() {
 
   override fun deleteDocument(id: String) {
     val file = at(id)
-    if (id == TOP || !file.deleteRecursively()) throw FileNotFoundException(id)
+    if (file == folder || !file.deleteRecursively()) throw FileNotFoundException(id)
     revokeDocumentPermission(id)
     changed(file)
   }
@@ -77,8 +87,13 @@ class LososFiles : DocumentsProvider() {
     return moved(file, free(at(to), file.name))
   }
 
+  /** Android asks this to hold an app to the one folder it was given. */
   override fun isChildDocument(parent: String, id: String) =
-    parent == TOP || id == parent || id.startsWith("$parent/")
+    try {
+      at(id).startsWith(at(parent))
+    } catch (_: FileNotFoundException) {
+      false
+    }
 
   private fun moved(from: File, to: File): String {
     if (!from.renameTo(to)) throw FileNotFoundException(from.name)
@@ -86,16 +101,15 @@ class LososFiles : DocumentsProvider() {
     return changed(to)
   }
 
-  /** The file behind `id`, which never leads out of the folder. */
+  /** The file behind `id`, which is its plain path: no `..`, no link. */
   private fun at(id: String): File {
-    if (id == TOP) return folder
-    val file = File(folder, id)
-    val inside = file.canonicalPath.startsWith(folder.canonicalPath + File.separator)
-    if (!inside || !file.exists()) throw FileNotFoundException(id)
+    val file = File(home, id)
+    val plain = id.isNotEmpty() && file.canonicalPath == home.canonicalPath + File.separator + id
+    if (!plain || !file.startsWith(folder) || !file.exists()) throw FileNotFoundException(id)
     return file
   }
 
-  private fun id(file: File): String = file.relativeTo(folder).path.ifEmpty { TOP }
+  private fun id(file: File): String = file.relativeTo(home).path
 
   /** `name` in `parent`, numbered when it is taken. */
   private fun free(parent: File, name: String): File {
@@ -119,7 +133,7 @@ class LososFiles : DocumentsProvider() {
     val edit = Document.FLAG_SUPPORTS_DELETE or Document.FLAG_SUPPORTS_RENAME or moves()
     val flags =
       when {
-        file == folder -> Document.FLAG_DIR_SUPPORTS_CREATE
+        file.parentFile == home -> Document.FLAG_DIR_SUPPORTS_CREATE
         file.isDirectory -> edit or Document.FLAG_DIR_SUPPORTS_CREATE
         else -> edit or Document.FLAG_SUPPORTS_WRITE
       }
@@ -141,7 +155,6 @@ class LososFiles : DocumentsProvider() {
 
   companion object {
     const val ROOT = "losos"
-    private const val TOP = "/"
     private val ROOTS =
       arrayOf(Root.COLUMN_ROOT_ID, Root.COLUMN_DOCUMENT_ID, Root.COLUMN_TITLE, Root.COLUMN_ICON, Root.COLUMN_FLAGS, Root.COLUMN_AVAILABLE_BYTES)
     private val DOCUMENTS =
