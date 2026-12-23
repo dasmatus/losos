@@ -36,6 +36,16 @@ pkgs.writeShellScript "losos-docker-${account}" ''
   if ${kvm} && ! emulated && usable; then
     runtime=krun
   fi
+  bus=/run/user/$(${pkgs.coreutils}/bin/id -u)/bus
+  for _ in $(${pkgs.coreutils}/bin/seq 60); do
+    [ -S "$bus" ] && break
+    ${pkgs.coreutils}/bin/sleep 1
+  done
+  if ! [ -S "$bus" ]; then
+    echo "the user manager's bus $bus is not there yet; trying again" >&2
+    exit 75
+  fi
+  export DBUS_SESSION_BUS_ADDRESS="unix:path=$bus"
   echo "default runtime: $runtime" >&2
   exec ${daemon} --default-runtime="$runtime"
 ''
