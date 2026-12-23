@@ -106,6 +106,36 @@ the whole daemon, its unit allows only `/dev/kvm` and `/dev/net/tun` as
 devices, keeps `/usr`, `/boot` and `/etc` read-only, closes kernel modules,
 the kernel log and the clock, and allows only Unix, IP and netlink sockets.
 
+## AppArmor
+
+Every container runs under an AppArmor profile that the kernel enforces, on top
+of the namespaces and Docker's seccomp filter. A container cannot opt out, and
+a privileged one is held to the same profile. The profile refuses:
+
+- mounting anything, and making user namespaces of its own;
+- writing to the kernel's switches in `/proc` and `/sys`, and reading its keys
+  and symbols;
+- raw memory and whole disks;
+- the socket of a container engine;
+- packet sockets, so a container cannot listen in on the network it shares;
+- every capability outside Docker's default set, and signals or tracing
+  towards a process outside a container.
+
+A container's own files and programs, TCP, UDP and Unix sockets are left alone.
+
+Rootless Docker cannot do this by itself, as it may not load a profile into the
+kernel. The box loads the profiles at boot, as root, and a small front before
+the container runtime names the profile in each new container's configuration.
+If the profile is missing, the container does not start.
+
+There are two profiles. `losos-container` is for a container under runc.
+`losos-container-vm` is for the monitor of a container in KVM: the container's
+programs run inside the machine, so the monitor may not start any program on
+the box at all.
+
+`losos.hardening.apparmor` switches it off, from **Settings → Security**.
+`nix/tests/docker-apparmor.nix` checks plain, privileged and Swarm containers.
+
 ## Swarm
 
 Docker Swarm is the box's mesh and its only container orchestration layer,
@@ -116,6 +146,12 @@ Swarm manager or worker; the role is picked at run time, so every box boots
 the same image. Swarm listens on every address inside the namespace and
 advertises the box's LAN address, so port 2377 reaches a manager the same way
 any container port does.
+
+Older versions ran the mesh's Swarm on `docker-notshared`. An upgraded box
+moves it to `docker-mesh` once: the box stays joined, and an edge keeps its
+services and its join tokens. Images are pulled again.
+A box that has left the mesh sets the old state aside, so the owner's apps get
+a Swarm of their own.
 
 Swarm brings its own plumbing:
 
