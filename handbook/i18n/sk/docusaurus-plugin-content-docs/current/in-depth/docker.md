@@ -150,6 +150,12 @@ každé zariadenie štartuje ten istý obraz. Swarm počúva na všetkých adres
 mennom priestore a ohlasuje adresu zariadenia v LAN, takže port 2377 vedie k
 správcovi rovnako ako ktorýkoľvek port kontajnera.
 
+Staršie verzie púšťali Swarm siete mesh v `docker-notshared`. Zariadenie ho po
+aktualizácii raz presunie do `docker-mesh`: zostane pripojené a brána si
+ponechá svoje služby aj pripájacie tokeny. Obrazy sa stiahnu znova.
+Zariadenie, ktoré medzitým mesh opustilo, starý stav odloží, aby aplikácie
+vlastníka dostali vlastný Swarm.
+
 Swarm prináša vlastnú infraštruktúru:
 
 - **vstavanú routing mesh** na vstupnej prekryvnej sieti, takže publikovaný
@@ -234,11 +240,15 @@ opustí a pripojí sa k väčšiemu Swarmu, pri rovnakej veľkosti k Swarmu boxu
 s najnižším menom. Swarm s druhým boxom alebo so službou sa nikdy nepresúva.
 Správcovia tiež odstránia mŕtvy záznam, ktorý po sebe nechá box, keď sa jeho
 pripojenie zastaví v polovici, takže sa nikdy nezapočíta do kvóra správcov.
+Keď zostanú menej ako traja správcovia, povýšia pracovníka s najnižším menom,
+ktorého box ponúkol svoj uzol, aby mal Swarm znova troch. Správca, ktorý je
+len vypnutý, sa stále počíta.
 
 `nix/tests/swarm-hivemind.nix` spustí tri boxy, ktoré sa spárujú cez
 hivemind a samy zostavia jeden Swarm s tromi správcami. Potom na všetkých
 troch beží služba a jeden box sa vypne, kým Swarm presunie jeho úlohu na
-živý box. Služba nemá stav: zväzok zostáva na boxe, ktorý ho zapísal.
+živý box. Táto služba nemá žiadne dáta. Služba, ktorá ich má, ich môže mať na
+[zväzku s kópiami na viacerých boxoch](docker-volumes.md).
 
 [Úloha](../manual/jobs) je služba, ktorá raz prebehne na jednom boxe. lososd ju
 spustí, prečíta jej výstup a odstráni ju.

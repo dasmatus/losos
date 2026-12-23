@@ -140,6 +140,15 @@ impl Record {
         self.ask.vcpu_hours(ran)
     }
 
+    /// Whether its whole limit has gone by since its start, or since it was
+    /// asked for when no start could be written down. Ask before a look,
+    /// which sets one.
+    #[must_use]
+    pub fn past_limit(&self, now: u64) -> bool {
+        let from = self.started_at.unwrap_or(self.created_at);
+        now >= from + u64::from(self.ask.max_seconds)
+    }
+
     fn overdue(&self, now: u64) -> Option<Outcome> {
         match self.started_at {
             Some(started) if now >= started + u64::from(self.ask.max_seconds) => {

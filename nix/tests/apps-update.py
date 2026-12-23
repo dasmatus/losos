@@ -17,7 +17,7 @@ def app(release):
     return {one["release"]: one for one in listing}.get(release)
 
 
-def install(body, wanted, timeout=2400):
+def install(body, wanted, timeout=2400, release="board"):
     out = box.succeed(
         f"{api}/api/apps/compose -X POST -H 'Content-Type: application/json' "
         f"--data @{BODIES}/{body}.json -w '\\n%{{http_code}}'"
@@ -25,14 +25,14 @@ def install(body, wanted, timeout=2400):
     assert out.endswith("200"), out
     deadline = time.monotonic() + timeout
     while time.monotonic() < deadline:
-        board = app("board")
+        board = app(release)
         if board and board["phase"] in ("running", "failed"):
             if board["phase"] != wanted:
-                print(box.succeed("cat /var/lib/losos/apps/board/job.log || true"))
+                print(box.succeed(f"cat /var/lib/losos/apps/{release}/job.log || true"))
             assert board["phase"] == wanted, board
             return board
         time.sleep(5)
-    raise Exception(f"board never reached {wanted}")
+    raise Exception(f"{release} never reached {wanted}")
 
 
 def version():
@@ -80,6 +80,10 @@ with subtest("an update that does not work goes back"):
     # The worker beside it, which would have worked, is the old one too.
     worker = box.succeed(f"{docker} service inspect --format '{{{{json .Spec.TaskTemplate.ContainerSpec.Env}}}}' app-board_worker")
     assert "VERSION=one" in worker, worker
+    # On the image that ran, although its tag is another image's now.
+    web = box.succeed(f"{docker} ps --quiet --filter name=app-board_web").strip()
+    box.succeed(f"{docker} run --rm localhost/losos-hello:1 test -e /moved")
+    box.fail(f"{docker} exec {web} test -e /moved")
 
 with subtest("an update with a new secret, and the old one goes"):
     install("third", "running")
@@ -95,3 +99,15 @@ with subtest("a service with no port and no data is replaced start first"):
     new, old = [json.loads(box.succeed(f"{docker} inspect {one}"))[0] for one in tasks]
     assert new["Status"]["State"] == "running", new["Status"]
     assert new["CreatedAt"] < old["Status"]["Timestamp"], (new["Status"], old["Status"])
+
+with subtest("a service that keeps ending does not count as running"):
+    install("ends", "failed", release="ends")
+
+with subtest("one of the box's own apps that is no longer listed goes"):
+    # Marked as one, on a box that lists none.
+    box.succeed(f"touch {held}/app-board/builtin")
+    box.succeed("systemctl restart losos-builtin-gone")
+    box.wait_until_fails(f"{docker} ps --format '{{{{.Names}}}}' | grep app-board", timeout=300)
+    box.fail(f"test -e {held}/app-board")
+    box.fail(f"{docker} image ls --format '{{{{.Tag}}}}' losos-held | grep app-board")
+    box.succeed(f"{docker} ps --format '{{{{.Names}}}}' | grep app-legacy")

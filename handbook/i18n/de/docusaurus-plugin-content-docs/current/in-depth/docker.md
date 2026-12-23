@@ -158,6 +158,13 @@ gewählt, also startet jede Box dasselbe Image. Swarm lauscht auf allen Adressen
 im Namespace und gibt die LAN-Adresse der Box bekannt, sodass Port 2377 den
 Manager wie jeder andere Container-Port erreicht.
 
+Ältere Versionen ließen den Swarm des Mesh in `docker-notshared` laufen. Eine
+aktualisierte Box verschiebt ihn einmal nach `docker-mesh`: Die Box bleibt
+beigetreten, und ein Edge behält seine Dienste und Beitritts-Tokens. Images
+werden neu geladen. Eine Box, die das Mesh inzwischen verlassen hat, legt den
+alten Zustand beiseite, damit die Apps des Besitzers einen eigenen Swarm
+bekommen.
+
 Swarm bringt seine eigene Infrastruktur mit:
 
 - ein **eingebautes Routing-Mesh** im Ingress-Overlay, sodass ein
@@ -251,13 +258,17 @@ Dienste verlässt ihn und tritt dem größeren Swarm bei, bei gleicher Größe
 dem der Box mit dem niedrigsten Namen. Ein Swarm mit einer zweiten Box oder
 einem Dienst zieht nie um. Manager entfernen auch den toten Eintrag, den
 eine Box hinterlässt, wenn ihr Beitritt auf halbem Weg scheitert, damit er
-nie gegen das Quorum der Manager zählt.
+nie gegen das Quorum der Manager zählt. Sind weniger als drei Manager übrig,
+befördern sie den Worker mit dem niedrigsten Namen, dessen Box seinen Knoten
+angeboten hat, damit der Swarm wieder drei hat. Ein Manager, der nur
+ausgeschaltet ist, zählt weiter mit.
 
 `nix/tests/swarm-hivemind.nix` startet drei Boxen, die sich über Hivemind
 koppeln und selbst einen Swarm mit drei Managern bilden. Danach läuft ein
 Dienst auf allen dreien, und eine Box wird ausgeschaltet, während der Swarm
-ihre Aufgabe auf eine lebende Box verschiebt. Der Dienst hat keinen Zustand:
-Ein Volume bleibt auf der Box, die es geschrieben hat.
+ihre Aufgabe auf eine lebende Box verschiebt. Dieser Dienst speichert keine Daten.
+Ein Dienst, der welche hat, kann sie auf
+[ein Volume mit Kopien auf mehreren Boxen](docker-volumes.md) legen.
 
 Ein [Job](../manual/jobs) ist ein Dienst, der einmal auf einer Box läuft.
 lososd startet ihn, liest seine Ausgabe und entfernt ihn.

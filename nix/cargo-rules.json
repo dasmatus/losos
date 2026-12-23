@@ -700,7 +700,7 @@
     },
     "backend/src/calls/admit.rs": {
       "constant": 9,
-      "free-function": 2,
+      "free-function": 1,
       "long-doc-comment": 2,
       "short-name": 2
     },

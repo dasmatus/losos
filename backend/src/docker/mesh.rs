@@ -17,6 +17,22 @@ impl Mesh {
         (!ip.is_loopback() && !ip.is_unspecified()).then(|| ip.to_string())
     }
 
+    /// The status of a box whose docker-mesh is not running yet but starts on
+    /// demand: alone, so the page offers to start or join a Swarm.
+    #[must_use]
+    pub fn idle() -> SwarmStatus {
+        SwarmStatus {
+            available: true,
+            state: "alone".into(),
+            cluster: None,
+            advertise_addr: Self::detect_advertise_addr(),
+            managers: Vec::new(),
+            worker_token: None,
+            manager_token: None,
+            nodes: Vec::new(),
+        }
+    }
+
     /// Where the engine stands in its Swarm, with nodes and optionally tokens.
     /// A socket that refuses becomes `available: false`, never an error.
     pub fn status_of(engine: &dyn Engine, include_tokens: bool) -> SwarmStatus {

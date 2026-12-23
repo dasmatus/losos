@@ -23,7 +23,6 @@ pub(super) struct Shaper<'a> {
     pub(super) shared_files: BTreeMap<String, BTreeMap<String, String>>,
     pub(super) service_names: Vec<String>,
     pub(super) dirs: Vec<String>,
-    pub(super) mounted: BTreeSet<String>,
     pub(super) ports: Vec<(u16, String)>,
 }
 
@@ -54,7 +53,6 @@ impl<'a> Shaper<'a> {
             shared_files: BTreeMap::new(),
             service_names: Vec::new(),
             dirs: Vec::new(),
-            mounted: BTreeSet::new(),
             ports: Vec::new(),
         };
         shaper.shared_files = shaper.shipped_shares(&top)?;
@@ -78,7 +76,6 @@ impl<'a> Shaper<'a> {
                 "configs": shares("configs"),
             }),
             dirs,
-            mounted: shaper.mounted,
             listeners,
             ports: all,
             primary,

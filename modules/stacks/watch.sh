@@ -1,8 +1,14 @@
-# losos-stack, part two (modules/stacks.nix): sending a stack to the Swarm
+# losos-stack, part three (modules/stacks.nix): sending a stack to the Swarm
 # and seeing how it went. `docker stack deploy` ends well even when Swarm
 # rolls the update back, so the services themselves are asked.
 services() {
   docker service ls --quiet --filter "label=com.docker.stack.namespace=$name"
+}
+
+# Whether Swarm starts the service again however it ended, so that one which
+# ends is never done.
+always() {
+  [[ "$(docker service inspect --format '{{.Spec.TaskTemplate.RestartPolicy.Condition}}' "$1")" == any ]]
 }
 
 # One word for the whole stack: ok, wait or failed.
@@ -19,7 +25,9 @@ state() {
     IFS=/ read -r running wanted < <(docker service ls --filter "id=$id" --format '{{.Replicas}}')
     if [[ "$running" != "${wanted%% *}" ]]; then
       # A service that runs once and ends has done its work.
-      [[ "$(docker service ps --format '{{.CurrentState}}' "$id" | head -n 1)" == Complete* ]] || word='wait'
+      if always "$id" || [[ "$(docker service ps --format '{{.CurrentState}}' "$id" | head -n 1)" != Complete* ]]; then
+        word='wait'
+      fi
     fi
   done
   echo "$word"
@@ -44,12 +52,14 @@ settled() {
       *) steady=0 ;;
     esac
     ((steady < 5)) || return 0
-    # A first start that only ever crashes: three failed copies in a row.
+    # A first start that only ever ends: three copies in a row.
     if [[ ! -e "$root/current" ]] && ((SECONDS - start > 240)); then
-      local id
+      local id ends
       for id in $(services); do
+        ends='Failed\|Rejected'
+        ! always "$id" || ends+='\|Complete'
         [[ "$(docker service ps --filter desired-state=shutdown --format '{{.CurrentState}}' "$id" \
-          | grep -c '^\(Failed\|Rejected\)')" -lt 3 ]] || return 1
+          | grep -c "^\($ends\)")" -lt 3 ]] || return 1
       done
     fi
     sleep 2
@@ -57,8 +67,10 @@ settled() {
   return 1
 }
 
-# The page's port answers on the box, for an app that has one.
+# The version's own port answers on the box, for an app that has one.
 answers() {
+  local port
+  port=$(< "$1/port")
   [[ -n "$port" ]] || return 0
   local until=$((SECONDS + 300))
   until (exec 3<> "/dev/tcp/127.0.0.1/$port") 2> /dev/null; do
@@ -69,5 +81,5 @@ answers() {
 
 send() {
   (cd "$1" && docker stack deploy --detach=true --prune --resolve-image never \
-    --compose-file stack.json "$name" >&2) && settled && answers
+    --compose-file stack.json "$name" >&2) && settled && answers "$1"
 }

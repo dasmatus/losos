@@ -7,12 +7,21 @@ let
     tag = "1";
     contents = [ pkgs.busybox ];
   };
+  # Another image under the same name and tag, as a moving tag gives.
+  moved = pkgs.dockerTools.buildLayeredImage {
+    name = "localhost/losos-hello";
+    tag = "1";
+    contents = [
+      pkgs.busybox
+      (pkgs.writeTextDir "moved" "")
+    ];
+  };
   meta = {
     port = 8095;
     images = [ "${image}" ];
   };
   # A page that answers with its version, a secret and a config beside it.
-  board = version: secret: extra: {
+  board = version: secret: meta: extra: {
     release = "board";
     title = "Board";
     compose = builtins.toJSON {
@@ -23,10 +32,10 @@ let
           command = [
             "sh"
             "-c"
-            "cat /run/secrets/pw > /data/seen; cp /settings /data/settings; echo ${version} > /tmp/index.html; exec httpd -f -p 8095 -h /tmp"
+            "cat /run/secrets/pw > /data/seen; cp /settings /data/settings; echo ${version} > /tmp/index.html; exec httpd -f -p ${toString meta.port} -h /tmp"
           ];
           tmpfs = "/tmp";
-          ports = [ "8095" ];
+          ports = [ (toString meta.port) ];
           secrets = [ "pw" ];
           configs = [ "settings" ];
           volumes = [ "data:/data" ];
@@ -36,7 +45,7 @@ let
               "wget"
               "-qO"
               "/dev/null"
-              "http://127.0.0.1:8095/"
+              "http://127.0.0.1:${toString meta.port}/"
             ];
             interval = "5s";
             timeout = "20s";
@@ -64,10 +73,26 @@ let
     };
   };
   apps = {
-    first = board "one" "swordfish" { };
-    # Starts, and never passes its check.
-    sick = board "two" "swordfish" { command = [ "sleep" "100000" ]; };
-    third = board "three" "hunter2" { };
+    first = board "one" "swordfish" meta { };
+    # Starts, and never passes its check, on another port and another image.
+    sick = board "two" "swordfish" {
+      port = 8096;
+      images = [ "${moved}" ];
+    } { command = [ "sleep" "100000" ]; };
+    third = board "three" "hunter2" meta { };
+    # Ends well each time, and is started again each time.
+    ends = {
+      release = "ends";
+      title = "Ends";
+      compose = builtins.toJSON {
+        "x-losos".images = [ "${image}" ];
+        services.job = {
+          image = "localhost/losos-hello:1";
+          command = [ "true" ];
+        };
+      };
+      files = { };
+    };
   };
   bodies = pkgs.linkFarm "apps-update-bodies" (
     pkgs.lib.mapAttrsToList (name: app: {
