@@ -19,7 +19,9 @@ impl Shelf {
         if let Some(copy) = self.held_in(&mut held, &record.name)? {
             let copy = copy.lock().unwrap_or_else(PoisonError::into_inner);
             let meta = copy.store.meta()?;
-            anyhow::ensure!(meta.record == *record, "another volume has this name");
+            if meta.record != *record {
+                return Ok(Reply::Taken);
+            }
             return Ok(Reply::Done {
                 version: meta.version,
             });

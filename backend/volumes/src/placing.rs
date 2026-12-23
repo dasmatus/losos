@@ -7,6 +7,7 @@ use futures_util::future::join_all;
 
 use crate::link::Link as _;
 use crate::message::{Reply, Request};
+use crate::naming::Clash;
 use crate::record::Record;
 use crate::relay::Relay;
 use crate::state::{About, State};
@@ -114,7 +115,8 @@ impl Places {
                 alive.push(record);
             }
         }
-        ensure!(alive.len() < 2, "two volumes are called {name}");
+        let one = alive.len() < 2;
+        ensure!(one, Clash(format!("two volumes are called {name}")));
         Ok((alive.pop(), silent))
     }
 

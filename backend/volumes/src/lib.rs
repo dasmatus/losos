@@ -31,6 +31,7 @@ pub mod relay;
 pub mod rooms;
 pub mod share;
 pub mod shelf;
+mod spare;
 pub mod staging;
 pub mod state;
 mod step;

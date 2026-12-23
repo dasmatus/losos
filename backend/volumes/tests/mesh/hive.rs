@@ -87,8 +87,9 @@ impl Hive {
             let asked = Message::<Request>::decode(&asked).ok()?;
             let renamed = asked.head == Request::About;
             if matches!(asked.head, Request::Create { .. }) {
-                let made = rival.lock().expect("rival").take();
-                if let Some(record) = made {
+                // Held till it is made, so no copy of box0's comes first.
+                let mut rival = rival.lock().expect("rival");
+                if let Some(record) = rival.take() {
                     let at = hosts.iter().find(|host| host.name == record.boxes[0])?;
                     let made = at.shelf.answer(&at.name, Request::Create { record }.into());
                     assert!(matches!(made.head, Reply::Done { .. }), "{made:?}");
