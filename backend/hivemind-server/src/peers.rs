@@ -37,6 +37,8 @@ impl Index {
         let sql = "INSERT INTO peers (box, public, url) VALUES (?1, ?2, ?3) \
                    ON CONFLICT(box) DO UPDATE SET public = ?2, url = ?3";
         self.conn
+            .lock()
+            .await
             .execute(
                 sql,
                 (peer.name.as_str(), peer.public.clone(), peer.url.as_str()),
@@ -58,10 +60,8 @@ impl Index {
     /// # Errors
     /// Turso's.
     pub async fn peers(&self) -> Result<Vec<Peer>, IndexError> {
-        let mut rows = self
-            .conn
-            .query("SELECT box, public, url FROM peers", ())
-            .await?;
+        let conn = self.conn.lock().await;
+        let mut rows = conn.query("SELECT box, public, url FROM peers", ()).await?;
         let mut out = Vec::new();
         while let Some(row) = rows.next().await? {
             if let (Value::Text(name), Value::Blob(public), Value::Text(url)) =

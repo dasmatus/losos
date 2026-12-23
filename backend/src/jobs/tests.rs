@@ -71,9 +71,10 @@ impl JobEngine for Fake {
         })
     }
 
-    fn logs(&self, _id: &str) -> anyhow::Result<Logs> {
+    fn logs(&self, id: &str) -> anyhow::Result<Logs> {
+        let there = self.running().iter().any(|one| one == id);
         Ok(Logs {
-            text: "hello\n".into(),
+            text: if there { "hello\n" } else { "" }.into(),
             cut: false,
         })
     }

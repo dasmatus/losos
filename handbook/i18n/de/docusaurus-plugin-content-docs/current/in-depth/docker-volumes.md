@@ -1,0 +1,145 @@
+---
+title: Docker-Volumes auf mehreren Boxen
+sidebar_position: 12
+mdx:
+  format: md
+---
+
+# Docker-Volumes auf mehreren Boxen
+
+Ein gewöhnliches Docker-Volume bleibt auf der Box, die es angelegt hat.
+Verschiebt der Swarm einen Dienst auf eine andere Box, startet er dort mit
+einem leeren Volume. Der Volume-Treiber `losos` hält ein Volume in mehreren
+Kopien auf Boxen, die über [Hivemind](hivemind.md) gekoppelt sind. So sind
+die Daten überall da, wo der Dienst startet. Jede Box im Mesh hat den
+Treiber.
+
+## Eines anfordern
+
+In einer Compose-Datei:
+
+```yaml
+services:
+  db:
+    image: postgres:17
+    volumes:
+      - db:/var/lib/postgresql/data
+volumes:
+  db:
+    driver: losos
+    driver_opts:
+      size: 20G
+      copies: "3"
+```
+
+Für einen einzelnen Dienst dasselbe als Mount:
+`--mount type=volume,src=db,dst=/data,volume-driver=losos,volume-opt=size=20G,volume-opt=copies=3`.
+
+| Option | Bedeutung | Ohne sie |
+| --- | --- | --- |
+| `size` | Die Größe des Volumes, von `64M` bis `4T`. Sie bleibt, wie sie angelegt wurde. | `10G` |
+| `copies` | Auf wie vielen Boxen es liegt, von 1 bis 5. | `3` |
+
+Ein Name meint auf jeder Box dasselbe Volume, solange es dasselbe
+Docker-Konto ist. Die Apps des Besitzers und die Dienste des Mesh können
+beide ein Volume `db` haben, und keines sieht das andere. Die erste Kopie liegt auf der
+Box, die das Volume anlegt, die anderen auf den gekoppelten Boxen, die ihren
+Speicher teilen und am meisten Platz haben. Jede davon muss mit allen anderen
+gekoppelt sein. Gibt es zu wenige solche Boxen, zeigt Docker den Grund und
+legt kein Volume an. Platz wird erst mit den geschriebenen Daten belegt,
+nicht am Anfang.
+
+Eine gekoppelte Box, die aus ist, kann ein Volume mit dem gewünschten Namen
+halten, und ein leeres neues darf nicht an seine Stelle treten. Ein neues
+Volume braucht deshalb mehr Kopien (`copies`), als gekoppelte Boxen nicht
+antworten. Sonst nennt Docker diese Boxen: Schalten Sie sie ein, entkoppeln
+Sie sie oder verlangen Sie mehr Kopien.
+
+## Was eine ausgeschaltete Box kostet
+
+Ein Schreibvorgang, den eine App auf die Platte erzwungen hat (`fsync`),
+liegt auf der Mehrheit der Kopien, bevor die App weiterläuft.
+
+| Kopien | Boxen, die aus sein dürfen |
+| --- | --- |
+| 1 oder 2 | keine |
+| 3 oder 4 | eine |
+| 5 | zwei |
+
+Immer nur eine Box hängt ein Volume ein. Mehrere Container auf dieser Box
+können es gemeinsam nutzen. Verliert die Box den Strom, startet der Swarm den
+Dienst anderswo, und die neue Box übernimmt das Volume, sobald die alte rund
+30 Sekunden still war. Alles vorher Erzwungene ist da. Was eine App
+geschrieben und nie erzwungen hat, kann verloren gehen, wie bei jedem
+Computer, der den Strom verliert.
+
+Solange zu wenige Kopien erreichbar sind, wartet ein erzwungener
+Schreibvorgang und die App mit ihm. Er läuft von selbst weiter, wenn genug
+Boxen zurück sind. Eine Box, die aus war, holt die verpassten Blöcke nach,
+während der Dienst weiterläuft. Eine Box, die zurückkommt und glaubt, das
+Volume noch zu haben, kann nichts ändern: Die anderen Kopien lehnen ihre
+Schreibvorgänge ab.
+
+`docker volume inspect` zeigt die Größe, die Boxen und auf der Box, die es
+eingehängt hat, einen Zustand: `ready`, wenn jede Kopie alles hat,
+`degraded`, wenn die Mehrheit alles hat, `stalled`, wenn Schreibvorgänge
+warten.
+
+Ein Update eines Dienstes mit einem solchen Volume muss die alte Aufgabe
+stoppen, bevor es die neue startet (`order: stop-first`, die Voreinstellung
+des Swarms).
+
+## Eines löschen
+
+`docker volume rm` löscht jede Kopie. Es weigert sich, solange eine Box das
+Volume eingehängt hat und wenn die Mehrheit seiner Boxen nicht gefragt werden
+kann. Eine Box, die aus war, löscht ihre Kopie von selbst, wenige Minuten
+nachdem sie zurück ist.
+
+## Wer es lesen kann
+
+Die Kopien reisen über die versiegelten Verbindungen von Hivemind und liegen
+auf der verschlüsselten Platte jeder Box. Vor den Boxen, die sie halten, sind
+sie nicht versiegelt: Eine gekoppelte Box, die ihren Speicher teilt, kann die
+Volumes lesen, die sie hält, und eine gekoppelte Box kann die Blöcke jedes
+Volumes anfordern. Bei den Dateien der Personen in einem Hive ist das anders.
+Koppeln Sie nur Boxen, deren Besitzern Sie die Daten der Dienste anvertrauen.
+
+Auf einer Box liegt ein eingehängtes Volume in einem Ordner, den nur der
+Docker seines eigenen Kontos betreten darf.
+
+## Wie es funktioniert
+
+Die Kopien hält `losos-hivemind`, jede als SQLite-Datei unter
+`/var/lib/losos-hivemind/volumes`. Gekoppelten Boxen antwortet es dafür auf
+demselben LAN-Port und über dieselben Verbindungen wie der Rest von Hivemind.
+
+`losos-volumes`, ein Dienst, der als root läuft, ist das Volume-Plugin für
+Docker. Ein eingehängtes Volume reicht er dem Kernel der Box über einen
+Unix-Socket (NBD) als Platte mit dem Dateisystem ext4. Erzwingt das
+Dateisystem ein Schreiben, gehen alle seit dem letzten Mal geschriebenen
+Blöcke an jede Kopie, als ein Schritt von einer Version zur nächsten. Eine
+Kopie nimmt den Schritt ganz oder gar nicht, und nur, wenn sie auf der
+Version davor steht.
+
+Zum Einhängen bittet eine Box die Kopien um das Versprechen, keinen älteren
+Schreiber mehr anzunehmen, und braucht es von der Mehrheit. Zwei Mehrheiten
+haben immer eine Box gemeinsam, also hat eine dieser Kopien den letzten
+erzwungenen Schreibvorgang. Der neue Schreiber bringt eine Mehrheit auf diese
+Version, bevor sich das Volume öffnet.
+
+`nix/tests/swarm-volumes.nix` startet drei Boxen und einen Dienst, der auf
+einem solchen Volume zählt. Die Box, auf der er läuft, verliert den Strom,
+und der Dienst zählt auf einer anderen Box von derselben Zahl weiter. Die
+erste Box kommt zurück und holt auf, dann verliert die zweite den Strom, und
+die erste macht weiter.
+
+## Grenzen
+
+- Die Boxen und die Größe stehen beim Anlegen fest. Verlässt eine Box das
+  Mesh für immer, zieht ihre Kopie nicht um.
+- Ein erzwungener Schreibvorgang wartet auf das Netz. Eine Datenbank auf
+  einem solchen Volume ist langsamer als auf der eigenen Platte der Box.
+- Alle Kopien liegen auf Boxen, die einander in einem LAN erreichen.
+- Jedes Konto kann auf einer Box höchstens 16 dieser Volumes gleichzeitig
+  eingehängt haben.
