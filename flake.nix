@@ -1009,8 +1009,7 @@
         # Two appliances join one Swarm through an edge; no volume moves between them.
         losos-mesh-storage = import ./nix/tests/mesh-storage.nix { inherit pkgs; };
         losos-console = import ./nix/tests/console.nix { inherit pkgs common; };
-        # The text search behind the admin palette: the cloud index pass in its
-        # sandbox, PDFs, a changed file, the Git search and who may ask.
+        # The palette's text search: the index in its sandbox, PDFs, a changed file, Git, who may ask.
         losos-search = import ./nix/tests/search.nix { inherit pkgs; };
         # Not a VM: the Sheets module's service, socket and nginx route.
         losos-sheets = import ./nix/tests/sheets.nix {

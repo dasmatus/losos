@@ -12,9 +12,11 @@ mod hive;
 pub mod mesh;
 mod offer;
 mod overlay;
+mod promote;
 mod prune;
 mod swarm;
 mod tend;
+mod wake;
 
 pub use account::Account;
 pub use daemon::Daemon;

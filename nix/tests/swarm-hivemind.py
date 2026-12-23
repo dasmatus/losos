@@ -1,6 +1,34 @@
 # The script of nix/tests/swarm-hivemind.nix, after swarm-boxes.py: the
-# Swarm runs a service and loses a box. `image` (the test image's tarball)
+# Swarm mends itself after a failed join, runs a service and loses a box. `image` (the test image's tarball)
 # is set by the Nix file.
+with subtest("a box left a worker beside its dead manager entry is promoted"):
+    gamma.succeed("systemctl stop lososd")
+    old = gamma.succeed(f"{docker} info --format '{{{{.Swarm.NodeID}}}}'").strip()
+    # What a join that failed half way leaves: a dead manager entry, and the
+    # box back under a new id as a worker.
+    gamma.succeed(f"{docker} swarm leave --force")
+    token = alpha.succeed(f"{docker} swarm join-token -q worker").strip()
+    alpha_ip, gamma_ip = address(alpha), address(gamma)
+    gamma.succeed(
+        f"{docker} swarm join --token {token} --listen-addr 0.0.0.0:2377 --advertise-addr {gamma_ip}"
+        f" $(sed 's/^/--data-path-addr /' /run/losos-swarm-net/address 2>/dev/null) {alpha_ip}:2377"
+    )
+    new = gamma.succeed(f"{docker} info --format '{{{{.Swarm.NodeID}}}}'").strip()
+    def entry(node_id):
+        return next((n for n in nodes_seen(alpha) if n["ID"] == node_id), None)
+    until("gamma ready under its new id", lambda: (entry(new) or {}).get("Status") == "Ready")
+    print(alpha.succeed(f"{docker} node ls"))
+    # Its box has not offered this node yet, so no manager promotes it.
+    time.sleep(60)
+    assert new != old and entry(new)["ManagerStatus"] == "", entry(new)
+    gamma.succeed("systemctl start lososd")
+    until("gamma a manager again", lambda: (entry(new) or {}).get("ManagerStatus") == "Reachable", 300)
+    until("the dead entry gone", lambda: entry(old) is None, 300)
+    print(alpha.succeed(f"{docker} node ls"))
+    journals = [n.execute("journalctl -u lososd -o cat | grep 'promoted gamma to a manager'") for n in [alpha, beta]]
+    print(journals)
+    assert any(code == 0 for code, _ in journals), journals
+
 with subtest("a service replicated over the Swarm answers on every box"):
     for node in boxes:
         node.succeed(f"{docker} load < {image}")
