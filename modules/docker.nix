@@ -78,8 +78,14 @@ let
   # The daemon, inside rootlesskit's namespaces. The flags that matter:
   # pasta copies the host's addresses in; implicit ports bind on the host;
   # /etc and /run are copied up so dockerd can write its own; no bridge; the
-  # iptables are the namespace's own, never the host's, and overlays need
-  # them. An overlay's packets leave room for the data path's two headers.
+  # firewall is the namespace's own, never the host's, and nftables because
+  # Docker's other load balancer, IPVS, is closed to a rootless daemon. An
+  # overlay's packets leave room for the data path's two headers.
+  # With nftables Docker leaves turning on forwarding to whoever starts it.
+  dockerd = pkgs.writeShellScript "losos-dockerd" ''
+    echo 1 >/proc/sys/net/ipv4/ip_forward
+    exec ${pkgs.docker}/bin/dockerd "$@"
+  '';
   daemon =
     account:
     lib.escapeShellArgs [
@@ -90,13 +96,14 @@ let
       "--copy-up=/run"
       "--state-dir=${run account}/rootlesskit"
       "--propagation=rslave"
-      "${pkgs.docker}/bin/dockerd"
+      "${dockerd}"
       "--host=unix://${run account}/docker.sock"
       "--data-root=${state account}/data"
       "--exec-root=${run account}/exec"
       "--pidfile=${run account}/docker.pid"
       "--bridge=none"
       "--iptables=true"
+      "--firewall-backend=nftables"
       "--ip6tables=false"
       "--default-network-opt=overlay=com.docker.network.driver.mtu=1350"
       "--exec-opt"
@@ -111,10 +118,12 @@ let
   # loses /dev/kvm follows on its next boot.
   start = account: import ./docker/start.nix {
     inherit pkgs;
+    inherit (swarm account) before;
     kvm = lib.boolToString cfg.kvm;
   } account (daemon account);
 
   manager = import ./docker/user-manager.nix { inherit pkgs lib; };
+  swarm = import ./docker/swarm-unit.nix { inherit config lib pkgs; };
 
   user = import ./docker/user.nix;
 
@@ -129,7 +138,7 @@ let
         "apparmor.service"
         "linger-users.service"
       ];
-      wants = [ "network-online.target" ];
+      wants = [ "network-online.target" ] ++ (swarm account).wants;
       # newuidmap and newgidmap are setuid wrappers; rootlesskit finds
       # them, pasta and the rest on PATH.
       path = [
@@ -138,6 +147,7 @@ let
         pkgs.rootlesskit
         (import ./docker/pasta.nix { inherit pkgs account; })
         pkgs.passt
+        pkgs.nftables
         pkgs.iproute2
         pkgs.util-linux
       ];
@@ -161,7 +171,7 @@ let
         RestartSec = 5;
       }
       // import ./docker/sandbox.nix
-      // import ./docker/swarm-unit.nix { inherit config lib pkgs; } account;
+      // (swarm account).serviceConfig;
     };
   };
 in
@@ -176,8 +186,6 @@ in
     # The Docker client for lososd's own calls and for the VM tests; it
     # reaches no daemon without DOCKER_HOST and root.
     environment.systemPackages = [ pkgs.docker-client ];
-    networking.firewall.allowedTCPPorts = lib.mkIf config.losos.cluster.enable [ 2377 7946 ];
-    networking.firewall.allowedUDPPorts = lib.mkIf config.losos.cluster.enable [ 7946 ];
     # Root's own daemon would be a second, privileged way in.
     assertions = [
       {

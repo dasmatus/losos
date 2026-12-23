@@ -4,17 +4,22 @@
 # Three boxes with the real lososd, its plugins and their own firewall, in
 # one Swarm started and joined through lososd's API: `a` manages, `b` and `c`
 # work. `c` never runs a task of the service, so what it answers came over
-# an overlay. The test checks:
+# an overlay, and it runs the mesh's daemon without losos.cluster.enable. The
+# test checks:
 #
+#   0. a Swarm made the way an older LosOS made it, its encrypted overlay
+#      included, reaches across boxes once the daemons were started again;
 #   1. names: the service's address and each task's, from another box;
-#   2. the service address and the published port reach both tasks in turn,
+#   2. the service address and the published port reach both tasks,
 #      the port on every box, `c` included;
 #   3. between boxes everything is WireGuard: no VXLAN and none of the
 #      service's words on the wire, and only Swarm's own boxes as peers;
 #   4. large answers arrive whole, over one made with `--opt encrypted` too;
 #   5. the tasks change, the service is made again on the same port, a
 #      daemon restarts with an old Swarm's address, a box dies: the next
-#      requests go to the tasks that are there.
+#      requests go to the tasks that are there;
+#   6. root puts the data path in the daemon's namespace alone, whatever
+#      process the daemon's user names.
 { pkgs }:
 
 let
@@ -82,7 +87,13 @@ pkgs.testers.runNixOSTest {
   nodes = {
     a = box;
     b = box;
-    c = box;
+    c =
+      { lib, ... }:
+      {
+        imports = [ box ];
+        losos.cluster.enable = lib.mkForce false;
+        losos.docker.mesh = true;
+      };
   };
   testScript = builtins.readFile ./swarm-net.py;
 }

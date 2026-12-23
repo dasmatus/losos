@@ -1,6 +1,6 @@
 # The encrypted data path of the mesh's Swarm (swarm-net.nix): the
 # WireGuard device `losos-swarm` in the namespace of the daemon that is in
-# the mesh.
+# the mesh (swarm-link.sh).
 #
 # The device is made on the host and then moved, so its UDP socket stays on
 # the box's LAN port while the daemon sees only the device. The box's data
@@ -19,10 +19,11 @@
 }:
 let
   cfg = config.losos.docker;
-  on = cfg.enable && config.losos.cluster.enable;
-  inherit (config.lososInternal.swarmNet) account port;
+  inherit (config.lososInternal.swarmNet) enable account;
+  # WireGuard on UDP, the public key on TCP. The same on every box: the
+  # swarmnet plugin asks the others there.
+  port = 4790;
   dir = "/run/losos-swarm-net";
-  link = "losos-swarm";
   credential = "swarm-net-key";
 
   # The credential is hex; wg takes base64.
@@ -31,6 +32,7 @@ let
   '';
   tools = [
     pkgs.coreutils
+    pkgs.gnugrep
     pkgs.iproute2
     pkgs.util-linux
     pkgs.wireguard-tools
@@ -60,21 +62,23 @@ let
 in
 {
   options.lososInternal.swarmNet = {
+    enable = lib.mkOption {
+      type = lib.types.bool;
+      default =
+        cfg.enable
+        && (config.losos.cluster.enable || (cfg.mesh && config.losos.backend.package != null));
+      internal = true;
+      description = "Whether this box runs the mesh's daemon with lososd beside it, which finds the data path's peers. An edge has no lososd.";
+    };
     account = lib.mkOption {
       type = lib.types.str;
-      default = "notshared";
+      default = "mesh";
       internal = true;
       description = "The account whose daemon is in the mesh's Swarm.";
     };
-    port = lib.mkOption {
-      type = lib.types.port;
-      default = 4790;
-      internal = true;
-      description = "The data path's port: WireGuard on UDP, the public key on TCP.";
-    };
   };
 
-  config = lib.mkIf on {
+  config = lib.mkIf enable {
     losos.credentials.entries.${credential} = {
       app = "mesh";
       description = "The key of this box's encrypted Swarm overlay traffic; its public half is the box's address there.";
@@ -87,8 +91,17 @@ in
 
     boot.kernelModules = [ "wireguard" ];
 
-    networking.firewall.allowedUDPPorts = [ port ];
-    networking.firewall.allowedTCPPorts = [ port ];
+    # With Swarm's own two, manager and gossip, where nothing listens outside
+    # of a Swarm. VXLAN's stays shut: overlays go through the device.
+    networking.firewall.allowedUDPPorts = [
+      7946
+      port
+    ];
+    networking.firewall.allowedTCPPorts = [
+      2377
+      7946
+      port
+    ];
 
     # The public key and the address, before the daemon and lososd ask.
     systemd.services.losos-swarm-key = {
@@ -116,42 +129,25 @@ in
       };
     };
 
-    # Started by the daemon each time it comes up.
+    # Wanted by the daemon, so it runs again each time that comes up.
     systemd.services.losos-swarm-link = {
       description = "The encrypted Swarm data path in the ${account} Docker";
       requires = [ "losos-swarm-key.service" ];
+      bindsTo = [ "losos-docker-${account}.service" ];
       after = [
         "losos-swarm-key.service"
         "losos-docker-${account}.service"
       ];
+      environment = {
+        ACCOUNT = account;
+        PORT = toString port;
+        LINK = "losos-swarm";
+      };
       path = tools;
       script = ''
         set -euo pipefail
         ${private}
-        pid=/run/losos-docker/${account}/rootlesskit/child_pid
-        for _ in $(seq 60); do
-          [ -s "$pid" ] && break
-          sleep 1
-        done
-        pid=$(<"$pid")
-        inside() { nsenter -t "$pid" -n "$@"; }
-        inside ip link del ${link} 2>/dev/null || true
-        ip link del ${link} 2>/dev/null || true
-        ip link add ${link} type wireguard
-        wg set ${link} listen-port ${toString port} private-key <(private)
-        ip link set ${link} netns "$pid"
-        # On lo, not on the device: a second address on a device leaves
-        # Docker unable to choose the one it listens on.
-        inside ip addr replace "$(<${dir}/address)/128" dev lo
-        # Above the LAN's 1500 on purpose: an overlay made with Docker's
-        # default size still fits, and WireGuard's own packets are split.
-        inside ip link set ${link} mtu 1600
-        # The last namespace has the port until the kernel is done with it.
-        for _ in $(seq 30); do
-          inside ip link set ${link} up && break
-          sleep 1
-        done
-        inside ip route replace fd00::/8 dev ${link}
+        ${builtins.readFile ./swarm-link.sh}
       '';
       serviceConfig = sandbox // {
         Type = "oneshot";

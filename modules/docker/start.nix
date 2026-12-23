@@ -11,7 +11,13 @@
 # machine that QEMU emulates (TCG, `systemd-detect-virt` says qemu) the
 # emulated VT-x or AMD-V cannot run libkrun's guest (KVM_EXIT_INTERNAL_ERROR),
 # so such a box keeps runc.
-{ pkgs, kvm }:
+#
+# `before` runs last before the daemon (swarm-unit.nix).
+{
+  pkgs,
+  kvm,
+  before,
+}:
 account: daemon:
 pkgs.writeShellScript "losos-docker-${account}" ''
   runtime=losos-runc
@@ -46,6 +52,7 @@ pkgs.writeShellScript "losos-docker-${account}" ''
     exit 75
   fi
   export DBUS_SESSION_BUS_ADDRESS="unix:path=$bus"
+  ${before}
   echo "default runtime: $runtime" >&2
   exec ${daemon} --default-runtime="$runtime"
 ''

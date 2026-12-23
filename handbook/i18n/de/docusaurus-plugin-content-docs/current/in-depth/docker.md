@@ -191,24 +191,23 @@ beiden Boxen antwortet.
 
 ### Swarm-Netze ohne root
 
-Zwei Dinge, die ein Swarm braucht, verweigert der Kernel einem rootless
-Docker. Das Plugin `swarmnet` von lososd und zwei kleine Units auf der Box
-übernehmen sie.
+Der Kernel erlaubt einem rootless Docker weniger, als ein Swarm braucht. Zwei
+Dinge helfen ihm.
 
-**Lastverteilung.** Docker verteilt Anfragen mit IPVS, das nur root der Box
-einrichten darf. Alle drei Sekunden fragt das Plugin jeden Daemon, welche
-Tasks hinter welchem Dienst stehen, und schreibt dieselben Regeln für
-nftables. `losos-swarm-net@<Konto>` wendet sie an. Die Unit läuft als
-`docker-<Konto>` in den Namespaces des Daemons, ist also dort root und auf der
-Box niemand. Eine Anfrage an die Adresse eines Dienstes oder an seinen
-veröffentlichten Port auf irgendeiner Box des Swarms geht reihum an die
-Tasks. Kommen oder gehen Tasks, folgen die Regeln in etwa fünf Sekunden.
+**Lastverteilung.** Docker verteilt Anfragen sonst mit IPVS, das nur root der
+Box einrichten darf. Die Daemons hier nutzen stattdessen nftables
+(`--firewall-backend=nftables`), das in ihren eigenen Namespaces funktioniert.
+Eine Anfrage an die Adresse eines Dienstes oder an seinen veröffentlichten Port
+auf irgendeiner Box des Swarms geht an einen zufällig gewählten Task. Kommen
+oder gehen Tasks, ändert Docker die Regeln sofort.
 
 **Der Weg zwischen den Boxen.** Jede Box erzeugt einen WireGuard-Schlüssel
 und bewahrt ihn bei ihren anderen [Zugangsdaten](../reference/credentials.md) auf.
 `losos-swarm-link` legt das Gerät auf der Box an und verschiebt es in den
 Namespace des Daemons, der im Mesh ist. Der Verkehr aller Overlays läuft
-verschlüsselt hindurch. Die Adresse einer Box ist dort der Anfang des SHA-256
+verschlüsselt hindurch. Die Schlüssel der anderen Boxen findet das Plugin
+`swarmnet` von lososd, und `losos-swarm-net@mesh` gibt sie dem Gerät aus den
+Namespaces des Daemons heraus. Die Adresse einer Box ist dort der Anfang des SHA-256
 ihres öffentlichen Schlüssels. Swarm nennt seinen Mitgliedern die Adressen der
 anderen, also passt ein fremder Schlüssel zu keiner davon und wird abgelehnt.
 Ein Netz mit `--opt encrypted` funktioniert auch, und verschlüsselt
@@ -219,17 +218,17 @@ Namen brauchen nichts weiter: `web` ist die Adresse eines Dienstes, und
 in diesem Netz.
 
 `GET /api/swarm/net` zeigt, was das Plugin sieht: die Overlay-Netze jedes
-Daemons, die Tasks hinter jedem Dienst, die Boxen, die der verschlüsselte Weg
+Daemons, die Boxen in jedem davon, die Boxen, die der verschlüsselte Weg
 erreicht, und die, auf die er noch wartet.
 
 `nix/tests/swarm-net.nix` startet drei Boxen und prüft das alles von einer Box
-aus, auf der kein Task des Dienstes läuft: die Namen, beide Tasks reihum auf
+aus, auf der kein Task des Dienstes läuft: die Namen, beide Tasks auf
 dem veröffentlichten Port jeder Box, nichts Lesbares auf der Leitung, einen
 neu gestarteten Daemon und eine ausgeschaltete Box.
 
 Ein [Edge](../types/official-edge.md), der einen Swarm verwaltet, führt kein
-lososd aus. Overlays und veröffentlichte Ports funktionieren also auf den
-Boxen, nicht auf dem Edge selbst.
+lososd aus und hat keinen verschlüsselten Weg: Overlays reichen von Box zu Box,
+nicht bis zum Edge selbst.
 
 ### Beitritt über Hivemind
 

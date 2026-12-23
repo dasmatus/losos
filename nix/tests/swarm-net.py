@@ -3,8 +3,10 @@ import json
 import time
 
 boxes = [a, b, c]
-docker = "DOCKER_HOST=unix:///run/losos-docker/notshared/docker.sock docker"
-unit = "losos-docker-notshared.service"
+docker = "DOCKER_HOST=unix:///run/losos-docker/mesh/docker.sock docker"
+unit = "losos-docker-mesh.service"
+state = "/var/lib/losos-docker/mesh/data/swarm/docker-state.json"
+named = "/run/losos-docker/mesh/rootlesskit/child_pid"
 ip = {"a": "192.168.1.1", "b": "192.168.1.2", "c": "192.168.1.3"}
 
 
@@ -41,19 +43,24 @@ def told():
         )[1])
 
 
-def asked(node, command, times=6):
+def asked(node, command, times=20):
     """The tasks that answered, or nothing when a request failed."""
     code, out = node.execute(f"for i in $(seq {times}); do {command} || exit 1; done")
     return {line for line in out.splitlines() if line.startswith("salmon")} if code == 0 else set()
 
 
-def published(node, where, times=6):
+def published(node, where, times=20):
     return asked(node, f"curl -fsS --max-time 5 http://{where}:8080/", times)
 
 
 def probe(node, command, name="probe"):
     found = f"$({docker} ps -q -f label=com.docker.swarm.service.name={name})"
     return f"{docker} exec {found} {command}"
+
+
+def old(node, name):
+    """Who answers at `name`, asked from the old service's task on this box."""
+    return asked(node, probe(node, f"wget -T 5 -qO- http://{name}:18080/", "old"))
 
 
 def web(extra=""):
@@ -76,6 +83,26 @@ for node in boxes:
     node.wait_for_open_port(8082)
     node.succeed(f"{docker} load < /etc/tiny.tar")
 
+with subtest("a Swarm from before the data path: its networks reach across boxes after a restart"):
+    here = "--listen-addr 0.0.0.0:2377 --advertise-addr"
+    a.succeed(f"{docker} swarm init {here} {ip['a']}")
+    token = a.succeed(f"{docker} swarm join-token -q worker").strip()
+    b.succeed(f"{docker} swarm join {here} {ip['b']} --token {token} {ip['a']}:2377")
+    a.succeed(f"{docker} network create -d overlay --opt encrypted --attachable before")
+    a.succeed(
+        f"{docker} service create --detach --no-resolve-image --name old --mode global --network before tiny:1"
+    )
+    for node in [a, b]:
+        until("its own task", lambda: old(node, "127.0.0.1"))
+        assert not node.succeed(f"jq -r '.DataPathAddr // empty' {state}").strip()
+    for node in [a, b]:
+        node.succeed(f"systemctl restart {unit}")
+    for node in [a, b]:
+        until("both boxes' tasks on the old network", lambda: len(old(node, "old")) == 2, 900)
+        node.succeed(f"test \"$(jq -r .DataPathAddr {state})\" = \"$(cat /run/losos-swarm-net/address)\"")
+    for node in [b, a]:
+        node.succeed(f"{docker} swarm leave --force")
+
 with subtest("lososd forms one Swarm whose overlays use the boxes' own keys"):
     api(a, "POST", "/api/swarm/init", {"advertiseAddr": ip["a"]})
     token = a.succeed(f"{docker} swarm join-token -q worker").strip()
@@ -92,7 +119,7 @@ with subtest("lososd forms one Swarm whose overlays use the boxes' own keys"):
     )
     web()
 
-with subtest("a published port answers on every box, from both tasks in turn"):
+with subtest("a published port answers on every box, from both tasks"):
     until("both tasks from every box", lambda: everywhere(2), 900)
     for where in ip.values():
         assert len(published(c, where)) == 2, where
@@ -116,7 +143,7 @@ with subtest("nothing between the boxes is readable, and only Swarm's boxes are 
     assert not c.succeed("tcpdump -nr /tmp/wire udp port 4789 2>/dev/null").strip()
     c.fail("grep -qa salmon /tmp/wire")
     for node in boxes:
-        seen = next(d for d in api(node, "GET", "/api/swarm/net")["daemons"] if d["account"] == "notshared")
+        seen = next(d for d in api(node, "GET", "/api/swarm/net")["daemons"] if d["account"] == "mesh")
         print(node.name, json.dumps(seen))
         assert {box["at"] for box in seen["boxes"]} == set(ip.values()) - {ip[node.name]}, seen
         assert seen["waiting"] == [], seen
@@ -139,13 +166,25 @@ with subtest("fewer tasks, then the service made again on the same port"):
     until("the new tasks from every box", lambda: everywhere(2))
 
 with subtest("a daemon restarted, its Swarm older than its key, is back on the overlay"):
-    state = "/var/lib/losos-docker/notshared/data/swarm/docker-state.json"
     c.succeed(f"systemctl stop {unit}")
     c.succeed(f"jq '.DataPathAddr = \"\"' {state} > /tmp/s && cat /tmp/s > {state}")
     c.succeed(f"systemctl start {unit}")
     until("the box is back", lambda: len(published(c, ip["c"])) == 2, 900)
     c.succeed(f"test \"$(jq -r .DataPathAddr {state})\" = \"$(cat /run/losos-swarm-net/address)\"")
     until("the names are back", lambda: len(asked(c, probe(c, "wget -T 5 -qO- http://web:18080/"))) == 2)
+
+with subtest("root takes no namespace the daemon's user names: not the box's, not another process's"):
+    c.succeed("systemd-run --unit=other -p PrivateNetwork=yes sleep 100000")
+    other = c.succeed("systemctl show -P MainPID other").strip()
+    true = c.succeed(f"cat {named}").strip()
+    for told_pid in ["1", other]:
+        c.succeed(f"echo {told_pid} > {named}", "systemctl restart losos-swarm-link")
+        c.fail("ip link show losos-swarm")
+        c.fail("ip -6 route show table all | grep -q losos-swarm")
+        c.fail(f"nsenter -t {other} -n ip link show losos-swarm")
+        c.succeed(f"nsenter -t {true} -n ip link show losos-swarm")
+    c.succeed(f"echo {true} > {named}")
+    until("the path is back", lambda: len(published(c, ip["c"])) == 2)
 
 with subtest("a box dies: the port goes on answering from the task that is left"):
     b.crash()

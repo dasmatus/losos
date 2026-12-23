@@ -179,23 +179,22 @@ bežia, komu patria a kto môže otvoriť ich sockety. Potom spojí dvoch démon
 
 ### Siete Swarmu bez roota
 
-Dve veci, ktoré Swarm potrebuje, jadro Dockeru bez roota odmietne. Namiesto
-neho ich robí plugin `swarmnet` v lososd a dve malé jednotky na zariadení.
+Jadro dovolí Dockeru bez roota menej, než Swarm potrebuje. Pomôžu mu dve veci.
 
-**Rozdeľovanie záťaže.** Docker rozdeľuje požiadavky cez IPVS, ktoré smie
-nastaviť iba root zariadenia. Plugin sa každé tri sekundy opýta každého
-démona, ktoré úlohy stoja za ktorou službou, a zapíše rovnaké pravidlá pre
-nftables. Použije ich `losos-swarm-net@<účet>`. Beží ako `docker-<účet>` v
-menných priestoroch démona, takže je rootom tam a nikým na zariadení.
-Požiadavka na adresu služby alebo na jej publikovaný port na ktoromkoľvek
-zariadení Swarmu ide postupne na jednotlivé úlohy. Keď úlohy pribudnú alebo
-zmiznú, pravidlá sa prispôsobia asi do piatich sekúnd.
+**Rozdeľovanie záťaže.** Docker zvyčajne rozdeľuje požiadavky cez IPVS, ktoré
+smie nastaviť iba root zariadenia. Tunajší démoni namiesto toho používajú
+nftables (`--firewall-backend=nftables`), ktoré fungujú aj v ich vlastných
+menných priestoroch. Požiadavka na adresu služby alebo na jej publikovaný port
+na ktoromkoľvek zariadení Swarmu ide na náhodne vybranú úlohu služby. Keď úlohy
+pribudnú alebo zmiznú, Docker pravidlá hneď zmení.
 
 **Cesta medzi zariadeniami.** Každé zariadenie si vytvorí kľúč WireGuard a
 drží ho pri svojich ostatných [prístupových údajoch](../reference/credentials.md).
 `losos-swarm-link` vytvorí sieťové rozhranie na zariadení a presunie ho do
 menného priestoru démona, ktorý je v sieti mesh. Prevádzka všetkých
-prekryvných sietí ide cez neho šifrovaná. Adresa zariadenia je tam začiatok
+prekryvných sietí ide cez neho šifrovaná. Kľúče ostatných zariadení nájde
+plugin `swarmnet` v lososd a `losos-swarm-net@mesh` ich rozhraniu odovzdá
+zvnútra menných priestorov démona. Adresa zariadenia je tam začiatok
 SHA-256 jeho verejného kľúča. Swarm svojim členom oznamuje adresy ostatných,
 takže cudzí kľúč k žiadnej nepasuje a je odmietnutý. Sieť s `--opt encrypted`
 funguje tiež a šifruje ju WireGuard.
@@ -204,17 +203,17 @@ Mená nepotrebujú nič navyše: `web` je adresa služby a `tasks.web` sú adres
 jej úloh, na každom zariadení s kontajnerom v danej sieti.
 
 `GET /api/swarm/net` ukáže, čo plugin vidí: prekryvné siete každého démona,
-úlohy za každou službou, zariadenia, na ktoré šifrovaná cesta dosiahne, a tie,
-na ktoré ešte čaká.
+zariadenia v každej z nich, zariadenia, na ktoré šifrovaná cesta dosiahne, a
+tie, na ktoré ešte čaká.
 
 `nix/tests/swarm-net.nix` spustí tri zariadenia a toto všetko overí zo
-zariadenia, na ktorom nebeží žiadna úloha služby: mená, obe úlohy postupne na
+zariadenia, na ktorom nebeží žiadna úloha služby: mená, obe úlohy na
 publikovanom porte každého zariadenia, nič čitateľné na sieti, reštartovaného
 démona a vypnuté zariadenie.
 
 [Edge brána](../types/official-edge.md), ktorá spravuje Swarm, nemá lososd,
-takže prekryvné siete a publikované porty fungujú na zariadeniach, nie na
-samotnej bráne.
+a teda ani šifrovanú cestu: prekryvné siete siahajú od zariadenia k zariadeniu,
+nie na samotnú bránu.
 
 ### Pripojenie cez hivemind
 
