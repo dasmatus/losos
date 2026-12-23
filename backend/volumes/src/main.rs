@@ -14,6 +14,7 @@ use losos_volumes::mounts::Mounts;
 use losos_volumes::plugin::Plugin;
 use tokio::net::UnixListener;
 use tokio::signal::unix::{signal, SignalKind};
+use tokio::task::JoinHandle;
 
 /// Where the service finds what it needs; each from the environment.
 struct Config;
@@ -70,10 +71,10 @@ impl Service {
         let run = Config::path("LOSOS_VOLUMES_RUN", "/run/losos-volumes");
         let root = Config::path("LOSOS_VOLUMES_ROOT", "/var/lib/losos-volumes");
         let hive = Config::path("LOSOS_HIVEMIND_VOLUMES", "/run/losos-hivemind/volumes.sock");
-        let mut accounts = Vec::new();
+        let mut served = Vec::new();
         Device::clear(&root).await?;
         let mounts = Arc::new(Mounts::new(hive, run.clone(), root));
-        Self::welcome(&mut accounts, &run, &mounts)?;
+        Self::welcome(&mut served, &run, &mounts)?;
         tokio::spawn(Self::tidy(mounts.clone()));
         let mut stop = signal(SignalKind::terminate())?;
         let mut every = tokio::time::interval(Duration::from_secs(10));
@@ -83,13 +84,13 @@ impl Service {
                 _ = every.tick() => {}
             }
             mounts.sweep().await;
-            if let Err(error) = Self::welcome(&mut accounts, &run, &mounts) {
+            if let Err(error) = Self::welcome(&mut served, &run, &mounts) {
                 tracing::warn!("{error:#}");
             }
-            for account in &accounts {
-                let socket = format!("/run/losos-docker/{}/docker.sock", account.name);
+            for (name, _) in &served {
+                let socket = format!("/run/losos-docker/{name}/docker.sock");
                 if let Err(error) = Docker(socket.as_ref()).introduce().await {
-                    tracing::debug!("{}: {error:#}", account.name);
+                    tracing::debug!("{name}: {error:#}");
                 }
             }
         }
@@ -97,18 +98,31 @@ impl Service {
         Ok(())
     }
 
-    /// Serve every account that is not served yet.
+    /// Serve every account that is not served yet, and no longer those
+    /// that were switched off.
     fn welcome(
-        served: &mut Vec<Account>,
+        served: &mut Vec<(String, JoinHandle<()>)>,
         run: &std::path::Path,
         mounts: &Arc<Mounts>,
     ) -> anyhow::Result<()> {
-        for account in Config::accounts()? {
-            if served.iter().all(|one| one.name != account.name) {
+        let accounts = Config::accounts()?;
+        served.retain(|(name, serving)| {
+            let stays = accounts.iter().any(|account| account.name == *name);
+            if !stays {
+                tracing::info!("no longer answering the Docker of {name}");
+                mounts.dismiss(name);
+                serving.abort();
+                let _ = std::fs::remove_file(run.join(format!("{name}.sock")));
+            }
+            stays
+        });
+        for account in accounts {
+            if served.iter().all(|(name, _)| *name != account.name) {
                 mounts.admit(&account)?;
-                Self::serve(run, account.clone(), mounts.clone())?;
-                tracing::info!("answering the Docker of {}", account.name);
-                served.push(account);
+                let name = account.name.clone();
+                let serving = Self::serve(run, account, mounts.clone())?;
+                tracing::info!("answering the Docker of {name}");
+                served.push((name, serving));
             }
         }
         Ok(())
@@ -126,18 +140,21 @@ impl Service {
     }
 
     /// Answer one account's Docker on a socket only its user may open.
-    fn serve(run: &std::path::Path, account: Account, mounts: Arc<Mounts>) -> anyhow::Result<()> {
+    fn serve(
+        run: &std::path::Path,
+        account: Account,
+        mounts: Arc<Mounts>,
+    ) -> anyhow::Result<JoinHandle<()>> {
         let socket = run.join(format!("{}.sock", account.name));
         let _ = std::fs::remove_file(&socket);
         let listener = UnixListener::bind(&socket)?;
         std::fs::set_permissions(&socket, std::fs::Permissions::from_mode(0o600))?;
         chown(&socket, Some(account.user), Some(account.group))?;
         let router = Plugin { account, mounts }.router();
-        tokio::spawn(async move {
+        Ok(tokio::spawn(async move {
             if let Err(error) = axum::serve(listener, router).await {
                 tracing::error!("the plugin socket ended: {error}");
             }
-        });
-        Ok(())
+        }))
     }
 }

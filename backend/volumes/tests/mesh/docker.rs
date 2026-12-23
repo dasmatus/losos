@@ -84,3 +84,15 @@ async fn a_volume_is_never_mounted_through_a_link() {
     assert!(said.contains("no folder at"), "{said}");
     assert!(!hive.run.join("disk.sock").exists(), "no disk was made");
 }
+
+#[tokio::test]
+async fn an_account_that_was_switched_off_is_refused() {
+    let hive = Hive::new(1);
+    hive.create("mesh", "1").await.expect("made");
+    hive.mounts.dismiss("mesh");
+    let named = json!({ "Name": "db" });
+    let refused = hive.call("mesh", "Remove", &named).await;
+    assert!(refused.expect_err("off").contains("switched off"));
+    let list = hive.call("notshared", "List", &json!({})).await;
+    list.expect("the other account goes on");
+}

@@ -30,11 +30,12 @@ impl Record {
 
     /// Whether `name` may name a volume, and so a file: Docker's own rule,
     /// letters, digits, `_`, `.` and `-`, starting with a letter or digit.
+    /// An account's 128 fit with its own name before them.
     #[must_use]
     pub fn valid_name(name: &str) -> bool {
         let first = name.chars().next();
         first.is_some_and(|letter| letter.is_ascii_alphanumeric())
-            && name.len() <= 128
+            && name.len() <= 160
             && name
                 .chars()
                 .all(|letter| letter.is_ascii_alphanumeric() || "_.-".contains(letter))
