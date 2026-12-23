@@ -39,7 +39,6 @@ let
   window = pkgs.writeShellScript "losos-mesh-window" ''
     set -euo pipefail
     windows=/var/lib/losos-registrar/compute-windows.json
-    [ -e "$windows" ] || exit 0
     in_window() {
       local now s e tz="$3"
       case "$1" in [0-9][0-9]:[0-9][0-9]) ;; *) return 1 ;; esac
@@ -60,25 +59,29 @@ let
     # node id, its losos.node engine label, its losos.window node label
     # shellcheck disable=SC2086
     docker node inspect $nodes --format \
-      '{{.ID}}	{{index .Description.Engine.Labels "losos.node"}}	{{index .Spec.Labels "losos.window"}}' \
+      '{{.ID}}|{{index .Description.Engine.Labels "losos.node"}}|{{index .Spec.Labels "losos.window"}}' \
       > /run/losos-mesh-window/nodes
+    # No file, or one that cannot be read, opens nothing.
     jq -r '.nodes[] | [ .node_name, (.share_compute | tostring),
-        (.window_start // ""), (.window_end // ""), (.tz // "UTC"),
-        ((.idle // false) | tostring) ] | @tsv' "$windows" |
-    while IFS=$'\t' read -r name share start end tz idle; do
-      while IFS=$'\t' read -r id label now; do
-        [ "$label" = "$name" ] || continue
+        (.window_start // "-"), (.window_end // "-"), (.tz // "UTC"),
+        ((.idle // false) | tostring) ] | @tsv' "$windows" \
+      > /run/losos-mesh-window/rows || : > /run/losos-mesh-window/rows
+    # Every node, so one whose tenant is gone from the file closes too.
+    while IFS='|' read -r id label now; do
+      [ -n "$label" ] || continue
+      want=closed
+      while IFS=$'\t' read -r name share start end tz idle; do
         # Sharing on, inside the hours the owner gave, and not in use.
-        want=closed
-        if [ "$share" = true ] && [ "$idle" = true ] && in_window "$start" "$end" "$tz"; then
+        if [ "$name" = "$label" ] && [ "$share" = true ] && [ "$idle" = true ] \
+          && in_window "$start" "$end" "$tz"; then
           want=open
         fi
-        if [ "$now" != "$want" ]; then
-          docker node update --label-add "losos.window=$want" "$id" >/dev/null
-          echo "$name: $want"
-        fi
-      done < /run/losos-mesh-window/nodes
-    done
+      done < /run/losos-mesh-window/rows
+      if [ "$now" != "$want" ]; then
+        docker node update --label-add "losos.window=$want" "$id" >/dev/null
+        echo "$label: $want"
+      fi
+    done < /run/losos-mesh-window/nodes
   '';
 in
 {

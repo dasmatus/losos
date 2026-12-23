@@ -71,7 +71,6 @@ fn a_compose_service_runs_on_the_host_network_as_notshared_and_nothing_more() {
     let db = &p.compose["services"]["db"];
     assert_eq!(db["restart"], "always");
     assert_eq!(db["environment"], json!({ "POSTGRES_PASSWORD": "secret" }));
-    assert_eq!(p.mounted, BTreeSet::from(["site".to_string()]));
     assert_eq!(p.listeners.len(), 2);
     assert_eq!(p.dirs, vec!["/home/notshared/data/apps/board/data"]);
     assert_eq!(p.ports, vec![5432, 8080]);

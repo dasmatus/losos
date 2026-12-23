@@ -6,6 +6,7 @@
     ./docker.nix
     ./volumes.nix
     ./swarm-drain.nix
+    ./docker/swarm-move.nix
     ./docker/apparmor.nix
     ./docker/swarm-net.nix
   ];
