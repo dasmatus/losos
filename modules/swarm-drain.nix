@@ -9,6 +9,10 @@
 # once no Swarm task runs here lososd writes /run/losos/swarm-drained. The
 # stop waits for that, at most two minutes, then lets the box go down
 # anyway. Both files are on /run, so the box comes back offering "active".
+#
+# Only a Swarm the boxes form over hivemind (losos.autoprovision) has a box
+# manager to drain the node; in the edge's Swarm the box is a worker and
+# cannot, so the unit is not there and a shutdown does not wait.
 {
   config,
   lib,
@@ -16,7 +20,10 @@
   ...
 }:
 let
-  on = config.losos.cluster.enable && config.losos.backend.package != null;
+  on =
+    config.losos.cluster.enable
+    && config.losos.autoprovision.enable
+    && config.losos.backend.package != null;
   wait = pkgs.writeShellScript "losos-swarm-drain" ''
     ${pkgs.coreutils}/bin/install -d -m 0755 /run/losos
     ${pkgs.coreutils}/bin/touch /run/losos/swarm-drain

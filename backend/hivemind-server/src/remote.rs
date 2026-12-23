@@ -21,10 +21,14 @@ impl Service {
     /// [`Error::WrongId`] for an unpaired box or a wrong key;
     /// [`Error::Malformed`] when it cannot be reached.
     pub async fn dial(&self, name: &str) -> Result<Dialled, Error> {
+        self.dial_at(name, "/link").await
+    }
+
+    pub(crate) async fn dial_at(&self, name: &str, path: &str) -> Result<Dialled, Error> {
         let peer = self.index.peer(name).await.map_err(|_| Error::Storage)?;
         let peer = peer.ok_or(Error::WrongId)?;
         let pinned = PublicBytes::decode(&peer.public)?;
-        let (ws, _) = tokio_tungstenite::connect_async(format!("{}/link", peer.url))
+        let (ws, _) = tokio_tungstenite::connect_async(format!("{}{path}", peer.url))
             .await
             .map_err(|_| Error::Malformed)?;
         let me = Me {

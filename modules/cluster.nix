@@ -117,20 +117,9 @@ let
   joinStamp = "${meshTokenDir}/losos-mesh-join.args";
 in
 {
-  config = lib.mkMerge [
-    # ── What the k3s of older builds left behind ───────────────────────────
-    # Boxes ran a local k3s once. Its state is only a cluster that no longer
-    # exists: the apps' files are in the data domains, which this leaves
-    # alone. `!` keeps it to boot, when nothing is mounted in those folders.
-    {
-      systemd.tmpfiles.rules = map (dir: "R! ${dir}") [
-        "/var/lib/rancher/k3s"
-        "/var/lib/containerd"
-        "/var/lib/losos/k3s-static-pods"
-        "/persist/etc/rancher"
-      ];
-    }
+  imports = [ ./cluster-leftovers.nix ];
 
+  config = lib.mkMerge [
     # ── MESH cluster: Docker Swarm ─────────────────────────────────────────
     (lib.mkIf meshEnabled (lib.mkMerge [
       {
