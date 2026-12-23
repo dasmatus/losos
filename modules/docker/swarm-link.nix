@@ -62,7 +62,7 @@ in
   options.lososInternal.swarmNet = {
     account = lib.mkOption {
       type = lib.types.str;
-      default = "mesh";
+      default = "notshared";
       internal = true;
       description = "The account whose daemon is in the mesh's Swarm.";
     };

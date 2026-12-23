@@ -3,8 +3,8 @@ import json
 import time
 
 boxes = [a, b, c]
-docker = "DOCKER_HOST=unix:///run/losos-docker/mesh/docker.sock docker"
-unit = "losos-docker-mesh.service"
+docker = "DOCKER_HOST=unix:///run/losos-docker/notshared/docker.sock docker"
+unit = "losos-docker-notshared.service"
 ip = {"a": "192.168.1.1", "b": "192.168.1.2", "c": "192.168.1.3"}
 
 
@@ -116,7 +116,7 @@ with subtest("nothing between the boxes is readable, and only Swarm's boxes are 
     assert not c.succeed("tcpdump -nr /tmp/wire udp port 4789 2>/dev/null").strip()
     c.fail("grep -qa salmon /tmp/wire")
     for node in boxes:
-        seen = next(d for d in api(node, "GET", "/api/swarm/net")["daemons"] if d["account"] == "mesh")
+        seen = next(d for d in api(node, "GET", "/api/swarm/net")["daemons"] if d["account"] == "notshared")
         print(node.name, json.dumps(seen))
         assert {box["at"] for box in seen["boxes"]} == set(ip.values()) - {ip[node.name]}, seen
         assert seen["waiting"] == [], seen
@@ -139,7 +139,7 @@ with subtest("fewer tasks, then the service made again on the same port"):
     until("the new tasks from every box", lambda: everywhere(2))
 
 with subtest("a daemon restarted, its Swarm older than its key, is back on the overlay"):
-    state = "/var/lib/losos-docker/mesh/data/swarm/docker-state.json"
+    state = "/var/lib/losos-docker/notshared/data/swarm/docker-state.json"
     c.succeed(f"systemctl stop {unit}")
     c.succeed(f"jq '.DataPathAddr = \"\"' {state} > /tmp/s && cat /tmp/s > {state}")
     c.succeed(f"systemctl start {unit}")
