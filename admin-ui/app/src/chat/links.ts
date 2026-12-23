@@ -53,9 +53,11 @@ export function withoutCall(path: string): string {
 export function linkedRoom(search: string): { room: string; via: string[] } | null {
   const q = new URLSearchParams(search);
   const room = q.get("join");
-  if (room === null || !/^![^:\s]+:[^\s]+$/.test(room)) return null;
+  if (room === null || !/^![^:\s]+(:\S+)?$/.test(room)) return null;
   const via = q.get("via");
-  return { room, via: via !== null && via !== "" ? [via] : [room.slice(room.indexOf(":") + 1)] };
+  // From room version 12 an id names no server to join it over.
+  const named = via !== null && via !== "" ? via : room.split(":").slice(1).join(":");
+  return { room, via: named === "" ? [] : [named] };
 }
 
 /** Opens the room a `?join=` link names: at once when already in it, else

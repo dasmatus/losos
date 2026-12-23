@@ -31,6 +31,7 @@
 
 pub mod api;
 pub mod auth;
+mod chat_room;
 pub mod code;
 pub mod db;
 pub mod events;

@@ -9,9 +9,24 @@ struct Case {
     met: bool,
 }
 
+/// A set of rules, the example it is saved with, and part of the refusal.
 #[derive(serde::Deserialize)]
-struct Cases {
+struct Save {
+    rules: Vec<Rule>,
+    example: String,
+    refusal: Option<String>,
+}
+
+#[derive(serde::Deserialize)]
+struct Shared {
     cases: Vec<Case>,
+    saves: Vec<Save>,
+    /// Fine for whoever saves it, and impossible for Eva.
+    others: Save,
+}
+
+fn shared() -> Shared {
+    serde_json::from_str(include_str!("../../password-rules.json")).expect("the shared cases")
 }
 
 fn rule(check: Check) -> Rule {
@@ -34,9 +49,7 @@ fn saved(rules: Vec<Rule>, example: &str) -> Result<(), String> {
 
 #[test]
 fn every_shared_case_comes_out_as_written() {
-    let shared: Cases =
-        serde_json::from_str(include_str!("../../password-rules.json")).expect("the shared cases");
-    for case in shared.cases {
+    for (line, case) in shared().cases.into_iter().enumerate() {
         let setting = Setting {
             name: &case.name,
             now: case.now,
@@ -44,9 +57,8 @@ fn every_shared_case_comes_out_as_written() {
         assert_eq!(
             case.check.met(&case.password, setting),
             case.met,
-            "{:?} on {:?}",
-            case.check,
-            case.password
+            "case {line}: {:?}",
+            case.check
         );
         case.check.validate().expect("a rule that can be saved");
     }
@@ -54,16 +66,28 @@ fn every_shared_case_comes_out_as_written() {
 
 #[test]
 fn rules_are_saved_only_with_a_password_that_keeps_them() {
-    let sum = || rule(Check::DigitSum { total: 25 });
-    assert_eq!(saved(vec![sum()], "Salmon-river-997"), Ok(()));
-    let short = saved(vec![sum()], "S-997a").unwrap_err();
-    assert!(short.contains("at least 12"), "{short}");
-    let wrong = saved(vec![sum()], "Salmon-river-42").unwrap_err();
-    assert!(wrong.contains("add up to 25"), "{wrong}");
-    assert!(!wrong.contains("Salmon"), "{wrong}");
-    let clash = vec![sum(), rule(Check::DigitSum { total: 26 })];
-    assert!(saved(clash, "Salmon-river-997").is_err());
-    assert_eq!(saved(Vec::new(), ""), Ok(()), "no rules need no example");
+    for (line, save) in shared().saves.into_iter().enumerate() {
+        let answer = saved(save.rules, &save.example);
+        match (answer, save.refusal) {
+            (Ok(()), None) => {}
+            (Err(why), Some(part)) => {
+                assert!(why.contains(&part), "save {line}: {why}");
+                assert!(!why.contains(&save.example), "save {line} quotes it");
+            }
+            (answer, _) => panic!("save {line}: {answer:?}"),
+        }
+    }
+}
+
+#[test]
+fn rules_that_leave_somebody_without_a_password_are_refused() {
+    let case = shared().others;
+    let rules = PasswordRules { rules: case.rules };
+    let example = &case.example;
+    let now = eva().now;
+    assert_eq!(rules.suit(example, now, ["matus", "ida"]), Ok(()));
+    let why = rules.suit(example, now, ["matus", "eva"]).unwrap_err();
+    assert!(why.contains(case.refusal.as_deref().unwrap()), "{why}");
 }
 
 #[test]
@@ -89,16 +113,8 @@ fn a_rule_out_of_bounds_is_refused() {
         assert!(check.validate().is_err(), "{check:?}");
     }
     let many = vec![rule(Check::Month {}); 31];
-    assert!(saved(many, "Salmon-may-river-1").is_err());
-}
-
-#[test]
-fn a_refusal_is_in_the_administrators_words_when_there_are_some() {
-    let mut own = rule(Check::Month {});
-    own.label = "Name a month, please".to_string();
-    let rules = PasswordRules { rules: vec![own] };
-    let why = rules.keep("Salmon-river-42", eva()).unwrap_err();
-    assert!(why.ends_with("Name a month, please"), "{why}");
+    let why = saved(many, &shared().saves[0].example).unwrap_err();
+    assert!(why.contains("at most 30 rules"), "{why}");
 }
 
 #[test]
