@@ -442,12 +442,6 @@
   "losos.home.soon.pool.body": {
     "message": "Boxy za jedným edge serverom požičiavajú nevyužitý disk do jedného replikovaného úložiska."
   },
-  "losos.home.soon.secureboot.title": {
-    "message": "Podpísaný inštalátor"
-  },
-  "losos.home.soon.secureboot.body": {
-    "message": "Firmvér, ktorý dôveruje certifikátu LosOS, spustí inštalátor so zapnutým Secure Boot."
-  },
   "losos.home.soon.company.title": {
     "message": "Hotové riešenia pre firmy"
   },
@@ -471,15 +465,6 @@
   },
   "losos.home.soon.pool.switch": {
     "message": "Prepínač zdieľania, ktorý sa otvorí spolu s trhom"
-  },
-  "losos.home.soon.secureboot.ready": {
-    "message": "Inštalátor pripravený na podpis"
-  },
-  "losos.home.soon.secureboot.key": {
-    "message": "Podpisový kľúč LosOS"
-  },
-  "losos.home.soon.secureboot.releases": {
-    "message": "Podpis na každom vydaní"
   },
   "losos.home.soon.company.setup": {
     "message": "Firemné nasadenie s vlastným edge serverom kancelárie"
