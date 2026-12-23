@@ -133,7 +133,7 @@ There are two profiles. `losos-container` is for a container under runc.
 programs run inside the machine, so the monitor may not start any program on
 the box at all.
 
-`losos.hardening.apparmor` switches it off, from **Settings → Security**.
+AppArmor is always on; no setting switches it off.
 `nix/tests/docker-apparmor.nix` checks plain, privileged and Swarm containers.
 
 ## Swarm

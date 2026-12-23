@@ -5,7 +5,7 @@
 #   create, run   the bundle's config.json
 #   exec          the process file: runc starts a `docker exec`, health
 #                 checks included, with no profile unless that file names
-#                 one. crun gives it the container's own (inheritsOnExec)
+#                 one
 #
 # A container that was given /dev/kvm runs a machine of its own (QEMU), which
 # cannot use KVM inside another. Every call for it goes to `kvmOwner`, if there
@@ -21,7 +21,6 @@
   runtime,
   profile,
   kvmOwner ? null,
-  inheritsOnExec ? false,
 }:
 let
   jq = "${pkgs.jq}/bin/jq";
@@ -65,9 +64,7 @@ pkgs.writeShellScriptBin name ''
   ''}
   case "$command" in
     create | run) name_profile "$bundle/config.json" .process.apparmorProfile ;;
-    ${pkgs.lib.optionalString (!inheritsOnExec) ''
-      exec) name_profile "$process" .apparmorProfile ;;
-    ''}
+    exec) name_profile "$process" .apparmorProfile ;;
   esac
   exec "$runtime" "$@"
 ''

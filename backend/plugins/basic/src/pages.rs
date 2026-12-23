@@ -502,12 +502,7 @@ pub fn hardware(ctx: &Ctx, settings: &Value, rebuild: &Rebuild) -> Html {
 }
 
 pub const HARDWARE: &[&str] = &["gpuEnable"];
-pub const SECURITY: &[&str] = &[
-    "hardeningUsbguard",
-    "hardeningMalloc",
-    "hardeningApparmor",
-    "hardeningNosmt",
-];
+pub const SECURITY: &[&str] = &["hardeningUsbguard", "hardeningMalloc", "hardeningNosmt"];
 pub const NETWORK_SWITCHES: &[&str] = &["proxyEnable"];
 pub const NETWORK_TEXTS: &[&str] = &["hostName"];
 
@@ -519,7 +514,6 @@ pub fn security(ctx: &Ctx, settings: &Value, options: Option<&Value>, rebuild: &
     for (key, word) in [
         ("hardeningUsbguard", "usbguard"),
         ("hardeningMalloc", "malloc"),
-        ("hardeningApparmor", "apparmor"),
         ("hardeningNosmt", "nosmt"),
     ] {
         group = group.child(switch(

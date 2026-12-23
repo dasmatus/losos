@@ -45,7 +45,7 @@ itself, and the update path needs no edge.
 | Network      | Reachable from outside      | off, which is what makes it a box on its own      |
 | Store        | LosOS Repos                   | on                                                |
 | Hardware     | Graphics                    | off unless the box has a GPU you want pods to use |
-| Security     | the four extra protections  | off; each one costs something                     |
+| Security     | the three extra protections | off; each one costs something                     |
 
 :::tip[Moving to the next type]
 Switch **Reachable from outside** on while an edge is in reach, and the box

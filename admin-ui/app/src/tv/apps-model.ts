@@ -268,7 +268,6 @@ export interface TvSettings {
   readonly shareCompute: boolean;
   readonly computeWindowStart: string;
   readonly computeWindowEnd: string;
-  readonly hardeningApparmor: boolean;
   readonly hardeningMalloc: boolean;
   readonly hardeningNosmt: boolean;
   readonly hardeningUsbguard: boolean;
@@ -278,7 +277,7 @@ const flag = (on: boolean): TvSettingValue =>
   on ? { kind: "message", key: "tv.on" } : { kind: "message", key: "tv.off" };
 
 /** A curated summary, not the JSON: the host, what it shares, the compute
- *  window and the four hardening flags. Everything is read-only here. */
+ *  window and the three hardening flags. Everything is read-only here. */
 export function settingRows(settings: TvSettings): readonly TvSettingRow[] {
   const rows: TvSettingRow[] = [
     {
@@ -298,11 +297,6 @@ export function settingRows(settings: TvSettings): readonly TvSettingRow[] {
         settings.computeWindowStart !== "" && settings.computeWindowEnd !== ""
           ? { kind: "text", text: `${settings.computeWindowStart}–${settings.computeWindowEnd}` }
           : { kind: "message", key: "tv.settings.notSet" },
-    },
-    {
-      id: "apparmor",
-      label: "tv.settings.apparmor",
-      value: flag(settings.hardeningApparmor),
     },
     { id: "malloc", label: "tv.settings.malloc", value: flag(settings.hardeningMalloc) },
     { id: "nosmt", label: "tv.settings.nosmt", value: flag(settings.hardeningNosmt) },

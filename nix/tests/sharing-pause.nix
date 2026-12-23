@@ -43,7 +43,6 @@ let
       losos.cluster.shareCompute = false;
       losos.cluster.computeWindow.start = "23:00";
       losos.cluster.computeWindow.end = "07:00";
-      losos.hardening.apparmor = false;
       losos.hardening.malloc = false;
       losos.hardening.nosmt = false;
       losos.hardening.usbguard = false;
@@ -55,7 +54,7 @@ let
 
   ready =
     if after then
-      { text = "Waiting for an edge"; }
+      { text = "Waiting for an edge gateway"; }
     else
       {
         role = "switch";

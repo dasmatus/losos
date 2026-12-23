@@ -268,25 +268,24 @@ pub struct Settings {
     /// default case, not an edge case.
     pub compute_window_start: String,
     pub compute_window_end: String,
-    /// The four opt-in hardening flags (`losos.hardening.*`).
+    /// The three opt-in hardening flags (`losos.hardening.*`).
     /// They are settings rather than build-time constants for one reason: this
     /// appliance has no SSH and no shell login, so `modules/overrides.nix` —
     /// the file this struct is the parse of — is the only way to change a
     /// `losos.*` option on a running box. Declared in `options.nix` and absent
-    /// here, the four were not merely off by default, they were unreachable,
+    /// here, the three were not merely off by default, they were unreachable,
     /// which made them dead options on every box anyone installed.
     ///
-    /// They are four fields rather than one set because each carries a
-    /// different and unrelated cost, spelled out in `options.nix`: `AppArmor`
-    /// confines less than it appears to, `hardened_malloc` costs throughput,
+    /// They are three fields rather than one set because each carries a
+    /// different and unrelated cost, spelled out in `options.nix`:
+    /// `hardened_malloc` costs throughput,
     /// nosmt halves the core count of a box that transcodes video, and
     /// usbguard can lock out a keyboard attached for console recovery. A
-    /// single "harden more" switch would hide all four behind one word.
+    /// single "harden more" switch would hide all three behind one word.
     ///
     /// `losos.hardening.enable` — the baseline that costs nothing — is
     /// deliberately NOT here. Turning the whole layer off from a web form is
     /// not a setting, and nothing about it needs tuning per box.
-    pub hardening_apparmor: Switch,
     pub hardening_malloc: Switch,
     pub hardening_nosmt: Switch,
     pub hardening_usbguard: Switch,
@@ -307,7 +306,6 @@ impl Default for Settings {
             lend_enable: Switch::Off,
             compute_window_start: "23:00".to_string(),
             compute_window_end: "07:00".to_string(),
-            hardening_apparmor: Switch::On,
             hardening_malloc: Switch::Off,
             hardening_nosmt: Switch::Off,
             hardening_usbguard: Switch::Off,
@@ -329,7 +327,6 @@ impl Settings {
             "shareCompute": self.share_compute.on(),
             "computeWindowStart": self.compute_window_start,
             "computeWindowEnd": self.compute_window_end,
-            "hardeningApparmor": self.hardening_apparmor.on(),
             "hardeningMalloc": self.hardening_malloc.on(),
             "hardeningNosmt": self.hardening_nosmt.on(),
             "hardeningUsbguard": self.hardening_usbguard.on(),

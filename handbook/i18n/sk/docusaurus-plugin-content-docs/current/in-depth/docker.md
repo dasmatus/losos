@@ -135,7 +135,7 @@ Profily sú dva. `losos-container` je pre kontajner pod runc.
 `losos-container-vm` je pre monitor kontajnera v KVM: programy kontajnera bežia
 vnútri stroja, takže monitor nesmie na boxe spustiť vôbec žiadny program.
 
-Vypína sa cez `losos.hardening.apparmor` v **Nastavenia → Zabezpečenie**.
+AppArmor je stále zapnutý, žiadne nastavenie ho nevypína.
 `nix/tests/docker-apparmor.nix` overuje bežné, privilegované aj Swarm
 kontajnery.
 

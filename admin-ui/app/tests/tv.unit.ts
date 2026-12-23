@@ -208,7 +208,6 @@ await (async () => {
     shareCompute: false,
     computeWindowStart: '23:00',
     computeWindowEnd: '07:00',
-    hardeningApparmor: false,
     hardeningMalloc: true,
     hardeningNosmt: false,
     hardeningUsbguard: false,
@@ -216,7 +215,7 @@ await (async () => {
   const rows = settingRows(settings);
   assert.deepEqual(
     rows.map((r) => r.id),
-    ['host', 'sharing', 'local', 'proxy', 'cluster', 'compute', 'window', 'apparmor', 'malloc', 'nosmt', 'usbguard'],
+    ['host', 'sharing', 'local', 'proxy', 'cluster', 'compute', 'window', 'malloc', 'nosmt', 'usbguard'],
   );
   assert.deepEqual(rows[0].value, { kind: 'text', text: 'mattbox' });
   assert.deepEqual(rows[1].value, { kind: 'message', key: 'tv.off' });

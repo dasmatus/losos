@@ -369,7 +369,7 @@ fn has_a_word_for_every_key_made_up_at_run_time() {
     ] {
         keys.push(format!("history.update.state.{s}"));
     }
-    for n in ["usbguard", "malloc", "apparmor", "nosmt"] {
+    for n in ["usbguard", "malloc", "nosmt"] {
         keys.push(format!("panes.security.{n}.title"));
         keys.push(format!("panes.security.{n}.detail"));
     }

@@ -10,6 +10,7 @@
   "tag.t3Bin" = "retired: assistants run on the box's own model; accepted and ignored";
   "tag.lososdBin" = "retired: assistants run on the box's own model; accepted and ignored";
   "tag.opencodeBin" = "retired: assistants run on the box's own model; accepted and ignored";
+  "hardening.apparmor" = "retired: AppArmor is always on; accepted and ignored";
   "lab.libvirt" = "retired with Diagrams' device view; accepted and ignored";
   "apps.quadlets" = "retired: every app runs as a Swarm stack; accepted and ignored";
   "tag.spilloverStart" = "retired: nothing read it; accepted and ignored";

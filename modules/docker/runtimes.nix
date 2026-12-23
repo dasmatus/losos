@@ -5,21 +5,18 @@
 { pkgs }:
 let
   confined = import ./runtime.nix { inherit pkgs; };
-  losos-runc = confined {
-    name = "losos-runc";
+  runc = {
     runtime = "${pkgs.docker.docker-runc}/bin/runc";
     profile = "losos-container";
   };
+  losos-runc = confined (runc // { name = "losos-runc"; });
   krun = confined {
     name = "krun";
     runtime = "${crunAsKrun}/bin/krun";
     profile = "losos-container-vm";
-    # The same crun by its own name: it keeps the state krun reads later.
-    kvmOwner = {
-      runtime = "${pkgs.crun}/bin/crun";
-      profile = "losos-container";
-    };
-    inheritsOnExec = true;
+    # runc, not crun: `crun exec` writes to the container's cgroup itself, and
+    # only the user's systemd may (user-manager.nix). runc asks it to.
+    kvmOwner = runc;
   };
   # crun picks its krun handler from the name it is called by.
   crunAsKrun = pkgs.runCommand "losos-krun" { } ''

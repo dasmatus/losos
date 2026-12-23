@@ -1,6 +1,6 @@
 //! The settings the panes change, written the way the script pages write
 //! them (lib/api.ts's buildOverridesNix): the whole of overrides.nix, the
-//! twelve lines every apply carries and then every other line the box has,
+//! eleven lines every apply carries and then every other line the box has,
 //! sent to `POST /api/apply`, which starts a rebuild. A pane's form sends
 //! only its own fields, each with the value it showed, so a field nobody
 //! touched keeps whatever the box has now.
@@ -8,7 +8,7 @@
 use crate::host::Host;
 use serde_json::Value;
 
-/// The twelve lines: the name in overrides.nix, the key in
+/// The eleven lines: the name in overrides.nix, the key in
 /// `GET /api/settings`, and whether it is a string.
 pub const OWNED: &[(&str, &str, bool)] = &[
     ("sharingMyStorage", "sharingMyStorage", false),
@@ -19,7 +19,6 @@ pub const OWNED: &[(&str, &str, bool)] = &[
     ("cluster.shareCompute", "shareCompute", false),
     ("cluster.computeWindow.start", "computeWindowStart", true),
     ("cluster.computeWindow.end", "computeWindowEnd", true),
-    ("hardening.apparmor", "hardeningApparmor", false),
     ("hardening.malloc", "hardeningMalloc", false),
     ("hardening.nosmt", "hardeningNosmt", false),
     ("hardening.usbguard", "hardeningUsbguard", false),
@@ -37,7 +36,7 @@ pub fn nix_string(value: &str) -> String {
     )
 }
 
-/// Every line beyond the twelve the box's file has now, as the options
+/// Every line beyond the eleven the box's file has now, as the options
 /// document lists them (use-settings-form.ts's extrasOf).
 #[must_use]
 pub fn extras_of(options: &Value) -> Vec<(String, String)> {

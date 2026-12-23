@@ -4,7 +4,7 @@ import type { SettingsPaneId } from "@/screens/settings/panes";
 /* One Nix literal per option, and the rules for reading and writing it.
  *
  * The Advanced pane (screens/settings/pane-advanced.tsx) edits the lines of
- * modules/overrides.nix that the thirteen-key form does not own. Each of those
+ * modules/overrides.nix that the twelve-key form does not own. Each of those
  * lines is `losos.<name> = <literal>;`, and the literal is what this module
  * deals in: the pane's draft holds the literal as a string, the editors turn
  * it into a switch, a number field or a list and back, and `fits` says
@@ -164,7 +164,7 @@ export function toLiteral(editor: OptionEditor, value: OptionValue): string | nu
   }
 }
 
-/* The thirteen options the settings form edits on its own panes, by their
+/* The twelve options the settings form edits on its own panes, by their
  * Nix name. The Advanced pane shows each one with its value and a link to
  * the pane that owns it, rather than a second editor that could disagree
  * with the first. */
@@ -183,7 +183,6 @@ export const OWNED: Readonly<Record<string, OwnedOption>> = {
   "cluster.shareCompute": { key: "shareCompute", pane: "mesh" },
   "cluster.computeWindow.start": { key: "computeWindowStart", pane: "mesh" },
   "cluster.computeWindow.end": { key: "computeWindowEnd", pane: "mesh" },
-  "hardening.apparmor": { key: "hardeningApparmor", pane: "security" },
   "hardening.malloc": { key: "hardeningMalloc", pane: "security" },
   "hardening.nosmt": { key: "hardeningNosmt", pane: "security" },
   "hardening.usbguard": { key: "hardeningUsbguard", pane: "security" },

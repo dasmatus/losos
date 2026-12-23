@@ -31,7 +31,7 @@
 #
 #   * `hardened` — the default. The baseline landed, the appliance still
 #     serves, mDNS still resolves, and the container runtimes' kernel surface is intact.
-#   * `full` — every opt-in flag at once (AppArmor, graphene-hardened malloc,
+#   * `full` — every opt-in flag at once (graphene-hardened malloc,
 #     nosmt, usbguard). They are opt-in precisely because they are the ones
 #     that can break something, so "all of them together and the box still
 #     works" is the claim that lets anyone turn them on.
@@ -110,7 +110,6 @@ pkgs.testers.nixosTest {
         imports = [ common ];
         losos.hostName = "full";
         losos.hardening = {
-          apparmor = true;
           malloc = true;
           nosmt = true;
           usbguard = true;
