@@ -34,6 +34,7 @@ impl NodeWish {
                     .labels
                     .iter()
                     .filter(|(key, _)| key.starts_with(Self::prefix()))
+                    .filter(|(key, _)| key.as_str() != Self::drained())
                     .map(|(key, value)| (key.clone(), value.clone()))
                     .collect();
                 let availability = if offer.drain { "drain" } else { "active" };
@@ -60,9 +61,18 @@ impl NodeWish {
             })
             .unwrap_or_default();
         labels.extend(self.labels.clone());
+        let ours = labels.contains_key(Self::drained());
+        let availability = self.availability_over(&spec["Availability"], ours);
+        // A drain is ours if we make it, or we made it before.
+        let was_drained = spec["Availability"] == "drain";
+        if self.availability == "drain" && (ours || !was_drained) {
+            labels.insert(Self::drained().to_owned(), "1".to_owned());
+        } else {
+            labels.remove(Self::drained());
+        }
         let mut wanted = spec.clone();
         wanted["Labels"] = json!(labels);
-        wanted["Availability"] = self.availability_over(&spec["Availability"]);
+        wanted["Availability"] = json!(availability);
         let had = if spec["Labels"].is_null() {
             json!({})
         } else {
@@ -72,13 +82,20 @@ impl NodeWish {
         (!same).then_some(wanted)
     }
 
+    /// The label that marks a drain lososd made, so only that drain is undone.
+    #[must_use]
+    pub fn drained() -> &'static str {
+        "losos.drained"
+    }
+
     /// The availability to set over the node's own. A drain wish drains; an
-    /// active wish only undoes a drain, so a pause someone else set (an
-    /// operator by hand) stays as they set it.
-    fn availability_over(&self, now: &Value) -> Value {
+    /// active wish undoes only a drain lososd made (`ours`), so a drain or
+    /// pause an operator set by hand stays as they set it.
+    fn availability_over(&self, now: &Value, ours: bool) -> String {
         match (self.availability, now.as_str()) {
-            ("active", Some(other)) if other != "drain" => json!(other),
-            (wished, _) => json!(wished),
+            ("active", Some("drain")) if ours => "active".to_owned(),
+            ("active", Some(other)) => other.to_owned(),
+            (wished, _) => wished.to_owned(),
         }
     }
 }

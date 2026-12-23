@@ -16,6 +16,7 @@ mod promote;
 mod prune;
 mod swarm;
 mod tend;
+mod wake;
 
 pub use account::Account;
 pub use daemon::Daemon;
