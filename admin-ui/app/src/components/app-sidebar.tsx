@@ -1,5 +1,4 @@
 import * as React from "react";
-import { createPortal } from "react-dom";
 import { BottomNav, type BottomNavTab } from "@/components/ui/bottom-nav";
 import { AppleBottomNav } from "@/components/ui/bottom-nav-apple";
 import { isApplePlatform, useWebPlatform } from "@/lib/web-platform";
@@ -35,11 +34,13 @@ import { paneById, paneOpen, type SettingsPaneId } from "@/screens/settings/pane
 import { canUse, heldBy, sharedApp, useMe } from "@/lib/api";
 import { PinsDialog, usePins } from "@/components/pins-dialog";
 import { Chevron, Glyph } from "@/components/sidebar-glyph";
+import { RailFlyout, RailFlyoutOpen } from "@/components/rail-flyout";
+import { useChatRows } from "@/components/sidebar-chat";
 import { PinnedSection } from "@/components/sidebar-pins";
 import { NotesEntry } from "@/cloud/notes/sidebar-entry";
 import { viewPin, type PinView } from "@/lib/pins";
 import { useOfficeFolderState } from "@/lib/office-folder";
-import { useSiteGo, useSiteLink, useSitePath } from "@/lib/site";
+import { useSiteLink, useSitePath } from "@/lib/site";
 import { rememberShell, shellHint } from "@/lib/shell-hint";
 import { useAppMenus } from "@/lib/app-menus";
 import { menuPlaces, railDestinations } from "@/components/sidebar-places";
@@ -606,114 +607,11 @@ interface TopEntryProps {
   onOpenChange: (open: boolean) => void;
 }
 
-const RailFlyoutOpen = React.createContext<{
-  id: string | null;
-  setId: (id: string | null) => void;
-}>({ id: null, setId: () => {} });
-
-function RailFlyout({
-  label,
-  icon,
-  active,
-  destinations,
-  testId,
-}: {
-  label: string;
-  icon: IconComponent;
-  active: boolean;
-  destinations: readonly { key: string; to: string; label: string; icon: IconComponent; view?: StoreView }[];
-  testId: string;
-}) {
-  const t = useT();
-  const go = useSiteGo();
-  const flyout = React.useContext(RailFlyoutOpen);
-  const flyoutRef = React.useRef(flyout);
-  flyoutRef.current = flyout;
-  const trigger = React.useRef<HTMLDivElement>(null);
-  const hideTimer = React.useRef<number>(0);
-  const open = flyout.id === testId;
-  const [box, setBox] = React.useState<DOMRect | null>(null);
-
-  const show = (): void => {
-    window.clearTimeout(hideTimer.current);
-    flyout.setId(testId);
-  };
-  const hideSoon = (): void => {
-    window.clearTimeout(hideTimer.current);
-    hideTimer.current = window.setTimeout(() => {
-      if (flyoutRef.current.id === testId) flyoutRef.current.setId(null);
-    }, 120);
-  };
-
-  React.useLayoutEffect(() => {
-    if (!open) return;
-    setBox(trigger.current?.getBoundingClientRect() ?? null);
-  }, [open]);
-  React.useEffect(() => () => window.clearTimeout(hideTimer.current), []);
-  React.useEffect(() => {
-    if (!open) return;
-    const onKey = (event: KeyboardEvent): void => {
-      if (event.key === "Escape") flyout.setId(null);
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [open, flyout]);
-
-  return (
-    <div
-      ref={trigger}
-      className="flex w-full justify-center"
-      onMouseEnter={show}
-      onMouseLeave={hideSoon}
-      onFocus={show}
-    >
-      <SidebarMenuButton isActive={active} aria-haspopup="menu" aria-expanded={open} aria-label={label} data-testid={testId}>
-        <Glyph icon={icon} active={active} />
-        <span className="sr-only">{label}</span>
-      </SidebarMenuButton>
-      {open &&
-        box !== null &&
-        createPortal(
-          <div
-            role="menu"
-            aria-label={t("shell.nav.subEntries", { name: label })}
-            data-testid={`${testId}-menu`}
-            data-slot="dropdown-menu-content"
-            className="fixed z-50 max-h-[min(28rem,calc(100vh-2rem))] min-w-[12rem] overflow-y-auto rounded-card border border-line bg-surface p-1 text-[13px] text-ink shadow-pop outline-none"
-            style={{ left: box.right + 8, top: Math.max(8, Math.min(box.top, window.innerHeight - 16)) }}
-            onMouseEnter={show}
-            onMouseLeave={hideSoon}
-          >
-            <div className="px-2.5 pt-1.5 pb-1 text-[11px] font-semibold tracking-[0.07em] text-muted uppercase">
-              {t("shell.nav.subEntries", { name: label })}
-            </div>
-            {destinations.map((destination) => (
-              <button
-                key={destination.key}
-                type="button"
-                role="menuitem"
-                className="flex w-full cursor-default items-center gap-2 rounded-control px-2.5 py-1.5 text-left outline-none select-none hover:bg-sunk"
-                data-view={destination.view}
-                data-href={destination.to}
-                onClick={() => {
-                  flyout.setId(null);
-                  go(destination.to);
-                }}
-              >
-                <Glyph icon={destination.icon} />
-                {destination.label}
-              </button>
-            ))}
-          </div>,
-          document.body,
-        )}
-    </div>
-  );
-}
-
 function TopEntry({ entry, pathname, search, rail, open, onOpenChange }: TopEntryProps) {
   const t = useT();
   const siteLink = useSiteLink();
+  const { hash } = useLocation();
+  const chatRows = useChatRows(entry.key === "chat", rail);
   const label = t(entry.label);
 
   if (entry.kind === "fold") {
@@ -751,7 +649,9 @@ function TopEntry({ entry, pathname, search, rail, open, onOpenChange }: TopEntr
   }
 
   const childCurrent = containsCurrent(entry, pathname, search);
-  const active = isCurrent(entry, pathname, search) && !childCurrent;
+  const here = isCurrent(entry, pathname, search);
+  // An open conversation is marked on its own row.
+  const active = here && !childCurrent && !(chatRows !== null && hash.length > 1);
   const link = (
     <SidebarMenuButton
       isActive={active}
@@ -765,20 +665,22 @@ function TopEntry({ entry, pathname, search, rail, open, onOpenChange }: TopEntr
   );
 
   const children = entry.children ?? [];
-  if (rail && children.length > 0) {
+  if (rail && (children.length > 0 || chatRows !== null)) {
     return (
       <SidebarMenuItem>
         <RailFlyout
           label={label}
           icon={entry.icon}
-          active={active || childCurrent}
+          active={here || childCurrent}
           destinations={railDestinations(entry, t)}
           testId={`sidebar-flyout-${entry.key}`}
-        />
+        >
+          {chatRows ?? undefined}
+        </RailFlyout>
       </SidebarMenuItem>
     );
   }
-  if (children.length === 0 || rail) return <SidebarMenuItem>{link}</SidebarMenuItem>;
+  if (rail || (children.length === 0 && chatRows === null)) return <SidebarMenuItem>{link}</SidebarMenuItem>;
 
   return (
     <SidebarMenuItem>
@@ -787,9 +689,7 @@ function TopEntry({ entry, pathname, search, rail, open, onOpenChange }: TopEntr
         <CollapsibleTrigger render={<SidebarMenuAction aria-label={t("shell.nav.subEntries", { name: label })} />}>
           <Chevron />
         </CollapsibleTrigger>
-        <CollapsibleContent>
-            <SubEntries entries={children} pathname={pathname} search={search} />
-        </CollapsibleContent>
+        <CollapsibleContent>{chatRows ?? <SubEntries entries={children} pathname={pathname} search={search} />}</CollapsibleContent>
       </Collapsible>
     </SidebarMenuItem>
   );

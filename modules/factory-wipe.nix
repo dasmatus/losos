@@ -52,7 +52,6 @@ in
         "/persist/home/kindashared/data"
         # Every credential the box sealed (modules/credentials.nix).
         "/persist/etc/credstore.encrypted"
-        "/persist/etc/rancher"
       ];
       # fscrypt's protector metadata: the old keys were under /var/secrets,
       # so losos-fscrypt-setup makes new ones.
