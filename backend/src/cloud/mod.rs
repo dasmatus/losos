@@ -16,6 +16,7 @@ pub mod collab;
 pub mod contacts;
 pub(crate) mod convert;
 pub mod dav;
+mod device_password;
 pub mod extensions;
 pub mod mesh;
 pub mod nc;
