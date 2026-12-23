@@ -1,5 +1,5 @@
 import * as React from "react";
-import { ApiError, call } from "@/lib/api";
+import { ApiError, call, isUnauthorized, useMe } from "@/lib/api";
 import type { Rule } from "./types";
 
 interface Kept {
@@ -32,22 +32,33 @@ export function sharePasswordRules(rules: Rule[]): void {
   for (const listener of listeners) listener(rules);
 }
 
-/** The box's rules, null until they are known. A lososd without the route
- *  has none; a box that did not answer still checks them itself. */
+enum Pause {
+  Retry = 5000,
+}
+
+/** The box's rules, null until they are known: a failed read is asked again,
+ *  never taken for "no rules". Only a lososd without the route has none. */
 export function usePasswordRules(): Rule[] | null {
   const [rules, setRules] = React.useState<Rule[] | null>(null);
+  const name = useMe()?.name;
   React.useEffect(() => {
     const controller = new AbortController();
+    let retry: number | undefined;
+    const ask = () =>
+      getPasswordRules(controller.signal)
+        .then(setRules)
+        .catch((error: unknown) => {
+          if (controller.signal.aborted || isUnauthorized(error)) return;
+          if (error instanceof ApiError && error.status === 404) setRules([]);
+          else retry = window.setTimeout(ask, Pause.Retry);
+        });
     listeners.add(setRules);
-    getPasswordRules(controller.signal)
-      .then(setRules)
-      .catch((error: unknown) => {
-        if (error instanceof ApiError) setRules([]);
-      });
+    void ask();
     return () => {
       listeners.delete(setRules);
+      window.clearTimeout(retry);
       controller.abort();
     };
-  }, []);
+  }, [name]);
   return rules;
 }

@@ -21,6 +21,8 @@ with subtest("only an administrator saves rules, and only ones a password can ke
         (RULES, ""),
         ([{"check": {"kind": "vibes"}}], KEEPS),
         ([{"check": {"kind": "pattern", "regex": "("}}], KEEPS),
+        # Fine for Matus, but Eva could never choose a password again.
+        ([{"check": {"kind": "contains", "any": ["eva"], "times": 1}}, {"check": {"kind": "avoidsName"}}], "Eva-salmon-river-42"),
         ([{"check": {"kind": "length", "min": 20}}] * 31, "Salmon-may-997-and-more"),
     ):
         code, body = ask(SAVE, matus, wanted(rules, example))

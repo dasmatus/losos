@@ -26,6 +26,15 @@ DRAFT = [
     {"scroll": at("password-rules-save")},
 ]
 
+# One word more than a rule holds.
+LONG_LIST = [
+    {"click": at("password-rules-new")},
+    {"waitFor": at("password-rule-kind")},
+    {"select": {"label": "The password", "value": "avoids"}},
+    {"click": at("password-rule-words")},
+    {"type": ", ".join(f"word{number}" for number in range(1, 52))},
+]
+
 with subtest("the administrator sees the rules and adds to them"):
     capture("after", [
         rules_section("users-password-rules"),
@@ -35,6 +44,7 @@ with subtest("the administrator sees the rules and adds to them"):
             {"click": at("password-rules-new")},
             {"waitFor": at("password-rule-kind")},
         ]),
+        shot("long-list", "/settings/users", "password-rule", LONG_LIST),
     ], MATUS)
 
 with subtest("whoever chooses a password sees which rules it keeps"):
