@@ -1,7 +1,8 @@
 /* The handbook in the LosOS web UI's look: the box's palette, theme and
  * components (web-ui.css), Docusaurus's Infima mapped onto them
  * (infima.css), the frame the pages sit in (frame.css), the reading text
- * (content.css) and the parts around it (parts.css, search.css). Docusaurus
+ * (content.css), the parts around it (parts.css, search.css) and the controls
+ * for a browser without JavaScript (plain.css). Docusaurus
  * sets data-theme="light|dark" on <html>, the attribute the box's palette
  * reads for its Auto / Light / Dark rules. */
 @import './web-ui.css';
@@ -10,3 +11,4 @@
 @import './content.css';
 @import './parts.css';
 @import './search.css';
+@import './plain.css';

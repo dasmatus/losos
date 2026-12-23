@@ -8,6 +8,7 @@ use std::sync::{Mutex, MutexGuard, PoisonError};
 use losos::app::Stop;
 use serde::{Deserialize, Serialize};
 
+pub(crate) use crate::place::Place;
 use crate::Failure;
 
 /// One thing the app sets up, by the `losos` command that does it.
@@ -57,13 +58,6 @@ pub(crate) struct View {
     pub(crate) tools: Vec<Tool>,
     /// Why the last sign-in ended without one.
     pub(crate) problem: Option<Failure>,
-}
-
-/// The box's address and the certificate it is held to.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub(crate) struct Place {
-    pub(crate) url: String,
-    pub(crate) pin: Option<String>,
 }
 
 #[derive(Default)]

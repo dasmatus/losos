@@ -1,6 +1,6 @@
 import {mix, smooth, span} from '../lander/math';
-import {Plan} from './building';
-import {part, parts, type Draw} from './scene';
+import {part, parts, type Draw} from './acting';
+import {Plan} from './plan';
 
 /** When the lift moves: one stretch of the scroll for each floor down. */
 const moves = [
@@ -12,32 +12,43 @@ const moves = [
 ];
 
 /** Which floor the view is on: 0 above the roof, 5 in the cellar. */
-const floorAt = (at: number): number => moves.reduce((floor, [from, to]) => floor + smooth(span(at, from, to)), 0);
+export const floorAt = (at: number): number => moves.reduce((floor, [from, to]) => floor + smooth(span(at, from, to)), 0);
 
-/** The view rides down the building with the page, and what each floor
- * sends runs down the cable to the box. */
+/** How close the view is to the box at the end, 0 to 1. */
+export const closeAt = (at: number): number => smooth(span(at, 0.88, 0.97));
+
+/** What each floor sends runs down the cable to the box, which lights up
+ * as far as the view has come. */
+export function cable(root: HTMLElement): Draw {
+  const live = part<SVGPathElement>(root, 'live');
+  const pulses = parts<SVGCircleElement>(root, 'pulse');
+  const length = live.getTotalLength();
+  return (at) => {
+    const reach = Math.min(1, 0.02 + (floorAt(at) / 5) * 1.02);
+    live.style.strokeDashoffset = String(1 - reach);
+    pulses.forEach((pulse, index) => {
+      const spot = live.getPointAtLength(length * Math.min(reach, (at * 9 + index / pulses.length) % 1));
+      pulse.setAttribute('cx', String(spot.x));
+      pulse.setAttribute('cy', String(spot.y));
+    });
+  };
+}
+
+/** The view rides down the building with the page. */
 export function ride(root: HTMLElement): Draw {
   const view = part<SVGSVGElement>(root, 'view');
   const live = part<SVGPathElement>(root, 'live');
-  const pulses = parts<SVGCircleElement>(root, 'pulse');
+  const run = cable(root);
   const whole = view.getAttribute('viewBox')!;
   const reduced = matchMedia('(prefers-reduced-motion: reduce)');
-  const cable = live.getTotalLength();
   return (at) => {
     if (reduced.matches) {
       view.setAttribute('viewBox', whole);
       live.style.strokeDashoffset = '0';
       return;
     }
-    const floor = floorAt(at);
-    view.setAttribute('viewBox', frame(view, at, floor));
-    const reach = Math.min(1, 0.02 + (floor / 5) * 1.02);
-    live.style.strokeDashoffset = String(1 - reach);
-    pulses.forEach((pulse, index) => {
-      const spot = live.getPointAtLength(cable * Math.min(reach, (at * 9 + index / pulses.length) % 1));
-      pulse.setAttribute('cx', String(spot.x));
-      pulse.setAttribute('cy', String(spot.y));
-    });
+    view.setAttribute('viewBox', frame(view, at, floorAt(at)));
+    run(at);
   };
 }
 
@@ -46,7 +57,7 @@ export function ride(root: HTMLElement): Draw {
 function frame(view: SVGSVGElement, at: number, floor: number): string {
   const {clientWidth: wide, clientHeight: high} = view;
   const narrow = wide <= 760;
-  const close = smooth(span(at, 0.88, 0.97));
+  const close = closeAt(at);
   const fit = narrow
     ? Math.min((wide - 24) / Plan.Wide, (high * 0.96) / Plan.Floor)
     : Math.min((wide * 0.54) / Plan.Wide, (high * 0.84) / Plan.Floor);
