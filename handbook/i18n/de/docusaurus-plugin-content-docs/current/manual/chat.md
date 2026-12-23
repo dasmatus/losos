@@ -132,7 +132,7 @@ Nachrichtenmodus](super-duper-secure-messaging).
 - **Ein Raum:** Klick auf **Neuer Raum**, das Plus neben **Räume**, gib ihm einen Namen und wähle, ob
   er auf dem Gerät öffentlich ist oder nur auf Einladung. Personen lädst du
   über die Kopfzeile des Raums ein.
-- **Räume zum Beitreten finden** listet die öffentlichen Räume auf dem Gerät.
+- **Räume zum Beitreten finden**, das Personensymbol neben **Räume**, listet die öffentlichen Räume auf dem Gerät.
 - **Eine Unterhaltung findest du** über die Suche oben in der Seitenleiste
   (Strg+K). Sie findet Unterhaltungen nach Namen von jeder Seite aus.
 

@@ -20,7 +20,7 @@ export interface RoomListProps {
   onNewRoom: () => void;
   onNewChat: () => void;
   onJoin: () => void;
-  /** Buttons beside "Find rooms to join": the message keys, notifications. */
+  /** Buttons at the foot of the list: the message keys, notifications. */
   tools: React.ReactNode;
 }
 
@@ -94,20 +94,22 @@ export function RoomList({ client, current, thread, onOpen, onNewRoom, onNewChat
           ))}
           {people.length === 0 && <li className="px-2 py-1 text-[12.5px] text-faint">{t("chat.list.noPeople")}</li>}
         </Section>
-        <Section title={t("chat.list.rooms")} action={plus(t("chat.list.newRoom"), onNewRoom)}>
+        <Section
+          title={t("chat.list.rooms")}
+          action={
+            <span className="flex items-center gap-1">
+              {plus(t("chat.list.join"), onJoin, Users)}
+              {plus(t("chat.list.newRoom"), onNewRoom)}
+            </span>
+          }
+        >
           {rooms.map((room) => (
             <RoomRow key={room.roomId} client={client} room={room} current={current} thread={thread} onOpen={onOpen} />
           ))}
           {rooms.length === 0 && <li className="px-2 py-1 text-[12.5px] text-faint">{t("chat.list.noRooms")}</li>}
         </Section>
       </div>
-      <div className="flex shrink-0 items-center gap-1 px-2 py-2">
-        <Button variant="secondary" size="sm" className="min-w-0 flex-1" onClick={onJoin}>
-          <KeylineIcon icon={Users} className="size-4" />
-          <span className="truncate">{t("chat.list.join")}</span>
-        </Button>
-        {tools}
-      </div>
+      <div className="flex shrink-0 items-center justify-end gap-1 px-4 pb-1">{tools}</div>
     </div>
   );
 }

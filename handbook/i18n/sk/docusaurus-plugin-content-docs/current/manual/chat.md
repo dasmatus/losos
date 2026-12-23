@@ -120,7 +120,7 @@ bezpečný režim správ](super-duper-secure-messaging).
 - **Miestnosť:** kliknite na **Nová miestnosť**, plus vedľa **Miestnosti**, pomenujte ju a vyberte, či
   je na zariadení verejná, alebo len na pozvanie. Ľudí pozvete z hlavičky
   miestnosti.
-- **Nájsť miestnosti** uvádza verejné miestnosti na zariadení.
+- **Nájsť miestnosti**, ikona ľudí vedľa nadpisu **Miestnosti**, uvádza verejné miestnosti na zariadení.
 - **Konverzáciu nájdete** vyhľadávaním hore na bočnom paneli (Ctrl+K).
   Hľadá konverzácie podľa názvu z každej stránky.
 

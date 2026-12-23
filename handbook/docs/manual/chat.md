@@ -118,7 +118,7 @@ mode](super-duper-secure-messaging).
 - **A room:** click **New room**, the plus beside **Rooms**, give it a name, and choose whether it is
   public on the box or by invitation only. Invite people from the room's
   header.
-- **Find rooms to join** lists the public rooms on the box.
+- **Find rooms to join**, the people icon beside **Rooms**, lists the public rooms on the box.
 - **To find a conversation**, use the search at the top of the sidebar
   (Ctrl+K). It finds conversations by name from every page.
 
