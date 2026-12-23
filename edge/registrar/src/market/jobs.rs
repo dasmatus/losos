@@ -1,6 +1,8 @@
 //! Rented jobs in the ledger: whose they are, the hours they drew from a
 //! paid compute order, and the hours given back when they end.
 
+use std::collections::BTreeMap;
+
 use losos_jobs::{Ask, Record};
 use serde::{Deserialize, Serialize};
 
@@ -9,6 +11,10 @@ use super::{now_secs, ComputeDraw, Market, MarketError, MarketState, Sharing};
 /// How much of the ledger jobs may take.
 enum Keep {
     LivePerBuyer,
+    /// The newest ended ones that stay after a pass.
+    EndedPerBuyer,
+    /// All of a buyer's, so that a quick loop cannot outrun the pass.
+    AllPerBuyer,
     EndedSeconds,
 }
 
@@ -16,6 +22,8 @@ impl Keep {
     fn most(&self) -> u64 {
         match self {
             Self::LivePerBuyer => 20,
+            Self::EndedPerBuyer => 50,
+            Self::AllPerBuyer => 100,
             Self::EndedSeconds => 30 * 24 * 3600,
         }
     }
@@ -58,12 +66,29 @@ impl MarketState {
         *kept = job;
     }
 
-    fn live_jobs_of(&self, buyer: &str) -> u64 {
-        let live = self
+    /// How many jobs of `buyer`'s there are, and how many of them live.
+    fn count_jobs_of(&self, buyer: &str) -> (u64, u64) {
+        let own = || self.rented.values().filter(|job| job.record.owner == buyer);
+        let live = own().filter(|job| job.record.outcome.is_none()).count();
+        (own().count() as u64, live as u64)
+    }
+
+    /// The jobs that ended a month ago or before their buyer's newest ones.
+    fn old_jobs(&self, now: u64) -> Vec<String> {
+        let mut ended: Vec<_> = self
             .rented
             .values()
-            .filter(|job| job.record.owner == buyer && job.record.outcome.is_none());
-        live.count() as u64
+            .filter_map(|job| Some((job.record.ended_at?, &job.record)))
+            .collect();
+        ended.sort_by_key(|&(at, record)| std::cmp::Reverse((at, &record.id)));
+        let mut newer: BTreeMap<&str, u64> = BTreeMap::new();
+        ended.retain(|(at, record)| {
+            let seen = newer.entry(&record.owner).or_default();
+            *seen += 1;
+            *seen > Keep::EndedPerBuyer.most()
+                || now.saturating_sub(*at) > Keep::EndedSeconds.most()
+        });
+        ended.iter().map(|(_, record)| record.id.clone()).collect()
     }
 }
 
@@ -83,8 +108,14 @@ impl Market {
     ) -> Result<RentedJob, MarketError> {
         let mut state = self.state.lock().await;
         let mut next = state.clone();
-        if next.live_jobs_of(buyer) >= Keep::LivePerBuyer.most() {
+        let (all, live) = next.count_jobs_of(buyer);
+        if live >= Keep::LivePerBuyer.most() {
             return Err(MarketError::Busy("20 jobs are waiting or running already"));
+        }
+        if all >= Keep::AllPerBuyer.most() {
+            return Err(MarketError::Busy(
+                "too many jobs in a short time; try again in a minute",
+            ));
         }
         let paid = if free {
             None
@@ -144,22 +175,13 @@ impl Market {
         self.commit(&mut state, next).await
     }
 
-    /// Drop the records of jobs that ended a month ago; their ids.
+    /// Drop the records of old jobs; their ids.
     ///
     /// # Errors
     /// The ledger cannot be written.
     pub async fn forget_old_jobs(&self, now: u64) -> Result<Vec<String>, MarketError> {
         let mut state = self.state.lock().await;
-        let old = |job: &RentedJob| {
-            let ended = job.record.ended_at.unwrap_or(now);
-            now.saturating_sub(ended) > Keep::EndedSeconds.most()
-        };
-        let gone: Vec<String> = state
-            .rented
-            .iter()
-            .filter(|(_, job)| old(job))
-            .map(|(id, _)| id.clone())
-            .collect();
+        let gone = state.old_jobs(now);
         if !gone.is_empty() {
             let mut next = state.clone();
             next.rented.retain(|id, _| !gone.contains(id));
