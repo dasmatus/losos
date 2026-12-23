@@ -1,0 +1,132 @@
+---
+title: Zväzky Dockera na viacerých boxoch
+sidebar_position: 12
+mdx:
+  format: md
+---
+
+# Zväzky Dockera na viacerých boxoch
+
+Obyčajný zväzok Dockera zostáva na boxe, ktorý ho vytvoril. Keď Swarm
+presunie službu na iný box, služba tam začne s prázdnym zväzkom. Ovládač
+zväzkov `losos` drží zväzok vo viacerých kópiách na boxoch spárovaných cez
+[Hivemind](hivemind.md), takže dáta sú všade, kde sa služba spustí. Ovládač
+má každý box v sieti mesh.
+
+## Ako si ho vyžiadať
+
+V súbore Compose:
+
+```yaml
+services:
+  db:
+    image: postgres:17
+    volumes:
+      - db:/var/lib/postgresql/data
+volumes:
+  db:
+    driver: losos
+    driver_opts:
+      size: 20G
+      copies: "3"
+```
+
+Pre jednu službu to isté ako pripojenie:
+`--mount type=volume,src=db,dst=/data,volume-driver=losos,volume-opt=size=20G,volume-opt=copies=3`.
+
+| Voľba | Význam | Bez nej |
+| --- | --- | --- |
+| `size` | Veľkosť zväzku od `64M` do `4T`. Zostáva taká, aká bola pri vytvorení. | `10G` |
+| `copies` | Na koľkých boxoch sa drží, od 1 do 5. | `3` |
+
+Meno znamená na každom boxe ten istý zväzok, ak ide o ten istý účet Dockeru.
+Aplikácie vlastníka aj služby siete môžu mať zväzok `db` a navzájom ich
+nevidia. Prvá kópia je na boxe, ktorý
+zväzok vytvorí, ostatné na spárovaných boxoch, ktoré zdieľajú úložisko a majú
+najviac voľného miesta. Každý z nich musí byť spárovaný so všetkými
+ostatnými. Ak je takých boxov málo, Docker ukáže dôvod a zväzok nevznikne.
+Miesto sa zaberá až so zapisovanými dátami, nie na začiatku.
+
+Vypnutý spárovaný box môže držať zväzok s menom, ktoré žiadate, a prázdny
+nový zväzok ho nesmie nahradiť. Nový zväzok preto potrebuje viac kópií
+(`copies`), než koľko spárovaných boxov neodpovedá. Inak Docker tie boxy
+vymenuje: zapnite ich, zrušte ich párovanie alebo žiadajte viac kópií.
+
+## Čo spôsobí vypnutý box
+
+Zápis, ktorý aplikácia vynútila na disk (`fsync`), je na väčšine kópií skôr,
+než aplikácia pokračuje.
+
+| Kópie | Koľko boxov môže byť vypnutých |
+| --- | --- |
+| 1 alebo 2 | žiadny |
+| 3 alebo 4 | jeden |
+| 5 | dva |
+
+Zväzok má pripojený vždy len jeden box. Na tom boxe ho môže používať viac
+kontajnerov. Keď ten box stratí napájanie, Swarm spustí službu inde a nový
+box prevezme zväzok, keď sa starý neozve asi 30 sekúnd. Všetko, čo bolo
+predtým vynútené na disk, tam je. Čo aplikácia zapísala a nevynútila, sa
+môže stratiť, ako keď ktorýkoľvek počítač stratí napájanie.
+
+Kým je v dosahu málo kópií, vynútený zápis čaká a aplikácia s ním. Pokračuje
+sám, keď sa vráti dosť boxov. Box, ktorý bol vypnutý, si doplní bloky, ktoré
+mu chýbajú, kým služba ďalej beží. Box, ktorý sa vráti s presvedčením, že
+zväzok ešte má, nemôže nič zmeniť: ostatné kópie jeho zápisy odmietnu.
+
+`docker volume inspect` ukáže veľkosť, boxy a na boxe, ktorý má zväzok
+pripojený, aj stav: `ready`, keď má každá kópia každý zápis, `degraded`, keď
+ho má väčšina, `stalled`, keď zápisy čakajú.
+
+Aktualizácia služby s takým zväzkom musí zastaviť starú úlohu skôr, než
+spustí novú (`order: stop-first`, predvolené správanie Swarmu).
+
+## Ako ho zmazať
+
+`docker volume rm` zmaže všetky kópie. Odmietne to, kým má niektorý box
+zväzok pripojený a keď sa nedá opýtať väčšiny jeho boxov. Box, ktorý bol
+vypnutý, zmaže svoju kópiu sám do pár minút po návrate.
+
+## Kto ho môže čítať
+
+Kópie idú po zapečatených linkách Hivemindu a ležia na šifrovanom disku
+každého boxu. Nie sú zapečatené pred boxmi, ktoré ich držia: spárovaný box,
+ktorý zdieľa úložisko, môže čítať zväzky, ktoré drží, a spárovaný box si môže
+vyžiadať bloky ktoréhokoľvek zväzku. Pri súboroch ľudí v úli to tak nie je.
+Párujte len boxy, ktorých majiteľom dáta služieb zveríte.
+
+Na jednom boxe je pripojený zväzok v priečinku, do ktorého smie len Docker
+jeho vlastného účtu.
+
+## Ako to funguje
+
+Kópie drží `losos-hivemind`, každú ako súbor SQLite v
+`/var/lib/losos-hivemind/volumes`. Spárovaným boxom o nich odpovedá na tom
+istom porte v LAN a na tých istých linkách ako zvyšok Hivemindu.
+
+`losos-volumes`, služba bežiaca ako root, je zásuvný modul zväzkov pre
+Docker. Pripojený zväzok podáva jadru boxu ako disk cez unixový soket (NBD)
+so súborovým systémom ext4. Keď súborový systém vynúti zápis, všetky bloky
+zapísané od posledného razu idú do každej kópie ako jeden krok z jednej
+verzie na ďalšiu. Kópia krok prijme celý alebo vôbec, a len keď stojí na
+verzii pred ním.
+
+Pred pripojením si box od kópií vypýta sľub, že neprijmú staršieho
+zapisovateľa, a potrebuje ho od väčšiny. Každé dve väčšiny majú spoločný
+box, takže jedna z tých kópií má posledný vynútený zápis. Nový zapisovateľ na
+túto verziu privedie väčšinu skôr, než sa zväzok otvorí.
+
+`nix/tests/swarm-volumes.nix` spustí tri boxy a službu, ktorá na takom zväzku
+počíta. Box, na ktorom beží, stratí napájanie a služba pokračuje od toho
+istého čísla na inom boxe. Prvý box sa vráti a doplní si, čo mu chýba, potom
+stratí napájanie druhý a prvý pokračuje.
+
+## Obmedzenia
+
+- Boxy a veľkosť sa vyberú pri vytvorení zväzku. Keď box odíde natrvalo,
+  jeho kópia sa inam nepresunie.
+- Vynútený zápis aplikácie čaká na sieť. Databáza na takom zväzku je
+  pomalšia než na vlastnom disku boxu.
+- Všetky kópie sú na boxoch, ktoré sa vidia v jednej LAN.
+- Každý účet môže mať na jednom boxe naraz pripojených najviac 16 takých
+  zväzkov.

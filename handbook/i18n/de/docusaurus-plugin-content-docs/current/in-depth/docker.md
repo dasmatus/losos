@@ -266,8 +266,9 @@ ausgeschaltet ist, zählt weiter mit.
 `nix/tests/swarm-hivemind.nix` startet drei Boxen, die sich über Hivemind
 koppeln und selbst einen Swarm mit drei Managern bilden. Danach läuft ein
 Dienst auf allen dreien, und eine Box wird ausgeschaltet, während der Swarm
-ihre Aufgabe auf eine lebende Box verschiebt. Der Dienst hat keinen Zustand:
-Ein Volume bleibt auf der Box, die es geschrieben hat.
+ihre Aufgabe auf eine lebende Box verschiebt. Dieser Dienst speichert keine Daten.
+Ein Dienst, der welche hat, kann sie auf
+[ein Volume mit Kopien auf mehreren Boxen](docker-volumes.md) legen.
 
 Ein [Job](../manual/jobs) ist ein Dienst, der einmal auf einer Box läuft.
 lososd startet ihn, liest seine Ausgabe und entfernt ihn.

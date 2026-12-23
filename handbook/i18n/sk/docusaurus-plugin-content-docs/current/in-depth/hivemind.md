@@ -8,11 +8,12 @@ mdx:
 # Hivemind
 
 Hivemind je spôsob, akým jeden box obsluhuje ľudí iného boxu, ktorý je
-príliš vyťažený, a akým sa bude replikovať spoločné úložisko medzi boxmi.
+príliš vyťažený, a akým sa replikuje spoločné úložisko medzi boxmi.
 Jeho jadro, formát a pravidlá synchronizácie, je v `backend/hivemind`;
 služba, ktorá drží úle na boxe a hovorí so spárovanými boxmi,
 `losos-hivemind`, je v `backend/hivemind-server`. Presun cez edge je
-postavený na ňom (nižšie); replikované zväzky prídu v ďalšom vydaní.
+postavený na ňom (nižšie); aj
+[zväzky Dockera s kópiami na viacerých boxoch](docker-volumes.md).
 
 ## Objekty
 

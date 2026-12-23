@@ -8,11 +8,11 @@ mdx:
 # Hivemind
 
 Hivemind is how one box serves the people of another box that is too
-busy, and how pooled storage will be replicated between boxes. Its core,
+busy, and how pooled storage is replicated between boxes. Its core,
 the format and the sync rules, is in `backend/hivemind`; the service that
 keeps hives on a box and talks to paired boxes, `losos-hivemind`, is in
 `backend/hivemind-server`. The edge's failover is built on it (below);
-replicated volumes come in a later release.
+so are [Docker volumes with copies on several boxes](docker-volumes.md).
 
 ## Objects
 

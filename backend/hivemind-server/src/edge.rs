@@ -47,8 +47,8 @@ impl Index {
     /// # Errors
     /// Turso's.
     pub async fn homed(&self) -> Result<Vec<String>, IndexError> {
-        let mut rows = self
-            .conn
+        let conn = self.conn.lock().await;
+        let mut rows = conn
             .query("SELECT person FROM people WHERE role = 'home'", ())
             .await?;
         let mut out = Vec::new();
