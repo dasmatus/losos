@@ -1486,7 +1486,7 @@
                 "pending",
                 "off"
               ],
-              "description": "How the last sync went. `ok`: in step, pushed, or a pushed commit taken (the detail says which). `unavailable`: LosOS Repos is not up yet (no token, not answering) — the normal first minutes of a box. `refused`: a commit pushed from a clone failed the gates every Apply goes through (backend/src/overrides.rs validate_apply, then backend/src/options.rs check_body on its modules/overrides.nix); the box keeps its own and the detail says why. `diverged`: both sides moved; the box never force-pushes and never merges, so the owner resets the branch or pushes from a fresh clone. `waiting`: a pushed commit is held until the running rebuild finishes. `error`: anything else, with the sentence. `pending`: no sync has run yet. `off`: `enabled` is false."
+              "description": "How the last sync went. `ok`: in step, pushed, or a pushed commit taken (the detail says which). `unavailable`: LosOS Repos is not up yet (no token, not answering) — the normal first minutes of a box. `refused`: a commit pushed from a clone failed the gates every Apply goes through (backend/src/overrides.rs validate_apply, then backend/src/options.rs check_body on its modules/overrides.nix); the box keeps its own and the detail says why. `diverged`: both sides moved; the box never force-pushes and never merges, so the owner resets the branch or pushes from a fresh clone. `waiting`: a pushed commit is held until the running rebuild finishes, or the box's own commit is still being copied to LosOS Repos. `error`: anything else, with the sentence. `pending`: no sync has run yet. `off`: `enabled` is false."
             },
             "detail": {
               "type": "string",
