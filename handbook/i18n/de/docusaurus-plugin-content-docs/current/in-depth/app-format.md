@@ -143,6 +143,11 @@ von selbst zur vorherigen Version zurück, samt Dateien, Secrets und
 Einstellungen. Die App ist dann `failed` mit diesem Grund, und die alte
 Version läuft weiter.
 
+Eine Aktualisierung nutzt das Image, das die Box schon hat. Mit
+`pull_policy: always` wird es zuerst neu geholt, für ein Tag wie `latest`,
+das weiterwandert. Die Rückkehr startet immer das Image, das vorher lief,
+auch wenn sein Tag inzwischen ein anderes meint.
+
 ## Eine installieren
 
 `POST /api/apps/compose` nimmt die Datei und die Dateien daneben:

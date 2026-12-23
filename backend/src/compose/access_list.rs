@@ -42,9 +42,17 @@ impl AccessList {
     }
 
     /// Give `uid` the permission bits `perm`, and widen the mask to hold them.
+    /// What the old mask kept from the others stays kept from them.
     pub fn allow(&mut self, uid: u32, perm: u16) {
-        self.entries.insert((Tag::User as u16, uid), perm);
         let limited = [Tag::User as u16, Tag::OwningGroup as u16, Tag::Group as u16];
+        if let Some(old) = self.entries.get(&(Tag::Mask as u16, u32::MAX)).copied() {
+            for ((tag, _), bits) in &mut self.entries {
+                if limited.contains(tag) {
+                    *bits &= old;
+                }
+            }
+        }
+        self.entries.insert((Tag::User as u16, uid), perm);
         let mask = self
             .entries
             .iter()
@@ -131,5 +139,28 @@ mod tests {
         assert_eq!(AccessList::parse(&want), Some(list));
         assert_eq!(AccessList::parse(&[1, 0, 0, 0]), None);
         assert_eq!(AccessList::parse(&[2, 0, 0, 0, 1]), None);
+    }
+
+    #[test]
+    fn what_the_mask_kept_from_others_stays_kept() {
+        // 0700 on a folder with a list sets the mask to nothing.
+        let mut raw = 2u32.to_le_bytes().to_vec();
+        for (tag, perm, id) in [
+            (0x01u16, 7u16, u32::MAX),
+            (0x02, 7, 1500),
+            (0x04, 5, u32::MAX),
+            (0x10, 0, u32::MAX),
+            (0x20, 0, u32::MAX),
+        ] {
+            raw.extend(tag.to_le_bytes());
+            raw.extend(perm.to_le_bytes());
+            raw.extend(id.to_le_bytes());
+        }
+        let mut list = AccessList::parse(&raw).unwrap();
+        list.allow(990, 1);
+        assert_eq!(list.entries[&(0x02, 1500)], 0);
+        assert_eq!(list.entries[&(0x04, u32::MAX)], 0);
+        assert_eq!(list.entries[&(0x02, 990)], 1);
+        assert_eq!(list.entries[&(0x10, u32::MAX)], 1);
     }
 }

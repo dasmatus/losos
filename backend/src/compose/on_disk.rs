@@ -4,11 +4,12 @@
 //! app's data is in the account's home, where any part can become a symlink
 //! at any moment, so each level is opened in turn without following links.
 
-use super::{held_dir, project_dir, AccessList, Project, Shipped, Stack, Tree};
+use super::mounted_files::MountedFiles;
+use super::{held_dir, AccessList, Image, Project, Stack, Tree};
 use crate::apps::RunAs;
 use rustix::fs::{fchmod, fchown, fstat, mkdirat, Gid, Mode, Uid, CWD};
 use rustix::io::Errno;
-use std::os::unix::fs::{DirBuilderExt, PermissionsExt};
+use std::os::unix::fs::DirBuilderExt;
 use std::path::{Component, Path, PathBuf};
 
 /// One app's stack on disk, for the account it runs as.
@@ -42,7 +43,8 @@ impl<'a> OnDisk<'a> {
     ) -> Result<(), String> {
         self.keep_held(project, stack)
             .map_err(|e| format!("The app's stack could not be written ({e})."))?;
-        self.lay_out(project, stack, source)
+        MountedFiles::new(self.run_as, self.release)
+            .lay_out(stack, source)
             .map_err(|e| format!("The app's files could not be laid out ({e})."))?;
         for dir in &project.dirs {
             self.make_data(Path::new(dir)).map_err(|e| {
@@ -70,9 +72,7 @@ impl<'a> OnDisk<'a> {
             all.iter()
                 .fold(String::new(), |text, one| text + one + "\n")
         };
-        let wanted = stack.images.iter().map(|(image, platform)| {
-            format!("{image} {}", platform.as_deref().unwrap_or_default())
-        });
+        let wanted = stack.images.iter().map(Image::line);
         std::fs::write(held.join("images.txt"), lines(wanted.collect()))?;
         std::fs::write(held.join("archives.txt"), lines(project.images.clone()))?;
         for (name, bytes) in &stack.shares {
@@ -82,47 +82,6 @@ impl<'a> OnDisk<'a> {
             held.join("stack.json"),
             serde_json::to_vec_pretty(&stack.doc)?,
         )
-    }
-
-    /// The mounted files, in a folder named by what they hold and owned by
-    /// the container's user. One already there is left as it is.
-    fn lay_out(
-        &self,
-        project: &Project,
-        stack: &Stack,
-        source: Option<&Path>,
-    ) -> std::io::Result<()> {
-        let (Some(version), Some(source)) = (&stack.version, source) else {
-            return Ok(());
-        };
-        let home = PathBuf::from(project_dir(self.run_as, self.release));
-        // Search only: a path no one else can list, down to files that are
-        // the container's alone.
-        std::fs::DirBuilder::new()
-            .recursive(true)
-            .mode(0o711)
-            .create(&home)?;
-        let place = home.join(version);
-        if place.exists() {
-            return Ok(());
-        }
-        let staged = home.join(".next");
-        if staged.exists() {
-            std::fs::remove_dir_all(&staged)?;
-        }
-        std::fs::create_dir(&staged)?;
-        for file in Shipped::new(Some(source)).under(&project.mounted)? {
-            let to = staged.join(&file);
-            if let Some(parent) = to.parent() {
-                std::fs::create_dir_all(parent)?;
-            }
-            // A file from the Nix store is read-only, its copy too.
-            std::fs::copy(source.join(&file), &to)?;
-            let runs = std::fs::metadata(&to)?.permissions().mode() & 0o100;
-            std::fs::set_permissions(&to, std::fs::Permissions::from_mode(0o600 | runs))?;
-        }
-        Tree::own_tree(&staged, self.run_as.container_uid())?;
-        std::fs::rename(&staged, &place)
     }
 
     /// Make the data folder `dir` and every level above it from the

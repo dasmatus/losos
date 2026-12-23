@@ -9,11 +9,12 @@
 #      and are Swarm's: nowhere in what the box keeps of the stack;
 #   3. a health check decides: a service that never passes its own is not
 #      called running;
-#   4. an update that does not work leaves the old version running, says so
-#      and answers all the while the owner looks at it afterwards;
+#   4. an update that does not work, on another port and with another image
+#      under the same tag, goes back to the old version and says so;
 #   5. an update with a new secret works, and the old secret goes;
 #   6. a service with no port and no data is replaced start first: its new
-#      copy runs before the old one stops.
+#      copy runs before the old one stops;
+#   7. one of the box's own apps goes once the box no longer lists it.
 #
 # Slow without KVM: a daemon's first start under TCG takes minutes.
 { pkgs }:

@@ -21,9 +21,9 @@ for held in "$stacks"/store-*/; do
   [[ -e "$held/account" ]] || continue
   name=$(basename "$held")
   listed "$name" && continue
+  # Its deploy, which writes the route, stops before the route goes.
+  [[ "$dry" == 1 ]] || take_down "$name"
   forget "${name#store-}"
-  [[ "$dry" == 1 ]] && continue
-  take_down "$name"
 done
 # A unit of its own for each service, from before they were stacks. The
 # same record is a stack by now, so only the unit goes.
@@ -43,6 +43,10 @@ if [[ "$dry" != 1 ]]; then
   # for this script: the deploys go on without it.
   for unit in "${changed[@]}"; do
     systemctl restart --no-block "$unit"
+  done
+  # One that was cut short goes on; one that is running is left alone.
+  for unit in "${waiting[@]}"; do
+    systemctl start --no-block "$unit"
   done
 fi
 printf 'losos-store-sync: %s install(s) written\n' "${#expected[@]}"

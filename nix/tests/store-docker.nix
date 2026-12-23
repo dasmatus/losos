@@ -58,7 +58,7 @@ let
       };
     }
   );
-  record = greeting: pkgs.writeText "svc-web.json" (
+  record = greeting: port: program: pkgs.writeText "svc-web.json" (
     builtins.toJSON {
       id = "svc-web";
       kind = "service";
@@ -68,14 +68,14 @@ let
       target = "box";
       runAs = "notshared";
       values = {
-        port = 18090;
+        inherit port;
         frontPort = 30050;
         GREETING = greeting;
         command = [
-          "/bin/httpd"
+          program
           "-f"
           "-p"
-          "18090"
+          (toString port)
           "-h"
           "/data"
         ];
@@ -131,7 +131,7 @@ pkgs.testers.runNixOSTest {
     box.succeed(f"{docker} load < ${postgres}")
 
     with subtest("a record becomes a stack on the account's Docker"):
-        box.succeed("install -m 0644 ${record "hunter2"} /var/lib/losos/store/installed/svc-web.json")
+        box.succeed("install -m 0644 ${record "hunter2" 18090 "/bin/httpd"} /var/lib/losos/store/installed/svc-web.json")
         box.succeed("systemctl restart losos-store-sync")
         deployed("store-svc-web")
         box.succeed("pgrep -u docker-notshared -x httpd")
@@ -169,11 +169,18 @@ pkgs.testers.runNixOSTest {
         assert one("store-svc-web") == web
 
     with subtest("a changed record replaces its service"):
-        box.succeed(f"install -m 0644 ${record "swordfish"} {installed}/svc-web.json")
+        box.succeed(f"install -m 0644 ${record "swordfish" 18090 "/bin/httpd"} {installed}/svc-web.json")
         box.succeed("systemctl restart losos-store-sync")
         box.wait_until_succeeds(f"grep -q swordfish {held}/store-svc-web/current/stack.json", timeout=900)
         assert one("store-svc-web") != web
         box.succeed("curl -fs http://127.0.0.1:18090/hello.txt | grep -qx hello")
+
+    with subtest("an update that fails leaves the old service and its route"):
+        box.succeed(f"install -m 0644 ${record "swordfish" 18099 "/bin/false"} {installed}/svc-web.json")
+        box.succeed("systemctl restart losos-store-sync")
+        box.wait_until_succeeds("journalctl -u losos-store-stack@svc-web | grep -q 'went back to the one before'", timeout=1200)
+        box.succeed("grep -q 18090 /var/lib/losos-apps/traefik/losos-store-svc-web.yml")
+        box.wait_until_succeeds("curl -fs http://127.0.0.1:18090/hello.txt | grep -qx hello", timeout=300)
 
     with subtest("a restarted daemon brings the services back"):
         box.succeed("systemctl restart losos-docker-notshared")

@@ -56,6 +56,7 @@ in
     ./from-podman.nix
     ./traefik.nix
     ./builtin.nix
+    ./builtin-gone.nix
   ];
 
   config = lib.mkMerge [

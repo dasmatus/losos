@@ -1,62 +1,29 @@
-# losos-stack, part three (modules/stacks.nix): up, down and tidy. The last
+# losos-stack, part five (modules/stacks.nix): up, down and tidy. The last
 # line on stderr is the one the owner reads.
 
-# The stack that works: its file without what its secrets hold, and nothing
-# left of the one before that nothing uses any more.
-keep() {
-  local old="" image kind known
-  [[ -e "$root/current/images.txt" ]] && old=$(cut -d' ' -f1 "$root/current/images.txt")
-  rm -rf "$root/kept"
-  mkdir -m 0700 "$root/kept"
-  jq '(.secrets, .configs) |= ((. // {}) | map_values({ external: true, name }))' \
-    "$root/next/stack.json" > "$root/kept/stack.json"
-  cp "$root/next/images.txt" "$root/next/archives.txt" "$root/kept/"
-  [[ ! -e "$root/next/asked" ]] || cp "$root/next/asked" "$root/kept/"
-  rm -rf "$root/current"
-  mv "$root/kept" "$root/current"
-  rm -rf "$root/next"
-  for kind in secret config; do
-    known=$(jq -r ".${kind}s[].name" "$root/current/stack.json")
-    docker "$kind" ls --filter "label=com.docker.stack.namespace=$name" --format '{{.Name}}' \
-      | while read -r one; do
-        grep -Fxq -- "$one" <<< "$known" || docker "$kind" rm "$one" > /dev/null || true
-      done
-  done
-  # Images only the old one used; Docker keeps any that is still in use.
-  for image in $old; do
-    grep -Fq "$image " "$root/current/images.txt" || docker image rm "$image" > /dev/null 2>&1 || true
-  done
-  docker image prune --force > /dev/null || true
-  # Folders of mounted files no stack names.
-  local files="/var/lib/losos-stacks/$account/${name#app-}" version
-  if [[ "$name" == app-* && -d "$files" ]]; then
-    for version in "$files"/*; do
-      grep -Fq "$version" "$root/current/stack.json" || rm -rf "$version"
-    done
-  fi
-}
-
 up() {
-  if [[ ! -e "$root/next/stack.json" ]]; then
+  if ! take_next; then
     [[ -e "$root/current/stack.json" ]] || { say "there is no stack $name"; return 3; }
     say "$name is unchanged"
     return 0
   fi
   use_account "$account" || { say "This account is closed on the box now."; return 1; }
   own_swarm || return 1
-  have_images "$root/next" || return 1
-  settle_order "$root/next"
-  if send "$root/next"; then
+  printf '%s\n' "$port" > "$root/work/port"
+  have_images "$root/work" || return 1
+  pin_images "$root/work"
+  settle_order "$root/work"
+  if send "$root/work"; then
     keep
     return 0
   fi
   explain
   # A service may listen on a port neither its file nor its image names. Its
   # new copy could then never start beside the old one: once more in turn.
-  if [[ -e "$root/current" ]] && grep -Fq '"start-first"' "$root/next/stack.json"; then
+  if [[ -e "$root/current" ]] && grep -Fq '"start-first"' "$root/work/stack.json"; then
     say "once more, stopping each old copy first"
-    stop_first "$root/next/stack.json" ""
-    if send "$root/next"; then
+    stop_first "$root/work/stack.json" ""
+    if send "$root/work"; then
       keep
       return 0
     fi
@@ -72,7 +39,8 @@ up() {
     docker stack rm "$name" > /dev/null || true
     say "It did not start. Its last words are in the job log."
   fi
-  rm -rf "$root/next"
+  rm -rf "$root/work"
+  unpin_images
   return 3
 }
 
@@ -99,6 +67,7 @@ down() {
     [[ -z "$image" ]] || docker image rm "$image" > /dev/null 2>&1 || true
   done <<< "$images"
   [[ "$name" != app-* ]] || rm -rf "/var/lib/losos-stacks/$account/${name#app-}"
+  root=/nonexistent unpin_images
   rm -f "$gone/$account.$name"
 }
 

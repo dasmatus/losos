@@ -10,8 +10,10 @@ use serde_json::{json, Map, Value};
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
 
+mod image;
 mod service;
 mod shipped;
+pub use image::Image;
 use service::Service;
 pub use shipped::Shipped;
 
@@ -22,10 +24,11 @@ pub struct Stack {
     pub doc: Value,
     /// What each secret and config holds, by its file name in root's folder.
     pub shares: BTreeMap<String, Vec<u8>>,
-    /// The folder name of the mounted files; none for an app that mounts none.
-    pub version: Option<String>,
-    /// Every image to have before the start, with the platform it is for.
-    pub images: BTreeSet<(String, Option<String>)>,
+    /// The folders of mounted files: each one's name, and the paths of the
+    /// app it holds. A service that mounts files has one of its own.
+    pub folders: BTreeMap<String, BTreeSet<String>>,
+    /// Every image to have before the start.
+    pub images: BTreeSet<Image>,
 }
 
 impl Stack {
@@ -49,11 +52,10 @@ impl Stack {
         source: Option<&Path>,
     ) -> Result<Self, Refusal> {
         let shipped = Shipped::new(source);
-        let version = shipped.version(&project.mounted)?;
         let mut stack = Self {
             doc: Value::Null,
             shares: BTreeMap::new(),
-            version: version.clone(),
+            folders: BTreeMap::new(),
             images: BTreeSet::new(),
         };
         let mut doc = Map::new();
@@ -63,26 +65,27 @@ impl Stack {
                 doc.insert(kind.into(), Value::Object(shares));
             }
         }
-        let files = format!(
-            "{}/{}",
-            project_dir(run_as, release),
-            version.unwrap_or_default()
-        );
+        let home = project_dir(run_as, release);
         let mut services = Map::new();
         for (name, shaped) in project.compose["services"]
             .as_object()
             .into_iter()
             .flatten()
         {
+            let mounted = Service::mounted(shaped);
+            let folder = shipped.version(&mounted)?.unwrap_or_default();
             let service = Service {
                 name,
                 shaped,
                 uid: run_as.uid(),
-                files: &files,
+                files: &format!("{home}/{folder}"),
                 listens: project.listeners.contains(name),
             };
-            stack.images.insert(service.image());
+            stack.images.insert(Image::of(shaped));
             services.insert(name.clone(), service.stacked(&shipped)?);
+            if !folder.is_empty() {
+                stack.folders.entry(folder).or_default().extend(mounted);
+            }
         }
         doc.insert("services".into(), Value::Object(services));
         doc.insert(

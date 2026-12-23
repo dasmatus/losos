@@ -13,15 +13,19 @@
 # it in /var/lib/losos-stacks/held/NAME/next, which root alone opens:
 #
 #   stack.json     the stack file, Compose v3 as JSON
-#   images.txt     the images it needs, `image platform` a line
+#   images.txt     the images it needs, `image platform pull` a line: `-` for
+#                  any platform, `fresh` to fetch one the box has again
 #   archives.txt   image archives in the Nix store to load first
 #   asked          the hash the store compares a record's stack with
+#   route, route-file  a store service's Traefik route, and where it goes
+#                  once the stack works
 #   secret-*, config-*  what its secrets and configs hold, until deployed
 #
 # Exit 3 says the stack itself does not work; 1, that it can be tried again.
 #
-# NAME is `app-<release>` or `store-<id>`. The stack that last worked is kept
-# in .../NAME/current without what its secrets hold: Swarm has those.
+# NAME is `app-<release>` or `store-<id>`. `up` moves NAME/next to NAME/work
+# and deploys that. The stack that last worked is kept in NAME/current
+# without what its secrets hold, which Swarm has.
 {
   config,
   lib,
@@ -36,13 +40,16 @@ let
       pkgs.coreutils
       pkgs.docker-client
       pkgs.gnugrep
+      pkgs.gnused
       pkgs.jq
       pkgs.util-linux
       config.systemd.package
     ];
     text = lib.concatMapStringsSep "\n" builtins.readFile [
       ./stacks/docker.sh
+      ./stacks/images.sh
       ./stacks/watch.sh
+      ./stacks/keep.sh
       ./stacks/deploy.sh
     ];
   };

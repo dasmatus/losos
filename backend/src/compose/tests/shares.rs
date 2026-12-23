@@ -23,7 +23,7 @@ fn secrets_and_env_files_are_files_the_app_ships() {
         ])
     );
     assert_eq!(p.compose["secrets"], json!({ "pw": "db-password" }));
-    assert!(p.mounted.is_empty(), "Swarm holds a secret, not a mount");
+    assert_eq!(db.get("volumes"), None, "Swarm holds a secret, not a mount");
     let e = compose(json!({ "services": { "db": { "image": "p", "secrets": ["nope"] } } }))
         .unwrap_err();
     assert!(e.0.contains("does not define"), "{e}");

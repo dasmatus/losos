@@ -53,9 +53,11 @@ fn a_service_keeps_its_health_check_and_rolls_back() {
         "on-failure"
     );
     assert!(worker.get("platform").is_none());
-    assert!(made
-        .images
-        .contains(&("b".into(), Some("linux/amd64".into()))));
+    let lines: Vec<String> = made.images.iter().map(Image::line).collect();
+    assert!(
+        lines.contains(&"b linux/amd64 missing".to_string()),
+        "{lines:?}"
+    );
 }
 
 #[test]
@@ -108,7 +110,6 @@ fn names_fit_swarms_64_characters() {
     let project = Project {
         compose: json!({ "services": {}, "secrets": { "pw": "pw" }, "configs": {} }),
         dirs: Vec::new(),
-        mounted: BTreeSet::new(),
         listeners: BTreeSet::new(),
         ports: Vec::new(),
         primary: None,
@@ -146,13 +147,31 @@ fn mounted_files_live_in_a_folder_named_by_what_they_hold() {
     }}});
     let first = stack(app.clone(), &[("site/a.html", "one"), ("notes", "x")]).unwrap();
     let second = stack(app, &[("site/a.html", "two"), ("notes", "x")]).unwrap();
-    assert_ne!(first.version, second.version);
+    assert_ne!(first.folders, second.folders);
     let volumes = &first.doc["services"]["web"]["volumes"];
-    let version = first.version.unwrap();
+    let version = first.folders.keys().next().unwrap();
     assert_eq!(
         volumes[0]["source"],
         format!("/var/lib/losos-stacks/notshared/board/{version}/site")
     );
     assert_eq!(volumes[1], json!({ "type": "tmpfs", "target": "/tmp" }));
     assert_eq!(volumes[2]["tmpfs"]["size"], 64 << 20);
+}
+
+#[test]
+fn a_changed_file_moves_only_the_service_that_mounts_it() {
+    let app = json!({ "services": {
+        "web": { "image": "a", "volumes": ["./site:/srv"] },
+        "worker": { "image": "a", "volumes": ["./jobs:/jobs"], "pull_policy": "always" },
+        "plain": { "image": "a" },
+    }});
+    let first = stack(app.clone(), &[("site/a", "one"), ("jobs/b", "x")]).unwrap();
+    let second = stack(app, &[("site/a", "two"), ("jobs/b", "x")]).unwrap();
+    let source =
+        |made: &Stack, name: &str| made.doc["services"][name]["volumes"][0]["source"].clone();
+    assert_ne!(source(&first, "web"), source(&second, "web"));
+    assert_eq!(source(&first, "worker"), source(&second, "worker"));
+    assert_eq!(first.folders.len(), 2);
+    let lines: Vec<String> = first.images.iter().map(Image::line).collect();
+    assert_eq!(lines, ["a - missing", "a - fresh"]);
 }

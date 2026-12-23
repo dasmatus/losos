@@ -16,13 +16,19 @@ let
   own = if account == "mesh" then "" else ",~2471-2473,~4789,~7946";
 in
 pkgs.writeShellScriptBin "pasta" ''
-  words=()
+  words=() ruled=0
   for word in "$@"; do
     case "$word" in
-      --tcp-ports=auto) words+=("--tcp-ports=auto${own}" --tcp-ns=none) ;;
-      --udp-ports=auto) words+=("--udp-ports=auto${own}" --udp-ns=none) ;;
+      --tcp-ports=auto) words+=("--tcp-ports=auto${own}" --tcp-ns=none); ruled=$((ruled + 1)) ;;
+      --udp-ports=auto) words+=("--udp-ports=auto${own}" --udp-ns=none); ruled=$((ruled + 1)) ;;
       *) words+=("$word") ;;
     esac
   done
+  # A rootlesskit that says it another way must not start without the rules.
+  # A lone word is a question, such as --version.
+  if [ "$ruled" != 2 ] && [ "$#" -gt 1 ]; then
+    echo "losos: pasta was not asked for its ports as modules/docker/pasta.nix expects: $*" >&2
+    exit 1
+  fi
   exec ${pkgs.passt}/bin/pasta "''${words[@]}"
 ''

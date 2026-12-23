@@ -85,10 +85,6 @@ impl Shaper<'_> {
                         self.shipped_files,
                         &mut self.dirs,
                     )?;
-                    if mount["type"] == "shipped" {
-                        let rel = mount["source"].as_str().unwrap_or_default();
-                        self.mounted.insert(rel.to_string());
-                    }
                     mounts.push(mount);
                 }
                 Ok(Some(Value::Array(mounts)))
