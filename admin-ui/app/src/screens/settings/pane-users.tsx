@@ -32,7 +32,11 @@ import { cn } from "@/lib/utils";
 import { Link } from "react-router-dom";
 import type { MessageKey } from "@/lib/i18n";
 import { useT } from "@/lib/i18n-react";
-import { MIN_PASSWORD_CHARS, passwordRules } from "@/screens/wizard/api";
+import { PasswordChecklist, passwordReady } from "@/components/password-checklist";
+import { usePasswordRules } from "@/lib/password-rules/use-password-rules";
+import { MIN_PASSWORD_CHARS } from "@/screens/wizard/api";
+import { PasswordRulesSection } from "./password-rules-section";
+import { FieldRow } from "./field-row";
 import { Group, GroupCaption, PaneSection, Row, RowText, StackRow, SwitchRow } from "./rows";
 import { usePeople, type PeopleData } from "./use-people";
 import { Users } from "@keyline-icons/react";
@@ -52,11 +56,6 @@ import { Hint } from "@/components/hint";
  * saved under a name of their own (losos-role-<id>), which lososd turns
  * into its parts. The owner and the person at the keyboard have no
  * buttons: lososd refuses both, and a button that can only fail is noise. */
-
-/** The wizard's rules: the password opens the admin pages too. */
-function strong(password: string): boolean {
-  return passwordRules(password).every((rule) => rule.met);
-}
 
 const ADMINS = "losos-admins";
 const VIEWERS = "losos-viewers";
@@ -209,6 +208,7 @@ export function UsersPane({ locked }: { locked: boolean }) {
       {state.view.rules !== undefined && (
         <RulesSection rules={state.view.rules} people={people} disabled={locked || people.busy} />
       )}
+      <PasswordRulesSection disabled={locked || people.busy} />
       <NewPersonSection view={state.view} people={people} locked={locked} />
     </>
   );
@@ -970,7 +970,8 @@ function PasswordDialog({
     setError(null);
   }, [person]);
 
-  const ready = strong(password);
+  const rules = usePasswordRules();
+  const ready = passwordReady(password, rules, person?.name ?? "");
   const save = async () => {
     if (person === null || !ready) return;
     const outcome = await people.setPassword(person.name, password);
@@ -1014,6 +1015,7 @@ function PasswordDialog({
             aria-invalid={error !== null ? true : undefined}
             onChange={(event) => setPassword(event.target.value)}
           />
+          <PasswordChecklist password={password} rules={rules} name={person?.name ?? ""} />
           {error !== null && <FieldError>{error}</FieldError>}
         </DialogBody>
         <DialogFooter>
@@ -1181,7 +1183,8 @@ function NewPersonSection({
   const [error, setError] = React.useState<string | null>(null);
   const disabled = locked || people.busy;
   const name = draft.name.trim();
-  const ready = NAME_PATTERN.test(name) && strong(draft.password);
+  const rules = usePasswordRules();
+  const ready = NAME_PATTERN.test(name) && passwordReady(draft.password, rules, name);
 
   const submit = async () => {
     if (!ready) return;
@@ -1247,6 +1250,9 @@ function NewPersonSection({
               onChange={(event) => setDraft((d) => ({ ...d, password: event.target.value }))}
             />
           </FieldRow>
+          <StackRow>
+            <PasswordChecklist password={draft.password} rules={rules} name={name} />
+          </StackRow>
           <AccessRows
             draft={draft.access}
             sections={view.sections}
@@ -1268,29 +1274,6 @@ function NewPersonSection({
       </form>
       <GroupCaption>{t("users.form.caption")}</GroupCaption>
     </PaneSection>
-  );
-}
-
-function FieldRow({
-  id,
-  title,
-  detail,
-  hint,
-  last,
-  children,
-}: {
-  id: string;
-  title: string;
-  detail?: string | undefined;
-  hint?: string | undefined;
-  last?: boolean;
-  children: React.ReactNode;
-}) {
-  return (
-    <Row last={last}>
-      <RowText htmlFor={id} title={title} detail={detail} hint={hint} />
-      <div className="w-[16rem] max-sm:w-[11rem]">{children}</div>
-    </Row>
   );
 }
 

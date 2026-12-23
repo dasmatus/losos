@@ -213,6 +213,17 @@ A new password has to be at least 12 characters with a lower-case letter, an
 upper-case letter, a digit and a symbol such as `-` or `!`. The wizard shows
 the four rules with a tick each as you type.
 
+An administrator adds rules of the box's own with
+`POST /api/people/password-rules`, kept in `password-rules.json` beside the
+people file and read by anyone signed in at `GET /api/password-rules`. A rule
+is data, a check with its numbers or words, so nothing an administrator writes
+runs as code; a regular expression runs in linear time. The body carries an
+example password that has to keep every rule. lososd checks it and drops it,
+so rules no password meets are refused. `POST /api/people`,
+`POST /api/people/password` and `POST /api/set-password` hold a new password
+to them. `losos-ctl set-password`, which only root on the box can run, checks
+the four built-in rules alone.
+
 :::warning[Lost password and spare key]
 There is no way to rotate the token from the box, since it has no shell.
 Losing the password *and* the spare key means reinstalling from the install

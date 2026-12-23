@@ -180,8 +180,8 @@ the spare key, which has no account.
   same one. Only an administrator can change your sign-in
   name.
 - **Password**: when you last changed it and when it runs out, if the box
-  has that rule. A new password follows the same rules as the first one, and
-  opens LosOS Cloud and LosOS Repos too.
+  has that rule. The list under the new password ticks off each rule as you
+  type. The new password opens LosOS Cloud and LosOS Repos too.
 - **Two-factor sign-in**: your authenticator app and your passkeys. Add or
   remove them right here. Before a change the box asks for your password,
   unless you typed it in the last five minutes. With either one, LosOS Login
@@ -207,6 +207,54 @@ sends them to their account, which opens on the box's own network.
 Before you require two-factor sign-in, add an authenticator app or a passkey
 to your own account. The box refuses the rule until you have one, so it
 cannot hold you as well. The spare admin key is never held.
+
+## Password rules
+
+Every password on the box has at least 12 characters, a capital and a small
+letter, a digit and a symbol. An administrator can add rules of their own
+under **Settings > Users > Password rules**:
+
+- **Choose ready-made rules** has a switch for each. Three make a password
+  harder to guess: 16 characters, no sign-in name, no common words. The
+  others come from [The Password Game](https://neal.fun/password-game/) by
+  Neal Agarwal.
+- **Write a rule** makes one from a length, a kind of character, words to
+  contain or leave out, a sum, or a regular expression. You can put it in
+  your own words.
+
+![The Password rules section: a few rules from the game, and an example password that keeps them all.](../img/password-rules.png)
+
+To save, type an example password that keeps every rule. It proves that people
+can still choose one. The box checks the example and does not store it, so
+make one up rather than typing your own.
+
+The rules hold for every password set from then on, the owner's included, and
+each form for a new password lists them. Passwords already set keep working. To
+have people choose new ones, switch on **Passwords run out**.
+
+The game's rules, and how the box reads them:
+
+| Rule | What counts |
+| --- | --- |
+| The digits add up to 25 | Every digit from 0 to 9, one by one |
+| A month of the year | In English, Slovak or German |
+| A Roman numeral | The capitals I, V, X, L, C, D and M |
+| Roman numerals multiply to 35 | Each unbroken run of those capitals is one number, so `V-VII` is 35 |
+| A sponsor | Pepsi, Starbucks or Shell |
+| A two-letter element | Written as in the periodic table, such as `He` |
+| Atomic numbers add up to 200 | Every element, left to right; two letters win over one, so `Co` is cobalt |
+| Today's moon | The emoji of the moon's phase today, a day either way |
+| A leap year | Four digits in a row, from 1000 on |
+| 🥚, 🏋️ and three 🐛 | The emoji itself |
+| An affirmation | I am loved, I am worthy or I am enough |
+| Its own length | The number of characters, written in digits |
+| A prime length | The number of characters is a prime |
+
+:::warning[Harder is not always stronger]
+A password people cannot remember ends up on a note beside the screen, and an
+emoji is hard to type on some devices. A long minimum does more for safety
+than the game's rules do.
+:::
 
 ## The spare admin key
 

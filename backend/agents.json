@@ -188,6 +188,8 @@
     "person_profile_clear": { "route": "POST /api/people/profile/clear", "kind": "destructive", "does": "Take down a picture, a banner or the accolades someone else put up.", "body": "{\"name\", \"kind\": \"picture|banner|accolades\"}" },
     "person_remove": { "route": "POST /api/people/remove", "kind": "destructive", "does": "Stop someone signing in. Their files in LosOS Cloud and LosOS Repos stay." },
     "people_rules": { "route": "POST /api/people/rules", "kind": "destructive", "does": "Set the sign-in rules for everyone: second factor required, and how many days a password lasts." },
+    "password_rules": { "route": "GET /api/password-rules", "kind": "read", "does": "The rules an administrator added for new passwords on this box, over the four every password keeps." },
+    "password_rules_set": { "route": "POST /api/people/password-rules", "kind": "destructive", "does": "Replace the box's own rules for new passwords. Needs a made-up example password that keeps them all, which is checked and not stored; never send one a person uses. Passwords already set stay." },
     "pictures_settings": { "route": "GET /api/pictures", "kind": "read", "does": "The person's own picture settings: blur and the nudity check." },
     "pictures_settings_set": { "route": "POST /api/pictures", "kind": "write", "does": "Change the person's picture settings.", "body": "{\"blur\"?: \"everyone|strangers|nobody\", \"nudityCheck\"?}" },
     "pictures_sender": { "route": "GET /api/pictures/sender", "kind": "read", "does": "Whether pictures from a chat ID or mail address show at once for the person.", "query": {"id": "A chat ID or mail address."} },

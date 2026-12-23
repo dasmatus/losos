@@ -180,8 +180,8 @@ nemá.
 - **Vaše údaje**: celé meno. LosOS Cloud aj LosOS Repos
   ukazujú to isté. Prihlasovacie meno môže zmeniť iba správca.
 - **Heslo**: kedy ste ho naposledy zmenili a kedy vyprší, ak má zariadenie
-  také pravidlo. Nové heslo sa riadi rovnakými pravidlami ako prvé a otvára
-  aj LosOS Cloud a LosOS Repos.
+  také pravidlo. Zoznam pod novým heslom počas písania odškrtáva každé
+  pravidlo. Nové heslo otvára aj LosOS Cloud a LosOS Repos.
 - **Dvojstupňové prihlásenie**: vaša overovacia aplikácia a prístupové
   kľúče. Pridáte ich alebo odstránite priamo tu. Pred zmenou si zariadenie
   vypýta vaše heslo, ak ste ho nezadali za posledných päť minút. S
@@ -209,6 +209,54 @@ Kým začnete vyžadovať dvojstupňové prihlásenie, pridajte si overovaciu
 aplikáciu alebo prístupový kľúč do vlastného účtu. Zariadenie pravidlo
 odmietne, kým ho nemáte, aby nezadržalo aj vás. Náhradný správcovský kľúč
 nie je zadržaný nikdy.
+
+## Pravidlá hesla \{#password-rules}
+
+Každé heslo na zariadení má aspoň 12 znakov, veľké a malé písmeno, číslicu a
+symbol. Správca môže v **Nastavenia > Používatelia > Pravidlá hesla** pridať
+vlastné pravidlá:
+
+- **Vybrať hotové pravidlá** má pre každé prepínač. Tri sťažujú uhádnutie
+  hesla: 16 znakov, bez prihlasovacieho mena, bez bežných slov. Ostatné
+  pochádzajú z hry [The Password Game](https://neal.fun/password-game/) od
+  Neala Agarwala.
+- **Napísať pravidlo** ho zostaví z dĺžky, druhu znaku, slov, ktoré má heslo
+  obsahovať alebo vynechať, zo súčtu alebo z regulárneho výrazu. Môžete mu dať
+  vlastné znenie.
+
+![Sekcia Pravidlá hesla: niekoľko pravidiel z hry a vzorové heslo, ktoré ich všetky spĺňa.](@site/docs/img/password-rules-sk.png)
+
+Na uloženie zadajte vzorové heslo, ktoré spĺňa každé pravidlo. Dokazuje, že si
+ľudia ešte dokážu nejaké zvoliť. Zariadenie ho overí a neuloží, preto si ho
+vymyslite a nezadávajte vlastné.
+
+Pravidlá platia pre každé heslo nastavené odvtedy, aj pre heslo vlastníka, a
+každý formulár na nové heslo ich vypisuje. Už nastavené heslá fungujú ďalej.
+Ak majú všetci zvoliť nové, zapnite **Heslá vypršia**.
+
+Pravidlá z hry a ako ich zariadenie číta:
+
+| Pravidlo | Čo sa počíta |
+| --- | --- |
+| Súčet číslic je 25 | Každá číslica od 0 do 9 samostatne |
+| Názov mesiaca | Po anglicky, slovensky alebo nemecky |
+| Rímska číslica | Veľké písmená I, V, X, L, C, D a M |
+| Súčin rímskych číslic je 35 | Každý neprerušený sled týchto písmen je jedno číslo, takže `V-VII` je 35 |
+| Sponzor | Pepsi, Starbucks alebo Shell |
+| Dvojpísmenový prvok | Zapísaný ako v periodickej tabuľke, napríklad `He` |
+| Súčet protónových čísel je 200 | Každý prvok zľava doprava; dve písmená majú prednosť pred jedným, takže `Co` je kobalt |
+| Dnešný mesiac | Emoji dnešnej fázy mesiaca, plus-mínus deň |
+| Priestupný rok | Štyri číslice za sebou, od 1000 |
+| 🥚, 🏋️ a tri 🐛 | Samotné emoji |
+| Afirmácia | I am loved, I am worthy alebo I am enough |
+| Vlastná dĺžka | Počet znakov zapísaný číslicami |
+| Dĺžka je prvočíslo | Počet znakov je prvočíslo |
+
+:::warning[Ťažšie neznamená vždy bezpečnejšie]
+Heslo, ktoré si ľudia nezapamätajú, skončí na papieriku pri obrazovke, a emoji
+sa na niektorých zariadeniach píše ťažko. Vysoká minimálna dĺžka prospeje
+bezpečnosti viac než pravidlá z hry.
+:::
 
 ## Náhradný správcovský kľúč \{#the-spare-admin-key}
 
