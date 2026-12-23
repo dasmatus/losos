@@ -70,11 +70,12 @@ impl Jobs {
         } else {
             Seen::lost()
         };
+        let late = job.record.past_limit(now);
         if let Next::End(_) = job.record.look(&seen, now) {
             return self.finish(market, &job).await;
         }
         let kept = market.keep_job(job.clone()).await;
-        if kept.is_err() && job.record.past_limit(now) {
+        if kept.is_err() && late {
             self.runner.remove(&job.record.id).await?;
         }
         kept

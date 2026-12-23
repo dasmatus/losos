@@ -99,11 +99,12 @@ impl<Any: JobEngine> Jobs<Any> {
         } else {
             Seen::lost()
         };
+        let late = job.past_limit(now);
         if let Next::End(_) = job.look(&seen, now) {
             return self.finish(&job);
         }
         let kept = self.keep(&job);
-        if kept.is_err() && job.past_limit(now) {
+        if kept.is_err() && late {
             self.engine.remove(&job.id)?;
         }
         kept

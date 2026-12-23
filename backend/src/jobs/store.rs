@@ -98,11 +98,15 @@ impl Store {
         }
     }
 
-    /// Keep what an ended job wrote.
+    /// Keep what an ended job wrote. An empty text is not written: a second
+    /// try, after the service is gone, must not erase the first.
     ///
     /// # Errors
     /// The file cannot be written.
     pub fn keep_log(&self, id: &str, text: &str) -> anyhow::Result<()> {
+        if text.is_empty() {
+            return Ok(());
+        }
         atomic_write_secret(&self.log(id), text.as_bytes())
     }
 
