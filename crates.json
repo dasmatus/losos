@@ -34,6 +34,12 @@
       "why": "The rules under backend/access, no_std + alloc: tokens, the sealed call's shape and freshness, and a gateway's TPM, certificate, boot log and fee checks. backend/access re-exports them, so nothing else depends on it."
     },
     {
+      "path": "backend/db",
+      "fmt": true,
+      "test": true,
+      "why": "losos-db: how the box's services keep their tables, a blocking API over Turso's embedded engine, the take-over of files SQLite wrote and the copy a backup takes."
+    },
+    {
       "path": "backend/edge-path",
       "fmt": true,
       "test": true,
