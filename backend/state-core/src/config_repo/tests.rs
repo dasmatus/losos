@@ -71,7 +71,7 @@ fn answers_are_read_by_status() {
 
 #[test]
 fn a_report_carries_the_time_it_is_given() {
-    let report = SyncReport::new("ok", "Pushed.", "2026-01-02T03:04:05Z");
+    let report = SyncReport::new(losos_states::State::Ok, "Pushed.", "2026-01-02T03:04:05Z");
     assert_eq!(
         serde_json::to_value(&report).unwrap(),
         json!({

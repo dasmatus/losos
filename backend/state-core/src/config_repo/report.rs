@@ -1,6 +1,7 @@
 //! What the History pane reads.
 
-use alloc::string::{String, ToString};
+use alloc::string::String;
+use losos_states::State;
 use serde::{Deserialize, Serialize};
 
 /// The branch head of the configuration repository.
@@ -28,9 +29,9 @@ pub struct LogEntry {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Default)]
 #[serde(rename_all = "camelCase")]
 pub struct SyncReport {
-    /// `ok`, `off`, `unavailable`, `refused`, `diverged`, `waiting`,
-    /// `holding`, `kept` or `error`.
-    pub state: String,
+    /// `ok`, `off`, `pending`, `waiting`, `kept`, `holding`, `refused`,
+    /// `diverged`, `unavailable` or `error`.
+    pub state: State,
     /// One sentence for the owner.
     pub detail: String,
     /// When the sync ran, RFC 3339.
@@ -44,9 +45,9 @@ pub struct SyncReport {
 impl SyncReport {
     /// A report of a sync that ran at `when`, RFC 3339, and saw no remote
     /// head.
-    pub fn new(state: &str, detail: impl Into<String>, when: impl Into<String>) -> Self {
+    pub fn new(state: State, detail: impl Into<String>, when: impl Into<String>) -> Self {
         SyncReport {
-            state: state.to_string(),
+            state,
             detail: detail.into(),
             synced_at: Some(when.into()),
             remote_head: None,

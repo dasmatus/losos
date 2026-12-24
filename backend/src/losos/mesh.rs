@@ -13,6 +13,7 @@ use crate::autoprovision::{Mark, Mesh, MeshPlan, SignedCopy};
 use crate::config_repo::{NotUp, Stamped, SyncReport};
 use crate::host_name::HostName;
 use crate::model::RebuildState;
+use losos_states::State;
 use serde_json::{json, Value};
 
 mod head;
@@ -43,7 +44,7 @@ pub(crate) fn cmd_mesh_sync<L: Losos>(l: &mut L) -> anyhow::Result<Value> {
 fn mesh_once<L: Losos>(l: &mut L) -> SyncReport {
     let Some(mesh) = l.mesh_mirror() else {
         return Stamped::report(
-            "off",
+            State::Off,
             "This box does not keep the mesh's configuration in step.",
         );
     };
@@ -51,11 +52,11 @@ fn mesh_once<L: Losos>(l: &mut L) -> SyncReport {
         Ok(report) => report,
         Err(e) if e.downcast_ref::<NotUp>().is_some() => {
             tracing::info!(reason = %e, "mesh sync: hivemind does not answer");
-            Stamped::report("unavailable", e.to_string())
+            Stamped::report(State::Unavailable, e.to_string())
         }
         Err(e) => {
             tracing::warn!(error = ?e, "mesh sync failed");
-            Stamped::report("error", format!("{e:#}"))
+            Stamped::report(State::Error, format!("{e:#}"))
         }
     }
 }
@@ -92,12 +93,12 @@ fn try_mesh<L: Losos>(l: &mut L, mesh: &Mesh) -> anyhow::Result<SyncReport> {
             if let Some(why) = head.refusal() {
                 tracing::warn!(reason = %why, "mesh sync: refused a copy in the folder");
                 return Ok(Stamped::report(
-                    "refused",
+                    State::Refused,
                     format!("A copy in the mesh's folder was not taken: {why}."),
                 ));
             }
             Ok(Stamped::report(
-                "ok",
+                State::Ok,
                 match short {
                     Some(short) => format!("The mesh has this box's configuration at {short}."),
                     None => "The mesh has no configuration to take yet.".to_string(),
@@ -124,7 +125,7 @@ fn take<L: Losos>(
     });
     if building {
         return Ok(Stamped::report(
-            "waiting",
+            State::Waiting,
             "A rebuild is running; the mesh's configuration is taken at the next sync.",
         ));
     }
@@ -141,7 +142,7 @@ fn take<L: Losos>(
                 .refusal()
                 .map_or_default(|r| format!(" Also left alone: {r}."));
             return Ok(Stamped::report(
-                "refused",
+                State::Refused,
                 format!("The mesh's newest configuration was not taken: {why}.{also}"),
             ));
         }
@@ -160,7 +161,7 @@ fn take<L: Losos>(
     if rebuilt {
         queue_rebuild(l, MSG_STARTED)?;
         return Ok(Stamped::report(
-            "ok",
+            State::Ok,
             format!(
                 "Took the mesh's configuration, signed by {}; rebuilding.",
                 signed.box_name
@@ -168,7 +169,7 @@ fn take<L: Losos>(
         ));
     }
     Ok(Stamped::report(
-        "ok",
+        State::Ok,
         "The mesh's configuration matches this box's.",
     ))
 }

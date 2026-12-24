@@ -23,7 +23,7 @@ pub(crate) fn now() -> String {
 pub(crate) struct Stamped;
 
 impl Stamped {
-    pub(crate) fn report(state: &str, detail: impl Into<String>) -> SyncReport {
+    pub(crate) fn report(state: losos_states::State, detail: impl Into<String>) -> SyncReport {
         SyncReport::new(state, detail, now())
     }
 }

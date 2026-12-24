@@ -6542,6 +6542,7 @@ dependencies = [
  "losos-report",
  "losos-sheets-core",
  "losos-state-core",
+ "losos-states",
  "losos-trace",
  "losos-unit-watch",
  "losos-widget",
@@ -6791,6 +6792,7 @@ version = "0.1.0"
 dependencies = [
  "losos-ai-guard",
  "losos-plugin",
+ "losos-states",
  "serde",
  "serde_json",
 ]
@@ -6803,6 +6805,7 @@ dependencies = [
  "losos-page",
  "losos-plugin",
  "losos-report",
+ "losos-states",
  "serde",
  "serde_json",
 ]
@@ -7028,11 +7031,20 @@ name = "losos-state-core"
 version = "0.1.0"
 dependencies = [
  "anyhow",
+ "losos-states",
  "serde",
  "serde_json",
  "sha2 0.11.3",
  "thiserror 2.0.21",
  "tracing",
+]
+
+[[package]]
+name = "losos-states"
+version = "0.1.0"
+dependencies = [
+ "serde",
+ "serde_json",
 ]
 
 [[package]]

@@ -5,6 +5,7 @@
 
 use super::{cmd_config, ensure_owner, ensure_repo, heal, pull, Losos};
 use crate::config_repo::{NotUp, RepoConfig, Stamped, SyncPlan, SyncReport};
+use losos_states::State;
 use serde_json::Value;
 
 /// What a sync has to do, or how it went.
@@ -36,7 +37,7 @@ impl Push {
     fn send<L: Losos>(&self, appliance: &mut L) -> anyhow::Result<SyncReport> {
         appliance.config_push(&self.url, &self.branch, &self.sha)?;
         let short: String = self.sha.chars().take(10).collect();
-        let mut report = Stamped::report("ok", format!("Pushed {short} to LosOS Repos."));
+        let mut report = Stamped::report(State::Ok, format!("Pushed {short} to LosOS Repos."));
         report.remote_head = Some(self.sha.clone());
         Ok(report)
     }
@@ -54,13 +55,13 @@ impl Sync {
                 Self::step(appliance, repo).unwrap_or_else(|why| Step::Settled(Self::failure(&why)))
             }
             None => Step::Settled(Stamped::report(
-                "off",
+                State::Off,
                 "LosOS Repos is off on this box; changes are still committed here.",
             )),
         };
         if matches!(step, Step::Push(_)) {
             appliance.save_sync_report(&Stamped::report(
-                "waiting",
+                State::Waiting,
                 "The configuration is being copied to LosOS Repos. A new box's first copy takes a few minutes.",
             ))?;
         }
@@ -89,7 +90,7 @@ impl Sync {
     pub(crate) fn finish<L: Losos>(self, appliance: &mut L) -> anyhow::Result<Value> {
         if let Step::Settled(report) = &self.step {
             // Tried again every half minute, and said once.
-            if report.state == "error" && self.last.as_ref() != Some(&report.detail) {
+            if report.state == State::Error && self.last.as_ref() != Some(&report.detail) {
                 tracing::warn!(error = %report.detail, "configuration sync failed");
             }
             appliance.save_sync_report(report)?;
@@ -100,9 +101,9 @@ impl Sync {
     fn failure(why: &anyhow::Error) -> SyncReport {
         if why.downcast_ref::<NotUp>().is_some() {
             tracing::info!(reason = %why, "configuration sync: LosOS Repos is not up");
-            return Stamped::report("unavailable", why.to_string());
+            return Stamped::report(State::Unavailable, why.to_string());
         }
-        Stamped::report("error", format!("{why:#}"))
+        Stamped::report(State::Error, format!("{why:#}"))
     }
 
     /// Commit what is loose, make the owner's account and repository, fetch,
@@ -116,7 +117,7 @@ impl Sync {
         heal::Commit::of_loose_changes(appliance)?.make(appliance)?;
         let Some(head) = appliance.config_head()? else {
             return Ok(Step::Settled(Stamped::report(
-                "error",
+                State::Error,
                 "the configuration directory is not a git repository",
             )));
         };
@@ -155,12 +156,12 @@ impl Sync {
             }
             .take()?,
             (SyncPlan::Diverged, _) => Stamped::report(
-                "diverged",
+                State::Diverged,
                 "LosOS Repos and this box have each moved on, so the box keeps its own configuration. \
                  Reset the branch on LosOS Repos to the box's commit, or push again from a fresh clone.",
             ),
             (SyncPlan::Nothing | SyncPlan::FastForward, _) => {
-                Stamped::report("ok", "LosOS Repos has this box's configuration.")
+                Stamped::report(State::Ok, "LosOS Repos has this box's configuration.")
             }
         };
         report.remote_head = remote;

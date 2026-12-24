@@ -45,7 +45,8 @@ the rules behind the state, settings, options, disks, backups, recovery code,
 mesh and configuration repository, and the installer's screens, unlock rules
 and target file; `backend/src` re-exports them and does the I/O),
 `backend/jobs` (run-once jobs on the Swarm, pure, shared by lososd and the
-registrar), `backend/access` (the terminal envelope, a path dependency of
+registrar), `backend/states` (every state and status word as one enum,
+`no_std`, shared by lososd, its plugins and the registrar), `backend/access` (the terminal envelope, a path dependency of
 lososd, the registrar and the client) over `backend/access-core` (its
 `no_std` rules), `backend/machine` over `backend/machine-core`, `backend/edge-path` (lososd's edge
 path rule, also read by LosOS Desktop's network machine), `backend/hivemind`

@@ -460,7 +460,7 @@
     "backend/src/jsx.rs": 618,
     "backend/src/login.rs": 280,
     "backend/src/logs/server.rs": 895,
-    "backend/src/losos.rs": 4472,
+    "backend/src/losos.rs": 4470,
     "backend/src/mail.rs": 2928,
     "backend/src/mail_pgp.rs": 1159,
     "backend/src/mail_setup.rs": 464,

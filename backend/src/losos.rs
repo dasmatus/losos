@@ -14,6 +14,7 @@
 use crate::config_repo::RepoConfig;
 use crate::model::{Mode, Rebuild, RebuildState, State};
 use crate::overrides::{Commit, Overrides, Patch};
+use losos_states::State as Word;
 use serde_json::{json, Value};
 
 pub mod device_backups;
@@ -2003,17 +2004,15 @@ pub(crate) fn cmd_config<L: Losos>(l: &mut L) -> anyhow::Result<Value> {
     let log = l.config_log(40)?;
     let sync = match (&repo, l.load_sync_report()?) {
         (None, _) => crate::config_repo::SyncReport {
-            state: "off".to_string(),
+            state: Word::Off,
             detail: "LosOS Repos is off on this box; changes are still committed here.".to_string(),
-            synced_at: None,
-            remote_head: None,
+            ..crate::config_repo::SyncReport::default()
         },
         (Some(_), Some(r)) => r,
         (Some(_), None) => crate::config_repo::SyncReport {
-            state: "pending".to_string(),
+            state: Word::Pending,
             detail: "Not synced with LosOS Repos yet.".to_string(),
-            synced_at: None,
-            remote_head: None,
+            ..crate::config_repo::SyncReport::default()
         },
     };
     let upstream = match (l.upstream(), l.load_upstream_report()?) {
@@ -2021,20 +2020,18 @@ pub(crate) fn cmd_config<L: Losos>(l: &mut L) -> anyhow::Result<Value> {
             "url": null,
             "branch": null,
             "report": crate::config_repo::SyncReport {
-                state: "off".to_string(),
+                state: Word::Off,
                 detail: "This box does not follow a published branch; it rebuilds only from its own configuration.".to_string(),
-                synced_at: None,
-                remote_head: None,
+                ..crate::config_repo::SyncReport::default()
             },
         }),
         (Some(up), report) => json!({
             "url": up.url,
             "branch": up.branch,
             "report": report.unwrap_or_else(|| crate::config_repo::SyncReport {
-                state: "pending".to_string(),
+                state: Word::Pending,
                 detail: "Not checked yet; the box looks before the nightly update.".to_string(),
-                synced_at: None,
-                remote_head: None,
+                ..crate::config_repo::SyncReport::default()
             }),
         }),
     };
@@ -2050,10 +2047,9 @@ pub(crate) fn cmd_config<L: Losos>(l: &mut L) -> anyhow::Result<Value> {
             "report": l
                 .load_mesh_report()?
                 .unwrap_or_else(|| crate::config_repo::SyncReport {
-                    state: "pending".to_string(),
+                    state: Word::Pending,
                     detail: "Not checked against the mesh's folder yet.".to_string(),
-                    synced_at: None,
-                    remote_head: None,
+                    ..crate::config_repo::SyncReport::default()
                 }),
         }),
     };
@@ -2147,7 +2143,7 @@ fn follow_once<L: Losos>(l: &mut L) -> (crate::config_repo::SyncReport, bool) {
     let Some(up) = l.upstream() else {
         return (
             Stamped::report(
-                "off",
+                Word::Off,
                 "This box does not follow a published branch; it rebuilds only from its own configuration.",
             ),
             false,
@@ -2157,11 +2153,11 @@ fn follow_once<L: Losos>(l: &mut L) -> (crate::config_repo::SyncReport, bool) {
         Ok(followed) => followed,
         Err(e) if e.downcast_ref::<NotUp>().is_some() => {
             tracing::info!(reason = %e, "update check: the published branch is not reachable");
-            (Stamped::report("unavailable", e.to_string()), false)
+            (Stamped::report(Word::Unavailable, e.to_string()), false)
         }
         Err(e) => {
             tracing::warn!(error = ?e, "update check failed");
-            (Stamped::report("error", format!("{e:#}")), false)
+            (Stamped::report(Word::Error, format!("{e:#}")), false)
         }
     }
 }
@@ -2182,7 +2178,7 @@ fn try_follow<L: Losos>(
     if building {
         return Ok((
             Stamped::report(
-                "waiting",
+                Word::Waiting,
                 "A rebuild is running; the published branch is checked again at the next update.",
             ),
             false,
@@ -2192,7 +2188,7 @@ fn try_follow<L: Losos>(
     if l.config_head()?.is_none() {
         return Ok((
             Stamped::report(
-                "error",
+                Word::Error,
                 "the configuration directory is not a git repository",
             ),
             false,
@@ -2215,7 +2211,9 @@ fn try_follow<L: Losos>(
     let label = up.label();
     let mut took = false;
     let mut report = match FollowPlan::decide(&fetched, mark.as_ref(), edited, older) {
-        FollowPlan::UpToDate => Stamped::report("ok", format!("This box has {label} at {short}.")),
+        FollowPlan::UpToDate => {
+            Stamped::report(Word::Ok, format!("This box has {label} at {short}."))
+        }
         FollowPlan::Holding => {
             let made = |secs: i64| {
                 chrono::DateTime::from_timestamp(secs, 0)
@@ -2223,7 +2221,7 @@ fn try_follow<L: Losos>(
             };
             let (new, taken) = bases.unwrap_or_default();
             Stamped::report(
-                "holding",
+                Word::Holding,
                 format!(
                     "{label} is at a version from {}, older than the one from {} this box runs, \
                      so the box keeps its version until the channel passes it.",
@@ -2233,7 +2231,7 @@ fn try_follow<L: Losos>(
             )
         }
         FollowPlan::Kept => Stamped::report(
-            "kept",
+            Word::Kept,
             format!(
                 "Files other than overrides.nix and install-target.nix were changed in this box's \
                  configuration, so it keeps them and does not take {label} at {short}. \
@@ -2247,11 +2245,11 @@ fn try_follow<L: Losos>(
                 Some(_) => {
                     took = true;
                     Stamped::report(
-                        "ok",
+                        Word::Ok,
                         format!("Took {label} at {short}; the box builds it at the next update."),
                     )
                 }
-                None => Stamped::report("ok", format!("This box has {label} at {short}.")),
+                None => Stamped::report(Word::Ok, format!("This box has {label} at {short}.")),
             }
         }
     };
@@ -4213,7 +4211,7 @@ mod tests {
         assert_eq!(out["mesh"], serde_json::Value::Null);
         let out = cmd_mesh_sync(&mut f).unwrap();
         assert_eq!(out["folder"], serde_json::Value::Null);
-        assert_eq!(f.mesh_report.as_ref().unwrap().state, "off");
+        assert_eq!(f.mesh_report.as_ref().unwrap().state, Word::Off);
     }
 
     /// A peer's signed copy in the mesh's folder; a box that has never seen

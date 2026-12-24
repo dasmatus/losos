@@ -5,6 +5,7 @@ use super::Losos;
 use crate::autoprovision::{Mark, Mesh};
 use crate::config_repo::{Stamped, SyncReport};
 use crate::mesh_folder::MeshCopy;
+use losos_states::State;
 
 /// This box's turn to speak in the mesh.
 pub(super) struct Push<'a>(pub(super) &'a Mesh);
@@ -33,7 +34,7 @@ impl Push<'_> {
             at: Some(at),
         })?;
         Ok(Stamped::report(
-            "ok",
+            State::Ok,
             format!("Pushed this box's configuration to the mesh's folder as {short}, signed."),
         ))
     }
