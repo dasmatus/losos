@@ -12,7 +12,8 @@
 #              edge path (modules/proxy.nix): tunnel client, announce, and
 #              the loopback-only nginx server the edge's calls land on.
 #
-# Asserts what backend/src/edge.rs and backend/sections.json promise:
+# Asserts what backend/src/edge.rs and backend/sections.json promise (the
+# rebuild a change queues has no flake here and fails; overrides.nix is read):
 #   1. the box finds the company edge on the LAN, uses it, and says the
 #      owner may let it manage the box; the edge makes its key at 0600;
 #   2. before the owner's switch the edge lists the box but relays nothing,
@@ -23,24 +24,17 @@
 #      without the token;
 #   4. the owner switches it on: the marker appears, the next heartbeat
 #      tells the edge, and the edge's calls reach lososd as the edge;
-#   5. through the edge, LosOS Cloud and LosOS Repos settings and the apps
-#      answer; the owner's routes (options, apply, backups, people, the
-#      switch itself, a new password) are 403;
-#   6. a settings change through the edge rewrites only the line it names
-#      and queues a rebuild; one naming anything else is refused and writes
-#      nothing;
-#   7. the owner switches it off and the edge loses access at once, before
-#      its next heartbeat;
-#   8. the page is served under its own policy, and deep links reload;
+#   5. through the edge, the LosOS Cloud, LosOS Repos and AI switches and the
+#      apps answer; the owner's routes (options, apply, people, …) are 403;
+#   6. a settings change rewrites only the line it names and queues a rebuild;
+#      any other, lending included, is refused and writes nothing;
+#   7. switched off, the edge loses access at once; 8. the page has its policy;
 #   9. an edge outside the box's network may not manage it, even one the box
 #      found through an advert on its own LAN and tunnels through: `far`
 #      sits on a second network behind `edge` (which routes), something on
 #      the LAN advertises it, the box picks it and dials its tunnel, and
 #      still the switch is refused ("outsideNetwork") and every call `far`
 #      relays is turned away.
-#
-# The rebuild each change queues has no flake to build in the VM and fails;
-# the test reads overrides.nix, which is what the change writes.
 { pkgs }:
 
 let
@@ -310,8 +304,13 @@ pkgs.testers.nixosTest {
     code, body = manage("GET", "/manage/api/boxes/office-box/api/site")
     assert code == "200", (code, body)
     names = [o["name"] for o in json.loads(body)["options"]]
-    assert "cloud.trashDays" in names and "git.site.defaultPrivate" in names, names
-    assert all(n == "cloud.trashDays" or n.startswith("git.site.") for n in names), names
+    assert "cloud.trashDays" in names and "repos.site.defaultPrivate" in names, names
+    rest = {n for n in names if n != "cloud.trashDays" and not n.startswith("repos.site.")}
+    # The rows of the page's AI pane, and neither lending nor the model.
+    assert rest == {
+        "ai.disable", "ai.office.enable", "ai.thinking", "ai.review.enable", "ai.issues.enable",
+        "assistant.enable", "builder.enable", "tag.enable", "calls.agent.enable", "cloud.photos.faces",
+    }, rest
     code, body = manage("GET", "/manage/api/boxes/office-box/api/apps")
     assert code == "200", (code, body)
     for method, path, data in [
@@ -329,15 +328,16 @@ pkgs.testers.nixosTest {
     # 6. A change of a site setting writes only its line; anything else is
     #    refused and writes nothing.
     before = overrides()
-    code, body = manage("POST", "/manage/api/boxes/office-box/api/site", {"set": {"hostName": "\"evil\""}})
-    assert code == "400", (code, body)
+    for name, value in [("hostName", "\"evil\""), ("inference.lend.enable", "true"), ("ai.lend.enable", "true")]:
+        code, body = manage("POST", "/manage/api/boxes/office-box/api/site", {"set": {name: value}})
+        assert code == "400", (name, code, body)
     assert overrides() == before
     code, body = manage("POST", "/manage/api/boxes/office-box/api/site", {"set": {"cloud.trashDays": "45"}})
     assert code == "200", (code, body)
     assert json.loads(body)["job"], body
     after = overrides()
     assert "losos.cloud.trashDays = 45;" in after, after
-    assert 'losos.hostName = "mattbox";' in after, after
+    assert 'losos.hostName = "losos";' in after, after
     assert "evil" not in after, after
 
     # 7. Switched off: the edge loses access at once, before it hears.

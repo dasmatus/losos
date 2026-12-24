@@ -6824,8 +6824,8 @@ async fn get_options(api: web::Data<Api>, req: HttpRequest) -> HttpResponse {
     guarded(&api, &req, "/api/options", false, || run(&api, cmd_options))
 }
 
-/// `GET /api/site` — the settings of LosOS Cloud and LosOS Repos only
-/// (`crate::site`), for the apps section and a managing edge, which may not
+/// `GET /api/site` — the settings of LosOS Cloud and LosOS Repos and the AI
+/// switches (`crate::site`), for the apps section and a managing edge, which may not
 /// read every option.
 async fn get_site(api: web::Data<Api>, req: HttpRequest) -> HttpResponse {
     guarded(&api, &req, "/api/site", false, || {
