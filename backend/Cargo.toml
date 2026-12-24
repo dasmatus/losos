@@ -8,8 +8,7 @@ description = "losos appliance control plane: the lososd daemon (D-Bus + admin H
 license = "AGPL-3.0-or-later"
 
 [build-dependencies]
-# build.rs parses sections.json and schema.json with serde_json, the same
-# reader at the same version the run time links.
+# build.rs parses the tree's sections.json and schema.json with it.
 serde_json = "1"
 
 [dependencies]
@@ -53,17 +52,21 @@ k256 = { version = "0.14", default-features = false, features = ["ecdsa", "std"]
 sha3 = "0.12"
 tracing-subscriber = { version = "0.3", features = ["env-filter"] }
 # The `Stream` trait, to read an uploaded disk image off the request a chunk
-# at a time (`vm_upload.rs`) rather than holding gigabytes in memory. Already
-# in the lock file through actix-web.
+# at a time (`vm_upload.rs`). Already in the lock file through actix-web.
 futures-core = { version = "0.3", default-features = false }
 
 # Access tokens and the terminal client's envelope (docs/terminal-access.md).
 losos-access = { path = "access" }
+# The GraphQL API over lososd's own routes (src/graph.rs, graphql/).
+losos-graph = { path = "graph" }
 # Run-once jobs on the Swarm (src/jobs/), the same rules the edge runs.
 losos-jobs = { path = "jobs" }
 # Which edge to use (src/edge.rs re-exports it), shared with LosOS Desktop.
 losos-edge-path = { path = "edge-path" }
 losos-documents-core = { path = "documents-core" } # the rules ical.rs, vcard.rs, pins.rs and others re-export
+# The people, group and sign-in rules (src/people.rs, src/signon/), no_std.
+losos-people-core = { path = "people-core" }
+losos-sign-in-core = { path = "sign-in-core" }
 # losos-project/common's generic parts, shared with LosOS Desktop:
 losos-trace = { git = "https://github.com/losos-project/common", rev = "3f38aa1b1040a428c37cf07f2204f33283270a61" }
 losos-grow = { git = "https://github.com/losos-project/common", rev = "3f38aa1b1040a428c37cf07f2204f33283270a61" }
@@ -116,10 +119,6 @@ rusqlite = { version = "0.44", features = ["bundled"] }
 zip = { version = "9", default-features = false, features = ["deflate-flate2-zlib-rs"] }
 # The walk over the owner's files. Already in the lock file.
 walkdir = "3"
-# Password hashes for the people file Authelia signs people in against
-# (src/people.rs): argon2id in PHC form, the format Authelia reads. Already
-# in the lock file through the access crate.
-argon2 = "0.6"
 # Apps the builder writes are JSX (src/jsx.rs): parsed for the mistakes a
 # small model makes, then compiled to a plain script for the app frame, once,
 # on the box.

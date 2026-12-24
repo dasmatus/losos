@@ -1,0 +1,27 @@
+extend type Query {
+  boxState: State! @route(is: "GET /api/state")
+  job(id: String!, from: Int): State! @route(is: "GET /api/jobs/{id}")
+  find(input: SaveInput!, page: Int): State! @route(is: "POST /api/find", reads: true)
+}
+
+extend type Mutation {
+  save(input: SaveInput!): State! @route(is: "POST /api/save")
+  apply(text: String!): State! @route(is: "POST /api/apply")
+  removePage(path: String!, sha: String): State! @route(is: "DELETE /api/pages/{path:.*}")
+}
+
+type State {
+  mode: String!
+  free: Float
+  disks: [Disk!]
+}
+
+type Disk {
+  name: String!
+  extra: JSON
+}
+
+input SaveInput {
+  name: String!
+  size: Int
+}

@@ -6,10 +6,10 @@ use crate::setup::Secret;
 use crate::windows::{Account, Status, Windows};
 use std::sync::PoisonError;
 
-impl Document {
+impl Account {
     /// Everyone in the file, as the Windows shares need them.
-    pub(super) fn accounts(&self) -> Vec<Account> {
-        self.users
+    pub(super) fn everyone(doc: &Document) -> Vec<Account> {
+        doc.users
             .iter()
             .map(|(name, record)| Account {
                 name: name.clone(),
@@ -44,9 +44,7 @@ impl People {
             return Ok(None);
         };
         let _one = self.lock.lock().unwrap_or_else(PoisonError::into_inner);
-        Ok(self
-            .read()?
-            .accounts()
+        Ok(Account::everyone(&self.read()?)
             .into_iter()
             .find(|account| account.name == name)
             .map(|account| windows.status(&account)))
@@ -57,7 +55,7 @@ impl People {
     pub(crate) fn sync_windows(&self) -> anyhow::Result<()> {
         if let Some(windows) = &self.windows {
             let _one = self.lock.lock().unwrap_or_else(PoisonError::into_inner);
-            windows.sync(&self.read()?.accounts())?;
+            windows.sync(&Account::everyone(&self.read()?))?;
         }
         Ok(())
     }
@@ -65,7 +63,7 @@ impl People {
     /// `secret` is `name`'s password in `doc`: Windows may take it too.
     pub(super) fn learn_windows(&self, doc: &Document, name: &str, secret: &Secret) {
         if let Some(windows) = &self.windows {
-            let everyone = doc.accounts();
+            let everyone = Account::everyone(doc);
             if let Some(account) = everyone.iter().find(|account| account.name == name) {
                 windows.learn(account, secret, &everyone);
             }

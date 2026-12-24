@@ -1,0 +1,68 @@
+extend type Query {
+  "The box's AI master switch and each AI feature as it is now."
+  aiFeatures: Ai! @route(is: "GET /api/ai")
+  "Whether the box's writing assistant can answer, and the person's recent asks."
+  assistantStatus: AssistantStatus! @route(is: "GET /api/assistant")
+  "One ask of the writing assistant and its answer so far."
+  assistantAskRead(id: String!): AssistantAsk! @route(is: "GET /api/assistant/asks/{id}")
+}
+
+extend type Mutation {
+  "Ask the box's writing assistant about some sources; poll assistantAskRead for the answer."
+  assistantAsk(input: AssistantAskInput!): AssistantAsk! @route(is: "POST /api/assistant/asks")
+  "Stop one ask of the writing assistant."
+  assistantAskStop(id: String!): AssistantAsk! @route(is: "DELETE /api/assistant/asks/{id}")
+}
+
+type Ai {
+  disable: Boolean!
+  office: Boolean!
+  assistant: Boolean!
+  builder: Boolean!
+  tag: Boolean!
+  review: Boolean!
+  issues: Boolean!
+  lend: Boolean!
+  callsAgent: Boolean!
+  faces: Boolean!
+}
+
+type AssistantStatus {
+  "The box runs a language model at all."
+  available: Boolean!
+  "Its model is pulled and answering."
+  ready: Boolean
+  model: String
+  "Ask AI in LosOS Office may run."
+  office: Boolean!
+  "Ask AI in the other apps may run."
+  assistant: Boolean!
+}
+
+type AssistantAsk {
+  id: String!
+  "queued, running, done, failed or stopped."
+  state: String!
+  answer: String!
+  "Some of the material did not fit and was cut."
+  cut: Boolean!
+  "The model is still reasoning before it answers."
+  thinking: Boolean!
+  "The answer started to repeat itself and was cut there."
+  repeated: Boolean!
+  error: String
+}
+
+input AssistantAskInput {
+  question: String!
+  sources: [AssistantSourceInput!]
+  "en, sk or de; en when left out."
+  lang: String
+  "office for LosOS Office; anything else is another app."
+  context: String
+}
+
+input AssistantSourceInput {
+  title: String
+  text: String!
+}

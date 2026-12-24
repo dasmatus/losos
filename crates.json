@@ -46,6 +46,12 @@
       "why": "lososd's edge path rule, which LosOS Desktop's network machine reads by git too."
     },
     {
+      "path": "backend/graph",
+      "fmt": true,
+      "test": true,
+      "why": "GraphQL over a service's routes: the schema files, the fields bound to routes and the request's limits. Its own crate so that every LosOS service serves GraphQL the same way."
+    },
+    {
       "path": "backend/hivemind",
       "fmt": true,
       "test": true,
@@ -74,6 +80,18 @@
       "fmt": true,
       "test": true,
       "why": "What losos-machine decides: the spec it is given, its programs' command lines, QEMU's messages, and when a disk may be made. Pure and no_std; the files, sockets and processes stay in backend/machine."
+    },
+    {
+      "path": "backend/people-core",
+      "fmt": true,
+      "test": true,
+      "why": "The people file's rules, password hashes, groups, roles and the section table. no_std + alloc; lososd does the files and the clock around it."
+    },
+    {
+      "path": "backend/sign-in-core",
+      "fmt": true,
+      "test": true,
+      "why": "LosOS Login's rules: cookies, tokens, throttling, passkeys, authenticator codes, OAuth clients and page markup. no_std + alloc; losos-login serves them."
     },
     {
       "path": "backend/volumes",
