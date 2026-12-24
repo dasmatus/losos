@@ -633,10 +633,8 @@
       "long-doc-comment": 1
     },
     "backend/src/bin/losos-calls.rs": {
-      "constant": 1,
-      "free-function": 3,
-      "long-doc-comment": 1,
-      "short-name": 2
+      "free-function": 1,
+      "long-doc-comment": 1
     },
     "backend/src/bin/losos-ci.rs": {
       "long-doc-comment": 1
@@ -685,7 +683,7 @@
       "long-doc-comment": 1
     },
     "backend/src/calls/guests.rs": {
-      "constant": 3,
+      "constant": 2,
       "long-doc-comment": 1
     },
     "backend/src/calls/mod.rs": {
@@ -696,8 +694,6 @@
       "long-doc-comment": 1
     },
     "backend/src/calls/relay.rs": {
-      "constant": 1,
-      "free-function": 3,
       "long-doc-comment": 1
     },
     "backend/src/calls/rooms.rs": {
@@ -710,15 +706,11 @@
       "short-name": 1
     },
     "backend/src/calls/sfu.rs": {
-      "constant": 1,
-      "free-function": 1,
-      "long-doc-comment": 1,
-      "short-name": 3
+      "long-doc-comment": 1
     },
     "backend/src/calls/stream.rs": {
-      "free-function": 5,
-      "long-doc-comment": 1,
-      "short-name": 1
+      "free-function": 1,
+      "long-doc-comment": 1
     },
     "backend/src/calls/tap.rs": {
       "long-doc-comment": 1
@@ -747,18 +739,11 @@
       "short-name": 2
     },
     "backend/src/ci/dispatch.rs": {
-      "constant": 8,
-      "free-function": 9,
-      "long-doc-comment": 1,
-      "short-name": 6
-    },
-    "backend/src/ci/expr.rs": {
-      "free-function": 1
+      "free-function": 1,
+      "long-doc-comment": 1
     },
     "backend/src/ci/mod.rs": {
-      "free-function": 1,
-      "long-doc-comment": 1,
-      "short-name": 1
+      "long-doc-comment": 1
     },
     "backend/src/ci/net.rs": {
       "constant": 1,
@@ -783,7 +768,7 @@
       "short-name": 3
     },
     "backend/src/ci/workflow.rs": {
-      "free-function": 6
+      "free-function": 4
     },
     "backend/src/cloud/api.rs": {
       "constant": 1,
@@ -1371,9 +1356,6 @@
       "constant": 2,
       "free-function": 3,
       "long-doc-comment": 1
-    },
-    "backend/src/logs/lososd.rs": {
-      "constant": 1
     },
     "backend/src/logs/mod.rs": {
       "long-doc-comment": 1

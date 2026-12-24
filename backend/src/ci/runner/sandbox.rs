@@ -135,11 +135,8 @@ pub(crate) fn stream(
             Err(mpsc::RecvTimeoutError::Timeout) => {}
         }
         if ended.is_none() {
-            if stop() {
-                ended = Some(Exit::Stopped);
-                let _ = child.kill();
-            } else if Instant::now() >= deadline {
-                ended = Some(Exit::TimedOut);
+            ended = Exit::early(stop(), Instant::now() >= deadline);
+            if ended.is_some() {
                 let _ = child.kill();
             }
         }

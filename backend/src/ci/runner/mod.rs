@@ -15,8 +15,11 @@ pub use losos_ci_core::runner::commands;
 
 use super::net::{unix_http, Report};
 use anyhow::Context;
+use losos_ci_core::artifact::Room;
 use losos_ci_core::edge::Request;
 use losos_ci_core::runner::compose::JobSpec;
+use losos_ci_core::runner::daemon::Daemon;
+use losos_ci_core::runner::reference::Reference;
 use losos_ci_core::runner::work::{Chunk, Images, Work};
 use progress::Progress;
 use sandbox::{Dirs, Host, Limits, Sandbox};
@@ -74,10 +77,7 @@ fn claim(socket: &Path) -> anyhow::Result<Option<Work>> {
             let v: Value = serde_json::from_slice(&body)?;
             Ok(Some(Work::read(&v).context("the archive is not base64")?))
         }
-        _ => anyhow::bail!(
-            "the daemon answered {code}: {}",
-            String::from_utf8_lossy(&body)
-        ),
+        _ => anyhow::bail!(Daemon::refusal(code, &body)),
     }
 }
 
@@ -85,13 +85,9 @@ fn report(socket: &Path, kind: &str, id: &str, r: &Report) -> anyhow::Result<boo
     let body = Request::report(kind, id, r)?;
     let (code, raw) = post(socket, "/runner/report", &body, Duration::from_secs(60))?;
     if code != 200 {
-        anyhow::bail!(
-            "the daemon answered {code}: {}",
-            String::from_utf8_lossy(&raw)
-        );
+        anyhow::bail!(Daemon::refusal(code, &raw));
     }
-    let v: Value = serde_json::from_slice(&raw)?;
-    Ok(v["stop"].as_bool().unwrap_or(false))
+    Ok(Daemon::stops(&raw)?)
 }
 
 /// Hand the daemon an artifact of the job, which it keeps with the run.
@@ -99,24 +95,18 @@ fn keep(socket: &Path, kind: &str, id: &str, name: &str, data: &[u8]) -> anyhow:
     let body = Request::keep(kind, id, name, data);
     let (code, raw) = post(socket, "/runner/artifact", &body, Duration::from_secs(300))?;
     if !(200..300).contains(&code) {
-        let v: Value = serde_json::from_slice(&raw).unwrap_or_default();
-        let why = v["error"].as_str().map_or_else(
-            || String::from_utf8_lossy(&raw).into_owned(),
-            str::to_string,
-        );
-        anyhow::bail!("{why}");
+        anyhow::bail!(Daemon::reason(&raw));
     }
     Ok(())
 }
 
 /// An action from GitHub: the tarball of `repo` at `git_ref`, by curl.
 fn fetch_action(repo: &str, git_ref: &str) -> anyhow::Result<Vec<u8>> {
-    let url = format!("https://codeload.github.com/{repo}/tar.gz/{git_ref}");
     let out = std::process::Command::new("curl")
         .args(["--silent", "--show-error", "--fail", "--location"])
         .args(["--proto", "=https", "--max-time", "300"])
         .args(["--max-filesize", &(200 * 1024 * 1024).to_string()])
-        .arg(&url)
+        .arg(Reference::tarball(repo, git_ref))
         .stdin(std::process::Stdio::null())
         .output()
         .context("running curl")?;
@@ -155,7 +145,7 @@ fn run_one(cfg: &Config, work: &Work) {
         dirs.beneath()
             .unpack(&work.archive, &dirs.workspace, false)
             .context("unpacking the commit")?;
-        let bundled = dirs.workspace.join(crate::ci::artifacts::Bundle::dir());
+        let bundled = dirs.workspace.join(Room::dir());
         if bundled.is_dir() {
             std::fs::remove_dir_all(&dirs.artifacts)?;
             std::fs::rename(&bundled, &dirs.artifacts)?;

@@ -55,6 +55,12 @@ impl Reference {
         })
     }
 
+    /// Where GitHub serves the tree of `repo` at `git_ref`.
+    #[must_use]
+    pub fn tarball(repo: &str, git_ref: &str) -> String {
+        format!("https://codeload.github.com/{repo}/tar.gz/{git_ref}")
+    }
+
     /// The action's folder as the steps see it.
     #[must_use]
     pub fn inside(&self, inside: &Inside) -> String {
