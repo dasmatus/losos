@@ -277,8 +277,8 @@ pkgs.testers.nixosTest {
     code, body = call(edge, f"http://127.0.0.1:{port}/api/site", headers=["Host: losos-manage.invalid", f"X-Losos-Edge: {TOKEN}"])
     assert code == "401", (code, body)
 
-    # 3. Loopback only, and the header alone is nothing.
-    code, _ = call(edge, "http://office-box/api/site", headers=["Host: losos-manage.invalid", f"X-Losos-Edge: {TOKEN}"])
+    # 3. Loopback only (its listener is IPv4), and the header alone is nothing.
+    code, _ = call(edge, "http://192.168.1.1/api/site", headers=["Host: losos-manage.invalid", f"X-Losos-Edge: {TOKEN}"])
     assert code == "403", code
     code, _ = call(box, "http://127.0.0.1:8082/api/site", headers=["X-Losos-Via-Edge: 1", "X-Losos-Edge: wrong"])
     assert code == "401", code
