@@ -55,16 +55,15 @@ fn the_volume_is_as_large_as_what_was_bought() {
 /// That rest-server takes the line is shown by `nix/tests/mesh-backup`.
 #[test]
 fn the_password_is_in_rest_servers_sha_form() {
-    let password = std::env::var("TEST_HTPASSWD_INPUT").unwrap_or_else(|_| "abc".to_string());
+    let password = crate::identity::random_hex(32).expect("a password");
     let line = StoreServer::htpasswd(&password);
     let hash = line.strip_prefix("edge:{SHA}");
     let hash = hash.and_then(|rest| rest.strip_suffix('\n'));
     let engine = base64::engine::general_purpose::STANDARD;
     let digest = engine.decode(hash.expect("one account")).expect("base64");
-    assert_eq!(
-        crate::identity::to_hex(&digest),
-        "a9993e364706816aba3e25717850c26c9cd0d89d"
-    );
+    let form = &ring::digest::SHA1_FOR_LEGACY_USE_ONLY;
+    let expected = ring::digest::digest(form, password.as_bytes());
+    assert_eq!(digest, expected.as_ref());
 }
 
 #[test]
