@@ -98,6 +98,7 @@ fn autolock_goes_off_again_when_the_key_cannot_be_sealed() {
     let nowhere = kept.path().join("missing");
     let mut lock = SwarmLock::new(daemon, store(kept.path(), &nowhere));
     lock.pass().unwrap_err();
+    assert_eq!(lock.rest().as_secs(), 60);
     let (line, body) = calls.iter().take(7).last().unwrap();
     assert!(line.starts_with("POST /swarm/update"), "{line}");
     let sent: Value = serde_json::from_str(&body).unwrap();
@@ -114,6 +115,7 @@ fn a_locked_daemon_gets_the_sealed_key() {
     let (_dir, daemon, calls) = fake(vec![Said::locked(), (200, ""), Said::locked(), wrong]);
     let mut lock = SwarmLock::new(daemon, sealing);
     assert_eq!(lock.pass().unwrap(), LockState::Opened);
+    assert_eq!(lock.rest().as_secs(), 5);
     let (line, body) = calls.iter().nth(1).unwrap();
     assert_eq!(line, "POST /swarm/unlock HTTP/1.0");
     assert_eq!(body, r#"{"UnlockKey":"SWMKEY-1-one"}"#);

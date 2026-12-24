@@ -86,6 +86,8 @@ let
         echo "$label: $want"
       fi
     done < /run/losos-mesh-window/nodes
+    # Last, so that a key that cannot be sealed yet holds up no label.
+    ${atRest.lock}
   '';
 in
 {

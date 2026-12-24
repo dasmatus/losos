@@ -41,6 +41,8 @@ pub struct SwarmLock {
     engine: Daemon,
     store: Credentials,
     sealed: Option<String>,
+    /// The last pass had to turn autolock off again.
+    refused: bool,
 }
 
 impl SwarmLock {
@@ -55,9 +57,10 @@ impl SwarmLock {
         "LOSOS_SWARM_LOCK"
     }
 
-    /// How often a pass runs: a restarted manager waits this long at most.
-    fn every() -> Duration {
-        Duration::from_secs(5)
+    /// The time to the next pass: short for a restarted manager, longer when
+    /// each try would lock the Swarm for a moment with no key sealed.
+    pub(crate) fn rest(&self) -> Duration {
+        Duration::from_secs(if self.refused { 60 } else { 5 })
     }
 
     /// The lock of `engine`, its key kept in `store`.
@@ -67,6 +70,7 @@ impl SwarmLock {
             engine,
             store,
             sealed: None,
+            refused: false,
         }
     }
 
@@ -100,7 +104,7 @@ impl SwarmLock {
                 tracing::info!("swarm lock: {said}");
                 last = said;
             }
-            std::thread::sleep(Self::every());
+            std::thread::sleep(self.rest());
         }
     }
 
@@ -109,6 +113,7 @@ impl SwarmLock {
     /// # Errors
     /// The daemon does not answer, or the store does not seal or open.
     pub fn pass(&mut self) -> anyhow::Result<LockState> {
+        self.refused = false;
         if Daemon::on_demand() && !self.engine.is_up() {
             // Nobody has started a Swarm here yet.
             return Ok(LockState::Nothing);
@@ -127,6 +132,7 @@ impl SwarmLock {
         let turned_on = self.engine.set_autolock(true)?;
         if let Err(e) = self.seal_key() {
             if turned_on {
+                self.refused = true;
                 self.engine
                     .set_autolock(false)
                     .context("the key is not sealed and autolock stayed on")?;

@@ -22,6 +22,8 @@ in
 
   # Docker makes the key when autolock goes on. Autolock stays on only when
   # the key is sealed: without it the Swarm would not outlive a restart.
+  # Every minute's pass tries again, so a trial seal goes first: a chip that
+  # refuses must not have the Swarm locked, however briefly, each time.
   lock = ''
     seal() {
       docker swarm unlock-key -q | ${creds} --tpm2-pcrs= encrypt - ${sealed}.new &&
@@ -29,8 +31,9 @@ in
     }
     install -d -m 0700 ${builtins.dirOf sealed}
     if [ "$(docker info --format '{{.Swarm.Cluster.Spec.EncryptionConfig.AutoLockManagers}}')" != true ]; then
-      docker swarm update --autolock=true >/dev/null
-      if ! seal; then
+      if ! echo trial | ${creds} --tpm2-pcrs= encrypt - - >/dev/null; then
+        echo "nothing can be sealed here now; the Swarm stays unlocked" >&2
+      elif docker swarm update --autolock=true >/dev/null && ! seal; then
         docker swarm update --autolock=false >/dev/null
         echo "the Swarm's unlock key could not be sealed; it stays unlocked" >&2
       fi

@@ -49,6 +49,18 @@ with subtest("the edge's Swarm locks at rest and is opened after a restart"):
     edge.wait_until_succeeds(f"{docker} service ls --format '{{{{.Name}}}}' | grep -qx tiny", 300)
     retry(joined, timeout_seconds=600)
 
+with subtest("an edge that could not seal the key tries again"):
+    edge.succeed("systemctl stop losos-mesh-window.timer")
+    sealed = "/var/lib/losos-mesh/swarm-unlock-key.cred"
+    lock = f"{docker} info --format '{{{{.Swarm.Cluster.Spec.EncryptionConfig.AutoLockManagers}}}}'"
+    # A folder where the sealed key is written first: nothing can be saved.
+    edge.succeed(f"{docker} swarm update --autolock=false", f"rm {sealed}", f"mkdir {sealed}.new")
+    edge.succeed("systemctl start losos-mesh-window")
+    assert edge.succeed(lock).strip() == "false"
+    edge.succeed(f"rmdir {sealed}.new", "systemctl start losos-mesh-window")
+    assert edge.succeed(lock).strip() == "true"
+    edge.succeed(f"test -s {sealed}", "systemctl start losos-mesh-window.timer")
+
 with subtest("a box is open only while the edge's file says so"):
     # The registrar writes the file; here the test does.
     edge.succeed("systemctl stop losos-mesh-window.timer losos-registrar")
