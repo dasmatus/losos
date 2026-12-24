@@ -79,6 +79,7 @@ let
   daemon = import ./docker/command.nix {
     inherit lib pkgs run state;
     inherit (config.losos.cluster) nodeName;
+    pairedBox = if config.losos.autoprovision.enable then config.losos.autoprovision.box else null;
   };
 
   # The default runtime is picked at each start, so a box that gains or

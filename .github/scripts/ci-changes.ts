@@ -129,7 +129,7 @@ const lanePatterns: Record<Lane, string[]> = {
     ...pkgs,
   ],
   tui: ["admin-ui/tui/*", "backend/access/*", ...tuiReads, ...pkgs],
-  images: ["nix/images.nix", ...pkgs],
+  images: ["nix/images.nix", "nix/machine-image.nix", "backend/machine/*", ...pkgs],
   mail: ["nix/stalwart.nix", ...pkgs],
   iso: [
     ...installer,
@@ -209,7 +209,7 @@ const prLanePatterns: Partial<Record<Lane, string[]>> = {
     "nix/tests/fonts.nix",
     ...pkgs,
   ],
-  images: ["nix/images.nix", ...pkgs],
+  images: ["nix/images.nix", "nix/machine-image.nix", "backend/machine/*", ...pkgs],
   mail: ["nix/stalwart.nix", ...pkgs],
   iso: [
     "modules/options.nix",

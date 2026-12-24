@@ -46,7 +46,7 @@ async fn a_secret_that_exists_is_used() {
         (409, json!({ "message": "exists" })),
         (200, json!({ "ID": "s1" })),
     ]);
-    let id = engine.secret("vm-1", &json!({}), b"hush").await;
+    let id = engine.keep_sealed("vm-1", &json!({}), b"hush").await;
     assert_eq!(id.expect("the id"), "s1");
     let sent = engine.asked()[0].body.clone().expect("a body");
     assert_eq!(sent["Data"], "aHVzaA==");

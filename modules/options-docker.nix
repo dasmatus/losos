@@ -8,6 +8,7 @@
     ./swarm-drain.nix
     ./docker/swarm-move.nix
     ./docker/apparmor.nix
+    ./docker/machines.nix
     ./docker/lock.nix
     ./docker/swarm-net.nix
   ];

@@ -2,9 +2,9 @@
 //!
 //! A box that shares its storage with the mesh (`losos.sharingMyStorage`)
 //! can also host other people's virtual machines, and any market tenant can
-//! rent them. Nothing on the mesh starts a machine yet, so new listings and
-//! orders are refused (`crate::market`'s `machines.rs`); this module is what
-//! the market needs to sell them.
+//! rent them. A machine is QEMU in a Docker Swarm service on the hosting box
+//! ([`crate::machines`], `losos.edgeGateway.vms`); this module is what the
+//! market needs to sell one.
 //!
 //! How it fits the market (`crate::market`):
 //!
@@ -17,25 +17,32 @@
 //!     half ([`VM_FEE_BPS`]): the hosting box's owner is paid half and the
 //!     platform keeps the other half as its fee. The operator's
 //!     `--market-fee-bps` does not apply to machines.
-//!   * With `--vm-domain` set, the edge's Traefik serves a running order at
-//!     `https://<order>.<vm-domain>`.
-//!   * When the month runs out the replicas go back to the listing.
+//!   * Once paid, the reconciler makes N Swarm services pinned to the hosting
+//!     box, each fetching its own disk from the chosen image. With
+//!     `--vm-domain` set the edge's Traefik serves them at
+//!     `https://<order>.<vm-domain>`, load-balanced over the replicas.
+//!   * When the month runs out every replica is scaled to nothing, which hands
+//!     the replicas back to the listing. The disks stay: they hold the
+//!     buyer's data, and removing them is the operator's call, as it is for a
+//!     storage order's volume.
 //!
 //! The image catalogue ([`Catalogue`]) is the `LosOS` demo image plus every
 //! system Quickemu supports that publishes a ready-to-boot cloud disk. The
 //! rest of Quickemu's list ships installer ISOs only; those need an install
 //! console in the browser, which does not exist yet, so the catalogue names
 //! them and offers none of them. A buyer may also upload their own QCOW2:
-//! the file is kept on the edge ([`Upload`]) and each replica imports it from
-//! a capability URL that is never shown.
+//! the file is kept on the edge ([`Upload`]) and each replica fetches it
+//! from a capability URL only its service is told.
 //!
 //! Everything in this file is pure: validation, the catalogue and the QCOW2
-//! header check. The routes are in `server/vm.rs`.
+//! header check. The routes are in `server/vm.rs`, the fulfilment in
+//! `server/machines.rs`.
 
 use std::collections::BTreeSet;
 
 use serde::{Deserialize, Serialize};
 
+pub use crate::machines::VmOrder;
 use crate::market::MarketError;
 
 /// The platform's half of a machine sale, in basis points. Not an operator
@@ -44,8 +51,6 @@ use crate::market::MarketError;
 pub const VM_FEE_BPS: u32 = 5_000;
 /// Most replicas one order may run.
 pub const MAX_REPLICAS: u64 = 10;
-/// Most replicas one box may offer to host.
-pub const MAX_HOSTED_REPLICAS: u64 = 50;
 /// Largest cloud-init document a buyer may hand a machine.
 pub const MAX_USER_DATA: usize = 16 * 1024;
 /// Longest display name of a machine or an upload.
@@ -69,7 +74,7 @@ pub const DEFAULT_CATALOGUE: &str = include_str!("../vm-images.json");
 pub enum Source {
     /// A disk image over https (QCOW2, raw, optionally xz or gz).
     Http(String),
-    /// A container image that holds the disk, `docker://…`.
+    /// A container image with the disk under `disk/`, `docker://…`.
     Registry(String),
 }
 
@@ -237,27 +242,6 @@ pub fn check_user_data(text: &str) -> Result<(), MarketError> {
     Ok(())
 }
 
-/// What the buyer asked for on a machine order, and what the edge has done
-/// about it. Rides on [`crate::market::Order`] as `vm`.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-pub struct VmOrder {
-    /// A catalogue id or one of the buyer's upload ids (`upl_…`).
-    pub image: String,
-    /// What the buyer calls it.
-    pub name: String,
-    #[serde(default)]
-    pub user_data: Option<String>,
-    /// Every replica's `VirtualMachine` and the `Service` exist.
-    #[serde(default)]
-    pub created: bool,
-    /// Every replica was halted after the order lapsed.
-    #[serde(default)]
-    pub halted: bool,
-    /// The Service's cluster IP, once known; the edge's Traefik routes to it.
-    #[serde(default)]
-    pub service_ip: Option<String>,
-}
-
 /// The hostname-safe stem of an order: `vm-` and the first twelve hex digits
 /// of its id. Short enough for every name built from it to stay a DNS label.
 #[must_use]
@@ -273,7 +257,7 @@ pub fn stem(order_id: &str) -> String {
     format!("vm-{hex}")
 }
 
-/// The `VirtualMachine` names of an order's replicas, `<stem>-<n>`.
+/// The service names of an order's replicas, `<stem>-<n>`.
 #[must_use]
 pub fn replica_names(order_id: &str, replicas: u64) -> Vec<String> {
     let stem = stem(order_id);
@@ -304,15 +288,16 @@ pub struct VmOpts {
     /// `--vm-catalogue`; `None` is the built-in [`DEFAULT_CATALOGUE`].
     pub catalogue: Option<String>,
     pub shape: Shape,
-    /// `--vm-storage-class`: where replicas' disks are claimed from. `None`
-    /// leaves it to the cluster's default class.
-    pub storage_class: Option<String>,
+    /// `--vm-port-range`: the loopback ports the edge reaches machines at.
+    pub edge_ports: (u16, u16),
+    /// `--vm-emulate`: run machines without KVM, slowly.
+    pub emulate: bool,
     /// `--vm-upload-dir`: where buyers' images are kept. 0700.
     pub upload_dir: String,
     /// `--vm-upload-max-gib`, in bytes: the largest file one upload may be.
     pub max_upload_bytes: u64,
     /// `--vm-fetch-base`: this registrar's public https origin, which the
-    /// hosting box fetches an upload from.
+    /// machine on the hosting box fetches an upload from.
     pub fetch_base: String,
     /// `--vm-domain`: machines are published as `https://<order>.<domain>`.
     /// `None` publishes nothing.
@@ -335,7 +320,7 @@ impl VmOpts {
         std::path::Path::new(&self.upload_dir).join(format!("{id}.qcow2"))
     }
 
-    /// The URL a hosting box fetches an upload from.
+    /// The URL a machine fetches an upload from.
     #[must_use]
     pub fn fetch_url(&self, token: &str) -> String {
         format!(
@@ -378,9 +363,8 @@ impl VmOpts {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct VmProvision {
     pub order_id: String,
-    pub namespace: String,
-    /// The hosting box's appliance id, which is its node's
-    /// `losos.dev/appliance` label.
+    /// The hosting box's appliance id, which is its engine's `losos.node`
+    /// label.
     pub host: String,
     pub replicas: u64,
     pub source: Source,
@@ -388,29 +372,6 @@ pub struct VmProvision {
     pub memory_mib: u64,
     pub efi: bool,
     pub user_data: Option<String>,
-}
-
-/// What a replica is doing, in one word the page draws (`Running`,
-/// `Preparing`, `Starting`, `Paused`, `Stopped` or `Failed`).
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
-pub struct ReplicaStatus {
-    pub name: String,
-    pub status: String,
-}
-
-impl ReplicaStatus {
-    /// Every replica of an order as `Stopped`, in replica order: the mesh
-    /// runs none.
-    #[must_use]
-    pub fn all_stopped(order_id: &str, replicas: u64) -> Vec<Self> {
-        replica_names(order_id, replicas)
-            .into_iter()
-            .map(|name| Self {
-                name,
-                status: "Stopped".to_string(),
-            })
-            .collect()
-    }
 }
 
 // ── uploads ──────────────────────────────────────────────────────────────
@@ -426,8 +387,8 @@ pub struct Upload {
     /// the file is stored.
     #[serde(default)]
     pub ticket: Option<String>,
-    /// The capability a hosting box fetches the file with. Only ever given to
-    /// the buyer's own replicas.
+    /// The capability a machine fetches the file with. Only ever told to the
+    /// buyer's own machines.
     pub token: String,
     pub created_at: u64,
     /// Bytes on the edge, once stored.
