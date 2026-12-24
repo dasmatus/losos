@@ -1,4 +1,4 @@
-use super::{Article, Error, Flavour, Limit, Plain, Post, Result, Row, Topic};
+use super::{Article, Error, Flavour, Plain, Post, Result, Row, Topic};
 
 /// The columns each row reader above expects, in its order.
 #[derive(Clone, Copy)]
@@ -26,7 +26,7 @@ impl Columns {
     }
 }
 
-/// The checks and renderings every record goes through.
+/// The clock and the renderings every record goes through.
 pub struct Text;
 
 impl Text {
@@ -45,87 +45,6 @@ impl Text {
             .render(body, &Plain)
             .map(|r| r.html)
             .map_err(|e| Error::Invalid(format!("the text could not be read: {e:?}")))
-    }
-
-    /// A slug: lowercase letters, digits and single dashes, 1 to 64 long.
-    #[must_use]
-    pub fn slug_ok(slug: &str) -> bool {
-        !slug.is_empty()
-            && slug.len() <= 64
-            && slug
-                .bytes()
-                .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'-')
-            && !slug.starts_with('-')
-            && !slug.ends_with('-')
-            && !slug.contains("--")
-    }
-
-    /// A slug made from a title: what is left after everything but letters and
-    /// digits turns into single dashes.
-    #[must_use]
-    pub fn slugify(title: &str) -> String {
-        let mut out = String::new();
-        for c in title.chars().flat_map(char::to_lowercase) {
-            let c = match c {
-                'á' | 'ä' | 'à' | 'â' => 'a',
-                'č' | 'ç' => 'c',
-                'ď' => 'd',
-                'é' | 'ě' | 'è' | 'ê' | 'ë' => 'e',
-                'í' | 'ì' | 'î' | 'ï' => 'i',
-                'ĺ' | 'ľ' => 'l',
-                'ň' | 'ñ' => 'n',
-                'ó' | 'ô' | 'ö' | 'ò' => 'o',
-                'ŕ' | 'ř' => 'r',
-                'š' | 'ß' => 's',
-                'ť' => 't',
-                'ú' | 'ů' | 'ü' | 'ù' => 'u',
-                'ý' => 'y',
-                'ž' => 'z',
-                c => c,
-            };
-            if c.is_ascii_alphanumeric() {
-                out.push(c);
-            } else if !out.is_empty() && !out.ends_with('-') {
-                out.push('-');
-            }
-            if out.len() >= 64 {
-                break;
-            }
-        }
-        let out = out.trim_end_matches('-').to_string();
-        if out.is_empty() {
-            "post".to_string()
-        } else {
-            out
-        }
-    }
-
-    pub(super) fn title_ok(title: &str) -> Result<String> {
-        let title = title.trim();
-        if title.is_empty() {
-            return Err(Error::Invalid("a title is needed".into()));
-        }
-        let most = Limit::Title.size();
-        if title.chars().count() > most {
-            return Err(Error::Invalid(format!(
-                "a title is at most {most} characters"
-            )));
-        }
-        if title.chars().any(char::is_control) {
-            return Err(Error::Invalid("a title is one line".into()));
-        }
-        Ok(title.to_string())
-    }
-
-    pub(super) fn body_ok(body: &str, max: usize) -> Result<&str> {
-        let body = body.trim();
-        if body.is_empty() {
-            return Err(Error::Invalid("the text is empty".into()));
-        }
-        if body.len() > max {
-            return Err(Error::Invalid(format!("the text is over {max} bytes")));
-        }
-        Ok(body)
     }
 }
 

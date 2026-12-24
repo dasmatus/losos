@@ -1,7 +1,8 @@
 use super::{
     page, store, web, CategoryView, Error, Forms, Forum, Frames, Html, HttpRequest, HttpResponse,
-    PostView, StatusCode, TopicView, Views,
+    PostView, Query, StatusCode, TopicView, Views,
 };
+use losos_forum_core::reference::Reference;
 
 /// The Forum's pages: categories, latest, a category, a topic.
 pub(super) struct Board;
@@ -117,9 +118,7 @@ impl Board {
         path: web::Path<String>,
     ) -> HttpResponse {
         let slug = path.into_inner();
-        let after = url::form_urlencoded::parse(req.query_string().as_bytes())
-            .find(|(k, _)| k == "after")
-            .and_then(|(_, v)| v.parse::<i64>().ok());
+        let after = Query::after(req.query_string());
         let c = Frames::ctx(&f, &req);
         let s = slug.clone();
         let Ok(msgs) = Forms::blocking(&f, move |f| f.store.messages(&s, after, 100)).await else {
@@ -147,10 +146,7 @@ impl Board {
         let page_n = Views::page_number(&req);
         let found = Forms::blocking(&f, move |f| {
             let t = f.store.topic(id)?;
-            if t.reference
-                .as_deref()
-                .is_some_and(|r| r.starts_with("channel:"))
-            {
+            if Reference::is_channel(t.reference.as_deref()) {
                 return Err(Error::NotFound);
             }
             Ok((f.store.categories()?, t, f.store.posts(id, page_n)?))

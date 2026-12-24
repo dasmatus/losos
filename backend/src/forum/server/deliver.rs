@@ -17,7 +17,8 @@ impl Deliverer {
         let due = f.store.due(20)?;
         let n = due.len();
         for d in due {
-            let Ok((_, private)) = f.store.keys(&d.author, ap::Federation::make_keys) else {
+            let Ok((_, private)) = f.store.keys(&d.author, || ap::Keys::make(&mut rand::rng()))
+            else {
                 f.store.delivered(d.id)?;
                 continue;
             };
@@ -31,6 +32,7 @@ impl Deliverer {
                 &d.inbox,
                 d.body.as_bytes(),
                 store::Text::now(),
+                &mut rand::rng(),
             )
             .and_then(|headers| f.net.post(&d.inbox, &headers, d.body.as_bytes()));
             match sent {

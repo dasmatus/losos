@@ -6514,6 +6514,8 @@ dependencies = [
  "losos-backup",
  "losos-credentials",
  "losos-edge-path",
+ "losos-forge-core",
+ "losos-forum-core",
  "losos-gate",
  "losos-grow",
  "losos-install-core",
@@ -6538,7 +6540,6 @@ dependencies = [
  "rand 0.10.5",
  "regex",
  "ring 0.17.14",
- "rsa",
  "rusqlite",
  "rustix 1.1.6",
  "rustls 0.23.47",
@@ -6613,6 +6614,30 @@ dependencies = [
  "solana-signer",
  "solana-transaction",
  "solana-transaction-error",
+]
+
+[[package]]
+name = "losos-forge-core"
+version = "0.1.0"
+dependencies = [
+ "base64 0.23.1",
+ "chrono",
+ "libm",
+ "serde",
+ "serde_json",
+ "thiserror 2.0.21",
+]
+
+[[package]]
+name = "losos-forum-core"
+version = "0.1.0"
+dependencies = [
+ "base64 0.23.1",
+ "chrono",
+ "rsa",
+ "serde",
+ "serde_json",
+ "url",
 ]
 
 [[package]]

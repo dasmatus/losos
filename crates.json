@@ -34,6 +34,18 @@
       "why": "lososd's edge path rule, which LosOS Desktop's network machine reads by git too."
     },
     {
+      "path": "backend/forge-core",
+      "fmt": true,
+      "test": true,
+      "why": "The rules of LosOS Repos, its wikis and its issue tracker, no_std: records, names, permissions, git's output, pull requests and references. backend's losos-repos is the server around them."
+    },
+    {
+      "path": "backend/forum-core",
+      "fmt": true,
+      "test": true,
+      "why": "The rules of LosOS Forum and the blogs, no_std: records, checks, ActivityPub documents and HTTP signatures. backend's losos-forum is the server around them."
+    },
+    {
       "path": "backend/hivemind",
       "fmt": true,
       "test": true,

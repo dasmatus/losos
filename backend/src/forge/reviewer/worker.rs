@@ -9,37 +9,29 @@
 //! request's page reads it) and as the head commit's "LosOS Reviewer"
 //! status (the Checks box).
 
-use super::super::db::{NewLineComment, ReviewState, Side, Store};
+use super::super::db::{NewLineComment, ReviewState, Store};
 use super::super::events::Event;
 use super::super::server::State;
 use super::super::statuses::{self, NewStatus};
-use super::jobs::{Job, Reason};
-use super::{model, patch, review};
+use super::model::Ollama;
 use crate::cloud::convert::Signed;
+use losos_forge_core::reviewer::patch::File;
+use losos_forge_core::reviewer::queue::{Bot, Change, Job, JobState, Reason, Rest, Step};
+use losos_forge_core::reviewer::review::{Comment, Review};
 use std::sync::{Condvar, Mutex, PoisonError};
 use std::time::Duration;
-
-/// The bot account the reviews are posted as.
-pub const BOT_LOGIN: &str = "losos-reviewer";
-pub const BOT_NAME: &str = "LosOS Reviewer";
-/// The commit status context the Checks box shows.
-pub const STATUS_CONTEXT: &str = "LosOS Reviewer";
-
-/// How long to wait before asking again when the model is still being
-/// downloaded or the box was short of memory.
-const RETRY: Duration = Duration::from_secs(300);
 
 /// The reviewer's part of the server's shared state: where the model is,
 /// and the bell that wakes the worker.
 #[derive(Debug, Default)]
 pub struct Handle {
-    pub config: Option<model::Config>,
+    pub config: Option<Ollama>,
     bell: Mutex<bool>,
     rung: Condvar,
 }
 
 impl Handle {
-    pub(crate) fn new(config: Option<model::Config>) -> Handle {
+    pub(crate) fn new(config: Option<Ollama>) -> Handle {
         Handle {
             config,
             ..Handle::default()
@@ -47,7 +39,12 @@ impl Handle {
     }
 
     pub(crate) fn from_env() -> Handle {
-        Handle::new(model::Config::from_env())
+        Handle::new(Ollama::from_env())
+    }
+
+    /// The model that reviews, when the box has one.
+    pub(crate) fn model_name(&self) -> Option<String> {
+        Some(self.config.as_ref()?.config.model.clone())
     }
 
     /// The box has a code model to review with (the reviewer env is set).
@@ -95,36 +92,30 @@ fn on_event(state: &State, event: &Event) {
             return Ok(());
         };
         let (repo_id, issue_id, head) = (repo.id, issue.id, pr.head_sha.as_str());
-        match action.as_str() {
-            "closed" | "merged" => {
+        match Change::of(action) {
+            Change::Over => {
                 state.store.drop_reviews(issue_id)?;
-                if let Some(bot) = state.store.user(BOT_LOGIN)? {
+                if let Some(bot) = state.store.user(Bot::login())? {
                     state.store.drop_review_request(issue_id, bot.id)?;
                 }
                 return Ok(());
             }
             _ if !state.reviewer.review_on() || !state.store.ai_review(repo_id)? => return Ok(()),
-            _ if !statuses::is_sha(head) => return Ok(()),
-            "opened" | "reopened" => {
+            _ if !losos_forge_core::paths::CommitId::is_sha1(head) => return Ok(()),
+            Change::Review(reason) => {
+                let since = match reason {
+                    Reason::Pushed => state.store.last_reviewed_head(issue_id)?,
+                    Reason::Opened | Reason::Requested => None,
+                };
                 state
                     .store
-                    .queue_review(repo_id, issue_id, head, None, Reason::Opened)?;
+                    .queue_review(repo_id, issue_id, head, since.as_deref(), reason)?;
             }
-            "synchronize" => {
-                let since = state.store.last_reviewed_head(issue_id)?;
-                state.store.queue_review(
-                    repo_id,
-                    issue_id,
-                    head,
-                    since.as_deref(),
-                    Reason::Pushed,
-                )?;
-            }
-            _ => return Ok(()),
+            Change::Other => return Ok(()),
         }
         // It shows among the pull request's reviewers while it works, the
         // way a person asked for a review does; posting the review clears it.
-        let bot = state.store.ensure_bot(BOT_LOGIN, BOT_NAME)?;
+        let bot = state.store.ensure_bot(Bot::login(), Bot::name())?;
         state.store.request_review(issue_id, bot.id, None)?;
         state.reviewer.wake();
         Ok(())
@@ -138,7 +129,7 @@ fn on_event(state: &State, event: &Event) {
 /// the one asked.
 pub fn review_requested(state: &State, repo_id: i64, issue_id: i64, head: &str, user_id: i64) {
     let result = (|| -> anyhow::Result<()> {
-        let bot = state.store.ensure_bot(BOT_LOGIN, BOT_NAME)?;
+        let bot = state.store.ensure_bot(Bot::login(), Bot::name())?;
         if user_id != bot.id || !state.reviewer.review_on() || !state.store.ai_review(repo_id)? {
             return Ok(());
         }
@@ -168,7 +159,7 @@ pub(crate) fn start(state: actix_web::web::Data<State>) -> std::io::Result<()> {
         .spawn(move || {
             if let Err(e) = state
                 .store
-                .ensure_bot(BOT_LOGIN, BOT_NAME)
+                .ensure_bot(Bot::login(), Bot::name())
                 .and_then(|_| state.store.requeue_reviews())
             {
                 tracing::error!(error = ?e, "the reviewer could not start");
@@ -181,10 +172,10 @@ pub(crate) fn start(state: actix_web::web::Data<State>) -> std::io::Result<()> {
                             state.reviewer.wait(wait);
                         }
                     }
-                    Ok(None) => state.reviewer.wait(Duration::from_secs(60)),
+                    Ok(None) => state.reviewer.wait(Rest::Idle.duration()),
                     Err(e) => {
                         tracing::error!(error = ?e, "the review queue could not be read");
-                        state.reviewer.wait(Duration::from_secs(60));
+                        state.reviewer.wait(Rest::Idle.duration());
                     }
                 }
             }
@@ -200,59 +191,51 @@ fn work(state: &State, job: &Job) -> Option<Duration> {
         state.store.repo_by_id(job.repo_id),
         state.store.issue_number(job.issue_id),
     ) {
-        (Ok(Some(repo)), Ok(Some(number))) => {
-            format!("/repos/{}/{}/pulls/{number}/files", repo.owner, repo.name)
-        }
+        (Ok(Some(repo)), Ok(Some(number))) => Bot::files_page(&repo.owner, &repo.name, number),
         _ => String::new(),
     };
-    let status = |s: &str, description: &str| {
+    let status = |step: Step| {
         let status = NewStatus {
-            state: s.to_string(),
-            context: STATUS_CONTEXT.to_string(),
-            description: description.to_string(),
+            state: step.state().to_string(),
+            context: Bot::status_context().to_string(),
+            description: step.description(),
             target_url: target_url.clone(),
         };
-        if let Err(e) = statuses::set(&state.store, job.repo_id, &job.head, &status, BOT_LOGIN) {
+        if let Err(e) = statuses::set(&state.store, job.repo_id, &job.head, &status, Bot::login()) {
             tracing::debug!(error = ?e, "the reviewer could not write its status");
         }
     };
-    let Some(config) = state.reviewer.config.as_ref() else {
+    let Some(ollama) = state.reviewer.config.as_ref() else {
         let _ = state
             .store
             .fail_review_job(job.id, "Build with AI is off on this box.");
         return None;
     };
-    if let Ok(true) = model::has_model(config) {
+    if let Ok(true) = ollama.has_model() {
     } else {
-        tracing::info!(model = %config.model, "the code model is not there yet; the review waits");
-        status("pending", "Waiting for the box's code model to download");
+        tracing::info!(model = %ollama.config.model, "the code model is not there yet; the review waits");
+        status(Step::NoModel);
         let _ = state.store.put_back_review(job.id);
-        return Some(RETRY);
+        return Some(Rest::Retry.duration());
     }
-    status("pending", "Reading the changes");
-    match review_job(state, config, job, &status) {
+    status(Step::Reading);
+    match review_job(state, ollama, job, &status) {
         Ok(Done::Posted(comments)) => {
-            status(
-                "success",
-                &match comments {
-                    0 => "Found nothing to comment on".to_string(),
-                    1 => "Left 1 comment".to_string(),
-                    n => format!("Left {n} comments"),
-                },
-            );
+            status(Step::Posted(comments));
             None
         }
         Ok(Done::Stopped) => None,
         Err(e) => {
             let said = format!("{e:#}");
             tracing::warn!(error = %said, job = job.id, "a review failed");
-            if said.contains("memory") {
-                status("pending", "Waiting for memory: the box is busy");
+            let step = Step::after(&said);
+            if step == Step::NoMemory {
+                status(step);
                 let _ = state.store.put_back_review(job.id);
-                return Some(RETRY);
+                return Some(Rest::Retry.duration());
             }
             let _ = state.store.fail_review_job(job.id, &said);
-            status("error", "Could not finish the review");
+            status(step);
             None
         }
     }
@@ -265,9 +248,9 @@ enum Done {
 
 fn review_job(
     state: &State,
-    config: &model::Config,
+    ollama: &Ollama,
     job: &Job,
-    status: &dyn Fn(&str, &str),
+    status: &dyn Fn(Step),
 ) -> anyhow::Result<Done> {
     let store: &Store = &state.store;
     let repo = store
@@ -309,10 +292,9 @@ fn review_job(
         &from,
         &job.head,
     ])?;
-    let mut files = patch::files(&diff);
+    let mut files = File::all(&diff);
     for f in &mut files {
-        let Some(p) = f.path.as_deref() else { continue };
-        if patch::language(p).contains("Script") {
+        if let Some(p) = f.wants_head() {
             f.head = git(&["show", &format!("{}:{p}", job.head)]).ok();
         }
     }
@@ -324,37 +306,22 @@ fn review_job(
             .unwrap_or(false)
             && store.ai_review(repo.id).unwrap_or(false);
         if going {
-            status(
-                "running",
-                &format!(
-                    "Reviewing: {done} of {total} {} done",
-                    if total == 1 { "file" } else { "files" }
-                ),
-            );
+            status(Step::Reviewing { done, total });
         }
         going
     };
-    let outcome = review::run(config, &pull.title, &files, &mut progress)?;
+    let outcome = Review::run(ollama, &pull.title, &files, &mut progress)?;
     if outcome.stopped {
         return Ok(Done::Stopped);
     }
     // Still the review to post: a push while the last answer came in
     // superseded it.
-    if store.review_job(job.id)?.map(|j| j.state) != Some(super::jobs::JobState::Reviewing) {
+    if store.review_job(job.id)?.map(|j| j.state) != Some(JobState::Reviewing) {
         return Ok(Done::Stopped);
     }
-    let bot = store.ensure_bot(BOT_LOGIN, BOT_NAME)?;
-    let comments: Vec<NewLineComment> = outcome
-        .comments
-        .iter()
-        .map(|c| NewLineComment {
-            path: c.path.clone(),
-            line: i64::from(c.line),
-            side: Side::New,
-            body: c.body.clone(),
-        })
-        .collect();
-    let body = outcome.body(&config.model, since_last);
+    let bot = store.ensure_bot(Bot::login(), Bot::name())?;
+    let comments: Vec<NewLineComment> = outcome.comments.iter().map(Comment::on_head).collect();
+    let body = outcome.body(&ollama.config.model, since_last);
     let posted = store.create_review(
         job.issue_id,
         bot.id,

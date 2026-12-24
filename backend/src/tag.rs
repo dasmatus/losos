@@ -786,7 +786,7 @@ impl Tag {
             })
         };
         json!({
-            "levels": Visibility::ALL,
+            "levels": Visibility::all(),
             "areas": state.areas.iter().filter(|a| admin || a.owner == person || a.owner == EVERYONE).collect::<Vec<_>>(),
             "assistants": state.assistants.iter().filter(|a| admin || a.owner == person || a.owner == EVERYONE)
                 .map(|a| json!({
@@ -1257,7 +1257,7 @@ mod tests {
     #[test]
     fn visibility_has_exactly_three_fixed_values_in_gits_order() {
         assert_eq!(
-            Visibility::ALL,
+            Visibility::all(),
             [
                 Visibility::Private,
                 Visibility::Internal,

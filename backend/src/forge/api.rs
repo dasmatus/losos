@@ -11,7 +11,7 @@
 //! (`PUT`, idempotent), and mint a token for one of the owner's computers
 //! after lososd checked the owner's password itself.
 
-use super::auth::{self, Caller};
+use super::auth::Caller;
 use super::chat_room::ChatRoom;
 use super::db::{Attachment, Exists, Issue, IssueFilter, Permission, Repo, User, Visibility};
 use super::gitcmd::Signature;
@@ -223,8 +223,8 @@ pub(crate) fn create_repo(
     default_branch: &str,
     readme: bool,
 ) -> anyhow::Result<Repo> {
-    super::names::Place::check(&owner.login, name).map_err(|e| anyhow::anyhow!(e))?;
-    super::names::branch(default_branch).map_err(|e| anyhow::anyhow!(e))?;
+    losos_forge_core::Names::place(&owner.login, name).map_err(|e| anyhow::anyhow!(e))?;
+    losos_forge_core::Names::branch(default_branch).map_err(|e| anyhow::anyhow!(e))?;
     let repo = state.store.create_repo(
         owner.id,
         name,
@@ -284,12 +284,12 @@ pub(super) fn find_repo(
     owner: &str,
     name: &str,
 ) -> Result<(Repo, Permission), Fail> {
-    let name = super::names::strip_git(name);
+    let name = losos_forge_core::Names::strip_git(name);
     let repo = state
         .store
         .repo(owner, name)?
         .ok_or_else(|| Fail::not_found("repository"))?;
-    let p = caller.permission(&state.store, &repo)?;
+    let p = state.store.permission_of(caller, &repo)?;
     if p == Permission::None {
         return Err(Fail::not_found("repository"));
     }
@@ -303,7 +303,7 @@ pub(super) fn visible(
 ) -> anyhow::Result<Vec<(Repo, Permission)>> {
     let mut out = Vec::new();
     for r in repos {
-        let p = caller.permission(&state.store, &r)?;
+        let p = state.store.permission_of(caller, &r)?;
         if p > Permission::None {
             out.push((r, p));
         }
@@ -520,7 +520,7 @@ async fn edit_repo(
         .map(str::trim)
         .filter(|n| *n != repo.name);
     if let Some(n) = new_name {
-        super::names::repo(n).map_err(Fail::bad)?;
+        losos_forge_core::Names::repo(n).map_err(Fail::bad)?;
     }
     let visibility = asked_visibility(body.visibility.as_deref(), body.private)?;
     let room = body.chat_room.as_deref().map(str::trim);
@@ -532,7 +532,7 @@ async fn edit_repo(
     let branch = body.default_branch.as_deref().map(str::trim);
     let dir = state.config.repo_path(&repo.owner, &repo.name);
     if let Some(b) = branch {
-        super::names::branch(b).map_err(Fail::bad)?;
+        losos_forge_core::Names::branch(b).map_err(Fail::bad)?;
         let exists = state
             .git
             .refs(&dir)?
@@ -674,7 +674,7 @@ async fn put_collaborator(
                 None => return Err(Fail::not_found("account")),
             }
         };
-        if super::matrix::split_id(&id).is_none() {
+        if losos_forge_core::matrix::PersonId::split(&id).is_none() {
             return Err(Fail::not_found("account"));
         }
         state.store.ensure_remote_user(&id, "")?
@@ -739,7 +739,7 @@ fn mint(state: &State, user: &User, body: &NewToken) -> Answer {
     if name.is_empty() || name.chars().count() > 100 || name.chars().any(char::is_control) {
         return Err(Fail::bad("A token needs a name of at most 100 characters."));
     }
-    let scopes = auth::validate_scopes(&body.scopes).map_err(Fail::bad)?;
+    let scopes = losos_forge_core::access::Scopes::checked(&body.scopes).map_err(Fail::bad)?;
     if body.replace {
         state.store.delete_token(user.id, name)?;
     }
@@ -1097,7 +1097,7 @@ async fn get_attachment(
         .repo_by_id(repo_id)?
         .ok_or_else(|| Fail::not_found("attachment"))?;
     // The same answer for a file one may not see as for one that is not there.
-    if c.permission(&state.store, &repo)? == Permission::None {
+    if state.store.permission_of(&c, &repo)? == Permission::None {
         return Err(Fail::not_found("attachment"));
     }
     let bytes = std::fs::read(
@@ -1132,12 +1132,12 @@ async fn commit_statuses(
     seen_by_nobody(&state, &c)?;
     need_scope(&c, "repository", false)?;
     let (repo, _) = find_repo(&state, &c, &path.0, &path.1)?;
-    if !super::statuses::is_sha(&path.2) {
+    if !losos_forge_core::paths::CommitId::is_sha1(&path.2) {
         return Err(Fail::bad("A commit is 40 hex characters."));
     }
     let list = super::statuses::list(&state.store, repo.id, &path.2)?;
     Ok(HttpResponse::Ok().json(json!({
-        "state": super::statuses::combined(&list),
+        "state": super::statuses::Status::combined(&list),
         "statuses": list,
     })))
 }
@@ -1158,7 +1158,7 @@ async fn create_status(
             "Only people who may push to the repository may set a check.",
         ));
     }
-    if !super::statuses::is_sha(&path.2) {
+    if !losos_forge_core::paths::CommitId::is_sha1(&path.2) {
         return Err(Fail::bad("A commit is 40 hex characters."));
     }
     if let Some(why) = body.fault() {
@@ -1175,7 +1175,7 @@ async fn create_status(
     );
     let list = super::statuses::list(&state.store, repo.id, &path.2)?;
     Ok(HttpResponse::Created().json(json!({
-        "state": super::statuses::combined(&list),
+        "state": super::statuses::Status::combined(&list),
         "statuses": list,
     })))
 }

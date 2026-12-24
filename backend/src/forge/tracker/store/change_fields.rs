@@ -2,19 +2,15 @@
 //! and order.
 
 use super::change::Apply;
-use super::{login_of, record, subscribe_tx, Change};
-use crate::cloud::convert::Index;
+use super::{login_of, record, subscribe_tx, Change, Day, Detail, Priority};
 use rusqlite::params;
-use serde_json::json;
 
 impl Apply<'_, '_> {
     /// A priority, 0 to 4.
     pub(super) fn priority(&mut self, change: &Change) -> anyhow::Result<()> {
         let (tx, id, actor, at, old) = (self.tx, self.id, self.actor, &self.at, &self.old);
         if let Some(p) = change.priority {
-            if !(0..=4).contains(&p) {
-                anyhow::bail!("a priority is 0 to 4");
-            }
+            Priority::check(p)?;
             if p != old.priority {
                 tx.execute(
                     "UPDATE tickets SET priority = ?2 WHERE id = ?1",
@@ -25,7 +21,7 @@ impl Apply<'_, '_> {
                     id,
                     actor,
                     "priority",
-                    &json!({ "from": super::super::PRIORITIES[old.priority.index()], "to": super::super::PRIORITIES[p.index()] }),
+                    &Detail::priority(old.priority, p),
                     at,
                 )?;
                 self.changed.push("priority".to_string());
@@ -48,7 +44,7 @@ impl Apply<'_, '_> {
                     id,
                     actor,
                     "estimate",
-                    &json!({ "from": old.estimate, "to": e }),
+                    &Detail::moved(old.estimate, e),
                     at,
                 )?;
                 self.changed.push("estimate".to_string());
@@ -66,8 +62,7 @@ impl Apply<'_, '_> {
                     "UPDATE tickets SET assignee_id = ?2 WHERE id = ?1",
                     params![id, a],
                 )?;
-                let detail =
-                    json!({ "from": login_of(tx, old.assignee_id)?, "to": login_of(tx, a)? });
+                let detail = Detail::moved(login_of(tx, old.assignee_id)?, login_of(tx, a)?);
                 record(tx, id, actor, "assignee", &detail, at)?;
                 if let Some(a) = a {
                     subscribe_tx(tx, id, a)?;
@@ -90,9 +85,7 @@ impl Apply<'_, '_> {
         let (tx, id, actor, at, old) = (self.tx, self.id, self.actor, &self.at, &self.old);
         if let Some(d) = &change.due {
             if let Some(d) = d {
-                if !super::super::valid_date(d) {
-                    anyhow::bail!("a due date is YYYY-MM-DD");
-                }
+                Day::check(d)?;
             }
             if *d != old.due {
                 tx.execute("UPDATE tickets SET due = ?2 WHERE id = ?1", params![id, d])?;
@@ -101,7 +94,7 @@ impl Apply<'_, '_> {
                     id,
                     actor,
                     "due",
-                    &json!({ "from": old.due, "to": d }),
+                    &Detail::moved(old.due.as_deref(), d.as_deref()),
                     at,
                 )?;
                 self.changed.push("due".to_string());
