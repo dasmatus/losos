@@ -55,10 +55,9 @@ pkgs.testers.nixosTest {
       imports = [
         common.nixosModules.impermanence
         ../../modules/options.nix
-        # The users, their uids, their groups and the 700 home modes are
-        # declared here; the isolation claim is about this file as much as
-        # about the persistence.
+        # The users and the 700 homes the isolation claim is about.
         ../../modules/configuration.nix
+        ../../modules/hardening/var.nix
       ];
 
       environment.persistence."/persist" = {
@@ -136,6 +135,7 @@ pkgs.testers.nixosTest {
             "/ is not tmpfs — the rest of this test would pass for free"
         machine.succeed("mountpoint -q /persist")
 
+    ${builtins.readFile ./impermanence/var-noexec.py}
     with subtest("the persisted directories are bind mounts from /persist"):
         # impermanence realises every persisted directory as a bind mount, so a
         # path that is not a mountpoint is not coming back from /persist — say

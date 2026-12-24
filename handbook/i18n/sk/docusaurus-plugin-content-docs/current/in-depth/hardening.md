@@ -16,6 +16,9 @@ mdx:
   `fs.protected_*` a sieťový stack
 - čiernu listinu modulov kernelu, ktorá blokuje aj explicitné `modprobe`
 - tmpfs `/tmp` a `noexec` na `/dev/shm`
+- `noexec` na `/var` a `/persist` prístupný iba pre roota, aby služba nemohla
+  spustiť súbor, ktorý ju tam niekto prinútil zapísať. Jedinou výnimkou je
+  priečinok úloh Mesh CI, lebo build spúšťa to, čo vytvoril
 - dbus-broker
 - systemd sandboxing pre `nginx` a `lososd`
 - hodiny cez NTS (nižšie)

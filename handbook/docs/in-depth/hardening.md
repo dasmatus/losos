@@ -16,6 +16,9 @@ mdx:
   `fs.protected_*` and the network stack
 - a kernel-module blacklist that also blocks explicit `modprobe`
 - a tmpfs `/tmp` and `noexec` on `/dev/shm`
+- `noexec` on `/var`, and `/persist` open to root alone, so a service that is
+  made to write a file there cannot run it. Mesh CI's job folder is the one
+  exception, because a build runs what it made
 - dbus-broker
 - systemd sandboxing for `nginx` and `lososd`
 - the clock over NTS (below)
