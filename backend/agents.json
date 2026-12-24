@@ -52,6 +52,9 @@
     "POST /api/set-password": "sets a password",
     "POST /api/tag/clearance": "would let an AI tool raise its own clearance",
     "PUT /api/vms/images": "uploads disk image bytes",
+    "GET /api/vms/images/cloud": "how far a person's own image copy is",
+    "POST /api/vms/images/cloud": "sends a person's file off the box",
+    "DELETE /api/vms/images/cloud": "belongs to the person who started the copy",
     "POST /api/windows": "sets the Windows sign-in",
     "GET /api/agents/grants": "what the person lets their AI tools do",
     "POST /api/agents/grants": "an AI tool may not widen its own reach"

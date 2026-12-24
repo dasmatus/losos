@@ -123,7 +123,7 @@ pub mod textsearch;
 pub mod user_apps;
 pub mod vcard;
 pub mod version;
-pub mod vm_upload;
+mod vm_upload;
 pub mod vouched;
 pub mod windows;
 pub mod zcash_key;
