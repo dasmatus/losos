@@ -74,6 +74,8 @@ Die anderen nicht, und der Bereich sagt, warum:
   von selbst neu erzeugt, wann immer es nötig ist.
 - Der Schlüssel der Docker-Netzwerke im Mesh: Die anderen Boxen erkennen diese
   Box daran, ein neuer würde ihre Adresse dort ändern.
+- Der Schlüssel, der den Docker Swarm des Mesh nach einem Neustart öffnet: Den
+  erzeugt Docker, und jede Box, die den Swarm verwaltet, braucht denselben.
 - Die Schlüssel des Buckets: Die gibst du im Bereich Sicherung ein, auf den
   der Bereich Zugangsdaten verlinkt.
 

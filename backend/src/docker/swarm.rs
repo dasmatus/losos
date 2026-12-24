@@ -16,6 +16,14 @@ pub enum Swarm {
     Other { word: String },
 }
 
+impl Swarm {
+    /// Whether the engine waits for its Swarm's unlock key.
+    #[must_use]
+    pub fn is_locked(&self) -> bool {
+        matches!(self, Self::Other { word } if word == "locked")
+    }
+}
+
 /// What an engine needs to join a Swarm: a manager and a token.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]

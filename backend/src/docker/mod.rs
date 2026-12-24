@@ -5,10 +5,12 @@
 //! what the rest of lososd asks; [`Daemon`] answers it over the socket.
 
 mod account;
+mod autolock;
 mod call;
 mod daemon;
 mod engine;
 mod hive;
+mod lock;
 pub mod mesh;
 mod offer;
 mod overlay;
@@ -19,9 +21,11 @@ mod tend;
 mod wake;
 
 pub use account::Account;
+pub use autolock::Unlocking;
 pub use daemon::Daemon;
 pub use engine::Engine;
 pub use hive::HiveSwarm;
+pub use lock::{LockState, SwarmLock};
 pub use offer::{Offer, Step};
 pub use swarm::{Swarm, SwarmJoin, SwarmNode, SwarmStatus};
 pub use tend::NodeWish;

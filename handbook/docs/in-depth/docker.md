@@ -281,6 +281,44 @@ lososd keeps every label it does not set, so a box never undoes the edge's.
 `nix/tests/swarm-hivemind.nix` checks the labels and the drain on its three
 boxes.
 
+### Locked at rest
+
+A Swarm manager keeps the whole Swarm on its disk: every service, every
+secret and the authority that signs the nodes' certificates. The mesh's Swarm
+uses Docker's autolock, so that copy is encrypted, and a daemon that starts
+again stays `locked` until it is given the key.
+
+Docker makes the key. lososd turns autolock on in any Swarm this box manages,
+seals the key as the credential `swarm-unlock-key`
+([Credentials](../reference/credentials.md)), to the TPM where the box has
+one, and gives it to the daemon after a reboot, a crash or an update, within
+a few seconds. If the key cannot be sealed, autolock goes off again, so a
+Swarm is never locked with a key that is nowhere. All managers of a Swarm
+share one key, and each seals its own copy. A worker holds no copy of the
+Swarm and has nothing to lock. An edge that manages a Swarm does the same
+without lososd, in `losos-mesh-swarm`.
+
+A worker that is promoted becomes a manager only once the others reach its
+port 2377. When they do not, Docker stops its Swarm, and a locked one does not
+start again by itself, so lososd restarts the daemon until it gets in.
+
+If the key is lost, for instance because the TPM was cleared, nothing can
+open that box's copy again. The same goes for a power cut in the moment
+between Docker making the key and lososd sealing it, the first time a Swarm
+is locked. When a paired box offers a Swarm, the box gives
+its locked copy up and joins again as a new node. A box on its own stays
+locked, and **Settings → Mesh → Docker Swarm** says so and lets you leave the
+Swarm and start another; the services of the old one are gone. An edge in
+that state also needs its operator to start a new Swarm.
+
+The Swarms of one box that run the apps and the store's services
+([Stacks](#stacks)) are not locked this way. They are on the box's encrypted
+volume like everything else.
+
+`nix/tests/swarm-lock.nix` checks that the key is in no file on the disk, that
+the daemon stays locked without lososd, and that the Swarm and its service come
+back after a restart, a crash and a reboot.
+
 ## Limits
 
 Each daemon user has a systemd user manager from boot, and Docker asks it for

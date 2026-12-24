@@ -1,7 +1,7 @@
-//! The Swarm's join exchange over hivemind: boxes paired over hivemind find
-//! each other's Swarm and join it, with no token pasted and no edge. Each pass writes this box's [`Offer`], signed with its mesh key, into a
-//! hivemind folder of its own, reads every other box's, keeps the fresh
-//! ones signed by a trusted key, and does what [`Offer::plan`] says.
+//! The Swarm's join exchange: boxes paired over hivemind join one Swarm with
+//! no token pasted and no edge. Each pass writes this box's [`Offer`], signed
+//! with its mesh key, into a hivemind folder of its own, reads every other
+//! box's, keeps the fresh ones a trusted key signed, and acts on them.
 
 use super::mesh::Mesh;
 use super::offer::{Offer, Step};
@@ -12,6 +12,7 @@ use crate::mesh_sign::{MeshKey, Seal};
 use anyhow::Context as _;
 
 mod node;
+mod rescue;
 
 /// One box's side of the exchange: its folder, name, key and engine.
 pub struct HiveSwarm {
@@ -125,7 +126,7 @@ impl HiveSwarm {
         self.folder.write(&format!("{path}.sig"), &seal)?;
         let heard = self.heard(now, boxes)?;
         self.tend_nodes(&swarm, &mine, &heard);
-        let step = Offer::plan(&self.box_name, &mine, &swarm, &heard);
+        let step = self.step(&mine, &swarm, &heard)?;
         self.act(step, heard.len())
     }
 
@@ -158,11 +159,8 @@ impl HiveSwarm {
         self.engine
             .swarm_join_token(&managers, &token, &advertise)?;
         let role = if as_manager { "manager" } else { "worker" };
-        let left = if moved {
-            "left its own empty Swarm and "
-        } else {
-            ""
-        };
+        let left = moved.then_some("left its own Swarm and ");
+        let left = left.unwrap_or_default();
         Ok(format!(
             "{left}joined the Swarm at {} as a {role}",
             managers.join(",")

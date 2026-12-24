@@ -7,7 +7,9 @@
 #   1. the edge starts a Swarm and writes the worker token;
 #   2. the box asks /cluster/join with its edge token and becomes a worker;
 #   3. a service the edge schedules on workers runs on the box and answers;
-#   4. a box that lost its Docker state and its token joins again under the
+#   4. the edge's Swarm locks at rest, and the edge opens it again when its
+#      daemon was killed;
+#   5. a box that lost its Docker state and its token joins again under the
 #      same name.
 #
 # The refusals are edge/registrar/tests/cluster_join.rs.

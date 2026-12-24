@@ -22,7 +22,7 @@ impl Daemon {
     }
 
     /// The string in `value`, or empty when it is not one.
-    fn text(value: &Value) -> String {
+    pub(super) fn text(value: &Value) -> String {
         value.as_str().unwrap_or_default().to_string()
     }
 }
@@ -98,20 +98,7 @@ impl Engine for Daemon {
 
     fn swarm_nodes(&self) -> anyhow::Result<Vec<SwarmNode>> {
         let answer = self.expect_ok("GET", "/nodes", None)?;
-        let nodes = answer
-            .as_array()
-            .into_iter()
-            .flatten()
-            .map(|n| SwarmNode {
-                id: Self::text(&n["ID"]),
-                hostname: Self::text(&n["Description"]["Hostname"]),
-                role: SwarmNode::role_of(n),
-                status: Self::text(&n["Status"]["State"]),
-                availability: Self::text(&n["Spec"]["Availability"]),
-                addr: Self::text(&n["Status"]["Addr"]),
-            })
-            .collect();
-        Ok(nodes)
+        Ok(SwarmNode::all_of(&answer))
     }
 
     fn swarm_join_token(
