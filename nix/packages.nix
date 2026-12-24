@@ -579,10 +579,10 @@ images
     meta.mainProgram = "speedrun";
   };
 
-  # The service between paired boxes, and Docker's volumes on it.
-  inherit (import ./hivemind-packages.nix { inherit buildRustPackage rustWorkspace; })
-    losos-hivemind
-    losos-volumes
+  # Paired boxes, Docker's volumes on them, and copies of services' tables.
+  inherit (import ./hivemind-packages.nix { inherit pkgs buildRustPackage rustWorkspace; })
+    losos-hivemind losos-volumes
+    losos-db losos-copy-db
     ;
 
   # The terminal client. Its suites (a mock box and edge over TLS, a pseudo

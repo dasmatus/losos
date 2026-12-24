@@ -1,0 +1,46 @@
+# losos-copy-db FROM TO: `losos-db copy`, run as the account that owns the
+# file. The backup starts as root, and root should not be the one to parse a
+# file another account can write.
+#
+# The copy is made in a folder only that account can open. Its `cat` hands
+# the finished file over, so root never opens a path the account chose.
+{
+  writeShellApplication,
+  coreutils,
+  util-linux,
+  losos-db,
+}:
+writeShellApplication {
+  name = "losos-copy-db";
+  runtimeInputs = [
+    coreutils
+    util-linux
+    losos-db
+  ];
+  text = ''
+    if [ $# != 2 ]; then
+      echo "usage: losos-copy-db FROM TO" >&2
+      exit 2
+    fi
+    from=$1
+    to=$2
+    # Not followed: a link is copied as the account that made the link.
+    owner=$(stat -c %u -- "$from")
+    group=$(stat -c %g -- "$from")
+    if [ "$owner" = 0 ]; then
+      echo "losos-copy-db: $from belongs to root; a service keeps its tables as its own account" >&2
+      exit 1
+    fi
+    work=$(mktemp -d /var/tmp/losos-copy-db.XXXXXX)
+    trap 'rm -rf -- "$work"' EXIT
+    chown "$owner:$group" "$work"
+    as_owner() {
+      setpriv --reuid "$owner" --regid "$group" --clear-groups \
+        --inh-caps=-all --bounding-set=-all --no-new-privs -- "$@"
+    }
+    cd /
+    umask 077
+    as_owner losos-db copy "$from" "$work/copy"
+    as_owner cat -- "$work/copy" > "$to"
+  '';
+}

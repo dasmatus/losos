@@ -6673,6 +6673,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "losos-db"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "rusqlite",
+ "rustix 1.1.6",
+ "tempfile",
+ "thiserror 2.0.21",
+ "turso",
+]
+
+[[package]]
 name = "losos-edge-path"
 version = "0.1.0"
 dependencies = [
