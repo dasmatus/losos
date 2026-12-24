@@ -4,8 +4,6 @@
 #![no_std]
 
 extern crate alloc;
-#[cfg(test)]
-extern crate std;
 
 /// Longest release name of an installed app: the namespace prefix lososd
 /// puts in front of it still has to fit a DNS label.

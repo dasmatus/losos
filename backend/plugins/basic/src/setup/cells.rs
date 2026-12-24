@@ -1,7 +1,9 @@
 //! The wipe between two steps (screens/wizard/cells.ts), as one drawing.
 
+use alloc::string::{String, ToString};
+use alloc::{format, vec};
+use core::fmt::Write as _;
 use losos_page::html::{el, Html};
-use std::fmt::Write as _;
 
 /// The cells of the wipe: enough of them for a window 2576 by 1456.
 enum Wipe {

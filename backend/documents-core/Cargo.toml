@@ -17,10 +17,10 @@ chrono = { version = "0.4", default-features = false, features = ["alloc"] }
 form_urlencoded = { version = "1", default-features = false, features = ["alloc"] }
 losos-names = { path = "../plugins/names" }
 regex = { version = "1", default-features = false, features = ["unicode"] }
-serde = { version = "1", default-features = false, features = ["alloc", "derive"] }
-serde_json = { version = "1", default-features = false, features = ["alloc", "preserve_order"] }
+serde = { workspace = true }
+serde_json = { workspace = true }
 sha1 = { version = "0.11", default-features = false }
-thiserror = { version = "2", default-features = false }
+thiserror = { workspace = true }
 
 [lints]
 workspace = true

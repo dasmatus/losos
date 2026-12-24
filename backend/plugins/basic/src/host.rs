@@ -3,6 +3,8 @@
 //! ([`losos_plugin::Dispatch`]), LosOS Login's API, the built admin page's
 //! files and whether LosOS Cloud and LosOS Repos are running.
 
+use alloc::string::{String, ToString};
+use alloc::{format, vec, vec::Vec};
 use losos_plugin::{http, Caller, Clock, Config, Dispatch, Fs, Request};
 use serde_json::Value;
 

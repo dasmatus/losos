@@ -8,6 +8,7 @@ use crate::icons;
 use crate::person_menu::PersonMenu;
 use crate::shell::{self, Frame};
 use crate::ui::icon;
+use alloc::{format, string::ToString};
 
 /// The frame's sidebar, drawn beside the page or in the phone's sheet.
 pub struct Sidebar<'f, 'a> {
