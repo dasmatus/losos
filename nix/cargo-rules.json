@@ -944,9 +944,9 @@
     },
     "backend/src/cloud/office.rs": {
       "constant": 1,
-      "free-function": 22,
+      "free-function": 15,
       "long-doc-comment": 1,
-      "short-name": 7
+      "short-name": 5
     },
     "backend/src/cloud/photos/exif.rs": {
       "constant": 1,
@@ -1047,9 +1047,9 @@
       "long-doc-comment": 2
     },
     "backend/src/contacts.rs": {
-      "free-function": 2,
+      "free-function": 1,
       "long-doc-comment": 1,
-      "short-name": 3
+      "short-name": 1
     },
     "backend/src/credentials.rs": {
       "constant": 1,
@@ -1473,7 +1473,7 @@
     },
     "backend/src/office/actix.rs": {
       "constant": 1,
-      "free-function": 10
+      "free-function": 8
     },
     "backend/src/office/archive.rs": {
       "constant": 16,

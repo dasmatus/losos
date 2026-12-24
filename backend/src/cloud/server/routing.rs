@@ -1,6 +1,7 @@
 //! Which part of the cloud answers a request, by its path.
 
 use super::State;
+use crate::cloud::util::decode_path;
 use crate::cloud::{api, dav, nc};
 use actix_web::http::StatusCode;
 use actix_web::{web, HttpRequest, HttpResponse};
@@ -78,7 +79,12 @@ impl Routing {
         }
         if let Some(rest) = path.strip_prefix("/cloud/api/calendar") {
             if rest.is_empty() || rest.starts_with('/') {
-                let segs: Vec<&str> = rest.split('/').filter(|s| !s.is_empty()).collect();
+                // A calendar an app made may have a space or an @ in its name.
+                let named = rest.split('/').filter(|part| !part.is_empty());
+                let named: Vec<String> = named
+                    .map(|part| decode_path(part).unwrap_or_else(|| part.to_owned()))
+                    .collect();
+                let segs: Vec<&str> = named.iter().map(String::as_str).collect();
                 return crate::cloud::calendar::Routes::api(&req, &state.cloud, &who, &segs, body)
                     .await;
             }

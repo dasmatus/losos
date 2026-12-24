@@ -4,14 +4,16 @@
 //!
 //! The contacts themselves live in LosOS Cloud's address books
 //! ([`crate::cloud::contacts`], served to phones over `CardDAV` and to the
-//! Contacts page under `/cloud/api/contacts/`). lososd asks LosOS Cloud for
-//! the book's matches over its socket, as the person
-//! ([`crate::pins::CloudRequest::ContactMatches`]), and adds the people on
-//! the box it knows from LosOS Login, chat and mail. A box person who is
-//! also a contact (by Matrix ID) is offered once, as the contact.
+//! Contacts page over GraphQL). lososd asks LosOS Cloud for the book's
+//! matches over its socket, as the person ([`Book`]), and adds the people
+//! on the box it knows from LosOS Login, chat and mail. A box person who
+//! is also a contact (by Matrix ID) is offered once, as the contact.
 
 use crate::cloud::contacts::{folded, rank, Matches, Suggestion, Want};
-use crate::losos::Losos;
+
+mod book;
+
+pub use book::Book;
 
 /// Someone on this box, for [`suggest`]: built by the HTTP layer from
 /// LosOS Login's people, chat's server name, mail's domain and the
@@ -24,41 +26,6 @@ pub struct Neighbour {
     /// Where chat runs on this box.
     pub matrix_id: Option<String>,
     pub picture: Option<String>,
-}
-
-/// The book's matches for `q`, from LosOS Cloud as `login`. An empty book
-/// when LosOS Cloud does not answer: the people on the box are still
-/// offered.
-pub fn book_matches(l: &mut impl Losos, login: &str, q: &str, want: Want) -> Matches {
-    if want == Want::Box {
-        return Matches::default();
-    }
-    let want_word = match want {
-        Want::Any => "any",
-        Want::Email => "email",
-        Want::Matrix => "matrix",
-        Want::Mesh => "mesh",
-        Want::Box => "box",
-    };
-    let request = crate::pins::CloudRequest::ContactMatches {
-        user: login,
-        query: q,
-        want: want_word,
-    };
-    match l.cloud_request(&request) {
-        Ok((200, body)) => serde_json::from_slice(&body).unwrap_or_else(|e| {
-            tracing::warn!(error = %e, "LosOS Cloud's contact matches did not read");
-            Matches::default()
-        }),
-        Ok((status, _)) => {
-            tracing::warn!(status, "LosOS Cloud refused the contact matches");
-            Matches::default()
-        }
-        Err(e) => {
-            tracing::warn!(error = %e, "could not reach LosOS Cloud for contacts");
-            Matches::default()
-        }
-    }
 }
 
 /// The people a picker offers for `q`: `book`'s matches and the people on
@@ -235,31 +202,5 @@ mod tests {
         };
         assert_eq!(picked(Want::Matrix), [] as [std::string::String; 0]);
         assert_eq!(picked(Want::Email), ["Jan", "Stano"]);
-    }
-
-    #[test]
-    fn the_book_is_asked_as_the_person_and_a_silent_cloud_is_an_empty_book() {
-        let mut fake = crate::fake::FakeLosos::default();
-        fake.cloud_answers.push_back((
-            200,
-            serde_json::to_vec(&Matches {
-                matches: vec![contact("7", "Eva Nováková", 0, None)],
-                known_matrix_ids: vec![],
-            })
-            .unwrap(),
-        ));
-        let got = book_matches(&mut fake, "notshared", "eva nov", Want::Email);
-        assert_eq!(got.matches.len(), 1);
-        assert_eq!(fake.cloud_calls, ["contacts notshared email eva nov"]);
-        assert_eq!(
-            book_matches(&mut fake, "notshared", "x", Want::Any),
-            Matches::default()
-        );
-        // "On this box" needs no book.
-        assert_eq!(
-            book_matches(&mut fake, "notshared", "", Want::Box),
-            Matches::default()
-        );
-        assert_eq!(fake.cloud_calls.len(), 2);
     }
 }

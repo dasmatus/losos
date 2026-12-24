@@ -1,5 +1,5 @@
 /* LosOS Contacts: a screen of the admin UI at /contacts, inside its top bar
- * and sidebar like Mail, over LosOS Cloud's /cloud/api/contacts
+ * and sidebar like Mail, over LosOS Cloud's API
  * (backend/src/cloud/contacts.rs). The book is the person's address books
  * in LosOS Cloud, the same cards their phone syncs over CardDAV, so
  * Contacts exists wherever LosOS Cloud does.
@@ -15,6 +15,7 @@ import * as React from "react";
 import { useNavigate } from "react-router-dom";
 import { KeylineIcon, type IconComponent } from "@/lib/icon";
 
+import { CloudError } from "@/cloud/error";
 import { PersonAvatar } from "@/components/person";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
@@ -28,7 +29,6 @@ import { toast } from "@/components/ui/toast";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { PaneHeader } from "@/screens/settings/rows";
 import {
-  ApiError,
   contactsExportUrl,
   deleteContact,
   getContacts,
@@ -160,8 +160,8 @@ export default function ContactsScreen() {
       }
       setState({ kind: "ready", contacts: (await getContacts()).contacts });
     } catch (error) {
-      if (error instanceof ApiError && error.status === 404) setState({ kind: "missing" });
-      else if (error instanceof ApiError && error.status === 403) setState({ kind: "signIn" });
+      if (error instanceof CloudError && error.status === 404) setState({ kind: "missing" });
+      else if (error instanceof CloudError && error.status === 403) setState({ kind: "signIn" });
       else setState({ kind: "failed", message: message(error) });
     }
   }, []);

@@ -1,10 +1,11 @@
-/* Notes and knowledge bases: the web app's half of /cloud/api/notes and
- * /cloud/api/kb (backend/src/cloud/notes/). A note's text is a file like
- * any other, read and written through the files API. */
+/* Notes and knowledge bases: the web app's half of
+ * backend/src/cloud/notes/. A note's text is a file like any other, read
+ * and written through the files API. */
 
 import { cacheDoc, docKeyFor, getPendingForKey, isNetworkError, queueOfflineEdit, readDoc, remotePut } from "@/offline/db";
-import { call, CloudError, contentUrl, isAbort, joinPath } from "../api";
+import * as graph from "@/graph/cloud/notes";
 import type { Hit, Source, VaultIndex } from "@/notes/vault";
+import { CloudError, contentUrl, isAbort, joinPath } from "../api";
 
 export type Audience = "anyone" | "box";
 
@@ -19,21 +20,18 @@ export interface Site {
   created: number;
 }
 
-const q = encodeURIComponent;
-
 export const notes = {
-  vault: (root: string, signal?: AbortSignal) => call<VaultIndex>("GET", `/notes/vault?path=${q(root)}`, undefined, signal),
-  search: (root: string, text: string, signal?: AbortSignal) =>
-    call<{ hits: Hit[] }>("GET", `/notes/search?path=${q(root)}&q=${q(text)}`, undefined, signal),
+  vault: (root: string, signal?: AbortSignal) => graph.vault<VaultIndex>({ path: root }, { signal }),
+  search: (root: string, text: string, signal?: AbortSignal) => graph.vaultSearch<{ hits: Hit[] }>({ path: root, q: text }, { signal }),
   /** The folder holding .obsidian at or above `path`, or null. */
-  root: (path: string, signal?: AbortSignal) => call<{ root: string | null }>("GET", `/notes/root?path=${q(path)}`, undefined, signal),
+  root: (path: string, signal?: AbortSignal) => graph.vaultRoot({ path }, { signal }),
 };
 
 export const kb = {
-  list: (signal?: AbortSignal) => call<{ available: boolean; sites: Site[] }>("GET", "/kb", undefined, signal),
-  create: (path: string, title: string, audience: Audience) => call<Site>("POST", "/kb", { path, title, audience }),
-  update: (id: number, change: { title?: string; audience?: Audience }) => call<Site>("PATCH", `/kb/${id}`, change),
-  remove: (id: number) => call<unknown>("DELETE", `/kb/${id}`),
+  list: (signal?: AbortSignal) => graph.knowledgeBases<{ available: boolean; sites: Site[] }>({ signal }),
+  create: (path: string, title: string, audience: Audience) => graph.knowledgeBaseCreate<Site>({ input: { path, title, audience } }),
+  update: (id: number, change: { title?: string; audience?: Audience }) => graph.knowledgeBaseUpdate<Site>({ id, input: change }),
+  remove: (id: number) => graph.knowledgeBaseRemove({ id }),
 };
 
 /** A site's address on this box. */

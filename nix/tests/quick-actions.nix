@@ -103,7 +103,7 @@ let
     }
     export PLAYWRIGHT_SKIP_VALIDATE_HOST_REQUIREMENTS=true
     export FFMPEG=${pkgs.ffmpeg-headless}/bin/ffmpeg
-    exec ${pkgs.bun}/bin/bun ${./quick-actions-shots.ts} "$@"
+    exec ${pkgs.bun}/bin/bun ${import ./graph/script.nix { inherit pkgs; } ./quick-actions-shots.ts} "$@"
   '';
 in
 

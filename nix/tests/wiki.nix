@@ -425,12 +425,14 @@ pkgs.testers.nixosTest {
     import json
     import os
     import re
+    import shlex
 
     HOST = "teambox.local"
     BASE = f"https://{HOST}"
     CA = "/etc/losos-box.pem"
     PASSWORD = "Correct-Horse-Battery-9"
-
+    ${builtins.readFile ./graph/ask.py}
+    ${builtins.readFile ./graph/notes.py}
     # One machine at a time: two TCG guests booting together can miss the
     # driver's wait for a shell.
     box.succeed("true")
@@ -583,7 +585,6 @@ pkgs.testers.nixosTest {
         )
         m = re.search(r"(?im)^set-cookie: (losos_session=[^;]+)", head)
         assert m, head
-        me = f"-H 'Cookie: {m.group(1)}'"
         dav = f"{BASE}/remote.php/webdav"
         laptop.wait_until_succeeds(
             f"curl -sf --cacert {CA} -u 'juraj:{PASSWORD}' -X PROPFIND -H 'Depth: 0' {dav}/ -o /dev/null",
@@ -596,12 +597,9 @@ pkgs.testers.nixosTest {
         )
         curl(f"-f -u 'juraj:{PASSWORD}' -T /tmp/lab-01.md {dav}/Lab%20machines/lab-01.md")
         curl(f"-f -u 'juraj:{PASSWORD}' -T /tmp/lab-04.md {dav}/Lab%20machines/lab-04.md")
-        out = curl(
-            f"-f -X POST {me} -H 'Content-Type: application/json'"
-            f" -d '{json.dumps({"path": "Lab machines", "title": "Lab machines", "audience": "anyone"})}' {BASE}/cloud/api/kb"
-        )
-        assert json.loads(out)["slug"] == "lab-machines", out
-        index = json.loads(curl(f"'{BASE}/kb/api/?q=kernel'"))
+        made = Notes(curl, f"{BASE}/cloud/api/graphql").publish(m.group(1), "Lab machines", "Lab machines")
+        assert made["slug"] == "lab-machines", made
+        index = Sites(curl, f"{BASE}/kb/api/graphql").all("kernel")
         assert [s["title"] for s in index["sites"]] == ["Lab machines"], index
         assert [h["path"] for h in index["hits"]] == ["lab-01.md"], index
 

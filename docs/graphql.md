@@ -72,3 +72,26 @@ and the refusal reaches the caller.
 
 A change to a `.graphql` file runs CI's Rust, evaluation and web UI lanes. A
 change to `backend/graph` runs the Rust lane.
+
+## LosOS Cloud, knowledge bases and Office
+
+Three more endpoints work the same way, each over its own service's routes:
+
+| Endpoint | Schema and `kept.json` | Who may ask |
+| --- | --- | --- |
+| `/cloud/api/graphql` | `backend/graphql-cloud/` | the person signed in, or an app password |
+| `/kb/api/graphql` | `backend/graphql-kb/` | anyone |
+| `/office/api/graphql` | `backend/graphql-office/` | the person signed in, on the local network |
+
+Someone not signed in gets 4 calls, 200 fields, 300,000 values and 64 KiB a
+request, and no introspection.
+
+`backend/src/cloud/graph/` calls the routes inside the process. From outside
+it answers 404 to every route that is not in `kept.json`. A new route needs a
+field or a line there, and no test notices one that has neither. A new
+`.graphql` file also goes into the list in `backend/src/cloud/graph.rs`, or
+in `backend/src/office/host.rs` for the folder.
+
+After any schema change, the box's included, run `bun run graph` in
+`admin-ui/app` and commit `src/graph/`. A unit test fails when it is out of
+date.

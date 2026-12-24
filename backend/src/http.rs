@@ -1961,7 +1961,7 @@ fn sender_known(api: &Api, person: &crate::people::Person, sender: &str) -> bool
     } else {
         crate::cloud::contacts::Want::Email
     };
-    let book = crate::contacts::book_matches(&mut api.backend.clone(), &login, sender, want);
+    let book = crate::contacts::Book::matches(&mut api.backend.clone(), &login, sender, want);
     book.known_matrix_ids.iter().any(|id| same(id))
         || book.matches.iter().any(|r| {
             r.suggestion.matrix_id.as_deref().is_some_and(same)
@@ -3550,7 +3550,7 @@ async fn get_chat_authz(api: web::Data<Api>, req: HttpRequest) -> HttpResponse {
 
 // ── LosOS Contacts' people pickers (crate::contacts) ──────────────────────
 //
-// The book is LosOS Cloud's (`/cloud/api/contacts/`, crate::cloud::contacts);
+// The book is LosOS Cloud's (crate::cloud::contacts);
 // lososd answers only the pickers, which also offer the people on the box.
 // `signed-in` in sections.json: the spare key and the edge have no book.
 
@@ -3618,7 +3618,7 @@ async fn get_contacts_suggest(api: web::Data<Api>, req: HttpRequest) -> HttpResp
             } else {
                 person.name.clone()
             };
-            crate::contacts::book_matches(&mut worker.backend.clone(), &login, &text, want)
+            crate::contacts::Book::matches(&mut worker.backend.clone(), &login, &text, want)
         } else {
             crate::cloud::contacts::Matches::default()
         };

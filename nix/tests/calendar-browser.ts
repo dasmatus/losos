@@ -10,6 +10,7 @@
 // <out>/pr/. It exits non-zero at the first step that does not happen,
 // after a picture of every open page.
 
+import { ask } from "./graph/ask.ts";
 const { chromium } = await import(Bun.env.CALENDAR_PLAYWRIGHT ?? "playwright");
 
 const [phase, out] = (Bun.argv.slice(2) as [string, string]);
@@ -229,8 +230,9 @@ async function on() {
 
   // A reminder, ten minutes before a call that starts in a little over ten.
   const at = Date.now() + 10 * 60_000 + 45_000;
-  const made = await owner.context().request.post(`${ORIGIN}/cloud/api/calendar/events`, {
-    data: {
+  const cloud = "/cloud/api/graphql";
+  const call = await ask(owner, cloud, "mutation($input: EventInput!) { eventCreate(input: $input) { id } }", {
+    input: {
       calendar: "personal",
       summary: "Call with Eva",
       location: "",
@@ -244,15 +246,13 @@ async function on() {
       attendees: [{ email: `eva@${DOMAIN}`, name: "Eva Lipková", matrix: "@eva:teambox.local" }],
     },
   });
-  if (!made.ok()) throw new Error(`the call was not saved: ${made.status()} ${await made.text()}`);
-  const call = await made.json();
   // Made behind the page's back, so the page reads the week again.
   await owner.reload();
   await owner.getByRole("button", { name: /Call with Eva/ }).first().waitFor();
   await owner.getByText("Coming up: Call with Eva").first().waitFor({ timeout: 240_000 });
-  await owner.getByRole("button", { name: "Join the call" }).first().waitFor();
+  await owner.getByRole("button", { name: "Video call" }).first().waitFor();
   await shot(owner, "calendar-reminder");
-  await owner.context().request.delete(`${ORIGIN}/cloud/api/calendar/events/${encodeURIComponent(call.id)}`);
+  await ask(owner, cloud, "mutation($id: String!) { eventRemove(id: $id) { removed } }", { id: call.id });
 
   const phone = await person("juraj", JURAJ, { phone: true });
   await phone.goto(`${ORIGIN}/calendar`);

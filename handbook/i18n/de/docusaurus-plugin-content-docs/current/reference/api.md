@@ -182,6 +182,9 @@ Felder hinzufügen oder ändern.
 
 ## Was nicht dazugehört \{#what-is-not-in-it}
 
-Dateien und Bilder haben eigene Adressen, laufende Meldungen auch. LosOS Cloud
-antwortet über WebDAV und CalDAV, LosOS Repos über Git. Siehe
+Dateien und Bilder haben eigene Adressen, laufende Meldungen auch. Die Dateien,
+Kalender, Kontakte und Fotos in LosOS Cloud haben eine eigene GraphQL-Adresse,
+`/cloud/api/graphql`. Das Token von oben gilt dort nicht. Melde dich mit deinem
+LosOS-Login-Namen und einem App-Passwort an: `curl -u 'name:app-passwort'`.
+LosOS Cloud antwortet über WebDAV und CalDAV, LosOS Repos über Git. Siehe
 [Adressen und Ports](addresses-and-ports.md).

@@ -1,0 +1,43 @@
+extend type Query {
+  "The knowledge bases this reader may read, and with `q` the lines that hold it."
+  sites(q: String): Sites! @route(is: "GET /kb/api/")
+  "One knowledge base with its notes."
+  site(slug: String!): Site! @route(is: "GET /kb/api/{slug}/site")
+  "The lines of a knowledge base's notes that hold every word of `q`."
+  siteSearch(slug: String!, q: String!): NoteHits! @route(is: "GET /kb/api/{slug}/search")
+}
+
+type Sites {
+  sites: [SiteListed!]!
+  hits: [SiteHit!]!
+}
+
+type SiteListed {
+  slug: String!
+  title: String!
+  "`anyone`, or `box` for people signed in to this box."
+  audience: String!
+  "How many notes it has."
+  notes: Int!
+  "Unix seconds, or null for a site with no notes."
+  updated: Float
+  "Whether the reader is the one who published it."
+  mine: Boolean!
+}
+
+type SiteHit {
+  slug: String!
+  "The title of the knowledge base."
+  site: String!
+  path: String!
+  "From 0."
+  line: Int!
+  text: String!
+}
+
+type Site {
+  slug: String!
+  title: String!
+  audience: String!
+  vault: Vault!
+}

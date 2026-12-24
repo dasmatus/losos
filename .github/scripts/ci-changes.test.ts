@@ -114,3 +114,18 @@ test("a docs-only change runs nothing", async () => {
   expect(out.full).toBe("false");
   for (const lane of lanes) expect(out[lane]).toBe("false");
 });
+
+test("a GraphQL schema is built into a service and into the pages' client", async () => {
+  for (const folder of ["graphql", "graphql-cloud", "graphql-kb", "graphql-office"]) {
+    for (const file of ["files.graphql", "kept.json"]) {
+      const pr = await runCiChanges([`backend/${folder}/${file}`], ["--pr"]);
+      expect(pr.rust).toBe("true");
+      expect(pr.ui).toBe("true");
+    }
+  }
+});
+
+test("the client's generator: ui on", async () => {
+  const pr = await runCiChanges(["admin-ui/app/scripts/graph/write.ts"], ["--pr"]);
+  expect(pr.ui).toBe("true");
+});

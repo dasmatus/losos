@@ -61,9 +61,16 @@ reason:
 One request may call 32 routes, 4 of them at once. It may select 4,000
 fields with fragments written out, 16 levels deep. The size is counted
 before validation, because a few hundred bytes of nested fragments can
-stand for millions of fields. `POST` takes `application/json` only, a type a
-form on another site cannot send along with the cookie. `GET` refuses a
-mutation.
+stand for millions of fields. Its arguments may come to 64 MiB, a variable
+counted wherever it is named, since the validation copies it there. The
+answer has a limit of its own, a million values, because a short query inside
+a long list comes to many. It is reckoned from the route's answer and the
+fields asked for, before any of it is made. A request for the schema may
+select 400 fields. Where a service answers people who are not signed in,
+they get 200 fields, 300,000 values and no schema (`Allowance::anyone`).
+
+`POST` takes `application/json` only, a type a form on another site cannot
+send along with the cookie. `GET` refuses a mutation.
 
 ## Consequences
 

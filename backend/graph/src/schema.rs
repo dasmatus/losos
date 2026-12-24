@@ -9,9 +9,9 @@ use async_graphql::parser::parse_query;
 use async_graphql::{dynamic, Response, ServerError};
 use tokio::sync::Semaphore;
 
+use crate::allowance::{Allowance, Budget};
 use crate::builder::{BadSchema, Builder};
 use crate::place::Place;
-use crate::size::Size;
 use crate::{Answer, Asked, Call, Route};
 
 /// The answer a [`Carrier`] is fetching.
@@ -27,8 +27,6 @@ pub trait Carrier: Send + Sync {
 enum Limit {
     /// Selections inside selections; introspection needs 13.
     Depth = 16,
-    /// Fields in all, aliases and fragments included.
-    Fields = 4000,
     /// Routes called.
     Calls = 32,
     /// Routes called at once.
@@ -47,6 +45,7 @@ pub(crate) struct Trip {
     carrier: Box<dyn Carrier>,
     called: AtomicUsize,
     together: Semaphore,
+    pub(crate) budget: Budget,
 }
 
 impl Schema {
@@ -57,10 +56,7 @@ impl Schema {
     pub fn parse(text: &str) -> Result<Schema, BadSchema> {
         let mut builder = Builder::default();
         let registered = builder.read(text)?;
-        let inner = registered
-            .limit_depth(Limit::Depth as usize)
-            .limit_complexity(Limit::Fields as usize)
-            .finish()?;
+        let inner = registered.limit_depth(Limit::Depth as usize).finish()?;
         Ok(Schema {
             inner,
             routes: builder.routes.into(),
@@ -73,11 +69,23 @@ impl Schema {
         &self.routes
     }
 
-    /// Runs `asked`, each root field through `carrier`.
+    /// Runs `asked` for a caller the service knows, each root field
+    /// through `carrier`.
     pub async fn run(&self, asked: Asked, carrier: Box<dyn Carrier>) -> Response {
+        self.run_within(Allowance::known(), asked, carrier).await
+    }
+
+    /// Runs `asked` as [`Schema::run`] does, with what `allowance` leaves it.
+    pub async fn run_within(
+        &self,
+        allowance: Allowance,
+        asked: Asked,
+        carrier: Box<dyn Carrier>,
+    ) -> Response {
         // A document that does not parse passes: running it says what is wrong.
-        let size = parse_query(&asked.query).map_or(0, |document| Size::of(&document));
-        if size > Limit::Fields as usize {
+        let parsed = parse_query(&asked.query);
+        let request = asked.into_request();
+        if parsed.is_ok_and(|document| !allowance.covers(&document, &request.variables)) {
             let refused = ServerError::new("the query asks for too much", None);
             return Response::from_errors(vec![refused]);
         }
@@ -85,9 +93,9 @@ impl Schema {
             carrier,
             called: AtomicUsize::new(0),
             together: Semaphore::new(Limit::Together as usize),
+            budget: allowance.budget(),
         };
-        let request = asked.into_request().data(trip);
-        Place::settle(self.inner.execute(request).await)
+        Place::settle(self.inner.execute(request.data(trip)).await)
     }
 }
 

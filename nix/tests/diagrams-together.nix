@@ -70,7 +70,7 @@ in
 
 pkgs.testers.nixosTest {
   name = "losos-diagrams-together";
-
+  globalTimeout = 3 * 3600;
   nodes = {
     teambox = box "teambox";
     labbox = box "labbox";

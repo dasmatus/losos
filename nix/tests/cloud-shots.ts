@@ -244,22 +244,21 @@ page.setDefaultNavigationTimeout(600_000);
 await signIn(page, base, name, password);
 // What the admin page itself logs on a plain load (sonner's stylesheet,
 // which the box's style-src 'self' refuses and the bundle carries instead,
-// as tests/*.browser.ts baseline it): LosOS Cloud's pages may log nothing
-// beyond that.
+// as tests/*.browser.ts baseline it): Cloud may log no more.
 const baseline = new Set();
-// Answers a box without LosOS Office gives on purpose: LosOS Cloud asks
-// which types Office opens and takes a 404 as "none" (src/cloud/office/opener.ts).
-const expected = new Set(["404 GET /cloud/api/office/extensions"]);
+// The sidebar lists a notes vault that a person new to Notes does not have.
+const noVault = (e) => e.path?.[0] === "vault" && e.message === "not found";
 const listen = (sink) => {
-  // Chromium logs a failed request without its address; the response
-  // names it, so a 404 says which route the box did not serve.
+  // Chromium logs a failed request without its address; the response has it.
   const onConsole = (m) => {
     if (m.type() === "error" && !m.text().startsWith("Failed to load resource")) sink(m.text());
   };
   const onError = (e) => sink(String(e));
   const onResponse = (r) => {
-    const line = `${r.status()} ${r.request().method()} ${new URL(r.url()).pathname}`;
-    if (r.status() >= 400 && !expected.has(line)) sink(line);
+    const path = new URL(r.url()).pathname;
+    if (r.status() >= 400) sink(`${r.status()} ${r.request().method()} ${path}`);
+    // A refused field is a 200. A page that has moved on takes the body with it.
+    else if (path.endsWith("/graphql")) r.json().then((a) => a.errors?.forEach((e) => noVault(e) || sink(`${path}: ${e.path?.[0]}: ${e.message}`)), () => {});
   };
   page.on("console", onConsole);
   page.on("pageerror", onError);

@@ -1,0 +1,102 @@
+extend type Query {
+  "The person's calendars and subscriptions."
+  calendars: Calendars! @route(is: "GET /cloud/api/calendar/calendars")
+  "Every occurrence from the day `from` up to the day `to`."
+  events(from: String!, to: String!): Events! @route(is: "GET /cloud/api/calendar/events")
+  "One event, as it repeats."
+  event(id: String!): Event! @route(is: "GET /cloud/api/calendar/events/{id}")
+  "An event's invitation as an .ics text, to mail to its guests."
+  eventInvite(id: String!): String! @route(is: "GET /cloud/api/calendar/events/{id}/invite")
+}
+
+extend type Mutation {
+  "Makes a calendar."
+  calendarCreate(input: CalendarInput!): Calendar! @route(is: "POST /cloud/api/calendar/calendars")
+  "Changes a calendar's name or colour, or how often a subscription is read."
+  calendarUpdate(uri: String!, input: CalendarInput!): Calendar! @route(is: "PUT /cloud/api/calendar/calendars/{uri}")
+  "Deletes a calendar with its events."
+  calendarRemove(uri: String!): CalendarRemoved! @route(is: "DELETE /cloud/api/calendar/calendars/{uri}")
+  "Gives a calendar an address that any calendar app can read."
+  calendarPublish(uri: String!): Calendar! @route(is: "POST /cloud/api/calendar/calendars/{uri}/publish")
+  "Takes that address back."
+  calendarUnpublish(uri: String!): Calendar! @route(is: "DELETE /cloud/api/calendar/calendars/{uri}/publish")
+  "Reads a subscription now."
+  calendarRefresh(uri: String!): CalendarRead! @route(is: "POST /cloud/api/calendar/calendars/{uri}/refresh")
+  "Subscribes to a calendar on the internet."
+  calendarSubscribe(input: CalendarSubscribeInput!): CalendarRead! @route(is: "POST /cloud/api/calendar/subscriptions")
+  "Makes an event."
+  eventCreate(input: EventInput!): Event! @route(is: "POST /cloud/api/calendar/events")
+  "Changes an event. With `ifMatch`, only while it still has that etag."
+  eventUpdate(id: String!, ifMatch: String, input: EventInput!): Event! @route(is: "PUT /cloud/api/calendar/events/{id}")
+  "Deletes an event, or one occurrence of it by its start."
+  eventRemove(id: String!, occurrence: String): CalendarRemoved! @route(is: "DELETE /cloud/api/calendar/events/{id}")
+  "What the .ics in a message asks of the person at `email`."
+  invitationRead(email: String!, text: String!): Invitation! @route(is: "POST /cloud/api/calendar/invitations/read")
+  "Answers an invitation. The event goes into the person's calendar."
+  invitationAnswer(input: InvitationAnswerInput!): InvitationAnswered! @route(is: "POST /cloud/api/calendar/invitations/answer")
+  "Takes a guest's reply, or an organizer's cancellation, into the calendar."
+  invitationApply(text: String!): Event! @route(is: "POST /cloud/api/calendar/invitations/apply")
+}
+
+type Calendars {
+  calendars: [Calendar!]!
+}
+
+type Calendar {
+  uri: String!
+  name: String!
+  color: String
+  "How many events it has."
+  count: Int!
+  "Its events change only in the feed."
+  readOnly: Boolean!
+  feed: CalendarFeed
+  "Its public address on this box, while it is published."
+  published: String
+}
+
+"Where a subscription is read from."
+type CalendarFeed {
+  url: String!
+  "Seconds between reads."
+  refresh: Int!
+  "When it was last tried, in Unix milliseconds."
+  fetched: Float
+  "When it was last read, in Unix milliseconds."
+  ok: Float
+  "Why the last read failed; empty when it did not."
+  error: String!
+}
+
+type CalendarRead {
+  calendar: Calendar!
+  report: CalendarReport!
+}
+
+"What a read changed."
+type CalendarReport {
+  added: Int!
+  updated: Int!
+  removed: Int!
+  skipped: Int!
+  leftOut: Int!
+}
+
+type CalendarRemoved {
+  "What was removed: a calendar's uri or an event's id."
+  removed: String!
+}
+
+input CalendarInput {
+  name: String
+  color: String
+  "Subscriptions: seconds between reads."
+  refresh: Int
+}
+
+input CalendarSubscribeInput {
+  url: String!
+  name: String
+  color: String
+  refresh: Int
+}

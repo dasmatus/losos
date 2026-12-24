@@ -297,6 +297,23 @@ seine Prometheus-Metriken antworten auf `127.0.0.1:${losos.apps.traefikPort}`
 (8089), wo lososds Statistik-Plugin sie einmal pro Minute für
 `GET /api/statistics` liest.
 
+**Die API von LosOS Cloud** (`backend/src/cloud/graph/`, Schema in
+`backend/graphql-cloud/`). Die Seiten holen ihre Daten über
+`/cloud/api/graphql`. Jedes Wurzelfeld nennt eine der eigenen Routen des
+Dienstes und ruft sie innerhalb des Prozesses im Namen der fragenden Person
+auf, sodass allein die Route entscheidet, was diese darf. Von außen antworten
+diese Routen mit 404. Die Routen, die offen bleiben, stehen mit Begründung in
+`kept.json`: Datei- und Bildinhalte, das Hochladen von Dateien zum
+Importieren, Exporte und der WebSocket des Live-Editors. Wissensdatenbanken
+antworten unter `/kb/api/graphql`, und eine für alle veröffentlichte braucht
+keine Anmeldung. Der Ordner aus `losos.office.folder` antwortet unter
+`/office/api/graphql`, nur im lokalen Netzwerk. Lehnt eine Route ein Feld ab,
+ist die Antwort HTTP 200, und `errors[].extensions.status` enthält den Status
+der Route. Ist niemand angemeldet, antworten LosOS Cloud und der Office-Ordner
+mit 401. WebDAV, CalDAV, CardDAV und die Adressen, die Desktop- und
+Telefon-Apps kennen, gehören nicht dazu: Diese Programme sprechen nur diese
+Standards.
+
 **LosOS Repos** (`modules/repos.nix`, `backend/src/forge/`, das Binary
 `losos-repos` aus dem Crate von lososd). Der Git-Server der Box, unter einem
 eigenen Benutzer. Das Smart HTTP von git (`git-upload-pack` und

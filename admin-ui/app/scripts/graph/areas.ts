@@ -15,6 +15,9 @@ export interface Area {
 
 export const areas: readonly Area[] = [
   { name: "box", schema: "backend/graphql", base: "", endpoint: "/api/graphql" },
+  { name: "cloud", schema: "backend/graphql-cloud", base: "", endpoint: "/cloud/api/graphql" },
+  { name: "sites", schema: "backend/graphql-kb", base: "", endpoint: "/kb/api/graphql" },
+  { name: "folder", schema: "backend/graphql-office", base: "", endpoint: "/office/api/graphql" },
 ];
 
 /** Where the schema folders are: beside this package, or where the Nix

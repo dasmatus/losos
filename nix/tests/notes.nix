@@ -107,13 +107,13 @@ let
       }
     }
     export PLAYWRIGHT_SKIP_VALIDATE_HOST_REQUIREMENTS=true
-    exec ${pkgs.bun}/bin/bun ${./notes-shots.ts} "$@"
+    exec ${pkgs.bun}/bin/bun ${import ./graph/script.nix { inherit pkgs; } ./notes-shots.ts} "$@"
   '';
 in
 
 pkgs.testers.nixosTest {
   name = "losos-notes";
-
+  globalTimeout = 3 * 3600;
   nodes = {
     box = _: {
       imports = [
@@ -175,6 +175,7 @@ pkgs.testers.nixosTest {
   testScript = ''
     import json
     import re
+    import shlex
     import urllib.parse
 
     HOST = "mattbox.local"
@@ -202,9 +203,6 @@ pkgs.testers.nixosTest {
     def status(args):
         return int(curl(f"-o /dev/null -w '%{{http_code}}' {args}"))
 
-    def get_json(args):
-        return json.loads(curl(f"-f {args}"))
-
     with subtest("the owner claims the box"):
         laptop.wait_until_succeeds(f"getent hosts {HOST}", timeout=120)
         laptop.wait_until_succeeds(
@@ -229,8 +227,12 @@ pkgs.testers.nixosTest {
         assert m, f"no session cookie for {name}: {head}"
         return m.group(1)
 
+    ${builtins.readFile ./graph/ask.py}
+    ${builtins.readFile ./graph/notes.py}
+    vaults = Notes(curl, f"{BASE}/cloud/api/graphql")
+    sites = Sites(curl, f"{BASE}/kb/api/graphql")
+
     cookie = sign_in("matus", PASSWORD)
-    me = f"-H 'Cookie: {cookie}'"
 
     with subtest("an Obsidian vault arrives over WebDAV"):
         laptop.wait_until_succeeds(
@@ -240,7 +242,7 @@ pkgs.testers.nixosTest {
         laptop.succeed(f"notes-seed {BASE} matus '{PASSWORD}' {CA} '{VAULT}'")
 
     with subtest("the box lists the vault, finds it from a note and searches it"):
-        v = get_json(f"{me} '{BASE}/cloud/api/notes/vault?path={Q(VAULT)}'")
+        v = vaults.vault(cookie, VAULT)
         notes = {n["path"]: n for n in v["notes"]}
         assert v["name"] == VAULT, v["name"]
         assert set(notes) == {
@@ -266,11 +268,11 @@ pkgs.testers.nixosTest {
         assert {"target": "Tomatoes", "embed": False} in harvest["links"], harvest["links"]
         # Comments and code are not text to scan.
         assert not any("shade" in l["target"] for l in notes["Planting calendar.md"]["links"])
-        root = get_json(f"{me} '{BASE}/cloud/api/notes/root?path={Q(VAULT + "/Pests/Aphids.md")}'")
-        assert root["root"] == VAULT, root
-        hits = get_json(f"{me} '{BASE}/cloud/api/notes/search?path={Q(VAULT)}&q=ladybirds'")["hits"]
+        root = vaults.root(cookie, f"{VAULT}/Pests/Aphids.md")
+        assert root == VAULT, root
+        hits = vaults.hits(cookie, VAULT, "ladybirds")
         assert [h["path"] for h in hits] == ["Pests/Aphids.md"], hits
-        assert get_json(f"{me} {BASE}/cloud/api/kb") == {"available": True, "sites": []}
+        assert vaults.bases(cookie) == {"available": True, "sites": []}
 
     with subtest("Chromium reads, maps, graphs, edits and publishes the vault"):
         laptop.succeed("rm -rf /tmp/shots")
@@ -284,20 +286,19 @@ pkgs.testers.nixosTest {
         text = curl(f"-f -u 'matus:{PASSWORD}' '{BASE}/remote.php/webdav/{Q(VAULT)}/{Q("Planting calendar.md")}'")
         assert "Feed with [[Compost]]" in text, text
         # Convert to .note moved Compost.md, and the box reads it as a note.
-        v = get_json(f"{me} '{BASE}/cloud/api/notes/vault?path={Q(VAULT)}'")
+        v = vaults.vault(cookie, VAULT)
         paths = {n["path"] for n in v["notes"]}
         assert "Compost.note" in paths and "Compost.md" not in paths, sorted(paths)
         note = curl(f"-f -u 'matus:{PASSWORD}' '{BASE}/remote.php/webdav/{Q(VAULT)}/Compost.note'")
         assert note.startswith("---\ntags: soil\n---") and "\n# Compost\n" in note, note[:200]
         laptop.copy_from_machine("/tmp/shots/after", "shots")
 
-    sites = get_json(f"{me} {BASE}/cloud/api/kb")["sites"]
-    assert len(sites) == 1 and sites[0]["slug"] == "kitchen-garden", sites
-    site = sites[0]
+    published = vaults.bases(cookie)["sites"]
+    assert len(published) == 1 and published[0]["slug"] == "kitchen-garden", published
     KB = f"{BASE}/kb/api/kitchen-garden"
 
     with subtest("the site reads without signing in and keeps to what is published"):
-        got = get_json(f"{KB}/site")
+        got = sites.site("kitchen-garden")
         assert got["title"] == VAULT and got["audience"] == "anyone", got
         paths = [n["path"] for n in got["vault"]["notes"]]
         assert "Private diary.md" not in paths and "Home.md" in paths, paths
@@ -310,29 +311,25 @@ pkgs.testers.nixosTest {
         assert status(f"'{KB}/file?path={Q("../" + VAULT + "/Home.md")}'") == 404
         head = curl(f"-D - -o /dev/null '{KB}/file?path={Q("attachments/tomato.svg")}'")
         assert re.search(r"(?im)^content-security-policy: sandbox", head), head
-        assert status(f"-X POST '{KB}/site'") == 404
+        # Notes and files have addresses. The rest is GraphQL.
+        assert status(f"'{KB}/site'") == 404
         # The page itself, from the LAN and through the tunnel (loopback).
         assert status(f"{BASE}/kb/kitchen-garden/Tomatoes") == 200
         local = f"--resolve {HOST}:443:127.0.0.1 --cacert /var/lib/losos-tls/cert.pem"
         assert box.succeed(f"curl -s -o /dev/null -w '%{{http_code}}' {local} {BASE}/kb/kitchen-garden/") == "200"
-        assert box.succeed(f"curl -s -o /dev/null -w '%{{http_code}}' {local} {KB}/site") == "200"
-        assert status(f"{BASE}/kb/api/no-such-site/site") == 404
+        tunnel = Sites(lambda args: box.succeed(f"curl -s {local} {args}"), sites.url)
+        assert tunnel.site("kitchen-garden")["title"] == VAULT
+        assert sites.refused("no-such-site") == 404
 
     with subtest("a site kept to people on the box answers only them"):
-        out = curl(
-            f"-f -X PATCH {me} -H 'Content-Type: application/json'"
-            f" -d '{json.dumps({"audience": "box"})}' {BASE}/cloud/api/kb/{site["id"]}"
-        )
-        assert json.loads(out)["audience"] == "box", out
-        assert status(f"{KB}/site") == 401
+        changed = vaults.show_to(cookie, published[0]["id"], "box")
+        assert changed["audience"] == "box", changed
+        assert sites.refused("kitchen-garden") == 401
         forged = "-H 'X-Losos-Cloud-User: notshared' -H 'X-Losos-Cloud-Login: matus' -H 'Remote-User: matus'"
-        assert status(f"{forged} {KB}/site") == 401
-        assert get_json(f"{me} {KB}/site")["audience"] == "box"
-        curl(
-            f"-f -X PATCH {me} -H 'Content-Type: application/json'"
-            f" -d '{json.dumps({"audience": "anyone"})}' {BASE}/cloud/api/kb/{site["id"]}"
-        )
-        assert status(f"{KB}/site") == 200
+        assert sites.refused("kitchen-garden", args=forged) == 401
+        assert sites.site("kitchen-garden", cookie)["audience"] == "box"
+        vaults.show_to(cookie, published[0]["id"], "anyone")
+        assert sites.site("kitchen-garden")["audience"] == "anyone"
 
     with subtest("off the mesh, no knowledge base"):
         box.succeed("/run/current-system/specialisation/offMesh/bin/switch-to-configuration test")
@@ -341,19 +338,18 @@ pkgs.testers.nixosTest {
         )
         box.wait_for_unit("losos-cloud.service")
         laptop.wait_until_succeeds(
-            f"curl -sf --cacert {CA} -H 'Cookie: {cookie}' {BASE}/cloud/api/kb | jq -e '.available == false'",
+            f"curl -sf --cacert {CA} -H 'Cookie: {cookie}' {BASE}/cloud/api/graphql"
+            " --url-query 'query={ knowledgeBases { available } }'"
+            " | jq -e '.data.knowledgeBases.available == false'",
             timeout=120,
         )
-        assert status(f"{KB}/site") == 404
-        assert status(f"{me} {KB}/site") == 404
-        out = curl(
-            f"-w '\\n%{{http_code}}' -X POST {me} -H 'Content-Type: application/json'"
-            f" -d '{json.dumps({"path": VAULT + "/Pests", "title": "Pests", "audience": "anyone"})}' {BASE}/cloud/api/kb"
-        )
-        body, code = out.rsplit("\n", 1)
-        assert code == "409" and json.loads(body)["code"] == "meshRequired", out
+        assert sites.refused("kitchen-garden") == 404
+        assert sites.refused("kitchen-garden", cookie) == 404
+        base = {"path": f"{VAULT}/Pests", "title": "Pests", "audience": "anyone"}
+        why = vaults.refusal(vaults.PUBLISH, cookie, input=base)
+        assert why["status"] == 409 and why["code"] == "meshRequired", why
         # Notes stay: they are the person's files.
-        assert get_json(f"{me} '{BASE}/cloud/api/notes/vault?path={Q(VAULT)}'")["name"] == VAULT
+        assert vaults.vault(cookie, VAULT)["name"] == VAULT
         laptop.succeed(f"notes-shots {BASE} matus '{PASSWORD}' /tmp/shots/before --before >&2")
         laptop.copy_from_machine("/tmp/shots/before", "shots")
   '';

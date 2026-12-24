@@ -26,6 +26,10 @@ anyhow = "1"
 
 # Daemon transports.
 actix-web = { version = "4", default-features = false, features = ["macros"] }
+# LosOS Cloud's GraphQL fields call its own routes in the process
+# (src/cloud/graph/inner.rs); actix-web's own parts, already in the lock file.
+actix-http = { version = "3", default-features = false }
+actix-service = "2"
 # "blocking-api" is what the facade CLI uses: a one-shot D-Bus call needs no
 # runtime. The daemon uses the async side on tokio.
 zbus = { version = "5", default-features = false, features = ["tokio", "blocking-api"] }
@@ -57,7 +61,7 @@ futures-core = { version = "0.3", default-features = false }
 
 # Access tokens and the terminal client's envelope (docs/terminal-access.md).
 losos-access = { path = "access" }
-# The GraphQL API over lososd's own routes (src/graph.rs, graphql/).
+# GraphQL over a service's own routes (src/graph.rs, src/cloud/graph.rs).
 losos-graph = { path = "graph" }
 # Run-once jobs on the Swarm (src/jobs/), the same rules the edge runs.
 losos-jobs = { path = "jobs" }
@@ -124,11 +128,6 @@ walkdir = "3"
 # on the box.
 oxc = { version = "0.163", default-features = false, features = ["transformer", "codegen", "semantic"] }
 
-# Profile pictures and banners (src/profiles.rs): decoded, turned upright,
-# cropped, scaled and encoded again, so no camera tag (a photo's position
-# among them) is ever stored. PNG, JPEG, GIF and WebP in; PNG and JPEG out.
-# The `image` dependency itself is declared once, below with LosOS Cloud's
-# thumbnails, whose decoders are a superset of these.
 # Live editing in LosOS Cloud (src/cloud/collab/): yrs is the Rust port of
 # Yjs, the CRDT the editor runs in the browser, and speaks its binary
 # format and sync protocol. similar diffs a file written outside the editor

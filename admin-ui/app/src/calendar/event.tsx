@@ -12,6 +12,7 @@
 import * as React from "react";
 import { useNavigate } from "react-router-dom";
 import { KeylineIcon, type IconComponent } from "@/lib/icon";
+import { CloudError } from "@/cloud/error";
 import { PersonAvatar } from "@/components/person";
 import { PersonPopover } from "@/people/person-popover";
 import { Alert, AlertDescription } from "@/components/ui/alert";
@@ -26,7 +27,6 @@ import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
 import { toast } from "@/components/ui/toast";
 import {
-  ApiError,
   calendarInvite,
   deleteCalendarEvent,
   getCalendarEvent,
@@ -567,7 +567,7 @@ export function EventEditor({
       toast.done(invited > 0 ? t("calendar.done.savedInvited", { count: invited }) : t("calendar.done.saved"));
       onSaved(saved);
     } catch (error) {
-      setProblem(error instanceof ApiError && error.status === 412 ? t("calendar.changedElsewhere") : message(error));
+      setProblem(error instanceof CloudError && error.status === 412 ? t("calendar.changedElsewhere") : message(error));
       setBusy(false);
     }
   };

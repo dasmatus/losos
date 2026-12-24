@@ -147,5 +147,7 @@ pkgs.testers.nixosTest {
     GATE = "${gateDir}"
   ''
   + builtins.readFile ./person-card/box.py
+  + builtins.readFile ./graph/ask.py
+  + builtins.readFile ./graph/contacts.py
   + builtins.readFile ./person-card/card.py;
 }

@@ -195,7 +195,8 @@ one hash, `installFor "<package>"`, the `nodeModules` passthru); `nix/tests/admi
   are decided on the route alone: never check in a field. A new route needs a
   field, or a reason in `kept.json`, beside its `sections.json` and
   `agents.json` lines; `backend/src/graph/tests.rs` fails otherwise. Limits
-  (32 calls, 4 at once, 4,000 fields, depth 16) are in `schema.rs`.
+  (32 calls, 4 at once, 4,000 fields, depth 16, 1,000,000 values in the
+  answer) are in `schema.rs` and `allowance.rs`.
 - `admin-ui/app`: React 19 + Tailwind SPA on real paths, bundled by Bun. Its `dist/`
   is the front nginx vhost's root (`try_files … /index.html`), `/api/*` is
   proxied to lososd. Palette in `src/styles/tokens.css`.
@@ -352,7 +353,14 @@ one hash, `installFor "<package>"`, the `nodeModules` passthru); `nix/tests/admi
   and copies 4.5 GiB in over WebDAV. Every auth_request location keeps
   `client_max_body_size 0`: nginx holds the request's length to the
   asking location's limit, and the server's 10m turned every upload over
-  10 MB into a 500.
+  10 MB into a 500. `/cloud/api/graphql` (`backend/src/cloud/graph/`, schema in
+  `backend/graphql-cloud/`): each field calls the service's own route in the
+  process; from outside only `kept.json`'s routes answer. A new route needs a
+  field or a line in `kept.json`; with neither it is a 404 from outside and
+  no test says so. `/kb/api/graphql` (`backend/graphql-kb/`,
+  open to signed-out readers) and `/office/api/graphql`
+  (`backend/graphql-office/`) work the same way. VM tests ask through
+  `nix/tests/graph/`.
 - `containers.nix`, `cluster.nix`: there is no Kubernetes on a box. Apps run
   in rootless containers, and the mesh is Docker Swarm on the rootless
   daemons of `docker.nix` (`losos.cluster.enable`). nginx holds 80 and 443: `/cloud/`,
@@ -395,7 +403,7 @@ one hash, `installFor "<package>"`, the `nodeModules` passthru); `nix/tests/admi
   `.wiki` names, adoption skips them). The repository's people read and write it;
   a save is a commit made with plumbing, refused with 409 over a page that
   changed meanwhile. `/wikis` in the admin SPA is the box's directory of
-  wikis (spaces, LosOS Cloud's knowledge bases from `GET /kb/api/`, the
+  wikis (spaces, LosOS Cloud's knowledge bases from `/kb/api/graphql`, the
   handbook) and the editor; `/wiki/<owner>/<name>/` is each space as a
   site, its own page of the admin UI under nginx's `/wiki/` location beside `/repos/`,
   not LAN-guarded. Pictures come from `…/wiki/raw/`, raster only.

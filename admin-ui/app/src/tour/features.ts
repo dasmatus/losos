@@ -5,7 +5,7 @@
  * Each feature is read from the answer its own code gives:
  *
  *   office   GET /api/options: losos.office.enable is on, or GET
- *            /office/api/files answers JSON (lib/office-folder.ts: a box
+ *            /office/api/graphql has `officeFiles` (lib/office-folder.ts: a box
  *            that edits a folder of documents, which anyone may ask).
  *   repos    GET /repos/api/v1/user answers in JSON, even with a refusal:
  *            LosOS Repos runs here.

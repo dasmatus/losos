@@ -1,17 +1,20 @@
 /* The television's app screens read the same same-origin APIs the desk does,
- * but never through the desk's clients: cloud.call reloads the page on 401
- * (src/cloud/api.ts) and git.call runs the shell's signed-out hook
+ * but never the way the desk does: its calls to LosOS Cloud reload the page on
+ * a 401 (src/cloud/api.ts) and git.call runs the shell's signed-out hook
  * (src/repos/api.ts). Neither belongs on a screen whose whole point is to stay
  * put when a remote is in someone's hand.
  *
- * Every request here is a plain GET with the session cookie, an explicit JSON
- * Accept, no cache and an AbortController from the caller. A refused session
- * becomes a `signedOut` state the screen draws as a static panel; it never
- * navigates away. Types come from the clients as types only — no runtime code
- * is shared with them. */
+ * LosOS Cloud is asked quietly through its GraphQL functions; every other
+ * request is a plain GET with the session cookie, an explicit JSON Accept, no
+ * cache and an AbortController from the caller. A refused session becomes a
+ * `signedOut` state the screen draws as a static panel; it never navigates
+ * away. */
 
 import * as React from "react";
 import type { Entry, Photo } from "@/cloud/api";
+import { CloudError } from "@/cloud/error";
+import { folder } from "@/graph/cloud/files";
+import { photos } from "@/graph/cloud/photos";
 import type { Repo } from "@/repos/api";
 import type { Home as TrackerHome, Issue, WorkflowState } from "@/repos/tracker/api";
 import type { SettingsResponse } from "@/lib/api";
@@ -48,19 +51,30 @@ export async function tvGet<T>(url: string, signal?: AbortSignal): Promise<TvLoa
   }
 }
 
+/** One question to LosOS Cloud, reduced the same way. */
+async function tvAsk<T>(asked: Promise<T>, signal?: AbortSignal): Promise<TvLoad<T>> {
+  try {
+    return { state: "ready", data: await asked };
+  } catch (error) {
+    if (signal?.aborted === true) throw error;
+    const status = error instanceof CloudError ? error.status : 0;
+    return status === 401 || status === 403 ? { state: "signedOut" } : { state: "error", status };
+  }
+}
+
 export interface TvFilesData {
   readonly entries: readonly Entry[];
 }
 
 export const tvFiles = (signal?: AbortSignal): Promise<TvLoad<TvFilesData>> =>
-  tvGet<TvFilesData>(`/cloud/api/files?path=${encodeURIComponent("")}`, signal);
+  tvAsk(folder({ path: "" }, { signal, quiet: true }), signal);
 
 export interface TvPhotosData {
   readonly photos: readonly Photo[];
 }
 
 export const tvPhotos = (signal?: AbortSignal): Promise<TvLoad<TvPhotosData>> =>
-  tvGet<TvPhotosData>("/cloud/api/photos", signal);
+  tvAsk(photos({ signal, quiet: true }), signal);
 
 export interface TvReposData {
   readonly repos: readonly Repo[];

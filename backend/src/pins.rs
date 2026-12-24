@@ -267,16 +267,15 @@ pub(crate) fn request_bytes(request: &CloudRequest<'_>) -> Vec<u8> {
             out.push_str("Connection: close\r\n\r\n");
         }
         CloudRequest::ContactMatches { user, query, want } => {
-            let q = url::form_urlencoded::Serializer::new(String::new())
-                .append_pair("q", query)
-                .append_pair("want", want)
-                .finish();
-            let _ = write!(out, "GET /cloud/api/contacts/suggest?{q} HTTP/1.1\r\n");
+            let ask = crate::contacts::Book::ask(query, want);
+            out.push_str("POST /cloud/api/graphql HTTP/1.1\r\n");
             out.push_str("Host: localhost\r\n");
             out.push_str(&person(user));
-            out.push_str("Accept: application/json\r\n");
+            out.push_str("Content-Type: application/json\r\n");
+            let _ = write!(out, "Content-Length: {}\r\n", ask.len());
             let _ = write!(out, "User-Agent: {KEY_CLIENT}\r\n");
             out.push_str("Connection: close\r\n\r\n");
+            out.push_str(&ask);
         }
         CloudRequest::Write(write) => out.push_str(&write.request()),
     }

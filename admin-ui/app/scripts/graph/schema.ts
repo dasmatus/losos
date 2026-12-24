@@ -127,9 +127,10 @@ export function readFile(name: string, text: string): SchemaFile {
   return file;
 }
 
-/** Every `.graphql` file of `folder`, by name. */
+/** Every `.graphql` file of `folder`, by name. A link is one that two
+ *  services share, which the scan passes over unless told. */
 export async function readSchema(folder: string): Promise<SchemaFile[]> {
-  const found = await Array.fromAsync(new Glob("*.graphql").scan({ cwd: folder }));
+  const found = await Array.fromAsync(new Glob("*.graphql").scan({ cwd: folder, onlyFiles: false }));
   return Promise.all(
     found.sort().map(async (path) => {
       const text = await Bun.file(`${folder}/${path}`).text();

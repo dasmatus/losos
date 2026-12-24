@@ -84,6 +84,7 @@ impl Field {
             .ok_or_else(|| Error::new("too many fields in one request"))?;
         let body = answer.into_body()?;
         self.checked(&body)?;
+        trip.budget.pay(&body, context.ctx.field())?;
         Ok(self.owned(body))
     }
 

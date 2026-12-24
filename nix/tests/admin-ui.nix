@@ -91,7 +91,12 @@ ui.overrideAttrs (old: {
       LOSOS_GRAPHQL_ROOT = "${
         lib.fileset.toSource {
           root = ../..;
-          fileset = ../../backend/graphql;
+          fileset = lib.fileset.unions [
+            ../../backend/graphql
+            ../../backend/graphql-cloud
+            ../../backend/graphql-kb
+            ../../backend/graphql-office
+          ];
         }
       }";
     }

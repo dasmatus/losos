@@ -50,6 +50,24 @@ export interface VmCatalogueShape {
   disk_gib: number;
 }
 
+export interface VmImageCopies {
+  /** Null when none is running and the last one was put away. */
+  copy: VmImageCopy | null;
+}
+
+export interface VmImageCopy {
+  name: string;
+  /** Bytes in the file. */
+  size: number;
+  /** Bytes the edge has taken so far. */
+  sent: number;
+  /** `copying`, `stored` or `failed`. */
+  state: string;
+  /** The image's id on the edge, once stored. */
+  upload_id: string | null;
+  error: string | null;
+}
+
 export interface VmMachine {
   order_id: string;
   replicas: VmMachineReplica[];
@@ -79,4 +97,12 @@ export interface VmListingCloseInput {
 
 export interface VmImageRemoveInput {
   upload_id: string;
+}
+
+export interface VmImageCopyStartInput {
+  /** The file, among your own in LosOS Cloud. */
+  path: string;
+  /** What the image is called on the Machines page. */
+  name: string;
+  efi?: boolean | null;
 }

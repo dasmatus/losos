@@ -46,7 +46,7 @@ lanes, one per group of jobs:
 | `solana`, `evm` | the escrow programs | `edge/contracts/`, `edge/registrar/` |
 | `eval` | the flake evaluation | anything but Markdown, Rust, pictures, `docs/` and `.github/` |
 | `ctl` | `losos-ctl` | the backend crate |
-| `ui` | registrar, admin UI, handbook, browser checks | `admin-ui/`, `handbook/`, `edge/registrar/` |
+| `ui` | registrar, admin UI, handbook, browser checks | `admin-ui/`, `handbook/`, `edge/registrar/`, the GraphQL schemas (`backend/graphql*/`) |
 | `tui` | the static `losos` client | `admin-ui/tui/` and what its build reads |
 | `images` | the cluster's OCI image | `nix/images.nix` |
 | `mail` | LosOS Mail's server | `nix/stalwart.nix` |

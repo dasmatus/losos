@@ -1,8 +1,8 @@
-//! The JSON API under `/cloud/api/`, for the web app at `/cloud/`.
-//!
-//! Plain JSON in and out, one call per thing the app does; uploads and
-//! downloads stream. Every call is the signed-in person's own: paths are
-//! relative to their home, and nothing here can name another person's file.
+//! The routes under `/cloud/api/`, which the GraphQL fields call. From
+//! outside only those in `graphql-cloud/kept.json` answer. JSON in and out;
+//! uploads and downloads stream. Every call is the signed-in person's own:
+//! paths are relative to their home, and nothing here can name another
+//! person's file.
 
 use crate::cloud::auth::Who;
 use crate::cloud::dav::read_body;

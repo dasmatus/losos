@@ -126,10 +126,14 @@ try {
   const guest = `${cfg.guest.name}@${new URL(cfg.guest.base).hostname}`;
 
   // Juraj shares the diagram with Eva, who can edit it.
-  const shared = await m.page.request.post(`${m.base}/cloud/api/mesh/shares`, {
-    data: { fileId: cfg.fileId, to: guest, perm: "edit" },
+  const shared = await m.page.request.post(`${m.base}/cloud/api/graphql`, {
+    data: {
+      query: "mutation($input: ShareCreateInput!) { shareCreate(input: $input) { id } }",
+      variables: { input: { fileId: cfg.fileId, to: guest, perm: "edit" } },
+    },
   });
-  if (!shared.ok()) throw new Error(`sharing: ${shared.status()} ${await shared.text()}`);
+  const answer = await shared.text();
+  if (!shared.ok() || JSON.parse(answer).errors) throw new Error(`sharing: ${shared.status()} ${answer}`);
 
   // Eva takes it from Shared with you; a diagram opens in Diagrams.
   await e.page.goto(`${e.base}/cloud/shared`);

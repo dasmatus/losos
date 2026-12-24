@@ -6594,6 +6594,8 @@ name = "losos-ctl"
 version = "0.1.0"
 dependencies = [
  "actix-files",
+ "actix-http",
+ "actix-service",
  "actix-web",
  "actix-ws",
  "anyhow",

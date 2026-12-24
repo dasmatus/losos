@@ -176,5 +176,9 @@ or change them.
 ## What is not in it
 
 Files and pictures go over their own addresses, and so do live updates.
+The files, calendars, contacts and photos in LosOS Cloud have a GraphQL
+address of their own, `/cloud/api/graphql`. The token above does not work
+there. Sign in with your LosOS Login name and an app password:
+`curl -u 'name:app-password'`.
 LosOS Cloud answers WebDAV and CalDAV, and LosOS Repos answers Git. See
 [Addresses and ports](addresses-and-ports.md).
