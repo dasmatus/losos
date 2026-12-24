@@ -19,7 +19,8 @@
 # around it. Another machine's port would answer there, so the box's own
 # addresses and the networks it is on are refused too (`box4`). They come
 # from the box's own routing table, which /proc/1/net shows inside the
-# namespace, and are read again every ten seconds while dockerd runs.
+# namespace, and are looked at every second while dockerd runs. The kernel
+# tells of a change only in the box's own namespace, which is out of reach.
 { pkgs }:
 let
   rules = pkgs.writeText "losos-guests.nft" ''
@@ -41,10 +42,12 @@ let
         meta skuid 8006 goto guest
       }
       chain guest {
-        ct state established,related accept
         ip daddr @dns4 meta l4proto { tcp, udp } th dport 53 accept
+        # Before the next rule: an address the box gets later also cuts what
+        # a guest had open to it. Answers to the box are `reply`, and pass.
+        ct direction original ip daddr @box4 reject
+        ct state established,related accept
         ip daddr @near4 reject
-        ip daddr @box4 reject
         # Guests have IPv4 alone, and a LAN can have public IPv6 addresses.
         meta nfproto ipv6 reject
       }
@@ -85,8 +88,15 @@ pkgs.writeShellScript "losos-dockerd-fenced" ''
   fence_box() { rules=$(awk -f ${near} /proc/1/net/fib_trie) && echo "$rules" | nft -f -; }
   fence_box
   # `$$` is dockerd once this script has become it.
-  while sleep 10 && kill -0 $$; do
-    fence_box || echo "the box's addresses could not be read; the last ones stay" >&2
+  seen=
+  while sleep 1 && kill -0 $$; do
+    now=$(</proc/1/net/fib_trie) || now=
+    [ "$now" != "$seen" ] || continue
+    if fence_box; then
+      seen=$now
+    else
+      echo "the box's addresses could not be read; the last ones stay" >&2
+    fi
   done &
   exec ${pkgs.docker}/bin/dockerd "$@"
 ''

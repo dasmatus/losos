@@ -6,10 +6,11 @@ use anyhow::{bail, ensure, Context as _};
 use serde_json::Value;
 
 use crate::fetch::Fetch;
+use crate::hold::Hold;
 use crate::paths::Paths;
 use crate::program::Program;
-use crate::room::Room;
 use crate::spec::Spec;
+use crate::tries::Tries;
 use crate::unpack::Packing;
 
 /// The disk of one machine.
@@ -31,32 +32,31 @@ impl Disk<'_> {
     }
 
     async fn make(&self) -> anyhow::Result<()> {
+        let tries = Tries::of(self.paths);
+        tries.left()?;
         let fetched = self.paths.fetched();
-        Room {
-            disk: self.room(),
-            free: Room::left(self.paths.volume())?,
-            fetched: [fetched.clone(), self.paths.fetching()]
-                .iter()
-                .filter_map(|file| std::fs::metadata(file).ok())
-                .map(|file| file.len())
-                .sum(),
-        }
-        .fits()?;
+        // The download and the whole disk beside each other, and 8 GiB the
+        // box keeps. One that does not fit never runs: its buyer is paid back.
+        let hold = Hold::take(self.paths, self.room().saturating_mul(2), 8 << 30)?;
         println!("fetching the machine's image");
-        Fetch {
+        let fetch = Fetch {
             source: &self.spec.source,
             paths: self.paths,
             room: self.room(),
-        }
-        .run()
-        .await?;
-        Packing::of(&fetched)?.undo(&fetched, self.room()).await?;
+        };
+        hold.during(fetch.run()).await?;
+        tries.begin()?;
+        let packing = Packing::of(&fetched)?;
+        hold.during(packing.undo(&fetched, self.room())).await?;
         println!("making the machine's disk");
+        // The disk takes all of its own room at once, in place of this.
+        drop(hold);
         if let Err(why) = self.convert(&fetched).await {
             // A damaged download must not be gone on with next time.
             let _ = std::fs::remove_file(&fetched);
             return Err(why);
         }
+        tries.done();
         std::fs::remove_file(&fetched).context("removing the download")
     }
 

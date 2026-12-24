@@ -25,6 +25,15 @@ impl Paths {
         }
     }
 
+    /// A machine whose volume is `disk`.
+    #[cfg(test)]
+    pub(crate) fn on(disk: &Path) -> Self {
+        Self {
+            disk: disk.into(),
+            ..Self::in_container()
+        }
+    }
+
     pub(crate) fn volume(&self) -> &Path {
         &self.disk
     }
@@ -51,6 +60,16 @@ impl Paths {
     /// A disk in the making.
     pub(crate) fn draft(&self) -> PathBuf {
         self.disk.join("root.part")
+    }
+
+    /// The room that is taken for what is still to come ([`crate::hold::Hold`]).
+    pub(crate) fn held(&self) -> PathBuf {
+        self.disk.join("held")
+    }
+
+    /// How often the disk was begun ([`crate::tries::Tries`]).
+    pub(crate) fn tries(&self) -> PathBuf {
+        self.disk.join("tries")
     }
 
     /// The machine's own UEFI settings.

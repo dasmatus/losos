@@ -135,6 +135,26 @@ with subtest("a public address of the box is no way to another machine"):
     assert machine(f"/cgi-bin/reach?198.51.100.7:{port}") == "closed"
     assert machine("/cgi-bin/reach?203.0.113.5:80") == "open"
 
+with subtest("what a guest has open to an address ends once the box has it"):
+    # As the guests' user: connect, wait for the word, then ask for the page.
+    ask = (
+        "exec 3<>/dev/tcp/203.0.113.5/80; touch /tmp/open; "
+        "until [ -e /tmp/go ]; do sleep 0.2; done; "
+        "printf 'GET / HTTP/1.0\\r\\n\\r\\n' >&3; timeout 10 cat <&3 || true"
+    )
+    guest = f"nsenter -t {pid} -U -n -S 8006 -G 8006"
+    theirs = "inet losos_guests box4 '{ 203.0.113.5 }'"
+    for fenced in (False, True):
+        box.succeed("rm -f /tmp/open /tmp/go /tmp/said")
+        box.succeed(f'{guest} bash -c "{ask}" >/tmp/said 2>&1 &')
+        box.wait_until_succeeds("test -e /tmp/open", timeout=60)
+        if fenced:
+            box.succeed(f"{inside} nft add element {theirs}")
+        box.succeed("touch /tmp/go")
+        box.sleep(12)
+        assert ("hello" in box.succeed("cat /tmp/said")) != fenced
+    box.succeed(f"{inside} nft delete element {theirs}")
+
 with subtest("QEMU is a user of its own with no powers"):
     qemu = box.succeed("pgrep -f [q]emu-system-x86_64 | tail -1").strip()
     status = box.succeed(f"cat /proc/{qemu}/status")
@@ -159,3 +179,20 @@ with subtest("a lapse switches it off cleanly, and a renewal finds its disk"):
     box.succeed(f"{docker} volume inspect {name}")
     box.succeed(f"{docker} service scale --detach {name}=1")
     boots(2)
+
+with subtest("an image that is no disk gets three tries and leaves nothing behind"):
+    box.succeed(f"{docker} service rm {name}")
+    box.wait_until_succeeds(f"{docker} volume rm {name}", timeout=300)
+    broken = f"{name}-broken"
+    spec["Name"] = broken
+    told["source"] = {"http": "https://edge.test/broken.gz"}
+    container["Env"][0] = f"LOSOS_MACHINE={json.dumps(told)}"
+    for mount in container["Mounts"]:
+        if mount.get("Source") == name:
+            mount["Source"] = broken
+    api("/services/create", spec)
+    said = f"{docker} service logs --raw {broken} 2>&1"
+    box.wait_until_succeeds(f"{said} | grep 'in 3 tries, so it is not tried again'", timeout=900)
+    assert box.succeed(f"{said} | grep -c 'fetching the machine'").strip() == "3"
+    kept = box.succeed(f"ls $({docker} volume inspect -f '{{{{.Mountpoint}}}}' {broken})")
+    assert kept.split() == ["tries"], kept

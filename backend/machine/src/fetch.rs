@@ -7,6 +7,7 @@ use anyhow::{ensure, Context as _};
 use crate::paths::Paths;
 use crate::program::Program;
 use crate::spec::Source;
+use crate::tries::Tries;
 
 /// The way to one image.
 pub(crate) struct Fetch<'a> {
@@ -76,6 +77,9 @@ impl Fetch<'_> {
         Program::output(command).await?;
         let found = self.disk_in(&layers).await;
         Self::clear(&layers)?;
+        if !matches!(found, Ok(true)) {
+            Tries::of(self.paths).begin()?;
+        }
         ensure!(found?, "{from} has no disk image in it");
         Ok(())
     }

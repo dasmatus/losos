@@ -6,14 +6,15 @@
 
 mod disk;
 mod fetch;
+mod hold;
 mod paths;
 mod program;
 mod qemu;
 mod qmp;
-mod room;
 mod seed;
 mod spec;
 mod supervise;
+mod tries;
 mod unpack;
 
 use anyhow::Context as _;

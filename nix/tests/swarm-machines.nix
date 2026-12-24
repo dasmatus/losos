@@ -18,6 +18,7 @@
 #      renewed, it is the same machine with the same disk;
 #   5. QEMU runs as its own user with no capability, in the box's eyes a
 #      sub-id nothing else has.
+#   6. an image that makes no disk is tried three times and then removed.
 #
 # No nested KVM here, so the guest runs in software (`emulate`), which is
 # the one thing the service differs in, beside its size and its image.
@@ -26,6 +27,8 @@ let
   inherit (pkgs) lib;
   packages = import ../packages.nix { inherit pkgs; };
   guest = import ./swarm-machines/guest.nix { inherit pkgs; };
+  # Says it is packed, and is not.
+  broken = pkgs.runCommand "broken.gz" { } "printf '\\037\\213broken' > $out";
 
   # A certificate authority for the length of this test.
   tls = pkgs.runCommand "swarm-machines-tls" { nativeBuildInputs = [ pkgs.openssl ]; } ''
@@ -75,6 +78,7 @@ pkgs.testers.runNixOSTest {
         sslCertificate = "${tls}/cert.pem";
         sslCertificateKey = "${tls}/key.pem";
         locations."= /guest.qcow2".alias = guest;
+        locations."= /broken.gz".alias = broken;
       };
       virtualHosts."internet.test" = {
         default = true;
