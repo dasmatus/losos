@@ -3,6 +3,7 @@
 
 use super::{sending_state, Reading};
 use crate::view::Ctx;
+use alloc::string::ToString;
 use losos_page::html::{el, Html};
 use losos_page::i18n::{Messages, Var};
 use losos_page::ui::{self, Size, Variant};

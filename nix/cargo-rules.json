@@ -239,58 +239,50 @@
       "long-doc-comment": 1
     },
     "backend/access/src/client.rs": {
-      "constant": 2,
       "free-function": 2,
       "long-doc-comment": 1
     },
     "backend/access/src/envelope.rs": {
-      "constant": 4,
+      "constant": 3,
       "free-function": 6,
       "short-name": 2
     },
     "backend/access/src/gateway/check.rs": {
-      "constant": 6,
-      "free-function": 11,
-      "long-doc-comment": 1,
-      "short-name": 2
-    },
-    "backend/access/src/gateway/ekcert.rs": {
-      "constant": 7,
+      "constant": 3,
       "free-function": 8,
       "long-doc-comment": 1
     },
-    "backend/access/src/gateway/eventlog.rs": {
-      "constant": 6,
+    "backend/access/src/gateway/ekcert.rs": {
       "free-function": 3,
-      "long-doc-comment": 1,
-      "short-name": 1
+      "long-doc-comment": 1
+    },
+    "backend/access/src/gateway/eventlog.rs": {
+      "constant": 4,
+      "free-function": 3,
+      "long-doc-comment": 1
     },
     "backend/access/src/gateway/mod.rs": {
       "long-doc-comment": 1
     },
     "backend/access/src/gateway/passport.rs": {
-      "constant": 3,
-      "free-function": 8,
+      "constant": 1,
+      "free-function": 7,
       "long-doc-comment": 1,
       "short-name": 1
     },
     "backend/access/src/gateway/pe.rs": {
-      "free-function": 6,
-      "long-doc-comment": 1,
-      "short-name": 2
+      "free-function": 3,
+      "long-doc-comment": 1
     },
     "backend/access/src/gateway/pin.rs": {
       "free-function": 2,
       "long-doc-comment": 1
     },
-    "backend/access/src/gateway/testdata/swtpm.rs": {
-      "constant": 10
-    },
     "backend/access/src/gateway/tpm.rs": {
-      "constant": 19,
-      "free-function": 10,
+      "constant": 17,
+      "free-function": 7,
       "long-doc-comment": 2,
-      "short-name": 6
+      "short-name": 2
     },
     "backend/access/src/gateway/uki.rs": {
       "constant": 1,
@@ -306,9 +298,8 @@
       "long-doc-comment": 1
     },
     "backend/access/src/tokens.rs": {
-      "constant": 10,
-      "free-function": 4,
-      "short-name": 2
+      "constant": 6,
+      "free-function": 2
     },
     "backend/build.rs": {
       "free-function": 5
@@ -350,8 +341,7 @@
     },
     "backend/plugins/assistant/src/lib.rs": {
       "constant": 2,
-      "free-function": 14,
-      "long-doc-comment": 1
+      "free-function": 14
     },
     "backend/plugins/assistant/src/model.rs": {
       "constant": 5,
@@ -369,8 +359,7 @@
       "short-name": 1
     },
     "backend/plugins/basic/src/lib.rs": {
-      "free-function": 8,
-      "long-doc-comment": 1
+      "free-function": 8
     },
     "backend/plugins/basic/src/pages.rs": {
       "constant": 6,
@@ -419,7 +408,7 @@
       "short-name": 1
     },
     "backend/plugins/look/src/model.rs": {
-      "constant": 9,
+      "constant": 8,
       "free-function": 20,
       "long-doc-comment": 3,
       "short-name": 9
@@ -437,8 +426,7 @@
     "backend/plugins/mail/src/model.rs": {
       "constant": 3,
       "free-function": 20,
-      "long-doc-comment": 1,
-      "short-name": 1
+      "long-doc-comment": 1
     },
     "backend/plugins/mail/src/sieve.rs": {
       "constant": 5,
@@ -509,8 +497,7 @@
     },
     "backend/plugins/page/src/ui.rs": {
       "constant": 2,
-      "free-function": 40,
-      "long-doc-comment": 1
+      "free-function": 40
     },
     "backend/plugins/pages/src/lib.rs": {
       "free-function": 5,
@@ -534,8 +521,7 @@
     },
     "backend/plugins/pm-ci/src/lib.rs": {
       "constant": 5,
-      "free-function": 8,
-      "long-doc-comment": 1
+      "free-function": 8
     },
     "backend/plugins/probe/src/lib.rs": {
       "free-function": 2,
@@ -1079,15 +1065,14 @@
       "short-name": 1
     },
     "backend/src/devices.rs": {
-      "constant": 3,
-      "free-function": 6,
+      "constant": 2,
+      "free-function": 5,
       "long-doc-comment": 1
     },
     "backend/src/directory.rs": {
-      "constant": 8,
-      "free-function": 6,
-      "long-doc-comment": 1,
-      "short-name": 2
+      "constant": 3,
+      "free-function": 3,
+      "long-doc-comment": 1
     },
     "backend/src/edge.rs": {
       "constant": 24,
@@ -1529,8 +1514,8 @@
       "short-name": 8
     },
     "backend/src/people.rs": {
-      "constant": 10,
-      "free-function": 4,
+      "constant": 8,
+      "free-function": 3,
       "long-doc-comment": 1
     },
     "backend/src/pictures.rs": {
@@ -1573,9 +1558,8 @@
       "short-name": 2
     },
     "backend/src/roles.rs": {
-      "constant": 5,
-      "free-function": 5,
-      "long-doc-comment": 1
+      "constant": 3,
+      "free-function": 4
     },
     "backend/src/schizo.rs": {
       "constant": 4,
@@ -1584,15 +1568,14 @@
       "short-name": 1
     },
     "backend/src/sections.rs": {
-      "constant": 2,
+      "constant": 1,
       "free-function": 8,
       "long-doc-comment": 1
     },
     "backend/src/setup.rs": {
-      "constant": 3,
-      "free-function": 3,
-      "long-doc-comment": 4,
-      "short-name": 1
+      "constant": 2,
+      "free-function": 2,
+      "long-doc-comment": 1
     },
     "backend/src/sheets/archive.rs": {
       "constant": 5,
@@ -1624,17 +1607,10 @@
       "short-name": 3
     },
     "backend/src/signin.rs": {
-      "constant": 2,
-      "free-function": 4,
-      "long-doc-comment": 2
+      "free-function": 3,
+      "long-doc-comment": 1
     },
     "backend/src/signon/mod.rs": {
-      "long-doc-comment": 1
-    },
-    "backend/src/signon/redirect.rs": {
-      "long-doc-comment": 1
-    },
-    "backend/src/signon/rules.rs": {
       "long-doc-comment": 1
     },
     "backend/src/site.rs": {

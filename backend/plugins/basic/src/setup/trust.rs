@@ -4,6 +4,8 @@
 //! The device picker is three radio buttons, and basic-setup.css shows what
 //! goes with the chosen one.
 
+use alloc::format;
+
 mod details;
 
 use super::facts::{Certificate, Facts};

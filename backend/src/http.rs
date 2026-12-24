@@ -1388,20 +1388,14 @@ fn reconcile_login(api: &Api) {
             return;
         }
     };
-    let rules = api.login.rules();
-    let now = crate::login::now();
-    let mut marks = std::collections::BTreeMap::new();
-    for person in people {
-        let (factors, _, reasons) = login_standing(api, &person.name, rules, now);
-        let mut want = Vec::new();
-        if factors.any() {
-            want.push(crate::people::TWO_FACTOR);
+    let marks = match api.login.marks(&people, crate::login::now()) {
+        Ok(marks) => marks,
+        Err(e) => {
+            // The marks stay: without them a password alone would do.
+            tracing::warn!(error = ?e, "LosOS Login's second factors could not be read");
+            return;
         }
-        if !reasons.is_empty() {
-            want.push(crate::people::LOCKED);
-        }
-        marks.insert(person.name, want);
-    }
+    };
     if let Err(e) = api.people.set_marks(&marks) {
         tracing::warn!(error = ?e, "LosOS Login's marks could not be written");
     }
@@ -7378,7 +7372,7 @@ pub fn serve(backend: IoLosos, plugins: crate::plugin::Runtime) -> anyhow::Resul
 
     actix_web::rt::System::new().block_on(async move {
         let people = crate::people::People::from_env();
-        let mail_domain = crate::people::MailDomain::from_env();
+        let mail_domain = crate::people::People::mail_domain();
         if let Err(e) = people.give_addresses(&mail_domain) {
             tracing::warn!(error = ?e, "people's addresses could not be written");
         }

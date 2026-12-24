@@ -22,6 +22,14 @@
 //! POST /api/problems/{id}/cancel  stop waiting for the code
 //! POST /api/problems/{id}/dismiss hide it until it happens again
 //! ```
+#![no_std]
+
+extern crate alloc;
+#[cfg(test)]
+extern crate std;
+
+use alloc::string::{String, ToString};
+use alloc::{borrow::ToOwned, format, vec::Vec};
 
 pub mod found;
 pub mod model;
@@ -31,17 +39,18 @@ pub mod sender;
 pub mod stall;
 
 use found::Found;
-use losos_plugin::{exec, fs, http, Cache, Clock, Config, Dispatch, Fs, Jobs, Lock, Log};
+use losos_plugin::{exec, fs, Cache, Clock, Config, Dispatch, Fs, Jobs, Lock, Log};
 use losos_plugin::{Plugin, Request, Response};
 use losos_report::problem::{self, Evidence, Kind};
-use losos_report::{
-    Call, FormFields, Progress, Refusal, Report, System, SystemFiles, Target, Transport,
-};
+use losos_report::{Progress, Refusal, Report, System, SystemFiles, Target};
 use model::{Sent, State};
 use preview::Preview;
 use private_names::{PrivateNames, Unknown};
 use serde_json::{json, Value};
 use stall::Stall;
+
+mod transport;
+use transport::HostTransport;
 
 /// What the owner adds is quoted under this, before the report.
 const NOTE_HEADING: &str = "From the box's owner:";
@@ -323,49 +332,6 @@ fn sending(id: &str) -> bool {
     )
 }
 
-/// GitHub through the host's `http` import; waits a second at a time so a
-/// cancel is seen soon.
-struct HostTransport {
-    id: String,
-}
-
-impl Transport for HostTransport {
-    fn call(&mut self, call: &Call) -> Result<(u16, Value), String> {
-        let request = match call {
-            Call::Form { url, fields } => http::Request::post(url)
-                .header("accept", "application/json")
-                .header("content-type", "application/x-www-form-urlencoded")
-                .body(fields.form_encoded().into_bytes()),
-            Call::Get { url, query, token } => {
-                http::Request::get(&format!("{url}?{}", query.form_encoded()))
-                    .header("accept", "application/vnd.github+json")
-                    .header("authorization", &format!("Bearer {token}"))
-            }
-            Call::Post { url, body, token } => http::Request::post(url)
-                .header("accept", "application/vnd.github+json")
-                .header("authorization", &format!("Bearer {token}"))
-                .json(body),
-        };
-        let answer = request
-            .header("x-github-api-version", "2022-11-28")
-            .header("user-agent", "losos-problems")
-            .timeout_ms(30_000)
-            .fetch(4 << 20)
-            .map_err(|e| format!("GitHub could not be reached: {e}"))?;
-        Ok((answer.status, answer.json().unwrap_or(Value::Null)))
-    }
-
-    fn wait(&mut self, secs: u64) -> bool {
-        for _ in 0..secs {
-            if Cache::get(&cancel_key(&self.id)).is_some() {
-                return false;
-            }
-            Clock::sleep_ms(1000);
-        }
-        Cache::get(&cancel_key(&self.id)).is_none()
-    }
-}
-
 /// The job: sign in, file, and keep where it went.
 fn send_job(input: &[u8]) {
     let job: Value = serde_json::from_slice(input).unwrap_or(Value::Null);
@@ -389,7 +355,7 @@ fn send_job(input: &[u8]) {
         body: body.to_owned(),
         fingerprint: fingerprint.to_owned(),
     };
-    let mut transport = HostTransport { id: id.to_owned() };
+    let mut transport = HostTransport::new(id);
     let result = target.send(&report, body, &mut transport, &mut |p| match p {
         Progress::SignIn { uri, code, expires } => set_progress(
             id,

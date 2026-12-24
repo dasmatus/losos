@@ -4,7 +4,7 @@
 # LAN, not another machine's port.
 #
 # QEMU carries the guest's connections as sockets of its own process, which
-# runs as one uid nothing else has (8006, `User::Guest` in backend/machine),
+# runs as one uid nothing else has (8006, `User::Guest` in backend/machine-core),
 # so the rules match that uid's traffic on its way out. The rest of the
 # mesh's tasks are not touched.
 #

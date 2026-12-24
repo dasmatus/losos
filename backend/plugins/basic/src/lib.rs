@@ -1,11 +1,15 @@
-//! The admin pages for a browser that runs no JavaScript, at `/basic/`.
-//!
-//! nginx sends a page there from the script page's `<noscript>`, and maps
-//! `/basic/…` onto this plugin's `/api/basic/…` routes. Every page is drawn
-//! here in the script page's own markup and stylesheet ([`losos_page`]),
-//! reads and changes the box through lososd's routes as the person signed
-//! in ([`host`]), and works by links and forms alone: menus are `<details>`,
-//! dialogs open from a checkbox's label, and what moves, moves in CSS.
+//! The admin pages for a browser that runs no JavaScript. nginx maps
+//! `/basic/…` onto the `/api/basic/…` routes here. Every page is the script
+//! page's own markup and stylesheet ([`losos_page`]), reached through lososd's
+//! routes as the person signed in ([`host`]), and works by links and forms.
+#![no_std]
+
+extern crate alloc;
+#[cfg(test)]
+extern crate std;
+
+use alloc::string::{String, ToString};
+use alloc::{format, vec::Vec};
 
 mod choices;
 mod cookies;
@@ -13,6 +17,7 @@ pub mod custom;
 pub mod format;
 pub mod host;
 pub mod pages;
+mod plugin;
 pub mod problems;
 pub mod settings;
 mod setup;
@@ -25,23 +30,13 @@ mod visit;
 pub mod web;
 
 use cookies::Cookies;
-use host::{Host, Real};
+use core::fmt::Write as _;
+use host::Host;
 use losos_page::i18n::{Locale, Messages};
 use losos_page::shell::{self, Prefs};
-use losos_plugin::{Plugin, Request, Response};
+use losos_plugin::{Request, Response};
+pub use plugin::Basic;
 use sheets::Sheets;
-use std::fmt::Write as _;
-
-pub struct Basic;
-
-impl Plugin for Basic {
-    fn handle(req: Request) -> Response {
-        let mut host = Real {
-            caller: req.caller.clone(),
-        };
-        handle_with(&mut host, &req, losos_plugin::Clock::now())
-    }
-}
 
 losos_plugin::export!(Basic);
 

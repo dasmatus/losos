@@ -1,6 +1,8 @@
 //! What an address of the Store asks for: the page, and the dialog over it.
 
 use crate::web;
+use alloc::format;
+use alloc::string::{String, ToString};
 use losos_page::store_view::StoreView;
 use losos_plugin::Request;
 
