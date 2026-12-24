@@ -4,11 +4,9 @@ import {
   getVms,
   isAbort,
   isUnauthorized,
-  postVmImageRemove,
   postVmListing,
   postVmListingClose,
   postVmOrder,
-  putVmImage,
   type MarketAccount,
   type MarketActionResponse,
   type MarketShelfListing,
@@ -16,8 +14,10 @@ import {
   type VmMachine,
   type VmUnavailableReason,
 } from "@/lib/api";
+import { postVmImageRemove, putVmImage } from "@/lib/vm-images";
+import { useImageCopies, type ImageCopies } from "./use-image-copies";
 import { toast } from "@/components/ui/toast";
-import { intlTag, t } from "@/lib/i18n";
+import { t } from "@/lib/i18n";
 
 /* The Machines pane's data: virtual machines on the mesh, sold by the
  * replica through the market (lososd's /api/vms, the registrar's vms.rs).
@@ -59,6 +59,8 @@ export interface MachinesData {
   busy: boolean;
   /** The image being sent to the edge, if one is. */
   uploading: Uploading | null;
+  /** The image the box is copying out of LosOS Cloud. */
+  copies: ImageCopies;
   refresh: () => void;
   order: (order: MachineOrder) => Promise<MarketActionResponse | null>;
   list: (priceMinor: number, capacity: number) => Promise<boolean>;
@@ -111,6 +113,7 @@ export function useMachines(enabled: boolean): MachinesData {
   }, [enabled, tick]);
 
   const refresh = React.useCallback(() => setTick((n) => n + 1), []);
+  const copies = useImageCopies(enabled && state.kind === "ready", refresh);
 
   /* An upload is a stream from this tab to the edge, with no record on the
    * box, so leaving or reloading the page ends it. The browser asks first. */
@@ -160,6 +163,7 @@ export function useMachines(enabled: boolean): MachinesData {
     state,
     busy,
     uploading,
+    copies,
     refresh,
     order: (o) =>
       act(() =>
@@ -203,19 +207,6 @@ export function useMachines(enabled: boolean): MachinesData {
         () => toast.done(t("machines.images.removedTitle")),
       )) !== null,
   };
-}
-
-/** "3.2 GiB", with the number in the language on screen. */
-export function formatBytes(bytes: number): string {
-  const units = ["B", "KiB", "MiB", "GiB", "TiB"] as const;
-  let value = bytes;
-  let unit = 0;
-  while (value >= 1024 && unit < units.length - 1) {
-    value /= 1024;
-    unit += 1;
-  }
-  const number = new Intl.NumberFormat(intlTag(), { maximumFractionDigits: unit === 0 ? 0 : 1 }).format(value);
-  return `${number} ${units[unit]}`;
 }
 
 /* A reason this page has no sentence for (a newer or older lososd) reads as
