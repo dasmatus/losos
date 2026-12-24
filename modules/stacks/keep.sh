@@ -13,17 +13,19 @@ take_next() {
     mv "$root/next" "$root/work"
   fi
   exec 8>&-
+  # A save cut short may have left the route behind the version it belongs to.
+  open_route
   [[ -e "$root/work/stack.json" ]]
 }
 
-# The route to a store service's port, now that the service works. A version
-# that failed never gets here, so its route never replaces the old one.
+# The route to a store service's port, from the version that works. One that
+# failed is never `current`, so its route never replaces the old one.
 open_route() {
   local file
-  [[ -e "$root/work/route-file" ]] || return 0
-  file=$(< "$root/work/route-file")
-  if [[ -s "$root/work/route" ]]; then
-    install -m 0644 "$root/work/route" "$file.tmp"
+  [[ -e "$root/current/route-file" ]] || return 0
+  file=$(< "$root/current/route-file")
+  if [[ -s "$root/current/route" ]]; then
+    install -m 0644 "$root/current/route" "$file.tmp"
     mv -f "$file.tmp" "$file"
   else
     rm -f "$file"
@@ -33,20 +35,22 @@ open_route() {
 # The stack that works: its file without what its secrets hold, and nothing
 # left of the one before that nothing uses any more.
 keep() {
-  local old="" image kind known
+  local old="" image kind known part
   [[ -e "$root/current/images.txt" ]] && old=$(cut -d' ' -f1 "$root/current/images.txt")
-  open_route
   rm -rf "$root/kept" "$root/keeping"
   mkdir -m 0700 "$root/keeping"
   jq '(.secrets, .configs) |= ((. // {}) | map_values({ external: true, name }))' \
     "$root/work/stack.json" > "$root/keeping/stack.json"
   cp "$root/work/images.txt" "$root/work/port" "$root/keeping/"
-  [[ ! -e "$root/work/asked" ]] || cp "$root/work/asked" "$root/keeping/"
+  for part in asked route route-file; do
+    [[ ! -e "$root/work/$part" ]] || cp "$root/work/$part" "$root/keeping/"
+  done
   # Whole before the old one goes: `take_next` finishes a move cut short.
   mv "$root/keeping" "$root/kept"
   rm -rf "$root/old"
   [[ ! -e "$root/current" ]] || mv "$root/current" "$root/old"
   mv "$root/kept" "$root/current"
+  open_route
   rm -rf "$root/old" "$root/work"
   for kind in secret config; do
     known=$(jq -r ".${kind}s[].name" "$root/current/stack.json")
