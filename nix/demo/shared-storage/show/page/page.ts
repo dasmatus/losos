@@ -25,7 +25,7 @@ function drawBox(box: Box, serves: boolean): HTMLElement {
   if (box.copy > 0) card.append(make("span", "", `Its copy of the storage: ${megabytes(box.copy)}`));
   if (serves) card.append(make("span", "", "Runs the file service"));
   if (box.on && !box.starting && doors[box.name]) {
-    const door = make("a", "", "Open its Mesh page") as HTMLAnchorElement;
+    const door = make("a", "", "Open its Storage page") as HTMLAnchorElement;
     door.href = doors[box.name];
     door.target = "_blank";
     card.append(door);

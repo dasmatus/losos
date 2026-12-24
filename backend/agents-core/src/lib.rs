@@ -10,11 +10,13 @@ pub mod catalogue;
 pub mod grant_book;
 pub mod grants;
 pub mod input;
+pub mod operation;
 pub mod tool;
 
 pub use catalogue::Catalogue;
 pub use grant_book::GrantBook;
 pub use grants::{Grants, Refusal};
+pub use operation::Operation;
 pub use tool::{Kind, Tool};
 
 #[cfg(test)]

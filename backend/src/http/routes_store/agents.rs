@@ -6,7 +6,7 @@ use actix_web::http::StatusCode;
 use actix_web::{web, HttpRequest, HttpResponse};
 use serde_json::{json, Value};
 
-use crate::agents::{Catalogue, GrantFile, Grants, Tool};
+use crate::agents::{GrantFile, Grants, Tool};
 use crate::http::{err, guarded_as, Api, Principal};
 
 /// The routes of the agents' tools.
@@ -37,12 +37,12 @@ impl AgentTools {
         );
     }
 
-    /// `GET /api/agents/tools`: `{"tools": [<MCP tool>]}`, each tool's route
-    /// in its `_meta`. A tool is listed when the caller may call it; the box
+    /// `GET /api/agents/tools`: `{"tools": [<MCP tool>]}`, each tool's GraphQL
+    /// document in its `_meta`. A tool is listed when the caller may call it; the box
     /// still checks every call, so the list is advice.
     fn list(api: &Api, req: &HttpRequest) -> HttpResponse {
         guarded_as(api, req, "/api/agents/tools", false, |who| {
-            let catalogue = Catalogue::load();
+            let catalogue = crate::graph_text::GraphText::catalogue();
             let tools: Vec<_> = catalogue
                 .tools
                 .iter()

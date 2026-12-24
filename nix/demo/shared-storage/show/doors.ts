@@ -8,7 +8,7 @@ export type Key = { box: string; port: number; key: string };
 // the combined storage without another click.
 enum Way {
   In = "/way-in",
-  Page = `<script>localStorage.setItem("losos-settings-folds", "open"); location.replace("/mesh")</script>`,
+  Page = `<script>localStorage.setItem("losos-settings-folds", "open"); location.replace("/storage")</script>`,
 }
 
 export class Doors {

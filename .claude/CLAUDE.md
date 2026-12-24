@@ -53,7 +53,10 @@ lososd, the registrar and the client) over `backend/access-core` (its
 path rule, also read by LosOS Desktop's network machine), `backend/{agents,edge,
 market,mesh,owner}-core` (lososd's rules with no I/O, `no_std`; `backend/src/`
 does the files, sockets and clocks around them), `backend/hivemind`
-and `backend/hivemind-server`, `backend/volumes`, `backend/plugins/*`
+and `backend/hivemind-server`, `backend/people-core` and `backend/sign-in-core`
+(the people, group, section and LosOS Login rules, `no_std`), `backend/volumes`,
+`backend/db` (the tables of the box's services on Turso's embedded engine,
+`docs/decisions/0006-turso-and-rqlite.md`), `backend/plugins/*`
 (lososd's WebAssembly plugins, their SDK and WIT, linted for the host and
 wasm32), `backend/tear`, `edge/registrar/`, `edge/vercel/` (outside the
 flake), `tools/speedrun/*`, the terminal client `admin-ui/tui`, Diagrams'
@@ -262,7 +265,7 @@ one hash, `installFor "<package>"`, the `nodeModules` passthru); `nix/tests/admi
   Matrix id `@<name>:<server>`. Calls are a MatrixRTC application of
   their own, `org.losos.call`, one slot per room (`org.losos.call#room`,
   `src/chat/rtc.ts`): `m.call` is LiveKit-only, and this one is str0m.
-  A membership is a sticky `org.matrix.msc4143.rtc.member` event (MSC4354)
+  A membership is a sticky `m.rtc.member` event (MSC4354)
   with a delayed leave (MSC4140), both of which only Synapse has; each
   publishes an `org.losos.sfu` transport, and the page always dials its own
   `/calls/api/ws`. The SFU also tells every page of a person's what rings
@@ -767,6 +770,10 @@ one hash, `installFor "<package>"`, the `nodeModules` passthru); `nix/tests/admi
   Offered only to a box with `sharingMyStorage` (lososd's `/api/vms`, the
   SPA's `/machines`); uploads stream through lososd to the edge's merged
   transfer router, outside the guard's body limit.
+  An image can also come out of the caller's own files in LosOS Cloud
+  (`backend/src/vm_upload/`, `/api/vms/images/cloud`): lososd copies it, one
+  at a time, and the edge keeps it unencrypted.
+  `nix/tests/cloud-image.nix` boots an edge and a box for it.
   `nix/tests/swarm-machines.nix` boots one and tries to get out of it.
 - `nix/fast-build.nix`: every Rust binary links with lld and compiles
   through ccache and sccache, in shells and in `nix build` alike.

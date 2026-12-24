@@ -20,7 +20,7 @@ fn reachable() -> BTreeSet<String> {
 
 #[test]
 fn every_route_is_a_tool_or_never_and_only_once() {
-    let catalogue = Catalogue::load();
+    let catalogue = Catalogue::load(|_| None);
     let mut sorted = BTreeSet::new();
     for route in catalogue
         .tools
@@ -51,12 +51,12 @@ fn no_tool_name_is_written_twice() {
     // serde keeps the last of two equal keys without a word.
     let text = include_str!("../../agents.json");
     let written = text.matches("\"route\":").count();
-    assert_eq!(written, Catalogue::load().tools.len());
+    assert_eq!(written, Catalogue::load(|_| None).tools.len());
 }
 
 #[test]
 fn names_are_ones_every_mcp_client_takes() {
-    for tool in Catalogue::load().tools {
+    for tool in Catalogue::load(|_| None).tools {
         let name = &tool.name;
         assert!(
             (2..=64).contains(&name.len()),
@@ -73,7 +73,7 @@ fn names_are_ones_every_mcp_client_takes() {
 
 #[test]
 fn the_kind_fits_the_method() {
-    for tool in Catalogue::load().tools {
+    for tool in Catalogue::load(|_| None).tools {
         match tool.method.as_str() {
             "GET" => assert_eq!(tool.kind(), Kind::Read, "{} only looks", tool.name),
             "DELETE" => assert_eq!(tool.kind(), Kind::Destructive, "{} deletes", tool.name),
@@ -85,7 +85,7 @@ fn the_kind_fits_the_method() {
 
 #[test]
 fn secure_is_exactly_super_duper_secure_messaging() {
-    for tool in Catalogue::load().tools {
+    for tool in Catalogue::load(|_| None).tools {
         let sdsmm = tool.path.starts_with("/api/chat/super-duper-secure");
         assert_eq!(tool.secure(), sdsmm, "{}", tool.name);
     }
@@ -93,7 +93,7 @@ fn secure_is_exactly_super_duper_secure_messaging() {
 
 #[test]
 fn a_destructive_tool_wants_its_own_name_to_confirm() {
-    for tool in Catalogue::load().tools {
+    for tool in Catalogue::load(|_| None).tools {
         let listing = tool.listing();
         let schema = &listing["inputSchema"];
         let required = schema["required"].as_array().unwrap();
@@ -107,29 +107,8 @@ fn a_destructive_tool_wants_its_own_name_to_confirm() {
 }
 
 #[test]
-fn every_path_id_is_a_required_argument() {
-    for tool in Catalogue::load().tools {
-        let listing = tool.listing();
-        let required = listing["inputSchema"]["required"]
-            .as_array()
-            .unwrap()
-            .clone();
-        for param in tool.path_params() {
-            assert!(
-                required.iter().any(|r| r == param),
-                "{} needs {param}",
-                tool.name
-            );
-        }
-    }
-}
-
-#[test]
-fn documented_bodies_come_from_schema_json_not_twice() {
-    let catalogue = Catalogue::load();
-    let store = catalogue.named("store_install").unwrap();
-    let body = &store.listing()["inputSchema"]["properties"]["body"];
-    assert_eq!(body["properties"]["target"]["enum"][0], "assistant");
+fn a_body_is_documented_once() {
+    let catalogue = Catalogue::load(|_| None);
     for tool in &catalogue.tools {
         assert!(
             !(tool.documented.is_some() && tool.entry.body.is_some()),
@@ -141,7 +120,7 @@ fn documented_bodies_come_from_schema_json_not_twice() {
 
 #[test]
 fn every_description_is_a_sentence() {
-    for tool in Catalogue::load().tools {
+    for tool in Catalogue::load(|_| None).tools {
         let does = &tool.entry.does;
         assert!(does.ends_with('.'), "{}: {does}", tool.name);
         assert!(
@@ -154,7 +133,7 @@ fn every_description_is_a_sentence() {
 
 #[test]
 fn a_route_finds_its_tool() {
-    let catalogue = Catalogue::load();
+    let catalogue = Catalogue::load(|_| None);
     let tool = catalogue
         .for_route("delete", "/api/mail/messages/{id}")
         .unwrap();

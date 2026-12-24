@@ -6,6 +6,8 @@
 mod grant_file;
 #[cfg(test)]
 mod grant_file_tests;
+#[cfg(test)]
+mod graph_tests;
 
 pub use grant_file::GrantFile;
 pub use losos_agents_core::*;
