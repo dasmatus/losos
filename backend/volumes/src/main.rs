@@ -11,6 +11,7 @@ use anyhow::Context as _;
 use losos_volumes::device::{Account, Device};
 use losos_volumes::docker::Docker;
 use losos_volumes::mounts::Mounts;
+use losos_volumes::placing::Places;
 use losos_volumes::plugin::Plugin;
 use tokio::net::UnixListener;
 use tokio::signal::unix::{signal, SignalKind};
@@ -55,6 +56,9 @@ impl Config {
 #[tokio::main]
 async fn main() -> ExitCode {
     losos_trace::Stderr::init("info");
+    if std::env::args().nth(1).as_deref() == Some("survey") {
+        return Service::survey().await;
+    }
     match Service::run().await {
         Ok(()) => ExitCode::SUCCESS,
         Err(error) => {
@@ -67,13 +71,34 @@ async fn main() -> ExitCode {
 struct Service;
 
 impl Service {
+    fn hive() -> PathBuf {
+        Config::path("LOSOS_HIVEMIND_VOLUMES", "/run/losos-hivemind/volumes.sock")
+    }
+
+    /// `losos-volumes survey`: the mesh's storage as one line of JSON, for
+    /// lososd's hive plugin, which reaches programs but not sockets.
+    async fn survey() -> ExitCode {
+        let looked = Places::look(&Self::hive()).await;
+        let told = match looked {
+            Ok(places) => serde_json::to_string(&places.survey().await).map_err(Into::into),
+            Err(error) => Err(error),
+        };
+        match told {
+            Ok(line) => println!("{line}"),
+            Err(error) => {
+                tracing::error!("{error:#}");
+                return ExitCode::FAILURE;
+            }
+        }
+        ExitCode::SUCCESS
+    }
+
     async fn run() -> anyhow::Result<()> {
         let run = Config::path("LOSOS_VOLUMES_RUN", "/run/losos-volumes");
         let root = Config::path("LOSOS_VOLUMES_ROOT", "/var/lib/losos-volumes");
-        let hive = Config::path("LOSOS_HIVEMIND_VOLUMES", "/run/losos-hivemind/volumes.sock");
         let mut served = Vec::new();
         Device::clear(&root).await?;
-        let mounts = Arc::new(Mounts::new(hive, run.clone(), root));
+        let mounts = Arc::new(Mounts::new(Self::hive(), run.clone(), root));
         Self::welcome(&mut served, &run, &mounts)?;
         tokio::spawn(Self::tidy(mounts.clone()));
         let mut stop = signal(SignalKind::terminate())?;

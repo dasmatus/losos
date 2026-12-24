@@ -79,6 +79,30 @@ refuse its writes.
 it mounted, a state: `ready` when every copy has every write, `degraded`
 when a majority has, `stalled` when writes are waiting.
 
+## Seeing the storage {#combined-storage}
+
+**Settings → Mesh** shows **Combined storage** once a box in the mesh is
+paired with another. There is nothing to set up. It adds up the storage of
+this box and the boxes it is paired with, asks each of them again every few
+seconds, and lists what every box adds and every volume with its copies.
+
+![Combined storage on the Mesh page: the total of three boxes as one bar, room for new data in 3 copies, a row for each box, and a volume with 3 of 3 copies.](../img/mesh-storage.png)
+
+**Room for new data** is smaller than the free space of all boxes together,
+because every piece of data is kept on several boxes. With three copies on
+three boxes, the box with the least free space decides. If one of the three
+does not answer, there is no room until it is back: a new volume could not
+have its three copies. The volumes that are already there go on working.
+A box that is not paired with all the others adds no room, because one volume
+cannot be on both sides.
+
+A volume shows how many of its copies have everything that was saved. An
+administrator can read the same figures as JSON from `GET /api/hive/storage`.
+Each box counts the boxes it is paired with, so all of them give the same
+answer when each is paired with all the others.
+
+## Updating a service
+
 An update of a service with such a volume must stop the old task before it
 starts the new one (`order: stop-first`, Swarm's own default).
 
