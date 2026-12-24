@@ -47,7 +47,9 @@ lososd, the registrar and the client) over `backend/access-core` (its
 `backend/graph` (`losos-graph`, GraphQL over a service's routes),
 `backend/edge-path` (lososd's edge
 path rule, also read by LosOS Desktop's network machine), `backend/hivemind`
-and `backend/hivemind-server`, `backend/volumes`, `backend/plugins/*`
+and `backend/hivemind-server`, `backend/people-core` and `backend/sign-in-core`
+(the people, group, section and LosOS Login rules, `no_std`; `backend/src`
+adds the files, the clock and ring), `backend/volumes`, `backend/plugins/*`
 (lososd's WebAssembly plugins, their SDK and WIT, linted for the host and
 wasm32), `backend/tear`, `edge/registrar/`, `edge/vercel/` (outside the
 flake), `tools/speedrun/*`, the terminal client `admin-ui/tui`, Diagrams'
