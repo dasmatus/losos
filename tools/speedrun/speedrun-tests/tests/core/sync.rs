@@ -4,6 +4,7 @@ use crate::fixtures::*;
 use speedrun_core::prelude::*;
 use std::collections::BTreeSet;
 
+use speedrun_core::chunk::ChunkSize;
 use speedrun_core::store::MemoryStore;
 
 use tear_pbt::prelude::*;
@@ -31,12 +32,20 @@ fn a_one_line_edit_plans_a_handful_of_objects() {
             let v2 = snapshot(&mut store, &v2_files, &[v1]);
             let plan = store.plan_transfer(v2, &remote_have).unwrap();
             // Snapshot, root tree, the new blob and the disturbed
-            // chunks; the whole file would be ~130 objects.
+            // chunks, and with what the remote holds that is all of v2.
             prop_assert!(plan.len() <= 10, "{} objects planned", plan.len());
-            prop_assert!(store.reachable(v2).unwrap().len() > 100);
+            let mut remote = remote_have;
+            remote.extend(plan);
+            prop_assert_eq!(&remote, &store.reachable(v2).unwrap());
+            // The whole file is many more: no chunk passes the maximum.
+            let chunks = edited.chunk_data();
+            prop_assert!(chunks.len() >= edited.len() / ChunkSize::Max.bytes());
+            prop_assert!(chunks.iter().all(|(id, _)| remote.contains(id)));
         },
     )
     .example((99, 0))
+    // Noise that cuts into few chunks: 91, where 116 is usual.
+    .example((17_797_759_929_029_379_479, 0))
     .check();
 }
 
