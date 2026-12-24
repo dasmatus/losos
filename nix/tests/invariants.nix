@@ -190,6 +190,7 @@ assert must
   "lososd's audit.log or moderation.log has no logrotate rule: each is appended to for the life of the box (modules/logs.nix)";
 assert import ./invariants/hardening.nix { inherit lib config must; };
 assert import ./invariants/flake-sources.nix { inherit lib config must self pkgs; };
+assert import ./invariants/udev-rules.nix { inherit lib config must; };
 # GRUB's limit is only set under `losos.bios`, which the published flake has
 # off; asserting it here would read the module's default. nix/tests/install.nix
 # boots the BIOS path and is where that half is exercised.
