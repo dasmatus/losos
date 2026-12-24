@@ -11,7 +11,12 @@
 
   systemd.services.losos-test-var-noexec = {
     wantedBy = [ "local-fs.target" ];
-    before = [ "local-fs.target" ];
+    # The bind leaves out what is mounted below /var, so the job folder's own
+    # mount has to come after it.
+    before = [
+      "local-fs.target"
+      "var-lib-losos\\x2dci\\x2drunner-jobs.mount"
+    ];
     unitConfig = {
       DefaultDependencies = false;
       RequiresMountsFor = "/var";
