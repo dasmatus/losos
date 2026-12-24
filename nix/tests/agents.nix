@@ -42,67 +42,6 @@ let
       config.allowUnfreePredicate = p: lib.getName p == "claude-code";
     }).claude-code;
 
-  # A small MCP client: starts one server as a tool would, from the
-  # command and arguments the tool was given, and makes a few calls.
-  probe = pkgs.writeText "mcp-probe.py" ''
-    import json, subprocess, sys
-
-    command = json.loads(sys.argv[1])
-    calls = json.loads(sys.argv[2])
-    server = subprocess.Popen(
-        command, stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True
-    )
-
-    def ask(id, method, params=None):
-        msg = {"jsonrpc": "2.0", "id": id, "method": method}
-        if params is not None:
-            msg["params"] = params
-        server.stdin.write(json.dumps(msg) + "\n")
-        server.stdin.flush()
-        return json.loads(server.stdout.readline())
-
-    out = {"init": ask(0, "initialize", {
-        "protocolVersion": "2025-06-18", "capabilities": {},
-        "clientInfo": {"name": "probe", "version": "1"}})}
-    server.stdin.write(json.dumps({"jsonrpc": "2.0", "method": "notifications/initialized"}) + "\n")
-    out["tools"] = ask(1, "tools/list")
-    out["calls"] = [
-        ask(2 + i, "tools/call", {"name": name, "arguments": args})
-        for i, (name, args) in enumerate(calls)
-    ]
-    server.stdin.close()
-    server.wait(timeout=30)
-    print(json.dumps(out))
-  '';
-
-  # One value out of a JSON file with comments and trailing commas, which
-  # Zed's settings have: the comments go, strings and all they hold stay.
-  jsoncRead = pkgs.writeText "jsonc.py" ''
-    import json, re, sys
-
-    text, out, i = open(sys.argv[1]).read(), [], 0
-    while i < len(text):
-        c = text[i]
-        if c == '"':
-            j = i + 1
-            while text[j] != '"':
-                j += 2 if text[j] == "\\" else 1
-            out.append(text[i : j + 1])
-            i = j + 1
-        elif text.startswith("//", i):
-            i = text.find("\n", i)
-            i = len(text) if i < 0 else i
-        elif text.startswith("/*", i):
-            i = text.index("*/", i) + 2
-        else:
-            out.append(c)
-            i += 1
-    value = json.loads(re.sub(r",(\s*[}\]])", r"\1", "".join(out)))
-    for key in sys.argv[2:]:
-        value = value[key]
-    print(json.dumps(value))
-  '';
-
   # Zed's settings as a person keeps them, comments and all.
   zedSettings = pkgs.writeText "zed-settings.json" ''
     // Zed settings
@@ -173,9 +112,9 @@ pkgs.testers.nixosTest {
           pkgs.qwen-code
           pkgs.opencode
         ];
-        environment.etc."losos-test/mcp-probe.py".source = probe;
+        environment.etc."losos-test/mcp-probe.py".source = ./agents/mcp-probe.py;
         environment.etc."losos-test/zed-settings.json".source = zedSettings;
-        environment.etc."losos-test/jsonc.py".source = jsoncRead;
+        environment.etc."losos-test/jsonc.py".source = ./agents/jsonc.py;
         environment.etc."losos-test/gemini-trust.json".text = builtins.toJSON {
           "/home/matus/work" = "TRUST_FOLDER";
         };
@@ -274,16 +213,16 @@ pkgs.testers.nixosTest {
                 {
                     "name": "companion-consent",
                     "path": page,
-                    "waitFor": {"text": "LosOS companion"},
+                    "waitFor": {"role": "heading", "name": "Allow access?"},
                     "settle": 3000,
                 },
                 {
                     "name": "companion-approved",
                     "path": page,
-                    "waitFor": {"text": "LosOS companion"},
+                    "waitFor": {"role": "heading", "name": "Allow access?"},
                     "steps": [
                         {"click": {"selector": "button[value=approve]"}},
-                        {"waitText": "LosOS companion is signed in"},
+                        {"waitText": "LosOS companion is signed in. You can close this page and go back to it."},
                     ],
                 },
             ],
@@ -324,15 +263,23 @@ pkgs.testers.nixosTest {
         trust = json.loads(me("cat ~/.gemini/trustedFolders.json"))
         assert trust.get("/home/matus/work") == "TRUST_FOLDER", trust
         assert "/home/matus/.local/share/losos/companion/gemini" in trust, trust
+        # Claude Code does the same; the owner answered its question there.
+        me("""jq '.projects."/home/matus/work".hasTrustDialogAccepted = true' ~/.claude.json > ~/claude.json"""
+           " && cat ~/claude.json > ~/.claude.json && rm ~/claude.json")
         for program, says in [
             ("claude mcp list", "Connected"),
             ("gemini mcp list", "Connected"),
             ("qwen mcp list", "Connected"),
             ("opencode mcp list", "connected"),
         ]:
-            code, listed = me(f"cd ~/work && timeout 180 {program} 2>&1", check=False)
+            # opencode starts its servers in the background: ask until it has.
+            for _ in range(20):
+                code, listed = me(f"cd ~/work && timeout 180 {program} 2>&1", check=False)
+                line = next((l for l in listed.splitlines() if "losos" in l), "")
+                if says in line:
+                    break
+                laptop.sleep(5)
             print(f"{program}:\n{listed}")
-            line = next((l for l in listed.splitlines() if "losos" in l), "")
             assert says in line, f"{program}: {listed}"
         print(me("timeout 180 codex mcp list 2>&1 || true"))
 
@@ -376,7 +323,8 @@ pkgs.testers.nixosTest {
             assert result["structuredContent"]["companion"] is True, (name, result)
             assert result["structuredContent"]["admin"] is False, (name, result)
         names = [t["name"] for t in got["tools"]["result"]["tools"]]
-        assert "cloud_search_text" in names and "git_search_code" in names, names
+        assert "box_state" in names and "mail_read_html" in names, names
+        assert "people_list" not in names, names
         # Codex starts its servers with HOME, PATH and little else: the
         # companion finds the session bus where systemd keeps it.
         got = probe(commands["Codex"], [["box_status", {}]], env="env -i HOME=/home/matus PATH=$PATH")
@@ -388,17 +336,17 @@ pkgs.testers.nixosTest {
     with subtest("the box holds the companion's token to its read-only routes"):
         def ask(document):
             return me(f"losos agents call {shlex.quote(document)} 2>&1", check=False)
-        refused = ["boxState", "settings", "accessTokens", "peopleList"]
-        for field in ["whoami", "boxStatus", "reposList", *refused]:
+        refused = ["accessTokens", "peopleList", "reposList"]
+        for field in ["whoami", "boxStatus", "boxState", "settings", *refused]:
             _, said = ask(f"{{ {field} {{ __typename }} }}")
             assert (said.splitlines()[0].strip() == "403") == (field in refused), (field, said)
         code, said = ask("mutation { configSync { __typename } }")
-        assert code != 0 and "only reads" in said, said
+        assert code != 0 and "your AI tools only read" in said, said
         # The box itself, asked with the token and no companion in between:
         # the owner is an administrator, the companion is not.
         bearer = f"-H 'Authorization: Bearer {kept()['accessToken']}'"
         assert status(f"{bearer} {URL}/api/me") == 200
-        for method, path in [("POST", "/api/apply"), ("POST", "/api/factory-reset"), ("GET", "/api/settings"), ("POST", "/api/people")]:
+        for method, path in [("POST", "/api/apply"), ("POST", "/api/factory-reset"), ("GET", "/api/people"), ("POST", "/api/people")]:
             got = status(f"-X {method} {bearer} -H 'Content-Type: application/json' -d '{{}}' {URL}{path}")
             assert got == 403, (method, path, got)
         assert status(f"-H 'Authorization: Bearer losos_at_made.up' {URL}/api/me") == 401

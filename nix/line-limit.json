@@ -660,7 +660,7 @@
     "nix/hooks/pre-push": 216,
     "nix/options-doc.nix": 334,
     "nix/packages.nix": 664,
-    "nix/tests/agents.nix": 442,
+    "nix/tests/agents.nix": 390,
     "nix/tests/app-builder.nix": 328,
     "nix/tests/app-builder/shots.ts": 281,
     "nix/tests/apps-together.nix": 401,
