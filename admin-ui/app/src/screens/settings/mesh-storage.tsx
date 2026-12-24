@@ -1,6 +1,7 @@
 import * as React from "react";
 
 import { Badge } from "@/components/ui/badge";
+import { useMe } from "@/lib/api";
 import { useT } from "@/lib/i18n-react";
 import { formatBytes } from "./format";
 import { StorageBar } from "./mesh-storage-bar";
@@ -8,7 +9,7 @@ import { getMeshStorage, type CombinedStorage } from "./mesh-storage-api";
 import { BoxRow, VolumeRow } from "./mesh-storage-rows";
 import { Group, GroupCaption, PaneSection, Row, RowText, RowValue, StackRow } from "./rows";
 
-/* Settings › Mesh › Combined storage: the storage this box has together
+/* Storage › Combined storage: the storage this box has together
  * with its paired boxes, what each of them adds, and the volumes on it. It
  * is there by itself once a box is paired and the mesh is on. "Room for new
  * data" is the honest figure: every piece is kept in several copies, so far
@@ -51,7 +52,9 @@ function useMeshStorage(locked: boolean): { view: CombinedStorage | null; old: b
 
 export function MeshStorage({ locked }: { locked: boolean }) {
   const t = useT();
-  const { view, old } = useMeshStorage(locked);
+  const me = useMe();
+  // The figures are for administrators; the Storage page has other readers.
+  const { view, old } = useMeshStorage(locked || (me !== null && !me.admin));
   if (view === null || view.boxes.length < 2) return null;
   const full = view.room === 0;
   const sameName = (name: string) => view.volumes.filter((volume) => volume.name === name).length > 1;

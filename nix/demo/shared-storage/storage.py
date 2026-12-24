@@ -1,7 +1,7 @@
 # What a box says about the combined storage (demo.nix puts this after
-# tell.py): the same figures as Combined storage in Settings > Mesh.
+# tell.py): the same figures as Combined storage on the Storage page.
 def written(size):
-    """A size the way the Mesh page writes it."""
+    """A size the way the Storage page writes it."""
     size /= 1024**3
     return f"{size:.0f} GB" if size >= 10 else f"{size:.1f} GB"
 

@@ -87,13 +87,13 @@ warten.
 
 ## Den Speicher ansehen {#combined-storage}
 
-**Einstellungen → Mesh** zeigt **Gemeinsamer Speicher**, sobald eine Box im
+Die Seite **Speicher** zeigt **Gemeinsamer Speicher**, sobald eine Box im
 Mesh mit einer anderen gekoppelt ist. Einzurichten gibt es nichts. Der
 Abschnitt zählt den Speicher dieser Box und ihrer gekoppelten Boxen
 zusammen, fragt sie alle paar Sekunden neu und listet auf, was jede Box
 beiträgt, und jedes Volume mit seinen Kopien.
 
-![Gemeinsamer Speicher auf der Mesh-Seite: die Summe von drei Boxen als ein Balken, Platz für neue Daten in 3 Kopien, eine Zeile je Box und ein Volume mit 3 von 3 Kopien.](@site/docs/img/mesh-storage-de.png)
+![Gemeinsamer Speicher auf der Seite Speicher: die Summe von drei Boxen als ein Balken, Platz für neue Daten in 3 Kopien, eine Zeile je Box und ein Volume mit 3 von 3 Kopien.](@site/docs/img/mesh-storage-de.png)
 
 **Platz für neue Daten** ist kleiner als der freie Platz aller Boxen
 zusammen, weil alle Daten auf mehreren Boxen liegen. Bei drei Kopien auf drei

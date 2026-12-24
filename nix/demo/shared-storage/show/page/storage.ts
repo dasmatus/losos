@@ -6,7 +6,7 @@ export type View = {
   boxes: { name: string; on: boolean; free: number; used: number }[];
 };
 
-/** A size the way the Mesh page writes it. */
+/** A size the way the Storage page writes it. */
 function gigabytes(bytes: number): string {
   const size = bytes / 1024 ** 3;
   return `${size.toFixed(size < 10 ? 1 : 0)} GB`;

@@ -1,4 +1,4 @@
-/* Settings › Mesh › Combined storage (src/screens/settings/mesh-storage.tsx),
+/* Storage › Combined storage (src/screens/settings/mesh-storage.tsx),
  * over the hive plugin's GET /api/hive/storage.
  *
  * What is checked: the section is there by itself once boxes are paired and
@@ -45,14 +45,14 @@ class Fixture {
   }
 }
 
-async function open(answer: () => unknown) {
+async function open(answer: () => unknown, admin = true) {
   const context = await browser.newContext({ viewport: { width: 1280, height: 1400 }, locale: 'en-US' });
   const page = await context.newPage();
   await page.clock.install();
   await page.route('**/api/**', (route) => json(route, {}));
   await page.route('**/api/setup/claim', (route) => json(route, { claimed: true }));
   await page.route('**/api/me', (route) =>
-    json(route, { name: 'eva', displayName: 'Eva', groups: ['losos-admins'], admin: true, spareKey: false, sections: [], standalone: true }),
+    json(route, { name: 'eva', displayName: 'Eva', groups: [admin ? 'losos-admins' : 'losos-storage'], admin, spareKey: false, sections: ['storage'], standalone: true }),
   );
   await page.route('**/api/status', (route) => json(route, { state: 'idle', progress: 0, message: '' }));
   await page.route('**/api/state', (route) => json(route, { mode: 'mesh', sharing: true }));
@@ -63,9 +63,9 @@ async function open(answer: () => unknown) {
   await page.route('**/api/hive', (route) => json(route, { on: true, standby: true, key: null, peers: [] }));
   await page.route('**/api/hive/storage', (route) => json(route, answer()));
   await page.addInitScript(() => window.localStorage.setItem('losos-tour', 'seen'));
-  const asked = page.waitForResponse('**/api/hive/storage');
-  await page.goto(origin + '/settings/mesh');
-  await page.getByTestId('mesh-hive').waitFor();
+  const asked = admin ? page.waitForResponse('**/api/hive/storage') : page.waitForLoadState('networkidle');
+  await page.goto(origin + '/storage');
+  await page.locator('[data-task=add-disk]').waitFor();
   await asked;
   return { page, context, section: page.getByTestId('mesh-storage') };
 }
@@ -139,6 +139,15 @@ await check('a box outside the mesh, or with no paired box, shows no such sectio
     assert.equal(await section.count(), 0);
     await context.close();
   }
+});
+
+await check('someone who is not an administrator does not get it', async () => {
+  let asked = 0;
+  const { page, context, section } = await open(() => ((asked += 1), Fixture.storage(true)), false);
+  await page.clock.runFor(16_000);
+  assert.equal(asked, 0);
+  assert.equal(await section.count(), 0);
+  await context.close();
 });
 
 await browser.close();

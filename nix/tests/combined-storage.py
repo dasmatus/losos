@@ -20,21 +20,23 @@ def volume(view):
     return next(iter(view["volumes"]), None)
 
 def capture(name, steps=[]):
-    """The Mesh page, with Combined storage in sight unless it is the old one."""
+    """The Storage page, with Combined storage in sight unless it is the old one."""
     plan = {
         "width": 1280,
         "height": 1500,
         "variants": [{"locale": "en-US", "colorScheme": "light", "dpr": 2, "hideCaret": True}],
         "shots": [{
             "name": name,
-            "path": "/mesh",
-            "waitFor": {"role": "switch", "name": "Join the mesh"},
+            "path": "/storage",
+            "waitFor": {"selector": "[data-task=add-disk]"},
             "steps": steps,
             "fullPage": True,
         }],
     }
     laptop.succeed(f"cat > /tmp/plan.json << 'PLAN'\n{json.dumps(plan)}\nPLAN")
-    laptop.succeed(
+    # Again after a page that timed out: without KVM the boxes can be too busy
+    # to take a connection for a while.
+    laptop.wait_until_succeeds(
         f"losos-capture --base {BASE} --plan /tmp/plan.json --out /tmp/screens/{name}"
         f" --user matus --password '{PASSWORD}'",
         timeout=1800,
@@ -54,9 +56,6 @@ with subtest("the combined storage is there by itself, the same on every box"):
         assert view["thisBox"] == f"{node.name}.local" and view["copies"] == 3, view
         assert view["volumes"] == [] and view["total"] == view["free"] + view["used"], view
         assert 0 < view["room"] <= min(box["free"] for box in view["boxes"]), view
-
-# It boots while the boxes work, since it takes minutes without KVM.
-laptop.start()
 
 with subtest("a volume filled on beta takes its place on all three"):
     for node in boxes:
@@ -88,6 +87,10 @@ with subtest("a volume filled on beta takes its place on all three"):
     assert max(totals) - min(totals) < 0.05 * max(totals), totals
     print("the storage as alpha tells it:", json.dumps(seen["alpha"], indent=1))
 
+# Not before the volume is made: a fourth machine starting without KVM keeps
+# the boxes from answering within the five seconds a new copy has.
+laptop.start()
+
 with subtest("the page draws it, and only for who may see it"):
     laptop.wait_for_unit("multi-user.target")
     alpha.wait_for_open_port(443)
@@ -108,7 +111,7 @@ with subtest("the page draws it, and only for who may see it"):
     capture("after", [shows("ready"), {"waitText": "3 of 3 copies"}])
     handbook_pictures(laptop, BASE, "matus", PASSWORD, [{
         "name": "mesh-storage",
-        "path": "/mesh",
+        "path": "/storage",
         "waitFor": {"selector": "[data-mesh-storage=ready]"},
         "steps": [{"scroll": {"selector": "[data-testid=mesh-storage]"}}],
     }])
