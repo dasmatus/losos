@@ -220,7 +220,8 @@ Namespaces des Daemons heraus. Die Adresse einer Box ist dort der Anfang des SHA
 ihres öffentlichen Schlüssels. Swarm nennt seinen Mitgliedern die Adressen der
 anderen, also passt ein fremder Schlüssel zu keiner davon und wird abgelehnt.
 Ein Netz mit `--opt encrypted` funktioniert auch, und verschlüsselt
-wird es von WireGuard.
+wird es von WireGuard. Ein Paket für so ein Netz, das nicht durch das Gerät kam,
+verwirft Docker weiterhin.
 
 Namen brauchen nichts weiter: `web` ist die Adresse eines Dienstes, und
 `tasks.web` sind die Adressen seiner Tasks, auf jeder Box mit einem Container

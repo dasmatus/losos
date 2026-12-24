@@ -33,15 +33,19 @@ boxes() {
 
 # A network made with `--opt encrypted` goes through Docker's own IPsec, which
 # takes a joined box's address from the LAN and so never fits this path. All of
-# it is WireGuard's already, so Docker's rules that send it to IPsec and drop
-# what comes without go. Docker writes them once, with the first such network.
+# it is WireGuard's already, so what goes through the device passes Docker's
+# rules by. They still drop what comes in any other way, and send what leaves
+# another way to IPsec.
 plain() {
-  local chain
-  for chain in enc-out enc-in; do
-    if nft list chain ip6 docker-overlay "$chain" 2>/dev/null | grep -q 'udp dport'; then
-      nft flush chain ip6 docker-overlay "$chain"
-    fi
-  done
+  passes enc-out oifname
+  passes enc-in iifname
+}
+
+passes() {
+  local rules
+  rules=$(nft list chain ip6 docker-overlay "$1" 2>/dev/null) || return 0
+  grep -qF "\"$link\"" <<<"$rules" ||
+    nft insert rule ip6 docker-overlay "$1" "$2" "$link" accept
 }
 
 shopt -s nullglob

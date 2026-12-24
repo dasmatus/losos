@@ -203,7 +203,8 @@ device from inside the daemon's namespaces. A box's address there
 is the start of its public key's SHA-256. Swarm tells its members each
 other's addresses, so a key from anyone else fits none of them and is
 refused. A network made with `--opt encrypted` works too, and
-WireGuard is what encrypts it.
+WireGuard is what encrypts it. Docker still drops a packet for such a network
+that did not come through the device.
 
 Names need nothing more: `web` is a service's address and `tasks.web` are the
 addresses of its tasks, on every box with a container on that network.

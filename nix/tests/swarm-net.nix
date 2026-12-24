@@ -19,7 +19,8 @@
 #      daemon restarts with an old Swarm's address, a box dies: the next
 #      requests go to the tasks that are there;
 #   6. root puts the data path in the daemon's namespace alone, whatever
-#      process the daemon's user names.
+#      process the daemon's user names;
+#   7. a forged packet for an encrypted overlay is dropped.
 { pkgs }:
 
 let
@@ -73,6 +74,7 @@ let
       environment.systemPackages = [
         pkgs.curl
         pkgs.jq
+        pkgs.nftables
         pkgs.tcpdump
       ];
       environment.etc."tiny.tar".source = image;
@@ -94,5 +96,5 @@ pkgs.testers.runNixOSTest {
         losos.cluster.enable = lib.mkForce false;
       };
   };
-  testScript = builtins.readFile ./swarm-net.py;
+  testScript = builtins.readFile ./swarm-net.py + builtins.readFile ./swarm-net-forged.py;
 }

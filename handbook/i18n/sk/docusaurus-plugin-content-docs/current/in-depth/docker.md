@@ -205,7 +205,8 @@ plugin `swarmnet` v lososd a `losos-swarm-net@mesh` ich rozhraniu odovzdá
 zvnútra menných priestorov démona. Adresa zariadenia je tam začiatok
 SHA-256 jeho verejného kľúča. Swarm svojim členom oznamuje adresy ostatných,
 takže cudzí kľúč k žiadnej nepasuje a je odmietnutý. Sieť s `--opt encrypted`
-funguje tiež a šifruje ju WireGuard.
+funguje tiež a šifruje ju WireGuard. Paket pre takúto sieť, ktorý neprišiel cez
+toto rozhranie, Docker naďalej zahodí.
 
 Mená nepotrebujú nič navyše: `web` je adresa služby a `tasks.web` sú adresy
 jej úloh, na každom zariadení s kontajnerom v danej sieti.
