@@ -35,7 +35,9 @@ pkgs.testers.nixosTest {
         ))
         ports = box.succeed("nmcli -t -f DEVICE,STATE device")
         assert "eth0:connected" in ports and "eth1:connecting" in ports, ports
-        box.succeed("systemctl is-active network-online.target NetworkManager-wait-online.service")
+        # One call each: is-active passes when any of several units is active.
+        box.succeed("systemctl is-active network-online.target")
+        box.succeed("systemctl is-active NetworkManager-wait-online.service")
 
     box.wait_for_unit("multi-user.target")
     with subtest("a switch while a port still waits for an address"):
