@@ -1,6 +1,6 @@
-# The two admin routes whose request body is over nginx's 10 MB: a person's
-# background picture and the disk image of a machine. Both are the same
-# LAN-only guard, sign-in and lososd as the rest of /api/
+# The admin routes whose request body is over nginx's 10 MB: a person's
+# background picture, the disk image of a machine and a GraphQL request.
+# All have the same LAN-only guard, sign-in and lososd as the rest of /api/
 # (modules/containers.nix, modules/identity.nix), with a body cap of their
 # own.
 { lib, config, ... }:
@@ -47,6 +47,16 @@ in
         proxy_http_version 1.1;
         proxy_read_timeout 6h;
         proxy_send_timeout 6h;
+      '';
+      # Every JSON route as a field of one (backend/graphql/), so it gets
+      # what the largest of them needs: a message with its attachments,
+      # which lososd stops at 27.7 MiB (MAX_SEND_BYTES in
+      # backend/src/mail.rs) and says so itself, and the wait of
+      # /api/market/llm/chat (modules/containers.nix).
+      "= /api/graphql" = upload ''
+        client_max_body_size 32m;
+        proxy_read_timeout 1200s;
+        proxy_send_timeout 1200s;
       '';
     };
   };

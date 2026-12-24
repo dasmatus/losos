@@ -1,0 +1,101 @@
+extend type Query {
+  "Whether super duper secure messaging (SDSMM) is on, and its suggestions with it."
+  sdsmmStatus: SecureChatState! @route(is: "GET /api/chat/super-duper-secure")
+  "The person's SDSMM contacts."
+  sdsmmContacts: SecureContacts! @route(is: "GET /api/chat/super-duper-secure/contacts")
+  "The person's SDSMM conversations."
+  sdsmmChats: SecureChats! @route(is: "GET /api/chat/super-duper-secure/chats")
+  "The messages of one SDSMM conversation."
+  sdsmmMessages(
+    "contact or group."
+    kind: String!
+    "The conversation's id."
+    id: Int!
+    "Only messages after this one."
+    after: Int
+  ): SecureMessages! @route(is: "GET /api/chat/super-duper-secure/messages")
+}
+
+extend type Mutation {
+  "Start an SDSMM group."
+  sdsmmGroup(input: SecureGroupInput!): SecureChatMade! @route(is: "POST /api/chat/super-duper-secure/group")
+  "Make an SDSMM invitation link to hand to someone."
+  sdsmmInvite: SecureLink! @route(is: "POST /api/chat/super-duper-secure/invite")
+  "Connect to someone in SDSMM with their invitation link."
+  sdsmmConnect(input: SecureConnectInput!): Done! @route(is: "POST /api/chat/super-duper-secure/connect")
+  "Send a message in an SDSMM conversation."
+  sdsmmSend(input: SecureSendInput!): SecureSent! @route(is: "POST /api/chat/super-duper-secure/send")
+}
+
+type SecureChatState {
+  on: Boolean!
+  suggestions: Boolean!
+}
+
+type SecureContacts {
+  contacts: [SecureContact!]!
+}
+
+type SecureContact {
+  id: Int!
+  name: String!
+  ready: Boolean!
+}
+
+type SecureChats {
+  chats: [SecureChat!]!
+}
+
+type SecureChat {
+  "contact or group."
+  kind: String!
+  id: Int!
+  name: String!
+  ready: Boolean!
+}
+
+type SecureChatMade {
+  id: Int!
+  "What others open to join."
+  link: String!
+}
+
+input SecureGroupInput {
+  name: String!
+}
+
+type SecureLink {
+  link: String!
+}
+
+type Done {
+  ok: Boolean
+}
+
+input SecureConnectInput {
+  "An invitation, address or group link."
+  link: String!
+}
+
+type SecureMessages {
+  messages: [SecureMessage!]!
+}
+
+type SecureMessage {
+  id: Int!
+  at: String!
+  mine: Boolean!
+  from: String!
+  text: String!
+}
+
+type SecureSent {
+  message: SecureMessage!
+}
+
+input SecureSendInput {
+  "contact or group."
+  kind: String!
+  id: Int!
+  text: String!
+}

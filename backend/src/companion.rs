@@ -170,7 +170,7 @@ impl Companion {
         stream.write_all(head.as_bytes())?;
         stream.write_all(body.as_bytes())?;
         stream.flush()?;
-        let inner = crate::access::read_response(BufReader::new(stream))?;
+        let inner = crate::access::Inner::read(BufReader::new(stream))?;
         if inner.status != 200 {
             return Err(std::io::Error::other(format!(
                 "introspection answered {}",

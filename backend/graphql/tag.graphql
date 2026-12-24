@@ -1,0 +1,189 @@
+extend type Query {
+  """
+  LosOS Tag: the visibilities, areas, assistants and skills, the asks on the queue and past
+  conversations.
+  """
+  tagView: Tag! @route(is: "GET /api/tag")
+  "One LosOS Tag ask's state and its answer so far."
+  tagAskRead(id: String!): TagAnswer! @route(is: "GET /api/tag/asks/{id}")
+  "Whether LosOS Tag is suggested in a chat room, and which assistant."
+  tagSuggest(
+    "The room ID."
+    room: String!
+  ): Suggestion! @route(is: "GET /api/tag/suggest")
+}
+
+extend type Mutation {
+  "Grade a piece of the box's data with a visibility; this changes who and what may read it."
+  tagArea(input: TagAreaInput!): TagArea2! @route(is: "POST /api/tag/areas")
+  "Add or replace a LosOS Tag assistant: name, prompt, clearance, colour and icon."
+  tagAssistant(input: TagAssistantInput!): TagAssistant2! @route(is: "POST /api/tag/assistants")
+  "Add or replace a LosOS Tag skill: instructions an ask carries."
+  tagSkill(input: TagSkillInput!): TagSkill2! @route(is: "POST /api/tag/skills")
+  "Remove a LosOS Tag skill."
+  tagSkillRemove(slug: String!): TagSkillRemove! @route(is: "DELETE /api/tag/skills/{slug}")
+  "Sets the person's clearance for LosOS Tag."
+  tagClearanceSet(input: PutTagClearanceInput!): PutTagClearance! @route(is: "POST /api/tag/clearance")
+  "Ask LosOS Tag a question in the background; poll tag_ask_read for the answer."
+  tagAsk(input: TagAskInput!): TagAsk! @route(is: "POST /api/tag/ask")
+  "Stop one LosOS Tag ask."
+  tagAskStop(id: String!): TagAskStop! @route(is: "DELETE /api/tag/asks/{id}")
+}
+
+type Tag {
+  "The three fixed visibilities in Git's order, private first."
+  levels: [String!]!
+  areas: [TagArea!]!
+  assistants: [TagAssistant!]!
+  skills: [TagSkill!]!
+  "The person's own companion clearance, or the admin's own."
+  clearance: String!
+  jobs: [TagJob!]!
+  conversations: [TagConversation!]!
+}
+
+type TagArea {
+  kind: String!
+  owner: String!
+  ref: String!
+  "One of the three shared visibilities, not a free-text level."
+  level: String!
+}
+
+type TagAssistant {
+  slug: String!
+  display: String!
+  prompt: String!
+  "What this bot may read, from the same three as a Git repository."
+  clearance: String!
+  owner: String!
+  enabled: Boolean!
+  "Per-assistant Ollama model on the box; empty = box default (`losos.tag.model`)."
+  model: String!
+  "Accent colour and mascot; empty = the defaults above."
+  color: String!
+  icon: String!
+  "The MCP servers it may call, by slug."
+  mcps: [String!]!
+}
+
+type TagSkill {
+  slug: String!
+  display: String!
+  prompt: String!
+  owner: String!
+  builtin: Boolean!
+}
+
+type TagJob {
+  id: String!
+  origin: String!
+  person: String!
+  assistant: String!
+  room: String
+  question: String!
+  state: String!
+  answer: String!
+  error: String
+  handoffs: Int!
+}
+
+type TagConversation {
+  id: String!
+  person: String!
+  assistant: String!
+  room: String
+  question: String!
+  answer: String!
+  handoffs: Int!
+}
+
+type TagArea2 {
+  ok: Boolean!
+}
+
+input TagAreaInput {
+  kind: String!
+  owner: String
+  ref: String!
+  "One of the three shared visibilities, not a free-text level."
+  level: String!
+}
+
+type TagAssistant2 {
+  ok: Boolean!
+}
+
+input TagAssistantInput {
+  slug: String!
+  display: String!
+  prompt: String
+  "What this bot may read, from the same three as a Git repository."
+  clearance: String!
+  owner: String
+  enabled: Boolean
+  "Per-assistant Ollama model on the box; empty = box default (`losos.tag.model`)."
+  model: String
+  "Accent colour and mascot; empty = the defaults above."
+  color: String
+  icon: String
+  "The MCP servers it may call, by slug; none when left out."
+  mcps: [String!]
+}
+
+type TagSkill2 {
+  ok: Boolean!
+}
+
+input TagSkillInput {
+  slug: String!
+  display: String!
+  prompt: String!
+  owner: String
+  "Keep it true when changing a skill LosOS came with."
+  builtin: Boolean
+}
+
+type TagSkillRemove {
+  ok: Boolean!
+}
+
+type PutTagClearance {
+  ok: Boolean!
+}
+
+input PutTagClearanceInput {
+  "private, internal or public."
+  level: String!
+}
+
+type TagAsk {
+  id: String!
+  state: String!
+}
+
+input TagAskInput {
+  grounded: Boolean
+  voice: Boolean
+  skills: [String!]
+  room: String
+  assistant: String
+  question: String!
+}
+
+type TagAnswer {
+  id: String!
+  state: String!
+  "The answer so far; it grows while the turn runs."
+  answer: String!
+  error: String
+}
+
+type TagAskStop {
+  ok: Boolean!
+}
+
+type Suggestion {
+  suggest: Boolean!
+  assistant: String!
+}

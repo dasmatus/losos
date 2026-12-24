@@ -1,0 +1,105 @@
+extend type Query {
+  "The person's background, veil and widgets."
+  lookRead: Look! @route(is: "GET /api/look")
+}
+
+extend type Mutation {
+  "Choose the person's background, veil, or both."
+  lookUpdate(input: LookPatchInput!): Look! @route(is: "POST /api/look")
+  "Delete the person's uploaded background and go back to plain."
+  lookBackgroundPlain: Look! @route(is: "DELETE /api/look/background")
+  "Add a hand-written widget, or replace the one its id names."
+  lookWidgetSave(input: HandWidgetDraftInput!): LookWidgetSave! @route(is: "POST /api/look/widgets")
+  "Remove a hand-written widget."
+  lookWidgetRemove(id: String!): LookWidgetRemove! @route(is: "DELETE /api/look/widgets/{id}")
+}
+
+type Look {
+  version: Int!
+  "The signed-in person's own background, or the box's for the spare key."
+  background: LookBackground!
+  "Percent of the theme's ground colour laid over the picture."
+  veil: Int!
+  "The background is a person's own; false for the spare key, which sees and sets the box's."
+  personal: Boolean!
+  widgets: [HandWidget!]!
+  "Names of the pictures the box ships, under /backgrounds/<name>.svg."
+  shipped: [String!]!
+  limits: LookLimits!
+}
+
+type LookBackground {
+  "none, shipped or upload; the fields below depend on it."
+  kind: String!
+  name: String
+  version: Int
+  contentType: String
+  url: String
+}
+
+type HandWidget {
+  id: String!
+  name: String!
+  span: String!
+  files: [WidgetFile!]!
+}
+
+type WidgetFile {
+  name: String!
+  content: String!
+}
+
+type LookLimits {
+  widgets: Int!
+  nameChars: Int!
+  "All of one widget's files together."
+  widgetBytes: Float!
+  "Files in one widget."
+  files: Int!
+  fileNameChars: Int!
+  "Extensions a widget's file may have."
+  fileKinds: [String!]!
+  imageBytes: Float!
+  veil: LookLimitsVeil!
+}
+
+type LookLimitsVeil {
+  min: Int!
+  max: Int!
+}
+
+input LookPatchInput {
+  background: LookPatchBackgroundInput
+  veil: Int
+}
+
+input LookPatchBackgroundInput {
+  "none or shipped."
+  kind: String!
+  "Which shipped picture."
+  name: String
+}
+
+type LookWidgetSave {
+  widget: HandWidget!
+}
+
+input HandWidgetDraftInput {
+  "Absent for a new widget; the box mints the id."
+  id: String
+  name: String!
+  "half or full; half when left out."
+  span: String
+  files: [WidgetFileInput!]
+  "In place of files: the text of its only one, index.html."
+  source: String
+}
+
+input WidgetFileInput {
+  name: String!
+  content: String!
+}
+
+type LookWidgetRemove {
+  deleted: Boolean!
+}

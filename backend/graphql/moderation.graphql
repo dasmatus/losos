@@ -1,0 +1,114 @@
+extend type Query {
+  "Open reports, who is muted or suspended, and the moderation log."
+  moderationLog: Moderation! @route(is: "GET /api/moderation")
+}
+
+extend type Mutation {
+  "Report a mail, chat message or profile to the box's moderators."
+  reportCreate(input: ReportCreateInput!): ReportCreate! @route(is: "POST /api/reports")
+  "Act on a report: hide, release, dismiss or resolve it."
+  moderationReport(id: String!, input: ModerationReportInput!): Report! @route(is: "POST /api/moderation/reports/{id}")
+  "Mute someone: they keep reading but cannot send mail or change their profile."
+  moderationMute(input: HoldInput!): Muted! @route(is: "POST /api/moderation/mute")
+  "Lift someone's mute."
+  moderationUnmute(input: NameInput!): Muted! @route(is: "POST /api/moderation/unmute")
+  "Suspend someone: LosOS Login stops letting them in. Nothing of theirs is deleted."
+  moderationSuspend(input: HoldInput!): Suspended! @route(is: "POST /api/moderation/suspend")
+  "Lift someone's suspension."
+  moderationUnsuspend(input: NameInput!): Suspended! @route(is: "POST /api/moderation/unsuspend")
+}
+
+type ReportCreate {
+  id: String!
+}
+
+input ReportCreateInput {
+  app: String!
+  "The sign-in name of the person reported, when they are on this box."
+  about: String
+  "A chat event ID, a mail message's ID, a path."
+  ref: String!
+  reason: String!
+  note: String
+}
+
+type Moderation {
+  standalone: Boolean!
+  you: String
+  admin: Boolean!
+  "The apps a report can be hidden in from the queue."
+  hides: [String!]!
+  reports: [Report!]!
+  people: [ModerationPerson!]!
+  log: [ModerationLogEntry!]!
+}
+
+type Report {
+  id: String!
+  at: Float!
+  by: String!
+  app: String!
+  about: String
+  ref: String!
+  reason: String!
+  note: String!
+  state: String!
+  handledBy: String
+  handledAt: Float
+}
+
+type ModerationPerson {
+  "Their role."
+  role: String!
+  roleName: String
+  muted: Hold
+  suspended: Hold
+  disabled: Boolean!
+  "Whether the caller may mute or suspend them."
+  actionable: Boolean!
+  name: String!
+  displayName: String!
+  pronouns: String!
+  about: String!
+  accent: String!
+  "False while the colour is the one their name gives them."
+  accentChosen: Boolean!
+  "`/api/profiles/<name>/picture?v=N`, or null."
+  picture: String
+  "`/api/profiles/<name>/banner?v=N`, or null."
+  banner: String
+  page: ProfilePage!
+}
+
+type ModerationLogEntry {
+  at: Float!
+  by: String!
+  action: String!
+  about: String
+  detail: String!
+}
+
+input ModerationReportInput {
+  action: String!
+}
+
+type Muted {
+  name: String!
+  muted: Hold
+}
+
+input HoldInput {
+  name: String!
+  "Null until lifted."
+  minutes: Int
+  reason: String
+}
+
+input NameInput {
+  name: String!
+}
+
+type Suspended {
+  name: String!
+  suspended: Hold
+}

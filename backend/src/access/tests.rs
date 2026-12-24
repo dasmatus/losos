@@ -3,7 +3,7 @@ use super::*;
 #[test]
 fn a_plain_answer_is_read_by_length() {
     let raw = b"HTTP/1.1 200 OK\r\ncontent-length: 11\r\ncontent-type: application/json\r\n\r\n{\"ok\":true}";
-    let got = read_response(&raw[..]).unwrap();
+    let got = Inner::read(&raw[..]).unwrap();
     assert_eq!(got.status, 200);
     assert_eq!(got.body, serde_json::json!({"ok": true}));
 }
@@ -11,7 +11,7 @@ fn a_plain_answer_is_read_by_length() {
 #[test]
 fn a_chunked_answer_is_put_back_together() {
     let raw = b"HTTP/1.1 409 Conflict\r\nTransfer-Encoding: chunked\r\n\r\n6\r\n{\"a\":1\r\n1\r\n}\r\n0\r\n\r\n";
-    let got = read_response(&raw[..]).unwrap();
+    let got = Inner::read(&raw[..]).unwrap();
     assert_eq!(got.status, 409);
     assert_eq!(got.body, serde_json::json!({"a": 1}));
 }
@@ -19,7 +19,7 @@ fn a_chunked_answer_is_put_back_together() {
 #[test]
 fn a_body_that_is_not_json_comes_back_as_text() {
     let raw = b"HTTP/1.1 404 Not Found\r\n\r\nnot here";
-    let got = read_response(&raw[..]).unwrap();
+    let got = Inner::read(&raw[..]).unwrap();
     assert_eq!(got.body, serde_json::json!("not here"));
 }
 

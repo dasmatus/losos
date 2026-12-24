@@ -95,6 +95,8 @@ impl PluginHost {
             admin_token: credential,
             remote: &request.caller.remote,
             person,
+            passed: &[],
+            terminal: false,
         };
         match hop.send(&crate::access::RawCall {
             method: &request.method,

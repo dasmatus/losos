@@ -1,0 +1,85 @@
+extend type Query {
+  """
+  The rules an administrator added for new passwords on this box, over the four every password
+  keeps.
+  """
+  passwordRules: PasswordRulesKept! @route(is: "GET /api/password-rules")
+}
+
+extend type Mutation {
+  """
+  Set the sign-in rules for everyone: second factor required, and how many days a password
+  lasts.
+  """
+  peopleRules(input: LoginRulesInput!): LoginRules! @route(is: "POST /api/people/rules")
+  """
+  Replace the box's own rules for new passwords. Needs a made-up example password that keeps
+  them all, which is checked and not stored; never send one a person uses. Passwords already
+  set stay.
+  """
+  passwordRulesSet(input: PasswordRulesSetInput!): PasswordRulesKept! @route(is: "POST /api/people/password-rules")
+  "Removes someone's second factor."
+  personTwoFactorReset(input: PostPersonFactorsResetInput!): PostPersonFactorsReset! @route(is: "POST /api/people/two-factor/reset")
+}
+
+input LoginRulesInput {
+  "Off when left out: send both, since each save replaces the two."
+  twoFactor: Boolean
+  "A password runs out this many days after it was set; 0 never."
+  passwordDays: Int
+}
+
+type PasswordRulesKept {
+  rules: [Rule!]!
+}
+
+type Rule {
+  "The administrator's own words for it, shown in place of ours."
+  label: String
+  check: Check!
+}
+
+type Check {
+  kind: String!
+  min: Int
+  of: String
+  any: [String!]
+  times: Int
+  total: Int
+  regex: String
+}
+
+input PasswordRulesSetInput {
+  rules: PasswordRulesSetRulesInput!
+  "Needed as soon as there is a rule."
+  example: String
+}
+
+input PasswordRulesSetRulesInput {
+  rules: [RuleInput!]
+}
+
+input RuleInput {
+  "The administrator's own words for it, shown in place of ours."
+  label: String
+  check: CheckInput!
+}
+
+input CheckInput {
+  kind: String!
+  min: Int
+  of: String
+  any: [String!]
+  times: Int
+  total: Int
+  regex: String
+}
+
+type PostPersonFactorsReset {
+  name: String!
+  reset: Boolean!
+}
+
+input PostPersonFactorsResetInput {
+  name: String!
+}

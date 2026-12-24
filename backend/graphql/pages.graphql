@@ -1,0 +1,49 @@
+extend type Query {
+  "Every page an administrator changed, as HTML."
+  pagesChanged: Pages! @route(is: "GET /api/pages")
+  "One page as MDX, with what the editor needs."
+  pageRead(page: String!): PageSource! @route(is: "GET /api/pages/{page}")
+}
+
+extend type Mutation {
+  "Replace the administrators' stylesheet; each save is a commit."
+  pagesStyleSet(input: PagesStyleSetInput!): Pages! @route(is: "PUT /api/pages/style.css")
+  "Remove the administrators' stylesheet."
+  pagesStyleRemove: Pages! @route(is: "DELETE /api/pages/style.css")
+  "Save a page as MDX; each save is a commit, and one that does not read is refused."
+  pageSave(page: String!, input: PageSaveInput!): Pages! @route(is: "PUT /api/pages/{page}")
+  "Put a page back to LosOS's default. Its history stays."
+  pageReset(page: String!): Pages! @route(is: "DELETE /api/pages/{page}")
+}
+
+type Pages {
+  pages: JSON!
+  "A version for `/api/pages/style.css?v=`, or null for none."
+  style: String
+}
+
+input PagesStyleSetInput {
+  source: String!
+}
+
+type PageSource {
+  id: String!
+  "The administrator's file, or the default when there is none."
+  source: String!
+  default: String!
+  custom: Boolean!
+  "LosOS's default moved on since the page was changed."
+  defaultChanged: Boolean!
+  history: [PageCommit!]!
+}
+
+type PageCommit {
+  commit: String!
+  at: String!
+  by: String!
+  message: String!
+}
+
+input PageSaveInput {
+  source: String!
+}

@@ -1,0 +1,88 @@
+extend type Query {
+  "The boxes paired through hivemind and which of them stands in for this one."
+  hiveStatus: Hive! @route(is: "GET /api/hive")
+  """
+  The storage the paired boxes have together: what each box adds, how much more fits, and every
+  volume with its copies.
+  """
+  hiveStorage: HiveStorage! @route(is: "GET /api/hive/storage")
+}
+
+extend type Mutation {
+  "Shows a pairing code for another box to type."
+  hiveCodeShow: ShowHiveCode! @route(is: "POST /api/hive/code")
+  "Pairs this box with another one by its code."
+  hivePair(input: PairHiveInput!): PairHive! @route(is: "POST /api/hive/pair")
+}
+
+type Hive {
+  "hivemind answered."
+  on: Boolean!
+  "This box shares its storage, so it may stand in for a paired box."
+  standby: Boolean!
+  key: String
+  peers: [HivePeer!]!
+}
+
+"Everything but `on` is null on a box that is not in the mesh."
+type HiveStorage {
+  on: Boolean!
+  "ready, degraded or stalled."
+  state: String
+  thisBox: String
+  total: Float
+  free: Float
+  used: Float
+  "How many copies a volume is kept in."
+  copies: Int
+  "How much new data fits in that many copies."
+  room: Float
+  boxes: [HiveStorageBox!]
+  volumes: [HiveStorageVolume!]
+}
+
+type HiveStorageBox {
+  name: String!
+  "It answered."
+  on: Boolean!
+  shares: Boolean!
+  "Free bytes it offers for copies."
+  free: Float!
+  "Bytes the copies on it take."
+  used: Float!
+}
+
+type HiveStorageVolume {
+  name: String!
+  account: String!
+  size: Float!
+  boxes: [String!]!
+  "The boxes whose copy has every write."
+  current: [String!]!
+  mountedOn: String
+  "ready, degraded or stalled."
+  state: String!
+}
+
+type HivePeer {
+  name: String!
+  "The address its link answers on, `ws://<name>:2334`."
+  url: String!
+  "Its key's fingerprint, 64 hex characters."
+  key: String!
+  "The edge has this box's people served there now."
+  moved: Boolean!
+}
+
+type ShowHiveCode {
+  code: String!
+}
+
+type PairHive {
+  name: String
+}
+
+input PairHiveInput {
+  address: String!
+  code: String!
+}

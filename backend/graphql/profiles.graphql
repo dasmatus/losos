@@ -1,0 +1,118 @@
+extend type Query {
+  "Everyone's profile on the box."
+  profiles: Profiles! @route(is: "GET /api/profiles")
+  "One person's profile."
+  profileRead(name: String!): PagedProfile! @route(is: "GET /api/profiles/{name}")
+}
+
+extend type Mutation {
+  "Change the person's own profile: pronouns, about text and accent colour."
+  accountProfileUpdate(input: AccountProfileUpdateInput!): Profile! @route(is: "POST /api/account/profile")
+  """
+  Change the person's own profile page: their accolades, their own words, and which showcases
+  it has in what order. Each list replaces the old one.
+  """
+  accountPageUpdate(input: AccountPageInput!): PagedProfile! @route(is: "POST /api/account/page")
+  "Take the person's own profile picture down."
+  accountPictureRemove: Profile! @route(is: "DELETE /api/account/picture")
+  "Take the person's own profile banner down."
+  accountBannerRemove: Profile! @route(is: "DELETE /api/account/banner")
+  "Take down a picture, a banner or the accolades someone else put up."
+  personProfileClear(input: PersonProfileClearInput!): PersonProfileClear! @route(is: "POST /api/people/profile/clear")
+}
+
+type Profile {
+  name: String!
+  displayName: String!
+  pronouns: String!
+  about: String!
+  accent: String!
+  "False while the colour is the one their name gives them."
+  accentChosen: Boolean!
+  "`/api/profiles/<name>/picture?v=N`, or null."
+  picture: String
+  "`/api/profiles/<name>/banner?v=N`, or null."
+  banner: String
+  "Their role."
+  role: String!
+  roleName: String
+  page: ProfilePage!
+}
+
+input AccountProfileUpdateInput {
+  pronouns: String
+  about: String
+  "Null goes back to the colour the name gives."
+  accent: String
+}
+
+type PagedProfile {
+  name: String!
+  displayName: String!
+  pronouns: String!
+  about: String!
+  accent: String!
+  "False while the colour is the one their name gives them."
+  accentChosen: Boolean!
+  "`/api/profiles/<name>/picture?v=N`, or null."
+  picture: String
+  "`/api/profiles/<name>/banner?v=N`, or null."
+  banner: String
+  "Their role."
+  role: String!
+  roleName: String
+  page: ProfilePage!
+}
+
+type ProfilePage {
+  accolades: [Accolade!]!
+  words: OwnWords!
+  "The parts the page shows, top to bottom; one left out is hidden."
+  showcases: [String!]!
+}
+
+type Accolade {
+  "One emoji, drawn as its medal."
+  emblem: String!
+  title: String!
+  note: String!
+}
+
+type OwnWords {
+  title: String!
+  body: String!
+}
+
+input AccountPageInput {
+  accolades: [AccoladeInput!]
+  words: OwnWordsInput
+  "The parts the page shows, top to bottom; one left out is hidden."
+  showcases: [String!]
+}
+
+input AccoladeInput {
+  "One emoji, drawn as its medal."
+  emblem: String!
+  title: String!
+  note: String
+}
+
+input OwnWordsInput {
+  title: String
+  body: String
+}
+
+type Profiles {
+  people: [Profile!]!
+}
+
+type PersonProfileClear {
+  name: String!
+  kind: String!
+  cleared: Boolean!
+}
+
+input PersonProfileClearInput {
+  name: String!
+  kind: String!
+}
