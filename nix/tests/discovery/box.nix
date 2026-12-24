@@ -72,7 +72,9 @@ in
     }
     {
       name = "initrd";
-      path = "${config.system.build.netbootRamdisk}/initrd";
+      # nixpkgs' callPackage fills makeInitrdNG's `symlinks` with the package
+      # of that name when nobody sets it, and the initrd then fails to build.
+      path = "${config.system.build.netbootRamdisk.override { symlinks = { }; }}/initrd";
     }
     {
       name = "cmdline";
