@@ -3,6 +3,7 @@
 
 use super::{Choose, Waiting};
 use crate::setup::password::{Length, Rule};
+use alloc::format;
 use losos_page::html::{el, El, Html};
 use losos_page::icons;
 use losos_page::setup_icons::SetupIcon;
