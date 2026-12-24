@@ -158,9 +158,6 @@ impl Auth {
         if !crate::cloud::store::valid_owner(&login) {
             return Err(Refusal::Wrong);
         }
-        if self.throttled(&login) {
-            return Err(Refusal::Throttled);
-        }
         if let Some(id) = Self::check_app_password(store, &login, &password) {
             let (name, email) = self.person(store, &login);
             Ok(Who {
@@ -169,6 +166,10 @@ impl Auth {
                 email,
                 via: Via::AppPassword(id),
             })
+        } else if self.throttled(&login) {
+            // Only wrong ones: someone else's guesses must not stop a
+            // person's own apps, and 72 random characters are not guessed.
+            Err(Refusal::Throttled)
         } else {
             self.fail(&login);
             Err(Refusal::Wrong)
@@ -457,16 +458,15 @@ mod tests {
     }
 
     #[test]
-    fn wrong_passwords_are_throttled() {
+    fn guesses_are_throttled_and_the_right_password_still_opens() {
         let (_d, s, a) = setup();
         let (_, pw) = a.new_app_password(&s, "alice", "Desktop").unwrap();
+        let ask = |p: &str| a.identify(&s, None, None, None, Some(&basic_header("alice", p)));
         for _ in 0..FAILURES {
-            let _ = a.identify(&s, None, None, None, Some(&basic_header("alice", "x")));
+            assert_eq!(ask("x"), Err(Refusal::Wrong));
         }
-        assert_eq!(
-            a.identify(&s, None, None, None, Some(&basic_header("alice", &pw))),
-            Err(Refusal::Throttled)
-        );
+        assert_eq!(ask("x"), Err(Refusal::Throttled));
+        assert!(ask(&pw).is_ok());
     }
 
     #[test]

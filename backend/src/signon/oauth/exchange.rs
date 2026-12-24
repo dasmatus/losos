@@ -29,7 +29,7 @@ impl Oauth {
                 row.kind == Opaque::Access
                     && now < row.expires
                     && row.host.eq_ignore_ascii_case(host)
-                    && self.holder(&row.name).is_some()
+                    && self.still_held(row)
             })
             .ok_or(Problem::InvalidGrant)?;
         let client = self.clients.get(&row.client).ok_or(Problem::InvalidGrant)?;

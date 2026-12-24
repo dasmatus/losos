@@ -32,6 +32,7 @@ use std::sync::Arc;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
+pub use super::prompts::MadeFrom;
 pub use super::tools::{tool_loop, Dispatch, MAX_TOOL_ROUNDS};
 pub use super::turn::{turn, TurnResult};
 
@@ -98,6 +99,9 @@ pub struct Job {
     /// search the turn makes may read.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub rooms: Vec<String>,
+    /// What the question was made from, when it is another assistant's answer.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub question_from: Option<MadeFrom>,
 }
 
 /// How many handoffs one room may take per minute, so two assistants
@@ -124,6 +128,7 @@ impl Job {
                 .map_or(0, |d| u64::try_from(d.as_millis()).unwrap_or(u64::MAX)),
             material: None,
             rooms: Vec::new(),
+            question_from: None,
         }
     }
 
@@ -435,6 +440,7 @@ pub(crate) fn take(
         }
     };
     let answer = turn(&tag.clone(), &config.clone(), job, &say);
+    let made_from = answer.as_ref().map(|a| a.made_from).unwrap_or_default();
     let (state, text, thinking, tool_calls, error) = match answer {
         Ok(outcome) => (
             "done",
@@ -500,7 +506,7 @@ pub(crate) fn take(
             &tool_calls,
         )?;
     }
-    tag.answered(job, &text);
+    tag.answered(job, &text, made_from);
     Ok(())
 }
 
@@ -548,7 +554,7 @@ pub fn reap_finished<S: std::hash::BuildHasher>(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::tag::turn::{join_prompt, turn_result};
+    use crate::tag::turn::turn_result;
     use serde_json::json;
 
     use crate::tag::Tag;
@@ -569,19 +575,8 @@ mod tests {
         let tag = tag();
         let job = tag
             .enqueue(Job {
-                id: new_id(),
-                origin: Origin::Mention,
-                person: "eva".into(),
-                assistant: "tag-losos-tag".into(),
-                room: None,
-                question: "What is due?".into(),
-                state: "queued".into(),
-                answer: String::new(),
-                error: None,
-                handoffs: 0,
-                created_ms: 0,
                 material: Some(json!([{ "path": "a.md", "snippet": ["", "tax"] }])),
-                rooms: Vec::new(),
+                ..Job::queued("eva", "tag-losos-tag", Origin::Mention, "What is due?")
             })
             .unwrap();
         let post: Arc<dyn Post> = Arc::new(Record::default());
@@ -659,19 +654,8 @@ mod tests {
         let tag = tag();
         let job = tag
             .enqueue(Job {
-                id: new_id(),
-                origin: Origin::Mention,
-                person: "eva".into(),
-                assistant: "tag-losos-tag".into(),
                 room: Some("!room:b".into()),
-                question: "What is due?".into(),
-                state: "queued".into(),
-                answer: String::new(),
-                error: None,
-                handoffs: 0,
-                created_ms: 0,
-                material: None,
-                rooms: Vec::new(),
+                ..Job::queued("eva", "tag-losos-tag", Origin::Mention, "What is due?")
             })
             .unwrap();
         let trace = Arc::new(Trace::default());
@@ -696,21 +680,12 @@ mod tests {
         // before it fails, which is the line the room keeps seeing.
         let tag = tag();
         let job = tag
-            .enqueue(Job {
-                id: new_id(),
-                origin: Origin::Mention,
-                person: "eva".into(),
-                assistant: "tag-losos-tag".into(),
-                room: None,
-                question: "What is due?".into(),
-                state: "queued".into(),
-                answer: String::new(),
-                error: None,
-                handoffs: 0,
-                created_ms: 0,
-                material: None,
-                rooms: Vec::new(),
-            })
+            .enqueue(Job::queued(
+                "eva",
+                "tag-losos-tag",
+                Origin::Mention,
+                "What is due?",
+            ))
             .unwrap();
         let said = std::sync::Mutex::new(Vec::new());
         let config = Runner::default();
@@ -737,6 +712,7 @@ mod tests {
                 name: "search_cloud".into(),
                 arguments: r#"{"query":"ferry"}"#.into(),
             }],
+            used_tools: true,
         });
         assert_eq!(
             got,
@@ -748,6 +724,7 @@ mod tests {
                     name: "search_cloud".into(),
                     arguments: r#"{"query":"ferry"}"#.into(),
                 }],
+                made_from: MadeFrom::Guarded,
             }
         );
     }
@@ -768,14 +745,6 @@ mod tests {
                 "done".into()
             )]
         );
-    }
-
-    #[test]
-    fn the_prompt_carries_the_material_and_the_question() {
-        let prompt = join_prompt("you are tag", "material", "what is due?");
-        assert!(prompt.starts_with("you are tag"));
-        assert!(prompt.contains("<material>material</material>"));
-        assert!(prompt.ends_with("Question: what is due?"));
     }
 
     #[test]
@@ -833,7 +802,7 @@ mod tests {
     fn archive_and_handoff(tag: &Arc<Tag>, job: &Job) {
         tag.update_jobs(|jobs| jobs.push(job.clone()));
         tag.archive(job.id.clone(), job, &job.answer);
-        tag.answered(job, &job.answer);
+        tag.answered(job, &job.answer, MadeFrom::Guarded);
     }
 
     #[test]

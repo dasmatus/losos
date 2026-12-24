@@ -123,8 +123,8 @@ where
             }
             return Ok(total);
         }
-        let mut calls = Vec::new();
-        let mut answers = Vec::new();
+        total.used_tools = true;
+        let (mut calls, mut answers) = (Vec::new(), Vec::new());
         let mut budget = crate::tag::mcps::MAX_TOOL_TEXT_CHARS;
         for call in &reply.tool_calls {
             calls.push(json!({

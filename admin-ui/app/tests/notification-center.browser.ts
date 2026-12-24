@@ -16,7 +16,7 @@ import { launch, runner, serve } from './harness.ts';
 import { type Page, type Route } from 'playwright';
 
 const TOKEN = 'a'.repeat(64);
-const KEY = 'losos.notificationCentre.v1';
+const KEY = 'losos.notificationCentre.v2.key';
 const { origin, close: closeServer } = await serve();
 const browser = await launch();
 const { check, finish } = runner();

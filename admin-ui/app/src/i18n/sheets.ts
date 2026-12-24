@@ -1,4 +1,4 @@
-/* LosOS Sheets: the grid/SQL pane and its import/export path. */
+/* LosOS Sheets: the grid pane and its import/export path. */
 import { defineMessages } from "./define";
 
 export default defineMessages({

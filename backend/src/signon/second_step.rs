@@ -25,20 +25,21 @@ pub struct Waiting {
 
 impl Service {
     /// Whether `name` has an app or a passkey kept here.
-    #[must_use]
-    pub fn has_factor(&self, name: &str) -> bool {
-        self.store.rows(|rows| rows.any(name)).unwrap_or_else(|e| {
-            tracing::error!(error = %e, "reading second factors");
-            false
-        })
+    ///
+    /// # Errors
+    /// When the store fails: whoever asks must then not let anyone pass who
+    /// would have been asked for a second step.
+    pub fn has_factor(&self, name: &str) -> anyhow::Result<bool> {
+        self.store
+            .rows(|rows| rows.any(name))
+            .inspect_err(|e| tracing::error!(error = %e, "reading second factors"))
     }
 
     /// The person behind `token` when their session still needs a second
     /// step: marked for one, or holding a factor, at one factor.
     #[must_use]
     pub fn waiting(&self, token: &Token, now: u64) -> Option<Waiting> {
-        let session = self.store.find(token, now).ok().flatten()?;
-        let person = self.people.get(&session.name).ok().flatten()?;
+        let (session, person) = self.live(token, now)?;
         let marked = person.groups.iter().any(|g| g == TWO_FACTOR);
         let summary = self.store.rows(|rows| rows.summary(&person.name)).ok()?;
         let holds = summary.app || !summary.passkeys.is_empty();
@@ -53,7 +54,7 @@ impl Service {
     fn wrong(&self, name: &str, address: &str, now: u64) -> Refusal {
         let banned = self
             .throttle
-            .fail(&[Key::Name(name), Key::Address(address)], now);
+            .fail(&[Key::Inside(name), Key::Address(address)], now);
         let event = if banned {
             Event::Banned
         } else {
@@ -64,7 +65,7 @@ impl Service {
     }
 
     fn passed(&self, token: &Token, name: &str, address: &str) -> Result<(), Refusal> {
-        self.throttle.succeed(name);
+        self.throttle.succeed(Key::Inside(name));
         self.store.raise(token, Level::TwoFactor).map_err(|e| {
             tracing::error!(error = %e, "raising a session");
             Refusal::Wrong
@@ -86,10 +87,7 @@ impl Service {
     ) -> Result<(), Refusal> {
         let waiting = self.waiting(token, now).ok_or(Refusal::Wrong)?;
         let name = waiting.name;
-        if self
-            .throttle
-            .banned(&[Key::Name(&name), Key::Address(address)], now)
-        {
+        if self.throttle.banned(&[Key::Inside(&name)], now) {
             Event::WhileBanned.record(&name, address);
             return Err(Refusal::Banned);
         }

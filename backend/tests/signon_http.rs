@@ -86,6 +86,8 @@ async fn sign_in_then_nginx_learns_who_it_is_then_sign_out() {
 
     let out = TestRequest::get()
         .uri("/auth/logout?rd=https%3A%2F%2Fevil.example%2F")
+        .insert_header(("sec-fetch-site", "same-origin"))
+        .insert_header(("sec-fetch-mode", "navigate"))
         .insert_header(("cookie", cookie.as_str()));
     let out = call_service(&app, from_box(out).to_request()).await;
     assert_eq!(out.status(), StatusCode::FOUND);

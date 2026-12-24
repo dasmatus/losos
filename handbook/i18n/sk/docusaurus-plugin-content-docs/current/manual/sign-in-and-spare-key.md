@@ -51,8 +51,9 @@ LosOS Login zaškrtnete, aby si vás zapamätal, zostanete na tom počítači
 prihlásení mesiac. **Odhlásiť sa** v správcovských stránkach ho ukončí hneď.
 
 :::note[Nesprávne pokusy]
-Po niekoľkých nesprávnych heslách za sebou LosOS Login to meno na pár minút
-odmietne. Počkajte a skúste to znova.
+Po troch nesprávnych heslách za sebou LosOS Login ten počítač na päť minút
+odmietne. Počkajte a skúste to znova. Cudzie nesprávne pokusy vás nezamknú
+v prehliadači, v ktorom ste sa už prihlásili.
 :::
 
 ## LosOS Cloud a LosOS Repos \{#losos-cloud-and-losos-repos}

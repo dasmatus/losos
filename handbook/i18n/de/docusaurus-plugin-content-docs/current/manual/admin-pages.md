@@ -283,7 +283,8 @@ abgemeldetes Gerät. Deine eigenen kleinen Änderungen, wie ein gespeichertes
 Profil, erscheinen nur kurz. Was du mit einer Benachrichtigung tun kannst,
 zeigt ein Symbol darauf, oben rechts und unter der Glocke: antworten,
 anrufen, öffnen oder die Handbuchseite zu einem Fehler. Den Namen eines
-Symbols zeigt der Mauszeiger, wenn er darauf ruht.
+Symbols zeigt der Mauszeiger, wenn er darauf ruht. An einem gemeinsamen
+Computer sieht jede Person nur ihre eigenen.
 
 ![Ein Einstellungsbereich mit einer noch nicht angewendeten Änderung: unten die Leiste mit Verwerfen und Anwenden.](@site/docs/img/settings-apply-bar-de.png)
 
