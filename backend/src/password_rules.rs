@@ -88,7 +88,8 @@ impl PasswordRules {
     }
 
     /// Whether each of `people` could choose `example` too, so rules that name
-    /// somebody never leave them without a password.
+    /// somebody never leave them without a password. Only the rules that
+    /// depend on the person: [`PasswordRules::validate`] has tried the rest.
     /// # Errors
     /// With the person and the rule their password could not keep.
     pub fn suit<'a>(
@@ -97,8 +98,17 @@ impl PasswordRules {
         now: u64,
         people: impl IntoIterator<Item = &'a str>,
     ) -> Result<(), String> {
+        let personal = PasswordRules {
+            rules: self
+                .rules
+                .iter()
+                .filter(|rule| rule.check.is_personal())
+                .cloned()
+                .collect(),
+        };
         people.into_iter().try_for_each(|name| {
-            self.keep(example, Setting { name, now })
+            personal
+                .keep(example, Setting { name, now })
                 .map_err(|why| format!("the example password would not do for {name}: {why}"))
         })
     }
