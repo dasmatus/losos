@@ -369,7 +369,7 @@
       "short-name": 1
     },
     "backend/plugins/basic/src/lib.rs": {
-      "free-function": 9,
+      "free-function": 8,
       "long-doc-comment": 1
     },
     "backend/plugins/basic/src/pages.rs": {
@@ -503,7 +503,7 @@
     },
     "backend/plugins/page/src/shell.rs": {
       "constant": 13,
-      "free-function": 21,
+      "free-function": 20,
       "long-doc-comment": 1,
       "short-name": 13
     },
@@ -596,7 +596,7 @@
     },
     "backend/src/add_disk.rs": {
       "constant": 2,
-      "free-function": 9,
+      "free-function": 8,
       "long-doc-comment": 1,
       "short-name": 3
     },
@@ -1363,7 +1363,7 @@
     },
     "backend/src/http.rs": {
       "constant": 28,
-      "free-function": 298,
+      "free-function": 297,
       "long-doc-comment": 17,
       "short-name": 18
     },

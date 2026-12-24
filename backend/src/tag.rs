@@ -75,6 +75,7 @@ mod handoff;
 pub(crate) mod heard;
 pub mod mcps;
 mod mesh;
+mod model_choice;
 mod post_json;
 mod prompts;
 pub mod queue;
@@ -856,8 +857,7 @@ impl Tag {
     ) -> Result<(), String> {
         next.checked(&self.locked())?;
         let mut state = self.locked();
-        // Ownership first: only an assistant's maker edits it, and the
-        // built-in only an administrator.
+        // Only an assistant's maker edits it, the built-in an administrator.
         if let Some(kept) = state.assistants.iter().find(|a| a.slug == next.slug) {
             let editable = kept.owner == who || (admin && kept.owner == EVERYONE);
             if !editable {

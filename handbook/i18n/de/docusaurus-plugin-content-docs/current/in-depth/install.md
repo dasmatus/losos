@@ -155,11 +155,17 @@ andere, was auf die alte Adresse eingerichtet war, neu ein.
 Die erste Seite ist der Einrichtungsassistent. Sein erster Schritt ist, dem
 eigenen Zertifikat der Box zu vertrauen, damit der Rest der Einrichtung und
 jede spätere Anmeldung über HTTPS laufen und dein Browser einen Passkey
-anbieten kann. Der Schritt gibt `losos-ca.crt` aus und sagt für dein Gerät, wie
-du den Fingerabdruck der Datei liest und wo du sie als vertrauenswürdige
-Zertifizierungsstelle hinzufügst. Der Fingerabdruck zum Vergleichen steht auf
-dem Bildschirm der Box unter der Adresse: Die Seite kam über dieselbe
-unverschlüsselte Verbindung wie die Datei und zeigt deshalb keinen.
+anbieten kann. Der Schritt gibt dir das Zertifikat, `losos-ca.crt`, und sagt,
+wie du es an deinem Rechner prüfst: Windows zeigt seinen SHA-1-Fingerabdruck,
+ein Mac und ein Smartphone den SHA-256-Fingerabdruck, und unter Linux gibt ihn
+`openssl x509 -in losos-ca.crt -noout -fingerprint -sha256` aus. Vergleiche
+ihn mit dem Fingerabdruck auf dem eigenen Bildschirm der Box und lösche die
+Datei, wenn die beiden nicht übereinstimmen. Die Seite selbst zeigt keinen
+Fingerabdruck: Sie kam über dasselbe unverschlüsselte HTTP wie die Datei, und
+wer das eine austauschen kann, kann auch das andere austauschen. Den
+Bildschirm der Box erreicht nichts aus dem Netzwerk. Stimmen sie überein, füge
+die Datei den vertrauenswürdigen Zertifizierungsstellen des Systems oder des
+Browsers hinzu, wie der Schritt es beschreibt.
 
 :::tip[Lass Chrome die Box finden]
 Wenn das Ablesen eines Bildschirms und das Eintippen einer Adresse der

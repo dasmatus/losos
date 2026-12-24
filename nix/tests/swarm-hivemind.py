@@ -8,7 +8,9 @@ with subtest("a box left a worker beside its dead manager entry is promoted"):
     # box back under a new id as a worker.
     gamma.succeed(f"{docker} swarm leave --force")
     token = alpha.succeed(f"{docker} swarm join-token -q worker").strip()
-    alpha_ip, gamma_ip = address(alpha), address(gamma)
+    alpha_ip, gamma_ip = (
+        n.succeed("ip -4 -o addr show eth1 | awk '{print $4}' | cut -d/ -f1").strip() for n in (alpha, gamma)
+    )
     gamma.succeed(
         f"{docker} swarm join --token {token} --listen-addr 0.0.0.0:2377 --advertise-addr {gamma_ip}"
         f" $(sed 's/^/--data-path-addr /' /run/losos-swarm-net/address 2>/dev/null) {alpha_ip}:2377"
@@ -21,7 +23,12 @@ with subtest("a box left a worker beside its dead manager entry is promoted"):
     # Its box has not offered this node yet, so no manager promotes it.
     time.sleep(60)
     assert new != old and entry(new)["ManagerStatus"] == "", entry(new)
-    gamma.succeed("systemctl start lososd")
+    # The managers cannot dial it back at first. Docker stops its Swarm then,
+    # and with the lock on it stays stopped until lososd restarts the daemon.
+    shut = "INPUT -p tcp --dport 2377 -j REJECT --reject-with tcp-reset"
+    gamma.succeed(f"iptables -I {shut}", "systemctl start lososd")
+    gamma.wait_until_succeeds("journalctl -u lososd | grep -q 'restarting docker-mesh'", 300)
+    gamma.succeed(f"iptables -D {shut}")
     until("gamma a manager again", lambda: (entry(new) or {}).get("ManagerStatus") == "Reachable", 300)
     until("the dead entry gone", lambda: entry(old) is None, 300)
     print(alpha.succeed(f"{docker} node ls"))
@@ -71,6 +78,24 @@ with subtest("a box going down is drained first, and comes back active"):
     until("the task off the drained box", lambda: running_on() and running_on()[0] != where.name)
     where.succeed("systemctl start losos-swarm-drain")
     until(f"{where.name} active again", lambda: node_says(where, ".Spec.Availability") == "active")
+
+with subtest("a box whose Swarm key is gone joins again by itself"):
+    for node in boxes:
+        node.succeed("test -s /etc/credstore.encrypted/swarm-unlock-key")
+    old = gamma.succeed(f"{docker} info --format '{{{{.Swarm.NodeID}}}}'").strip()
+    gamma.succeed(
+        "systemctl stop lososd",
+        "rm /etc/credstore.encrypted/swarm-unlock-key",
+        "systemctl restart losos-docker-mesh",
+    )
+    gamma.wait_until_succeeds(f"{docker} info --format '{{{{.Swarm.LocalNodeState}}}}' | grep -qx locked", 300)
+    gamma.succeed("systemctl start lososd")
+    until("gamma under a new node id", lambda: formed() and gamma.succeed(
+        f"{docker} info --format '{{{{.Swarm.NodeID}}}}'").strip() not in ("", old))
+    gamma.succeed("journalctl -u lososd | grep -q 'no key on this box opens its Swarm'")
+    # Its first join is often refused, before its port is open to the others;
+    # the managers clear that nameless entry after five minutes.
+    until("only living entries", lambda: len(nodes_seen(alpha)) == 3)
 
 with subtest("a box switched off: the Swarm moves its task and keeps answering"):
     task = alpha.succeed(f"{docker} service ps web -f desired-state=running --format '{{{{.Node}}}}'").strip()

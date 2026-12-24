@@ -11,8 +11,7 @@ use losos_page::ui::{self, Size, Variant};
 pub struct SetupPrompt;
 
 impl SetupPrompt {
-    /// The prompt. The first-run wizard is a script page, so this one says
-    /// so on the page it opens.
+    /// The prompt, with the way to the first run (`crate::setup`).
     #[must_use]
     pub fn draw(messages: &Messages) -> Html {
         let m = messages;

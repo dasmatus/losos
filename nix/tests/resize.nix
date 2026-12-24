@@ -73,12 +73,19 @@ pkgs.testers.nixosTest {
         memorySize = 1024;
         cores = 2;
         # One spare disk to build the volume group on. 4 GiB is enough to see a
-        # grow that df reports in whole gigabytes.
-        emptyDiskImages = [ 4096 ];
+        # grow that df reports in whole gigabytes. Then one to add, and one
+        # that belongs to somebody else's volume group.
+        emptyDiskImages = [
+          4096
+          2048
+          2048
+        ];
       };
     };
 
   testScript = ''
+    import json
+
     machine.start()
     machine.wait_for_unit("multi-user.target")
     machine.wait_for_unit("lososd.service")
@@ -162,5 +169,26 @@ pkgs.testers.nixosTest {
         assert "no free extents" in err, f"unhelpful refusal: {err!r}"
         assert "vgextend" in err or "fillPercent" in err, \
             f"the refusal does not say what to do about it: {err!r}"
+
+    # ── Adding a disk, after an add that stopped at vgextend ────────────
+    sealed = "/etc/credstore.encrypted/admin-token"
+    token = machine.succeed(f"systemd-creds decrypt --name=admin-token {sealed} -").strip()
+    disks = f"curl -sS -H 'Authorization: Bearer {token}' localhost:8082/api/storage/disks"
+
+    with subtest("only the half-added disk is offered, not another group's"):
+        machine.succeed("pvcreate /dev/vdc")
+        machine.succeed("pvcreate /dev/vdd", "vgcreate other /dev/vdd")
+        rows = {d["name"]: d for d in json.loads(machine.succeed(disks))["disks"]}
+        print("disks:", rows)
+        assert rows["vdc"]["blank"], f"the half-added disk is refused: {rows['vdc']}"
+        assert not rows["vdd"]["blank"], "a disk of another volume group is offered"
+
+    with subtest("adding it finishes the job and grows /persist"):
+        body = json.dumps({"path": "/dev/vdc", "confirm": "vdc"})
+        out = machine.succeed(f"{disks} --json '{body}'")
+        assert json.loads(out).get("added") == "/dev/vdc", f"not added: {out}"
+        assert "persist-vg" in machine.succeed("pvs --noheadings -o vg_name /dev/vdc")
+        grown = int(machine.succeed("df -B1 --output=size /persist | tail -1").strip())
+        assert grown > after, f"/persist did not grow: {after} -> {grown}"
   '';
 }

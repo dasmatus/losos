@@ -8,6 +8,8 @@ sidebar_position: 3
 Keď prvýkrát otvoríte adresu zariadenia, admin stránky ukážu nastavenie
 s piatimi krokmi, každý na vlastnej stránke. Prejdite ho čoskoro po inštalácii, z počítača vo vašej
 vlastnej sieti. Kto sprievodcu dokončí prvý, ten zariadenie vlastní.
+Funguje aj v prehliadači
+[bez JavaScriptu](../manual/without-javascript#setting-up-a-new-box).
 
 ## Krok 1: Dôverujte tomuto zariadeniu \{#step-1-trust-this-box}
 

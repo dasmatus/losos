@@ -8,7 +8,8 @@ sidebar_position: 3
 Wenn du die Adresse der Box zum ersten Mal öffnest, zeigen die Admin-Seiten
 eine Einrichtung mit fünf Schritten, jeder auf einer eigenen Seite. Geh sie bald nach der Installation
 durch, von einem Rechner in deinem eigenen Netzwerk aus. Wer den Assistenten
-zuerst abschließt, dem gehört die Box.
+zuerst abschließt, dem gehört die Box. Sie läuft auch in einem Browser
+[ohne JavaScript](../manual/without-javascript#setting-up-a-new-box).
 
 ## Schritt 1: Dieser Box vertrauen \{#step-1-trust-this-box}
 

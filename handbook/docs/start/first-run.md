@@ -7,7 +7,8 @@ sidebar_position: 3
 
 The first time you open the box's address, the admin pages show a five-step
 setup, one page per step. Do it soon after the install, from a computer on your own network.
-Whoever finishes the wizard first owns the box.
+Whoever finishes the wizard first owns the box. It also works in a browser
+[without JavaScript](../manual/without-javascript#setting-up-a-new-box).
 
 ## Step 1: Trust this box
 

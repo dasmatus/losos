@@ -43,8 +43,10 @@ impl Term {
         Command::new("script")
             .args(["-qefc", &line, "/dev/null"])
             .env("LOSOS_SECRET_TOOL", fake_bin("secret-tool"))
-            .env_remove("FAKE_SECRET_DOWN")
             .env("FAKE_SECRET_STORE", self.store.path())
+            // keychain.rs turns the stand-in off for the whole process a
+            // moment at a time; this terminal's keychain stays up.
+            .env_remove("FAKE_SECRET_DOWN")
             .env("LANG", "C.UTF-8")
             .env("TERM", "xterm-256color")
             .env("COLORTERM", "truecolor")
@@ -78,8 +80,10 @@ impl Term {
         let mut child = Command::new(binary())
             .args(args)
             .env("LOSOS_SECRET_TOOL", fake_bin("secret-tool"))
-            .env_remove("FAKE_SECRET_DOWN")
             .env("FAKE_SECRET_STORE", self.store.path())
+            // keychain.rs turns the stand-in off for the whole process a
+            // moment at a time; this terminal's keychain stays up.
+            .env_remove("FAKE_SECRET_DOWN")
             .env("LANG", "C.UTF-8")
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())

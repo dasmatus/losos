@@ -9,8 +9,8 @@ mdx:
 
 A company edge has a web page at `/manage/` for the people who run it. It
 lists the boxes the edge routes, and for each box whose owner allows it, it
-changes the box's LosOS Cloud and LosOS Repos settings and installs or removes
-apps. The official LosOS edges do not serve this page, and a box refuses to
+changes the box's LosOS Cloud and LosOS Repos settings and its AI switches, and
+installs or removes apps. The official LosOS edges do not serve this page, and a box refuses to
 be managed by one.
 
 The page is the company's tool, not the owner's. An owner still has the box's
@@ -113,13 +113,16 @@ last hour.
 
 ![A box's page: LosOS Cloud and LosOS Repos settings, the installed apps and the app search.](../img/edge-manage-box.png)
 
-A box's page has three parts, the same ones as the box's own Store pane:
+A box's page has four parts, the same as on the box's own Store and AI panes:
 
 - **LosOS Cloud and LosOS Repos settings.** Default language, phone region, how
   long deleted files and old versions are kept, the default quota, public
   links and their password and expiry, and LosOS Repos's sign-in, privacy
   and push settings. LosOS Cloud's federation with other boxes is here too.
   A setting the box fixed in its own configuration does not show.
+- **AI.** The switches of the box's [AI pane](/manual/ai.md): the one that
+  turns all AI off, and one for each feature. Which model the box runs is not
+  among them.
 - **Installed apps.** What runs on the box, with a button to remove each.
 - **App search.** The app store search, with an install button per result.
 
@@ -133,13 +136,14 @@ rebuild until it finishes.
 Each call from the page travels through the box's own tunnel to the box, and
 the box decides. It answers only when the call carries the box's tunnel
 token and the owner's switch names this edge. Then it lets the edge reach the
-apps settings and read what any signed-in page reads, nothing else.
+apps settings and the AI switches, and read what any signed-in page reads, nothing else.
 
 So the edge cannot:
 
 - open anyone's files, in LosOS Cloud, LosOS Repos or anywhere else;
 - add, change or remove people, or reset passwords;
 - change storage, backups, the network, sharing or updates;
+- lend the box's memory to AI models, or choose the model the box runs;
 - turn the switch on, or keep it on after the owner turns it off.
 
 A changed page on the edge gets no further, because the box checks every call

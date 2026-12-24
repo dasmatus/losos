@@ -137,11 +137,15 @@ prihlásenie do LosOS Login patrí k starému menu. Terminálového klienta
 
 Prvá stránka je sprievodca nastavením. Jeho prvým krokom je dôverovať
 vlastnému certifikátu zariadenia, aby zvyšok nastavenia aj každé neskoršie
-prihlásenie šli cez HTTPS a váš prehliadač mohol ponúknuť passkey. Krok
-vydá `losos-ca.crt` a pre prístroj, na ktorom ste, povie, ako prečítať odtlačok
-súboru a kam súbor pridať ako dôveryhodnú autoritu. Odtlačok na porovnanie je
-na obrazovke samotného zariadenia pod adresou: stránka prišla tým istým
-nešifrovaným spojením ako súbor, takže žiadny neukazuje.
+prihlásenie šli cez HTTPS a váš prehliadač mohol ponúknuť passkey. Krok vám
+dá certifikát, `losos-ca.crt`, a povie, ako ho na vašom počítači skontrolovať:
+Windows ukazuje jeho odtlačok SHA-1, Mac a telefón odtlačok SHA-256 a na Linuxe
+ho vypíše `openssl x509 -in losos-ca.crt -noout -fingerprint -sha256`.
+Porovnajte ho s odtlačkom na vlastnej obrazovke zariadenia, a ak sa líšia,
+súbor vymažte. Samotná stránka odtlačok neukazuje: prišla tým istým
+nešifrovaným HTTP ako súbor, takže kto by vymenil jedno, vymení aj druhé. Na
+obrazovku zariadenia zo siete nič nedosiahne. Ak sa zhodujú, pridajte súbor
+medzi dôveryhodné autority systému alebo prehliadača, ako krok opisuje.
 
 :::tip[Nech zariadenie nájde Chrome]
 Ak je strašidelnou časťou čítanie obrazovky a písanie adresy, otvorte radšej

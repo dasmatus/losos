@@ -10,6 +10,9 @@ up() {
   use_account "$account" || { say "This account is closed on the box now."; return 1; }
   own_swarm || return 1
   printf '%s\n' "$port" > "$root/work/port"
+  # An older build left tags in the version to go back to: held before new
+  # images can take them.
+  [[ ! -e "$root/current/stack.json" ]] || pin_images "$root/current"
   have_images "$root/work" || return 1
   pin_images "$root/work"
   settle_order "$root/work"

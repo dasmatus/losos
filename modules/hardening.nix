@@ -81,6 +81,7 @@ in
     ./hardening/kernel.nix
     ./hardening/setuid.nix
     ./hardening/time.nix
+    ./hardening/var.nix
   ];
 
   config = lib.mkMerge [

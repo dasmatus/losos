@@ -17,6 +17,10 @@ mdx:
 - eine Blacklist für Kernelmodule, die auch ein explizites `modprobe`
   blockiert
 - ein tmpfs-`/tmp` und `noexec` auf `/dev/shm`
+- `noexec` auf `/var` und `/persist` nur für root zugänglich, damit ein Dienst
+  keine Datei ausführen kann, die ihm dort jemand untergeschoben hat. Einzige
+  Ausnahme ist der Auftragsordner von Mesh CI, denn ein Build führt aus, was
+  er erzeugt hat
 - dbus-broker
 - systemd-Sandboxing für `nginx` und `lososd`
 - die Uhr über NTS (siehe unten)

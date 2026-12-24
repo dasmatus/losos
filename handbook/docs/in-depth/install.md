@@ -139,11 +139,15 @@ against the old address again.
 
 The first page is the setup wizard. Its first step is trusting the box's own
 certificate, so that the rest of the setup, and every later sign-in, travels
-over HTTPS and your browser can offer a passkey. The step hands out
-`losos-ca.crt` and says, for the device you are on, how to read the file's
-fingerprint and where to add the file as a trusted authority. The fingerprint
-to compare it with is on the box's own screen, under the address: the page
-came over the same unencrypted connection as the file, so it shows none.
+over HTTPS and your browser can offer a passkey. The step hands you the
+certificate, `losos-ca.crt`, and says how to check it on the computer you are
+on: Windows shows its thumbprint, a Mac and a phone show its fingerprint, and
+on Linux `openssl x509 -in losos-ca.crt -noout -fingerprint -sha256` prints
+it. Compare that with the fingerprint on the box's own screen, and delete the
+file if the two differ. The page itself shows no fingerprint: it came over the
+same plain HTTP as the file, so whoever could swap one could swap the other.
+Nothing on the network reaches the box's screen. If they match, add the file
+to the system's or the browser's trusted authorities, as the step describes.
 
 :::tip[Let Chrome find the box]
 If reading a screen and typing an address is the scary part, open
