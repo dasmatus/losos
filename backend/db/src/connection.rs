@@ -155,21 +155,6 @@ impl Connection {
         Ok(self.inner.busy_timeout(wait)?)
     }
 
-    /// Write everything to a new file at `to`. Only for a file nobody
-    /// writes to: [`crate::Open::copy`] is for the others.
-    ///
-    /// # Errors
-    /// The engine's, or a file that is there already.
-    pub(crate) fn copy_to(&self, to: &Path) -> Result<()> {
-        if to.exists() {
-            return Err(Error::file(to, "there already"));
-        }
-        let name = to
-            .to_str()
-            .ok_or_else(|| Error::file(to, "the path is not UTF-8"))?;
-        self.execute("VACUUM INTO ?1", [name]).map(drop)
-    }
-
     /// Look through the whole file for damage.
     ///
     /// # Errors

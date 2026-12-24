@@ -4,17 +4,20 @@
 //! 510 bytes before it reads, so each connection here write-locks one of
 //! them: they do not meet each other, and the locks go with the process.
 
+use crate::beside::Beside;
 use crate::{Error, Result};
 use nix::errno::Errno;
 use nix::fcntl::{fcntl, FcntlArg};
 use nix::libc;
-use std::fs::File;
+use std::fs::{self, File};
 use std::io::{self, ErrorKind};
 use std::path::Path;
 
 /// One held byte, given up when dropped.
 pub(crate) struct Guard {
     _held: File,
+    /// Whether nobody else had the file open when this was taken.
+    alone: bool,
 }
 
 /// Where SQLite's locks are (`SHARED_FIRST` and `SHARED_SIZE`).
@@ -37,13 +40,37 @@ impl Guard {
             Err(why) if read_only && Self::is_refused(&why) => return Ok(None),
             opened => opened?,
         };
-        for place in 0..Shared::Size as i64 {
-            if Self::lock(&held, Shared::First as i64 + place)? {
-                return Ok(Some(Self { _held: held }));
+        let (first, size) = (Shared::First as i64, Shared::Size as i64);
+        if Self::lock(&held, first, size)? {
+            Self::ask(&held, libc::F_UNLCK, first + 1, size - 1).map_err(io::Error::from)?;
+            return Ok(Some(Self {
+                _held: held,
+                alone: true,
+            }));
+        }
+        for place in 0..size {
+            if Self::lock(&held, first + place, 1)? {
+                return Ok(Some(Self {
+                    _held: held,
+                    alone: false,
+                }));
             }
         }
         let why = "another program has it open with SQLite";
         Err(Error::Busy(format!("{}: {why}", path.display())))
+    }
+
+    /// Throw away the engine's note about the log (`-tshm`) unless somebody
+    /// uses it. The next to open reads the log itself: SQLite may have
+    /// written a new one since, and by the note those rows would be lost.
+    pub(crate) fn forget_the_log(&self, path: &Path) -> Result<()> {
+        if !self.alone {
+            return Ok(());
+        }
+        match fs::remove_file(Beside::of(path).named("-tshm")) {
+            Err(why) if why.kind() != ErrorKind::NotFound => Err(why.into()),
+            _ => Ok(()),
+        }
     }
 
     fn is_refused(why: &io::Error) -> bool {
@@ -54,23 +81,27 @@ impl Guard {
     }
 
     /// The system's numbers are wider than the fields they go in.
-    fn short(number: i32) -> Result<i16> {
-        Ok(i16::try_from(number).map_err(io::Error::other)?)
+    fn short(number: i32) -> std::result::Result<i16, Errno> {
+        i16::try_from(number).map_err(|_| Errno::EOVERFLOW)
     }
 
-    /// Whether the byte at `place` was free, and is now held.
-    fn lock(file: &File, place: i64) -> Result<bool> {
-        let byte = libc::flock {
-            l_type: Self::short(libc::F_WRLCK)?,
-            l_whence: Self::short(libc::SEEK_SET)?,
-            l_start: place,
-            l_len: 1,
-            l_pid: 0,
-        };
-        match fcntl(file, FcntlArg::F_OFD_SETLK(&byte)) {
-            Ok(_) => Ok(true),
+    /// Whether the bytes from `place` on were free, and are now held.
+    fn lock(file: &File, place: i64, size: i64) -> Result<bool> {
+        match Self::ask(file, libc::F_WRLCK, place, size) {
+            Ok(()) => Ok(true),
             Err(Errno::EACCES | Errno::EAGAIN) => Ok(false),
             Err(other) => Err(io::Error::from(other).into()),
         }
+    }
+
+    fn ask(file: &File, kind: i32, place: i64, size: i64) -> std::result::Result<(), Errno> {
+        let bytes = libc::flock {
+            l_type: Self::short(kind)?,
+            l_whence: Self::short(libc::SEEK_SET)?,
+            l_start: place,
+            l_len: size,
+            l_pid: 0,
+        };
+        fcntl(file, FcntlArg::F_OFD_SETLK(&bytes)).map(drop)
     }
 }
