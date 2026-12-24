@@ -1,4 +1,4 @@
-//! The hive plugin behind Settings › Mesh: the paired boxes, their combined
+//! The hive plugin behind Mesh and Storage: the paired boxes, their combined
 //! storage, and pairing by a code (ten minutes, or the other box's). Plugins
 //! reach no socket, so each call runs `losos-hivemind` or `losos-volumes`;
 //! `edge.json` and `candidates` on /run are what the service and the edge's
