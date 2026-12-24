@@ -1,6 +1,7 @@
 //! Which of the steps this box and browser have (useActiveSteps.ts).
 
 use super::progress::Step;
+use alloc::vec::Vec;
 
 #[derive(Clone, Copy)]
 pub(crate) struct Steps {

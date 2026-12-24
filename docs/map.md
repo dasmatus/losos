@@ -30,6 +30,7 @@ devenv, the git hooks and CI take their crate lists from it.
 |---|---|---|
 | `backend` | `lososd`, the control plane; `losos-ctl`, its command half | the appliance |
 | `backend/access` | the terminal envelope: OpenPGP, signed calls, tokens | `backend`, `edge/registrar`, `edge/vercel`, `admin-ui/tui`, LosOS Desktop (by git) |
+| `backend/access-core` | the rules under it, `no_std`: tokens, the sealed call, a gateway's checks | `backend/access`, which re-exports them |
 | `backend/edge-path` | the edge path rule lososd ships to the edge | `backend`, LosOS Desktop (by git) |
 | `backend/installer-core` | the installer's rules with no I/O, `no_std`: screens, unlock, target file | `backend` |
 | `backend/plugins` | the plugin SDK and one crate per area (virtual workspace) | lososd loads them as wasm components |

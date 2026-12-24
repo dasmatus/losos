@@ -3,6 +3,7 @@
 
 use crate::geom::Pt;
 use crate::style::Side;
+use alloc::{vec, vec::Vec};
 
 /// A right-angled route from `a`, out on side `out_a`, to `b`, in on `out_b`.
 pub(crate) struct Elbows {

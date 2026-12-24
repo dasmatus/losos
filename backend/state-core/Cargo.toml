@@ -13,11 +13,11 @@ description = "The rules behind a LosOS box's state, settings, storage, backups 
 license = "AGPL-3.0-or-later"
 
 [dependencies]
-anyhow = { version = "1", default-features = false }
-serde = { version = "1", default-features = false, features = ["alloc", "derive"] }
-serde_json = { version = "1", default-features = false, features = ["alloc", "preserve_order"] }
+anyhow = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
 sha2 = { version = "0.11", default-features = false }
-thiserror = { version = "2", default-features = false }
+thiserror = { workspace = true }
 tracing = { version = "0.1", default-features = false }
 
 [lints]

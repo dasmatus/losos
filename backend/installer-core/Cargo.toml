@@ -12,8 +12,8 @@ description = "The installer's screens, unlock rules and target file, with no I/
 license = "AGPL-3.0-or-later"
 
 [dependencies]
-serde = { version = "1", default-features = false, features = ["alloc", "derive"] }
-serde_json = { version = "1", default-features = false, features = ["alloc", "preserve_order"] }
+serde = { workspace = true }
+serde_json = { workspace = true }
 
 [lints]
 workspace = true

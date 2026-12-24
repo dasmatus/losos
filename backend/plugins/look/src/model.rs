@@ -32,8 +32,13 @@
 //! nginx as the page that shows it. Everything that *changes* a look is
 //! checked by lososd and audited.
 
+use alloc::string::{String, ToString};
+use alloc::{format, vec, vec::Vec};
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
+
+mod whose;
+pub use whose::Whose;
 
 mod background;
 
@@ -85,54 +90,6 @@ pub trait Store {
     /// # Errors
     /// Why it was refused, or why the store failed.
     fn remove_picture(&mut self, name: Option<&str>) -> anyhow::Result<()>;
-}
-
-/// Whose background a call reads and changes.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub enum Whose {
-    /// The box's own: the spare key's, and anyone's who is not a person.
-    Box,
-    /// A person's. `owner` is membership of `losos-owner`, which is who
-    /// inherits the box's own background.
-    Person { name: String, owner: bool },
-}
-
-/// The group the claim puts the first person in (`backend/src/people.rs`).
-pub const OWNER_GROUP: &str = "losos-owner";
-
-impl Whose {
-    /// From the caller the host names. A person whose name is not one the
-    /// people file could hold is refused rather than written as a path.
-    ///
-    /// # Errors
-    /// Why it was refused, or why the store failed.
-    pub fn of(principal: &losos_plugin::Principal) -> Result<Whose, Invalid> {
-        match principal {
-            losos_plugin::Principal::Person(p) => {
-                if !is_person_name(&p.name) {
-                    return Err(Invalid("that is not a sign-in name".to_string()));
-                }
-                Ok(Whose::Person {
-                    name: p.name.clone(),
-                    owner: p.groups.iter().any(|g| g == OWNER_GROUP),
-                })
-            }
-            _ => Ok(Whose::Box),
-        }
-    }
-
-    fn name(&self) -> Option<&str> {
-        match self {
-            Whose::Box => None,
-            Whose::Person { name, .. } => Some(name),
-        }
-    }
-
-    /// Whether this is the person called `name`.
-    #[must_use]
-    pub fn name_is(&self, name: &str) -> bool {
-        self.name() == Some(name)
-    }
 }
 
 /// A sign-in name as `backend/src/people.rs` keeps them: lower-case letters,
