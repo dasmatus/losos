@@ -8,9 +8,8 @@
 //! commit statuses. The service exists only on a box that shares and has
 //! joined a mesh (`lososInternal.sharedSide`).
 //!
-//! * [`expr`]: the `${{ }}` expression language.
-//! * [`glob`]: the branch and tag filters.
-//! * [`workflow`]: parsing, triggers, the matrix and job planning.
+//! * `losos-ci-core`: expressions, filters, planning and the runner's rules.
+//! * [`workflow`]: workflow files, out of YAML and a commit's archive.
 //! * [`db`]: runs and jobs. [`net`]: the edge and LosOS Repos.
 //! * [`dispatch`]: from an event to runs and jobs.
 
@@ -18,8 +17,8 @@ pub mod api;
 pub mod artifacts;
 pub mod db;
 pub mod dispatch;
+mod ends;
 pub mod expr;
-pub mod glob;
 pub mod net;
 pub mod runner;
 pub mod workflow;

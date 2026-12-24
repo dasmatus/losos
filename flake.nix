@@ -983,8 +983,7 @@
           callsPackage = self.packages.${system}.losos-ctl;
           voice = self.packages.${system}.losos-voice;
         };
-        # Not a VM: the option document (nix/options-doc.nix), forced here so `nix flake
-        # check --no-build` fails on an option type the Advanced pane has no editor for.
+        # Not a VM: the option document (nix/options-doc.nix): fails on a type the Advanced pane cannot edit.
         losos-options-doc =
           self.nixosConfigurations.install.config.environment.etc."losos/options.json".source;
         losos-credentials = import ./nix/tests/credentials.nix { inherit pkgs; };
@@ -998,6 +997,7 @@
         losos-swarm-net = import ./nix/tests/swarm-net.nix { inherit pkgs; };
         losos-swarm-jobs = import ./nix/tests/swarm-jobs.nix { inherit pkgs; };
         losos-swarm-machines = import ./nix/tests/swarm-machines.nix { inherit pkgs; };
+        losos-cloud-image = import ./nix/tests/cloud-image.nix { inherit pkgs; };
         losos-swarm-lock = import ./nix/tests/swarm-lock.nix { inherit pkgs; };
         losos-swarm-move = import ./nix/tests/swarm-move.nix { inherit pkgs; };
         losos-swarm-volumes = import ./nix/tests/swarm-volumes.nix { inherit pkgs; };
