@@ -1,7 +1,9 @@
 //! The Prometheus text format, as much of it as Traefik writes: one sample a
 //! line, `name{label="value",...} number`, comments and blank lines skipped.
 
-use std::collections::BTreeMap;
+use alloc::collections::BTreeMap;
+use alloc::string::{String, ToString};
+use alloc::vec::Vec;
 
 /// One line of the exposition.
 #[derive(Debug, Clone, PartialEq)]

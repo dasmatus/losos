@@ -9,6 +9,7 @@ use crate::shell::{
     href, menu, preference_rows, Frame, Person, BASE, MENU_ITEM, POPUP, POPUP_UP, SUMMARY,
 };
 use crate::ui::icon;
+use alloc::format;
 
 impl Person {
     /// components/person.tsx's `PersonAvatar` at size xs.

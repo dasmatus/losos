@@ -7,6 +7,9 @@ use crate::format;
 use crate::host::Host;
 use crate::settings::{self, Mine, Status, Watch};
 use crate::view::{self, Ctx};
+use alloc::string::{String, ToString};
+use alloc::vec::Vec;
+use core::fmt::Write as _;
 use desk::Desk;
 use losos_page::fold::Fold;
 use losos_page::html::{el, Html};
@@ -16,7 +19,6 @@ use losos_page::shell;
 use losos_page::ui::{self, Size, Toast, Variant};
 use serde_json::Value;
 use setup::SetupPrompt;
-use std::fmt::Write as _;
 
 pub mod desk;
 pub mod setup;
@@ -1311,12 +1313,4 @@ pub fn domain_toast(m: &Messages, word: &str) -> Option<Toast> {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn the_old_value_alone_fails_the_pattern() {
-        assert_eq!(not_this("losos-2"), "(?!losos\\u{2d}2$).*");
-        assert_eq!(not_this(""), "(?!$).*");
-    }
-}
+mod tests;

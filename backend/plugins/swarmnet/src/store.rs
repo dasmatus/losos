@@ -3,9 +3,10 @@
 use crate::account::Account;
 use crate::key::Key;
 use crate::peers::Peers;
+use alloc::{format, string::String, vec::Vec};
+use core::net::Ipv6Addr;
 use losos_plugin::fs::WriteOptions;
 use losos_plugin::{Config, Fs, Log};
-use std::net::Ipv6Addr;
 
 /// One account's folder.
 #[derive(Debug, Clone)]

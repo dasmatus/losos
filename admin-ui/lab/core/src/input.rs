@@ -1,6 +1,7 @@
 //! Reading what the page sends.
 
 use crate::fail::Fail;
+use alloc::{format, string::String, vec::Vec};
 use serde_json::{Map, Value};
 
 pub(crate) struct Input;

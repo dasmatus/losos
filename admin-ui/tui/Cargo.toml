@@ -98,5 +98,8 @@ tiny_http = { version = "0.12", features = ["ssl-rustls"] }
 rcgen = { version = "0.14", default-features = false, features = ["crypto", "ring", "pem"] }
 tempfile = "3"
 
+[package.metadata.losos]
+std = "a terminal program: files, sockets, processes and the Secret Service"
+
 [lints]
 workspace = true
