@@ -130,7 +130,8 @@ impl Markup {
             if bytes[at] == b'<' && at + 1 < bytes.len() && bytes[at + 1] == b'/' {
                 let rest = &normalized[at + 2..];
                 let closing = ["template", "section", "main"].iter().find(|tag| {
-                    rest.len() >= tag.len() && rest[..tag.len()].eq_ignore_ascii_case(tag)
+                    rest.get(..tag.len())
+                        .is_some_and(|name| name.eq_ignore_ascii_case(tag))
                 });
                 if let Some(tag) = closing {
                     out.push_str("&lt;/");

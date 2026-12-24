@@ -60,9 +60,8 @@ impl FolderId {
         }
         let bytes = (0..id.len())
             .step_by(2)
-            .map(|at| u8::from_str_radix(&id[at..at + 2], 16))
-            .collect::<Result<Vec<u8>, _>>()
-            .ok()?;
+            .map(|at| u8::from_str_radix(id.get(at..at + 2)?, 16).ok())
+            .collect::<Option<Vec<u8>>>()?;
         let text = String::from_utf8(bytes).ok()?;
         if text.split('/').next() == Some(".") {
             return None;

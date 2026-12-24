@@ -23,6 +23,13 @@ fn an_id_names_a_file_under_the_folder_or_nothing() {
 }
 
 #[test]
+fn an_id_that_is_not_ascii_names_nothing() {
+    for bad in ["€a", "a€", "2fé", "éé", "a😀abc", "4€1"] {
+        assert_eq!(FolderId::components(bad), None, "{bad}");
+    }
+}
+
+#[test]
 fn a_sibling_is_a_plain_relative_name() {
     assert_eq!(
         Sibling::components("./images/tent.png").as_deref(),

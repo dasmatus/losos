@@ -19,3 +19,11 @@ fn normalization_turns_xml_namespaces_into_html_custom_elements() {
     assert!(!html.contains("DOCTYPE"), "{html}");
     assert!(!html.contains("<w:b/>"), "{html}");
 }
+
+#[test]
+fn a_closing_tag_in_any_script_is_kept_as_written() {
+    assert_eq!(Markup::embedded("</a€>"), "</a€>");
+    assert_eq!(Markup::embedded("</templat€>"), "</templat€>");
+    assert_eq!(Markup::embedded("<é>x</abcdefé>"), "<é>x</abcdefé>");
+    assert_eq!(Markup::embedded("</TEMPLATE>é"), "&lt;/template>é");
+}
