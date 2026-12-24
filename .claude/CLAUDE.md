@@ -44,7 +44,8 @@ losos-ctl), `backend/jobs` (run-once jobs on the Swarm, pure, shared by lososd a
 registrar), `backend/access` (the terminal envelope, a path dependency of
 lososd, the registrar and the client), `backend/edge-path` (lososd's edge
 path rule, also read by LosOS Desktop's network machine), `backend/hivemind`
-and `backend/hivemind-server`, `backend/volumes`, `backend/plugins/*`
+and `backend/hivemind-server`, `backend/volumes`, `backend/db` (the tables of the box's services on Turso's
+embedded engine, `docs/decisions/0004-turso-and-rqlite.md`), `backend/plugins/*`
 (lososd's WebAssembly plugins, their SDK and WIT, linted for the host and
 wasm32), `backend/tear`, `edge/registrar/`, `edge/vercel/` (outside the
 flake), `tools/speedrun/*`, the terminal client `admin-ui/tui`, Diagrams'
