@@ -3,8 +3,14 @@
 //! ([`losos_plugin::Dispatch`]), LosOS Login's API, the built admin page's
 //! files and whether LosOS Cloud and LosOS Repos are running.
 
-use losos_plugin::{http, Caller, Config, Dispatch, Fs, Request};
+use losos_plugin::{http, Caller, Clock, Config, Dispatch, Fs, Request};
 use serde_json::Value;
+
+mod direct;
+mod login;
+mod named;
+pub use direct::Direct;
+pub(crate) use named::Named;
 
 /// One answer from lososd: its status and its JSON (or `Null`).
 #[derive(Debug, Clone, PartialEq)]
@@ -63,6 +69,19 @@ pub trait Host {
 
     /// Whether LosOS Cloud and LosOS Repos answer on this box.
     fn apps_running(&mut self) -> (bool, bool);
+
+    /// One of lososd's routes, not as the caller of this page.
+    fn direct(&mut self, ask: &Direct<'_>) -> Answer {
+        self.call(ask.method, ask.path, None, &[])
+    }
+
+    /// The box's own word on its name and certificate (modules/setup.nix).
+    fn setup_state(&mut self) -> Option<Value> {
+        None
+    }
+
+    /// Wait before asking again.
+    fn pause(&mut self, _ms: u32) {}
 
     /// Whether this box edits a folder of documents (`losos.office.folder`),
     /// which puts Documents in the sidebar.
@@ -134,40 +153,7 @@ impl Host for Real {
         session: Option<&str>,
         body: Option<&Value>,
     ) -> Option<LoginAnswer> {
-        let base = Config::get("login")?;
-        let mut req = http::Request::new(method, &format!("{base}/auth/api/{path}"))
-            .header("x-forwarded-host", &forwarded.host)
-            .header("x-forwarded-proto", &forwarded.proto)
-            .header("x-forwarded-for", &forwarded.address)
-            .header("accept", "application/json")
-            .timeout_ms(15_000);
-        if let Some(cookie) = session {
-            req = req.header("cookie", &format!("losos_session={cookie}"));
-        }
-        if let Some(body) = body {
-            req = req.json(body);
-        }
-        if method == "GET" && path.starts_with("authz/") {
-            req = req
-                .header("x-original-url", &format!("{}/basic/", forwarded.origin()))
-                .header("x-original-method", "GET");
-        }
-        match req.fetch(256 * 1024) {
-            Ok(r) => Some(LoginAnswer {
-                status: r.status,
-                json: serde_json::from_slice(&r.body).unwrap_or(Value::Null),
-                cookies: r
-                    .headers
-                    .iter()
-                    .filter(|(k, _)| k.eq_ignore_ascii_case("set-cookie"))
-                    .map(|(_, v)| v.clone())
-                    .collect(),
-            }),
-            Err(e) => {
-                losos_plugin::Log::warn(&format!("LosOS Login did not answer {path}: {e}"));
-                None
-            }
-        }
+        LoginAnswer::ask(method, path, forwarded, session, body)
     }
 
     fn key_opens(&mut self, key: &str) -> bool {
@@ -191,6 +177,19 @@ impl Host for Real {
     fn apps_running(&mut self) -> (bool, bool) {
         let up = |key: &str| Config::get(key).is_some_and(|p| Fs::exists(&p).unwrap_or(false));
         (up("cloudSocket"), up("gitSocket"))
+    }
+
+    fn direct(&mut self, ask: &Direct<'_>) -> Answer {
+        ask.send()
+    }
+
+    fn setup_state(&mut self) -> Option<Value> {
+        let file = Fs::read_optional(&Config::get("setupState")?).ok()??;
+        serde_json::from_slice(&file).ok()
+    }
+
+    fn pause(&mut self, ms: u32) {
+        Clock::sleep_ms(ms);
     }
 
     fn office_folder(&mut self) -> bool {

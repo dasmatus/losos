@@ -1,0 +1,132 @@
+/* The first-run setup without a script (backend/plugins/basic/src/setup/):
+ * the wizard's own three stylesheets, and in CSS what Wizard.tsx's
+ * components do by script. A stylesheet of its own (basic-pages.ts), since
+ * the wizard's says what a whole printed page shows. */
+
+@import "../screens/wizard/wizard.css";
+@import "../screens/wizard/wizard-page.css";
+@import "../screens/wizard/wizard-foot.css";
+
+/* ── The form ─────────────────────────────────────────────────────────────
+ * The fields' placeholder is a space, so an empty one is one that shows it:
+ * the button looks asleep until every field has something in it. */
+.wizard-choose:has([data-slot="input"]:placeholder-shown) [type="submit"] {
+  opacity: 0.45;
+}
+
+/* The password field's pattern is all four rules at once, so the rules tick
+ * together, when the password meets them all. */
+.wizard-rules [data-when] {
+  display: inline-flex;
+}
+.wizard-choose:not(:has(#setup-password:valid)) [data-when="met"],
+.wizard-choose:has(#setup-password:valid) [data-when="unmet"] {
+  display: none;
+}
+.wizard-choose:has(#setup-password:valid) .wizard-rules [data-rule] {
+  font-weight: 600;
+}
+
+/* ── The device ───────────────────────────────────────────────────────────
+ * Radio buttons in place of the toggle; what belongs to the others goes. */
+.wizard-devices:not(:has([value="windows"]:checked)) [data-device="windows"],
+.wizard-devices:not(:has([value="mac"]:checked)) [data-device="mac"],
+.wizard-devices:not(:has([value="linux"]:checked)) [data-device="linux"],
+.wizard-devices:not(:has([value="phone"]:checked)) [data-device="phone"] {
+  display: none;
+}
+
+/* ── Copy and Print ───────────────────────────────────────────────────────
+ * The same buttons, which say the keys to press. */
+.wizard-keys {
+  position: absolute;
+  top: 100%;
+  right: 0;
+  width: max-content;
+  max-width: min(20rem, 80vw);
+  margin-top: 6px;
+}
+.wizard-actions .wizard-keys {
+  top: auto;
+  right: auto;
+  bottom: 100%;
+  left: 0;
+  margin: 0 0 6px;
+}
+
+/* ── The cells ────────────────────────────────────────────────────────────
+ * cells.ts's wipe from the moment the step has changed: a window full of
+ * cells, clearing from the foot up in eight beats of its 380 ms. */
+.wizard-wipe.wizard-cells {
+  inset: auto auto 0 0;
+}
+.wizard-cells path {
+  animation: wizard-cell-off 1ms linear forwards;
+}
+.wizard-cells path:nth-child(1) { animation-delay: 48ms; }
+.wizard-cells path:nth-child(2) { animation-delay: 95ms; }
+.wizard-cells path:nth-child(3) { animation-delay: 142ms; }
+.wizard-cells path:nth-child(4) { animation-delay: 190ms; }
+.wizard-cells path:nth-child(5) { animation-delay: 238ms; }
+.wizard-cells path:nth-child(6) { animation-delay: 285ms; }
+.wizard-cells path:nth-child(7) { animation-delay: 332ms; }
+.wizard-cells path:nth-child(8) { animation-delay: 380ms; }
+@keyframes wizard-cell-off {
+  to {
+    visibility: hidden;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .wizard-cells {
+    display: none;
+  }
+}
+
+/* ── The salmon ───────────────────────────────────────────────────────────
+ * Salmon.tsx's photo on its 640 by 300 drawing, in 64 upright strips. Each
+ * beats up and down, wider and later towards the tail. */
+.wizard-coho {
+  position: relative;
+  display: block;
+  aspect-ratio: 640 / 300;
+  container-type: inline-size;
+}
+.wizard-coho b {
+  display: contents;
+}
+.wizard-coho i {
+  --strip: calc(var(--group) * 8 + var(--place));
+  --tail: max(0, 1 - var(--strip) / 46);
+  position: absolute;
+  top: 22%;
+  left: calc((79 + var(--strip) * 8.14) / 640 * 100cqi);
+  width: calc(11 / 640 * 100cqi);
+  height: calc(165 / 640 * 100cqi);
+  background: url("../../assets/images/coho.webp") calc(var(--strip) * -8.14 / 640 * 100cqi) 0 / calc(521 / 640 * 100cqi) 100% no-repeat;
+  animation: wizard-swim 580ms ease-in-out infinite alternate;
+  animation-delay: calc(var(--tail) * 480ms - 1160ms);
+}
+.wizard-coho b:nth-child(1) { --group: 0; }
+.wizard-coho b:nth-child(2) { --group: 1; }
+.wizard-coho b:nth-child(3) { --group: 2; }
+.wizard-coho b:nth-child(4) { --group: 3; }
+.wizard-coho b:nth-child(5) { --group: 4; }
+.wizard-coho b:nth-child(6) { --group: 5; }
+.wizard-coho b:nth-child(7) { --group: 6; }
+.wizard-coho b:nth-child(8) { --group: 7; }
+.wizard-coho i:nth-child(1) { --place: 0; }
+.wizard-coho i:nth-child(2) { --place: 1; }
+.wizard-coho i:nth-child(3) { --place: 2; }
+.wizard-coho i:nth-child(4) { --place: 3; }
+.wizard-coho i:nth-child(5) { --place: 4; }
+.wizard-coho i:nth-child(6) { --place: 5; }
+.wizard-coho i:nth-child(7) { --place: 6; }
+.wizard-coho i:nth-child(8) { --place: 7; }
+@keyframes wizard-swim {
+  from {
+    transform: translateY(calc(var(--tail) * -13 / 640 * 100cqi));
+  }
+  to {
+    transform: translateY(calc(var(--tail) * 13 / 640 * 100cqi));
+  }
+}

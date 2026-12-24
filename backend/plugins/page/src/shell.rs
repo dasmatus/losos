@@ -259,79 +259,29 @@ pub struct Frame<'a> {
 /// rule holds may see).
 #[must_use]
 pub fn page(f: &Frame<'_>, main: Html) -> Html {
-    let body = el("div")
-        .class("losos-shell min-h-dvh text-ink")
-        .child(if f.nav.is_empty() {
-            let mut alone = app_bar(f);
-            alone.push(
-                el("div")
-                    .class("mx-auto w-full max-w-6xl px-4 pt-5 pb-12 sm:px-6")
-                    .child(el("main").class("min-w-0 flex-1").child(main)),
-            );
-            alone
-        } else {
-            Sidebar { frame: f }.beside(main)
-        })
-        .when(!f.nav.is_empty(), |b| b.child(bottom_nav(f)));
-    document(f, &body.into())
+    f.document(&Html::from(f.shell(main)))
 }
 
-/// The `<html>` around a body: the script page's head, without a script.
-#[must_use]
-pub fn document(frame: &Frame<'_>, body: &Html) -> Html {
-    let (locale, theme, title, assets) =
-        (frame.m.locale, frame.prefs.theme, frame.title, frame.assets);
-    let accent = frame.person.and_then(|p| p.page_accent.as_deref());
-    let mut head = Html::trusted(
-        "<meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width, initial-scale=1, viewport-fit=cover\"><meta name=\"color-scheme\" content=\"light dark\"><meta name=\"referrer\" content=\"no-referrer\">",
-    );
-    if let Some(seconds) = frame.refresh {
-        head.push(
-            el("meta")
-                .attr("http-equiv", "refresh")
-                .attr("content", &seconds.to_string()),
-        );
+impl Frame<'_> {
+    /// The frame around `main`, without the document around it.
+    #[must_use]
+    pub fn shell(&self, main: Html) -> El {
+        let f = self;
+        el("div")
+            .class("losos-shell min-h-dvh text-ink")
+            .child(if f.nav.is_empty() {
+                let mut alone = app_bar(f);
+                alone.push(
+                    el("div")
+                        .class("mx-auto w-full max-w-6xl px-4 pt-5 pb-12 sm:px-6")
+                        .child(el("main").class("min-w-0 flex-1").child(main)),
+                );
+                alone
+            } else {
+                Sidebar { frame: f }.beside(main)
+            })
+            .when(!f.nav.is_empty(), |b| b.child(bottom_nav(f)))
     }
-    head.push(el("title").text(title));
-    if !assets.logo.is_empty() {
-        head.push(
-            el("link")
-                .attr("rel", "icon")
-                .attr("type", "image/png")
-                .attr("href", &assets.logo),
-        );
-    }
-    for sheet in &assets.styles {
-        head.push(el("link").attr("rel", "stylesheet").attr("href", sheet));
-    }
-    let theme_attr = match theme {
-        Theme::Auto => String::new(),
-        other => format!(" data-theme=\"{}\"", other.code()),
-    };
-    // Page names are lowercase words joined by dots (blocks.json).
-    let page_attr = frame
-        .page
-        .filter(|p| {
-            p.chars()
-                .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '.')
-        })
-        .map_or_default(|p| format!(" data-page=\"{p}\""));
-    // styles/index.css has a rule for each of these; teal is the default.
-    let accent_attr = match accent {
-        Some(a @ ("blue" | "violet" | "rose" | "amber" | "green")) => {
-            format!(" data-person-accent=\"{a}\"")
-        }
-        _ => String::new(),
-    };
-    Html::trusted(format!(
-        "<!doctype html><html lang=\"{}\"{}{}{} data-basic=\"\"><head>{}</head><body>{}</body></html>",
-        locale.code(),
-        theme_attr,
-        page_attr,
-        accent_attr,
-        head.as_str(),
-        body.as_str()
-    ))
 }
 
 // ── The top bar ─────────────────────────────────────────────────────────
@@ -504,7 +454,7 @@ fn choice_row(
         .into()
 }
 
-fn choice(
+pub(crate) fn choice(
     name: &str,
     value: &str,
     text: &str,

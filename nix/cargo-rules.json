@@ -370,7 +370,7 @@
       "short-name": 1
     },
     "backend/plugins/basic/src/lib.rs": {
-      "free-function": 9,
+      "free-function": 8,
       "long-doc-comment": 1
     },
     "backend/plugins/basic/src/pages.rs": {
@@ -504,7 +504,7 @@
     },
     "backend/plugins/page/src/shell.rs": {
       "constant": 13,
-      "free-function": 21,
+      "free-function": 20,
       "long-doc-comment": 1,
       "short-name": 13
     },

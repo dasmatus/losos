@@ -5,7 +5,7 @@ use crate::host::{Answer, LoginAnswer};
 use losos_plugin::{Caller, Principal};
 use serde_json::{json, Value};
 mod desk;
-mod fake;
+pub(crate) mod fake;
 mod problems;
 mod store;
 use fake::Fake;

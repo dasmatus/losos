@@ -137,19 +137,15 @@ prihlásenie do LosOS Login patrí k starému menu. Terminálového klienta
 
 Prvá stránka je sprievodca nastavením. Jeho prvým krokom je dôverovať
 vlastnému certifikátu zariadenia, aby zvyšok nastavenia aj každé neskoršie
-prihlásenie šli cez HTTPS a váš prehliadač mohol ponúknuť passkey. Krok
-ukazuje jeden riadok na vloženie do terminálu, vybraný pre počítač, na ktorom
-ste. Na macOS a Linuxe je to `curl -fsSL http://<address>/setup/trust.ts | node`,
-na Windows `irm http://<address>/setup/trust.ps1 | iex`. Skript servíruje
-samotné zariadenie ako čistý text, takže si odkaz najprv otvorte v karte a prečítajte
-si ho. Skript pridá ten jeden certifikát do úložísk, ktoré čítajú vaše
-prehliadače, iba pre vášho používateľa: do prihlasovacej kľúčenky (login
-keychain) na macOS, do používateľského úložiska Trusted Root na Windows a do
-úložísk NSS, ktoré na Linuxe používajú Chrome a Firefox. Nič iné neinštaluje,
-nikdy nežiada práva správcu a vypíše odtlačok SHA-256 certifikátu, aby ste ho
-mohli porovnať s tým na stránke. Telefóny dostanú namiesto toho obyčajné
-stiahnutie. Ručná cesta zostáva pod tým: stiahnite `losos-ca.crt` a pridajte
-ho sami ako dôveryhodnú autoritu.
+prihlásenie šli cez HTTPS a váš prehliadač mohol ponúknuť passkey. Krok vám
+dá certifikát, `losos-ca.crt`, a povie, ako ho na vašom počítači skontrolovať:
+Windows ukazuje jeho odtlačok SHA-1, Mac a telefón odtlačok SHA-256 a na Linuxe
+ho vypíše `openssl x509 -in losos-ca.crt -noout -fingerprint -sha256`.
+Porovnajte ho s odtlačkom na vlastnej obrazovke zariadenia, a ak sa líšia,
+súbor vymažte. Samotná stránka odtlačok neukazuje: prišla tým istým
+nešifrovaným HTTP ako súbor, takže kto by vymenil jedno, vymení aj druhé. Na
+obrazovku zariadenia zo siete nič nedosiahne. Ak sa zhodujú, pridajte súbor
+medzi dôveryhodné autority systému alebo prehliadača, ako krok opisuje.
 
 :::tip[Nech zariadenie nájde Chrome]
 Ak je strašidelnou časťou čítanie obrazovky a písanie adresy, otvorte radšej

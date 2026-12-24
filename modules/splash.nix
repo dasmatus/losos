@@ -50,7 +50,9 @@ lib.mkIf enable {
   # losos-project/common's boot screen; the drawing code is LosOS's own.
   losos.common.branding.splash = {
     enable = true;
-    script = ./splash/losos.script;
+    script = builtins.toFile "losos.script" (
+      builtins.readFile ./splash/panel.script + builtins.readFile ./splash/losos.script
+    );
     description = "The LosOS logo and the box's status";
     # The palette, plus the warning yellow from modules/branding.nix's
     # console palette.

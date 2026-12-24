@@ -1,0 +1,127 @@
+# The rows of the boot screen's panel (losos.script, which this goes before):
+# what each one looks like, how large it may be, and where it goes.
+
+# How much smaller than usual the rows are drawn.
+fit = 1;
+
+fun row_font (weight, scale)
+{
+  return font(weight, scale * fit);
+}
+
+fun row_gap ()
+{
+  return Math.Int(size * fit * 0.45);
+}
+
+fun row_image (line)
+{
+  local.style = line.CharAt(0);
+  local.text = line.SubString(1, line.Length());
+  if (line.Length() < 2)
+    return NULL;
+  if (style == "#")
+    return Image.Text(text, accent.r, accent.g, accent.b, 1, row_font("Bold ", 1.3));
+  if (style == "@")
+    return Image.Text(text, ink.r, ink.g, ink.b, 1, row_font("Bold ", 1.1));
+  if (style == "!")
+    return Image.Text(text, warn.r, warn.g, warn.b, 1, row_font("Bold ", 1));
+  if (style == "~")
+    return Image.Text(text, muted.r, muted.g, muted.b, 1, row_font("", 1));
+  if (style == ">")
+    return Image.Text("▸  " + text, accent.r, accent.g, accent.b, 1, row_font("Bold ", 1));
+  if (style == "+")
+    return Image.Text("✓  " + text, muted.r, muted.g, muted.b, 1, row_font("", 1));
+  if (style == "*")
+    return Image.Text("…  " + text, accent.r, accent.g, accent.b, 1, row_font("", 1));
+  if (style == "-")
+    return Image.Text("✕  " + text, warn.r, warn.g, warn.b, 1, row_font("Bold ", 1));
+  return Image.Text(text, ink.r, ink.g, ink.b, 1, row_font("", 1));
+}
+
+# Splits `text` at each `|` into global.row[0 .. rows - 1].
+fun set_rows (text)
+{
+  local.n = 0;
+  local.start = 0;
+  local.len = text.Length();
+  for (local.i = 0; i <= len; i++)
+    {
+      if (i == len || text.CharAt(i) == "|")
+        {
+          global.row[n] = text.SubString(start, i);
+          n++;
+          start = i + 1;
+        }
+    }
+  global.rows = n;
+}
+
+# Draws every row's picture at `fit` and leaves their widest and the height
+# they take, gaps included.
+fun measure ()
+{
+  global.widest = 0;
+  global.inner = 0;
+  for (local.i = 0; i < rows; i++)
+    {
+      global.image[i] = row_image(row[i]);
+      if (image[i])
+        {
+          global.widest = Math.Max(widest, image[i].GetWidth());
+          global.inner += image[i].GetHeight() + row_gap();
+        }
+      else
+        global.inner += Math.Int(size * fit);
+    }
+}
+
+# Works out where everything ends up with the logo at the top: the logo
+# and the panel as one block, centred on the screen.
+fun layout ()
+{
+  # Rows too many for the space under the logo get smaller until they fit.
+  global.fit = 1;
+  measure();
+  while (inner + 3 * pad > screen.h - logo.h - 4 * pad && fit > 0.6)
+    {
+      global.fit = fit - 0.05;
+      measure();
+    }
+  local.gap = row_gap();
+
+  panel.w = Math.Int(Math.Min(screen.w - 2 * pad, Math.Max(widest + 6 * pad, screen.w * 0.42)));
+  panel.h = Math.Int(inner + 3 * pad - gap);
+  panel.x = centred(panel.w);
+  # Near the top of the screen, unless the panel needs the room.
+  logo.top = Math.Int(screen.y + Math.Max(pad, Math.Min(screen.h * 0.08, (screen.h - logo.h - 2 * pad - panel.h) / 2)));
+  panel.y = logo.top + logo.h + 2 * pad;
+  panel.middle = panel.y + panel.h / 2;
+
+  local.y = Math.Int(panel.y + 1.5 * pad);
+  global.pulsing = 0;
+  for (local.i = 0; i < rows; i++)
+    {
+      global.pulse[i] = row[i].CharAt(0) == ">" || row[i].CharAt(0) == "*";
+      if (pulse[i])
+        global.pulsing = 1;
+      if (!global.row_sprite[i])
+        global.row_sprite[i] = Sprite();
+      if (image[i])
+        {
+          row_sprite[i].SetImage(image[i]);
+          global.row_x[i] = centred(image[i].GetWidth());
+          global.row_y[i] = y;
+          y += image[i].GetHeight() + gap;
+        }
+      else
+        y += Math.Int(size * fit);
+    }
+  while (global.row_sprite[i])
+    {
+      row_sprite[i].SetOpacity(0);
+      i++;
+    }
+  message.y = panel.y + panel.h + pad;
+}
+

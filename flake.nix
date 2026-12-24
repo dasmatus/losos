@@ -821,7 +821,7 @@
         losos-nix-cache = import ./nix/tests/nix-cache.nix { inherit pkgs; };
         losos-tour = import ./nix/tests/tour.nix { inherit pkgs; };
         losos-tour-people = import ./nix/tests/tour-people.nix { inherit pkgs; };
-        # The wizard's last step, "Let's go" included (nix/tests/setup-desktop.nix).
+        losos-setup-no-js = import ./nix/tests/setup-no-js.nix { inherit pkgs; };
         losos-setup-desktop = import ./nix/tests/setup-desktop.nix { inherit pkgs; };
         # The game a long wait offers, played during a real wizard wait and a
         # real rebuild, with the pull request's pictures (nix/tests/wait-game.nix).
@@ -882,8 +882,7 @@
         # Presentation mode: Alt+Shift+H paints Your account's secrets as
         # bars; the output holds the pull request's pictures.
         losos-presenting = import ./nix/tests/presenting.nix { inherit pkgs; };
-        # The admin pages with JavaScript off, from sign-in to a rebuild, with
-        # the pull request's pictures (nix/tests/no-js.nix).
+        # The admin pages with JavaScript off, from sign-in to a rebuild.
         losos-no-js = import ./nix/tests/no-js.nix { inherit pkgs; };
         # Each person's own look: the theme and the language in the person
         # menu, a background picture each, with the pull request's pictures

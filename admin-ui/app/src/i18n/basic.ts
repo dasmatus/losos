@@ -1,3 +1,4 @@
+import setup from "./basic-setup";
 import { defineMessages } from "./define";
 
 /* The pages for a browser with JavaScript off (/basic/, drawn on the box by
@@ -5,7 +6,7 @@ import { defineMessages } from "./define";
  * need these few words of their own: the sign-in steps a script page leaves
  * to LosOS Login's own page, and what a page says while it is still only in
  * the script version. */
-export default defineMessages({
+const pages = defineMessages({
   "basic.signIn.hint": {
     en: "Sign in with your name and password. Each person has their own, and what you can change here depends on yours.",
     sk: "Prihláste sa svojím menom a heslom. Každý má vlastné a to, čo tu môžete meniť, závisí od vášho účtu.",
@@ -79,3 +80,5 @@ export default defineMessages({
     de: "Ein eigenes Bild lädst du mit eingeschaltetem JavaScript hoch; eins, das du hochgeladen hast, bleibt hier.",
   },
 });
+
+export default { ...pages, ...setup };

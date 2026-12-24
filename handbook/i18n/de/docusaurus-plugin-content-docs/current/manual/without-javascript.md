@@ -20,6 +20,24 @@ eine Firmenrichtlinie, oder wenn die gewohnten Seiten nicht laden.
 
 ![Die Übersicht mit abgeschaltetem JavaScript: die Seitenleiste, der Name der Box und die Kacheln, so wie die gewohnte Seite sie zeichnet.](@site/docs/img/without-javascript-de.png)
 
+## Eine neue Box einrichten \{#setting-up-a-new-box}
+
+Auch der [erste Start](../start/first-run) läuft ohne JavaScript, mit
+denselben fünf Schritten, Texten und demselben Aussehen. Solange die Box
+niemandem gehört, führt jede Adresse dorthin. Zum nächsten Schritt kommst du
+mit dem Knopf. Ein paar Dinge sind anders:
+
+- **Die Passwortregeln** werden zusammen abgehakt, sobald das Passwort alle
+  vier erfüllt, nicht einzeln.
+- **Den Ersatzschlüssel** markierst du mit einem Klick. Kopiere ihn mit
+  Strg+C oder drucke die Seite mit Strg+P, gedruckt wird nur der Schlüssel.
+- **Ein Passkey** braucht JavaScript. Füge ihn später in den Einstellungen
+  hinzu.
+
+Öffne die Box wenn möglich über `https://`: Der letzte Schritt meldet dich
+dann an. Bleibst du bei `http://`, macht der Browser mit dem
+Ersatzschlüssel weiter und vergisst ihn, sobald du ihn schließt.
+
 ## Anmelden \{#signing-in}
 
 Melde dich mit deinem Namen und Passwort an, wie bei LosOS Login. Fragt dein
@@ -28,8 +46,9 @@ danach. Ein Passkey braucht JavaScript, ein Konto, das sich damit anmeldet,
 kann sich hier also nicht anmelden. Nimm stattdessen den
 Ersatz-Admin-Schlüssel. Der Browser behält ihn, bis du ihn schließt.
 
-Diese Seiten gibt es nur über https, wie LosOS Login. Eine `http://`-Adresse
-wird auf `https://` umgeleitet.
+Anmelden geht nur über https, wie bei LosOS Login, eine `http://`-Adresse
+wird also auf `https://` umgeleitet. Über `http://` laufen nur der erste
+Start und ein Browser, der den Ersatzschlüssel daraus noch hat.
 
 ## Was funktioniert \{#what-works}
 

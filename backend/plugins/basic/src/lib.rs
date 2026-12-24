@@ -7,6 +7,7 @@
 //! in ([`host`]), and works by links and forms alone: menus are `<details>`,
 //! dialogs open from a checkbox's label, and what moves, moves in CSS.
 
+mod choices;
 mod cookies;
 pub mod custom;
 pub mod format;
@@ -14,6 +15,7 @@ pub mod host;
 pub mod pages;
 pub mod problems;
 pub mod settings;
+mod setup;
 mod sheets;
 pub mod signin;
 mod store;
@@ -69,11 +71,12 @@ pub fn handle_with(host: &mut dyn Host, req: &Request, now: u64) -> Response {
     let mut resp = match (req.method.as_str(), req.route.as_str()) {
         ("GET", "/api/basic/counts.css") => Sheets::counts(host, req),
         ("GET", "/api/basic/look.css") => Sheets::look(req),
-        ("POST", "/api/basic/prefs") => prefs(req, &cookies),
+        ("POST", "/api/basic/prefs") => choices::Choices::save(req, &cookies),
         ("GET", "/api/basic/sign-in") => sign_in_page(host, req, &cookies),
         ("POST", "/api/basic/sign-in" | "/api/basic/sign-in/code" | "/api/basic/sign-in/key") => {
             sign_in(host, req, &cookies)
         }
+        (_, "/api/basic/setup") => setup::Setup::answer(host, req, &cookies, now),
         ("POST", "/api/basic/sign-out") => {
             signin::sign_out(host, &web::forwarded(req), cookies.session.as_deref())
         }
@@ -90,43 +93,11 @@ pub fn handle_with(host: &mut dyn Host, req: &Request, now: u64) -> Response {
     if cookies.flash.is_some() && !sets_flash && req.method == "GET" && resp.status == 200 {
         resp = resp.header("set-cookie", &web::flash_spent());
     }
-    resp
+    cookies::Cookies::sendable(resp, &web::forwarded(req))
 }
 
 fn locale_of(req: &Request, prefs: &Prefs) -> Locale {
     view::locale(prefs, req.header("accept-language").unwrap_or_default())
-}
-
-/// `POST /basic/prefs`: the theme, the language, the rail, a notice put
-/// away. Back to the page it came from.
-fn prefs(req: &Request, cookies: &Cookies) -> Response {
-    let form = web::form(&req.body);
-    let mut prefs = cookies.prefs.clone();
-    let mut moved = false;
-    if let Some(theme) = web::field(&form, "theme").and_then(shell::Theme::from_code) {
-        prefs.theme = theme;
-    }
-    if let Some(lang) = web::field(&form, "lang") {
-        prefs.lang = Locale::from_code(lang);
-    }
-    if let Some(rail) = web::field(&form, "rail") {
-        let to = rail == "1";
-        moved = to != prefs.rail;
-        prefs.rail = to;
-    }
-    if let Some(off) = web::field(&form, "off")
-        .filter(|o| !o.is_empty() && o.bytes().all(|b| b.is_ascii_lowercase()))
-    {
-        if !prefs.is_off(off) {
-            prefs.off.push(off.to_string());
-        }
-    }
-    let mut resp = web::see_other(&web::safe_back(web::field(&form, "back")))
-        .header("set-cookie", &web::prefs_cookie(&prefs.encode()));
-    if moved {
-        resp = resp.header("set-cookie", &web::flash_cookie("rail"));
-    }
-    resp
 }
 
 fn sign_in_parts(
@@ -158,6 +129,10 @@ fn sign_in_page(host: &mut dyn Host, req: &Request, cookies: &Cookies) -> Respon
         }
     }
     let starting = mode == signin::Mode::Password && !signin::login_up(host, &fwd);
+    // LosOS Login starts with the box's first person: until then, setup.
+    if starting && setup::Setup::due(host) {
+        return web::see_other("/basic/setup");
+    }
     let (m, assets) = sign_in_parts(host, req, cookies);
     let html = signin::render(&signin::SignInPage {
         m: &m,
@@ -207,6 +182,13 @@ fn sign_in(host: &mut dyn Host, req: &Request, cookies: &Cookies) -> Response {
 
 /// A signed-in page: who is asking, then the change or the page.
 fn page(host: &mut dyn Host, req: &Request, cookies: &Cookies, now: u64) -> Response {
+    let setting_up = cookies
+        .setup
+        .as_ref()
+        .is_some_and(setup::Progress::unfinished);
+    if req.method == "GET" && setting_up {
+        return web::see_other("/basic/setup");
+    }
     match visit::Visit::open(host, req, cookies, now) {
         Ok(visit) if req.method == "POST" => visit.change(host),
         Ok(mut visit) => visit.show(host),

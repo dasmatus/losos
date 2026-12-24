@@ -24,43 +24,33 @@ the password from crossing the network in the clear.
 
 ## The fix: install the certificate once per computer
 
-The wizard's first step shows the one-line installer. After setup the box
-still serves the same files, to the LAN only:
+The wizard's first step hands out the certificate. After setup the box still
+serves it, to the LAN only:
 
-<img src={require("../img/wizard-step1-trust.png").default} alt="The wizard's certificate step, where the one-line installers and the fingerprint are." width="520" />
+<img src={require("../img/wizard-step1-trust.png").default} alt="The wizard's certificate step: the device picker, the download, and how to check the file." width="520" />
 
-```bash title="macOS and Linux"
-curl -fsSL http://<address>/setup/trust.ts | node
-```
-
-```powershell title="Windows (PowerShell)"
-irm http://<address>/setup/trust.ps1 | iex
-```
-
-The script adds one certificate to your user's browser stores and prints its
-fingerprint. Compare it with `http://<address>/setup/state.json`. Then
-**restart the browser** and open `https://<name>.local`.
-
-:::note[Adding the certificate by hand]
-To do it by hand, download `http://<address>/setup/losos-ca.crt` and add it
-as a trusted certificate authority. On macOS that is Keychain Access. On
-Windows it is `certmgr.msc` → Trusted Root Certification Authorities. Firefox
-has its own certificate settings, and a phone has its security settings.
-:::
+1. Download `http://<address>/setup/losos-ca.crt`.
+2. Compare the file's fingerprint with the one on the **box's own screen**.
+   Do not use a fingerprint you read over plain `http://`: whatever could
+   swap the file could swap that too.
+3. If they match, add the file as a trusted certificate authority. On macOS
+   that is Keychain Access. On Windows, open the file and install it into
+   Trusted Root Certification Authorities. Firefox has its own certificate
+   settings, Chrome on Linux has them too, and a phone has its security
+   settings.
+4. **Restart the browser** and open `https://<name>.local`.
 
 ## Still warning after installing
 
 - **You opened `https://<address>`.** The certificate is for `<name>.local`
   only, so an IP address always warns. Use the name, or plain `http://` with
   the address.
-- **Firefox on Linux** keeps its own store per profile. The script covers
-  every profile it finds, but you need to run it again for a profile you
-  create later.
+- **Firefox on Linux** keeps its own store per profile. Import the
+  certificate again in a profile you create later.
 - **The box was reinstalled** or its name changed, so it has a new
-  certificate. Run the script again. The old entry does no harm.
+  certificate. Install the new one the same way. The old entry does no harm.
 - **The certificate expired.** It is valid for two years from the install.
-  The box makes a new one when it runs out, and the script installs the new
-  one.
+  The box makes a new one when it runs out. Install that one the same way.
 - **Chrome says the certificate is "not valid for this name"** after a
   rename: same cause, same fix.
 
@@ -78,4 +68,4 @@ and install LosOS again.
 On your own LAN, for a box you installed yourself, clicking through once is
 not dangerous. But once you tell a browser to ignore the warning, it also
 ignores a real attacker on the same Wi-Fi, and it does not offer passkeys.
-Install the certificate instead. It takes one line.
+Install the certificate instead. It takes a few clicks, once.

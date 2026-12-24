@@ -15,21 +15,12 @@
 #                             does something useful with it
 #   GET /setup/state.json     hostName, fqdn, and the certificate's fingerprint
 #                             and expiry
-#   GET /setup/trust.ts       a TypeScript source (typed through JSDoc, so
-#                             plain-ESM JavaScript) that installs the
-#                             certificate when piped into node
-#   GET /setup/trust.ps1      the same for PowerShell on Windows
 #
-# The two scripts are modules/setup/trust.{ts,ps1} with the certificate, its
-# fingerprint and the box's name filled in at boot. They exist because the
-# alternative — "download this file, open your OS's certificate manager, find
-# the trust setting, restart the browser" — is a wall of instructions that
-# most owners read as "skip this step", and skipping it costs them the passkey
-# and sends every password over the LAN in the clear. One line pasted into a
-# terminal is the shortest honest version of the step. The scripts are served
-# as text so the line before the `| node` can be read in a browser tab first,
-# and they are deliberately boring: no sudo, no download, no second file,
-# one store per browser family, undone by deleting one entry.
+# There is no installer script. A line that fetches a script over plain http
+# and pipes it into an interpreter runs whatever anything on the network put
+# in its place. The wizard hands over the file, and the owner checks it
+# against the box's own screen (modules/console.nix), which nothing on the
+# network can redraw.
 #
 # They are attached by merging into
 # `services.nginx.virtualHosts."losos-front".locations`, not by editing
@@ -99,15 +90,9 @@ let
   # registered for; Windows opens a `.pem` in a text editor.
   certUrl = "/setup/losos-ca.crt";
   stateUrl = "/setup/state.json";
-  # `.ts` and `.ps1`, because the owner is asked to pipe one into `node` and
-  # the other into `iex`, and an extension that says which is which is the
-  # one thing a person checks before pressing Enter. (.ts is also what
-  # nginx's default mime map spells `video/mp2t`, which is why the location
-  # below strips the inherited type map instead of trusting it.)
-  trustTsUrl = "/setup/trust.ts";
-  trustPs1Url = "/setup/trust.ps1";
-  trustTs = "${stateDir}/trust.ts";
-  trustPs1 = "${stateDir}/trust.ps1";
+  # The same certificate's two fingerprints, for the box's own screen:
+  # SHA-256, and the SHA-1 Windows calls the thumbprint.
+  printsFile = "${stateDir}/fingerprints";
 
   # The front vhost's LAN-only guard; modules/containers.nix says why. Never
   # "fix" a loopback 403 with `allow 127.0.0.1`: loopback is where the tunnel
@@ -119,11 +104,10 @@ let
   json = builtins.toJSON;
 
   # ── The box's own address, filled in per request ──────────────────────────
-  # The wizard's one-line installer has to name an address that works from a
-  # terminal — on this computer, and on the next one the owner reads the
-  # line to. The page's own location is `localhost:8080` behind a port
-  # forward and `losos.local` on a machine whose neighbour cannot resolve
-  # it; the box's DHCP address is the one every machine on the LAN reaches.
+  # The document names an address that works from any machine on the LAN. The
+  # page's own location is `localhost:8080` behind a port forward and
+  # `losos.local` on a machine whose neighbour cannot resolve it; the box's
+  # DHCP address is the one every machine reaches.
   #
   # The unit that writes state.json runs once at boot, before nginx and
   # possibly before DHCP has answered, and the lease can change later; so
@@ -198,26 +182,20 @@ let
       +%Y-%m-%dT%H:%M:%SZ)
   '';
 
-  # The install scripts, from their templates. Three placeholders: the PEM
-  # line is replaced by the certificate file itself (sed's `r` queues the file
-  # and `d` drops the marker line), the fingerprint is the display spelling
-  # the owner is told to compare, and the name is for the entry's label and
-  # the closing sentence. The certificate is pasted raw, so what the script
-  # installs is byte for byte what ${certUrl} serves — nix/tests/setup.nix
-  # extracts it back out and cmp's it. temp + rename, as for state.json.
-  renderInstaller = template: out: ''
-    sed -e "/^@PEM@$/{r ${certFile}" -e "d}" \
-      -e "s/@FINGERPRINT@/$display/g" \
-      -e "s/@HOST@/${hostName}/g" \
-      ${template} > ${out}.new
-    mv ${out}.new ${out}
+  # What modules/console.nix draws. temp + rename, as for state.json.
+  writePrints = ''
+    {
+      echo "$display"
+      openssl x509 -in ${certFile} -noout -fingerprint -sha1 \
+        | cut -d= -f2 | tr -d ':' | tr 'A-F' 'a-f'
+    } > ${printsFile}.new
+    mv ${printsFile}.new ${printsFile}
   '';
 
   stateScript =
     if tlsEnabled then
       measureCert
-      + renderInstaller ./setup/trust.ts trustTs
-      + renderInstaller ./setup/trust.ps1 trustPs1
+      + writePrints
       + writeState ''
         {
           "hostName": ${json hostName},
@@ -228,11 +206,7 @@ let
             "url": ${json certUrl},
             "fingerprint": "sha256:$hex",
             "fingerprintDisplay": "$display",
-            "expires": "$expires",
-            "install": {
-              "node": ${json trustTsUrl},
-              "ps1": ${json trustPs1Url}
-            }
+            "expires": "$expires"
           }
         }
       ''
@@ -287,7 +261,6 @@ in
     path = [
       pkgs.openssl
       pkgs.coreutils
-      pkgs.gnused
     ];
     serviceConfig = {
       Type = "oneshot";
@@ -352,31 +325,6 @@ in
           # "losos" on every appliance, so a host-derived name would not even
           # have distinguished two boxes. Not a trade worth a hole in the front
           # door's headers.
-        '';
-      };
-
-      # ── The install scripts, for a human with a terminal ──────────────────
-      # text/plain, so the URL opens as readable text in a browser tab — the
-      # wizard links it with "read it first" — and so `irm` returns a string
-      # for `iex` rather than trying to parse it. The same LAN guard and the
-      # same no-add_header rule as the certificate: nothing here is secret,
-      # and the inherited security headers do not hurt a script.
-      "= ${trustTsUrl}" = {
-        alias = trustTs;
-        extraConfig = ''
-          ${lanOnly}
-          types { }
-          default_type text/plain;
-          charset utf-8;
-        '';
-      };
-      "= ${trustPs1Url}" = {
-        alias = trustPs1;
-        extraConfig = ''
-          ${lanOnly}
-          types { }
-          default_type text/plain;
-          charset utf-8;
         '';
       };
     })

@@ -18,6 +18,24 @@ firemné pravidlá, alebo keď sa obvyklé stránky nenačítajú.
 
 ![Prehľad s vypnutým JavaScriptom: bočný panel, meno zariadenia a dlaždice, tak ako ich kreslí obvyklá stránka.](@site/docs/img/without-javascript-sk.png)
 
+## Nastavenie nového zariadenia \{#setting-up-a-new-box}
+
+Aj [prvé spustenie](../start/first-run) funguje bez JavaScriptu, s tými
+istými piatimi krokmi, textami a vzhľadom. Kým zariadenie nemá majiteľa,
+vedie tam každá adresa. Na ďalší krok sa dostanete tlačidlom. Líši sa pár
+vecí:
+
+- **Pravidlá hesla** sa odškrtnú naraz, keď heslo spĺňa všetky štyri, nie
+  jedno po druhom.
+- **Náhradný kľúč** sa označí kliknutím. Skopírujte ho cez Ctrl+C alebo
+  stránku vytlačte cez Ctrl+P, vytlačí sa len kľúč.
+- **Prístupový kľúč (passkey)** potrebuje JavaScript. Pridajte si ho neskôr
+  v Nastaveniach.
+
+Ak sa dá, otvorte zariadenie cez `https://`: posledný krok vás potom
+prihlási. Ak zostanete na `http://`, prehliadač pokračuje s náhradným kľúčom
+a zabudne ho, keď ho zatvoríte.
+
 ## Prihlásenie \{#signing-in}
 
 Prihláste sa menom a heslom, ako v LosOS Login. Ak váš účet pýta kód z
@@ -26,8 +44,9 @@ potrebuje JavaScript, takže účet, ktorý sa prihlasuje ním, sa tu neprihlás
 Použite namiesto toho náhradný správcovský kľúč. Prehliadač si ho drží, kým
 ho nezatvoríte.
 
-Tieto stránky idú iba cez https, ako LosOS Login. Adresa `http://` sa
-presmeruje na `https://`.
+Prihlásenie ide iba cez https, ako LosOS Login, takže adresa `http://` sa
+presmeruje na `https://`. Cez `http://` funguje len prvé spustenie a
+prehliadač, ktorý z neho ešte drží náhradný kľúč.
 
 ## Čo funguje \{#what-works}
 

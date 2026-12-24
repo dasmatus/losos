@@ -25,46 +25,37 @@ durchs Netzwerk geht.
 
 ## Die Lösung: das Zertifikat einmal pro Rechner installieren \{#the-fix-install-the-certificate-once-per-computer}
 
-Der erste Schritt des Assistenten zeigt den Einzeiler-Installer. Nach der
-Einrichtung liefert die Box dieselben Dateien weiter aus, nur ins LAN:
+Der erste Schritt des Assistenten gibt das Zertifikat aus. Nach der
+Einrichtung liefert die Box es weiter aus, nur ins LAN:
 
-<img src={require("@site/docs/img/wizard-step1-trust-de.png").default} alt="Der Zertifikatsschritt des Assistenten mit den Einzeiler-Installern und dem Fingerabdruck." width="520" />
+<img src={require("@site/docs/img/wizard-step1-trust-de.png").default} alt="Der Zertifikatsschritt des Assistenten: Geräteauswahl, Download und wie du die Datei prüfst." width="520" />
 
-```bash title="macOS und Linux"
-curl -fsSL http://<address>/setup/trust.ts | node
-```
-
-```powershell title="Windows (PowerShell)"
-irm http://<address>/setup/trust.ps1 | iex
-```
-
-Das Skript fügt den Zertifikatsspeichern deines Benutzers für die Browser
-ein Zertifikat hinzu und gibt dessen Fingerabdruck aus. Vergleich ihn mit
-`http://<address>/setup/state.json`. Dann **starte den Browser neu** und
-öffne `https://<name>.local`.
-
-:::note[Zertifikat von Hand hinzufügen]
-Von Hand lädst du `http://<address>/setup/losos-ca.crt` herunter und fügst
-es als vertrauenswürdige Zertifizierungsstelle hinzu. Unter macOS geht das
-in der Schlüsselbundverwaltung. Unter Windows ist es `certmgr.msc` →
-Vertrauenswürdige Stammzertifizierungsstellen. Firefox hat eigene
-Zertifikatseinstellungen, ein Handy hat seine Sicherheitseinstellungen.
-:::
+1. Lade `http://<address>/setup/losos-ca.crt` herunter.
+2. Vergleich den Fingerabdruck der Datei mit dem auf dem **Bildschirm der
+   Box**. Nimm keinen Fingerabdruck, den du über einfaches `http://` gelesen
+   hast: Was die Datei austauschen könnte, könnte auch ihn austauschen.
+3. Wenn beide übereinstimmen, füg die Datei als vertrauenswürdige
+   Zertifizierungsstelle hinzu. Unter macOS geht das in der
+   Schlüsselbundverwaltung. Unter Windows öffnest du die Datei und
+   installierst sie unter Vertrauenswürdige Stammzertifizierungsstellen.
+   Firefox hat eigene Zertifikatseinstellungen, Chrome unter Linux auch, und
+   ein Handy hat seine Sicherheitseinstellungen.
+4. **Starte den Browser neu** und öffne `https://<name>.local`.
 
 ## Warnt nach der Installation immer noch \{#still-warning-after-installing}
 
 - **Du hast `https://<address>` geöffnet.** Das Zertifikat gilt nur für
   `<name>.local`, eine IP-Adresse warnt also immer. Nimm den Namen oder
   einfaches `http://` mit der Adresse.
-- **Firefox unter Linux** hat für jedes Profil einen eigenen Speicher. Das
-  Skript deckt jedes Profil ab, das es findet, aber für ein Profil, das du
-  später anlegst, musst du es noch einmal ausführen.
+- **Firefox unter Linux** hat für jedes Profil einen eigenen Speicher. In
+  ein Profil, das du später anlegst, importierst du das Zertifikat noch
+  einmal.
 - **Die Box wurde neu installiert** oder ihr Name hat sich geändert, also
-  hat sie ein neues Zertifikat. Führ das Skript noch einmal aus. Der alte
+  hat sie ein neues Zertifikat. Installier es auf demselben Weg. Der alte
   Eintrag schadet nicht.
 - **Das Zertifikat ist abgelaufen.** Es gilt zwei Jahre ab der
-  Installation. Die Box erzeugt ein neues, wenn es abläuft, und das Skript
-  installiert das neue.
+  Installation. Die Box erzeugt ein neues, wenn es abläuft. Installier es
+  auf demselben Weg.
 - **Chrome meldet, das Zertifikat sei „für diesen Namen nicht gültig“**
   nach einer Umbenennung: dieselbe Ursache, dieselbe Lösung.
 
@@ -84,4 +75,4 @@ In deinem eigenen LAN, bei einer Box, die du selbst installiert hast, ist
 einmal Wegklicken nicht gefährlich. Aber sobald du einem Browser sagst,
 dass er die Warnung ignorieren soll, ignoriert er auch einen echten
 Angreifer im selben WLAN, und Passkeys bietet er dann nicht an. Installier
-lieber das Zertifikat. Das ist eine Zeile.
+lieber das Zertifikat. Das sind ein paar Klicks, einmal.

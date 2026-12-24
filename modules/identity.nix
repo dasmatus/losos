@@ -67,7 +67,7 @@ let
   # The paths of the public routes, each once.
   allPublic = lib.unique (
     lib.mapAttrsToList (route: _: lib.last (lib.splitString " " route)) (
-      lib.filterAttrs (_: section: section == "public") sections.routes
+      lib.filterAttrs (route: is: is == "public" && !lib.hasInfix " /api/basic/" route) sections.routes
     )
   );
   # A computer whose logins this box manages checks in here
@@ -512,8 +512,8 @@ in
             ${askAboutRequest}
           '';
         };
+        # On plain http modules/basic-setup.nix says who may come in.
         "/basic/".extraConfig = ''
-          ${basicHttps}
           auth_request /internal/losos-basic-authz;
           auth_request_set $losos_user $upstream_http_remote_user;
           auth_request_set $losos_groups $upstream_http_remote_groups;
@@ -522,17 +522,14 @@ in
         "/api/".extraConfig = askSignIn;
         "= /api/market/llm/chat".extraConfig = askSignIn;
       }
-      # LosOS Login's cookie is Secure, so the pages without JavaScript are
-      # https too, the sign-in steps first.
+      # LosOS Login's cookie is Secure, so signing in without JavaScript is
+      # https too.
       //
         lib.genAttrs
           (map (p: "= /basic/${p}") [
             "sign-in"
             "sign-in/code"
             "sign-in/key"
-            "sign-out"
-            "prefs"
-            "counts.css"
           ])
           (_: {
             extraConfig = basicHttps;

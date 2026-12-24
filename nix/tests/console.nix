@@ -104,6 +104,14 @@ pkgs.testers.nixosTest {
     machine.fail("systemctl is-active plymouth-quit.service")
     machine.succeed("${mode} | grep -qx graphics")
 
+    # As modules/setup.nix writes them, for the panel and the pictures.
+    machine.succeed(
+        "mkdir -p /var/lib/losos-setup",
+        "printf '%s\\n%s\\n' "
+        "7C:1E:A4:09:5B:D2:38:F6:40:9A:E3:17:CC:65:2F:8D:B1:04:77:DE:93:5A:0E:C8:26:FB:41:6D:98:37:AE:52 "
+        "3d9f0c72a5e84b1690d7c3f28ea15b406c9d27f8 > /var/lib/losos-setup/fingerprints",
+    )
+
     # The test network's LAN address (eth1, 192.168.1.0/24) and the mDNS
     # name reach the screen through the splash.
     machine.wait_for_text(r"consolebox\.local")
@@ -113,6 +121,7 @@ pkgs.testers.nixosTest {
     ${lib.optionalString (!before) ''
       machine.wait_for_text("Admin pages")
       machine.wait_for_text("LosOS Cloud")
+      machine.wait_for_text("SHA-256 fingerprint")
     ''}
     machine.screenshot("splash-ready")
 
@@ -168,6 +177,17 @@ pkgs.testers.nixosTest {
     keyfile.wait_until_tty_matches("1", "This box has no TPM chip")
     keyfile.wait_until_tty_matches("1", "anyone who takes the disk can read your files")
     ${lib.optionalString (!before) ''
+      # The certificate's fingerprints, once there is one, whole and with the
+      # headline still on the screen.
+      sha256 = ":".join(["AB"] * 31 + ["CD"])
+      keyfile.succeed(
+          "mkdir -p /var/lib/losos-setup",
+          f"printf '%s\\n%s\\n' {sha256} {'0f' * 20} > /var/lib/losos-setup/fingerprints",
+      )
+      keyfile.wait_until_tty_matches("1", "0f" * 20)
+      tty = keyfile.get_tty_text("1")
+      assert sha256[:47] in tty and sha256[48:] in tty, tty
+      assert "is ready" in tty, tty
       # No part of LosOS runs on this node, so the text banner lists none.
       assert "[ ok ]" not in keyfile.get_tty_text("1")
     ''}

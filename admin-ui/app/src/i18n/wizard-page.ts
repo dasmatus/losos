@@ -9,6 +9,11 @@ export default defineMessages({
     sk: "Jedno heslo na všetko",
     de: "Ein Passwort für alles",
   },
+  "wizard.signin.err.lost": {
+    en: "It may have set the password all the same. Send the same password again to go on.",
+    sk: "Heslo sa napriek tomu mohlo nastaviť. Pošlite to isté heslo znova a pokračujte.",
+    de: "Das Passwort kann trotzdem gesetzt sein. Schick dasselbe Passwort noch einmal ab, um weiterzumachen.",
+  },
   "wizard.steps.key": {
     en: "Keep the spare key",
     sk: "Odložte si náhradný kľúč",
@@ -24,7 +29,6 @@ export default defineMessages({
     sk: "Zostať bez šifrovania",
     de: "Unverschlüsselt bleiben",
   },
-  "wizard.trust.quick.phone": { en: "Phone", sk: "Telefón", de: "Handy" },
   "wizard.trust.more": {
     en: "About this certificate",
     sk: "O tomto certifikáte",
