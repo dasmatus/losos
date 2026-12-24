@@ -37,8 +37,8 @@ impl AgentTools {
         );
     }
 
-    /// `GET /api/agents/tools`: `{"tools": [<MCP tool>]}`, each tool's route
-    /// in its `_meta`. A tool is listed when the caller may call it; the box
+    /// `GET /api/agents/tools`: `{"tools": [<MCP tool>]}`, each tool's GraphQL
+    /// document in its `_meta`. A tool is listed when the caller may call it; the box
     /// still checks every call, so the list is advice.
     fn list(api: &Api, req: &HttpRequest) -> HttpResponse {
         guarded_as(api, req, "/api/agents/tools", false, |who| {
