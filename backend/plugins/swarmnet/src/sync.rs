@@ -6,6 +6,7 @@ use crate::key::Key;
 use crate::network::Network;
 use crate::peers::Peers;
 use crate::store::Store;
+use crate::turn::Turn;
 use losos_plugin::{exec, Cache, Log};
 use serde_json::{json, Value};
 use std::net::{IpAddr, Ipv6Addr, SocketAddr};
@@ -41,11 +42,11 @@ impl Sync {
 
     /// Fetch the keys of the boxes that have none here yet, each written as
     /// it comes. The first box without a fitting key ends the pass, so slow
-    /// ones never fill the plugin's time; it is asked again in 15 seconds.
+    /// ones never fill the plugin's time, and the next one starts after it.
     fn meet(store: &Store, wanted: &[Ipv6Addr], boxes: &[IpAddr]) {
         let mut peers = store.peers().kept(wanted, boxes);
         store.write_peers(&peers);
-        for &address in boxes {
+        for address in Turn::after(Self::failed(), boxes).0 {
             if peers.missing(wanted).is_empty() {
                 break;
             }
@@ -58,11 +59,17 @@ impl Sync {
             let fits = Self::fetch(endpoint).is_some_and(|key| peers.admit(key, endpoint, wanted));
             if !fits {
                 Cache::set(&asked, b"1", 15);
+                Cache::set("failed", address.to_string().as_bytes(), 3_600);
                 break;
             }
             store.write_peers(&peers);
             Log::info(&format!("the encrypted data path reaches {address}"));
         }
+    }
+
+    /// The box that ended the last pass that failed.
+    fn failed() -> Option<IpAddr> {
+        String::from_utf8(Cache::get("failed")?).ok()?.parse().ok()
     }
 
     /// Where every box shows its key (`modules/docker/swarm-link.nix`).

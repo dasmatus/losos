@@ -11,6 +11,7 @@ mod network;
 mod peers;
 mod store;
 mod sync;
+mod turn;
 
 pub use account::Account;
 pub use engine::Engine;
@@ -19,6 +20,7 @@ pub use network::Network;
 pub use peers::{Peer, Peers};
 pub use store::Store;
 pub use sync::Sync;
+pub use turn::Turn;
 
 use losos_plugin::{Plugin, Request, Response};
 
