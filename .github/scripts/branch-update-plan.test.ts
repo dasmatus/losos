@@ -3,11 +3,11 @@ import { UpdatePlanner, Verdict, type PullFacts, type PullSummary } from "./bran
 
 class Fixtures {
   static pull(number: number, head: string, base = "main", extra: Partial<PullSummary> = {}): PullSummary {
-    return { number, head, base, draft: false, fork: false, ...extra };
+    return { number, head, base, draft: false, held: false, fork: false, ...extra };
   }
 
   static facts(extra: Partial<PullFacts> = {}): PullFacts {
-    return { draft: false, fork: false, behindBy: 3, mergeable: true, checksRunning: false, ...extra };
+    return { draft: false, held: false, fork: false, behindBy: 3, mergeable: true, checksRunning: false, ...extra };
   }
 }
 
@@ -35,6 +35,7 @@ test("only a clean, idle, behind branch is updated", () => {
   const planner = new UpdatePlanner([]);
   expect(planner.verdictFor(Fixtures.facts())).toBe(Verdict.Update);
   expect(planner.verdictFor(Fixtures.facts({ draft: true }))).toBe(Verdict.Draft);
+  expect(planner.verdictFor(Fixtures.facts({ held: true }))).toBe(Verdict.Held);
   expect(planner.verdictFor(Fixtures.facts({ fork: true }))).toBe(Verdict.Fork);
   expect(planner.verdictFor(Fixtures.facts({ behindBy: 0, mergeable: false }))).toBe(Verdict.UpToDate);
   expect(planner.verdictFor(Fixtures.facts({ mergeable: false, checksRunning: true }))).toBe(Verdict.Conflict);
