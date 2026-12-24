@@ -180,13 +180,22 @@ and deletes none.
 
 ## In a script
 
-`losos call` sends one request and prints the answer:
+`losos graph` asks the box a question in GraphQL and prints the answer as
+JSON:
 
 ```sh
-losos call GET /api/state
+losos graph '{ boxState { mode } }'
 ```
 
-It exits 1 when the box answers with an error, so a script can check it.
+It exits 1 when the box answers with an error, so a script can check it. The
+document's variables go after it as a JSON object, and `-` in its place reads
+it from stdin:
+
+```sh
+losos graph - < question.graphql
+```
+
+`losos call` sends one request to an edge and prints the answer.
 `losos --help` lists every command.
 
 `login` in a script prints the same link and waits. When the certificate is

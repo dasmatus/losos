@@ -2019,67 +2019,6 @@ export function postVmListingClose(
   return marketPost("/api/vms/listings/close", { listing_id: listingId }, options);
 }
 
-/** POST /api/vms/images/remove — delete one of this box's images. */
-export function postVmImageRemove(
-  uploadId: string,
-  options: RequestOptions = {},
-): Promise<MarketActionResponse> {
-  return marketPost("/api/vms/images/remove", { upload_id: uploadId }, options);
-}
-
-export interface VmImageStored {
-  upload_id: string;
-  size: number;
-  min_disk_gib: number;
-}
-
-/** PUT /api/vms/images?name=&efi= — stream a QCOW2 to the edge.
- *
- * XMLHttpRequest rather than fetch, because a disk image is gigabytes and
- * fetch reports no upload progress. `onProgress` gets 0 to 100. The token
- * rules are `call`'s: a 401 drops the stored token. */
-export function putVmImage(
-  file: Blob,
-  { name, efi }: { name: string; efi: boolean },
-  { onProgress, signal }: { onProgress?: (percent: number) => void; signal?: AbortSignal } = {},
-): Promise<VmImageStored> {
-  return new Promise((resolve, reject) => {
-    const xhr = new XMLHttpRequest();
-    const query = new URLSearchParams({ name });
-    if (efi) query.set("efi", "1");
-    xhr.open("PUT", `/api/vms/images?${query.toString()}`);
-    const bearer = getToken();
-    if (bearer !== null) xhr.setRequestHeader("Authorization", `Bearer ${bearer}`);
-    xhr.setRequestHeader("Content-Type", "application/octet-stream");
-    xhr.upload.onprogress = (event) => {
-      if (event.lengthComputable && onProgress !== undefined) {
-        onProgress((event.loaded / event.total) * 100);
-      }
-    };
-    xhr.onload = () => {
-      let body: unknown = null;
-      try {
-        body = JSON.parse(xhr.responseText);
-      } catch {
-        /* nginx's own page, not lososd's JSON */
-      }
-      if (xhr.status === 401) {
-        dropToken();
-        reject(new ApiError(401, "unauthorized"));
-      } else if (xhr.status >= 200 && xhr.status < 300) {
-        resolve(body as VmImageStored);
-      } else {
-        const said = (body as { error?: unknown } | null)?.error;
-        reject(new ApiError(xhr.status, typeof said === "string" && said.length > 0 ? said : `HTTP ${xhr.status}`));
-      }
-    };
-    xhr.onerror = () => reject(new ApiError(0, "the upload was cut off"));
-    xhr.onabort = () => reject(new DOMException("aborted", "AbortError"));
-    signal?.addEventListener("abort", () => xhr.abort(), { once: true });
-    xhr.send(file);
-  });
-}
-
 // ── Installed apps ────────────────────────────────────────────────────────
 
 /* Apps the owner installed in the LosOS app format, each run as a
@@ -4482,8 +4421,8 @@ export function deleteCalendarEvent(id: string, occurrence?: string): Promise<{ 
 export async function calendarInvite(id: string): Promise<string> {
   const response = await fetch(`${CALENDAR}/events/${encodeURIComponent(id)}/invite`, { cache: "no-store" });
   if (!response.ok) {
-    const { message, ...rest } = await errorBody(response);
-    throw new ApiError(response.status, message, rest);
+    const { message, details } = await errorBody(response);
+    throw refusal(response.status, message, details, { anonymous: true });
   }
   return response.text();
 }

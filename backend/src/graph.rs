@@ -9,6 +9,7 @@ use losos_graph::{Answer, Call, Carried, Carrier, Payload, Schema};
 use serde_json::json;
 
 use crate::access::{Hop, RawAnswer, RawCall};
+use crate::graph_text::GraphText;
 
 /// The schema compiled into lososd.
 pub(crate) struct Graph;
@@ -19,8 +20,7 @@ impl Graph {
     /// When the files under `backend/graphql/` make no schema, which the
     /// tests below rule out before a build ships.
     pub(crate) fn schema() -> Schema {
-        Schema::parse(include_str!(concat!(env!("OUT_DIR"), "/schema.graphql")))
-            .unwrap_or_else(|bad| panic!("backend/graphql: {bad}"))
+        Schema::parse(GraphText::whole()).unwrap_or_else(|bad| panic!("backend/graphql: {bad}"))
     }
 }
 
