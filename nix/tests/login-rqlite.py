@@ -73,8 +73,10 @@ with subtest("the secrets are for rqlite alone"):
         assert mode == "600 losos-login", f"{name}: {mode}"
     one.fail(f"runuser -u nobody -- cat {RUN}/auth.json")
     one.succeed(f"runuser -u nobody -- cat {RUN}/cert.pem")
-    one.fail(f"grep -aF {PASSWORD} /proc/[0-9]*/cmdline")
-    one.fail(f"journalctl -b --no-pager | grep -F {PASSWORD}")
+    # Written so that the search does not find its own command line.
+    pattern = f"[{PASSWORD[0]}]{PASSWORD[1:]}"
+    one.fail(f"grep -a '{pattern}' /proc/[0-9]*/cmdline")
+    one.fail(f"journalctl -b --no-pager | grep '{pattern}'")
 
 with subtest("the LAN reaches the node port alone, and only with a known certificate"):
     stranger.fail(f"curl -sk --max-time 5 https://{ONE}:4001/")

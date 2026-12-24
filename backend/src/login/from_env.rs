@@ -45,8 +45,8 @@ impl Login {
         let rqlite = RqliteAt::from_env()
             .and_then(|access| access.as_ref().map(OwnStore::rqlite).transpose());
         let store = rqlite.unwrap_or_else(|error| {
-            tracing::error!(?error, "bad LOSOS_LOGIN_RQLITE_URL");
-            None
+            tracing::error!(?error, "LosOS Login's rqlite cannot be opened");
+            Some(OwnStore::Unusable(format!("{error:#}")))
         });
         let store = store.unwrap_or_else(|| {
             OwnStore::new(sqlite_file::SqliteFile::from_env(

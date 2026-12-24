@@ -13,6 +13,9 @@ use crate::signon::sql::{RqliteAt, SqlDb};
 pub(super) enum OwnStore {
     File(SqliteFile),
     Rqlite(SqlDb),
+    /// rqlite was asked for in a way nothing can open. Never the old
+    /// session file instead: its factors are out of date.
+    Unusable(String),
 }
 
 impl OwnStore {
@@ -40,6 +43,7 @@ impl OwnStore {
                 summary
             }
             OwnStore::Rqlite(db) => Rows::new(db).summary(name).ok(),
+            OwnStore::Unusable(_) => None,
         };
         let summary = summary.unwrap_or_default();
         Factors {
@@ -67,6 +71,7 @@ impl OwnStore {
                 done
             }
             OwnStore::Rqlite(db) => Rows::new(db).remove_all(name).map_err(failed),
+            OwnStore::Unusable(why) => Err(failed(anyhow::anyhow!("{why}"))),
         }
     }
 }
