@@ -49,6 +49,9 @@ export function hookCratesFor(files: string): string[] {
       want.add("edge/vercel");
       want.add("admin-ui/tui");
     }
+    if (f.startsWith("backend/jobs/") || f.startsWith("backend/states/")) {
+      for (const c of ["backend", "edge/registrar", "edge/vercel"]) want.add(c);
+    }
     if (f.startsWith("backend/jobs/")) for (const c of ["backend", "edge/registrar", "edge/vercel"]) want.add(c);
     // The edge's schema, which the registrar serves and lososd asks, and the
     // crate it is served with.

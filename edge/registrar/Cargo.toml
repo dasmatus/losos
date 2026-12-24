@@ -63,6 +63,8 @@ futures-util = { version = "0.3", default-features = false }
 losos-access = { path = "../../backend/access" }
 # Run-once jobs on the mesh's Swarm (src/server/jobs.rs), shared with lososd.
 losos-jobs = { path = "../../backend/jobs" }
+# Every state and status word, as one enum.
+losos-states = { path = "../../backend/states" }
 # The edge's GraphQL (`server/graph.rs`): its schema, which the boxes read
 # from the same files, and the crate every LosOS service serves GraphQL with.
 losos-edge-graph = { path = "../graph" }

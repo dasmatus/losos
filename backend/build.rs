@@ -150,7 +150,7 @@ struct GraphFiles;
 
 impl GraphFiles {
     /// Join them, in name order, into `OUT_DIR/schema.graphql`, which
-    /// `src/graph.rs` reads.
+    /// `src/graph_text.rs` reads.
     fn join(manifest_dir: &Path, out_dir: &Path) {
         let folder = manifest_dir.join("graphql");
         println!("cargo:rerun-if-changed={}", folder.display());

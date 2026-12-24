@@ -63,8 +63,8 @@ losos-edge-graph = { path = "../edge/graph" }
 losos-graph = { path = "graph" }
 # Run-once jobs on the Swarm (src/jobs/), the same rules the edge runs.
 losos-jobs = { path = "jobs" }
-# The path rule, which edge to use (src/edge.rs re-exports it): its own crate
-# so that LosOS Desktop's network machine picks an edge the same way.
+losos-states = { path = "states" }
+# Which edge to use (src/edge.rs), shared with LosOS Desktop's network machine.
 losos-edge-path = { path = "edge-path" }
 # The people, group and sign-in rules (src/people.rs, src/signon/), no_std.
 losos-people-core = { path = "people-core" }
