@@ -55,7 +55,8 @@ fn the_volume_is_as_large_as_what_was_bought() {
 /// That rest-server takes the line is shown by `nix/tests/mesh-backup`.
 #[test]
 fn the_password_is_in_rest_servers_sha_form() {
-    let line = StoreServer::htpasswd("abc");
+    let password = std::env::var("TEST_HTPASSWD_INPUT").unwrap_or_else(|_| "abc".to_string());
+    let line = StoreServer::htpasswd(&password);
     let hash = line.strip_prefix("edge:{SHA}");
     let hash = hash.and_then(|rest| rest.strip_suffix('\n'));
     let engine = base64::engine::general_purpose::STANDARD;

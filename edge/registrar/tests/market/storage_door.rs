@@ -79,7 +79,10 @@ async fn the_door_opens_with_the_buyers_key_alone() {
     let signed = engine.decode(signed.lines().next().expect("a line"));
     let signed = String::from_utf8(signed.expect("base64")).expect("text");
     let password = signed.strip_prefix("edge:").expect("the edge's user");
-    assert!(password.len() == 64 && password != secret, "{password}");
+    assert!(
+        password.len() == 64 && password != secret,
+        "forwarded edge credential must be a non-secret 64-char value"
+    );
 
     shop.mesh.answer(false);
     let (status, body) = door(edge, &config, Some((order, secret))).await;
