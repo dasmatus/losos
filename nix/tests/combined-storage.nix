@@ -1,4 +1,4 @@
-# nixos-test-vms config for Settings › Mesh's Combined storage section
+# nixos-test-vms config for the Storage page's Combined storage section
 # (admin-ui/app/src/screens/settings/mesh-storage.tsx, GET /api/hive/storage,
 # backend/volumes/src/survey.rs).
 #

@@ -24,8 +24,13 @@ impl Eva {
         people
             .add("eva", "Eva Nová", "eva@example.org", &secret, groups)
             .expect("add");
-        let key = SealKey::from_material(Token::fresh().expect("random").expose().as_bytes())
-            .expect("a key");
+        let key = SealKey::from_material(
+            Token::fresh(&losos_ctl::ring_crypto::RingCrypto)
+                .expect("random")
+                .expose()
+                .as_bytes(),
+        )
+        .expect("a key");
         let service = Service::new(people, Store::memory().expect("store")).with_seal(key);
         Eva {
             service: web::Data::new(service),
@@ -36,7 +41,7 @@ impl Eva {
     /// Random URL-safe text, drawn again until it meets the password rules.
     fn fresh_password() -> String {
         loop {
-            let token = Token::fresh().expect("random");
+            let token = Token::fresh(&losos_ctl::ring_crypto::RingCrypto).expect("random");
             if validate_password(token.expose()).is_ok() {
                 return token.expose().to_owned();
             }

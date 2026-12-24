@@ -49,7 +49,9 @@ lososd, the registrar and the client) over `backend/access-core` (its
 `backend/graph` (`losos-graph`, GraphQL over a service's routes),
 `backend/edge-path` (lososd's edge
 path rule, also read by LosOS Desktop's network machine), `backend/hivemind`
-and `backend/hivemind-server`, `backend/volumes`, `backend/plugins/*`
+and `backend/hivemind-server`, `backend/people-core` and `backend/sign-in-core`
+(the people, group, section and LosOS Login rules, `no_std`; `backend/src`
+adds the files, the clock and ring), `backend/volumes`, `backend/plugins/*`
 (lososd's WebAssembly plugins, their SDK and WIT, linted for the host and
 wasm32), `backend/tear`, `edge/registrar/`, `edge/vercel/` (outside the
 flake), `tools/speedrun/*`, the terminal client `admin-ui/tui`, Diagrams'
@@ -258,7 +260,7 @@ one hash, `installFor "<package>"`, the `nodeModules` passthru); `nix/tests/admi
   Matrix id `@<name>:<server>`. Calls are a MatrixRTC application of
   their own, `org.losos.call`, one slot per room (`org.losos.call#room`,
   `src/chat/rtc.ts`): `m.call` is LiveKit-only, and this one is str0m.
-  A membership is a sticky `org.matrix.msc4143.rtc.member` event (MSC4354)
+  A membership is a sticky `m.rtc.member` event (MSC4354)
   with a delayed leave (MSC4140), both of which only Synapse has; each
   publishes an `org.losos.sfu` transport, and the page always dials its own
   `/calls/api/ws`. The SFU also tells every page of a person's what rings
