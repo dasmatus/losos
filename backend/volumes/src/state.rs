@@ -12,6 +12,18 @@ pub struct About {
     pub peers: Vec<String>,
     pub shares: bool,
     pub free: u64,
+    /// What its copies take on its disk, in bytes; an older box leaves it out.
+    #[serde(default)]
+    pub used: u64,
+}
+
+impl About {
+    /// Whether each of the two is paired with the other, so both can hold
+    /// copies of one volume.
+    #[must_use]
+    pub fn paired_with(&self, other: &Self) -> bool {
+        self.peers.contains(&other.name) && other.peers.contains(&self.name)
+    }
 }
 
 /// One copy as its box sees it.
