@@ -771,6 +771,10 @@ one hash, `installFor "<package>"`, the `nodeModules` passthru); `nix/tests/admi
   Offered only to a box with `sharingMyStorage` (lososd's `/api/vms`, the
   SPA's `/machines`); uploads stream through lososd to the edge's merged
   transfer router, outside the guard's body limit.
+  An image can also come out of the caller's own files in LosOS Cloud
+  (`backend/src/vm_upload/`, `/api/vms/images/cloud`): lososd copies it, one
+  at a time, and the edge keeps it unencrypted.
+  `nix/tests/cloud-image.nix` boots an edge and a box for it.
   `nix/tests/swarm-machines.nix` boots one and tries to get out of it.
 - `nix/fast-build.nix`: every Rust binary links with lld and compiles
   through ccache and sccache, in shells and in `nix build` alike.

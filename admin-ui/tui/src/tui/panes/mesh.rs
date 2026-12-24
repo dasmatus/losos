@@ -2,9 +2,11 @@
 
 use super::super::form::{SettingKey, Settings};
 use super::super::model::{Control, EditTarget, PaneModel, Row, Section, Span, Tone};
+use super::super::resources::Read;
 use super::{
     describe_window, edge_status_section, form_loading, hour_strip, settings_base, Ctx, PaneId,
 };
+use crate::graph::Ask;
 use crate::i18n::t;
 use crate::theme::C;
 use crate::tr;
@@ -13,7 +15,7 @@ use serde_json::Value;
 impl Ctx<'_> {
     pub(super) fn mesh(&self) -> PaneModel {
         let base = settings_base(PaneId::Mesh);
-        let edge = self.res.get("/api/edge");
+        let edge = self.res.get(Read::Box(Ask::EdgeStatus));
         let mut sections = Vec::new();
         let reachable = edge.data().map(|e| e["reachable"] == Value::Bool(true));
 
