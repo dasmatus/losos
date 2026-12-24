@@ -76,6 +76,12 @@
       "why": "Run-once jobs on a Docker Swarm: the request, the service, the state and the logs. Pure, so that backend and edge/registrar run jobs the same way."
     },
     {
+      "path": "backend/states",
+      "fmt": true,
+      "test": true,
+      "why": "Every state and status word LosOS writes, as one enum of one byte. no_std, no alloc; lososd and edge/registrar depend on it by path."
+    },
+    {
       "path": "backend/machine",
       "fmt": true,
       "test": true,

@@ -6562,6 +6562,7 @@ dependencies = [
  "losos-plugin-host",
  "losos-report",
  "losos-sheets-core",
+ "losos-states",
  "losos-trace",
  "losos-unit-watch",
  "losos-widget",
@@ -6810,6 +6811,7 @@ version = "0.1.0"
 dependencies = [
  "losos-ai-guard",
  "losos-plugin",
+ "losos-states",
  "serde",
  "serde_json",
 ]
@@ -6822,6 +6824,7 @@ dependencies = [
  "losos-page",
  "losos-plugin",
  "losos-report",
+ "losos-states",
  "serde",
  "serde_json",
 ]
@@ -7039,6 +7042,14 @@ name = "losos-sheets-core"
 version = "0.1.0"
 source = "git+https://github.com/losos-project/common?rev=3f38aa1b1040a428c37cf07f2204f33283270a61#3f38aa1b1040a428c37cf07f2204f33283270a61"
 dependencies = [
+ "serde_json",
+]
+
+[[package]]
+name = "losos-states"
+version = "0.1.0"
+dependencies = [
+ "serde",
  "serde_json",
 ]
 
