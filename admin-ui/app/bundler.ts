@@ -32,12 +32,13 @@ const SONNER = { file: /[\\/]node_modules[\\/]sonner[\\/]dist[\\/]index\.m?js$/,
 /* MediaPipe's tasks-vision posts usage counts to Google every minute, from
  * a logger nothing in its API turns off. The page's CSP refuses the
  * request anyway, but each refusal is a console error on a call. This
- * empties the logger's queue before it is sent, so nothing leaves the
- * page and nothing is refused. */
+ * empties the logger's queue (`j`) before it is sent, so nothing leaves
+ * the page and nothing is refused. The rule names the queue, so a release
+ * that renames it fails the build. */
 const MEDIAPIPE = {
   file: /[\\/]node_modules[\\/]@mediapipe[\\/]tasks-vision[\\/]vision_bundle\.m?js$/,
-  from: "flush(t,e){if(this.error)",
-  to: "flush(t,e){this.i=[];if(this.error)",
+  from: 'flush(t,e){if(this.error)e?.("net-send-failed");else if(0===this.j.length)',
+  to: 'flush(t,e){this.j=[];if(this.error)e?.("net-send-failed");else if(0===this.j.length)',
 };
 
 /* The files whose `new URL("…", import.meta.url)` are rewritten: our own

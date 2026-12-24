@@ -657,7 +657,7 @@
     "nix/tests/box-wallet-name.ts": 242,
     "nix/tests/calendar-browser.ts": 418,
     "nix/tests/calendar.nix": 612,
-    "nix/tests/calls.nix": 1497,
+    "nix/tests/calls.nix": 1487,
     "nix/tests/channels.nix": 324,
     "nix/tests/chat-browser.ts": 577,
     "nix/tests/chat.nix": 567,

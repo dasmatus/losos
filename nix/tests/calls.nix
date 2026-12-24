@@ -288,18 +288,7 @@ in
 pkgs.testers.nixosTest {
   name = scenario.name or (if throughEdge then "losos-calls-edge" else "losos-calls");
 
-  extraPythonPackages = p: [
-    # Playwright for Python from a git checkout of its tag: the release
-    # tarball nixpkgs pins no longer matches its hash.
-    (p.playwright.overridePythonAttrs (_: {
-      src = pkgs.fetchgit {
-        name = "source";
-        url = "https://github.com/microsoft/playwright-python";
-        rev = "refs/tags/v1.63.0";
-        hash = "sha256-RwIn+0EcHnStjORVFmT7gp4bGjl+qer1FgtI3+aPF2w=";
-      };
-    }))
-  ];
+  extraPythonPackages = p: [ p.playwright ];
 
   nodes = {
     box =
@@ -770,8 +759,8 @@ pkgs.testers.nixosTest {
     """
 
     def person(name):
-        browser = browsers[name]
-        context = browser.new_context(
+        filmed = name == "matus" and FILMING
+        context = browsers[name].new_context(
             viewport={"width": 1280, "height": 900},
             device_scale_factor=2,
             color_scheme="dark",
@@ -779,7 +768,8 @@ pkgs.testers.nixosTest {
             timezone_id="Europe/Bratislava",
             reduced_motion="reduce",
             ignore_https_errors=True,
-            **({"record_video_dir": f"{FILM}/raw", "record_video_size": {"width": 2560, "height": 1800}} if name == "matus" and FILMING else {}),
+            record_video_dir=f"{FILM}/raw" if filmed else None,
+            record_video_size={"width": 2560, "height": 1800} if filmed else None,
         )
         context.add_init_script(f"for (const k of ['losos-tour', 'losos-tour:{name}']) localStorage.setItem(k, 'seen');")  # tour taken
         if name == "matus":
@@ -1339,7 +1329,7 @@ pkgs.testers.nixosTest {
                 break
             time.sleep(2)
         assert {e["sender"] for e in sealed} == {f"@{n}:{HOST}" for n in ("matus", "eva", "jan")}, sticky
-        assert all(e in sealed or (e["type"] == "org.matrix.msc4143.rtc.member"
+        assert all(e in sealed or (e["type"] == "m.rtc.member"
                                    and set(e["content"]) == {"slot_id", "msc4354_sticky_key"})
                    for e in sticky), sticky
         def leaves(n):
