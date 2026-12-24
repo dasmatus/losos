@@ -71,7 +71,10 @@ async fn tasks_are_read_with_their_state_and_error() {
     )]);
     let tasks = engine.tasks(json!({ "label": ["a=b"] })).await;
     let task = &tasks.expect("tasks")[0];
-    assert_eq!((task.state.as_str(), &task.node), ("pending", &None));
+    assert_eq!(
+        (task.state, &task.node),
+        (losos_states::State::Pending, &None)
+    );
     assert_eq!(task.error, "no suitable node");
     assert_eq!(task.exit_code, None);
 }

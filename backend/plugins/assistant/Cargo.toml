@@ -13,6 +13,7 @@ crate-type = ["cdylib", "rlib"]
 [dependencies]
 losos-ai-guard.workspace = true
 losos-plugin.workspace = true
+losos-states.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 

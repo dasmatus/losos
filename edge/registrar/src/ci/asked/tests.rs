@@ -1,5 +1,5 @@
 use super::super::testing::Bench;
-use super::super::{JobState, Report, MAX_LOG_BYTES};
+use super::super::{Report, State, MAX_LOG_BYTES};
 
 #[tokio::test(start_paused = true)]
 async fn a_job_named_twice_is_answered_once() {
@@ -20,7 +20,7 @@ async fn long_logs_come_in_several_answers_and_whole() {
         bench.claim("boxb").await.unwrap();
         let end = Report {
             log: line.clone(),
-            state: Some(JobState::Success),
+            state: Some(State::Success),
             exit_code: Some(0),
             outputs: serde_json::json!({ "size": "12" }).as_object().cloned(),
         };
@@ -37,12 +37,12 @@ async fn long_logs_come_in_several_answers_and_whole() {
         assert!(carried <= 4 * MAX_LOG_BYTES);
         read += carried;
         for view in &views {
-            assert_eq!(view.exit_code.is_some(), view.state == "success");
-            assert_eq!(view.outputs.is_some(), view.state == "success");
+            assert_eq!(view.exit_code.is_some(), view.state == State::Success);
+            assert_eq!(view.outputs.is_some(), view.state == State::Success);
         }
         asked = views
             .into_iter()
-            .filter(|view| view.state != "success")
+            .filter(|view| view.state != State::Success)
             .map(|view| (view.id, view.log_len))
             .collect();
         answers += 1;

@@ -7,7 +7,7 @@
 use std::collections::HashMap;
 use std::path::PathBuf;
 
-use super::{Ci, CiError, Job, JobState};
+use super::{Ci, CiError, Job, State};
 
 /// The bounds the edge keeps artifacts to.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -130,7 +130,7 @@ impl Ci {
     /// Checks that `runner` runs job `id` now.
     fn runs(jobs: &HashMap<String, Job>, runner: &str, id: &str) -> Result<(), CiError> {
         let job = jobs.get(id).ok_or(CiError::NotFound)?;
-        if job.runner.as_deref() == Some(runner) && job.state == JobState::Running {
+        if job.runner.as_deref() == Some(runner) && job.state == State::Running {
             Ok(())
         } else {
             Err(CiError::Forbidden)
@@ -144,7 +144,7 @@ impl Ci {
             .get(id)
             .filter(|j| j.origin == origin)
             .ok_or(CiError::NotFound)?;
-        if job.state.finished() {
+        if job.state.is_over() {
             Ok(())
         } else {
             Err(CiError::Invalid("the job is not over yet"))

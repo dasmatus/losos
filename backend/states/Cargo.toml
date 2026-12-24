@@ -1,0 +1,20 @@
+# The one list of words LosOS uses for a state or a status, as one enum.
+# lososd, its sibling services, its plugins and the registrar all read and
+# write their states through it. Pure: it holds no data and does no I/O.
+[package]
+name = "losos-states"
+version = "0.1.0"
+edition = "2021"
+publish = false
+authors = ["Matus Mastena <shadiness9530+ou1rlygj@pm.me>"]
+description = "Every state a LosOS job, status, share or box may be in, as one enum"
+license = "AGPL-3.0-or-later"
+
+[dependencies]
+serde = { version = "1", default-features = false }
+
+[dev-dependencies]
+serde_json = "1"
+
+[lints]
+workspace = true

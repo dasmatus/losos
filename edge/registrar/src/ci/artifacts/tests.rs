@@ -1,4 +1,4 @@
-use super::super::{Ci, CiError, JobSpec, JobState, Report};
+use super::super::{Ci, CiError, JobSpec, Report, State};
 use super::ArtifactLimit;
 use std::time::Duration;
 
@@ -37,7 +37,7 @@ async fn the_runner_puts_and_the_sender_takes_once() {
         "not over yet"
     );
     let end = Report {
-        state: Some(JobState::Success),
+        state: Some(State::Success),
         ..Report::default()
     };
     ci.update("boxb", &id, end).await.unwrap();
