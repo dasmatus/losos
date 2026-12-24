@@ -4,49 +4,10 @@
 //! that owns the run, whichever box built it. A later job gets them back
 //! in its commit archive, under [`Bundle::dir`], for `download-artifact`.
 
+pub use losos_ci_core::artifact::{Artifact, Limit};
+
 use std::io::Write;
 use std::path::{Path, PathBuf};
-
-/// The bounds an artifact keeps to.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Limit {
-    /// One artifact, gzipped, in bytes: what the edge carries.
-    Bytes = 24 * 1024 * 1024,
-    /// What one artifact may read in before it is gzipped.
-    Raw = 256 * 1024 * 1024,
-    /// Artifacts one job may keep.
-    PerJob = 16,
-    /// The longest name.
-    NameLen = 100,
-}
-
-impl Limit {
-    #[must_use]
-    pub fn get(self) -> usize {
-        self as usize
-    }
-}
-
-/// One kept artifact.
-#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize)]
-pub struct Artifact {
-    pub job: i64,
-    pub name: String,
-    pub size: u64,
-}
-
-impl Artifact {
-    /// Whether `name` may name an artifact: letters, digits, `.`, `_`, `-`.
-    #[must_use]
-    pub fn valid_name(name: &str) -> bool {
-        !name.is_empty()
-            && name.len() <= Limit::NameLen.get()
-            && !name.starts_with('.')
-            && name
-                .bytes()
-                .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'.' | b'_' | b'-'))
-    }
-}
 
 /// The artifacts of every job, in one directory.
 #[derive(Debug, Clone)]
@@ -72,7 +33,7 @@ impl Store {
         if !Artifact::valid_name(name) {
             return None;
         }
-        let p = self.job_dir(job).join(format!("{name}.tar.gz"));
+        let p = self.job_dir(job).join(Artifact::file(name));
         p.is_file().then_some(p)
     }
 
@@ -81,23 +42,12 @@ impl Store {
     /// # Errors
     /// When reading or writing the files fails.
     pub fn put(&self, job: i64, name: &str, data: &[u8], taken: &[Artifact]) -> anyhow::Result<()> {
-        if !Artifact::valid_name(name) {
-            anyhow::bail!("{name:?} is not an artifact name: letters, digits, . _ and -");
-        }
-        if data.len() > Limit::Bytes.get() {
-            anyhow::bail!("{name} is over {} MiB", Limit::Bytes.get() >> 20);
-        }
-        if taken.iter().any(|a| a.name == name) {
-            anyhow::bail!("the run already has an artifact named {name}");
-        }
-        if taken.iter().filter(|a| a.job == job).count() >= Limit::PerJob.get() {
-            anyhow::bail!("a job keeps at most {} artifacts", Limit::PerJob.get());
-        }
+        Artifact::admit(job, name, data.len(), taken).map_err(anyhow::Error::msg)?;
         let dir = self.job_dir(job);
         std::fs::create_dir_all(&dir)?;
         let tmp = dir.join(format!(".{name}.part"));
         std::fs::write(&tmp, data)?;
-        std::fs::rename(&tmp, dir.join(format!("{name}.tar.gz")))?;
+        std::fs::rename(&tmp, dir.join(Artifact::file(name)))?;
         Ok(())
     }
 
@@ -111,10 +61,7 @@ impl Store {
             };
             for e in entries.flatten() {
                 let file = e.file_name().to_string_lossy().into_owned();
-                let Some(name) = file.strip_suffix(".tar.gz") else {
-                    continue;
-                };
-                if Artifact::valid_name(name) {
+                if let Some(name) = Artifact::of_file(&file) {
                     let size = e.metadata().map_or(0, |m| m.len());
                     out.push(Artifact {
                         job,
@@ -166,7 +113,7 @@ impl Bundle {
                     h.set_size(data.len() as u64);
                     h.set_mode(0o644);
                     h.set_cksum();
-                    let path = format!("{}/{}.tar.gz", Bundle::dir(), a.name);
+                    let path = format!("{}/{}", Bundle::dir(), Artifact::file(&a.name));
                     if tar.append_data(&mut h, path, data.as_slice()).is_err() {
                         left_out.push(a.name.clone());
                     }
