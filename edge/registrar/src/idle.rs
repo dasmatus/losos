@@ -32,12 +32,18 @@
 //! precision: this value is read at most once per heartbeat and a single noisy
 //! sample would cost the mesh a migration.
 //!
+//! The mesh's own jobs are left out of it ([`OwnerMeter`]).
+//!
 //! What it cannot see is a box that is busy in a way that does not load the
 //! CPU — a large upload filling the disk, say. That is an honest gap rather
 //! than a defect to paper over: the mesh workload it would be sharing with is
 //! CPU work, so CPU pressure is the contention that matters.
 
 use std::fs;
+
+mod owner;
+
+pub(crate) use owner::OwnerMeter;
 
 /// Default: the box is considered free below a quarter of a core's worth of
 /// one-minute load per CPU.
@@ -68,7 +74,7 @@ pub(crate) fn parse_loadavg(contents: &str, cpus: usize) -> Option<f64> {
 /// "idle when the load happens to read exactly zero". An operator who sets 0
 /// is asking to withdraw the box from compute sharing, and should get that
 /// rather than a coin flip.
-pub(crate) fn is_idle(load: f64, threshold: f64) -> bool {
+fn is_idle(load: f64, threshold: f64) -> bool {
     load < threshold
 }
 

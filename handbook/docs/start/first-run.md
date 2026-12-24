@@ -5,8 +5,8 @@ sidebar_position: 3
 
 # The first run
 
-The first time you open the box's address, the admin pages show a three-step
-wizard. Do it soon after the install, from a computer on your own network.
+The first time you open the box's address, the admin pages show a five-step
+setup, one page per step. Do it soon after the install, from a computer on your own network.
 Whoever finishes the wizard first owns the box.
 
 ## Step 1: Trust this box
@@ -54,7 +54,7 @@ Then restart the browser and reopen the page at `https://<name>.local` or
 If it goes wrong, see the
 [certificate warning](../troubleshooting/certificate-warning) page.
 
-## Step 2: Choose how you sign in
+## Step 2: One password for everything
 
 Choose a **sign-in name** and set the **owner password**. The name is lower
 case. It starts with a letter, then letters, digits, `.`, `_` or `-`, at most
@@ -73,29 +73,32 @@ reason. It continues on its own.
 
 <img src={require("../img/wizard-step2-waiting.png").default} alt="Step 2 while LosOS Cloud is still installing itself: the page says what it is waiting for and continues on its own." width="520" />
 
+## Step 3: Keep the spare key
+
 :::warning[The spare key is shown once]
-When the password is set, the page shows the **spare admin key** once: 64
+The page shows the **spare admin key** once: 64
 characters, with **Copy** and **Print** buttons. Print it or write it down and
 keep it away from the box. It opens the admin pages when LosOS Login is not
 answering. The page cannot show it again. See
 [Sign-in and the spare key](../manual/sign-in-and-spare-key).
 :::
 
-When the password is set, the step also shows two rows, and both take the
-password you just set:
+Under the key is **Your LosOS Cloud account**, the account you type in the
+desktop and phone apps, with the password you just set.
 
-- **Your name on LosOS Login**: your new sign-in name. It opens the admin
-  pages.
-- **Your LosOS Cloud account**: the account you type in the desktop and
-  phone apps.
+<img src={require("../img/wizard-step3-spare-key.png").default} alt="Step 3: the spare admin key with Copy the key and Print, and your LosOS Cloud account under it." width="520" />
 
-<img src={require("../img/wizard-step2-spare-key.png").default} alt="Step 2 after the password is set: your name on LosOS Login, your LosOS Cloud account, and the spare admin key shown once with Copy and Print." width="520" />
+## Step 4: Add a passkey
 
-You can add a **passkey** for LosOS Cloud later, from the security settings
-inside LosOS Cloud, so a phone or a laptop can sign in to your files without
-typing the password.
+A **passkey** signs you in on this device with your face, your fingerprint or
+your screen lock. **Create passkey** makes one, and **Not now** leaves it. You
+can add one later from the security settings. The phone and computer apps
+keep using the password. Browsers make passkeys on encrypted pages only, so
+on a page opened over plain http the step says that a passkey can wait.
 
-## Step 3: Your desktop
+<img src={require("../img/wizard-step4-passkey.png").default} alt="Step 4: Back, Not now and Create passkey." width="520" />
+
+## Step 5: Nearly home
 
 The wizard signs you in to LosOS Login with the name and password from
 step 2, so you type nothing more. On a new box LosOS Login starts only once
@@ -104,7 +107,7 @@ your desktop appears behind the card, already signed in: the admin pages'
 overview with your name in the top bar. **Let's go** grows it to the whole
 window. From here on, see [The admin pages](../manual/admin-pages).
 
-![Step 3: the signed-in desktop behind the card, which says "This is your desktop, and you are signed in as matus", with Back and Let's go.](../img/wizard-step3-desktop.png)
+![Step 5: the signed-in desktop behind the card, which says "Welcome home" and "You are signed in as matus", with Back and Let's go.](../img/wizard-step5-desktop.png)
 
 If you reload the page on this step, it asks for the password once more,
 because it never stores it. On a page opened over plain http, or on a box

@@ -1,6 +1,6 @@
 # losos-apps, the job lososd runs as a `systemd-run` transient unit, one
 # per app (`losos-app-<name>`): `install` shapes an app's Compose file and
-# starts it as quadlets, `remove` takes it away. It reads the app and its
+# deploys it as a stack, `remove` takes it away. It reads the app and its
 # account from the app's record and writes the outcome back to it.
 #
 # A transient unit, like a backup: lososd runs with ProtectHome=true, and
@@ -17,24 +17,19 @@ let
   inherit (common)
     appsRepo
     builtinTaken
-    heldDir
-    kubeconfig
-    localCluster
+    deploy
     pkg
-    podmanHome
-    podmanRoot
-    quadletDir
+    repoHome
     reservedArg
     stateDir
     traefikApi
     traefikDir
     ;
-  repoFunctions = import ./job-repo.nix { inherit appsRepo podmanHome; };
+  repoFunctions = import ./job-repo.nix { inherit appsRepo repoHome; };
 in
 pkgs.writeShellApplication {
   name = "losos-apps";
   runtimeInputs = [
-    pkgs.kubectl
     pkgs.jq
     pkgs.yq-go
     pkgs.curl
@@ -43,8 +38,8 @@ pkgs.writeShellApplication {
     pkgs.gnutar
     pkgs.gitMinimal
     pkgs.util-linux
-    config.systemd.package
     pkg
+    deploy
   ];
   text = ''
     action=''${1:?install or remove}
@@ -54,7 +49,6 @@ pkgs.writeShellApplication {
     route_file="${traefikDir}/$release.yml"
     run_as=$(jq -r '.runAs' "$record")
     kind=$(jq -r '.kind // "chart"' "$record")
-    unit="losos-podman-app@$release.service"
     report="$dir/render.json"
 
     # phase, message, app port (or "null")
@@ -74,13 +68,15 @@ pkgs.writeShellApplication {
 
     ${repoFunctions}
 
-    # The LAN port opens once Traefik has the route: from the containers'
-    # labels for a notshared app (notshared's Podman API), from a route
-    # file for any other account's. A minute without it is a failure.
+    # The LAN port opens once Traefik has read the app's route file. A
+    # minute without it is a failure.
     write_route() {
       local port=$1 front
       front=$(jq -r '.frontPort' "$record")
-      [[ "$port" =~ ^[0-9]+$ && "$front" =~ ^[0-9]+$ ]] || return 0
+      if [[ ! "$port" =~ ^[0-9]+$ || ! "$front" =~ ^[0-9]+$ ]]; then
+        rm -f "$route_file"
+        return 0
+      fi
       jq -n --arg name "app-$release" --arg ep "port-$front" --arg url "http://127.0.0.1:$port" '{
         http: {
           routers: { ($name): { entryPoints: [$ep], rule: "PathPrefix(`/`)", middlewares: ["lan-only@file"], service: $name } },
@@ -89,16 +85,8 @@ pkgs.writeShellApplication {
       }' > "$route_file.tmp"
       chmod 644 "$route_file.tmp"
       mv "$route_file.tmp" "$route_file"
-    }
-    wait_route() {
-      local provider="docker" port=$1
-      [[ "$port" =~ ^[0-9]+$ ]] || return 0
-      if [[ "$run_as" != notshared ]]; then
-        provider="file"
-        write_route "$port"
-      fi
       for _ in $(seq 1 60); do
-        curl -fsS -o /dev/null "${traefikApi}/api/http/routers/app-$release@$provider" && return 0
+        curl -fsS -o /dev/null "${traefikApi}/api/http/routers/app-$release@file" && return 0
         sleep 1
       done
       set_phase failed "The app is installed, but the box could not open its port." "$port"
@@ -121,11 +109,10 @@ pkgs.writeShellApplication {
       install:compose)
         echo "losos-apps: making $release from its compose file ($run_as)"
         rm -f "$report"
-        front=$(jq -r '.frontPort // empty' "$record")
         mkdir -p "$dir/source/files"
         if ! yq -o=json -I=0 '.' "$dir/source/compose.yaml" 2> "$dir/shape.err" \
           | losos-app-shape --release="$release" --run-as="$run_as" --reserved="${reservedArg}" \
-            --taken="$taken" --report="$report" ''${front:+--front-port="$front"} \
+            --taken="$taken" --report="$report" --daemon-uid="$(id -u "docker-$run_as")" \
             --source "$dir/source/files" 2>> "$dir/shape.err"; then
           cat "$dir/shape.err" >&2
           if [[ -e "$report" ]] && jq -e '.ok == false' "$report" > /dev/null; then
@@ -135,14 +122,13 @@ pkgs.writeShellApplication {
           fi
           exit 1
         fi
-        echo "losos-apps: starting $release"
-        if ! systemctl restart "$unit"; then
-          journalctl --unit "$unit" --lines 20 --output cat >&2 || true
-          set_phase failed "The app did not start. Its last words are in the job log."
+        echo "losos-apps: deploying $release"
+        port=$(jq '.port // null' "$report")
+        if ! losos-stack up "$run_as" "app-$release" "''${port#null}" 2> >(tee "$dir/deploy.err" >&2); then
+          set_phase failed "$(last_words "$dir/deploy.err" | sed 's/^losos-stack: //')"
           exit 1
         fi
-        port=$(jq '.port // null' "$report")
-        wait_route "$port"
+        write_route "$port"
         [[ "$run_as" == notshared ]] && { repo_store || echo "losos-apps: $release runs, but is not in the apps repo" >&2; }
         set_phase running "" "$port"
         echo "losos-apps: $release is running"
@@ -155,21 +141,12 @@ pkgs.writeShellApplication {
 
       remove:*)
         echo "losos-apps: removing $release"
-        if ! systemctl stop "$unit"; then
+        # A chart of the box's old Kubernetes is only a record by now.
+        if [[ "$kind" != chart ]] && ! losos-stack down "$run_as" "app-$release"; then
           set_phase failed "The app did not stop. Try again."
           exit 1
         fi
-        # A chart installed into the box's own cluster before apps ran on
-        # Podman alone: its namespace holds all of it, Helm's record too.
-        ${lib.optionalString localCluster ''
-          if [[ "$kind" == chart && -r ${kubeconfig} ]]; then
-            KUBECONFIG=${kubeconfig} kubectl delete namespace "losos-app-$release" --ignore-not-found --wait=false || true
-          fi
-        ''}
-        # The app user's folder: only they delete it, so no link aims root's rm.
-        runuser -u "$run_as" -- rm -rf "${podmanRoot}/$run_as/projects/$release" || true
-        rm -rf "${heldDir}/$release" "${quadletDir}/$release" "$route_file"
-        systemctl daemon-reload
+        rm -f "$route_file"
         if [[ -d ${appsRepo}/$release ]]; then
           as_owner rm -rf "${appsRepo}/$release"
           repo_commit "Remove $release" || true

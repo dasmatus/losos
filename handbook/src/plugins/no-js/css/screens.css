@@ -1,0 +1,75 @@
+/* The apps' screens: each turns into the next through a picture of the
+ * cells at 40 steps of the turn (pictures.ts). */
+[data-scene='screens'] > div {
+  animation: hb-rolled 1s linear both;
+  animation-timeline: --scene;
+  animation-range: contain;
+}
+[data-part='film'] {
+  position: relative;
+  flex: none;
+  display: block;
+  aspect-ratio: 1600 / 1125;
+  overflow: clip;
+  container-type: size;
+}
+@container (max-width: 820px) {
+  [data-part='film'] {
+    aspect-ratio: 4 / 5;
+  }
+}
+[data-part='film'] > * {
+  --step: round(clamp(0, (var(--at) * 6.6 - var(--shot) - 0.5) * 2, 1) * 39, 1);
+  --sheet: 100% calc(40 * 100cqh * 23 / 22.5);
+  --row: 0 calc(var(--step) * -100cqh * 23 / 22.5);
+  position: absolute;
+  top: 0;
+  left: 0;
+  display: block;
+  width: calc(100cqh * 1600 / 1125);
+  max-width: none;
+  height: 100cqh;
+  image-rendering: pixelated;
+}
+[data-part='film'] img {
+  display: block;
+  width: 100%;
+  max-width: none;
+  height: 100%;
+  image-rendering: auto;
+}
+[data-part='film'] > i {
+  background-position: var(--row);
+  background-size: var(--sheet);
+}
+[data-part='film'] > i + span {
+  mask-position: var(--row);
+  mask-size: var(--sheet);
+}
+
+/* The word: the drum rolls, and the chip is as wide as the words showing. */
+[data-part='drum'] {
+  --rolled: var(--to-rolled);
+  width: 0;
+  transform: translateY(calc(var(--rolled) * -1.25em));
+  transition: --rolled var(--lag);
+}
+[data-part='drum'] > :not(:first-child) {
+  width: max-content;
+}
+[data-part='widths'] {
+  display: flex;
+  height: 0;
+  visibility: hidden;
+}
+[data-part='widths'] > * {
+  display: grid;
+  animation: 1s linear both;
+  animation-timeline: --scene;
+  animation-range: contain;
+}
+[data-part='widths'] > * > * {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+}

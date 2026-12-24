@@ -18,8 +18,9 @@ wasm-bindgen --target web --out-dir ../../app/src/lab/core-pkg \
 ```
 
 `bun run lab:core` in `admin-ui/app` does both. `wasm-bindgen` in
-`Cargo.toml` is pinned to exactly the version of nixpkgs'
-`wasm-bindgen-cli`; change both together or the CLI refuses the module.
+`Cargo.toml` is pinned exactly, because the CLI refuses a module built
+against any other version. The Nix build takes the CLI that matches
+`Cargo.lock` (`nix/wasm-bindgen.nix`); a checkout needs the same one.
 
 ## Conventions
 

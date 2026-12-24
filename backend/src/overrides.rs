@@ -39,7 +39,7 @@ pub const DEFAULT_OVERRIDES_NIX: &str = r#"{ ... }:
   losos.cluster.shareCompute = false;
   losos.cluster.computeWindow.start = "23:00";
   losos.cluster.computeWindow.end = "07:00";
-  losos.hardening.apparmor = false;
+  losos.hardening.apparmor = true;
   losos.hardening.malloc = false;
   losos.hardening.nosmt = false;
   losos.hardening.usbguard = false;
@@ -47,13 +47,9 @@ pub const DEFAULT_OVERRIDES_NIX: &str = r#"{ ... }:
 "#;
 
 /// Option prefixes an older box's `overrides.nix` may still assign for things
-/// the box no longer has: its admin password (`keyring.*`), AIO defaults
-/// (`aio.*`), rathole's settings (`proxy.bootstrapTokenFile`,
-/// `proxy.noisePublicKeyFile`, `proxy.rathole.*`), and LosOS Tag's unshipped
-/// harnesses (`tag.t3Bin`, `tag.lososdBin`, `tag.opencodeBin`) and unread
-/// spillover pair (`tag.spillover*`). `modules/options.nix` accepts and ignores
-/// them so such a file evaluates; lososd drops their lines whenever it writes
-/// the file, and the gate does not hold them against an Apply.
+/// the box no longer has. `modules/options*.nix` accept and ignore them so such
+/// a file evaluates; lososd drops their lines whenever it writes the file, and
+/// the gate does not hold them against an Apply.
 pub const RETIRED: &[&str] = &[
     "keyring.",
     "aio.",
@@ -64,11 +60,14 @@ pub const RETIRED: &[&str] = &[
     "tag.lososdBin",
     "tag.opencodeBin",
     "tag.spillover",
+    "cluster.kubeletPort",
+    "cluster.k3s.",
+    "cluster.rke2.",
 ];
 
 /// Whether `key` (without `losos.`) is one of [`RETIRED`].
 pub(crate) fn is_retired(key: &str) -> bool {
-    RETIRED.iter().any(|p| key.starts_with(p))
+    RETIRED.iter().any(|p| key.starts_with(p)) || key.split('.').any(|part| part == "skypilot")
 }
 
 /// `body` without the lines that assign only retired options.
@@ -348,8 +347,8 @@ pub fn parse_settings(content: &str) -> Settings {
         ),
         // Each missing key reads FALSE, which is exactly what options.nix
         // declares as its default. So an overrides.nix written before these
-        // four existed parses to "all off" — the behaviour that box already
-        // had — rather than to anything surprising. That property is what lets
+        // four existed parses to today's defaults (AppArmor on, the rest
+        // off) rather than to anything surprising. That property is what lets
         // this land without a migration.
         hardening_apparmor: d
             .hardening_apparmor
@@ -635,6 +634,7 @@ mod tests {
         assert!(is_retired("tag.opencodeBin"));
         assert!(is_retired("tag.spilloverStart"));
         assert!(!is_retired("tag.model"));
+        assert!(is_retired("edge.gateway.skypilot.port"));
         assert_eq!(drop_retired(DEFAULT_OVERRIDES_NIX), DEFAULT_OVERRIDES_NIX);
     }
 

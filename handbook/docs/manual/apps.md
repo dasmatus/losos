@@ -35,16 +35,30 @@ travels as a `.sheets` (tar.xz) file. [LosOS Sheets](sheets) has the details.
 
 ## The Store pane \{#the-apps-pane}
 
-For each app the pane shows whether it is on, and a link. Under them,
-LosOS Cloud and LosOS Repos each have a fold of their own, closed until you
-open it. New apps come from the store, on the same page.
+**Store** in the sidebar opens onto your own apps, the apps that run on the
+box, a few things you could add, and the settings of LosOS Cloud and LosOS
+Repos. **Make an app** is at the top. Everything else has a page of its own
+under Store in the sidebar:
 
-![The Apps pane with LosOS Cloud and LosOS Repos, each with its fold.](../img/apps.png)
+- **Installed** lists all that came from the Store, where it went and when.
+- **MCP / assistants** holds add-ons for the assistants.
+- **System services**, **Automation**, **Files** and **Media** hold services
+  the box can run.
+- **Skills** and **Templates** hold instructions for the assistants and
+  documents for LosOS Office.
+- **Sharing** holds the skills and settings people on the box have shared.
+
+To look for something across all of them, use the box's search
+(`Ctrl` + `Shift` + `P`). The lists come from the internet and the box keeps
+them. If one source does not answer, the page shows the rest at once and
+names the one it could not read, with **Try again**.
+
+![The Store: your apps, the apps on the box, more to add, and the pages under Store in the sidebar.](../img/apps.png)
 
 ## Add-ons and services
 
-The Apps pane also lists add-ons for the assistants (MCP servers) and, for
-an administrator, services from Docker Hub. Only entries the box can run
+The Store has add-ons for the assistants (MCP servers) and, for an
+administrator, services from Docker Hub. Only entries the box can run
 itself are listed: a package from npm, PyPI or crates.io, or an image. Each
 one runs in a container of its own, by default as the `notshared` account, with no
 extra privileges and one folder of its own.
@@ -68,27 +82,10 @@ edge at all, you can look through the list, but **Install** waits and the
 assistants do not call the add-ons already installed. Services and skills do
 not need the edge.
 
-## Add-ons and services
-
-The Apps pane also lists add-ons for the assistants (MCP servers) and, for
-an administrator, services from Docker Hub. Only entries the box can run
-itself are listed: a package from npm, PyPI or crates.io, or an image. Each
-one runs in a container of its own as the `notshared` account, with no
-extra privileges and one folder of its own.
-
-An add-on installed into one assistant is that assistant's tool. One
-installed on the whole box is a tool of every assistant.
-
-Add-ons come from the community, so they install and run only while the box
-reaches an official edge directly. Behind a local edge gateway, or with no
-edge at all, you can look through the list, but **Install** waits and the
-assistants do not call the add-ons already installed. Services and skills do
-not need the edge.
-
 ## Settings for everyone
 
-In the LosOS Cloud and LosOS Repos folds, the Store pane has the settings that
-hold for every account in each app.
+At the foot of the Store's first page, LosOS Cloud and LosOS Repos each have a
+fold with the settings that hold for every account in that app.
 
 For LosOS Cloud: how many days the trash keeps a deleted file. An empty
 field keeps it for 30 days.
@@ -97,7 +94,7 @@ For LosOS Repos: whether only signed-in accounts see anything, whether a new
 repository starts private or public or like the account's last one, and
 whether pushing to a repository that does not exist yet creates it.
 
-![The Apps pane with the settings for everyone in LosOS Cloud and LosOS Repos.](../img/apps-site-settings.png)
+![The Store with the settings for everyone in LosOS Cloud and LosOS Repos.](../img/apps-site-settings.png)
 
 Press **Apply** to use them, like every other setting. The box sets them
 again each time the app starts, so a change made inside an app does not
@@ -105,8 +102,9 @@ last. Each account's own settings stay in the app.
 
 ## Installed apps
 
-Every app on the box runs on rootless Podman as a set of quadlets, one
-systemd unit per container, as the user it belongs to and never as root.
+Every app on the box runs as a stack on the Docker of the account it belongs
+to, and never as root. An update that does not work goes back to the version
+before it by itself.
 An app in the LosOS app format ([The app format](../in-depth/app-format))
 runs as `notshared`, the owner's side of the disk.
 
@@ -116,7 +114,8 @@ runs as `notshared`, the owner's side of the disk.
   default, and only your local network can reach it. The port opens as
   soon as the app runs and closes when it stops.
 
-**Installed apps** lists each app with its state. **Open** goes to the
+**Installed apps** on the Store's first page lists each app with its state and
+the account it runs as. **Open** goes to the
 app's port on the address you are using. **Remove** asks first, then takes
 the app off the box. Its data folder stays, so an install under the same
 name finds the data again. The list is hidden while nothing is installed.
@@ -174,5 +173,5 @@ gone. With LosOS Repos off, the box keeps the versions itself.
 Apps can also come as a Compose file in the
 [LosOS app format](../in-depth/app-format), one you write or one a program
 sends for you. They run as `notshared`, show in
-**Installed apps** with the line "made for this box", and have **Open**
-and **Remove** but no **Change**, since they have no properties.
+**Installed apps**, and have **Open** and **Remove** but no **Change**, since
+they have no properties.

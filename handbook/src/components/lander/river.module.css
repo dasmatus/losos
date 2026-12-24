@@ -64,6 +64,7 @@
 .flood {
   color: var(--flood);
   display: none;
+  pointer-events: none; /* It lies over the first caption's buttons. */
 }
 .fish {
   width: calc(520 * var(--u));

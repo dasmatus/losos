@@ -165,10 +165,11 @@ servers.
 
 ## The desktop and phone apps
 
-The share is for opening files where they are. To keep a copy of a folder
-in sync, or to upload photos from a phone, use the LosOS app, which syncs
-with LosOS Cloud. Give it the address `https://<name>.local`. It opens LosOS
-Login in a browser to sign you in, then keeps an app password of its own.
+The share is for opening files where they are. To keep a copy of your files
+on a computer or a phone, use the LosOS app and turn on **Sync files to this
+device**; see [Keep your files on this
+device](offline-and-installing#sync-with-the-app). It uses the sign-in the app
+already has.
 
 On a Linux computer with the `losos` terminal client, `losos cloud setup`
 sets up the file manager for you; see [The terminal client](terminal).

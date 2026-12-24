@@ -1,6 +1,10 @@
 //! The window's own work: the title bar's text, the glass level and, on
 //! Linux, the pinning gate's certificate in the web view.
 
+#[cfg(target_os = "macos")]
+pub(crate) mod glass;
+pub(crate) mod scale;
+
 use tauri::WebviewWindow;
 
 use crate::Failure;
@@ -16,6 +20,41 @@ impl Window {
             .map_err(|e| Failure::new("losos::window", e.to_string()))
     }
 
+    /// Room for a box's pages: the native page's window is as narrow as a
+    /// phone. One the person made wider stays as it is.
+    pub(crate) fn grow(window: &WebviewWindow) {
+        #[cfg(desktop)]
+        {
+            let scale = window.scale_factor().unwrap_or(1.0) * scale::Scale::now(window);
+            let narrow = window
+                .inner_size()
+                .is_ok_and(|size| size.to_logical::<f64>(scale).width < 700.0);
+            if narrow {
+                Window::spread(window, scale);
+            }
+        }
+        #[cfg(mobile)]
+        let _ = window;
+    }
+
+    /// 1180 × 800, or what the screen has free of it, and all on the screen.
+    #[cfg(desktop)]
+    fn spread(window: &WebviewWindow, scale: f64) {
+        let mut size = tauri::PhysicalSize::new(1180.0 * scale, 800.0 * scale);
+        let screen = window.current_monitor().ok().flatten();
+        if let (Some(screen), Ok(at)) = (screen, window.outer_position()) {
+            let free = screen.work_area();
+            let (left, top) = (f64::from(free.position.x), f64::from(free.position.y));
+            let (wide, high) = (f64::from(free.size.width), f64::from(free.size.height));
+            size = tauri::PhysicalSize::new(size.width.min(wide), size.height.min(high));
+            let _ = window.set_position(tauri::PhysicalPosition::new(
+                f64::from(at.x).min(left + wide - size.width).max(left),
+                f64::from(at.y).min(top + high - size.height).max(top),
+            ));
+        }
+        let _ = window.set_size(size);
+    }
+
     /// The title while `LosOS` Login asks to compare `code`, in two halves
     /// as its page shows it.
     pub(crate) fn with_code(code: &str) -> String {
@@ -25,13 +64,16 @@ impl Window {
         }
     }
 
-    /// The Liquid Glass level's native half. On macOS the window sits on an
-    /// `NSVisualEffectView` (sidebar material) while the level is above 0;
-    /// the blur radius is Opaline's CSS backdrop blur, since the system
-    /// material has no radius to set.
+    /// The Liquid Glass level's native half before macOS 26 (`glass`): the
+    /// window sits on an `NSVisualEffectView` (sidebar material) while the
+    /// level is above 0; the blur radius is Opaline's CSS backdrop blur,
+    /// since the system material has no radius to set.
     #[cfg(target_os = "macos")]
     pub(crate) fn glass(window: &WebviewWindow, level: u8) -> Result<(), Failure> {
         use tauri::window::{Effect, EffectState, EffectsBuilder};
+        if glass::Glass::laid(window) {
+            return Ok(());
+        }
         let effects = (level > 0).then(|| {
             EffectsBuilder::new()
                 .effect(Effect::Sidebar)

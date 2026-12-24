@@ -4,7 +4,8 @@
 # BPF and hardened_malloc) is losos-project/common's hardening module, which
 # LosOS Desktop uses too; this file says what the appliance takes from it.
 # The appliance's own half stays here: the /tmp and /dev/shm mounts,
-# dbus-broker, sudo and the unit sandboxes of nginx and lososd.
+# dbus-broker and the unit sandboxes of nginx and lososd, and in
+# modules/hardening/ the clock, setuid programs and a few kernel settings.
 #
 # There is no upstream profile to import instead: `profiles/hardened.nix` was
 # removed in NixOS 26.05 and `linux_hardened` is a `throw`. So the settings
@@ -12,31 +13,33 @@
 #
 #   * `losos.hardening.enable` (on by default) is the layer that costs nothing
 #     this appliance was using. Nothing in it can take the box off the
-#     network, stop a service starting, or stop a pod scheduling.
-#   * the four opt-in flags are the ones that can, each on its own switch.
+#     network, stop a service starting, or stop a container starting.
+#   * the other four flags are the ones that can, each on its own switch.
+#     AppArmor is on, for the containers (modules/docker/apparmor.nix); the
+#     rest are opt-in.
 #
 # ── The constraint that shapes everything below ──────────────────────────────
 #
-# This box runs a local k3s cluster plus Docker Swarm on the mesh
-# (modules/cluster.nix), and most published baselines break a container
+# This box runs rootless Podman and Docker, and Docker Swarm on the
+# mesh (modules/cluster.nix), and most published baselines break a container
 # runtime. Each such setting is kept out on purpose and asserted absent in
 # nix/tests/hardening.nix:
 #
 #   * `overlay`, `br_netfilter`, `bridge`, `veth`, `vxlan`, the
 #     `nf_conntrack` family, `dm_crypt` and the iSCSI modules must load
-#     (containerd, k3s, Docker Swarm overlay); none is on the common block
+#     (containerd, Docker Swarm overlay); none is on the common block
 #     list.
 #   * `net.ipv4.ip_forward` and `net.bridge.bridge-nf-call-iptables` are not
-#     declared in either direction: k3s and Docker Swarm set them at start,
+#     declared in either direction: Docker Swarm sets them at start,
 #     and systemd-sysctl would fight them. Nor is `send_redirects`: a node
-#     with a pod or overlay network forwards.
+#     with an overlay network forwards.
 #   * `rp_filter` is 2 (loose), not 1. Strict drops the multicast replies on a
 #     multi-homed machine, and mDNS is the only way to reach an appliance with
 #     no SSH and no shell.
 #   * user namespaces stay available (`security.allowUserNamespaces`), or
-#     neither kubelet nor containerd/dockerd starts.
-#     `security.lockKernelModules` is not set: NetworkManager, the CNI
-#     plugins and Docker Swarm load modules long after boot.
+#     neither containerd nor dockerd starts.
+#     `security.lockKernelModules` is not set: NetworkManager
+#     and Docker Swarm load modules long after boot.
 #   * `/tmp` is a tmpfs without noexec: nix builds execute there, and the
 #     nightly unattended rebuild is the box's only self-repair path.
 #
@@ -57,7 +60,7 @@ let
 
   # Applied to the host services that terminate untrusted input but must keep
   # writing their own state. No ProtectSystem: lososd rewrites /etc/nixos and
-  # nginx writes /var/log/nginx. Never applied to k3s, Docker/containerd or
+  # nginx writes /var/log/nginx. Never applied to Docker, containerd or
   # what they start: those units exist to create namespaces, mount, load
   # modules and write cgroups for arbitrary workloads.
   commonSandbox = {
@@ -74,6 +77,12 @@ let
   };
 in
 {
+  imports = [
+    ./hardening/kernel.nix
+    ./hardening/setuid.nix
+    ./hardening/time.nix
+  ];
+
   config = lib.mkMerge [
     {
       losos.common.hardening = {
@@ -101,8 +110,8 @@ in
           protect = true;
           pageTableIsolation = true;
         };
-        # kubelet, containerd and calico load eBPF as root; this closes bpf()
-        # to everyone else and costs the local cluster nothing.
+        # containerd loads eBPF as root; this closes bpf() to everyone else
+        # and costs the containers nothing.
         bpf = true;
         # kptr_restrict=2 hides pointers even from root, because on this box
         # root is what an attacker is trying to become, not a person. A crash
@@ -118,14 +127,14 @@ in
         # an explicit modprobe as well.
         modules.blockExplicitLoad = true;
 
-        # The opt-ins apply whether or not the baseline is on.
+        # These apply whether or not the baseline is on.
         apparmor.enable = cfg.apparmor;
         nosmt.enable = cfg.nosmt;
         usbguard.enable = cfg.usbguard;
         # Through environment.memoryAllocator, so the AppArmor rules follow.
-        # k3s, dockerd and containerd are static Go binaries and a pod has its
+        # dockerd and containerd are static Go binaries and a container has its
         # own rootfs, so this hardens the host's dynamically linked processes
-        # and nothing inside the local cluster; the reason it is opt-in.
+        # and nothing inside a container; the reason it is opt-in.
         malloc = {
           enable = cfg.malloc;
           preloadFrom = "nixos";
@@ -146,9 +155,6 @@ in
       # Per-message policy in far less C, and lososd's whole privileged
       # surface is a system-bus interface (modules/daemon.nix).
       services.dbus.implementation = "broker";
-
-      # No interactive account to escalate from, but closing it costs nothing.
-      security.sudo.execWheelOnly = true;
 
       systemd.services = lib.mkMerge [
         {

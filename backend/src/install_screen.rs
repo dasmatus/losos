@@ -138,7 +138,7 @@ const SEAL: Step = Step {
 };
 const SYSTEM: Step = Step {
     todo: "Install the system",
-    doing: "Installing the system (substituting from cache)",
+    doing: "Installing the system",
 };
 const FINISH: Step = Step {
     todo: "Finish",

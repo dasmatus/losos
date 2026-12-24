@@ -13,7 +13,7 @@ fn approved(oauth: &Oauth, client: &str, scope: Option<&str>, at: u64) -> String
     let started = oauth
         .authorize(client, scope, "box.local", at)
         .expect("started");
-    assert!(oauth.decide(&started.user_code, "eva", true, at));
+    assert!(oauth.decide(&started.user_code, ("eva", Level::OneFactor), true, at));
     started.device_code
 }
 
@@ -51,11 +51,16 @@ fn a_denied_code_says_so_once() {
         .oauth
         .authorize("losos-companion", None, "box.local", at)
         .expect("started");
-    assert!(box_
-        .oauth
-        .decide(&started.user_code.to_lowercase(), "eva", false, at));
+    assert!(box_.oauth.decide(
+        &started.user_code.to_lowercase(),
+        ("eva", Level::OneFactor),
+        false,
+        at
+    ));
     assert!(
-        !box_.oauth.decide(&started.user_code, "eva", true, at),
+        !box_
+            .oauth
+            .decide(&started.user_code, ("eva", Level::OneFactor), true, at),
         "answered once"
     );
     assert_eq!(
@@ -79,7 +84,12 @@ fn an_expired_code_cannot_be_approved() {
         .expect("started");
     assert!(box_.oauth.waiting(&started.user_code, at + 599).is_some());
     assert!(box_.oauth.waiting(&started.user_code, at + 600).is_none());
-    assert!(!box_.oauth.decide(&started.user_code, "eva", true, at + 600));
+    assert!(!box_.oauth.decide(
+        &started.user_code,
+        ("eva", Level::OneFactor),
+        true,
+        at + 600
+    ));
 }
 
 #[test]

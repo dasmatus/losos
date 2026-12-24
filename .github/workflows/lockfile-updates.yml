@@ -75,7 +75,17 @@ jobs:
               )
           PY
 
+          # The browser tests run Playwright against nixpkgs' own browsers, and
+          # nix/tests/{admin-ui,design-system}.nix refuse to evaluate when the
+          # two versions differ, which stops the hash refresh below. So the
+          # devDependency follows the nixpkgs just locked.
+          playwright="$(nix eval --raw "github:NixOS/nixpkgs/${nixpkgs_rev}#playwright-driver.version")"
+          export playwright
+
           nix develop -c bash -euo pipefail -c '
+            for member in admin-ui/app admin-ui/design-system/react; do
+              (cd "$member" && bun pm pkg set "devDependencies.playwright=$playwright")
+            done
             cargo update
             bun update --ignore-scripts
           '

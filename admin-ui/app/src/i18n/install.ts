@@ -1,17 +1,12 @@
 import { defineMessages } from "./define";
 
 /* Installing an app from the store (store/, values-form.tsx) and the list
- * of installed apps (pane-apps.tsx, installed-row.tsx). `notshared` and
+ * of installed apps (src/store/box-apps.tsx). `notshared` and
  * `shared` are the names of the box's users and stay as they are in every
  * language. */
 export default defineMessages({
   // ── A store row ──────────────────────────────────────────────────────
   "install.button": { en: "Install", sk: "Inštalovať", de: "Installieren" },
-  "install.buttonLabel": {
-    en: "Install {name}",
-    sk: "Inštalovať {name}",
-    de: "{name} installieren",
-  },
 
   // ── The dialog: properties and user ─────────────────────────────────────
   "install.noProperties": {
@@ -47,11 +42,6 @@ export default defineMessages({
     en: "Each app answers on its own port of this box, on your local network only. Removing one keeps its data folder.",
     sk: "Každá aplikácia odpovedá na vlastnom porte tohto zariadenia, len vo vašej lokálnej sieti. Odstránenie ponechá jej priečinok s dátami.",
     de: "Jede App antwortet auf einem eigenen Port dieser Box, nur in deinem lokalen Netz. Beim Entfernen bleibt ihr Datenordner erhalten.",
-  },
-  "install.madeHere": {
-    en: "{title}, made for this box, runs as {user}",
-    sk: "{title}, vytvorená pre toto zariadenie, beží ako {user}",
-    de: "{title}, für diese Box gemacht, läuft als {user}",
   },
   "install.phase.installing": { en: "Installing", sk: "Inštaluje sa", de: "Wird installiert" },
   "install.phase.removing": { en: "Removing", sk: "Odstraňuje sa", de: "Wird entfernt" },

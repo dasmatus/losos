@@ -401,7 +401,7 @@ await check('the wizard raises both kinds: a readiness status on step 2, then th
   );
   await page.goto(origin + '/', { waitUntil: 'networkidle' });
 
-  await page.getByRole('button', { name: /^Continue$/ }).click();
+  await page.getByRole('button', { name: 'Stay unencrypted' }).click();
   const ready = statusWith(page, /ready/i);
   await ready.waitFor({ timeout: 15000 });
   assert.equal(await ready.getAttribute('data-type'), 'info', 'the box becoming ready is a status, not an outcome');
@@ -413,7 +413,7 @@ await check('the wizard raises both kinds: a readiness status on step 2, then th
   const set = toastWith(page, 'Password set');
   await set.waitFor();
   assert.equal(await set.getAttribute('data-tone'), 'success');
-  assert.match(await set.innerText(), /notshared/, 'the account name is not on the confirmation');
+  assert.match(await set.innerText(), /matus/, 'the sign-in name is not on the confirmation');
   await ready.waitFor({ state: 'hidden', timeout: 2000 });
 
   // The copy button on the key: its outcome is a confirmation as well.

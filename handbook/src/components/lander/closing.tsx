@@ -32,8 +32,8 @@ export function Closing(): ReactNode {
     return () => stops.forEach((stop) => stop());
   }, []);
   return (
-    <section ref={section} className={styles.closing} data-theme-dark="">
-      <canvas ref={canvas} className={styles.band} aria-hidden="true" />
+    <section ref={section} className={styles.closing} data-scene="closing" data-theme-dark="">
+      <canvas ref={canvas} className={styles.band} data-part="band" aria-hidden="true" />
       <div className={styles.words}>
         <img className={styles.fish} src={coho} width={521} height={165} alt="" data-salmon="" />
         <h2 className={styles.title}>

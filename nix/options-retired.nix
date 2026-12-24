@@ -11,8 +11,16 @@
   "tag.lososdBin" = "retired: assistants run on the box's own model; accepted and ignored";
   "tag.opencodeBin" = "retired: assistants run on the box's own model; accepted and ignored";
   "lab.libvirt" = "retired with Diagrams' device view; accepted and ignored";
-  "apps.quadlets" = "retired: every app runs as Podman quadlets; accepted and ignored";
+  "apps.quadlets" = "retired: every app runs as a Swarm stack; accepted and ignored";
   "tag.spilloverStart" = "retired: nothing read it; accepted and ignored";
   "tag.spilloverPressured" = "retired: nothing read it; accepted and ignored";
+  "cluster.kubeletPort" = "retired with Kubernetes; accepted and ignored";
+  "cluster.k3s" = "retired with Kubernetes; accepted and ignored";
+  "cluster.rke2" = "retired with Kubernetes; accepted and ignored";
+  "ai.skypilot" = "retired with Kubernetes; accepted and ignored";
+  "edge.skypilot" = "retired with Kubernetes; accepted and ignored";
+  "edge.gateway.skypilot" = "retired with Kubernetes; accepted and ignored";
+  "edgeGateway.skypilot" = "retired with Kubernetes; accepted and ignored";
+  "edgeGateway.appliance.skypilot" = "retired with Kubernetes; accepted and ignored";
   "identity.engine" = "retired: LosOS Login is the only sign-in";
 }

@@ -1,0 +1,25 @@
+/* Where a log stands by its age: place() and pose() of asks/plays/logs.ts.
+ * Rows of six wind down the wall, and at 30 days a log drops off. */
+[data-scene='plain'] svg {
+  animation: hb-today 1s linear both;
+  animation-timeline: --scene;
+  animation-range: contain;
+}
+[data-part='day'] {
+  --age: max(0, var(--today) - var(--day));
+  --part: mod(var(--age), 1);
+  --step: calc(var(--part) * var(--part) * (3 - 2 * var(--part)));
+  --row: round(down, var(--age) / 6, 1);
+  --column: calc(round(down, var(--age), 1) - 6 * var(--row));
+  --odd: mod(var(--row), 2);
+  --along: calc(var(--odd) * (5 - var(--column)) + (1 - var(--odd)) * var(--column));
+  /* The sixth log of a row steps down, not along. */
+  --down: round(down, var(--column) / 5, 1);
+  --gone: clamp(0, (var(--age) - 30) / 4, 1);
+  opacity: calc(min(1, var(--age) * 1000) * (1 - var(--gone)) * (1 - 0.65 * min(1, var(--age) / 30)));
+  transform: translate(
+      calc((64 + 102 * (var(--along) + var(--step) * (1 - var(--down)) * (1 - 2 * var(--odd)))) * 1px),
+      calc((52 + 82 * (var(--row) + var(--step) * var(--down)) + 90 * var(--gone)) * 1px)
+    )
+    rotate(calc(var(--gone) * var(--gone-turn))) scale(calc(1 - var(--gone) * (1 - var(--gone-size))));
+}

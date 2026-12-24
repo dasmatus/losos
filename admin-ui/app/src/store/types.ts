@@ -1,14 +1,9 @@
-/* The app-store foundation shared by the four catalog sections
- * (mcps-section.tsx, services-section.tsx, skills-section.tsx,
- * sharing-section.tsx) and the typed client (api.ts).
+/* The Store's shapes, shared by its pages and the typed client (api.ts).
  *
- * Vocabulary rule from the Apps pane (screens/settings/pane-apps.tsx) and
- * lib/apps.ts: nothing user-facing names a container runtime, an
+ * Vocabulary rule from page.tsx and lib/apps.ts: nothing user-facing names a container runtime, an
  * orchestrator or any of their nouns. A service is a service; how it is
  * packaged is this system's problem, not the reader's.
  */
-import type { MessageKey } from "@/lib/i18n";
-
 // ── Catalog items ──────────────────────────────────────────────────────────
 
 /** What kind of thing a store entry is. */
@@ -56,6 +51,10 @@ export interface StoreList {
   items: StoreItem[];
   /** Total matches before paging; items.length when nothing pages. */
   total: number;
+  /** More sources are still being read in the background: ask again. */
+  refreshing?: boolean;
+  /** The sources that did not load, by name. */
+  unread?: string[];
   /** On the MCP list: the connection gate add-ons need. */
   gate?: import("./gate").StoreGate;
   /** On the services list: the accounts a service may run as now. */
@@ -182,37 +181,4 @@ export interface StoreTransportRequest {
   /** API path, e.g. /api/store/mcps. */
   path: string;
   body?: unknown;
-}
-
-// ── Sections on the Apps pane ──────────────────────────────────────────────
-
-/** Scope of a store section: what a person needs to reach it. */
-export type StoreSectionScope =
-  /** Whole-system administration; needs an administrator. */
-  | "system"
-  /** Per-person; anyone signed in with access to the Apps pane. */
-  | "user";
-
-/** Which store section this is. */
-export type StoreSectionId = "mcps" | "services" | "skills" | "sharing";
-
-/** Metadata for one section wired into the Apps pane. */
-export interface StoreSectionMeta {
-  id: StoreSectionId;
-  scope: StoreSectionScope;
-  /** Kind of catalog entries the section shows, when it lists any. */
-  kind?: StoreKind;
-  /** Section name in backend/sections.json passed to canUse(). */
-  section: string;
-  /** i18n key for the section's title. */
-  titleKey: MessageKey;
-  testId: string;
-}
-
-/** Props every store section component takes (the stubs and what replaces them). */
-export interface StoreSectionProps {
-  /** Whether to load anything yet: false while nobody is signed in or locked. */
-  active: boolean;
-  /** Controls disabled: form.locked || !form.ready; locks are never weakened. */
-  disabled: boolean;
 }

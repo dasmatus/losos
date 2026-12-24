@@ -273,10 +273,9 @@ Apps installed as `notshared`, along with the box's own apps, run on the
 `notshared` rootless daemon (add-ons run on Podman as `notshared`; see
 `modules/apps/` and [App format](app-format.md)), so a box that shares
 nothing needs no mesh. Traefik (`losos-traefik`, running as its own user)
-exposes each installed app on a LAN port from `losos.apps.ports`. For
-`notshared` apps, Traefik reads container labels through the `notshared`
-daemon's API (restricted to Traefik's group); a `shared` app gets a route
-file instead. Traefik's API and Prometheus metrics answer on
+exposes each installed app on a LAN port from `losos.apps.ports`. The
+box writes one route file per app for it, and no container engine's API is
+open to Traefik. Traefik's API and Prometheus metrics answer on
 `127.0.0.1:${losos.apps.traefikPort}` (8089), where lososd's statistics
 plugin polls them once a minute for `GET /api/statistics`.
 
@@ -373,8 +372,8 @@ layer that costs nothing: kernel parameters, sysctls, a module blacklist,
 `lososd`. mDNS is systemd-resolved under its own upstream sandbox
 (`modules/mdns.nix`). The blacklist also blocks explicit `modprobe`.
 Plain `boot.blacklistedKernelModules` does **not**; it only stops alias
-autoloading. Four opt-in flags carry what can break something: `apparmor`,
-`malloc`, `nosmt`, `usbguard`. The `iso` system does not import the module,
+autoloading. `apparmor` confines the containers and is on. Three
+opt-in flags carry what can break something: `malloc`, `nosmt`, `usbguard`. The `iso` system does not import the module,
 because the live medium needs squashfs. `nix/tests/hardening.nix` asserts both
 halves, including that nothing blocks the kernel features rootless Docker,
 containerd and Docker Swarm's overlay network need.

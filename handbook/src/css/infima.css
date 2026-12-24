@@ -77,8 +77,10 @@
 :root {
   --bottom-nav: 0px;
 }
-:root:has([data-slot='bottom-nav']) {
-  --bottom-nav: calc(3.5rem + 1px + env(safe-area-inset-bottom, 0px));
+@media (max-width: 47.99rem) {
+  :root:has([data-slot='bottom-nav']) {
+    --bottom-nav: calc(3.5rem + 1px + env(safe-area-inset-bottom, 0px));
+  }
 }
 body {
   background: var(--ground);

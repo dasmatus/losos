@@ -152,6 +152,8 @@ pkgs.testers.runNixOSTest {
     };
     virtualisation.memorySize = 4096;
     virtualisation.cores = 4;
+    # 10:00 in Berlin: at 04:30 nix.gc deletes the sources an offline Apply needs.
+    virtualisation.qemu.options = [ "-rtc base=2030-06-01T08:00:00" ];
     virtualisation.forwardPorts = lib.mapAttrsToList (host: guest: {
       from = "host";
       host.port = lib.toInt host;
@@ -221,9 +223,7 @@ pkgs.testers.runNixOSTest {
         assert state["claimed"] is False, state
 
     with subtest("the installed disk boots and the box answers on its front door"):
-        # The real appliance's midnight-reboot.timer (modules/updates.nix) may
-        # fire at 00:07: let the guest come back, where the driver's default
-        # -no-reboot would exit QEMU. A crash loop still misses the deadline.
+        # The driver's default -no-reboot would exit QEMU on a guest's reboot.
         box.start(allow_reboot=True)
         answer("/", front_door, 3600)
         box.screenshot("installed")

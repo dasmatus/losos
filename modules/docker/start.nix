@@ -1,6 +1,6 @@
 # The start script of a per-account Docker daemon (modules/docker.nix):
 # it picks the default runtime, krun where the daemon user can open
-# /dev/kvm and runc otherwise, then execs rootlesskit and dockerd.
+# /dev/kvm and losos-runc otherwise, then execs rootlesskit and dockerd.
 #
 # On a processor with VT-x or AMD-V, udev loads kvm-intel or kvm-amd during
 # coldplug, which can be after this unit starts. The unit's device policy
@@ -14,7 +14,7 @@
 { pkgs, kvm }:
 account: daemon:
 pkgs.writeShellScript "losos-docker-${account}" ''
-  runtime=runc
+  runtime=losos-runc
   usable() { [ -c /dev/kvm ] && [ -r /dev/kvm ] && [ -w /dev/kvm ]; }
   emulated() { [ "$(${pkgs.systemd}/bin/systemd-detect-virt --vm)" = qemu ]; }
   if ${kvm} && ! emulated && ${pkgs.gnugrep}/bin/grep -qwE 'vmx|svm' /proc/cpuinfo; then
@@ -36,6 +36,16 @@ pkgs.writeShellScript "losos-docker-${account}" ''
   if ${kvm} && ! emulated && usable; then
     runtime=krun
   fi
+  bus=/run/user/$(${pkgs.coreutils}/bin/id -u)/bus
+  for _ in $(${pkgs.coreutils}/bin/seq 60); do
+    [ -S "$bus" ] && break
+    ${pkgs.coreutils}/bin/sleep 1
+  done
+  if ! [ -S "$bus" ]; then
+    echo "the user manager's bus $bus is not there yet; trying again" >&2
+    exit 75
+  fi
+  export DBUS_SESSION_BUS_ADDRESS="unix:path=$bus"
   echo "default runtime: $runtime" >&2
   exec ${daemon} --default-runtime="$runtime"
 ''

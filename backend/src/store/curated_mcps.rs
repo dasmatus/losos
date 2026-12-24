@@ -108,7 +108,7 @@ impl CuratedMcp {
             kind: StoreKind::Mcp,
             name: self.name().into(),
             summary: self.summary().into(),
-            source: "MCPHub".into(),
+            source: "LosOS".into(),
             publisher: "Model Context Protocol".into(),
             verified: Some(true),
             category: Some(self.category().into()),

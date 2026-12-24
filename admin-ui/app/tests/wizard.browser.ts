@@ -1,6 +1,5 @@
-/* What a browser actually shows the owner of a box that has just been plugged
- * in, and of one that has not. Typechecking cannot say which screen a new
- * owner lands on; this file runs against the real production bundle from
+/* What a browser shows the owner of a box that has just been plugged in, and
+ * of one that has not. This file runs against the real production bundle from
  * `bun build.ts`, served over http://127.0.0.1 so the page is a secure context
  * (localhost is one by specification, whatever the box is doing). lososd owns
  * org.losos1 on the system bus and its policy ships in a NixOS module, so the
@@ -155,6 +154,7 @@ async function open({
   );
 
   await page.goto((at ?? origin) + path, { waitUntil: 'networkidle' });
+  await page.getByText(claimed ? 'Sign in to this box' : `Step 1 of ${tls && at?.startsWith('https:') !== true ? 5 : 4}`).first().waitFor(); // The box has answered.
   return { page, errors };
 }
 
@@ -181,19 +181,18 @@ await check('a box nobody has set up opens the wizard, not a key prompt', async 
   await page.close();
 });
 
-await check('tls on over plain http shows the trust step as step 1 of 3', async () => {
+await check('tls on over plain http shows the trust step as step 1 of 5', async () => {
   const { page } = await open({ claimed: false, tls: true, at: 'http://mattbox.local' });
   await page.getByText('Trust this box').first().waitFor({ timeout: 10_000 });
   const text = await page.locator('body').innerText();
-  assert.ok(/Step 1 of 3/.test(text), `expected step 1 of 3:\n${text}`);
+  assert.ok(/Step 1 of 5/.test(text), `expected step 1 of 5:\n${text}`);
   await page.close();
 });
 
-await check('tls off lands on sign-in as step 1 of 2 with no Back button', async () => {
+await check('tls off lands on the password as step 1 of 4 with no Back button', async () => {
   const { page } = await open({ claimed: false, tls: false });
-  await page.getByText('Choose how you sign in').first().waitFor({ timeout: 10_000 });
+  await page.getByText(/Step 1 of 4/).first().waitFor({ timeout: 10_000 });
   const text = await page.locator('body').innerText();
-  assert.ok(/Step 1 of 2/.test(text), `expected step 1 of 2:\n${text}`);
   assert.ok(!/Trust this box/i.test(text), 'the trust step is still on screen');
   assert.equal(await page.getByRole('button', { name: /^Back$/ }).count(), 0, 'Back is shown on the first step');
   await page.close();
@@ -225,9 +224,11 @@ await check('step 1 offers a one-line install command naming the box by its IP a
     `curl -fsSL ${base}/setup/trust.ts | node`,
     `unexpected command; page errors: ${JSON.stringify(errors)}`,
   );
+  await page.getByRole('button', { name: 'What the line does' }).click();
+  await page.getByRole('link', { name: /Read the script first/i }).waitFor();
   const body = await page.locator('body').innerText();
   assert.ok(/Read the script first/i.test(body), 'the script must be offered to read before running');
-  assert.ok(/Or by hand/i.test(body), 'the download stays as the manual route');
+  assert.ok(/Or do it by hand/i.test(body), 'the download stays as the manual route');
   const readLink = page.getByRole('link', { name: /Read the script first/i });
   assert.strictEqual(await readLink.getAttribute('href'), `${base}/setup/trust.ts`);
 
@@ -274,21 +275,22 @@ await check('a box without the installers offers the download only', async () =>
   );
   await page.reload({ waitUntil: 'networkidle' });
   assert.strictEqual(await page.getByTestId('trust-command').count(), 0);
+  await page.getByRole('button', { name: 'About this certificate' }).click();
   const body = await page.locator('body').innerText();
   assert.ok(/Get the certificate/i.test(body), 'the download must still be there');
-  assert.ok(!/Or by hand/i.test(body), '"by hand" makes no sense when there is no other way');
+  assert.ok(!/by hand/i.test(body), '"by hand" makes no sense when there is no other way');
   await page.close();
 });
 
 /* The bug this exists for: step 1 predicted from the BOX's tls flag while step
  * 2 decided from the BROWSER's secure context, so on localhost step 1 promised
- * "the next step will not offer a passkey" and step 2 offered it. Both now read
+ * "no passkey" and step 2 offered it. Both now read
  * passkeysPossibleHere(). The assertion is the agreement, not either value,
  * because which way it goes depends on where the test runs. */
 await check('step 1 does not promise something step 2 contradicts', async () => {
   const { page } = await open({ claimed: false, tls: true });
   const step1 = await page.locator('body').innerText();
-  const promisedNoPasskey = /next step will not offer a passkey/i.test(step1);
+  const promisedNoPasskey = /without a passkey/i.test(step1);
 
   const secure = await page.evaluate(
     () => window.isSecureContext && typeof window.PublicKeyCredential !== 'undefined',
@@ -334,8 +336,7 @@ for (const path of ['/settings', '/settings/reset', '/storage', '/mesh', '/apps'
   });
 }
 
-/* Walk step 2 for real: type a password twice, submit. Returns the page, every request the page sent, and the body text
- * after lososd (stubbed) has answered. */
+/* Set the password for real. Returns the page on the key step, every request it sent, and its body text. */
 async function claimThroughStepTwo(
   password: string = 'Correct-horse battery staple 1',
   { tpm = null }: { tpm?: boolean | null } = {},
@@ -348,6 +349,7 @@ async function claimThroughStepTwo(
   await page.locator('input[name="new-password"]').fill(password);
   await page.locator('input[name="confirm-password"]').fill(password);
   await page.getByRole('button', { name: /^Set the password$/ }).click();
+  await page.getByRole('heading', { name: 'Keep the spare key' }).waitFor({ timeout: 5000 });
   await page.waitForTimeout(300);
 
   const text = await page.locator('body').innerText();
@@ -361,7 +363,7 @@ async function claimThroughStepTwo(
 await check('the wizard warns about a missing TPM once the password is set', async () => {
   const notice = (page: Page) => page.locator('[data-notice="no-tpm"]');
   const before = await open({ claimed: false, tpm: false });
-  await before.page.getByRole('button', { name: /^Continue$/ }).waitFor();
+  await before.page.getByRole('button', { name: /^Set the password$/ }).waitFor();
   assert.equal(await notice(before.page).count(), 0, 'a TPM warning before the claim');
   await before.page.close();
 
@@ -411,7 +413,7 @@ await check('step 2 shows the spare admin key from the claim, since nothing else
   const { page, text } = await claimThroughStepTwo();
   assert.ok(text.includes('0'.repeat(64)), `the admin key is not on screen after the claim:\n${text}`);
   assert.ok(/spare admin key/i.test(text), 'the key is shown without saying what it is for');
-  assert.ok(/you sign in to these admin pages on LosOS Login/i.test(text), 'step 2 does not say LosOS Login is the way in now');
+  assert.ok(/If sign-in ever breaks/i.test(text), 'the key step does not say when the key is needed');
   await page.close();
 });
 
@@ -421,7 +423,7 @@ await check('step 2 shows the spare admin key from the claim, since nothing else
  * rules and not one; four is also why they still fit on screen. */
 await check('step 2 shows the four password rules up front and ticks them as they are met', async () => {
   const { page } = await open({ claimed: false });
-  const rules = page.locator('[data-testid="password-rules"] li');
+  const rules = page.locator('[data-testid="password-rules"] li[data-rule]');
   assert.strictEqual(await rules.count(), 4, 'expected exactly four rules');
   const met = async () => rules.evaluateAll((items) => items.map((li) => li.dataset.met));
   assert.deepStrictEqual(await met(), ['false', 'false', 'false', 'false'], 'rules ticked before anything was typed');
@@ -540,7 +542,7 @@ await check('step 2 keeps the form disabled until the first readiness answer, wi
     await held;
     return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ claimed: false, ready: true, waitingFor: null }) });
   });
-  await page.getByRole('button', { name: /^Continue$/ }).click();
+  await page.getByRole('button', { name: 'Stay unencrypted' }).click();
   const pw = page.locator('input[name="new-password"]');
   await pw.waitFor({ timeout: 5000 });
   assert.ok(await pw.isDisabled(), 'the form was open before the box had answered');
@@ -649,7 +651,7 @@ await check('a 409 from the claim is shown and not asked again', async () => {
   await page.close();
 });
 
-/* Step 2, up to the Continue that opens step 3. */
+/* The password, the spare key and no passkey, up to the last step. */
 async function throughStepTwo(page: Page) {
   await page.locator('input[name="username"]').fill('matus');
   await page.locator('input[name="new-password"]').fill('Correct-horse battery staple 1');
@@ -657,6 +659,7 @@ async function throughStepTwo(page: Page) {
   await page.getByRole('button', { name: /^Set the password$/ }).click();
   await page.getByText('notshared').first().waitFor({ timeout: 5000 });
   await page.getByRole('button', { name: /^Continue$/ }).click();
+  await page.getByRole('button', { name: 'Not now' }).click();
 }
 
 /* Step 3 on a new box: the wizard signs the owner in to LosOS Login with the
@@ -829,22 +832,19 @@ await check('a box without LosOS Login opens with the spare key', async () => {
  * same checks on the signed-in half. */
 
 await check('the wizard notes are Alerts, each with a title and an icon', async () => {
-  // The box has a certificate but this page reached it over plain http, which
-  // is what the harness serves: the warning that the page is not encrypted.
-  const { page } = await open({ claimed: false, tls: true });
-  const alerts = page.locator('[data-slot="alert"]');
-  assert.ok((await alerts.count()) >= 1, 'step 1 on an unencrypted page shows no alert');
-  const unencrypted = alerts.filter({ hasText: 'not encrypted yet' });
-  assert.equal(await unencrypted.getAttribute('role'), 'alert');
-  assert.equal(await unencrypted.getAttribute('data-variant'), 'warn');
-  assert.equal(await unencrypted.locator('[data-slot="alert-title"]').count(), 1);
-  assert.equal(await unencrypted.locator('> svg').count(), 1, 'the tone icon is not the alert\'s first child');
+  const { page } = await claimThroughStepTwo(undefined, { tpm: false });
+  const note = page.locator('[data-slot="alert"]').filter({ hasText: 'no TPM chip' });
+  await note.waitFor({ timeout: 3000 });
+  assert.equal(await note.getAttribute('role'), 'alert');
+  assert.equal(await note.getAttribute('data-variant'), 'warn');
+  assert.equal(await note.locator('[data-slot="alert-title"]').count(), 1);
+  assert.equal(await note.locator('> svg').count(), 1, 'the tone icon is not the alert\'s first child');
   await page.close();
 });
 
 await check('the OS picker is a Toggle Group: arrow keys switch the command too', async () => {
   const { page } = await open({ claimed: false, tls: true, at: 'http://mattbox.local' });
-  const picker = page.getByRole('radiogroup', { name: /operating system|which computer/i });
+  const picker = page.getByRole('radiogroup', { name: /this device/i });
   await picker.waitFor();
   const unix = picker.getByRole('radio', { name: /macOS/ });
   assert.equal(await unix.getAttribute('aria-checked'), 'true');
@@ -864,7 +864,7 @@ await check('the form is the sign-in name, the password and its repeat as three 
   const group = fields.first().locator('[data-slot="input-group"]');
   assert.equal(await group.locator('input[name="new-password"]').count(), 1, 'the password is not inside the Input Group');
   assert.equal(await group.getByRole('button', { name: /show the password/i }).count(), 1, 'the eye is not inside the field');
-  assert.equal(await fields.first().locator('[data-testid="password-rules"]').count(), 1, 'the four rules left the field');
+  assert.equal(await fields.first().locator('xpath=ancestor::form').locator('[data-testid="password-rules"]').count(), 1, 'the four rules left the form');
   await page.locator('input[name="username"]').fill('matus');
   await page.locator('input[name="new-password"]').fill('correct horse battery staple');
   await page.locator('input[name="confirm-password"]').fill('correct horse battery staple');

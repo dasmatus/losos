@@ -6,9 +6,7 @@
 //!   certificate is the caller's to remember.
 //! - [`Client::discover`]: boxes announcing `_losos._tcp`, not saved yet.
 //! - [`Client::hosts`]: every host the keychain holds.
-//! Sign-in is `losos auth login`, run by [`Program`] and approved in the web
-//! view. Nothing here prompts or prints; a refusal is a [`Problem`].
-//! A box only: an edge's signed envelope stays with the terminal client.
+//! Sign-in is `losos auth login`, run by [`Program`].
 
 use std::net::SocketAddr;
 use std::sync::Arc;
@@ -28,11 +26,13 @@ mod pin;
 mod program;
 mod running;
 mod session;
+mod syncing;
 #[cfg(all(test, unix))]
 mod tests;
 pub use pin::Pin;
 pub use program::Program;
 pub use running::{Running, Stop};
+pub use syncing::{Kept, Phone, Syncing, Window};
 
 /// One host the keychain holds.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -72,13 +72,6 @@ pub struct Client {
 impl Client {
     pub fn new(keychain: Arc<dyn Keychain + Send + Sync>) -> Client {
         Client { keychain }
-    }
-
-    /// The desktop's Secret Service, as `losos` itself uses it.
-    #[must_use]
-    pub fn real() -> Client {
-        let tool = std::env::var("LOSOS_SECRET_TOOL").unwrap_or_else(|_| "secret-tool".into());
-        Client::new(Arc::new(crate::keychain::SecretTool::new(tool)))
     }
 
     fn vault(&self) -> Vault {

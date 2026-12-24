@@ -109,7 +109,7 @@ pub fn order_ok(id: &str) -> bool {
     })
 }
 
-fn sha256_hex(bytes: &[u8]) -> String {
+pub(crate) fn sha256_hex(bytes: &[u8]) -> String {
     crate::io_backend::hex(ring::digest::digest(&ring::digest::SHA256, bytes).as_ref())
 }
 

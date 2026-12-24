@@ -14,11 +14,9 @@
 #     Swarm manager that appliances join on the LAN, carrying mesh compute
 #     and the encrypted `losos-mesh` overlay.
 #
-# The two halves are deliberately separable: an edge with
-# `losos.edgeGateway.cluster.enable = false` is exactly the proxy-only edge that
-# shipped before the mesh existed, and every mesh unit here is gated so that
-# stays true. Nothing in the proxy path may grow a hard dependency on the
-# cluster path — an apiserver that is down must not take the tunnels with it.
+# The two halves are separable: with `losos.edgeGateway.cluster.enable = false`
+# no mesh unit runs, and nothing in the proxy path may depend on the cluster
+# path, so a Swarm that is down never takes the tunnels with it.
 #
 # Traefik has two providers:
 #   * file, watching /etc/traefik/dynamic: register.yml, the one static route
@@ -622,8 +620,8 @@ let
   binanceOn = usdcOn && binance.enable;
 
   # Machines (losos.edgeGateway.vms, modules/edge-vms.nix): the shape of a replica,
-  # where its disk is claimed from, and the origin CDI's importer fetches an
-  # uploaded image back from, which is this registrar's public name.
+  # where its disk is claimed from, and the origin an
+  # uploaded image is fetched back from, which is this registrar's public name.
   vmServeArgs = lib.optionals cfg.vms.enable (
     [
       "--vm-enable"
@@ -765,6 +763,7 @@ let
     ]
     ++ meshServeArgs
     ++ marketServeArgs
+    ++ config.lososInternal.edgeJobsArgs
     ++ passportArgs
     ++ dnsServeArgs
     ++ enrolArgs
@@ -838,15 +837,7 @@ let
       "/run/losos-llm-env"
       "--llm-socket-dir"
       "/run/losos-llm-heads"
-    ]
-    # With SkyPilot on, heads are SkyPilot services on the cluster
-    # (modules/skypilot.nix), asked through the API server on loopback.
-    ++
-      lib.optionals (cfg.inference.enable && cfg.skypilot.enable && !(config.losos.ai.disable or false))
-        [
-          "--skypilot-api"
-          "http://127.0.0.1:${toString cfg.skypilot.port}"
-        ];
+    ];
 
   # The page boxes are managed from (losos.edgeGateway.manage, server/manage.rs in
   # the registrar). The key is made by the registrar on its first start.
@@ -900,7 +891,9 @@ in
   # Where losos.mdns below lands (lan.advertise).
   imports = [
     ./mdns.nix
+    ./edge-jobs.nix
     ./edge-passport.nix
+    ./edge-mesh.nix
   ];
 
   config = lib.mkIf enabled {
@@ -1168,7 +1161,7 @@ in
       "L+ /etc/traefik/dynamic/tls-options.yml - - - - ${tlsOptionsYml}"
     ]
     ++ lib.optionals echOn [ "d /var/lib/losos-ech 2750 root traefik - -" ]
-    ++ lib.optionals cfg.vms.enable [
+    ++ lib.optionals (cfg.vms.enable || (cfg.market.enable && cfg.market.backups.enable)) [
       "L+ /etc/traefik/dynamic/register-vm-transfer.yml - - - - ${toString vmTransferYml}"
     ]
     # The zone directory: root writes (the registrar), knot reads.
@@ -1450,55 +1443,7 @@ in
       pathConfig.PathExists = uplinkTunnelConfig;
     };
 
-    # ── Mesh control plane (Docker Swarm manager) ─────────────────────────
-    # The edge runs the same rootless Docker daemon as an appliance
-    # (modules/docker.nix) and initialises a Swarm on its LAN address. The
-    # worker join token it writes is what the registrar hands to enrolled
-    # tenants over the join route.
-    losos.docker.enable = lib.mkIf meshEnabled true;
-
-    systemd.services.losos-mesh-swarm = lib.mkIf meshEnabled {
-      description = "losos mesh swarm — initialise Docker Swarm and write the worker join token";
-      wantedBy = [ "multi-user.target" ];
-      after = [ "losos-docker-notshared.service" ];
-      requires = [ "losos-docker-notshared.service" ];
-
-      environment = {
-        DOCKER_HOST = "unix:///run/losos-docker/notshared/docker.sock";
-      };
-
-      path = [
-        pkgs.coreutils
-        pkgs.docker-client
-        pkgs.gnugrep
-      ];
-
-      script = ''
-        set -eu
-        state=$(docker info --format '{{.Swarm.LocalNodeState}}' 2>/dev/null || true)
-        if [ "$state" != "active" ]; then
-          docker swarm init \
-            --advertise-addr ${lib.escapeShellArg cfg.cluster.advertiseAddr} \
-            --listen-addr 0.0.0.0:2377
-        fi
-        if ! docker network inspect losos-mesh >/dev/null 2>&1; then
-          docker network create --driver overlay --opt encrypted --attachable losos-mesh
-        fi
-        install -d -m 0700 ${lib.escapeShellArg (builtins.dirOf (toString cfg.cluster.agentTokenFile))}
-        umask 077
-        docker swarm join-token -q worker > ${lib.escapeShellArg (toString cfg.cluster.agentTokenFile)}.tmp
-        mv ${lib.escapeShellArg (toString cfg.cluster.agentTokenFile)}.tmp ${lib.escapeShellArg (toString cfg.cluster.agentTokenFile)}
-        chmod 0600 ${lib.escapeShellArg (toString cfg.cluster.agentTokenFile)}
-      '';
-
-      serviceConfig = {
-        Type = "oneshot";
-        RemainAfterExit = true;
-        UMask = "0077";
-        PrivateTmp = true;
-        NoNewPrivileges = true;
-      };
-    };
+    # ── Mesh control plane: modules/edge-mesh.nix (Swarm, compute window) ──
 
     # ── On the LAN: let appliances find this edge ────────────────────────
     # DNS-SD over systemd-resolved's mDNS (modules/mdns.nix), which also

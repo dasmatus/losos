@@ -6,6 +6,7 @@
 
 use super::{Engine, Swarm};
 use serde::{Deserialize, Serialize};
+use std::collections::BTreeMap;
 
 /// One box's word about its Swarm, as it rides the folder.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -25,6 +26,15 @@ pub struct Offer {
     /// How many services run in it.
     #[serde(default)]
     pub services: usize,
+    /// This box's node id in its Swarm, so a manager can find it.
+    #[serde(default)]
+    pub node: Option<String>,
+    /// The `losos.*` labels this box's node should carry.
+    #[serde(default)]
+    pub labels: BTreeMap<String, String>,
+    /// This box is about to go down: its tasks should move off first.
+    #[serde(default)]
+    pub drain: bool,
 }
 
 /// What a box does after one look at the folder.
@@ -87,6 +97,7 @@ impl Offer {
                 .max(1),
             nodes: nodes.len().max(1),
             services,
+            ..Self::default()
         }
     }
 

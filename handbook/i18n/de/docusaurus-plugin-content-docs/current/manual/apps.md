@@ -39,16 +39,31 @@ Excel-Dateien lassen sich importieren, und eine Arbeitsmappe wird als
 
 ## Der Bereich Store \{#the-apps-pane}
 
-Für jede App zeigt der Bereich, ob sie an ist, und einen Link. Darunter haben LosOS
-Cloud und LosOS Repos je einen eigenen ausklappbaren Abschnitt, geschlossen,
-bis du ihn öffnest. Neue Apps kommen aus dem Store auf derselben Seite.
+**Store** in der Seitenleiste beginnt mit deinen eigenen Apps, den Apps, die
+auf der Box laufen, ein paar Dingen zum Hinzufügen und den Einstellungen von
+LosOS Cloud und LosOS Repos. **App erstellen** steht oben. Alles andere hat
+unter Store in der Seitenleiste eine eigene Seite:
 
-![Der Bereich Apps mit LosOS Cloud und LosOS Repos, jede mit ihrem ausklappbaren Abschnitt.](@site/docs/img/apps-de.png)
+- **Installiert** listet alles, was aus dem Store kam, wohin und wann.
+- **MCP / Assistenten** enthält Add-ons für die Assistenten.
+- **Systemdienste**, **Automatisierung**, **Dateien** und **Medien** enthalten
+  Dienste, die die Box ausführen kann.
+- **Fähigkeiten** und **Vorlagen** enthalten Anleitungen für die Assistenten
+  und Dokumente für LosOS Office.
+- **Teilen** enthält die Fähigkeiten und Einstellungen, die Leute auf der Box
+  geteilt haben.
+
+Über alles hinweg suchst du mit der Suche der Box (`Strg` + `Umschalt` + `P`).
+Die Listen kommen aus dem Internet, und die Box behält sie. Antwortet eine
+Quelle nicht, zeigt die Seite sofort den Rest und nennt die Quelle, die sie
+nicht lesen konnte, mit **Erneut versuchen**.
+
+![Der Store: deine Apps, die Apps auf der Box, mehr zum Hinzufügen und die Seiten unter Store in der Seitenleiste.](@site/docs/img/apps-de.png)
 
 ## Add-ons und Dienste \{#add-ons-and-services}
 
-Der Bereich Apps listet auch Add-ons für die Assistenten (MCP-Server) und,
-für Administratoren, Dienste von Docker Hub. Aufgeführt wird nur, was die Box
+Der Store hat Add-ons für die Assistenten (MCP-Server) und, für
+Administratoren, Dienste von Docker Hub. Aufgeführt wird nur, was die Box
 selbst ausführen kann: ein Paket von npm, PyPI oder crates.io oder ein Image.
 Jedes läuft in einem eigenen Container, sofern nicht anders gewählt als Konto `notshared`, ohne
 zusätzliche Rechte und mit einem eigenen Ordner.
@@ -74,28 +89,11 @@ einem lokalen Edge-Gateway oder ganz ohne Edge kannst du die Liste ansehen,
 aber **Installieren** wartet, und die Assistenten rufen bereits installierte
 Add-ons nicht auf. Dienste und Skills brauchen den Edge nicht.
 
-## Add-ons und Dienste \{#add-ons-and-services}
-
-Der Bereich Apps listet auch Add-ons für die Assistenten (MCP-Server) und,
-für Administratoren, Dienste von Docker Hub. Aufgeführt wird nur, was die Box
-selbst ausführen kann: ein Paket von npm, PyPI oder crates.io oder ein Image.
-Jedes läuft in einem eigenen Container als Konto `notshared`, ohne
-zusätzliche Rechte und mit einem eigenen Ordner.
-
-Ein Add-on, das in einen Assistenten installiert ist, ist dessen Werkzeug.
-Eines, das auf der ganzen Box installiert ist, ist ein Werkzeug aller
-Assistenten.
-
-Add-ons kommen aus der Community, deshalb werden sie nur installiert und
-ausgeführt, solange die Box einen offiziellen Edge direkt erreicht. Hinter
-einem lokalen Edge-Gateway oder ganz ohne Edge kannst du die Liste ansehen,
-aber **Installieren** wartet, und die Assistenten rufen bereits installierte
-Add-ons nicht auf. Dienste und Skills brauchen den Edge nicht.
-
 ## Einstellungen für alle \{#settings-for-everyone}
 
-In den Abschnitten LosOS Cloud und LosOS Repos hat der Bereich Store die
-Einstellungen, die für jedes Konto in der jeweiligen App gelten.
+Am Ende der ersten Seite des Store haben LosOS Cloud und LosOS Repos je einen
+ausklappbaren Abschnitt mit den Einstellungen, die für jedes Konto in dieser
+App gelten.
 
 Für LosOS Cloud: wie viele Tage der Papierkorb eine gelöschte Datei behält.
 Ein leeres Feld behält sie 30 Tage.
@@ -104,7 +102,7 @@ Für LosOS Repos: ob nur angemeldete Konten überhaupt etwas sehen, ob ein
 neues Repository privat, öffentlich oder wie das letzte des Kontos beginnt
 und ob ein Push in ein noch nicht vorhandenes Repository es anlegt.
 
-![Der Bereich Apps mit den Einstellungen für alle in LosOS Cloud und LosOS Repos.](@site/docs/img/apps-site-settings-de.png)
+![Der Store mit den Einstellungen für alle in LosOS Cloud und LosOS Repos.](@site/docs/img/apps-site-settings-de.png)
 
 Drücke **Anwenden**, um sie zu übernehmen, wie bei jeder anderen
 Einstellung. Die Box setzt sie bei jedem Start der App erneut, sodass eine
@@ -113,9 +111,9 @@ Kontos bleiben in der App.
 
 ## Installierte Apps \{#installed-apps}
 
-Jede App auf der Box läuft auf rootless Podman als eine Reihe von Quadlets,
-eine systemd-Unit pro Container, als der Benutzer, dem sie gehört, nie als
-root. Eine App im LosOS-App-Format
+Jede App auf der Box läuft als Stack auf dem Docker des Kontos, dem sie
+gehört, nie als root. Ein Update, das nicht funktioniert, geht von selbst auf
+die vorherige Version zurück. Eine App im LosOS-App-Format
 ([App-Format](../in-depth/app-format)) läuft als `notshared`, auf der
 Seite der Platte, die dem Besitzer gehört.
 
@@ -125,7 +123,8 @@ Seite der Platte, die dem Besitzer gehört.
   30000 bis 30099, und nur dein lokales Netz erreicht ihn. Der Port öffnet
   sich, sobald die App läuft, und schließt sich, wenn sie stoppt.
 
-**Installierte Apps** listet jede App mit ihrem Zustand. **Öffnen** geht
+**Installierte Apps** auf der ersten Seite des Store listet jede App mit ihrem
+Zustand und dem Konto, unter dem sie läuft. **Öffnen** geht
 zum Port der App unter der Adresse, die du gerade nutzt. **Entfernen**
 fragt zuerst und nimmt die App dann von der Box. Ihr Datenordner bleibt, so
 findet eine Installation unter demselben Namen die Daten wieder. Solange
@@ -188,6 +187,5 @@ willst. Ist LosOS Repos aus, behält die Box die Versionen selbst.
 Apps können auch als Compose-Datei im
 [LosOS-App-Format](../in-depth/app-format) kommen, eine, die du schreibst,
 oder eine, die ein Programm für dich schickt. Sie laufen als
-`notshared`, stehen unter **Installierte Apps** mit der Zeile „für diese
-Box gemacht“ und haben **Öffnen** und **Entfernen**, aber kein **Ändern**,
-weil sie keine Eigenschaften haben.
+`notshared`, stehen unter **Installierte Apps** und haben **Öffnen** und
+**Entfernen**, aber kein **Ändern**, weil sie keine Eigenschaften haben.

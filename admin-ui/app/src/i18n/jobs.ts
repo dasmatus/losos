@@ -1,0 +1,55 @@
+import { defineMessages } from "./define";
+
+/* Settings › Mesh › Jobs (screens/settings/jobs-section.tsx): containers
+ * that run once on a box of the Swarm or on the mesh. */
+
+export default defineMessages({
+  "jobs.title": { en: "Jobs", sk: "Úlohy", de: "Jobs" },
+  "jobs.caption": {
+    en: "A job is a container that runs once on one box and is then removed. It has no network. LosOS keeps the last 64 KB it printed.",
+    sk: "Úloha je kontajner, ktorý raz prebehne na jednom boxe a potom sa odstráni. Nemá sieť. LosOS uchová posledných 64 KB jej výstupu.",
+    de: "Ein Job ist ein Container, der einmal auf einer Box läuft und danach entfernt wird. Er hat kein Netzwerk. LosOS behält die letzten 64 KB seiner Ausgabe.",
+  },
+  "jobs.nowhere": {
+    en: "Start a Swarm here, or run jobs from the box that manages it",
+    sk: "Spustite Swarm tu, alebo spúšťajte úlohy z boxu, ktorý ho spravuje",
+    de: "Starte hier einen Swarm oder starte Jobs auf der Box, die ihn verwaltet",
+  },
+  "jobs.empty": { en: "No jobs yet", sk: "Zatiaľ žiadne úlohy", de: "Noch keine Jobs" },
+  "jobs.count": { en: "Newest first", sk: "Od najnovšej", de: "Neueste zuerst" },
+  "jobs.run": { en: "Run a job", sk: "Spustiť úlohu", de: "Job starten" },
+  "jobs.start": { en: "Run", sk: "Spustiť", de: "Starten" },
+  "jobs.stop": { en: "Stop", sk: "Zastaviť", de: "Stoppen" },
+  "jobs.cancel": { en: "Cancel", sk: "Zrušiť", de: "Abbrechen" },
+  "jobs.close": { en: "Close", sk: "Zavrieť", de: "Schließen" },
+  "jobs.output": { en: "Output", sk: "Výstup", de: "Ausgabe" },
+  "jobs.outputOf": { en: "Output of {image}", sk: "Výstup z {image}", de: "Ausgabe von {image}" },
+  "jobs.reading": { en: "Reading…", sk: "Čítam…", de: "Lese…" },
+  "jobs.noOutput": { en: "It has printed nothing.", sk: "Nič nevypísala.", de: "Er hat nichts ausgegeben." },
+  "jobs.onMesh": { en: "On the mesh", sk: "V meshi", de: "Im Mesh" },
+  "jobs.size": { en: "{vcpu} vCPU, {memory} MiB", sk: "{vcpu} vCPU, {memory} MiB", de: "{vcpu} vCPU, {memory} MiB" },
+  "jobs.charged": { en: "{hours} vCPU-hours charged", sk: "účtované vCPU-hodiny: {hours}", de: "{hours} vCPU-Stunden berechnet" },
+  "jobs.startFailed": { en: "The job could not be started", sk: "Úlohu sa nepodarilo spustiť", de: "Der Job konnte nicht gestartet werden" },
+  "jobs.stopFailed": { en: "The job could not be stopped", sk: "Úlohu sa nepodarilo zastaviť", de: "Der Job konnte nicht gestoppt werden" },
+  "jobs.state.queued": { en: "Waiting", sk: "Čaká", de: "Wartet" },
+  "jobs.state.running": { en: "Running", sk: "Beží", de: "Läuft" },
+  "jobs.state.done": { en: "Done", sk: "Hotovo", de: "Fertig" },
+  "jobs.state.failed": { en: "Failed", sk: "Zlyhala", de: "Fehlgeschlagen" },
+  "jobs.state.interrupted": { en: "Interrupted", sk: "Prerušená", de: "Unterbrochen" },
+  "jobs.state.stopped": { en: "Stopped", sk: "Zastavená", de: "Gestoppt" },
+  "jobs.state.timedOut": { en: "Out of time", sk: "Vypršal čas", de: "Zeit abgelaufen" },
+  "jobs.state.expired": { en: "No box took it", sk: "Neprijal ju žiadny box", de: "Keine Box hat ihn übernommen" },
+  "jobs.place": { en: "Where", sk: "Kde", de: "Wo" },
+  "jobs.place.paid": { en: "The mesh, from your compute hours", sk: "Mesh, z vašich výpočtových hodín", de: "Das Mesh, von deinen Rechenstunden" },
+  "jobs.place.own": { en: "This box, through the edge", sk: "Tento box, cez edge", de: "Diese Box, über den Edge" },
+  "jobs.image": { en: "Image", sk: "Obraz", de: "Image" },
+  "jobs.command": { en: "Command", sk: "Príkaz", de: "Befehl" },
+  "jobs.commandHint": {
+    en: "Run by the image's shell. Leave it empty for the image's own command.",
+    sk: "Spustí ho shell obrazu. Nechajte prázdne pre vlastný príkaz obrazu.",
+    de: "Wird von der Shell des Images ausgeführt. Leer lassen für den eigenen Befehl des Images.",
+  },
+  "jobs.vcpu": { en: "vCPUs", sk: "vCPU", de: "vCPUs" },
+  "jobs.memory": { en: "Memory (MiB)", sk: "Pamäť (MiB)", de: "Speicher (MiB)" },
+  "jobs.minutes": { en: "Time limit (minutes)", sk: "Časový limit (minúty)", de: "Zeitlimit (Minuten)" },
+});

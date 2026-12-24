@@ -18,7 +18,29 @@ impl super::Routes {
     }
 
     fn daemon() -> Daemon {
-        Daemon::of(Account::Notshared)
+        Daemon::of(Account::Mesh)
+    }
+
+    /// Start docker-mesh first when this box runs it on demand, for a caller
+    /// the route lets in. The wait runs on the blocking pool, so a slow start
+    /// holds no request worker.
+    async fn woken(api: &Api, req: &HttpRequest, route: &str) -> Result<(), Box<HttpResponse>> {
+        if !Daemon::on_demand() || Self::daemon().is_up() {
+            return Ok(());
+        }
+        super::gate_at(api, req, route, None, false)?;
+        let limit = std::time::Duration::from_secs(300);
+        match web::block(move || Self::daemon().wake(limit)).await {
+            Ok(Ok(())) => Ok(()),
+            Ok(Err(e)) => Err(Box::new(err(
+                StatusCode::SERVICE_UNAVAILABLE,
+                &e.to_string(),
+            ))),
+            Err(_) => Err(Box::new(err(
+                StatusCode::SERVICE_UNAVAILABLE,
+                "docker-mesh did not start",
+            ))),
+        }
     }
 
     fn advertise(given: Option<&Value>) -> Option<String> {
@@ -33,7 +55,11 @@ impl super::Routes {
     async fn get_swarm(api: web::Data<Api>, req: HttpRequest) -> HttpResponse {
         ready(()).await;
         guarded_as(&api, &req, "/api/swarm", false, |who| {
-            HttpResponse::Ok().json(Mesh::status_of(&Self::daemon(), who.is_admin()))
+            let daemon = Self::daemon();
+            if Daemon::on_demand() && !daemon.is_up() {
+                return HttpResponse::Ok().json(Mesh::idle());
+            }
+            HttpResponse::Ok().json(Mesh::status_of(&daemon, who.is_admin()))
         })
     }
 
@@ -42,7 +68,9 @@ impl super::Routes {
         req: HttpRequest,
         body: web::Bytes,
     ) -> HttpResponse {
-        ready(()).await;
+        if let Err(refused) = Self::woken(&api, &req, "/api/swarm/init").await {
+            return *refused;
+        }
         guarded(&api, &req, "/api/swarm/init", true, || {
             let doc = serde_json::from_slice::<Value>(&body).ok();
             let Some(addr) = Self::advertise(doc.as_ref().and_then(|d| d.get("advertiseAddr")))
@@ -65,7 +93,9 @@ impl super::Routes {
         req: HttpRequest,
         body: web::Bytes,
     ) -> HttpResponse {
-        ready(()).await;
+        if let Err(refused) = Self::woken(&api, &req, "/api/swarm/join").await {
+            return *refused;
+        }
         guarded(&api, &req, "/api/swarm/join", true, || {
             let Ok(doc) = serde_json::from_slice::<Value>(&body) else {
                 return err(

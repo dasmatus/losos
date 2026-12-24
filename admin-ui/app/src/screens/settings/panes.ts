@@ -141,7 +141,6 @@ export const SETTINGS_PANES: readonly [SettingsPane, ...SettingsPane[]] = [
     "virtual",
     "machine",
     "machines",
-    "kubevirt",
     "qcow2",
     "image",
     "replica",

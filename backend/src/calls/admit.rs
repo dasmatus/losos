@@ -11,6 +11,8 @@ use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::fmt;
 use std::time::{Duration, Instant};
 
+use crate::room_id::RoomId;
+
 /// Calls one box hosts at once. A mini PC forwards a few calls well; the cap
 /// keeps a runaway client from opening thousands.
 pub const MAX_CALLS: usize = 32;
@@ -215,14 +217,6 @@ impl Refusal {
     }
 }
 
-/// A Matrix room id, `!opaque:server`.
-fn room_ok(room: &str) -> bool {
-    room.len() <= 255
-        && room.starts_with('!')
-        && room.contains(':')
-        && room.bytes().all(|b| b.is_ascii_graphic())
-}
-
 /// A Matrix device id: what the homeserver hands out is short and printable.
 fn device_ok(device: &str) -> bool {
     !device.is_empty()
@@ -279,7 +273,7 @@ impl Calls {
         if creator.server() != self.server_name {
             return Err(Refusal::NotLocal);
         }
-        if !room_ok(room) {
+        if RoomId::parse(room).is_none() {
             return Err(Refusal::BadRoom);
         }
         if invited.len() > MAX_INVITED {

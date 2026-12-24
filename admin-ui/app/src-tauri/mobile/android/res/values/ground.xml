@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- styles/tokens.css: the ground -->
+    <color name="losos_ground">#f3f5f7</color>
+</resources>

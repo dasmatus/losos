@@ -29,7 +29,7 @@ export type Target =
   /** Something an app starts on its own page (tasks.ts). */
   | { kind: "task"; id: string; path: string };
 
-export type GroupId = "here" | "pins" | "pages" | "people" | "apps" | "notes" | "files" | "workbooks" | "repos" | "issues" | "text" | "actions";
+export type GroupId = "here" | "pins" | "pages" | "conversations" | "people" | "apps" | "notes" | "files" | "workbooks" | "repos" | "issues" | "text" | "actions";
 
 export interface Item {
   /** Unique across the whole list; also the option's DOM id suffix. */

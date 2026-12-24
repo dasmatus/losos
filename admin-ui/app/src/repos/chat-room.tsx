@@ -48,7 +48,7 @@ export function ChatRoomSetting({ repo, reload }: { repo: Repo; reload: () => vo
           }}
         />
         {room !== null && (
-          <a href={roomLink(room, me)} className="self-start text-[13px] text-accent hover:underline" data-chat-room-open>
+          <a href={roomLink(room, repo.chat_via, me)} className="self-start text-[13px] text-accent hover:underline" data-chat-room-open>
             {t("git.room.open")}
           </a>
         )}

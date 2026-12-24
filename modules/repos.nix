@@ -55,6 +55,10 @@ let
   id = 1003;
 
   git = pkgs.gitMinimal;
+  hooks = pkgs.callPackage ./repos/speedrun-hook.nix {
+    inherit git stateDir;
+    inherit (cfg) speedrun;
+  };
   # LosOS Git's state, carried over once under the new name. /var/lib is
   # whole-/var persisted, so this is a rename on the same filesystem;
   # it runs only while the old directory is there and the new one has
@@ -135,9 +139,7 @@ in
     systemd.services.losos-repos-migrate = {
       description = "Carry LosOS Git's state into LosOS Repos";
       wantedBy = [ "multi-user.target" ];
-      before = [
-        "losos-repos.service"
-      ];
+      before = [ "losos-repos.service" ];
       unitConfig.ConditionPathExists = "/var/lib/losos-git";
       serviceConfig = {
         Type = "oneshot";
@@ -176,8 +178,7 @@ in
       ];
       # nginx opens the socket; it waits for nothing of ours to start.
       before = lib.optional config.services.nginx.enable "nginx.service";
-      # curl asks the box's code model for LosOS Reviewer
-      # (backend/src/forge/reviewer/).
+      # curl asks the box's code model for LosOS Reviewer.
       path = [
         git
         pkgs.curl
@@ -211,19 +212,18 @@ in
             "${git}/bin/git"
           ]
           # Every repository's history in a speedrun store, the `.git` its
-          # export (backend/src/forge/store.rs). The first start after the
-          # switch imports each repository; the `.git` stays.
+          # export (backend/src/forge/store.rs), imported on the first start.
           ++ lib.optionals (cfg.speedrun != null) [
             "--speedrun"
             (lib.getExe cfg.speedrun)
+            "--hooks"
+            "${hooks}"
           ]
           ++ [
-            # Services on the box (Mesh CI) read commits and write checks
-            # here; the directory, made below, is the gate.
+            # Mesh CI reads commits and writes checks here; the directory gates.
             "--internal-socket"
             "${peersDir}/internal.sock"
-            # Pushes and pull requests, for Mesh CI (modules/ci.nix). On a
-            # box without it the socket is missing and nothing is sent.
+            # Pushes and pull requests, for Mesh CI (modules/ci.nix), if there.
             "--events-socket"
             "/run/losos-ci-events/events.sock"
             "--matrix-server-name"

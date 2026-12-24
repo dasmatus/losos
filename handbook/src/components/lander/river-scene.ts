@@ -1,10 +1,11 @@
 import {Fish} from './fish';
 import {Flood} from './flood';
 import {crestLight, waterLight} from './lights';
-import {clamp, mix, smooth, span} from './math';
+import {mix} from './math';
 import {Mosaic, type Camera} from './mosaic';
 import {follow, Track, whileSeen} from './scroll';
 import {Spray} from './spray';
+import {backAt, climbAt, floodAt, heights, storyAt} from './story';
 import {Axis, lean, place} from './way';
 
 /** The elements the scene moves. */
@@ -48,16 +49,15 @@ export class RiverScene {
     return () => stops.forEach((stop) => stop());
   }
 
-  /** The story takes the first part of the scroll, the flood the rest. */
   scrollTo(at: number): void {
     const {section, picture} = this.stage;
-    const story = clamp(at / 0.78);
+    const story = storyAt(at);
     section.style.setProperty('--p', story.toFixed(5));
     this.showCaptions(story);
     this.moveCamera(story);
     this.moveSalmon(story);
     this.paint(performance.now());
-    this.flood.draw(span(at, 0.81, 0.885), picture.clientWidth, picture.clientHeight);
+    this.flood.draw(floodAt(at), picture.clientWidth, picture.clientHeight);
   }
 
   /** A caption outside its stretch is hidden for real, so Tab never lands in it. */
@@ -74,12 +74,11 @@ export class RiverScene {
     const wide = picture.clientWidth / unit;
     const middling = wide > 600 && wide <= 1000;
     const anchor = wide > 1000 ? 0.64 : 0.56;
-    // On a middling window the camera hangs back at the end, clear of the words.
-    const back = middling ? 190 * span(story, 0.86, 1) : 0;
-    const [low, high] = wide > 700 ? [285, 10] : [285, -160];
+    const back = middling ? backAt(story) : 0;
+    const lake = wide > 700 ? heights.wideLake : heights.tallLake;
     this.camera = {
       x: place(story, Axis.X) - wide * anchor - back,
-      y: mix(low, high, smooth(span(story, 0.56, 0.7))),
+      y: mix(heights.sea, lake, climbAt(story)),
       unit,
     };
     section.style.setProperty('--camera-x', `${(this.camera.x * unit).toFixed(1)}px`);

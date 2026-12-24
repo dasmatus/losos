@@ -1,15 +1,12 @@
 # Traefik, which holds losos.apps.ports: one entrypoint per port, LAN
-# only. It reads routes off notshared's containers, whose labels the
-# shaping writes (backend/src/compose.rs `route`), through
-# losos-podman-api, a socket-activated Podman API of notshared that only
-# Traefik's group may open; an app of another account gets a route file
-# in traefikDir from the job. Its API and metrics answer on 127.0.0.1
-# only (losos.apps.traefikPort), for the job and for the statistics.
+# only. It reads its routes from the files in traefikDir: the install job
+# writes one per app with a page, the store one per service. No account's
+# Docker socket is open to it. Its API and metrics answer on 127.0.0.1 only
+# (losos.apps.traefikPort), for the job and for the statistics.
 #
 # nginx stays the front door: LosOS Login's auth_request, the CSP arms
-# and the sockets only its group may open live in its vhost. Traefik is
-# not notshared: whoever opens the Podman API can run anything as
-# notshared anyway, but a Traefik bug still cannot read the owner's files.
+# and the sockets only its group may open live in its vhost. Traefik is a
+# user of its own, so a bug in it cannot read the owner's files.
 {
   pkgs,
   lib,
@@ -22,10 +19,6 @@ let
   inherit (common)
     cfg
     enabled
-    owner
-    podmanApiSocket
-    podmanEnv
-    podmanPkg
     traefikDir
     ;
   traefik = import ./traefik-config.nix { inherit pkgs lib common; };
@@ -47,51 +40,12 @@ in
     };
     users.groups.losos-traefik = { };
 
-    # notshared's Podman API, for Traefik alone: the socket is
-    # notshared's and Traefik's group may open it. Socket-activated, so a
-    # box with no installs runs no API until Traefik first asks.
-    systemd.sockets.losos-podman-api = {
-      description = "Podman API of notshared, for Traefik";
-      wantedBy = [ "sockets.target" ];
-      listenStreams = [ podmanApiSocket ];
-      socketConfig = {
-        SocketUser = "notshared";
-        SocketGroup = "losos-traefik";
-        SocketMode = "0660";
-        DirectoryMode = "0755";
-      };
-    };
-    systemd.services.losos-podman-api = {
-      description = "Podman API of notshared, for Traefik";
-      requires = [ "losos-podman-api.socket" ];
-      wants = [ "user@${toString owner.uid}.service" ];
-      after = [
-        "losos-podman-api.socket"
-        "user@${toString owner.uid}.service"
-      ];
-      environment = podmanEnv;
-      path = [ "/run/wrappers" ];
-      serviceConfig = {
-        User = "notshared";
-        Group = "notshared";
-        # No address: Podman takes the socket systemd hands it.
-        ExecStart = "${podmanPkg}/bin/podman system service --time=0";
-        Restart = "on-failure";
-        # Stopping the API must not take the apps' containers with it.
-        KillMode = "process";
-      };
-    };
-
     systemd.services.losos-traefik = {
       description = "Traefik, the LAN ports of the installed apps";
       wantedBy = [ "multi-user.target" ];
-      wants = [
-        "network-online.target"
-        "losos-podman-api.socket"
-      ];
+      wants = [ "network-online.target" ];
       after = [
         "network-online.target"
-        "losos-podman-api.socket"
         "systemd-tmpfiles-setup.service"
       ];
       serviceConfig = {
@@ -104,6 +58,7 @@ in
         CapabilityBoundingSet = "";
         ProtectSystem = "strict";
         ProtectHome = true;
+        ProtectProc = "invisible";
         PrivateTmp = true;
         PrivateDevices = true;
         ProtectKernelTunables = true;
@@ -120,7 +75,6 @@ in
         RestrictAddressFamilies = [
           "AF_INET"
           "AF_INET6"
-          "AF_UNIX"
         ];
         SystemCallArchitectures = "native";
         SystemCallFilter = [ "@system-service" ];

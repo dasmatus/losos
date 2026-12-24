@@ -55,8 +55,3 @@
     margin-left: -1.5rem;
   }
 }
-@media (max-width: 47.99rem) {
-  :global(html:not([data-hb-js])) .lander {
-    margin-top: 0;
-  }
-}

@@ -1,61 +1,53 @@
-//! Writing a shaped project to disk, as root, beside a user who may race it.
+//! Writing an app's stack to disk, as root.
 //!
-//! The project directory and the app's data folders belong to the app's
-//! user, who can swap any part of them for a symlink at any moment. So the
-//! project is made in root's own [`super::held_dir`] and renamed into place
-//! through a handle on its folder, and every data folder is opened one level
-//! at a time without following links.
+//! What a stack is deployed from is root's, in [`super::STACKS_ROOT`]. The
+//! app's data is in the account's home, where any part can become a symlink
+//! at any moment, so each level is opened in turn without following links.
 
-use super::tree::Tree;
-use super::{held_dir, project_dir, Project, COMPOSE_FILE, FILES_DIR, IMAGES_FILE};
+use super::mounted_files::MountedFiles;
+use super::{held_dir, AccessList, Image, Project, Stack, Tree};
 use crate::apps::RunAs;
-use rustix::fd::OwnedFd;
-use rustix::fs::{fchmod, fchown, mkdirat, openat, Gid, Mode, OFlags, Uid, CWD};
+use rustix::fs::{fchmod, fchown, fstat, mkdirat, Gid, Mode, Uid, CWD};
 use rustix::io::Errno;
-use std::os::unix::fs::{DirBuilderExt, PermissionsExt};
+use std::os::unix::fs::DirBuilderExt;
 use std::path::{Component, Path, PathBuf};
 
-/// One app's project on disk, for the user it runs as.
+/// One app's stack on disk, for the account it runs as.
 pub struct OnDisk<'a> {
     run_as: RunAs,
     release: &'a str,
+    /// The uid of `docker-<account>`, which gets search down to the data.
+    daemon: Option<u32>,
 }
 
 impl<'a> OnDisk<'a> {
     #[must_use]
-    pub fn new(run_as: RunAs, release: &'a str) -> Self {
-        Self { run_as, release }
+    pub fn new(run_as: RunAs, release: &'a str, daemon: Option<u32>) -> Self {
+        Self {
+            run_as,
+            release,
+            daemon,
+        }
     }
 
-    /// Write the project, hand it to its user, keep root's copy of the unit
-    /// text in [`held_dir`] and make the app's data folders.
+    /// Write the stack for the deploy script, lay out the files it mounts
+    /// and make the app's data folders.
     ///
     /// # Errors
     /// A sentence naming the step that failed.
-    pub fn write(&self, project: &Project, source: Option<&Path>) -> Result<(), String> {
-        let io = |what: &str, e: std::io::Error| format!("{what} ({e})");
-        let held = PathBuf::from(held_dir(self.release));
-        let root = held.parent().map_or_default(Path::to_path_buf);
-        Self::private_dir(&root).map_err(|e| io("making root's copy", e))?;
-        let staged = root.join(format!(".stage-{}", self.release));
-        if staged.exists() {
-            std::fs::remove_dir_all(&staged).map_err(|e| io("clearing a half-made project", e))?;
-        }
-        self.fill(&staged, project, source)
-            .map_err(|e| io("writing the project", e))?;
-        self.keep_held(&held, project)
-            .map_err(|e| io("keeping root's copy", e))?;
-        Tree::own_tree(&staged, self.run_as.uid())
-            .map_err(|e| io("handing the project to its user", e))?;
-        Tree::swap_in(
-            &PathBuf::from(project_dir(self.run_as, self.release)),
-            &root,
-            self.release,
-        )
-        .map_err(|e| io("putting the project in place", e))?;
-        let apps_root = PathBuf::from(self.run_as.apps_root());
-        for d in &project.dirs {
-            Self::make_owned(&apps_root, Path::new(d), self.run_as.uid()).map_err(|e| {
+    pub fn write(
+        &self,
+        project: &Project,
+        stack: &Stack,
+        source: Option<&Path>,
+    ) -> Result<(), String> {
+        self.keep_held(project, stack)
+            .map_err(|e| format!("The app's stack could not be written ({e})."))?;
+        MountedFiles::new(self.run_as, self.release)
+            .lay_out(stack, source)
+            .map_err(|e| format!("The app's files could not be laid out ({e})."))?;
+        for dir in &project.dirs {
+            self.make_data(Path::new(dir)).map_err(|e| {
                 format!(
                     "The app's folder could not be made in the {} side ({e}).",
                     self.run_as.as_str()
@@ -65,117 +57,97 @@ impl<'a> OnDisk<'a> {
         Ok(())
     }
 
-    /// The project's files, its scratch folders, `compose.json` and
-    /// `images.txt`, in `staged`, which only root can reach.
-    fn fill(&self, staged: &Path, project: &Project, source: Option<&Path>) -> std::io::Result<()> {
-        let files = staged.join(FILES_DIR);
-        std::fs::create_dir_all(&files)?;
-        std::fs::set_permissions(staged, std::fs::Permissions::from_mode(0o700))?;
-        if let Some(source) = source {
-            for rel in Tree::walk(source)? {
-                let to = files.join(&rel);
-                if let Some(parent) = to.parent() {
-                    std::fs::create_dir_all(parent)?;
-                }
-                std::fs::copy(source.join(&rel), &to)?;
-            }
-        }
-        for f in &project.files {
-            let to = files.join(&f.path);
-            if let Some(parent) = to.parent() {
-                std::fs::create_dir_all(parent)?;
-            }
-            std::fs::write(&to, &f.bytes)?;
-            if f.exec {
-                std::fs::set_permissions(&to, std::fs::Permissions::from_mode(0o700))?;
-            }
-        }
-        let dir = PathBuf::from(project_dir(self.run_as, self.release));
-        for d in &project.scratch {
-            let rel = Path::new(d)
-                .strip_prefix(&dir)
-                .map_err(|_| std::io::Error::other(format!("{d} is outside the project")))?;
-            std::fs::create_dir_all(staged.join(rel))?;
-        }
-        let (compose, images) = Self::unit_text(project);
-        std::fs::write(staged.join(COMPOSE_FILE), compose)?;
-        std::fs::write(staged.join(IMAGES_FILE), images)
-    }
-
-    /// Root's copy, written whole and renamed over the last one.
-    fn keep_held(&self, held: &Path, project: &Project) -> std::io::Result<()> {
-        let next = held.with_file_name(format!(".next-{}", self.release));
-        if next.exists() {
-            std::fs::remove_dir_all(&next)?;
-        }
-        Self::private_dir(&next)?;
-        let (compose, images) = Self::unit_text(project);
-        std::fs::write(next.join(COMPOSE_FILE), compose)?;
-        std::fs::write(next.join(IMAGES_FILE), images)?;
+    /// What the deploy script reads: `stack.json` and its secrets and
+    /// configs, `archives.txt` to load and `images.txt` to have.
+    fn keep_held(&self, project: &Project, stack: &Stack) -> std::io::Result<()> {
+        let held = PathBuf::from(held_dir(self.release));
         if held.exists() {
-            std::fs::remove_dir_all(held)?;
+            std::fs::remove_dir_all(&held)?;
         }
-        std::fs::rename(&next, held)
-    }
-
-    fn unit_text(project: &Project) -> (Vec<u8>, String) {
-        let compose = serde_json::to_vec_pretty(&project.compose).unwrap_or_default();
-        let images = project.images.iter().fold(String::new(), |mut all, i| {
-            all.push_str(i);
-            all.push('\n');
-            all
-        });
-        (compose, images)
-    }
-
-    fn private_dir(dir: &Path) -> std::io::Result<()> {
         std::fs::DirBuilder::new()
             .recursive(true)
             .mode(0o700)
-            .create(dir)?;
-        std::fs::set_permissions(dir, std::fs::Permissions::from_mode(0o700))
+            .create(&held)?;
+        let lines = |all: Vec<String>| {
+            all.iter()
+                .fold(String::new(), |text, one| text + one + "\n")
+        };
+        let wanted = stack.images.iter().map(Image::line);
+        std::fs::write(held.join("images.txt"), lines(wanted.collect()))?;
+        std::fs::write(held.join("archives.txt"), lines(project.images.clone()))?;
+        for (name, bytes) in &stack.shares {
+            std::fs::write(held.join(name), bytes)?;
+        }
+        std::fs::write(
+            held.join("stack.json"),
+            serde_json::to_vec_pretty(&stack.doc)?,
+        )
     }
 
-    /// Make `dir` and every level from the apps root down, owned by `uid`,
-    /// each opened from the one above without following a link.
+    /// Make the data folder `dir` and every level above it from the
+    /// account's home down.
+    fn make_data(&self, dir: &Path) -> std::io::Result<()> {
+        let apps_root = PathBuf::from(self.run_as.apps_root());
+        let home = PathBuf::from("/home").join(self.run_as.as_str());
+        if let Some(daemon) = self.daemon {
+            let mut at = Tree::open_dir(CWD, &home)?;
+            AccessList::grant(&at, fstat(&at)?.st_mode, daemon, 1)?;
+            at = Tree::open_dir(&at, Path::new("data"))?;
+            AccessList::grant(&at, fstat(&at)?.st_mode, daemon, 1)?;
+        }
+        self.make_owned(&apps_root, dir)
+    }
+
+    /// Make `dir` and every level from the apps root down, never through a
+    /// link: the levels are the account's, `dir` the container's user's.
     ///
     /// # Errors
     /// A level that is a link, or one that cannot be made or handed over.
-    pub fn make_owned(apps_root: &Path, dir: &Path, uid: u32) -> std::io::Result<()> {
-        let rel = dir.strip_prefix(apps_root).map_err(|_| {
-            std::io::Error::other(format!("{} is outside the apps root", dir.display()))
-        })?;
+    pub fn make_owned(&self, apps_root: &Path, dir: &Path) -> std::io::Result<()> {
+        let outside = |what: &Path| {
+            std::io::Error::other(format!("{} is not a folder of the app", what.display()))
+        };
+        let rel = dir.strip_prefix(apps_root).map_err(|_| outside(dir))?;
         let (Some(domain), Some(first)) = (apps_root.parent(), apps_root.file_name()) else {
-            return Err(std::io::Error::other("the apps root has no parent"));
+            return Err(outside(apps_root));
         };
         // The data domain is the system's (a mount point the user cannot
         // swap); everything from the apps root down is theirs.
-        let mut at = Self::open_dir(CWD, domain)?;
-        let mut parts = vec![PathBuf::from(first)];
+        let mut at = Tree::open_dir(CWD, domain)?;
+        let mut parts = vec![first];
         for part in rel.components() {
             let Component::Normal(name) = part else {
-                return Err(std::io::Error::other(format!(
-                    "{} is not a plain path",
-                    dir.display()
-                )));
+                return Err(outside(dir));
             };
-            parts.push(PathBuf::from(name));
+            parts.push(name);
         }
-        for name in parts {
-            match mkdirat(&at, &name, Mode::from_raw_mode(0o750)) {
+        let last = parts.len() - 1;
+        let mode = Mode::from_raw_mode(0o750);
+        let account = self.run_as.uid();
+        for (depth, name) in parts.into_iter().enumerate() {
+            match mkdirat(&at, name, mode) {
                 Ok(()) | Err(Errno::EXIST) => {}
                 Err(e) => return Err(e.into()),
             }
-            at = Self::open_dir(&at, &name)?;
-            let id = Some(Uid::from_raw(uid));
-            fchown(&at, id, Some(Gid::from_raw(uid)))?;
-            fchmod(&at, Mode::from_raw_mode(0o750))?;
+            at = Tree::open_dir(&at, Path::new(name))?;
+            let is_data = depth == last && depth > 0;
+            let owner = if is_data {
+                let inside = self.run_as.container_uid();
+                if fstat(&at)?.st_uid == account {
+                    Tree::hand_over(&at, account, inside)?;
+                }
+                inside
+            } else {
+                account
+            };
+            fchown(&at, Some(Uid::from_raw(owner)), Some(Gid::from_raw(owner)))?;
+            fchmod(&at, mode)?;
+            match self.daemon {
+                Some(_) if is_data => AccessList::grant(&at, 0o750, account, 5)?,
+                Some(daemon) => AccessList::grant(&at, 0o750, daemon, 1)?,
+                None => {}
+            }
         }
         Ok(())
-    }
-
-    pub(super) fn open_dir<Fd: rustix::fd::AsFd>(at: Fd, name: &Path) -> std::io::Result<OwnedFd> {
-        let flags = OFlags::RDONLY | OFlags::DIRECTORY | OFlags::NOFOLLOW | OFlags::CLOEXEC;
-        Ok(openat(at, name, flags, Mode::empty())?)
     }
 }

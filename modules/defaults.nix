@@ -53,20 +53,4 @@ in
 
   # The appliance side of the master proxy.
   losos.edgeGateway.registrar.package = lib.mkDefault pkgs'.losos-registrar;
-
-  # ── Workload images ───────────────────────────────────────────────────────
-  # The OCI images the local k3s cluster runs. modules/cluster.nix lists them
-  # in services.k3s.images, which symlinks each into the agent's airgap image
-  # directory, so the pods run with imagePullPolicy: Never and nothing is
-  # fetched from a container registry at runtime.
-  #
-  # They are NOT built on the appliance. An image is hundreds of MiB, and
-  # system.autoUpgrade would rebuild it at 03:00 on a repurposed mini-PC with a
-  # tmpfs root, three hours before the unconditional 00:07 reboot. They are
-  # substituted from this project's own Nix binary cache instead — a deliberate,
-  # documented relaxation of the old "nothing is pulled at runtime" claim:
-  # nothing is pulled from a *container* registry, but the box does trust a
-  # binary cache. If the cache is unreachable at 03:00 the rebuild fails and the
-  # previous generation keeps running.
-  losos.workloads.pauseImage = lib.mkDefault pkgs'.losos-image-pause;
 }

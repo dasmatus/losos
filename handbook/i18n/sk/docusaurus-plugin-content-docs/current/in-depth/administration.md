@@ -214,6 +214,17 @@ Nové heslo musí mať aspoň 12 znakov s malým písmenom, veľkým písmenom,
 číslicou a symbolom, napríklad `-` alebo `!`. Sprievodca počas písania
 ukazuje štyri pravidlá, každé s fajkou.
 
+Správca pridáva vlastné pravidlá zariadenia cez
+`POST /api/people/password-rules`. Uložené sú v `password-rules.json` vedľa
+súboru ľudí a každý prihlásený ich číta cez `GET /api/password-rules`.
+Pravidlo sú údaje, kontrola s jej číslami alebo slovami, takže nič, čo správca
+napíše, sa nespúšťa ako kód; regulárny výraz beží v lineárnom čase. Požiadavka
+nesie vzorové heslo, ktoré musí spĺňať každé pravidlo. lososd ho overí a
+zahodí, takže nesplniteľné pravidlá odmietne. `POST /api/people`,
+`POST /api/people/password` a `POST /api/set-password` podľa nich merajú každé
+nové heslo. `losos-ctl set-password`, ktorý na zariadení môže spustiť iba root,
+overuje len štyri vstavané pravidlá.
+
 :::warning[Stratené heslo aj náhradný kľúč]
 Token sa na zariadení nedá vymeniť, pretože nemá shell. Strata hesla *aj*
 náhradného kľúča znamená preinštalovanie z inštalačného média, ktoré vymaže
@@ -291,7 +302,8 @@ pri prvej synchronizácii ako správca LosOS Repos. Reconciler v lososd beží
 každých 30 s:
 
 - commitne všetko necommitnuté a pushne vetvu zariadenia, keď LosOS Repos
-  zaostáva;
+  zaostáva. Prvý push nového zariadenia nesie celý strom a môže trvať minúty.
+  História dovtedy ukazuje *Čaká sa* a Použiť medzitým funguje;
 - keď je LosOS Repos napred, lebo ste repozitár naklonovali, upravili
   `modules/overrides.nix` a pushli, skontroluje nové `overrides.nix` tak, ako
   sa kontroluje Použiť, posunie sa naň fast-forwardom a spustí prestavbu.
@@ -438,7 +450,7 @@ Zrušiť sa dá iba v krokoch 1 a 2. `/nix`, `/etc/nixos` a kľúčový súbor
 disku zostanú, takže LosOS je stále nainštalovaný a zariadenie otvorí
 sprievodcu nastavením. `/var/lib/losos-erase/report.json` uchováva, čoho sa
 vymazanie vzdalo mimo zariadenia, ako počty, a Nastavenia, Reset to ukazuje.
-`nix/tests/erase.nix` prebehne celý cyklus voči bucketu MinIO v jednej VM.
+`nix/tests/erase.nix` prebehne celý cyklus voči bucketu RustFS v jednej VM.
 :::
 
 ## Používatelia {#users}

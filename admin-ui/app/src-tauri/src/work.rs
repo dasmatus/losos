@@ -1,5 +1,4 @@
-//! `losos` at work for the window, one visit to a box at a time: running
-//! it, following what it says, and setting up this computer. All of it
+//! `losos` at work for the window, one visit to a box at a time. All of it
 //! blocks, so it runs on Tauri's blocking pool or a thread of its own.
 
 use losos::app::Program;
@@ -99,8 +98,7 @@ impl Work {
         self.each(args, |_| {})
     }
 
-    /// Run `losos` to its end. A link to approve opens in the window; a
-    /// problem it reports is the answer.
+    /// Run `losos` to its end; a problem it reports is the answer.
     pub(crate) fn each(
         &self,
         args: &[&str],
@@ -134,15 +132,17 @@ impl Work {
         refused.map_or(Ok(events), Err)
     }
 
-    /// Open the page that allows a sign-in, on the box itself only. It asks
-    /// the person to compare `code`, which the title shows until they are back.
+    /// Open the page that allows a sign-in, on the box itself only; the app
+    /// approves its own `code` there (`approval`).
     fn approve(&self, link: &str, code: &str) -> Result<(), Failure> {
         if Work::parse(link)?.origin() != Work::parse(&self.place.url)?.origin() {
             let said = losos::tr!("tui.app.elsewhere", url = &self.place.url);
             return Err(Failure::new("losos::app::elsewhere", said));
         }
+        Open::navigate(&self.window, link)?;
         Window::title(&self.window, &Window::with_code(code))?;
-        Open::navigate(&self.window, link)
+        self.approve_own(code);
+        Ok(())
     }
 
     /// Back from `LosOS` Login to the native page; a window the person took

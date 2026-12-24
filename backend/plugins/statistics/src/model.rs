@@ -136,7 +136,7 @@ pub struct Snapshot {
     pub open_connections: f64,
 }
 
-/// The app a router serves: `app-notes@docker` is `notes`.
+/// The app a router serves: `app-notes@file` is `notes`.
 #[must_use]
 pub fn app_of(router: &str) -> Option<&str> {
     let bare = router.split('@').next().unwrap_or(router);

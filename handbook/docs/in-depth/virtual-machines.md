@@ -7,6 +7,12 @@ mdx:
 
 # Virtual machines
 
+:::note[Not available yet]
+Machines cannot be listed or ordered yet, because nothing on the mesh runs
+them. This page describes how they are sold and run once it does. A payment
+still held for a machine goes back to the buyer.
+:::
+
 ![The Mesh pane on a box with no edge; Machines sits under Mesh.](../img/mesh-none.png)
 
 A box that shares its disk with the mesh can rent virtual machines on the

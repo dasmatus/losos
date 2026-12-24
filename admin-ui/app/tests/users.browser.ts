@@ -435,7 +435,7 @@ await check('access, a new password and a removal each send their own request', 
   await eva.getByRole('button', { name: 'New password' }).click();
   const pwDialog = page.getByRole('dialog', { name: 'New password for Eva Novak' });
   await pwDialog.waitFor();
-  await pwDialog.getByLabel('Password').fill(GOOD_PASSWORD);
+  await pwDialog.getByLabel('Password', { exact: true }).fill(GOOD_PASSWORD);
   await pwDialog.getByRole('button', { name: 'Save' }).click();
   await pwDialog.waitFor({ state: 'hidden' });
   assert.deepEqual(posts.at(-1), { path: '/api/people/password', body: { name: 'eva', password: GOOD_PASSWORD } });

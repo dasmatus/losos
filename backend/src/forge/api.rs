@@ -12,6 +12,7 @@
 //! after lososd checked the owner's password itself.
 
 use super::auth::{self, Caller};
+use super::chat_room::ChatRoom;
 use super::db::{Attachment, Exists, Issue, IssueFilter, Permission, Repo, User, Visibility};
 use super::gitcmd::Signature;
 use super::server::{self, Fail, State};
@@ -180,6 +181,7 @@ pub fn repo_json(req: &HttpRequest, state: &State, repo: &Repo, permission: Perm
         "default_branch": repo.default_branch,
         "ai_review": state.store.ai_review(repo.id).unwrap_or(false),
         "chat_room": repo.chat_room,
+        "chat_via": ChatRoom::via(repo, &state.config),
         "empty": empty,
         "fork": repo.fork_of.is_some(),
         "parent_id": repo.fork_of,
@@ -523,11 +525,7 @@ async fn edit_repo(
     let visibility = asked_visibility(body.visibility.as_deref(), body.private)?;
     let room = body.chat_room.as_deref().map(str::trim);
     if let Some(r) = room.filter(|r| !r.is_empty()) {
-        let ok = r.len() <= 255
-            && r.starts_with('!')
-            && r.split_once(':')
-                .is_some_and(|(_, server)| super::matrix::server_name_ok(server));
-        if !ok {
+        if !ChatRoom::takes(r) {
             return Err(Fail::bad("That is not a chat room's ID."));
         }
     }

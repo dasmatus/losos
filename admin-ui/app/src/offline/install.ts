@@ -9,6 +9,7 @@
  * fires either, and only makes a shortcut: the banner then offers to trust
  * the box first ("trust"). Each dismissal is remembered in this browser. */
 
+import { inLososApp } from "@/lib/desktop-app";
 import { certificateRefused, subscribeCertificate } from "./trust";
 
 export type InstallOffer = "none" | "prompt" | "ios" | "trust";
@@ -50,7 +51,7 @@ function installed(): boolean {
   if (typeof window === "undefined") return false;
   const standalone = window.matchMedia?.("(display-mode: standalone)").matches === true;
   const iosStandalone = (navigator as Navigator & { standalone?: boolean }).standalone === true;
-  return standalone || iosStandalone;
+  return standalone || iosStandalone || inLososApp();
 }
 
 /** iOS or iPadOS, including an iPad that calls itself a Mac but has touch. */

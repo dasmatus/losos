@@ -5,7 +5,8 @@
 # once. The reason must be on the page (/api/status), in the journal under
 # the unit's name, which Settings › Logs reads, and in the problem report.
 # Then the box gets a flake, and rebuild-output/damage.py takes its power
-# away, damages its Git repository and fills its disk.
+# away, damages its Git repository and fills its disk, and
+# rebuild-output/slow-push.py applies while a slow push is running.
 { pkgs }:
 
 let
@@ -90,5 +91,6 @@ pkgs.testers.nixosTest {
         box.fail("test -e /var/lib/losos/rebuild.log")
 
     ${builtins.readFile ./rebuild-output/damage.py}
+    ${builtins.readFile ./rebuild-output/slow-push.py}
   '';
 }

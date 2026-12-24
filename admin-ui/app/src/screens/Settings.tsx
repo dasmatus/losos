@@ -17,7 +17,7 @@ import { AccountPane } from "./settings/pane-account";
 import { UsersPane } from "./settings/pane-users";
 import { ModerationPane } from "./settings/pane-moderation";
 import { AdvancedPane } from "./settings/pane-advanced";
-import { AppsPane } from "./settings/pane-apps";
+import { StorePage } from "@/store/page";
 import { FeaturesPane } from "./settings/pane-features";
 import { BackupPane } from "./settings/pane-backup";
 import { HardwarePane } from "./settings/pane-hardware";
@@ -75,8 +75,8 @@ export default function Settings({ pane = DEFAULT_PANE }: SettingsProps) {
 
   return (
     <div className="flex gap-4 max-md:flex-col md:gap-5">
-      <div className="min-w-0 flex-1">
-        <PaneHeader title={t(meta.labelKey)} summary={t(meta.summaryKey)} />
+      <div className={cn("min-w-0 flex-1", current === "apps" && "mx-auto w-full max-w-6xl")}>
+        {current !== "apps" && <PaneHeader title={t(meta.labelKey)} summary={t(meta.summaryKey)} />}
 
         {form.locked && <LockedNotice />}
         {form.loadError !== null && <LoadErrorNotice message={form.loadError} />}
@@ -114,7 +114,7 @@ function Pane({
       // No draft, no Apply bar: every action is its own market request.
       return <MachinesPane locked={form.locked} />;
     case "apps":
-      return <AppsPane form={form} />;
+      return <StorePage form={form} />;
     case "statistics":
       // No draft, no Apply bar: it only reads what Traefik counted.
       return <StatisticsPane />;

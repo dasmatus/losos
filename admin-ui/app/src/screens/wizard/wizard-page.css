@@ -1,0 +1,186 @@
+/* The setup's own look: one flat page per step, in the lander's teal by day
+ * and its deep water by night, big type and square cells. The palette is
+ * the app's tokens (src/styles/tokens.css) set again for this page, so the
+ * buttons, fields and notes inside it repaint without a class of their own. */
+
+.wizard-page,
+.wizard-wipe {
+  --ground: #48b3c0;
+  --surface: #ffffff;
+  --sunk: #ffffff;
+  --ink: #0a0e12;
+  --muted: #0a0e12;
+  --faint: #0a0e12;
+  --line: #0a0e12;
+  --accent: #0a0e12;
+  --accent-wash: #0a0e1221;
+  --cells: #0e6e7d;
+  --refused: #a8443c;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) :is(.wizard-page, .wizard-wipe) {
+    --ground: #0d2a2f;
+    --surface: #0a171b;
+    --sunk: #0a171b;
+    --ink: #e2e8ee;
+    --muted: #e2e8ee;
+    --faint: #e2e8ee;
+    --line: #5b8d96;
+    --accent: #48b3c0;
+    --accent-wash: #48b3c02e;
+    --cells: #164851;
+    --refused: #e79088;
+  }
+}
+
+:root[data-theme="dark"] :is(.wizard-page, .wizard-wipe) {
+  --ground: #0d2a2f;
+  --surface: #0a171b;
+  --sunk: #0a171b;
+  --ink: #e2e8ee;
+  --muted: #e2e8ee;
+  --faint: #e2e8ee;
+  --line: #5b8d96;
+  --accent: #48b3c0;
+  --accent-wash: #48b3c02e;
+  --cells: #164851;
+  --refused: #e79088;
+}
+
+/* No strip kept free for a scrollbar beside a page of one colour. */
+:root:has(.wizard-page:not(.wizard-dock)) {
+  scrollbar-gutter: auto;
+}
+.wizard-page {
+  position: relative;
+  display: flex;
+  min-height: 100dvh;
+  flex-direction: column;
+  overflow: clip;
+  background: var(--ground);
+  color: var(--ink);
+}
+
+.wizard-wipe {
+  position: fixed;
+  inset: 0 auto auto 0;
+  z-index: 45;
+  max-width: none;
+  color: var(--cells);
+  image-rendering: pixelated;
+  pointer-events: none;
+}
+
+.wizard-step {
+  position: relative;
+  z-index: 1;
+  width: min(1180px, 100% - 2 * clamp(20px, 5vw, 72px));
+  margin: auto;
+  padding-block: clamp(28px, 5vh, 56px) 24px;
+}
+
+.wizard-rail {
+  margin-bottom: 18px;
+}
+.wizard-rail li {
+  width: 18px;
+  height: 18px;
+  background: color-mix(in srgb, var(--accent) 24%, transparent);
+}
+.wizard-rail li[data-reached] {
+  background: var(--accent);
+}
+.wizard-rail li[aria-current] {
+  width: 58px;
+}
+
+.wizard-title {
+  max-width: 15em;
+  font-size: clamp(36px, 5vw, 72px);
+  font-weight: 700;
+  line-height: 1.06;
+  letter-spacing: -0.035em;
+  text-wrap: balance;
+}
+.wizard-lead {
+  max-width: 36rem;
+  margin-top: 16px;
+  font-size: clamp(17px, 1.5vw, 20px);
+  line-height: 1.5;
+  text-wrap: pretty;
+}
+
+.wizard-ask {
+  display: flex;
+  max-width: 720px;
+  flex-direction: column;
+  gap: 16px;
+  margin-top: 24px;
+}
+.wizard-two {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 14px;
+}
+.wizard-rules {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 24px;
+  font-size: 16px;
+}
+
+/* A fixed measure for the controls: this page is read from a chair away. */
+.wizard-page [data-slot="field-label"] {
+  color: var(--ink);
+  font-size: 16px;
+  font-weight: 600;
+}
+.wizard-page [data-slot="input"],
+.wizard-page [data-slot="input-group"] {
+  height: 48px;
+  font-size: 17px;
+}
+.wizard-page [data-slot="input-group-control"] {
+  height: 100%;
+  font-size: 17px;
+}
+.wizard-page [data-slot="toggle-group-item"] {
+  height: 42px;
+  padding-inline: 16px;
+  font-size: 15px;
+}
+.wizard-page [data-slot="field-error"] {
+  padding: 10px 14px;
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--refused);
+  font-size: 16px;
+  font-weight: 600;
+}
+.wizard-page [data-slot="alert"] {
+  background: var(--surface);
+}
+.wizard-page [data-slot="alert"],
+.wizard-page [data-slot="alert-description"] {
+  font-size: 15px;
+}
+
+/* A line to copy is the same dark strip day and night. */
+.wizard-page [data-slot="code-block"] {
+  --ink: #e2e8ee;
+  background: #0a0e12;
+  font-size: 15px;
+}
+.wizard-page [data-slot="code-block-content"] {
+  overflow-wrap: anywhere;
+}
+.wizard-line {
+  display: flex;
+  align-items: stretch;
+  gap: 8px;
+}
+.wizard-line [data-slot="button"] {
+  height: auto;
+  min-height: 48px;
+}

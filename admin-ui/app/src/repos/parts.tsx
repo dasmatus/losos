@@ -13,6 +13,7 @@ import { Switch } from "@/components/ui/switch";
 import { toast } from "@/components/ui/toast";
 import { t as translate } from "@/lib/i18n";
 import { useT } from "@/lib/i18n-react";
+import { PageTitle } from "@/components/page-header";
 import { cn } from "@/lib/utils";
 import { chatToken, GitError, roomLink, type Branch, type Repo } from "./api";
 import { notFound, useMe, useRepo } from "./store";
@@ -34,9 +35,7 @@ export function failed(title: string, err: unknown): void {
   toast.error(title, explain(err), { help: "git" });
 }
 
-export function PageTitle({ children, className }: { children: React.ReactNode; className?: string }) {
-  return <h1 className={cn("text-[19px] leading-tight font-semibold tracking-tight", className)}>{children}</h1>;
-}
+export { PageTitle };
 
 export function ErrorAlert({ error }: { error: unknown }) {
   return (
@@ -94,7 +93,7 @@ export function RepoHeader({ repo, children }: { repo: Repo; children?: React.Re
         <div className="ml-auto flex items-center gap-2">
           {children}
           {room !== null && me !== null && (
-            <a href={roomLink(room, me)} className={buttonVariants({ variant: "secondary", size: "sm" })} data-chat-room>
+            <a href={roomLink(room, repo.chat_via, me)} className={buttonVariants({ variant: "secondary", size: "sm" })} data-chat-room>
               <KeylineIcon icon={Message} size={15} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
               {t("git.room.open")}
             </a>

@@ -98,11 +98,10 @@ pkgs.testers.nixosTest {
           ExecStart = configTree;
         };
       };
-      environment.systemPackages = [
-        pkgs.gitMinimal
-        pkgs.jq
-      ];
+      environment.systemPackages = [ pkgs.gitMinimal pkgs.jq ];
       virtualisation = {
+        # Nothing may run from the state (modules/repos/speedrun-hook.nix).
+        fileSystems."/var/lib/losos-repos" = import ./repos/noexec-state.nix;
         memorySize = 1536;
         cores = 2;
         vlans = [ 1 ];
@@ -194,9 +193,9 @@ pkgs.testers.nixosTest {
         assert box.succeed(f"git -c safe.directory='*' -C {REPOS}/matus/notes.git log -1 --format=%s main").strip() == "More notes"
 
     with subtest("lososd publishes /etc/nixos to the owner's private repository"):
-        doc = lososd("POST", "/api/config/sync")
-        assert doc["sync"]["state"] == "ok", doc["sync"]
-        assert doc["repository"]["viaServer"] is True, doc["repository"]
+        # "waiting" while lososd's own pass is making the first push.
+        retry(lambda _: lososd("POST", "/api/config/sync")["sync"]["state"] == "ok")
+        assert lososd("GET", "/api/config")["repository"]["viaServer"] is True
         code, repo = forge("GET", "/repos/notshared/losos-config")
         assert code == 200 and repo["private"] is True, (code, repo)
         local = box.succeed("git -C /etc/nixos rev-parse HEAD").strip()
@@ -322,20 +321,19 @@ pkgs.testers.nixosTest {
             "cd /tmp/open && echo hi > hi.txt && git add hi.txt"
             " && git -c user.name=Matus -c user.email=m@x commit -qm hi && git push -q origin main"
         )
-        # The API agrees: a visitor's list holds the public one only, an
-        # account's list the two the box shares and nothing private.
-        found = json.loads(laptop.succeed(f"curl -fsS http://{BOX}/git/api/v1/repos/search"))
+        # The API agrees: a visitor through the edge (whose tunnel arrives on
+        # loopback) lists the public one only, an account the two the box shares.
+        found = json.loads(box.succeed("curl -fsS http://127.0.0.1/repos/api/v1/repos/search"))
         assert [r["full_name"] for r in found["data"]] == ["notshared/open"], found
         code, mine = forge("GET", "/user/repos", token=matus)
         theirs = sorted(r["name"] for r in mine if r["owner"]["login"] == "notshared")
         assert theirs == ["open", "ours"], mine
-        # A visitor reads the public one's code, and of the others not even
-        # that they exist (nix/tests/repos-pages.nix has the pages).
+        # A visitor reads the public one's code, and of the others not even that
+        # they exist; through the edge the page opens, the LAN-only admin does not.
         laptop.succeed(f"curl -fsS http://{BOX}/git/api/v1/repos/notshared/open/readme | grep -q open")
-        code = laptop.succeed(
-            f"curl -s -o /dev/null -w '%{{http_code}}' http://{BOX}/git/api/v1/repos/notshared/ours"
-        )
-        assert code == "404", code
+        status = lambda p: box.succeed(f"curl -s -o /dev/null -w '%{{http_code}}' http://127.0.0.1{p}")
+        assert [status(f"/repos/api/v1/repos/notshared/{n}") for n in ("ours", "closed")] == ["404", "404"]
+        assert [status(p) for p in ("/repos/notshared/closed", "/", "/settings", "/api/state")] == ["200", "403", "403", "403"]
         # Changed back: the public one closes to visitors at once.
         code, repo = forge("PATCH", "/repos/notshared/open", {"visibility": "private"}, token=owner)
         assert code == 200 and repo["visibility"] == "private", (code, repo)

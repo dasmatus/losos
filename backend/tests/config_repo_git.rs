@@ -95,7 +95,7 @@ fn commits_fetches_pushes_and_fast_forwards_like_the_fake_says() {
 
     // An empty remote has no branch; the first push makes it.
     assert_eq!(l.config_fetch(&bare_url, "main").unwrap(), None);
-    l.config_push(&bare_url, "main").unwrap();
+    l.config_push(&bare_url, "main", &sha).unwrap();
     assert_eq!(
         l.config_fetch(&bare_url, "main").unwrap(),
         Some(sha.clone())

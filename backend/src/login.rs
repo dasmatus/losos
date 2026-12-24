@@ -15,8 +15,7 @@
 //!     Repos, and this daemon lets them into their own account and nothing
 //!     else until they comply.
 //!
-//! The rules and the date each password was last set live beside the people
-//! file, root's only (`rules.json`, `passwords.json`).
+//! The rules and each password's date live beside the people file (`*.json`).
 
 use std::collections::BTreeMap;
 use std::path::PathBuf;
@@ -55,6 +54,7 @@ pub enum Reason {
 mod factor_tests;
 mod from_env;
 mod own_store;
+mod password_rules;
 pub mod service;
 pub mod sqlite_file;
 

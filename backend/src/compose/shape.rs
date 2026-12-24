@@ -2,14 +2,15 @@
 //! the keys a file may have, its named volumes and its shipped files.
 
 use super::{
-    finish, is_service_name, is_volume_name, port_of, project_dir, relative, shipped,
-    unit_text::UnitText, Project, FILES_DIR, MAX_SERVICES,
+    finish, is_service_name, is_volume_name, port_of, service_text::ServiceText, stack_name,
+    Project, MAX_SERVICES,
 };
 use crate::apps::{refuse, Refusal, ShapeCtx};
-use serde_json::{Map, Value};
+use serde_json::{json, Map, Value};
 use std::collections::{BTreeMap, BTreeSet};
 
 mod service;
+mod shares;
 
 /// What every service of one Compose file is shaped against, and what the
 /// services add up to.
@@ -17,12 +18,12 @@ pub(super) struct Shaper<'a> {
     pub(super) ctx: &'a ShapeCtx,
     pub(super) shipped_files: &'a [String],
     pub(super) root: String,
-    pub(super) files_root: String,
     pub(super) named: BTreeSet<String>,
-    pub(super) shared_files: BTreeMap<(String, String), String>,
+    /// The shipped file of each secret and config, by kind and name.
+    pub(super) shared_files: BTreeMap<String, BTreeMap<String, String>>,
     pub(super) service_names: Vec<String>,
     pub(super) dirs: Vec<String>,
-    pub(super) ports: Vec<(u16, Option<String>)>,
+    pub(super) ports: Vec<(u16, String)>,
 }
 
 impl<'a> Shaper<'a> {
@@ -48,7 +49,6 @@ impl<'a> Shaper<'a> {
             ctx,
             shipped_files,
             root: ctx.run_as.data_root(&ctx.release),
-            files_root: format!("{}/{FILES_DIR}", project_dir(ctx.run_as, &ctx.release)),
             named: Self::named_volumes(&top)?,
             shared_files: BTreeMap::new(),
             service_names: Vec::new(),
@@ -62,20 +62,35 @@ impl<'a> Shaper<'a> {
             let service = shaper.service(&name, svc)?;
             out.insert(name, Value::Object(service));
         }
-        UnitText::new(&out).check()?;
-        let (compose, all, primary) = finish(out, &shaper.ports, wanted, ctx)?;
+        ServiceText::new(&out).check()?;
+        let (all, primary) = finish(&shaper.ports, wanted, ctx)?;
+        let listeners = shaper.listeners(wanted);
         let mut dirs = shaper.dirs;
         dirs.sort();
         dirs.dedup();
+        let shares = |kind: &str| json!(shaper.shared_files.get(kind).cloned().unwrap_or_default());
         Ok(Project {
-            compose,
-            files: Vec::new(),
+            compose: json!({
+                "services": out,
+                "secrets": shares("secrets"),
+                "configs": shares("configs"),
+            }),
             dirs,
-            scratch: Vec::new(),
+            listeners,
             ports: all,
             primary,
             images,
         })
+    }
+
+    /// The services that hold a port. When no service lists the page's port,
+    /// any of them may be the one, so all of them count.
+    fn listeners(&self, wanted: Option<u16>) -> BTreeSet<String> {
+        let unowned = wanted.is_some_and(|port| !self.ports.iter().any(|(p, _)| *p == port));
+        if unowned {
+            return self.service_names.iter().cloned().collect();
+        }
+        self.ports.iter().map(|(_, name)| name.clone()).collect()
     }
 
     /// The image archives `x-losos.images` names, each in the Nix store.
@@ -146,35 +161,6 @@ impl<'a> Shaper<'a> {
         Ok(named)
     }
 
-    /// Secrets and configs: files the app shipped, mounted read-only.
-    fn shipped_shares(
-        &self,
-        top: &Map<String, Value>,
-    ) -> Result<BTreeMap<(String, String), String>, Refusal> {
-        let mut shares = BTreeMap::new();
-        for kind in ["secrets", "configs"] {
-            let Some(Value::Object(defs)) = top.get(kind) else {
-                continue;
-            };
-            for (name, def) in defs {
-                let file = def.get("file").and_then(Value::as_str).and_then(relative);
-                match file {
-                    Some(f) if !f.is_empty() && shipped(&f, self.shipped_files) => {
-                        let path = format!("{}/{f}", self.files_root);
-                        shares.insert((kind.to_string(), name.clone()), path);
-                    }
-                    _ => {
-                        return refuse(format!(
-                            "The {} {name} must be a file the app ships beside its compose file.",
-                            &kind[..kind.len() - 1]
-                        ))
-                    }
-                }
-            }
-        }
-        Ok(shares)
-    }
-
     /// The file's services, checked for count and names.
     fn services(&mut self, top: &mut Map<String, Value>) -> Result<Map<String, Value>, Refusal> {
         let Some(Value::Object(services)) = top.remove("services") else {
@@ -191,6 +177,13 @@ impl<'a> Shaper<'a> {
         self.service_names = services.keys().cloned().collect();
         if let Some(bad) = self.service_names.iter().find(|n| !is_service_name(n)) {
             return refuse(format!("The compose file names a strange service ({bad})."));
+        }
+        // Swarm calls it `<stack>_<service>`, in 63 characters at most.
+        let room = 62 - stack_name(&self.ctx.release).len();
+        if let Some(long) = self.service_names.iter().find(|n| n.len() > room) {
+            return refuse(format!(
+                "The service name {long} is too long: this app's may have {room} characters."
+            ));
         }
         Ok(services)
     }

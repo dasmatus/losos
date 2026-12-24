@@ -1,14 +1,21 @@
 # Docker Swarm over hivemind (backend/src/docker/hive.rs, modules/autoprovision.nix).
 #
-# Three boxes with the real lososd, hivemind and rootless Docker, in the mesh
-# (losos.cluster.enable) with no edge. Nobody types a token. The test checks:
+# Three boxes with the real lososd, hivemind and the mesh's rootless Docker
+# (docker-mesh), in the mesh (losos.cluster.enable) with no edge. Nobody
+# types a token. The test checks:
 #
 #   1. once paired over hivemind and trusting each other's mesh keys, the
 #      boxes form ONE Swarm by themselves: each may start one before it
 #      hears the others, then the lone empty ones leave theirs and join the
 #      lowest-named box's as managers (three keep Raft's quorum);
-#   2. a service replicated over the Swarm answers on every box;
-#   3. a box switched off mid-run: the Swarm keeps its quorum and moves the
+#   2. a box left a worker beside the dead manager entry of a failed join is
+#      promoted once it offers its node, so three managers are back;
+#   3. a service replicated over the Swarm answers on every box;
+#   4. the managers label each box's node from its offer (losos.box, .kvm,
+#      .sharing), and the mesh daemon carries its losos.node engine label;
+#   5. a box going down (losos-swarm-drain stopped, as a shutdown does) is
+#      drained first: its task moves, then it comes back active;
+#   6. a box switched off mid-run: the Swarm keeps its quorum and moves the
 #      task the dead box ran to a living one, which answers.
 #
 # What it does not prove: the service is stateless. No data moves with it;
@@ -54,6 +61,7 @@ let
         autoprovision.box = name;
         docker.enable = true;
         cluster.enable = true;
+        cluster.nodeName = name;
       };
       networking = {
         hostName = lib.mkForce name;

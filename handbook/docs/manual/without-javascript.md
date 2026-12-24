@@ -71,8 +71,9 @@ themselves, also in CSS, and stay put if your system asks for less motion.
 ## This handbook
 
 The handbook reads without JavaScript too, on the box and on the web. On a
-phone the menu button opens the chapters as a sheet. A chapter in the
-sidebar opens its own page, and **On this page**, the language menu and
-Light, Dark or the browser's choice all work. A theme you pick holds only
+phone **More** in the bar at the bottom opens the chapters as a sheet. A
+chapter in the sidebar folds open in place, and **On this page**, the
+language menu and Light, Dark or the browser's choice all work. So does the
+button that folds the sidebar away. A theme or a folded sidebar holds only
 for the page you picked it on. Search needs JavaScript, so the search box
 opens a list of every page instead, and your browser's Find searches it.

@@ -4,6 +4,7 @@
 
 use super::codes::Opaque;
 use super::store::Grants;
+use crate::signon::rules::Level;
 use crate::signon::sql::SqlValue;
 
 /// A token as stored.
@@ -19,6 +20,8 @@ pub struct TokenRow {
     pub expires: u64,
     /// A refresh token that was already traded for a new pair.
     pub used: bool,
+    /// How far the session that allowed it had got.
+    pub level: Level,
 }
 
 /// A new pair to keep: the access token's digest and expiry, and the
@@ -30,6 +33,7 @@ pub struct Pair {
     pub name: String,
     pub scope: String,
     pub host: String,
+    pub level: Level,
     pub issued: u64,
     pub access: (String, u64),
     pub refresh: Option<(String, u64)>,
@@ -60,8 +64,8 @@ impl Grants {
     ) -> (&'static str, Vec<SqlValue>) {
         (
             "INSERT INTO tokens
-               (digest, kind, grant_id, client, name, scope, host, issued, expires, used)
-             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, 0)",
+               (digest, kind, grant_id, client, name, scope, host, issued, expires, used, level)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, 0, ?10)",
             vec![
                 SqlValue::text(digest),
                 SqlValue::Int(Self::kind_number(kind)),
@@ -72,6 +76,7 @@ impl Grants {
                 SqlValue::text(&pair.host),
                 SqlValue::Int(Self::stamp(pair.issued)),
                 SqlValue::Int(Self::stamp(expires)),
+                SqlValue::Int(i64::from(pair.level.number())),
             ],
         )
     }
@@ -117,7 +122,7 @@ impl Grants {
     /// When the store fails.
     pub fn token(&self, digest: &str) -> anyhow::Result<Option<TokenRow>> {
         let row = self.db.query_opt(
-            "SELECT kind, grant_id, client, name, scope, host, issued, expires, used
+            "SELECT kind, grant_id, client, name, scope, host, issued, expires, used, level
              FROM tokens WHERE digest = ?1",
             &[SqlValue::text(digest)],
         )?;
@@ -132,6 +137,7 @@ impl Grants {
                 issued: Self::seconds(row.int(6)?),
                 expires: Self::seconds(row.int(7)?),
                 used: row.bool(8)?,
+                level: Level::from_number(row.int(9)?).unwrap_or(Level::OneFactor),
             })
         })
         .transpose()

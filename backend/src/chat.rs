@@ -1479,8 +1479,8 @@ pub fn speaks(method: &str, url: &str) -> bool {
 /// never hold a slash, so the first one splits them.
 pub(crate) fn event_ref(reference: &str) -> Option<(&str, &str)> {
     let (room, event) = reference.split_once('/')?;
-    (room.starts_with('!') && room.contains(':') && event.starts_with('$') && !event.contains('/'))
-        .then_some((room, event))
+    let named = crate::room_id::RoomId::parse(room).is_some() && event.starts_with('$');
+    (named && !event.contains('/')).then_some((room, event))
 }
 
 pub(crate) fn encode(s: &str) -> String {

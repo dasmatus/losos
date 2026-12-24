@@ -123,7 +123,7 @@ impl AppState {
             .route("/market/coins/pay", post(super::market_coin_pay))
             .route("/market/fees/pay", post(super::market_fees_pay))
             .route("/market/rpc", post(super::market_rpc))
-            .route("/market/compute/rent", post(super::market_compute_rent))
+            .merge(super::jobs::Jobs::routes())
             .route("/market/account", post(super::market_account))
             .route("/market/storage-door", post(super::storage::set_door))
             // Pay as you go for AI models (`llm`). The chat route is merged

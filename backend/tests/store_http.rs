@@ -142,7 +142,7 @@ fn seeded_store() -> Value {
                 "itemId": "mcp:curated:filesystem",
                 "kind": "mcp",
                 "name": "filesystem",
-                "source": "MCPHub",
+                "source": "LosOS",
                 "publisher": "Model Context Protocol",
                 "installRef": "npm:@modelcontextprotocol/server-filesystem",
                 "target": "box",

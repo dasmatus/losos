@@ -45,9 +45,11 @@ Adresse des Chats führt zurück zu den Verwaltungsseiten.
 ## Anmelden
 
 Öffne **Chat** in der Seitenleiste oder geh zu
-`https://<name>.local/chat/`. Chat ist eine der [Admin-Seiten](admin-pages), mit
-derselben oberen Leiste und Seitenleiste: links die Unterhaltungen, daneben
-die geöffnete. Er verwendet deine Anmeldung bei LosOS Login.
+`https://<name>.local/chat/`. Chat ist eine der [Admin-Seiten](admin-pages), neben
+derselben Seitenleiste. Deine Unterhaltungen klappen dort unter **Chat** auf, und
+die geöffnete nimmt den Rest des Fensters ein. Auf jeder anderen Seite zeigt sie
+der Pfeil neben **Chat** mit Namen. Auf dem Telefon öffnet sich Chat mit der
+Liste. Er verwendet deine Anmeldung bei LosOS Login.
 Ein eigenes Chat-Passwort gibt es nicht.
 
 Wenn du dich bei LosOS Login abmeldest, meldet sich auch Chat ab. Wenn eine
@@ -92,7 +94,7 @@ Sobald du den Wiederherstellungsschlüssel eingegeben hast, versiegelt
 Chat die Schlüssel auch für diese Adresse mit einem Passkey, sodass du
 ihn nur einmal eingibst.
 
-Die Schaltfläche mit dem Schlüssel über der Liste der Unterhaltungen
+Die Schaltfläche mit dem Schlüssel unter der Liste der Unterhaltungen
 öffnet jederzeit **Nachrichtenschlüssel**. Dort stehen deine Geräte, du
 kannst jedes einzelne verifizieren, und auf einem Gerät, das deine
 Nachrichten entsperrt hat, zeigt sie deinen Wiederherstellungsschlüssel.
@@ -115,7 +117,7 @@ Nachrichtenmodus](super-duper-secure-messaging).
 
 ## Jemandem schreiben
 
-- **Eine Direktnachricht:** Klick auf **Jemandem schreiben** und wähle eine
+- **Eine Direktnachricht:** Klick auf **Jemandem schreiben**, das Symbol neben **Personen**, und wähle eine
   Person. In der Liste stehen alle mit einem Konto bei LosOS Login auf dem
   Gerät und alle deine [Kontakte](contacts) mit einer Chat-Adresse. Der Knopf
   **Chat** auf der Seite eines Kontakts öffnet dieselbe Unterhaltung. Der
@@ -127,14 +129,12 @@ Nachrichtenmodus](super-duper-secure-messaging).
   Name, Farbe, Maskottchen und Sichtbarkeit ein; nach dem Speichern steht der
   Assistent in dieser Auswahl als Beteiligter, dem du schreiben kannst. Sein Modell
   wählst du danach in den Einstellungen.
-- **Ein Raum:** Klick auf **Neuer Raum**, gib ihm einen Namen und wähle, ob
+- **Ein Raum:** Klick auf **Neuer Raum**, das Plus neben **Räume**, gib ihm einen Namen und wähle, ob
   er auf dem Gerät öffentlich ist oder nur auf Einladung. Personen lädst du
   über die Kopfzeile des Raums ein.
-- **Bereiche** fassen Räume zusammen. Sie sind die Reihe von Schaltflächen
-  über den Unterhaltungen, neben der Suche; einen neuen erstellst du mit
-  **Neuer Bereich**, Räume fügst du in den Einstellungen des jeweiligen Raums
-  hinzu.
-- **Räume zum Beitreten finden** listet die öffentlichen Räume auf dem Gerät.
+- **Räume zum Beitreten finden**, das Personensymbol neben **Räume**, listet die öffentlichen Räume auf dem Gerät.
+- **Eine Unterhaltung findest du** über die Suche oben in der Seitenleiste
+  (Strg+K). Sie findet Unterhaltungen nach Namen von jeder Seite aus.
 
 ## In einer Unterhaltung
 
@@ -144,7 +144,8 @@ erscheinen in einer Leiste darunter: Drück eine, um sie hinzuzufügen, und
 noch einmal, um sie zurückzunehmen. Ein
 Rechtsklick auf die Nachricht bietet dasselbe und dazu das Kopieren ihres
 Texts. Die
-Thread-Schaltfläche in der Kopfzeile des Raums listet seine Threads.
+Threads eines Raums stehen unter ihm in der Seitenleiste, der neueste
+zuerst; ein Klick öffnet einen, der Pfeil oben führt zurück.
 
 Während jemand schreibt, steht **Eva schreibt…** über den Nachrichten und
 unter dem Namen der Unterhaltung in der Liste; es verschwindet, sobald die
@@ -192,7 +193,7 @@ einfachen Text.
 Eine kleine Reihe von Gesichtern unter einer Nachricht zeigt, wer bis dorthin
 gelesen hat.
 
-![Jurajs Unterhaltung mit Eva Lipková in LosOS Chat: seine bearbeitete Nachricht zu den Bootzeiten, ihre Frage mit zwei Reaktionen und einer Antwort in einem Thread, seine Antwort mit einem Bild, und die Büroklammer, die Cloud-Taste und das Mikrofon.](@site/docs/img/chat-de.png)
+![Jurajs Unterhaltung mit Eva Lipková in LosOS Chat: Ihr Thread ist eine Zeile unter Evas Namen in der Seitenleiste, daneben seine bearbeitete Nachricht zu den Bootzeiten, ihre Frage mit zwei Reaktionen und einer Antwort in einem Thread, seine Antwort mit einem Bild, und die Büroklammer, die Cloud-Taste und das Mikrofon.](@site/docs/img/chat-de.png)
 
 ## GIFs
 

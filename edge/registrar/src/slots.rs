@@ -179,10 +179,10 @@ pub fn offline_in_slot(state: &MarketState, o: &Order) -> u64 {
 
 /// What `o` gives back when the box stops delivering at `now`: the share of
 /// the slot still to come plus the share it was already offline, rounded up
-/// to the minor unit, never more than was paid.
+/// to the minor unit. All of it when nothing was ever [`delivered`].
 #[must_use]
 pub fn refund_share(o: &Order, offline: u64, now: u64) -> u64 {
-    let (Some(start), Some(end)) = (o.paid_at, o.expires_at) else {
+    let (Some(start), Some(end), true) = (o.paid_at, o.expires_at, delivered(o)) else {
         return o.amount;
     };
     let slot = end.saturating_sub(start);

@@ -55,36 +55,22 @@ main[class*='docMainContainer'] > .container {
 
 /* ── Before React runs, and without JavaScript ─────────────────────────
  * The server's HTML draws the sidebar as on a desktop. On a phone that
- * panel is hidden until the reader asks for it with the no-script bar's
- * Menu (#hb-nav), and then rises as a sheet with a backdrop that closes
- * it; once React runs, `data-hb-ready` hands the phone to the bottom bar
- * and the sheet the components draw. A browser with scripts never shows
- * the bar: a script in <head> sets `data-hb-js` before the first paint. */
-.hb-noscript-bar,
+ * panel is hidden until the reader asks for it with the bottom bar's More
+ * (#hb-nav), and then rises as a sheet with a backdrop that closes it;
+ * once React runs, `data-hb-ready` hands the phone to the sheet the
+ * components draw. The bar in the HTML is inside a <noscript>
+ * (src/shell/bottom-nav.tsx), and only a phone shows it. */
+@media (min-width: 48rem) {
+  noscript > [data-slot='bottom-nav'] {
+    display: none;
+  }
+}
 .hb-noscript-backdrop {
   display: none;
 }
 @media (max-width: 47.99rem) {
   html:not([data-hb-ready]) [data-slot='sidebar'] {
     display: none;
-  }
-  html:not([data-hb-js]) .hb-noscript-bar {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    margin-bottom: 1rem;
-  }
-  .hb-noscript-bar img {
-    width: 32px;
-    height: 32px;
-  }
-  .hb-noscript-bar a[href='#hb-nav'] {
-    border: 1px solid var(--line);
-    border-radius: var(--control-radius);
-    background: var(--sunk);
-    padding: 4px 12px;
-    color: var(--ink);
-    font-size: 13px;
   }
   html:not([data-hb-ready]) [data-slot='sidebar']:target {
     display: flex;
@@ -94,6 +80,8 @@ main[class*='docMainContainer'] > .container {
     width: 100%;
     height: auto;
     max-height: 85dvh;
+    padding: 0.5rem 0.75rem calc(0.75rem + env(safe-area-inset-bottom, 0px));
+    background: var(--sunk);
     border-top: 1px solid var(--line);
     border-right: 0;
     border-radius: var(--card-radius) var(--card-radius) 0 0;
@@ -105,5 +93,19 @@ main[class*='docMainContainer'] > .container {
     inset: 0;
     z-index: 49;
     background: rgb(0 0 0 / 0.3);
+  }
+}
+/* An unfolded foldable is narrow but no phone: it keeps the side panel
+ * (OPEN_FOLD_QUERY in admin-ui/app/src/components/ui/sidebar.tsx). `:root` lifts these over the phone's
+ * rules, since the build sorts the media queries. */
+@media (min-width: 600px) and (max-width: 47.99rem) and (min-aspect-ratio: 4/5) and (max-aspect-ratio: 5/4) {
+  html:root:not([data-hb-ready]) [data-slot='sidebar'] {
+    display: flex;
+  }
+  html:root:not([data-hb-ready]) noscript > [data-slot='bottom-nav'] {
+    display: none;
+  }
+  html:root:not([data-hb-ready]) {
+    --bottom-nav: 0px;
   }
 }

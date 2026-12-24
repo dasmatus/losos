@@ -1,5 +1,5 @@
-//! A sign-in kept alive and ended: the refresh grant, and revoking both
-//! tokens at logout.
+//! A sign-in kept alive, passed on and ended: the refresh grant, the token
+//! exchange, and revoking both tokens at logout.
 
 use super::{granted, post_form, Granted, OauthError};
 use crate::http::Http;
@@ -28,6 +28,39 @@ impl Granted {
             return Err(OauthError::Refresh);
         }
         granted(&r.body, now, Some(refresh_token))
+    }
+
+    /// `client_id`'s own pair for the person `access` belongs to, when its
+    /// client vouches for that one (RFC 8693). Nobody is asked.
+    /// # Errors
+    /// When the box refuses, as an older one does, or cannot be reached.
+    pub fn exchange(
+        http: &Http,
+        url: &str,
+        client_id: &str,
+        access: &str,
+        now: i64,
+    ) -> Result<Granted, OauthError> {
+        let r = post_form(
+            http,
+            &format!("{url}/auth/api/oidc/token"),
+            &[
+                (
+                    "grant_type",
+                    "urn:ietf:params:oauth:grant-type:token-exchange",
+                ),
+                ("subject_token", access),
+                (
+                    "subject_token_type",
+                    "urn:ietf:params:oauth:token-type:access_token",
+                ),
+                ("client_id", client_id),
+            ],
+        )?;
+        if r.status != 200 {
+            return Err(OauthError::Refused(r.status));
+        }
+        granted(&r.body, now, None)
     }
 
     /// Hand both tokens back (RFC 7009). False when `LosOS` Login did not answer.

@@ -7,7 +7,7 @@ mdx:
 
 # Härtung
 
-![Einstellungen, Sicherheit: die vier Schutzmaßnahmen, die standardmäßig aus sind, jede mit dem, was sie kostet.](@site/docs/img/settings-security-de.png)
+![Einstellungen, Sicherheit: die vier zusätzlichen Schutzmaßnahmen, AppArmor an und die anderen drei aus.](@site/docs/img/settings-security-de.png)
 
 `losos.hardening.enable` ist standardmäßig eingeschaltet. Es setzt:
 
@@ -19,11 +19,36 @@ mdx:
 - ein tmpfs-`/tmp` und `noexec` auf `/dev/shm`
 - dbus-broker
 - systemd-Sandboxing für `nginx` und `lososd`
+- die Uhr über NTS (siehe unten)
+- kein setuid für `sudo`, `su`, `passwd`, `chsh`, `newgrp`, `sg` und
+  `mount.cifs`, denn auf der Box meldet sich niemand an
+- `proc_mem.force_override=never`, damit ein Prozess seinen eigenen
+  schreibgeschützten Code nicht über `/proc/PID/mem` ändern kann
+- keine 32-Bit-Programme (`ia32_emulation=0`), auch nicht in Containern
+
+Diese gelten unabhängig davon, ob es eingeschaltet ist:
+
+- Microcode für Intel und AMD, geladen vor dem Start des Kernels
+- `nosuid,nodev` auf `/` und `/persist`, auf `/boot` zusätzlich `noexec`
 
 :::note[Warum das Modul sie selbst setzt]
 NixOS hat sein Hardened-Profil in 26.05 entfernt, und `linux_hardened` gibt
 es nicht mehr, deshalb setzt `modules/hardening.nix` diese Werte direkt.
 :::
+
+## Die Uhr {#the-clock}
+
+chrony stellt die Uhr über NTS (Network Time Security). So weiß die Box,
+welcher Server geantwortet hat und dass niemand die Antwort verändert hat. Sie
+fragt fünf Server verschiedener Organisationen, und zwei davon müssen
+übereinstimmen. Auf einfaches NTP weicht sie nie aus. In einem Netzwerk, das
+den TCP-Port 4460 blockiert, läuft die Box mit ihrer eigenen Hardware-Uhr
+weiter, die nur langsam abweicht.
+
+Eine Box mit leerer Uhrenbatterie startet in der Vergangenheit, in der noch
+kein Zertifikat gültig ist. Bis zur ersten Aktualisierung übergeht chrony
+deshalb die Datumsangaben der Zertifikate, prüft aber weiterhin ihre Namen
+und Signaturen.
 
 ## mDNS {#mdns}
 
@@ -43,6 +68,15 @@ Namen, weil der Name der einzige Weg zu einer Box ohne Bildschirm und ohne
 Shell ist. `nix/tests/hardening.nix` prüft, dass zwei Boxen einander
 weiterhin finden.
 
+## AppArmor
+
+AppArmor ist standardmäßig an (`losos.hardening.apparmor`). Jeder Container
+auf den Dockern der Box läuft unter einem eigenen Profil; was es verweigert,
+steht unter [Docker pro Konto](docker.md#apparmor). Von den eigenen Programmen
+der Box sind nur die wenigen eingeschränkt, für die nixpkgs ein Profil hat.
+Eine Änderung am Schalter gilt ab dem nächsten Neustart, weil der Kernel seine
+Sicherheitsmodule beim Booten wählt.
+
 ## Optional {#opt-in}
 
 Jede dieser Optionen kann etwas kaputt machen, deshalb ist jede standardmäßig
@@ -50,7 +84,6 @@ aus. Schalte sie im Bereich Sicherheit der Einstellungsseite ein oder im
 Terminal mit dem Client `losos`:
 
 ```sh
-losos options set hardening.apparmor true   # mandatory access control
 losos options set hardening.malloc true     # GrapheneOS hardened_malloc
 losos options set hardening.nosmt true      # disable SMT; about half the cores
 losos options set hardening.usbguard true   # block USB devices not present at boot
@@ -73,3 +106,12 @@ Containers.
 | strikter `rp_filter`  | Verwirft mDNS-Antworten (der einzige Weg, die Box zu finden) und legt Overlay-Netzwerke lahm. Er steht auf `2` (lose). |
 | keine User-Namespaces | Stoppt Rootless Docker und containerd.                          |
 | `noexec` auf `/tmp`   | Dort laufen Nix-Builds, und der nächtliche Rebuild muss funktionieren. |
+
+Auch diese lässt LosOS weg:
+
+| Einstellung                  | Warum nicht                                              |
+| ---------------------------- | -------------------------------------------------------- |
+| `hidepid` auf `/proc`        | systemd unterstützt es nicht. Dienste bekommen stattdessen `ProtectProc=invisible`. |
+| striktes DNSSEC              | Abfragen scheitern hinter Routern, die es nicht weiterreichen. |
+| zufällige MAC-Adresse        | Der Router könnte der Box keine feste Adresse geben.     |
+| LUKS-Integrität              | cryptsetup kann ein solches Volume nicht vergrößern.     |

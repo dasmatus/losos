@@ -21,6 +21,8 @@ export interface AppAction {
   words?: string;
   /** Not offered right now: no slide to move, nothing selected. */
   hidden?: boolean;
+  /** Offered only once something is typed: one of many, like a catalogue's rows. */
+  whenTyped?: boolean;
   /** Deletes something: never the row Enter takes by itself. */
   careful?: boolean;
   run: () => void;

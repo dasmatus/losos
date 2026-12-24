@@ -1,7 +1,7 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "default",
-  "description": "The main window. The app's own commands need no permission; nothing of Tauri's core or of a plugin is reachable from the webview.",
+  "description": "The app's own page in the main window: its own commands, which need no permission, and the window's buttons. The open box's pages get the buttons alone, from src/frame.rs, and nothing of Tauri's core or of another plugin is reachable from the webview.",
   "windows": ["main"],
-  "permissions": []
+  "permissions": ["losos-bridge:default"]
 }

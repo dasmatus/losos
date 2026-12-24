@@ -1,10 +1,10 @@
 # The apps repo's shell functions for the losos-apps job (job.nix): the
 # repo is written as `notshared`, so root never follows a path the user
 # could have laid. Root reads the app's source and hands it over as tar.
-{ appsRepo, podmanHome }:
+{ appsRepo, repoHome }:
 ''
   repo_git() {
-    runuser -u notshared -- env HOME=${podmanHome} GIT_CONFIG_NOSYSTEM=1 GIT_CONFIG_GLOBAL=/dev/null \
+    runuser -u notshared -- env HOME=${repoHome} GIT_CONFIG_NOSYSTEM=1 GIT_CONFIG_GLOBAL=/dev/null \
       git -C ${appsRepo} -c user.name=LosOS -c user.email=apps@losos.local "$@"
   }
   as_owner() { runuser -u notshared -- "$@"; }

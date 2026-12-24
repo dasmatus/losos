@@ -1,0 +1,45 @@
+/* The ride down the building: tower-ride.ts's frame() in CSS. --fit is how
+ * long one unit of the drawing is on the page. */
+[data-scene='tower'] > div {
+  animation: hb-ride 1s linear both;
+  animation-timeline: --scene;
+  animation-range: contain;
+}
+[data-part='shaft'] {
+  container-type: size;
+  overflow: clip;
+  --floor: var(--to-floor);
+  --close: var(--to-close);
+  transition: var(--lag);
+  transition-property: --floor, --close;
+}
+[data-part='view'] {
+  --fit: min(54cqw / 640, 84cqh / 480);
+  --across: calc(70cqw + var(--close) * 10cqw);
+  --eaves: min(200 * var(--fit), 50cqh - 165px);
+  --size: calc(1 + var(--close) * 0.3);
+  --first: min(var(--floor), 1);
+  --middle: calc(
+    (1 - var(--first)) * var(--eaves) + (var(--first) * 480 * (var(--floor) - 0.5) + var(--close) * 20) * var(--fit)
+  );
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: calc(720 * var(--fit)) !important;
+  height: calc(2620 * var(--fit)) !important;
+  overflow: visible;
+  transform-origin: 0 0;
+  transform: translate(
+      calc(var(--across) - (360 + var(--close) * 5) * var(--size) * var(--fit)),
+      calc(50cqh - (170 * var(--fit) + var(--middle)) * var(--size))
+    )
+    scale(var(--size));
+}
+@container (max-width: 760px) {
+  [data-part='view'] {
+    --fit: min((100cqw - 24px) / 640, 96cqh / 480);
+    --across: 50cqw;
+    --eaves: calc(130 * var(--fit));
+    --size: calc(1 + var(--close) * 0.2);
+  }
+}

@@ -6,6 +6,13 @@ slug: /manual/machines
 
 # Maschinen
 
+:::note[Noch nicht verfügbar]
+Maschinen lassen sich noch nicht anbieten oder bestellen, weil im Mesh nichts
+sie ausführt. Diese Seite beschreibt, wie sie dann verkauft und betrieben
+werden. Eine noch einbehaltene Zahlung für eine Maschine geht an die Käuferin
+oder den Käufer zurück.
+:::
+
 **Maschinen** unter Mesh in der Seitenleiste (unter `/machines`) ist der Ort,
 an dem eine Box virtuelle Maschinen im Mesh mietet und Maschinen für andere
 Boxen betreibt. Eine Maschine wird **pro Replikat** verkauft: Jedes Replikat

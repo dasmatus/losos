@@ -1,8 +1,8 @@
 # Store quadlets: the contract with lososd and the MCP registry
 
-`modules/quadlets.nix` (with the sync Bash inline, every external command
-interpolated as an absolute store path) renders one rootless Podman
-`.container` file per installed store item. `losos.store.*` (options.nix)
+`modules/store/` renders one rootless Podman `.container` file per installed
+MCP server and one Swarm stack per installed service (`service-stack.nix`,
+sent to the account's Docker by `modules/stacks.nix`). `losos.store.*` (options.nix)
 holds the paths, ranges and allowlists.
 
 ## What the sync reads
@@ -19,7 +19,7 @@ The per-install file is authoritative for the contents. lososd
 `cargo`, `oci`, `dockerhub`), `package` (the package, or the image with its
 registry and tag) and, when the package's default program is not the
 server, `command`. The sync takes `runtime` over `source` and `package` over
-`installRef`, because those two are the catalogue's display text ("MCPHub",
+`installRef`, because those two are the catalogue's display text ("LosOS",
 "npm:@scope/pkg"). A file is honoured
 only if root owns it and it is not group/other writable. A record that names
 a privilege (`privileged`, `cap_add`, `user`, `runAs`, `uid`, `volumes`,
@@ -30,8 +30,9 @@ generator never sees those fields.
 
 | Path | Contents |
 | --- | --- |
-| `<quadletDir>/losos-store-{mcp\|service}-<id>.container` | one unit per install, into `losos-store-quadlets.target` (wanted by `multi-user.target`) |
-| `<stateDir>/credentials/<id>/env` | 0600, values from `values` — loaded with `LoadCredential=store-values.env:` and read with `EnvironmentFile=%d/store-values.env`; no unit file ever contains a value |
+| `<quadletDir>/losos-store-mcp-<id>.container` | one unit per MCP, into `losos-store-quadlets.target` (wanted by `multi-user.target`) |
+| `/var/lib/losos-stacks/held/store-<id>/next/` | 0700 root, the stack of a service that is new or changed; `losos-store-stack@<id>` sends it and keeps it as `current`. A database's password is a Swarm secret and is in no file once it runs |
+| `<stateDir>/credentials/<id>/env` | 0600, an MCP's values from `values` — loaded with `LoadCredential=store-values.env:` and read with `EnvironmentFile=%d/store-values.env`; no unit file ever contains a value |
 | `<stateDir>/mcp/<id>.json` | MCP discovery manifest, no secrets |
 | `<stateDir>/services/<id>.json` | service discovery manifest |
 | `<stateDir>/launchers/<id>/*.sh` | npm/pip/cargo launcher and, for stdio, the socat bridge |
@@ -91,9 +92,9 @@ targeted test at `nix/tests/store-quadlets.nix` uses it.
 
 ## Security invariants
 
-Every generated unit carries `Network=host`, `UserNS=keep-id`,
+Every generated MCP unit carries `Network=host`, `UserNS=keep-id`,
 `User=1000:1000`, `NoNewPrivileges=true`, `CapabilityBoundingSet=` (the same
-hardening `backend/src/compose.rs` puts in a shaped Compose service), a
+limits a stack's service has under Docker), a
 `Volume` only under `losos.store.dataDir`, no cluster credentials and no
 secrets. OCI refs must start with an allowlisted registry; npm/pip/cargo
 packages run from allowlisted runtime images. HTTP MCP ports are outside the

@@ -1,60 +1,34 @@
-/* The progress rail: one thin bar per step.
+/* The progress rail: one cell per step, the current one wide.
  *
- * Done is a full accent bar, the current step is the same bar at half opacity,
- * and the steps ahead are an empty track. One accent, no second hue — the
- * distinction is fill, exactly as it is everywhere else in this app.
- *
- * The bars are the only thing on screen, but they are not the only thing the
- * rail says: each carries a screen-reader-only label, and the line underneath
- * names the step in numbers and in words. A row of unlabelled rectangles
- * is decoration to a sighted user and nothing at all to anyone else.
- */
+ * Done and current are filled, the steps ahead are faint. The cells are the
+ * only thing on screen, but not the only thing the rail says: each carries a
+ * screen-reader-only label, and so does the count underneath. */
 
 import { useT } from "@/lib/i18n-react";
-import { cn } from "@/lib/utils";
-import { STEPS, stepIndex, stepTitle, type StepId } from "./steps";
+import { stepIndex, stepTitle, type StepId } from "./steps";
 
 export function StepRail({ current, steps }: { current: StepId; steps: readonly StepId[] }) {
   const t = useT();
-  const active = STEPS.filter((step) => steps.includes(step.id));
   const index = stepIndex(current, steps);
+  const label = (step: StepId, position: number): string => {
+    if (position < index) return t("wizard.rail.done", { step: stepTitle(step) });
+    return position === index ? t("wizard.rail.current", { step: stepTitle(step) }) : stepTitle(step);
+  };
 
   return (
-    <div className="flex flex-col gap-2">
-      <ol aria-label={t("wizard.rail.label")} className="flex gap-1.5">
-        {active.map((step, position) => (
+    <div className="wizard-rail">
+      <ol aria-label={t("wizard.rail.label")} className="flex gap-1">
+        {steps.map((step, position) => (
           <li
-            key={step.id}
+            key={step}
             aria-current={position === index ? "step" : undefined}
-            className="h-1 flex-1 overflow-hidden rounded-full bg-sunk"
+            data-reached={position <= index ? "true" : undefined}
           >
-            <span
-              className={cn(
-                "block h-full rounded-full bg-accent",
-                "transition-[width,opacity] duration-300 ease-out",
-                position < index && "w-full",
-                position === index && "w-full opacity-50",
-                position > index && "w-0",
-              )}
-            />
-            <span className="sr-only">
-              {position < index
-                ? t("wizard.rail.done", { step: t(step.rail) })
-                : position === index
-                  ? t("wizard.rail.current", { step: t(step.rail) })
-                  : t(step.rail)}
-            </span>
+            <span className="sr-only">{label(step, position)}</span>
           </li>
         ))}
       </ol>
-
-      <p className="text-[12.5px] leading-snug text-faint">
-        <span className="numeric">
-          {t("wizard.rail.position", { current: index + 1, total: active.length })}
-        </span>
-        <span aria-hidden="true"> &middot; </span>
-        <span className="text-muted">{stepTitle(current)}</span>
-      </p>
+      <p className="sr-only">{t("wizard.rail.position", { current: index + 1, total: steps.length })}</p>
     </div>
   );
 }

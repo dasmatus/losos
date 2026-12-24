@@ -483,7 +483,6 @@ await check('History: Update now builds a newer version, and says so when there 
     const button = main(page).getByTestId('history-update-now');
     assert.equal(await button.innerText(), 'Update now');
     await button.click();
-    assert.deepEqual(updates, ['POST']);
     if (took) {
       await main(page).getByText('the box is building it now.', { exact: false }).waitFor();
       await page.getByText('Installing the update').first().waitFor();
@@ -491,6 +490,7 @@ await check('History: Update now builds a newer version, and says so when there 
     } else {
       await page.getByText('Nothing to install now. The line above says why.', { exact: true }).waitFor();
     }
+    assert.deepEqual(updates, ['POST']);
     await noViolations(page, atLoad);
     assert.deepEqual(errors, []);
     await page.close();

@@ -187,6 +187,8 @@ let
       '';
 in
 {
+  imports = [ ./ventoy.nix ]; # Ventoy cannot patch the initrd in this loader
+
   config = lib.mkIf cfg.enable {
     # Keep iso-image.nix from adding its GRUB image and files; the medium
     # gets the one below instead. BIOS and USB stay as the base profile set
@@ -196,11 +198,9 @@ in
     system.build.uki = uki;
     system.build.efiImage = efiImg;
 
-    # systemd-stub announces loader features the way systemd-boot does, which
-    # turns on the unit that writes a fresh random seed to the ESP at boot.
-    # The medium's ESP is a read-only FAT image on a stick, so the unit fails
-    # and paints one red line on tty1 for nothing: the seed is for systemd-boot
-    # on an installed disk, and the installed system keeps it.
+    # systemd-stub looks like systemd-boot to the unit that writes a random
+    # seed to the ESP at boot. The medium's ESP is read-only, so the unit
+    # would only fail. The installed system keeps it.
     systemd.suppressedSystemUnits = [ "systemd-boot-random-seed.service" ];
 
     # Stage 1: hash the system image on the medium against the value the
@@ -251,7 +251,7 @@ in
           say "LosOS: THE MEDIUM HAS BEEN ALTERED: its system image does not match the hash"
           say "LosOS: in the signed loader (expected $expected, found $actual). Refusing to start it."
           sleep 5
-          systemctl --no-block poweroff
+          /bin/systemctl --no-block poweroff
           exit 1
         fi
         say "LosOS: the medium's system image matches the signed hash"

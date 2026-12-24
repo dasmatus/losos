@@ -177,7 +177,7 @@ const until = async (what: string, fn: () => unknown, ms = 20000): Promise<unkno
  * (their own by default). */
 const create = async (name: string | null, room = '!room:calls.test', token = matrixToken(name ?? '')) =>
   fetch(`${api(name)}/calls`, {
-    method: 'POST',
+    method: 'POST', keepalive: false, // ffmpeg blocks this process until a kept connection has expired
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ room, token, video: true }),
   });

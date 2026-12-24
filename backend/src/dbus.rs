@@ -12,9 +12,8 @@
 use crate::facade::{BUS_NAME, OBJECT_PATH};
 use crate::io_backend::IoLosos;
 use crate::losos::{
-    cmd_apply, cmd_change, cmd_config, cmd_config_sync, cmd_config_update, cmd_edge,
-    cmd_factory_reset, cmd_grow, cmd_options, cmd_recovery, cmd_set_password, cmd_settings,
-    cmd_state, cmd_status,
+    cmd_apply, cmd_change, cmd_config, cmd_config_update, cmd_edge, cmd_factory_reset, cmd_grow,
+    cmd_options, cmd_recovery, cmd_set_password, cmd_settings, cmd_state, cmd_status,
 };
 use crate::model::Mode;
 use crate::overrides::validate_apply;
@@ -153,10 +152,12 @@ impl Control {
         reply(&self.backend, cmd_config)
     }
 
-    /// Sync with LosOS Repos now (push, or take a pushed commit and rebuild),
-    /// then the same document as `Config`.
+    /// Sync with LosOS Repos now, then the same document as `Config`.
     fn config_sync(&self) -> fdo::Result<String> {
-        reply(&self.backend, cmd_config_sync)
+        match self.backend.sync_config() {
+            Ok(document) => Ok(document.to_string()),
+            Err(e) => Err(fdo::Error::Failed(format!("{e:#}"))),
+        }
     }
 
     /// Move /etc/nixos to the published branch's newest tree, keeping this

@@ -187,12 +187,14 @@ nach Monatsende weiterhin Hivemind-Kapazität.
   Wiederherstellungscode erreicht also dasselbe Volume. Die Boxen mit
   Hiveminds Replikaten und die Edge sehen nur restics Chiffretext.
 - **Rechenleistung.** Ein Guthaben in vCPU-Stunden, aufgeführt unter
-  `entitlements`. Ein gemieteter Job (`POST /market/compute/rent`) mit
-  Abrechnungsnetz nimmt vor dem Absenden seinen ungünstigsten Fall, vCPUs mal
-  Zeitgrenze, aufgerundet auf ganze Stunden, von einer laufenden Bestellung
-  und läuft nur auf dem Node dieses Verkäufers. Ein Job ohne Netz ist
-  kostenlos und läuft nur auf dem eigenen Node des Aufrufers, und nur,
-  solange diese Box Rechenleistung teilt.
+  `entitlements`. Ein bezahlter [Job](../manual/jobs)
+  (`POST /market/compute/rent` mit `paid`) nimmt vor dem Start seinen
+  ungünstigsten Fall, vCPUs mal Zeitgrenze, aufgerundet auf ganze Stunden, von
+  einer laufenden Bestellung und gibt am Ende zurück, was er nicht genutzt
+  hat. Er läuft nur auf der Box dieses Verkäufers, als einmaliger Dienst des
+  Docker Swarm, solange ihr Rechenfenster offen ist. Ein unbezahlter Job läuft
+  nur auf der eigenen Box des Aufrufers, und nur, solange diese Rechenleistung
+  teilt.
 
 :::note[Noch nicht durchgesetzte Grenzen]
 Grenzen, die du kennen solltest und von denen noch keine durchgesetzt wird:
@@ -791,13 +793,12 @@ der nur Coins annimmt, kann bis dahin nicht bestellt werden.
 - **Streitfälle und Erstattungen, die nicht die Edge vorgenommen hat.** Eine
   Erstattung, nachdem der Verkäufer bezahlt wurde, ist Sache von Käufer und
   Verkäufer: Der Escrow hat die Zahlung schon freigegeben.
-- **Messung von Rechenleistung.** Ein gemieteter Job nimmt seinen
-  ungünstigsten Fall vom Guthaben, und nichts misst, was er wirklich
-  gebraucht hat, also kommt ungenutzte Zeit nicht zurück.
-  Was sich durchsetzen lässt: Gekaufter Speicher ist auf die Größe seines
-  Claims begrenzt, die Backup-Tür ist nach Ende der bezahlten Zeit zu (das
-  beschreibt die [Erfüllung](#fulfilment)), und die Replikate einer
-  abgelaufenen Maschine werden gestoppt.
+- **Messung auf die Sekunde.** Ein gemieteter Job wird in ganzen vCPU-Stunden
+  berechnet, ab dem Moment, in dem der Edge ihn zum ersten Mal laufen sah; er
+  schaut alle paar Sekunden nach. Was der Edge beim Rest durchsetzt: Gekaufter
+  Speicher ist auf die Größe seines Claims begrenzt, die Backup-Tür ist nach
+  Ende der bezahlten Zeit zu (das beschreibt die [Erfüllung](#fulfilment)), und
+  die Replikate einer abgelaufenen Maschine werden gestoppt.
 - **Steuern, Rechnungsstellung und Verkäuferprüfung.** Der Betrieb eines Marktplatzes bringt
   rechtliche Pflichten mit sich, die davon abhängen, wo du tätig bist. Dies
   ist ein Experiment, keine Beratung.

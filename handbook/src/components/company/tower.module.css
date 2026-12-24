@@ -1,0 +1,130 @@
+/* The building. As written it stands whole beside its words, a floor to
+ * each: what a browser without scripts, or with motion reduced, shows. The
+ * media query at the end pins it and lets the page ride down. */
+.tower {
+  position: relative;
+  background: var(--sky);
+}
+.pin {
+  position: relative;
+  container-type: inline-size;
+}
+.view {
+  position: absolute;
+  top: 0;
+  right: 0;
+  width: 46%;
+  height: 100%;
+}
+.view svg {
+  display: block;
+  width: 100%;
+  max-width: none;
+  height: 100%;
+}
+.captions {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  gap: 40px;
+  margin: 0 max(clamp(20px, 5cqw, 64px), calc((100cqw - 1240px) / 2));
+  padding: clamp(28px, 11vh, 108px) 0;
+  list-style: none;
+}
+.caption {
+  width: 44%;
+  min-height: 320px;
+}
+.title {
+  margin: 0;
+  color: inherit;
+  font-size: clamp(30px, 4.4cqw, 54px);
+  font-weight: 700;
+  line-height: 1.05;
+  letter-spacing: -0.035em;
+  text-wrap: balance;
+}
+h1.title {
+  font-size: clamp(36px, 5.4cqw, 72px);
+}
+.words {
+  margin: 16px 0 24px;
+  font-size: clamp(16px, 1.7cqw, 19px);
+  line-height: 1.5;
+}
+/* On a phone the whole building stands after its words. */
+@container (max-width: 760px) {
+  .view {
+    position: static;
+    display: block;
+    width: 100%;
+    height: auto;
+  }
+  .view svg {
+    height: auto;
+  }
+  h1.title {
+    font-size: clamp(32px, 8.8cqw, 54px);
+  }
+  .caption {
+    width: auto;
+    min-height: 0;
+  }
+}
+
+/* The phone's bottom bar (src/shell/bottom-nav.tsx) covers this much. */
+@media (max-width: 47.99rem) {
+  .tower {
+    --bar: 60px;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  :global(html[data-hb-js]) .tower {
+    height: 850vh;
+  }
+  :global(html[data-hb-js]) .pin {
+    position: sticky;
+    top: 0;
+    height: 100vh;
+    height: 100svh;
+    overflow: clip;
+  }
+  :global(html[data-hb-js]) .view {
+    position: absolute;
+    width: 100%;
+    height: 100%;
+  }
+  :global(html[data-hb-js]) .view svg {
+    height: 100%;
+  }
+  :global(html[data-hb-js]) .captions {
+    display: block;
+    height: 100%;
+    padding: 0;
+  }
+  :global(html[data-hb-js]) .caption {
+    top: 50%;
+    width: min(34.5cqw, 470px);
+    min-height: 0;
+    translate: 0 -50%;
+  }
+  :global(html[data-hb-js]) .caption:last-child {
+    color: var(--pale);
+  }
+  @container (max-width: 760px) {
+    :global(html[data-hb-js]) .view {
+      top: max(44svh, 390px);
+      height: calc(100% - max(44svh, 390px) - var(--bar, 0px));
+      border-top: 6px solid var(--case);
+    }
+    :global(html[data-hb-js]) .caption {
+      top: 28px;
+      width: 100%;
+      translate: none;
+    }
+    :global(html[data-hb-js]) .caption:last-child {
+      color: inherit;
+    }
+  }
+}

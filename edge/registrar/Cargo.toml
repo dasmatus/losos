@@ -48,10 +48,10 @@ md-5 = "0.11"
 # lightwalletd servers over gRPC. orchard without its proving circuit: the
 # edge only reads, it never builds a transaction. tonic speaks gRPC over the
 # hyper and rustls (aws-lc-rs, webpki roots) reqwest already uses.
-orchard = { version = "0.16.0", default-features = false, features = ["std"] }
+orchard = { version = "0.17.0", default-features = false, features = ["std"] }
 zcash_note_encryption = "0.5.1"
-zcash_address = "0.14"
-zcash_protocol = "0.11"
+zcash_address = "0.15"
+zcash_protocol = "0.12"
 tonic = { version = "0.14", default-features = false, features = ["channel", "codegen", "tls-aws-lc", "tls-webpki-roots"] }
 tonic-prost = "0.14"
 prost = "0.14"
@@ -61,6 +61,8 @@ futures-util = { version = "0.3", default-features = false }
 # The terminal envelope (`crate::operator`): the same OpenPGP code the box
 # uses, from the box's crate tree, so the two sides cannot drift.
 losos-access = { path = "../../backend/access" }
+# Run-once jobs on the mesh's Swarm (src/server/jobs.rs), shared with lososd.
+losos-jobs = { path = "../../backend/jobs" }
 # The credential a box's check makes for a gateway's TPM (`passport check`);
 # the version losos-access uses, so no second copy.
 rand = "0.10"

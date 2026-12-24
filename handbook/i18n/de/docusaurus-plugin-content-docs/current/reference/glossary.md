@@ -67,8 +67,9 @@ das Hintergrundbild legt.
 **Widget.** Eine Kachel auf der Pinnwand. Eingebaut, aus Messwerten gebaut
 oder von Hand geschrieben.
 
-**Assistent.** Die drei Schritte, die die Admin-Seiten auf einer neuen Box
-zeigen: dem Zertifikat vertrauen, das Passwort festlegen, anmelden.
+**Assistent.** Die fünf Schritte, die die Admin-Seiten auf einer neuen Box
+zeigen: dem Zertifikat vertrauen, das Passwort festlegen, den Ersatzschlüssel
+aufheben, einen Passkey hinzufügen, anmelden.
 
 **Zeitfenster.** Die Stunden am Tag, zwischen denen eine Box freie
 CPU-Leistung verleiht.

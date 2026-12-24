@@ -1,26 +1,11 @@
 import { defineMessages } from "./define";
 
-/* Shared keys for the app-store sections on the Apps pane (src/store/).
- * Keys are namespaced `store.…`; each section's own strings live in its
- * own module (store-mcps, store-services, store-skills, store-sharing).
- * Nothing names a container runtime, an orchestrator or any of their nouns.
- */
+/* The Store (src/store/): what its pages share. Each kind of thing keeps
+ * its own strings in its own module (store-mcps, store-services,
+ * store-skills, store-templates, store-sharing). Nothing names a container
+ * runtime, an orchestrator or any of their nouns. */
 export default defineMessages({
-  "store.title": { en: "App store", sk: "Obchod s aplikáciami", de: "App-Store" },
-
-  /* The explicit scope marker shown on every section. */
-  "store.scope.system": { en: "System", sk: "Systém", de: "System" },
-  "store.scope.user": { en: "User", sk: "Používateľ", de: "Benutzer" },
-
-  /* The category/scope switcher (src/store/category-switcher.tsx). */
-  "store.categorySwitcher.label": {
-    en: "Store category",
-    sk: "Kategória obchodu",
-    de: "Store-Kategorie",
-  },
-
-  /* Compact Apps page (src/store/shelf.tsx) and sidebar sub-items. */
-  "store.view.all": { en: "All", sk: "Všetky", de: "Alle" },
+  /* The pages, in the sidebar and as their titles. */
   "store.view.installed": { en: "Installed", sk: "Nainštalované", de: "Installiert" },
   "store.view.mcp": { en: "MCP / assistants", sk: "MCP / asistenti", de: "MCP / Assistenten" },
   "store.view.services": { en: "System services", sk: "Systémové služby", de: "Systemdienste" },
@@ -30,37 +15,66 @@ export default defineMessages({
   "store.view.skills": { en: "Skills", sk: "Zručnosti", de: "Fähigkeiten" },
   "store.view.templates": { en: "Templates", sk: "Šablóny", de: "Vorlagen" },
   "store.view.sharing": { en: "Sharing", sk: "Zdieľanie", de: "Teilen" },
-  "store.pills.label": { en: "App categories", sk: "Kategórie aplikácií", de: "App-Kategorien" },
-  "store.pills.more": { en: "More", sk: "Ďalšie", de: "Mehr" },
-  "store.search.label": { en: "Search apps", sk: "Hľadať aplikácie", de: "Apps suchen" },
-  "store.search.placeholder": {
-    en: "Search by name, description or publisher",
-    sk: "Hľadať podľa názvu, popisu alebo vydavateľa",
-    de: "Nach Name, Beschreibung oder Herausgeber suchen",
-  },
-  "store.connected": {
-    en: { one: "{count} connected", other: "{count} connected" },
-    sk: { one: "{count} pripojená", few: "{count} pripojené", other: "{count} pripojených" },
-    de: { one: "{count} verbunden", other: "{count} verbunden" },
-  },
-  "store.recommended": { en: "Recommended for you", sk: "Odporúčané pre vás", de: "Empfohlen" },
+
+  /* The parts of the first page. */
+  "store.recommended": { en: "More for this box", sk: "Ďalšie pre tento box", de: "Mehr für diese Box" },
   "store.viewAll": { en: "View all", sk: "Zobraziť všetky", de: "Alle anzeigen" },
+  "store.settings": { en: "Settings for everyone", sk: "Nastavenia pre všetkých", de: "Einstellungen für alle" },
+
+  /* The columns. */
+  "store.col.name": { en: "Name", sk: "Názov", de: "Name" },
+  "store.col.description": { en: "Description", sk: "Popis", de: "Beschreibung" },
+  "store.col.publisher": { en: "Publisher", sk: "Vydavateľ", de: "Herausgeber" },
+  "store.col.repository": { en: "Repository", sk: "Repozitár", de: "Repository" },
+  "store.col.country": { en: "Country", sk: "Krajina", de: "Land" },
+  "store.col.kind": { en: "Kind", sk: "Druh", de: "Art" },
+  "store.col.place": { en: "Where", sk: "Kde", de: "Wo" },
+  "store.col.added": { en: "Added", sk: "Pridané", de: "Hinzugefügt" },
+  "store.col.state": { en: "State", sk: "Stav", de: "Status" },
+  "store.col.account": { en: "Runs as", sk: "Beží ako", de: "Läuft als" },
+  "store.col.actions": { en: "Actions", sk: "Akcie", de: "Aktionen" },
+
+  "store.kind.mcp": { en: "Add-on", sk: "Doplnok", de: "Add-on" },
+  "store.kind.service": { en: "Service", sk: "Služba", de: "Dienst" },
+  "store.kind.skill": { en: "Skill", sk: "Zručnosť", de: "Fähigkeit" },
+  "store.kind.template": { en: "Template", sk: "Šablóna", de: "Vorlage" },
+  "store.kind.config": { en: "Config", sk: "Konfigurácia", de: "Konfiguration" },
+  "store.verified": { en: "Verified", sk: "Overené", de: "Verifiziert" },
+
+  /* Installing and removing. */
   "store.install": { en: "Install", sk: "Inštalovať", de: "Installieren" },
-  "store.connect": { en: "Connect", sk: "Pripojiť", de: "Verbinden" },
-  "store.installed": { en: "Installed", sk: "Nainštalované", de: "Installiert" },
+  "store.installing": { en: "Installing…", sk: "Inštaluje sa…", de: "Wird installiert…" },
+  "store.installLabel": { en: "Install {name}", sk: "Inštalovať {name}", de: "{name} installieren" },
+  "store.installTitle": { en: "Install {name}", sk: "Inštalovať {name}", de: "{name} installieren" },
+  "store.installedToast": { en: "{name} is installed", sk: "Nainštalované: {name}", de: "{name} ist installiert" },
+  "store.installFailed": {
+    en: "{name} could not be installed",
+    sk: "Nepodarilo sa nainštalovať: {name}",
+    de: "{name} konnte nicht installiert werden",
+  },
   "store.remove": { en: "Remove", sk: "Odstrániť", de: "Entfernen" },
   "store.removing": { en: "Removing…", sk: "Odstraňuje sa…", de: "Wird entfernt…" },
-  "store.installing": { en: "Installing…", sk: "Inštaluje sa…", de: "Wird installiert…" },
+  "store.removeLabel": { en: "Remove {name}", sk: "Odstrániť {name}", de: "{name} entfernen" },
+  "store.removed": { en: "{name} is removed", sk: "Odstránené: {name}", de: "{name} ist entfernt" },
+  "store.removeFailed": {
+    en: "{name} could not be removed",
+    sk: "Nepodarilo sa odstrániť: {name}",
+    de: "{name} konnte nicht entfernt werden",
+  },
+  "store.place.label": { en: "Add to", sk: "Pridať k", de: "Hinzufügen zu" },
+  "store.place.everyone": { en: "Every assistant on this box", sk: "Všetci asistenti na tomto boxe", de: "Alle Assistenten auf dieser Box" },
+  "store.cancel": { en: "Cancel", sk: "Zrušiť", de: "Abbrechen" },
+  "store.close": { en: "Close", sk: "Zavrieť", de: "Schließen" },
+
+  /* Loading, and what did not. */
+  "store.loading": { en: "Loading", sk: "Načítava sa", de: "Wird geladen" },
   "store.failed": {
-    en: "The catalogue could not be loaded.",
-    sk: "Katalóg sa nepodarilo načítať.",
-    de: "Der Katalog konnte nicht geladen werden.",
+    en: "This page could not be loaded.",
+    sk: "Túto stránku sa nepodarilo načítať.",
+    de: "Diese Seite konnte nicht geladen werden.",
   },
+  "store.unread": { en: "Did not load: {sources}", sk: "Nenačítalo sa: {sources}", de: "Nicht geladen: {sources}" },
   "store.retry": { en: "Try again", sk: "Skúsiť znova", de: "Erneut versuchen" },
-  "store.empty": {
-    en: "Nothing matches this search.",
-    sk: "Tomuto hľadaniu nič nezodpovedá.",
-    de: "Nichts entspricht dieser Suche.",
-  },
-  "store.unverified": { en: "Not verified", sk: "Neoverené", de: "Nicht verifiziert" },
+  "store.nothing": { en: "Nothing here yet", sk: "Zatiaľ tu nič nie je", de: "Hier ist noch nichts" },
+  "store.noneInstalled": { en: "Nothing installed yet", sk: "Zatiaľ nič nainštalované", de: "Noch nichts installiert" },
 });

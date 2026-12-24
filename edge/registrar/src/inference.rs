@@ -19,7 +19,6 @@
 //! model answers a few tokens a second.
 
 use std::collections::{BTreeMap, BTreeSet};
-use std::fmt::Write as _;
 use std::future::Future;
 use std::path::{Path, PathBuf};
 use std::pin::Pin;
@@ -115,9 +114,6 @@ pub struct InferenceOpts {
     pub env_dir: String,
     /// Where the heads' sockets are.
     pub socket_dir: String,
-    /// `SkyPilot` API server base URL. When set, heads are managed as `SkyPilot`
-    /// serving jobs (endpoint-based) instead of legacy systemd units.
-    pub skypilot_api: Option<String>,
 }
 
 /// A box in a group.
@@ -161,15 +157,6 @@ pub struct Group {
     /// Times the head was started again since it last answered.
     #[serde(default)]
     pub restarts: u32,
-    /// The Hivemind pooled-storage volume over the Swarm overlay network
-    /// holding this group's catalogue model file (seeded once from the pinned
-    /// store path, mounted read-only); `None` for legacy/systemd-head groups.
-    #[serde(default)]
-    pub volume: Option<String>,
-    /// HTTP endpoint of a SkyPilot-managed serving job for this group.
-    /// When set, requests go here instead of the legacy unix socket head.
-    #[serde(default)]
-    pub endpoint: Option<String>,
 }
 
 /// What a head's `/health` says.
@@ -196,35 +183,29 @@ struct Saved {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct HeadSpec {
     pub model_file: String,
-    pub model_id: String,
     pub ports: Vec<u16>,
-    /// RPC addresses for each member (host:port over cluster fabric for `SkyPilot`).
-    pub rpc_addrs: Vec<String>,
     /// Each member's share of the layers, in the order of `ports`.
     pub split: Vec<u64>,
     pub context: u32,
-    /// Hivemind volume name holding the seeded model file (`SkyPilot` path).
-    pub volume: Option<String>,
 }
 
 impl HeadSpec {
-    /// The head unit's environment file (legacy systemd path).
+    /// The head unit's environment file.
     #[must_use]
     pub fn env(&self) -> String {
         let join = |v: Vec<String>| v.join(",");
         format!(
             "LLM_MODEL={}\nLLM_RPC={}\nLLM_SPLIT={}\nLLM_CTX={}\n",
             self.model_file,
-            join(self.rpc_addrs.clone()),
+            join(
+                self.ports
+                    .iter()
+                    .map(|port| format!("127.0.0.1:{port}"))
+                    .collect()
+            ),
             join(self.split.iter().map(u64::to_string).collect()),
             self.context,
         )
-    }
-
-    /// Stable volume name for a catalogue model (idempotent seeding).
-    #[must_use]
-    pub fn model_volume_name(model_id: &str) -> String {
-        format!("llm-model-{model_id}")
     }
 }
 
@@ -319,272 +300,6 @@ impl Heads for SystemdHeads {
                 .map_err(|_| "the model took too long to answer".to_string())?
         })
     }
-}
-
-/// One HTTP request to a SkyPilot-managed serving endpoint.
-async fn http_request(
-    base: &str,
-    method: &str,
-    path: &str,
-    body: Option<Vec<u8>>,
-    timeout: Duration,
-) -> Result<(u16, Vec<u8>), String> {
-    let url = format!("{}{}", base.trim_end_matches('/'), path);
-    let client = reqwest::Client::builder()
-        .timeout(timeout)
-        .build()
-        .map_err(|e| e.to_string())?;
-    let req = match method {
-        "GET" => client.get(&url),
-        "POST" => client.post(&url),
-        _ => return Err(format!("unsupported method {method}")),
-    };
-    let req = if let Some(b) = body {
-        req.header("content-type", "application/json").body(b)
-    } else {
-        req
-    };
-    let resp = req.send().await.map_err(|e| e.to_string())?;
-    let status = resp.status().as_u16();
-    let bytes = resp.bytes().await.map_err(|e| e.to_string())?.to_vec();
-    if bytes.len() > MAX_REPLY {
-        return Err("the model's answer is too large".into());
-    }
-    Ok((status, bytes))
-}
-
-/// The llama.cpp server image a `SkyPilot` head runs in, pinned by digest
-/// (the `server` tag on 2026-12-03). The legacy systemd head uses the
-/// store's llama.cpp instead.
-pub const HEAD_IMAGE: &str = "ghcr.io/ggml-org/llama.cpp@sha256:df64ba4823d816624f4e14e6e79da6d1f876925905a7a4fb72a1ec868d5b5959";
-
-/// The port the head listens on inside its pod.
-const HEAD_PORT: u16 = 8080;
-
-/// The `SkyPilot` service name of a group.
-fn service_name(group: &str) -> String {
-    format!("llm-{group}")
-}
-
-/// The `SkyPilot` task (with its `service` section) that runs one group's
-/// head: llama.cpp's server on the model volume, asking the lending boxes'
-/// RPC tunnels. The tunnels are bound on the edge's own loopback, so the pod
-/// runs on the edge (the control-plane node) on the host's network. JSON is
-/// YAML, and serde quotes every value, so nothing in a catalogue entry can
-/// change the task's shape.
-#[must_use]
-pub fn serve_task(group: &str, spec: &HeadSpec) -> String {
-    let volume = spec
-        .volume
-        .clone()
-        .unwrap_or_else(|| HeadSpec::model_volume_name(&spec.model_id));
-    let split = spec
-        .split
-        .iter()
-        .map(u64::to_string)
-        .collect::<Vec<_>>()
-        .join(",");
-    let mut run = format!(
-        "exec /app/llama-server -m /models/model.gguf -c {} --host 0.0.0.0 --port {HEAD_PORT}",
-        spec.context
-    );
-    if !spec.rpc_addrs.is_empty() {
-        let _ = write!(
-            run,
-            " --rpc {} --tensor-split {split} -ngl 999",
-            spec.rpc_addrs.join(",")
-        );
-    }
-    let task = json!({
-        "name": service_name(group),
-        "resources": {
-            "cloud": "kubernetes",
-            "image_id": format!("docker:{HEAD_IMAGE}"),
-            "ports": HEAD_PORT,
-        },
-        "service": {
-            "readiness_probe": "/health",
-            "replicas": 1,
-            "ports": HEAD_PORT,
-        },
-        "run": run,
-        "config": {
-            "kubernetes": {
-                "pod_config": {
-                    "spec": {
-                        "hostNetwork": true,
-                        "nodeSelector": { "node-role.kubernetes.io/control-plane": "true" },
-                        "tolerations": [
-                            { "key": "node-role.kubernetes.io/control-plane", "operator": "Exists", "effect": "NoSchedule" },
-                        ],
-                        "volumes": [
-                            { "name": "model", "persistentVolumeClaim": { "claimName": volume, "readOnly": true } },
-                        ],
-                        "containers": [
-                            { "volumeMounts": [ { "name": "model", "mountPath": "/models", "readOnly": true } ] },
-                        ],
-                    },
-                },
-            },
-        },
-    });
-    serde_json::to_string_pretty(&task).unwrap_or_default()
-}
-
-fn skypilot_client(secs: u64) -> Result<reqwest::Client, String> {
-    reqwest::Client::builder()
-        .timeout(Duration::from_secs(secs))
-        // The API server is on loopback; no proxy may see the task.
-        .no_proxy()
-        .build()
-        .map_err(|e| e.to_string())
-}
-
-/// Submit one request to `SkyPilot`'s API server. Every lifecycle call is
-/// asynchronous there: the reply carries only the request's id
-/// (`X-Skypilot-Request-ID`), which `/api/get` answers once it finishes.
-async fn skypilot_submit(
-    client: &reqwest::Client,
-    api: &str,
-    path: &str,
-    body: &Value,
-) -> Result<String, String> {
-    let base = api.trim_end_matches('/');
-    let resp = client
-        .post(format!("{base}{path}"))
-        .json(body)
-        .send()
-        .await
-        .map_err(|e| format!("SkyPilot {path}: {e}"))?;
-    let status = resp.status();
-    if !status.is_success() {
-        return Err(format!("SkyPilot {path} answered {status}"));
-    }
-    resp.headers()
-        .get("x-skypilot-request-id")
-        .and_then(|v| v.to_str().ok())
-        .filter(|v| !v.is_empty() && v.len() <= 128)
-        .map(str::to_string)
-        .ok_or_else(|| format!("SkyPilot {path} gave no request id"))
-}
-
-/// Start a group's head as a `SkyPilot` service. Returns once the API server
-/// has taken the request; the endpoint comes later, from
-/// [`skypilot_serve_endpoint`], when the service is ready.
-async fn skypilot_serve_up(api: &str, group: &str, spec: &HeadSpec) -> Result<(), String> {
-    let client = skypilot_client(30)?;
-    let body = json!({ "task": serve_task(group, spec), "service_name": service_name(group) });
-    skypilot_submit(&client, api, "/serve/up", &body)
-        .await
-        .map(|_| ())
-}
-
-async fn skypilot_serve_down(api: &str, group: &str) -> Result<(), String> {
-    let client = skypilot_client(30)?;
-    let body = json!({ "service_names": [service_name(group)], "purge": false });
-    skypilot_submit(&client, api, "/serve/down", &body)
-        .await
-        .map(|_| ())
-}
-
-/// Replace a group's existing service: tear any same-named service down
-/// (waiting for it to leave `/serve/status`), then start it again. `SkyPilot`
-/// `/serve/up` refuses a name that is still taken, and a `Down` head can
-/// leave its service behind.
-async fn skypilot_serve_restart(api: &str, group: &str, spec: &HeadSpec) -> Result<(), String> {
-    let client = skypilot_client(30)?;
-    let body = json!({ "service_names": [service_name(group)], "purge": true });
-    let id = skypilot_submit(&client, api, "/serve/down", &body).await?;
-    skypilot_api_get(&client, api, id.as_str()).await?;
-    for _ in 0..30 {
-        if skypilot_service_record(api, group).await.is_none() {
-            return skypilot_serve_up(api, group, spec).await;
-        }
-        tokio::time::sleep(Duration::from_millis(500)).await;
-    }
-    Err(format!(
-        "SkyPilot service {} is still shutting down",
-        service_name(group)
-    ))
-}
-
-/// `/api/get`: the request's result, once the request has finished.
-async fn skypilot_api_get(
-    client: &reqwest::Client,
-    api: &str,
-    request_id: &str,
-) -> Result<Value, String> {
-    let base = api.trim_end_matches('/');
-    let resp = client
-        .get(format!("{base}/api/get"))
-        .query(&[("request_id", request_id)])
-        .send()
-        .await
-        .map_err(|e| format!("SkyPilot /api/get: {e}"))?;
-    let status = resp.status();
-    if !status.is_success() {
-        return Err(format!("SkyPilot /api/get answered {status}"));
-    }
-    resp.json()
-        .await
-        .map_err(|e| format!("SkyPilot /api/get: {e}"))
-}
-
-/// One `/serve/status` answer for `group`; `None` when it cannot be read or
-/// the service is not listed.
-async fn skypilot_service_record(api: &str, group: &str) -> Option<Value> {
-    let name = service_name(group);
-    service_record(&skypilot_status_payload(api, &name).await?, &name)
-}
-
-/// The group's endpoint once its service is READY, from `/serve/status`.
-async fn skypilot_serve_endpoint(api: &str, group: &str) -> Option<String> {
-    let name = service_name(group);
-    ready_endpoint(&skypilot_status_payload(api, &name).await?, &name)
-}
-
-/// The `/api/get` answer to `/serve/status` for the service called `name`;
-/// `None` when it cannot be read.
-async fn skypilot_status_payload(api: &str, name: &str) -> Option<Value> {
-    let client = skypilot_client(20).ok()?;
-    let body = json!({ "service_names": [name] });
-    let id = skypilot_submit(&client, api, "/serve/status", &body)
-        .await
-        .ok()?;
-    skypilot_api_get(&client, api, id.as_str()).await.ok()
-}
-
-/// The service record called `name` in an `/api/get` answer to `/serve/status`.
-/// `return_value` is itself JSON, a list of service records.
-fn service_record(payload: &Value, name: &str) -> Option<Value> {
-    let records: Value = serde_json::from_str(payload.get("return_value")?.as_str()?).ok()?;
-    records
-        .as_array()?
-        .iter()
-        .find(|r| r.get("name").and_then(Value::as_str) == Some(name))
-        .cloned()
-}
-
-/// The endpoint in an `/api/get` answer to `/serve/status`, if the service
-/// is ready. `return_value` is itself JSON, a list of service records.
-fn ready_endpoint(payload: &Value, name: &str) -> Option<String> {
-    ready_record(&service_record(payload, name)?)
-}
-
-fn ready_record(record: &Value) -> Option<String> {
-    let ready = record
-        .get("status")
-        .and_then(Value::as_str)
-        .is_some_and(|s| s == "READY" || s == "ServiceStatus.READY");
-    let endpoint = record.get("endpoint").and_then(Value::as_str)?.trim();
-    if !ready || endpoint.is_empty() {
-        return None;
-    }
-    Some(if endpoint.contains("://") {
-        endpoint.to_string()
-    } else {
-        format!("http://{endpoint}")
-    })
 }
 
 /// One HTTP/1.1 request over a Unix socket, `Connection: close`.
@@ -825,15 +540,9 @@ impl Inference {
     fn spec(model: &Model, members: &[Member]) -> HeadSpec {
         HeadSpec {
             model_file: model.file.clone(),
-            model_id: model.id.clone(),
             ports: members.iter().map(|m| m.port).collect(),
-            rpc_addrs: members
-                .iter()
-                .map(|m| format!("127.0.0.1:{}", m.port))
-                .collect(),
             split: members.iter().map(|m| m.mib).collect(),
             context: model.context,
-            volume: Some(HeadSpec::model_volume_name(&model.id)),
         }
     }
 
@@ -878,7 +587,7 @@ impl Inference {
         ))?;
         let id = crate::identity::random_hex(8)
             .ok_or_else(|| MarketError::Store("no randomness".into()))?;
-        let mut group = Group {
+        let group = Group {
             id: id.clone(),
             model: model_id.to_string(),
             family: family.to_string(),
@@ -889,23 +598,9 @@ impl Inference {
             missing: BTreeMap::new(),
             idle_since: None,
             restarts: 0,
-            volume: Some(HeadSpec::model_volume_name(&model.id)),
-            endpoint: None,
         };
         let spec = Self::spec(model, &group.members);
-        if let Some(api) = &self.opts.skypilot_api {
-            // SkyPilot-managed serving job: create/submit and register endpoint.
-            // The endpoint is learnt from `/serve/status` once the service is
-            // ready; until then the group stays Loading with none.
-            match skypilot_serve_up(api, &id, &spec).await {
-                Ok(()) => group.endpoint = None,
-                Err(e) => {
-                    tracing::error!("could not start SkyPilot serve job for group {id}: {e}");
-                    return Err(MarketError::Unavailable("the model could not be started"));
-                }
-            }
-            // Keep in Loading until the endpoint reports healthy.
-        } else if let Err(e) = self.heads.start(&id, &spec).await {
+        if let Err(e) = self.heads.start(&id, &spec).await {
             tracing::error!("could not start the head of group {id}: {e}");
             return Err(MarketError::Unavailable("the model could not be started"));
         }
@@ -966,24 +661,10 @@ impl Inference {
     }
 
     async fn health(&self, group: &str) -> Health {
-        let endpoint = self
-            .saved
-            .lock()
-            .await
-            .groups
-            .get(group)
-            .and_then(|g| g.endpoint.clone());
-        let result = if let Some(ep) = endpoint {
-            http_request(&ep, "GET", "/health", None, Duration::from_secs(5)).await
-        } else if self.opts.skypilot_api.is_some() {
-            // No legacy head: with SkyPilot on, an endpoint exists only once
-            // the service is ready; until then the head is still loading.
-            return Health::Loading;
-        } else {
-            self.heads
-                .request(group, "GET", "/health", None, Duration::from_secs(5))
-                .await
-        };
+        let result = self
+            .heads
+            .request(group, "GET", "/health", None, Duration::from_secs(5))
+            .await;
         match result {
             Ok((200, _)) => Health::Up,
             // llama-server answers 503 while it loads.
@@ -1062,20 +743,10 @@ impl Inference {
         secs: u64,
     ) -> Result<Value, MarketError> {
         let bytes = serde_json::to_vec(body)?;
-        let endpoint = self
-            .saved
-            .lock()
-            .await
-            .groups
-            .get(group)
-            .and_then(|g| g.endpoint.clone());
-        let result = if let Some(ep) = endpoint {
-            http_request(&ep, "POST", path, Some(bytes), Duration::from_secs(secs)).await
-        } else {
-            self.heads
-                .request(group, "POST", path, Some(bytes), Duration::from_secs(secs))
-                .await
-        };
+        let result = self
+            .heads
+            .request(group, "POST", path, Some(bytes), Duration::from_secs(secs))
+            .await;
         let (status, reply) = result.map_err(|e| {
             tracing::warn!("group {group} {path}: {e}");
             MarketError::Unavailable("the model is not answering right now; try again soon")
@@ -1277,12 +948,9 @@ mod tests {
     fn the_head_is_told_every_box_and_its_share() {
         let spec = HeadSpec {
             model_file: "/nix/store/x-model.gguf".into(),
-            model_id: "x".into(),
             ports: vec![23001, 23007],
-            rpc_addrs: vec!["127.0.0.1:23001".into(), "127.0.0.1:23007".into()],
             split: vec![8192, 24576],
             context: 4096,
-            volume: None,
         };
         assert_eq!(
             spec.env(),
@@ -1368,235 +1036,5 @@ mod tests {
             parse_http(b"HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n2\r\n{}").is_err()
         );
         assert!(parse_http(b"garbage").is_err());
-    }
-}
-
-#[cfg(test)]
-mod skypilot_tests {
-    use super::*;
-
-    struct NoHeads;
-
-    impl Heads for NoHeads {
-        fn start<'a>(&'a self, _group: &'a str, _spec: &'a HeadSpec) -> HeadFuture<'a, ()> {
-            Box::pin(async { Ok(()) })
-        }
-
-        fn stop<'a>(&'a self, _group: &'a str) -> HeadFuture<'a, ()> {
-            Box::pin(async { Ok(()) })
-        }
-
-        fn request<'a>(
-            &'a self,
-            _group: &'a str,
-            _method: &'a str,
-            _path: &'a str,
-            _body: Option<Vec<u8>>,
-            _timeout: Duration,
-        ) -> HeadFuture<'a, (u16, Vec<u8>)> {
-            Box::pin(async { Ok((200, Vec::new())) })
-        }
-    }
-
-    fn inference(skypilot_api: Option<String>) -> Inference {
-        Inference {
-            opts: InferenceOpts {
-                models_file: String::new(),
-                port_range: (23000, 23999),
-                env_dir: String::new(),
-                socket_dir: String::new(),
-                skypilot_api,
-            },
-            models: Vec::new(),
-            tunnel_lo: 50000,
-            heads: Arc::new(NoHeads),
-            state_file: PathBuf::new(),
-            saved: Mutex::new(Saved::default()),
-        }
-    }
-
-    fn spec() -> HeadSpec {
-        HeadSpec {
-            model_file: "/nix/store/x-model/model.gguf".into(),
-            model_id: "qwen".into(),
-            ports: vec![50100, 50101],
-            rpc_addrs: vec!["127.0.0.1:50100".into(), "127.0.0.1:50101".into()],
-            split: vec![3000, 1000],
-            context: 8192,
-            volume: Some("llm-model-qwen".into()),
-        }
-    }
-
-    #[tokio::test]
-    async fn skypilot_does_not_check_a_legacy_head_before_it_has_an_endpoint() {
-        let inference = inference(Some("http://127.0.0.1:46580".into()));
-        assert_eq!(inference.health("g1").await, Health::Loading);
-    }
-
-    #[test]
-    fn the_task_runs_the_head_on_the_model_volume_on_the_edge() {
-        let task: Value = serde_json::from_str(&serve_task("g1", &spec())).unwrap();
-        assert_eq!(task["name"], "llm-g1");
-        assert_eq!(task["resources"]["cloud"], "kubernetes");
-        assert_eq!(
-            task["resources"]["image_id"],
-            format!("docker:{HEAD_IMAGE}")
-        );
-        assert_eq!(task["service"]["readiness_probe"], "/health");
-        assert_eq!(task["service"]["ports"], HEAD_PORT);
-        let run = task["run"].as_str().unwrap();
-        assert!(
-            run.contains("--rpc 127.0.0.1:50100,127.0.0.1:50101"),
-            "{run}"
-        );
-        assert!(run.contains("--tensor-split 3000,1000"), "{run}");
-        assert!(run.contains("-c 8192"), "{run}");
-        let pod = &task["config"]["kubernetes"]["pod_config"]["spec"];
-        assert_eq!(pod["hostNetwork"], true);
-        assert_eq!(
-            pod["volumes"][0]["persistentVolumeClaim"]["claimName"],
-            "llm-model-qwen"
-        );
-        assert_eq!(pod["volumes"][0]["persistentVolumeClaim"]["readOnly"], true);
-    }
-
-    #[test]
-    fn service_record_finds_the_record_with_that_name() {
-        let payload = json!({ "return_value": serde_json::to_string(&json!([
-            { "name": "llm-g1", "status": "READY", "extra": 1 },
-            { "name": "llm-other", "status": "READY" },
-        ]))
-        .unwrap() });
-        assert_eq!(
-            service_record(&payload, "llm-g1"),
-            Some(json!({ "name": "llm-g1", "status": "READY", "extra": 1 }))
-        );
-        assert_eq!(service_record(&payload, "llm-none"), None);
-        assert_eq!(service_record(&json!({}), "llm-g1"), None);
-        assert_eq!(
-            service_record(&json!({ "return_value": "not json" }), "llm-g1"),
-            None
-        );
-    }
-
-    #[test]
-    fn only_a_ready_service_has_an_endpoint() {
-        let answer = |status: &str, endpoint: &str| {
-            json!({ "return_value": serde_json::to_string(&json!([
-                { "name": "llm-g1", "status": status, "endpoint": endpoint },
-                { "name": "llm-other", "status": "READY", "endpoint": "10.0.0.9:30001" },
-            ])).unwrap() })
-        };
-        assert_eq!(
-            ready_endpoint(&answer("ServiceStatus.READY", "10.0.0.5:30000"), "llm-g1").as_deref(),
-            Some("http://10.0.0.5:30000")
-        );
-        assert_eq!(
-            ready_endpoint(&answer("READY", "10.0.0.5:30000"), "llm-g1").as_deref(),
-            Some("http://10.0.0.5:30000")
-        );
-        assert_eq!(
-            ready_endpoint(
-                &answer("ServiceStatus.CONTROLLER_INIT", "10.0.0.5:30000"),
-                "llm-g1"
-            ),
-            None
-        );
-        assert_eq!(
-            ready_endpoint(&answer("NOT_READY", "10.0.0.5:30000"), "llm-g1"),
-            None
-        );
-        assert_eq!(
-            ready_endpoint(&answer("ServiceStatus.READY", ""), "llm-g1"),
-            None
-        );
-        assert_eq!(
-            ready_endpoint(&answer("ServiceStatus.READY", "x"), "llm-none"),
-            None
-        );
-        assert_eq!(ready_endpoint(&json!({}), "llm-g1"), None);
-    }
-
-    /// A fake API server: `/serve/*` answer with a request id, `/api/get`
-    /// with the status list. Records each request line.
-    async fn fake_api() -> (String, Arc<std::sync::Mutex<Vec<String>>>) {
-        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
-        let base = format!("http://{}", listener.local_addr().unwrap());
-        let seen = Arc::new(std::sync::Mutex::new(Vec::new()));
-        let log = seen.clone();
-        tokio::spawn(async move {
-            loop {
-                let Ok((mut s, _)) = listener.accept().await else {
-                    break;
-                };
-                let mut buf = vec![0u8; 65536];
-                let n = s.read(&mut buf).await.unwrap_or(0);
-                let req = String::from_utf8_lossy(&buf[..n]).to_string();
-                let line = req.lines().next().unwrap_or("").to_string();
-                log.lock().unwrap().push(req.clone());
-                let (headers, body) = if line.starts_with("GET /api/get") {
-                    let list = json!([{ "name": "llm-g1", "status": "READY", "endpoint": "10.0.0.5:30000" }]);
-                    (
-                        String::new(),
-                        json!({ "return_value": list.to_string() }).to_string(),
-                    )
-                } else {
-                    (
-                        "X-Skypilot-Request-ID: req-1\r\n".to_string(),
-                        "null".to_string(),
-                    )
-                };
-                let reply = format!(
-                    "HTTP/1.1 200 OK\r\n{headers}Content-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}",
-                    body.len()
-                );
-                let _ = s.write_all(reply.as_bytes()).await;
-            }
-        });
-        (base, seen)
-    }
-
-    #[tokio::test]
-    async fn up_status_and_down_speak_the_api_servers_routes() {
-        let (api, seen) = fake_api().await;
-        skypilot_serve_up(&api, "g1", &spec()).await.unwrap();
-        assert_eq!(
-            skypilot_serve_endpoint(&api, "g1").await.as_deref(),
-            Some("http://10.0.0.5:30000")
-        );
-        skypilot_serve_down(&api, "g1").await.unwrap();
-        let seen = seen.lock().unwrap().clone();
-        let lines: Vec<&str> = seen
-            .iter()
-            .map(|r| r.lines().next().unwrap_or(""))
-            .collect();
-        assert!(lines[0].starts_with("POST /serve/up "), "{lines:?}");
-        assert!(
-            seen[0].contains("\"service_name\":\"llm-g1\"")
-                || seen[0].contains("\"service_name\": \"llm-g1\""),
-            "{}",
-            seen[0]
-        );
-        assert!(lines[1].starts_with("POST /serve/status "), "{lines:?}");
-        assert!(
-            lines[2].starts_with("GET /api/get?request_id=req-1 "),
-            "{lines:?}"
-        );
-        assert!(lines[3].starts_with("POST /serve/down "), "{lines:?}");
-    }
-
-    #[tokio::test]
-    async fn a_reply_without_a_request_id_is_an_error() {
-        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
-        let base = format!("http://{}", listener.local_addr().unwrap());
-        tokio::spawn(async move {
-            let (mut s, _) = listener.accept().await.unwrap();
-            let mut buf = vec![0u8; 65536];
-            let _ = s.read(&mut buf).await;
-            let _ = s
-                .write_all(b"HTTP/1.1 200 OK\r\nContent-Length: 2\r\nConnection: close\r\n\r\n{}")
-                .await;
-        });
-        assert!(skypilot_serve_up(&base, "g1", &spec()).await.is_err());
     }
 }
