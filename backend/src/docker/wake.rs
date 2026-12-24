@@ -14,6 +14,16 @@ impl Daemon {
         std::env::var_os("LOSOS_DOCKER_MESH_ON_DEMAND").is_some()
     }
 
+    /// Mark that docker-mesh's Swarm comes from the LAN's Swarm buttons, not
+    /// the mesh: off the mesh, losos-swarm-move sets any unmarked Swarm aside
+    /// (modules/docker/swarm-move.nix). The mark is in lososd's own folder,
+    /// where docker-mesh cannot write.
+    pub fn mark_lan() {
+        if let Err(e) = std::fs::write("/var/lib/losos/swarm-lan", b"") {
+            tracing::warn!("swarm: could not mark the LAN's Swarm: {e}");
+        }
+    }
+
     /// Whether this daemon's socket is there to ask.
     #[must_use]
     pub fn is_up(&self) -> bool {

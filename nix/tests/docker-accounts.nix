@@ -18,7 +18,7 @@
 #      worker) and run a global service that answers on both boxes;
 #   6. a daemon restarted keeps its images (state under /var/lib);
 #   7. b, outside the mesh, has docker-mesh set up but not running; once
-#      started and in a Swarm, a joins it through b's firewall (its ports
+#      started in a Swarm marked as the LAN's, a joins it through b's firewall (ports
 #      open only while the daemon runs), b's path unit brings it back after
 #      a stop and after a reboot, and after leaving the Swarm it stays down;
 #   8. krun is offered and is the default only where KVM can run it (the
@@ -142,7 +142,7 @@ pkgs.testers.runNixOSTest {
     with subtest("outside the mesh, docker-mesh runs only while it holds a Swarm"):
         b.fail("systemctl is-active losos-docker-mesh")
         b.succeed("systemctl is-active losos-docker-mesh.path")
-        b.succeed("systemctl start losos-docker-mesh")
+        b.succeed("mkdir -p /var/lib/losos && touch /var/lib/losos/swarm-lan && systemctl start losos-docker-mesh")
         b.wait_until_succeeds(f"{at('mesh')} info >/dev/null", timeout=900)
         b.succeed(f"{at('mesh')} swarm init --listen-addr 0.0.0.0:2377 --advertise-addr {lan(b)}")
         b.succeed("test -e /var/lib/losos-docker/mesh/data/swarm/docker-state.json")

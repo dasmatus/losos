@@ -72,11 +72,45 @@ with subtest("a docker-mesh that is in a Swarm keeps it, and the old one goes as
     assert swarm("notshared") == "inactive", swarm("notshared")
 
 with subtest("a box that left the mesh frees the owner's Docker for its apps"):
-    box.succeed("systemctl stop losos-docker-mesh losos-swarm-move")
-    docker("notshared", f"swarm init --listen-addr 0.0.0.0:2377 --advertise-addr {ip}")
+    # docker-mesh is still running in the mesh's Swarm, as on a real box.
+    box.succeed("systemctl stop losos-swarm-move")
+    docker("notshared", f"swarm init --listen-addr 0.0.0.0:2378 --advertise-addr {ip}:2378")
     box.succeed("/run/booted-system/specialisation/left/bin/switch-to-configuration test >&2")
-    box.fail("systemctl cat losos-docker-mesh")
+    box.succeed("test -s /var/lib/losos-docker/mesh/data/swarm.old/docker-state.json")
+    box.fail("test -e /var/lib/losos-docker/mesh/data/swarm/docker-state.json")
     up("notshared")
     assert swarm("notshared") == "inactive", swarm("notshared")
+    box.fail("systemctl is-active losos-docker-mesh")
     docker("notshared", "swarm init --listen-addr 127.0.0.1:2471 --advertise-addr 127.0.0.1:2471")
     box.wait_until_succeeds("systemctl is-active losos-docker-notshared rides-along", timeout=120)
+
+with subtest("off the mesh, a Swarm the LAN's buttons made comes back at boot, any other not"):
+    box.succeed("mkdir -p /var/lib/losos && touch /var/lib/losos/swarm-lan")
+    box.succeed("systemctl start losos-docker-mesh")
+    up("mesh")
+    docker("mesh", f"swarm init --listen-addr 0.0.0.0:2377 --advertise-addr {ip}")
+    lan = swarm("mesh")
+    # As at boot: the move runs first, then the path unit starts the daemon.
+    box.succeed("systemctl stop losos-docker-mesh.path losos-docker-mesh")
+    box.succeed("systemctl restart losos-swarm-move && systemctl start losos-docker-mesh.path")
+    box.wait_until_succeeds("systemctl is-active losos-docker-mesh", timeout=120)
+    up("mesh")
+    assert swarm("mesh") == lan, swarm("mesh")
+    box.succeed("rm /var/lib/losos/swarm-lan")
+    box.succeed("systemctl stop losos-docker-mesh.path losos-docker-mesh")
+    box.succeed("systemctl restart losos-swarm-move && systemctl start losos-docker-mesh.path")
+    box.sleep(10)
+    box.fail("systemctl is-active losos-docker-mesh")
+    box.fail("test -e /var/lib/losos-docker/mesh/data/swarm/docker-state.json")
+    # A link that docker-mesh could plant does not lead root elsewhere.
+    box.succeed("mkdir -p /root/elsewhere/swarm && echo {} > /root/elsewhere/swarm/docker-state.json")
+    box.succeed("mv /var/lib/losos-docker/mesh/data /var/lib/losos-docker/mesh/data.real")
+    box.succeed("ln -s /root/elsewhere /var/lib/losos-docker/mesh/data")
+    box.succeed("systemctl restart losos-swarm-move && systemctl start losos-docker-mesh.path")
+    box.succeed("test -e /root/elsewhere/swarm/docker-state.json")
+    box.fail("test -e /root/elsewhere/swarm.old")
+    # The link is gone, so the path unit has nothing to start the daemon on.
+    box.fail("test -L /var/lib/losos-docker/mesh/data")
+    box.sleep(10)
+    box.fail("systemctl is-active losos-docker-mesh")
+    box.succeed("rm -rf /var/lib/losos-docker/mesh/data && mv /var/lib/losos-docker/mesh/data.real /var/lib/losos-docker/mesh/data")
