@@ -1,5 +1,6 @@
 //! The accounts whose Docker daemons may be in a Swarm.
 
+use alloc::{format, string::String};
 use losos_plugin::Config;
 
 /// An account with a daemon of its own (`modules/docker.nix`).

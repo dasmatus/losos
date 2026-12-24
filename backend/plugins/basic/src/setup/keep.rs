@@ -5,6 +5,7 @@
 use super::long_date::LongDate;
 use super::parts::Parts;
 use super::progress::Step;
+use alloc::format;
 use losos_page::html::{el, El, Html};
 use losos_page::i18n::Messages;
 use losos_page::icons;

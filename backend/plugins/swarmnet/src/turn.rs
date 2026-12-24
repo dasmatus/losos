@@ -1,6 +1,7 @@
 //! Whose turn it is to be asked for a key.
 
-use std::net::IpAddr;
+use alloc::vec::Vec;
+use core::net::IpAddr;
 
 /// The Swarm's boxes in the order one pass asks them.
 pub struct Turn(pub Vec<IpAddr>);

@@ -61,7 +61,7 @@ impl Oauth {
                 && client
                     .secret
                     .as_ref()
-                    .is_some_and(|digest| digest.matches(&secret))
+                    .is_some_and(|digest| digest.matches(&secret, &crate::ring_crypto::RingCrypto))
         })
     }
 

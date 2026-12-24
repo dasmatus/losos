@@ -12,15 +12,17 @@ import { useT } from "@/lib/i18n-react";
 import { AddDiskDialog } from "./add-disk-dialog";
 import { CapacityMeter } from "./capacity-meter";
 import { formatBytes } from "./format";
+import { MeshStorage } from "./mesh-storage";
 import { Group, GroupCaption, PaneSection, Row, RowText, RowValue, StackRow } from "./rows";
 import type { SettingsForm } from "./use-settings-form";
 import type { Storage } from "./use-storage";
 import { Page, type BlockMap } from "@/pages/page";
 
-/* The disk only: how big it is, what it holds, and the reserve. Sharing it
- * with the mesh used to be the second group here and now lives on the Market
- * pane (pane-market.tsx), because lending disk to other boxes and being paid
- * for it are one decision, and the market is where that decision is made.
+/* The disk: how big it is, what it holds, and the reserve; below it the
+ * storage the paired boxes have together, which is part of the same block so
+ * a page an administrator has changed shows it too. Sharing the disk lives
+ * on the Market pane (pane-market.tsx), because lending disk to other boxes
+ * and being paid for it are one decision, made on the market.
  * `form` stays in the props: Apply still writes every pane's slice at once. */
 export interface StoragePaneProps {
   form: SettingsForm;
@@ -117,6 +119,8 @@ function Disk({ form, storage }: StoragePaneProps) {
         busy={storage.growing}
         onAdd={storage.addDisk}
       />
+
+      <MeshStorage locked={form.locked} />
 
       <Dialog
         open={confirming}

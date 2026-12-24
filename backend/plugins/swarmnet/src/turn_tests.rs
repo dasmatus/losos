@@ -1,5 +1,6 @@
 use super::Turn;
-use std::net::IpAddr;
+use alloc::vec::Vec;
+use core::net::IpAddr;
 
 fn boxes(count: u8) -> Vec<IpAddr> {
     (1..=count)

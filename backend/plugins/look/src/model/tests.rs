@@ -1,6 +1,6 @@
 use super::*;
 
-use std::collections::BTreeMap;
+use alloc::collections::BTreeMap;
 
 /// The look in memory: the box's document, each person's, and the
 /// pictures by whose they are (`None` the box's).

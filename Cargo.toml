@@ -10,12 +10,17 @@ members = [
   "admin-ui/tui",
   "backend",
   "backend/access",
+  "backend/access-core",
   "backend/db",
   "backend/edge-path",
+  "backend/graph",
   "backend/hivemind",
   "backend/hivemind-server",
   "backend/jobs",
   "backend/machine",
+  "backend/machine-core",
+  "backend/people-core",
+  "backend/sign-in-core",
   "backend/plugins/ai-guard",
   "backend/plugins/assistant",
   "backend/plugins/basic",
@@ -58,12 +63,17 @@ default-members = [
   "admin-ui/tui",
   "backend",
   "backend/access",
+  "backend/access-core",
   "backend/db",
   "backend/edge-path",
+  "backend/graph",
   "backend/hivemind",
   "backend/hivemind-server",
   "backend/jobs",
   "backend/machine",
+  "backend/machine-core",
+  "backend/people-core",
+  "backend/sign-in-core",
   "backend/tear",
   "backend/volumes",
   "edge/registrar",
@@ -97,10 +107,12 @@ losos-report-core = { git = "https://github.com/losos-project/common", rev = "3f
 losos-gate = { path = "backend/plugins/gate" }
 # MDX and Markdown to sanitized HTML, common's, for the page plugins.
 losos-mdx = { git = "https://github.com/losos-project/common", rev = "3f38aa1b1040a428c37cf07f2204f33283270a61" }
-serde = { version = "1", features = ["derive"] }
-serde_json = { version = "1", features = ["preserve_order"] }
-anyhow = "1"
-thiserror = "2"
+# Without std, so a no_std crate can take them as they are; a std crate adds
+# `features = ["std"]` where it needs one (docs/decisions/0004-no-std-by-default.md).
+serde = { version = "1", default-features = false, features = ["alloc", "derive"] }
+serde_json = { version = "1", default-features = false, features = ["alloc", "preserve_order"] }
+anyhow = { version = "1", default-features = false }
+thiserror = { version = "2", default-features = false }
 
 # The clean-code lints every crate is held to. A crate takes them with
 # `[lints] workspace = true` once it passes them, and until then forbids

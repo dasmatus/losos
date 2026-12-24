@@ -1,0 +1,31 @@
+# LosOS's GraphQL APIs: a schema written in .graphql files, each root field
+# bound to the route that answers it with @route(is: "GET /api/state"), and
+# the checks of a request. Its own crate so that every LosOS service serves
+# GraphQL the same way. The caller carries each field to its route.
+[package]
+name = "losos-graph"
+version = "0.1.0"
+edition = "2021"
+publish = false
+authors = ["Matus Mastena <shadiness9530+ou1rlygj@pm.me>"]
+description = "GraphQL over a service's routes: the schema files, the fields and the request's limits"
+license = "AGPL-3.0-or-later"
+
+[dependencies]
+# The parser, the validation, the introspection and the executor, without
+# the parts for uploads, playgrounds and derived schemas.
+async-graphql = { version = "7.2.1", default-features = false, features = ["dynamic-schema"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = { version = "1", features = ["preserve_order"] }
+thiserror = "2"
+tokio = { version = "1", features = ["sync"] }
+percent-encoding = "2"
+
+[dev-dependencies]
+tokio = { version = "1", features = ["macros", "rt"] }
+
+[package.metadata.losos]
+std = "async-graphql, the parser and executor, and tokio's Semaphore need std"
+
+[lints]
+workspace = true

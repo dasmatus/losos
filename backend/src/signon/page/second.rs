@@ -8,6 +8,7 @@ use super::super::service::Service;
 use super::second_markup::{SecondNotice, SecondPage};
 use super::SignInPage;
 use actix_web::{web, HttpRequest, HttpResponse, HttpResponseBuilder};
+use losos_sign_in_core::page::page_rules::PageRules;
 use serde::Deserialize;
 
 /// The form.
@@ -42,16 +43,7 @@ impl SignInPage {
     /// where the person was going.
     #[must_use]
     pub fn second_address(target: Option<&Target>) -> String {
-        target.map_or_else(
-            || "/auth/".to_owned(),
-            |t| {
-                let wanted = percent_encoding::utf8_percent_encode(
-                    t.as_str(),
-                    percent_encoding::NON_ALPHANUMERIC,
-                );
-                format!("/auth/?rd={wanted}")
-            },
-        )
+        PageRules::second_address(target)
     }
 
     /// Check the code and go on, or show the step again with a notice.
