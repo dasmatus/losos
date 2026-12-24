@@ -314,6 +314,13 @@ zostavenia administračného rozhrania (`admin-ui/app/cloud/`,
 ako `losos-tokens.css` a mapuje naň vlastné premenné, takže farba zmenená
 tam pohne všetkými.
 
+Webové rozhranie používa písmo Slop Sans, teda Inter pod licenciou SIL Open
+Font License, ktorý sám podčiarkuje ošúchané anglické frázy. `nix/slop-sans/`
+vezme pripnuté vydanie, doplní stredný a polotučný rez, ktoré mu chýbajú, a
+vynechá tabuľky, ktoré hodnotia celý odsek. `src/styles/type.css` načíta tri
+súbory z `/assets/` a červenú čiaru vynechá pri tlači. Prihlasovacia
+stránka číta tie isté súbory pod `/auth/fonts/` (`modules/slop-sans.nix`).
+
 Vlastníci vidia tieto dve aplikácie ako **LosOS Cloud** a **LosOS Repos**.
 Obe dostanú logá nakreslené z `admin-ui/themes/brand/`.
 `marks.py` zabalí `salmon.png`, živého lososa kisuča vystrihnutého z

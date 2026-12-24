@@ -1,0 +1,34 @@
+/* The web UI's typeface (nix/slop-sans): an Inter that underlines stock
+ * English phrases in red by itself. Three weights; 600 stands for every
+ * bolder one. The files sit in assets/ under names that carry the font's
+ * version, because a browser keeps them for a year. Where a page cannot
+ * have them, the system's face in tokens.css draws the text. */
+@font-face {
+  font-family: "Slop Sans";
+  font-weight: 100 400;
+  font-display: swap;
+  src: url("/assets/slop-sans-3.1-400.woff2") format("woff2");
+}
+@font-face {
+  font-family: "Slop Sans";
+  font-weight: 500;
+  font-display: swap;
+  src: url("/assets/slop-sans-3.1-500.woff2") format("woff2");
+}
+@font-face {
+  font-family: "Slop Sans";
+  font-weight: 600 900;
+  font-display: swap;
+  src: url("/assets/slop-sans-3.1-600.woff2") format("woff2");
+}
+
+/* The red line shows everywhere on the screen, in what people write too; a
+ * printed page goes without. On every element, and important, because a
+ * `font:` shorthand sets this back to normal. */
+@media print {
+  *,
+  ::before,
+  ::after {
+    font-variant-ligatures: no-contextual !important;
+  }
+}

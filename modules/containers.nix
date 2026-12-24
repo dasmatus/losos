@@ -506,7 +506,7 @@ let
   ) adminHeaders;
 in
 {
-  imports = [ ./api-uploads.nix ./app-window.nix ./basic-setup.nix ];
+  imports = [ ./api-uploads.nix ./app-window.nix ./basic-setup.nix ./slop-sans.nix ];
 
   assertions = [
     {

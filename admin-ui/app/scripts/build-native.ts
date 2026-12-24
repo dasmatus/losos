@@ -16,6 +16,7 @@ const result = await Bun.build({
   entrypoints: [`${root}/native.html`],
   outdir: out,
   target: "browser",
+  external: ["/assets/slop-sans-*"], // the font, which this build does not carry
   minify: !dev,
   sourcemap: dev ? "linked" : "none",
   plugins: [tailwind],

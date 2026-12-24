@@ -118,6 +118,9 @@ export function losos(options: Options): BunPlugin {
         loader: "js",
       }));
 
+      // The font, served beside the bundle (fonts.ts), for the dev server.
+      build.onResolve({ filter: /^\/assets\/slop-sans-/ }, ({ path }) => ({ path, external: true }));
+
       // `x.wasm?url`: the file, copied and hashed, as a URL.
       build.onResolve({ filter: /\?url$/ }, (args) => ({
         path: Bun.resolveSync(args.path.slice(0, -"?url".length), args.resolveDir),

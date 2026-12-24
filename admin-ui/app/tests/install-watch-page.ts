@@ -38,10 +38,11 @@ export function baseSnapshot(overrides: Partial<WatchSnapshot> = {}): WatchSnaps
   };
 }
 
-/** Opens /install/ on `snapshot`, with `events` on its stream. */
+/** Opens /install/ on `snapshot`, with `events` on its stream. A delay lets
+ * the stream speak before the first status read answers. */
 export async function openInstall(
   { browser, origin }: { browser: Browser; origin: string },
-  { snapshot, events = [] }: { snapshot: WatchSnapshot; events?: FakeEvent[] },
+  { snapshot, events = [], statusDelayMs = 0 }: { snapshot: WatchSnapshot; events?: FakeEvent[]; statusDelayMs?: number },
 ) {
   const page: Page = await browser.newPage({ viewport: { width: 1100, height: 900 }, locale: 'en-US' });
   const errors: string[] = [];
@@ -91,7 +92,10 @@ export async function openInstall(
     });
   }, events);
 
-  await page.route('**/api/install/status', (route) => json(route, 200, snapshot));
+  await page.route('**/api/install/status', async (route) => {
+    await Bun.sleep(statusDelayMs);
+    await json(route, 200, snapshot);
+  });
   await page.goto(`${origin}/install/`, { waitUntil: 'networkidle' });
 
   const violations = (): Promise<string[]> =>

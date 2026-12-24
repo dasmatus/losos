@@ -333,8 +333,7 @@ images
       hash = "sha256-GRrJUprlBu4L7vprLJRaFy2rnQfR6AKikKTkA4ImZYs=";
     }}";
     # The nudity warning (src/lib/nudity.ts): Marqo's nsfw-image-detection-384
-    # (Apache-2.0), exported to ONNX at a fixed revision. Its safetensors in
-    # that repository are Marqo's own, byte for byte; the export's report
+    # (Apache-2.0), exported to ONNX at a fixed revision. The export's report
     # gives the largest logit difference against PyTorch as 7e-7. Copied to
     # nudity/model.onnx and only fetched by a page that turned the warning on.
     env.LOSOS_NUDITY_MODEL = "${pkgs.fetchurl {
@@ -342,6 +341,7 @@ images
       hash = "sha256-6TUOV2YIr+S1egif/rDrr6E4nNzqSILdYd8oxF8cJNI=";
     }}";
     env.LOSOS_RINGTONE = "${import ./ringtone { inherit pkgs; }}"; # what a call rings with, rendered by the build
+    env.LOSOS_FONTS = "${import ./slop-sans { inherit pkgs; }}"; # the typeface (src/styles/type.css)
 
     # The terminal client's build.rs stamps the tag over this file's own
     # (LOSOS_VERSION, what losos and losos-static read too), because the

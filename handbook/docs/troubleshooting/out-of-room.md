@@ -15,7 +15,7 @@ uploads to LosOS Cloud fail; an Apply or the nightly update fails.
 
 ![The Overview on a box that is almost full.](../img/overview-almost-full.png)
 
-## Why it matters more than on a laptop
+## Why a full disk is worse here than on a laptop \{#why-it-matters-more-than-on-a-laptop}
 
 The box's own software lives on the same volume as your files. Each update
 adds a version, and the clean-up at 04:30 removes versions older than 14
