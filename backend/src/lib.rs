@@ -103,6 +103,7 @@ pub mod profiles;
 pub mod receipt;
 pub mod recovery;
 pub mod repos_rooms;
+pub mod ring_crypto;
 pub mod roles;
 mod room_id;
 pub mod schizo;

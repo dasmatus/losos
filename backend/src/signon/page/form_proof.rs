@@ -26,7 +26,7 @@ impl FormProof {
             .and_then(|cookies| Cookie::Form.read(cookies));
         FormProof {
             held: held.is_some(),
-            token: held.or_else(|| Token::fresh().ok()),
+            token: held.or_else(|| Token::fresh(&crate::ring_crypto::RingCrypto).ok()),
         }
     }
 
