@@ -16,7 +16,10 @@ use crate::setup::Secret;
 
 /// A password that is nobody's.
 fn guess() -> String {
-    Token::fresh().expect("random").expose().to_owned()
+    Token::fresh(&crate::ring_crypto::RingCrypto)
+        .expect("random")
+        .expose()
+        .to_owned()
 }
 
 struct Fixture {
@@ -33,7 +36,10 @@ impl Fixture {
     /// Eva, and an administrator who stays.
     fn new() -> Fixture {
         let dir = tempfile::tempdir().expect("dir");
-        let password = Token::fresh().expect("random").expose().to_owned();
+        let password = Token::fresh(&crate::ring_crypto::RingCrypto)
+            .expect("random")
+            .expose()
+            .to_owned();
         let people = Self::people(&dir);
         for (name, groups) in [("oma", &["losos-admins"][..]), ("eva", &[])] {
             people
