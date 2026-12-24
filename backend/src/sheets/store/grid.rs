@@ -1,7 +1,7 @@
 //! The grid view of a sheet: its rows read, its formulas computed, its
 //! styles and merges laid on.
 
-use super::{field_letter, json_value, table, Field, Store, QUERY_LIMIT};
+use super::{field_letter, json_value, table, Field, Store};
 use crate::cloud::convert::Unsigned;
 use formulas::Formulas;
 use rusqlite::types::Value as Sql;
@@ -14,6 +14,11 @@ mod reads;
 
 /// A row as read: its number and each column's `raw` and `value`.
 type RawRow = (u64, BTreeMap<String, Value>);
+
+/// How much of a sheet the grid shows.
+enum GridLimit {
+    Rows = 10_000,
+}
 
 impl Store {
     /// The grid view: one object per row, with both the stored source and
@@ -41,7 +46,7 @@ impl Store {
         let sql = format!(
             "SELECT {} FROM \"{table}\" ORDER BY \"_row\" LIMIT {}",
             select.join(", "),
-            QUERY_LIMIT * 20
+            GridLimit::Rows as usize
         );
         let mut stmt = self.conn.prepare(&sql).map_err(|e| e.to_string())?;
         let columns: Vec<String> = stmt.column_names().map(str::to_string).collect();
@@ -64,7 +69,7 @@ impl Store {
             })
             .map_err(|e| e.to_string())?;
         mapped
-            .take(QUERY_LIMIT * 20)
+            .take(GridLimit::Rows as usize)
             .collect::<Result<_, _>>()
             .map_err(|e| e.to_string())
     }

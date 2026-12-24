@@ -1,4 +1,4 @@
-# 0002 · LosOS Sheets keeps one file for the grid, the SQL view and the document
+# 0002 · LosOS Sheets keeps one file for the grid and the document
 
 Status: accepted
 
@@ -20,9 +20,8 @@ local gain.
 ## Decision
 
 - A workbook is one SQLite file. A sheet is a real table, a typed field is
-  a real column and a row is a record. The grid and the read-only SQL view
-  use the same connection state; names people type never become SQL
-  identifiers.
+  a real column and a row is a record. Names people type never become SQL
+  identifiers, and the service runs no SQL a person wrote.
 - Formulas are a fixed grammar in `backend/sheets-core`, shared by the
   service and the browser's WebAssembly build. A formula translates to one
   SQL expression (or evaluates against a row of JSON in the browser); it is

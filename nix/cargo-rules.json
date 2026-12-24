@@ -1620,11 +1620,11 @@
     },
     "backend/src/sheets/server.rs": {
       "constant": 1,
-      "free-function": 32,
+      "free-function": 30,
       "long-doc-comment": 1
     },
     "backend/src/sheets/store.rs": {
-      "constant": 2,
+      "constant": 1,
       "free-function": 13,
       "short-name": 3
     },

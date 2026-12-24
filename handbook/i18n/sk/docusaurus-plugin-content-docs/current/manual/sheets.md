@@ -9,9 +9,8 @@ slug: /manual/sheets
 LosOS Sheets je tabuľka, ktorá je zároveň databázou. V LosOS Cloude
 na `https://<adresa>/cloud/files` vyberte v ponuke **Nové** položku **Nový zošit**; otvorí sa na
 `/sheets` s novým zošitom vybratým. Vyhľadávanie v boxe nájde LosOS Sheets a
-vaše zošity podľa mena. Tabuľka, ktorú upravujete, a SQL, ktorý dopytujete, sú
-dva pohľady na ten istý súbor: úprava v tabuľke je zápis
-do databázy a zmena cez SQL alebo súbor sa v tabuľke ukáže pri ďalšom načítaní.
+vaše zošity podľa mena. Úprava v tabuľke je zápis do databázy a zmena
+v súbore sa v tabuľke ukáže pri ďalšom načítaní.
 
 ![LosOS Sheets s otvoreným zošitom "Household budget" na liste "Costs"; karty pásu Súbor, Domov, Upraviť, Vložiť, Formát, Dáta, Zobrazenie a Pomoc sú nad mriežkou so stĺpcami Item (text), Qty (number), Price (number) a Subtotal (formula), šiestimi riadkami nákladov a riadkom Total. Vybraná je bunka Subtotal prvého riadku a Formulačný riadok ukazuje =Qty*Price.](@site/docs/img/sheets-grid-sk.png)
 
@@ -44,14 +43,6 @@ Bunka `mdx` obsahuje zdroj MDX. Stránka ho vykreslí rovnakým balíkom
 sada komponentov, bez výrazov a importov, a povolený zoznam značiek,
 atribútov a URL schém. `<script>`, obslužný atribút ani `javascript:` sa na
 stránku nedostanú. Zdroj zmeníte voľbou **Edit MDX**.
-
-## Pohľad SQL
-
-**SQL** v hornej časti listu otvorí čítacie dopytovacie pole. Prijme jeden
-príkaz `SELECT` alebo `WITH` bez bodkočiarky na pripojení s `query_only`.
-Výsledkom je tabuľka z tej istej databázy, ktorú čerpá tabuľka. Zápisy,
-`PRAGMA`, `ATTACH` a viacero príkazov sa odmietajú, rovnako ako príkaz nad
-16 KB, hodnota nad 1 MB alebo odpoveď nad 16 MB.
 
 ## Import tabuliek
 

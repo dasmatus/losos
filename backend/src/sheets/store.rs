@@ -4,10 +4,10 @@
 //! human names live in `fields`, so a quote in a header cannot become a
 //! statement.
 
+mod blob;
 mod charts;
 mod csv;
 mod grid;
-mod query;
 mod shift;
 use crate::cloud::convert::{Index, Signed, Unsigned};
 use rand::RngExt;
@@ -16,12 +16,6 @@ use rusqlite::{params, Connection, OpenFlags, OptionalExtension};
 use serde_json::{json, Value};
 use std::fs;
 use std::path::{Path, PathBuf};
-#[cfg(test)]
-#[path = "store_query_tests.rs"]
-mod query_tests;
-
-/// How many rows the query view shows in one answer.
-pub const QUERY_LIMIT: usize = 500;
 
 /// The MDX chart node's four types. A sheet chart is the same figure with a
 /// local range instead of an external src.
@@ -1002,7 +996,7 @@ fn json_value(v: Sql) -> Value {
         Sql::Integer(i) => Value::Number(i.into()),
         Sql::Real(f) => serde_json::Number::from_f64(f).map_or(Value::Null, Value::Number),
         Sql::Text(s) => Value::String(s),
-        Sql::Blob(b) => Value::String(query::BlobText::literal(&b)),
+        Sql::Blob(b) => Value::String(blob::BlobText::literal(&b)),
     }
 }
 

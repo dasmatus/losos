@@ -10,11 +10,9 @@ LosOS Sheets ist eine Tabelle, die zugleich eine Datenbank ist. Wählen Sie in
 LosOS Cloud unter `https://<Adresse>/cloud/files` im Menü **Neu** die
 Option **Neues Arbeitsbuch**; es öffnet sich unter `/sheets` mit dem neuen
 Arbeitsbuch ausgewählt. Die Suche der Box findet LosOS Sheets und Ihre
-Arbeitsbücher nach Namen. Das Raster, das Sie bearbeiten, und das SQL, das Sie
-abfragen, sind zwei Ansichten
-derselben Datei: eine Rasteränderung ist ein Datenbankschreibvorgang, und
-eine Änderung über SQL oder die Datei erscheint beim nächsten Laden im
-Raster.
+Arbeitsbücher nach Namen. Eine Änderung im Raster ist ein
+Datenbankschreibvorgang, und eine Änderung an der Datei erscheint beim
+nächsten Laden im Raster.
 
 ![LosOS Sheets mit geöffnetem Arbeitsbuch "Household budget" auf seinem Blatt "Costs"; die Registerkarten Datei, Start, Bearbeiten, Einfügen, Format, Daten, Ansicht und Hilfe stehen über einem Raster mit den Spalten Item (text), Qty (number), Price (number) und Subtotal (formula), sechs Kostenzeilen und einer Total-Zeile. Die Subtotal-Zelle der ersten Zeile ist ausgewählt und die Formelleiste zeigt =Qty*Price.](@site/docs/img/sheets-grid-de.png)
 
@@ -51,15 +49,6 @@ WebAssembly kompiliert wurde: eine feste Komponentenmenge, keine Ausdrücke
 oder Importe und eine Erlaubnisliste für Tags, Attribute und URL-Schemas.
 `<script>`, Ereignisattribute und `javascript:` erreichen die Seite nicht.
 Mit **Edit MDX** ändern Sie den Quelltext.
-
-## SQL-Ansicht
-
-**SQL** oben im Blatt öffnet ein nur lesendes Abfragefeld. Es akzeptiert
-eine einzelne `SELECT`- oder `WITH`-Anweisung ohne Semikolon auf einer
-Verbindung mit `query_only`. Das Ergebnis stammt aus derselben Datenbank wie
-das Raster. Schreibvorgänge, `PRAGMA`, `ATTACH` und mehrere Anweisungen
-werden abgelehnt, ebenso eine Anweisung über 16 KB, ein Wert über 1 MB oder
-eine Antwort über 16 MB.
 
 ## Tabellen importieren
 
