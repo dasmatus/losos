@@ -1,0 +1,21 @@
+query {
+  backupStatus {
+    target {
+      endpoint
+      bucket
+      prefix
+      accessKeyId
+      storageClass
+    }
+    last {
+      time
+      files
+      bytes
+    }
+    job {
+      kind
+      state
+      message
+    }
+  }
+}

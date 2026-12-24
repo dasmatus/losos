@@ -10,7 +10,7 @@ use alloc::{
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[repr(u8)]
 pub enum ToolServer {
-    /// `backend/src/bin/losos-mcp.rs`, on the box.
+    /// `backend/src/bin/losos-mcp/tools.rs`, on the box.
     Box,
     /// `admin-ui/tui/src/agents/mcp.rs`, on a person's computer.
     Companion,

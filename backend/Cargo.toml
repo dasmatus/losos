@@ -37,8 +37,7 @@ chrono = { version = "0.4", default-features = false, features = ["clock", "std"
 
 tracing = "0.1"
 
-# poll(2) on stdin, so the installer ISO's firmware menu can time out without
-# leaving a reader thread on the terminal, through a safe wrapper.
+# poll(2) on stdin, so the installer's firmware menu can time out.
 rustix = { version = "1", features = ["event", "fs", "process", "rand"] }
 
 # Ed25519 verification of an edge's identity (`edge.rs`): is the edge the box
@@ -61,9 +60,13 @@ losos-access = { path = "access" }
 losos-graph = { path = "graph" }
 # Run-once jobs on the Swarm (src/jobs/), the same rules the edge runs.
 losos-jobs = { path = "jobs" }
-# The path rule, which edge to use (src/edge.rs re-exports it): its own crate
-# so that LosOS Desktop's network machine picks an edge the same way.
+losos-states = { path = "states" }
+# Which edge to use (src/edge.rs), shared with LosOS Desktop's network machine.
 losos-edge-path = { path = "edge-path" }
+# Mesh CI's, calls' and the log reader's rules, no_std; src/ does the I/O.
+losos-ci-core = { path = "ci-core" }
+losos-calls-core = { path = "calls-core" }
+losos-logs-core = { path = "logs-core" }
 # The people, group and sign-in rules (src/people.rs, src/signon/), no_std.
 losos-people-core = { path = "people-core" }
 losos-sign-in-core = { path = "sign-in-core" }
@@ -77,9 +80,8 @@ losos-backup = { git = "https://github.com/losos-project/common", rev = "3f38aa1
 losos-logs = { git = "https://github.com/losos-project/common", rev = "3f38aa1b1040a428c37cf07f2204f33283270a61" }
 losos-mdx = { git = "https://github.com/losos-project/common", rev = "3f38aa1b1040a428c37cf07f2204f33283270a61" }
 losos-sheets-core = { git = "https://github.com/losos-project/common", rev = "3f38aa1b1040a428c37cf07f2204f33283270a61" }
-# Problem reports (src/install_report.rs): the installer writes and sends
-# them with the same crate the box's problems plugin uses, so the two read
-# alike and the same failure is one GitHub issue.
+# Problem reports (src/install_report.rs), with the box's problems plugin's
+# crate, so the same failure is one GitHub issue.
 losos-report = { path = "plugins/report" }
 # The secret of a gateway check's TPM credential (crate::edge::Vetter) and
 # keys for the mail key store's tests; the version losos-access and rPGP use.
@@ -113,11 +115,9 @@ regex = "1"
 # The same major as the access crate's rPGP, so the lock keeps one copy.
 curve25519-dalek = "5"
 
-# Text inside the owner's files for the admin pages' palette
-# (src/textsearch/, the losos-search binary). SQLite's FTS5 is the index: one
-# file on disk, nothing resident between searches, and an update is a row
-# replaced in a transaction. Bundled so the index does not depend on the
-# system's sqlite build having FTS5 compiled in.
+# Text inside the owner's files, for the palette (src/textsearch/). SQLite's
+# FTS5 is the index: one file on disk, nothing resident between searches.
+# Bundled, as the system's sqlite may lack FTS5.
 rusqlite = { version = "0.44", features = ["bundled"] }
 # The text of ODF and Office Open XML documents is XML inside a zip. Only
 # deflate, the one method office suites write.
