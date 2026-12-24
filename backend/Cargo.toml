@@ -55,12 +55,12 @@ tracing-subscriber = { version = "0.3", features = ["env-filter"] }
 # at a time (`vm_upload.rs`). Already in the lock file through actix-web.
 futures-core = { version = "0.3", default-features = false }
 
-# Access tokens and the terminal client's envelope (docs/terminal-access.md).
 losos-access = { path = "access" }
 # The GraphQL API over lososd's own routes (src/graph.rs, graphql/).
 losos-graph = { path = "graph" }
 # Run-once jobs on the Swarm (src/jobs/), the same rules the edge runs.
 losos-jobs = { path = "jobs" }
+losos-states = { path = "states" }
 # Which edge to use (src/edge.rs), shared with LosOS Desktop's network machine.
 losos-edge-path = { path = "edge-path" }
 losos-db = { path = "db" }

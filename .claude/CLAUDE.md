@@ -41,7 +41,8 @@ root, one `Cargo.lock`, one vendored copy in `nix/rust-workspace.nix`;
 `docs/decisions/0003-one-cargo-workspace.md`), and `[workspace.lints]`
 forbids `unsafe_code`: `backend/` (lososd +
 losos-ctl), `backend/jobs` (run-once jobs on the Swarm, pure, shared by lososd and the
-registrar), `backend/access` (the terminal envelope, a path dependency of
+registrar), `backend/states` (every state and status word as one enum,
+`no_std`, shared by lososd, its plugins and the registrar), `backend/access` (the terminal envelope, a path dependency of
 lososd, the registrar and the client) over `backend/access-core` (its
 `no_std` rules), `backend/machine` over `backend/machine-core`,
 `backend/graph` (`losos-graph`, GraphQL over a service's routes),
@@ -766,6 +767,10 @@ one hash, `installFor "<package>"`, the `nodeModules` passthru); `nix/tests/admi
   Offered only to a box with `sharingMyStorage` (lososd's `/api/vms`, the
   SPA's `/machines`); uploads stream through lososd to the edge's merged
   transfer router, outside the guard's body limit.
+  An image can also come out of the caller's own files in LosOS Cloud
+  (`backend/src/vm_upload/`, `/api/vms/images/cloud`): lososd copies it, one
+  at a time, and the edge keeps it unencrypted.
+  `nix/tests/cloud-image.nix` boots an edge and a box for it.
   `nix/tests/swarm-machines.nix` boots one and tries to get out of it.
 - `nix/fast-build.nix`: every Rust binary links with lld and compiles
   through ccache and sccache, in shells and in `nix build` alike.
