@@ -1,0 +1,120 @@
+//! How a file is opened.
+
+use crate::wait::Wait;
+use crate::{beside::Beside, header::Header, Connection, Error, Result};
+use std::path::Path;
+use std::time::{Duration, Instant};
+
+/// Opening a file of tables; made when missing unless only read.
+#[derive(Debug, Clone, Default)]
+pub struct Open {
+    read_only: bool,
+    shared: bool,
+    wait: Duration,
+}
+
+impl Open {
+    #[must_use]
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    /// Change nothing in the file.
+    #[must_use]
+    pub fn read_only(mut self) -> Self {
+        self.read_only = true;
+        self
+    }
+
+    /// Let other processes have the file open too. Every one of them must
+    /// open it this way: the engine takes the file for itself otherwise.
+    #[must_use]
+    pub fn shared(mut self) -> Self {
+        self.shared = true;
+        self
+    }
+
+    /// How long opening waits for a lock, and a statement for a writer.
+    #[must_use]
+    pub fn wait(mut self, wait: Duration) -> Self {
+        self.wait = wait;
+        self
+    }
+
+    /// # Errors
+    /// The engine's, a path that is not UTF-8, or a file that shrinks by
+    /// itself (`auto_vacuum`) opened for writing: the engine damages one.
+    pub fn at(&self, path: &Path) -> Result<Connection> {
+        let name = path
+            .to_str()
+            .ok_or_else(|| Error::file(path, "the path is not UTF-8"))?;
+        if !self.read_only {
+            Self::refuse_shrinking(path)?;
+        }
+        if !self.shared {
+            return self.connect(name);
+        }
+        // A second process can meet the engine's note for sharing (`-tshm`)
+        // half made and call the file damaged, so they come in one by one.
+        let turn = Beside::of(path).folder()?;
+        turn.lock()?;
+        if !self.read_only {
+            self.first_page(name)?;
+        }
+        let connection = self.connect(name)?;
+        connection.query_row("SELECT count(*) FROM sqlite_schema", [], |_| Ok(()))?;
+        if !self.read_only {
+            Beside::of(path).give_back()?;
+        }
+        Ok(connection)
+    }
+
+    pub(crate) fn refuse_shrinking(path: &Path) -> Result<()> {
+        if Header::shrinks(path)? {
+            let why = "made with auto_vacuum; copy its rows into a new file";
+            return Err(Error::file(path, why));
+        }
+        Ok(())
+    }
+
+    /// Processes that share a file without a first page each make their own,
+    /// and rows kept on the one that loses are gone. So a file gets its
+    /// first page here, before a second process can come in.
+    fn first_page(&self, name: &str) -> Result<()> {
+        let first = self.connect(name)?;
+        let pages: i64 = first.pragma_query_value("page_count", |row| row.get(0))?;
+        if pages == 0 {
+            first.pragma_update("user_version", 0_i64)?;
+        }
+        Ok(())
+    }
+
+    fn connect(&self, name: &str) -> Result<Connection> {
+        let connection = Connection::new(self.engine(name)?.connect()?);
+        connection.busy_timeout(self.wait)?;
+        Ok(connection)
+    }
+
+    /// The engine on the file. Two processes that open one file at the same
+    /// moment can refuse each other, so a lock is waited for as well.
+    fn engine(&self, name: &str) -> Result<turso::Database> {
+        let start = Instant::now();
+        loop {
+            let engine = turso::Builder::new_local(name)
+                .read_only(self.read_only)
+                .experimental_multiprocess_wal(self.shared)
+                .experimental_vacuum(true)
+                .experimental_autovacuum(true)
+                .experimental_without_rowid(true)
+                .experimental_index_method(true);
+            match Wait::on(engine.build()) {
+                Err(turso::Error::Error(why))
+                    if why.contains("Locking error") && start.elapsed() < self.wait =>
+                {
+                    std::thread::sleep(Duration::from_millis(20));
+                }
+                done => return Ok(done?),
+            }
+        }
+    }
+}
