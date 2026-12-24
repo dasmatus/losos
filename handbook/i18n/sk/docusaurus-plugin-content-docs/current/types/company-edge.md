@@ -98,13 +98,14 @@ vlastník každého zariadenia.
    zariadenia, ktoré edge smeruje, a otvorí tie, ktorých vlastník prepínač
    zapol.
 4. Stránka zariadenia má nastavenia LosOS Cloud a LosOS Repos z panela
-   Obchod na zariadení, nainštalované aplikácie a hľadanie aplikácií.
+   Obchod na zariadení, prepínače z jeho panela AI, nainštalované aplikácie
+   a hľadanie aplikácií.
    Zmena zariadenie prebuduje rovnako ako zmena urobená priamo na ňom.
 
 ![Stránka zariadenia na firemnom edge: nastavenia LosOS Cloud a LosOS Repos, nainštalované aplikácie a hľadanie aplikácií.](@site/docs/img/edge-manage-box-sk.png)
 
-Edge nevidí ničie súbory, nepridáva ľudí, nemení heslá a nesiaha na
-úložisko, zálohy, sieť ani na samotný prepínač. Zariadenie kontroluje každé
+Edge nevidí ničie súbory, nepridáva ľudí, nemení heslá, nepožičiava pamäť
+zariadenia a nesiaha na úložisko, zálohy, sieť ani na samotný prepínač. Zariadenie kontroluje každé
 volanie samo, takže upravená stránka na edge sa ďalej nedostane. Spravovať
 zariadenie môže len edge v jeho vlastnej sieti, nikdy edge LosOS: LosOS
 nikomu zariadenie nespravuje. Keď vlastník prepínač vypne, ďalšie volanie

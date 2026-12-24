@@ -739,14 +739,14 @@ export default defineMessages({
     de: "{name} diese Box verwalten lassen",
   },
   "panes.mesh.manage.offDetail": {
-    en: "Its admins could then change LosOS Cloud, LosOS Repos and the apps here from the edge gateway's page.",
-    sk: "Jeho správcovia by potom mohli meniť LosOS Cloud, LosOS Repos a aplikácie tu zo stránky edge gateway.",
-    de: "Seine Admins könnten dann LosOS Cloud, LosOS Repos und die Apps hier von der Seite des Edge-Gateways aus ändern.",
+    en: "Its admins could then change LosOS Cloud, LosOS Repos, the AI switches and the apps here from the edge gateway's page.",
+    sk: "Jeho správcovia by potom mohli meniť LosOS Cloud, LosOS Repos, prepínače AI a aplikácie tu zo stránky edge gateway.",
+    de: "Seine Admins könnten dann LosOS Cloud, LosOS Repos, die KI-Schalter und die Apps hier von der Seite des Edge-Gateways aus ändern.",
   },
   "panes.mesh.manage.active": {
-    en: "{name} can change LosOS Cloud, LosOS Repos and the apps here. It cannot see your files, add people or change anything else.",
-    sk: "{name} môže meniť LosOS Cloud, LosOS Repos a aplikácie tu. Nevidí vaše súbory, nepridáva ľudí a nič iné nemení.",
-    de: "{name} kann LosOS Cloud, LosOS Repos und die Apps hier ändern. Er sieht deine Dateien nicht, fügt keine Personen hinzu und ändert sonst nichts.",
+    en: "{name} can change LosOS Cloud, LosOS Repos, the AI switches and the apps here. It cannot see your files, add people, lend this box's memory or change anything else.",
+    sk: "{name} môže meniť LosOS Cloud, LosOS Repos, prepínače AI a aplikácie tu. Nevidí vaše súbory, nepridáva ľudí, nepožičiava pamäť zariadenia a nič iné nemení.",
+    de: "{name} kann LosOS Cloud, LosOS Repos, die KI-Schalter und die Apps hier ändern. Er sieht deine Dateien nicht, fügt keine Personen hinzu, verleiht keinen Speicher der Box und ändert sonst nichts.",
   },
   "panes.mesh.manage.elsewhere": {
     en: "On for {url}, which this box does not use right now, so nothing manages it.",

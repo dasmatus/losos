@@ -2414,7 +2414,7 @@
       "GET /api/site": {
         "auth": true,
         "out": "optionsResponse",
-        "note": "The settings of LosOS Cloud and LosOS Repos only (backend/src/site.rs): GET /api/options cut down to losos.cloud.trashDays and losos.repos.site.*, with `stray` empty. Section apps, so a company edge the owner lets manage the box reaches it too."
+        "note": "The settings of LosOS Cloud and LosOS Repos and the AI switches (backend/src/site.rs): GET /api/options cut down to losos.cloud.trashDays, losos.repos.site.* and the switches of the AI pane, with `stray` empty. Section apps, so a company edge the owner lets manage the box reaches it too."
       },
       "POST /api/site": {
         "auth": true,
