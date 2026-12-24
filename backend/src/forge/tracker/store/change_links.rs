@@ -3,7 +3,7 @@
 
 use super::change::Apply;
 use super::{record, sync_issue_row, Change};
-use rusqlite::{params, OptionalExtension};
+use losos_db::{params, OptionalExtension};
 use serde_json::json;
 
 impl Apply<'_, '_> {
@@ -25,7 +25,7 @@ impl Apply<'_, '_> {
                     "UPDATE tickets SET cycle_id = ?2 WHERE id = ?1",
                     params![id, cy],
                 )?;
-                let name = |cid: Option<i64>| -> rusqlite::Result<Option<String>> {
+                let name = |cid: Option<i64>| -> losos_db::Result<Option<String>> {
                     cid.map(|cid| {
                         tx.query_row(
                             "SELECT CASE name WHEN '' THEN 'Cycle ' || number ELSE name END FROM cycles WHERE id = ?1",
@@ -73,7 +73,7 @@ impl Apply<'_, '_> {
                     "UPDATE tickets SET parent_id = ?2 WHERE id = ?1",
                     params![id, p],
                 )?;
-                let key = |tid: Option<i64>| -> rusqlite::Result<Option<String>> {
+                let key = |tid: Option<i64>| -> losos_db::Result<Option<String>> {
                     tid.map(|tid| {
                         tx.query_row(
                             "SELECT pp.key || '-' || t.number FROM tickets t JOIN projects pp ON pp.id = t.project_id
@@ -113,7 +113,7 @@ impl Apply<'_, '_> {
             }
         }
         want.retain(|l| !change.remove_labels.contains(l));
-        let label_name = |lid: i64| -> rusqlite::Result<String> {
+        let label_name = |lid: i64| -> losos_db::Result<String> {
             tx.query_row(
                 "SELECT name FROM project_labels WHERE id = ?1",
                 [lid],

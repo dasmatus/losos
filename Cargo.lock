@@ -6513,6 +6513,7 @@ dependencies = [
  "losos-ai-guard",
  "losos-backup",
  "losos-credentials",
+ "losos-db",
  "losos-edge-path",
  "losos-gate",
  "losos-grow",

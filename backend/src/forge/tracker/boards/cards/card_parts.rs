@@ -4,7 +4,7 @@ use super::super::super::store::{Project, Ticket};
 use super::super::{rfc3339, Card, Report};
 use super::CardRows;
 use crate::forge::db::Store;
-use rusqlite::{params, Connection, OptionalExtension, Transaction};
+use losos_db::{params, Connection, OptionalExtension, Transaction};
 
 pub(super) struct CardParts;
 

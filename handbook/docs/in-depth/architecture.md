@@ -283,7 +283,8 @@ plugin polls them once a minute for `GET /api/statistics`.
 binary of lososd's crate). The box's Git server, as its own user. git's
 smart HTTP (`git-upload-pack` and `git-receive-pack --stateless-rpc`,
 protocol v2 included) streams both ways, accounts, tokens and repository
-records are one SQLite file, and repositories are bare under
+records are one file that Turso's engine reads and writes inside the
+server, and repositories are bare under
 `/var/lib/losos-repos/repositories/<owner>/<name>.git`. It listens twice:
 on `/run/losos-repos/http.sock`, which only nginx may open and the only place
 it believes the person LosOS Login names in the `X-Losos-Cloud-*` headers,

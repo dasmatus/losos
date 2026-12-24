@@ -415,7 +415,7 @@ pkgs.testers.nixosTest {
             "install -d /var/lib/losos-cloud/notshared/files",
             f"echo '{NOTE}' > /var/lib/losos-cloud/notshared/files/note.txt",
             "install -d /var/lib/losos-repos",
-            f"sqlite3 /var/lib/losos-repos/git.db \"create table notes (body text); insert into notes values ('{ROW}');\"",
+            f"sqlite3 /var/lib/losos-repos/git.db \"create table notes (body text); insert into notes values ('{ROW}');\" && chown 1003:1003 /var/lib/losos-repos/git.db",
         )
 
     code = api("GET", "/api/recovery")["code"]

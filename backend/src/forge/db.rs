@@ -1,13 +1,13 @@
 //! The records git does not keep: accounts, tokens, repositories and who
-//! may work on them, in one SQLite file.
+//! may work on them, in one file of SQLite's format.
 //!
 //! One connection behind a mutex. A box serves a handful of people, every
-//! statement here is a lookup by key, and SQLite in WAL mode makes the
-//! writes durable without a server. The schema grows by appending to
+//! statement here is a lookup by key, and Turso's engine makes the writes
+//! durable without a server. The schema grows by appending to
 //! [`MIGRATIONS`]; `PRAGMA user_version` records how many have run.
 
 use crate::cloud::convert::{Index, Signed};
-use rusqlite::{params, Connection, OptionalExtension};
+use losos_db::{params, Connection, Open, OptionalExtension};
 use serde::Serialize;
 use std::fmt::Write as _;
 use std::path::Path;
@@ -383,7 +383,7 @@ const USER_COLS: &str = "id, login, full_name, email, is_admin, created, is_bot,
 const REPO_COLS: &str = "r.id, r.owner_id, u.login, r.name, r.description, r.private, \
      r.default_branch, r.fork_of, r.created, r.updated, r.visibility, r.chat_room";
 
-fn user_row(row: &rusqlite::Row<'_>) -> rusqlite::Result<User> {
+fn user_row(row: &losos_db::Row<'_>) -> losos_db::Result<User> {
     Ok(User {
         id: row.get(0)?,
         login: row.get(1)?,
@@ -396,7 +396,7 @@ fn user_row(row: &rusqlite::Row<'_>) -> rusqlite::Result<User> {
     })
 }
 
-fn repo_row(row: &rusqlite::Row<'_>) -> rusqlite::Result<Repo> {
+fn repo_row(row: &losos_db::Row<'_>) -> losos_db::Result<Repo> {
     Ok(Repo {
         id: row.get(0)?,
         owner_id: row.get(1)?,
@@ -416,7 +416,7 @@ fn repo_row(row: &rusqlite::Row<'_>) -> rusqlite::Result<Repo> {
     })
 }
 
-fn token_row(row: &rusqlite::Row<'_>) -> rusqlite::Result<Token> {
+fn token_row(row: &losos_db::Row<'_>) -> losos_db::Result<Token> {
     let scopes: String = row.get(5)?;
     Ok(Token {
         id: row.get(0)?,
@@ -438,7 +438,7 @@ const ISSUE_COLS: &str = "i.id, i.repo_id, i.number, COALESCE(u.login, i.poster_
      i.created, i.updated, i.closed_at, i.head_sha, i.base_sha, \
      (SELECT m.login FROM users m WHERE m.id = i.merged_by), i.merged_at";
 
-fn issue_row(row: &rusqlite::Row<'_>) -> rusqlite::Result<Issue> {
+fn issue_row(row: &losos_db::Row<'_>) -> losos_db::Result<Issue> {
     Ok(Issue {
         id: row.get(0)?,
         repo_id: row.get(1)?,
@@ -462,15 +462,6 @@ fn issue_row(row: &rusqlite::Row<'_>) -> rusqlite::Result<Issue> {
         labels: Vec::new(),
         assignees: Vec::new(),
     })
-}
-
-fn unique_violation(e: &rusqlite::Error) -> bool {
-    matches!(
-        e,
-        rusqlite::Error::SqliteFailure(f, _)
-            if f.extended_code.get() == rusqlite::ffi::SQLITE_CONSTRAINT_UNIQUE
-                || f.extended_code.get() == rusqlite::ffi::SQLITE_CONSTRAINT_PRIMARYKEY
-    )
 }
 
 /// SHA-256 of a token, hex. Tokens are 160 random bits, so a plain hash is
@@ -511,8 +502,10 @@ impl Store {
     /// # Errors
     /// When the work it names fails; the error says why.
     pub fn open(path: &Path) -> anyhow::Result<Store> {
-        let conn = Connection::open(path)?;
-        Store::init(conn)
+        // The backup copies the file while the server has it open.
+        let file = Open::new().shared().wait(std::time::Duration::from_secs(5));
+        file.carry(path)?;
+        Store::init(file.at(path)?)
     }
 
     #[cfg(test)]
@@ -521,14 +514,13 @@ impl Store {
     }
 
     fn init(mut conn: Connection) -> anyhow::Result<Store> {
-        conn.pragma_update(None, "journal_mode", "WAL")?;
-        conn.pragma_update(None, "foreign_keys", "ON")?;
-        conn.busy_timeout(std::time::Duration::from_secs(5))?;
-        let version: i64 = conn.pragma_query_value(None, "user_version", |r| r.get(0))?;
+        conn.pragma_update("journal_mode", "WAL")?;
+        conn.pragma_update("foreign_keys", "ON")?;
+        let version: i64 = conn.pragma_query_value("user_version", |r| r.get(0))?;
         for (i, sql) in MIGRATIONS.iter().enumerate().skip(version.index()) {
             let tx = conn.transaction()?;
             tx.execute_batch(sql)?;
-            tx.pragma_update(None, "user_version", (i + 1).signed())?;
+            tx.pragma_update("user_version", (i + 1).signed())?;
             tx.commit()?;
         }
         Ok(Store {
@@ -708,7 +700,7 @@ impl Store {
             ],
         );
         match inserted {
-            Err(e) if unique_violation(&e) => {
+            Err(e) if e.is_unique() => {
                 return Err(Exists(format!("a token named \"{name}\"")).into())
             }
             other => other?,
@@ -865,7 +857,7 @@ impl Store {
                 ],
             );
             match inserted {
-                Err(e) if unique_violation(&e) => {
+                Err(e) if e.is_unique() => {
                     return Err(Exists(format!("a repository named \"{name}\"")).into())
                 }
                 other => other?,
@@ -892,7 +884,7 @@ impl Store {
                 params![id, name, name.to_lowercase()],
             );
             match renamed {
-                Err(e) if unique_violation(&e) => {
+                Err(e) if e.is_unique() => {
                     return Err(Exists(format!("a repository named \"{name}\"")).into())
                 }
                 other => other?,
@@ -1352,7 +1344,7 @@ pub struct Worktree {
 const REVIEW_COLS: &str = "r.id, r.issue_id, COALESCE(u.login, r.reviewer_name), r.state, r.body, \
      r.commit_id, r.created";
 
-fn review_row(row: &rusqlite::Row<'_>) -> rusqlite::Result<Review> {
+fn review_row(row: &losos_db::Row<'_>) -> losos_db::Result<Review> {
     let state: String = row.get(3)?;
     Ok(Review {
         id: row.get(0)?,
@@ -1370,7 +1362,7 @@ const LINE_COLS: &str =
      c.path, c.line, c.side, c.commit_id, c.body, c.resolved, \
      (SELECT b.login FROM users b WHERE b.id = c.resolved_by), c.created";
 
-fn line_row(row: &rusqlite::Row<'_>) -> rusqlite::Result<LineComment> {
+fn line_row(row: &losos_db::Row<'_>) -> losos_db::Result<LineComment> {
     let side: String = row.get(7)?;
     Ok(LineComment {
         id: row.get(0)?,
@@ -1769,5 +1761,7 @@ impl Store {
     }
 }
 
+#[cfg(test)]
+mod old_file_tests;
 #[cfg(test)]
 mod tests;

@@ -17,8 +17,9 @@
 #                              lososd as root).
 #
 # Repositories are bare, at /var/lib/losos-repos/repositories/<owner>/<name>.git,
-# and the accounts, tokens and repository records are one SQLite file beside
-# them. The server takes in every repository it finds without a record.
+# and the accounts, tokens and repository records are one file beside them,
+# git.db, which only the server writes (Turso's engine). The server takes
+# in every repository it finds without a record.
 # Issues are the tracker's (backend/src/forge/tracker/): every repository
 # issue becomes one on start, and LosOS Cloud's boards are taken in once
 # (`importBoards`).
@@ -91,10 +92,9 @@ let
   # (backend/src/forge/tracker/boards.rs): a board becomes a project, its
   # columns the workflow, its cards issues, and a card that stood for a
   # repository's issue moves that issue instead of making a second one.
-  # cloud.db is LosOS Cloud's and only root may read it, so a consistent
-  # copy is taken for losos-repos to read and removed after.
-  # `boards/import.json` says what came over; once it says complete this
-  # does nothing.
+  # cloud.db is LosOS Cloud's, so a consistent copy is taken as its owner
+  # for losos-repos to read, before LosOS Cloud opens it, and removed after.
+  # Once `boards/import.json` says complete this does nothing.
   boardsDir = "${stateDir}/boards";
   importBoards = pkgs.writeShellApplication {
     name = "losos-repos-boards-import";
@@ -102,7 +102,7 @@ let
       pkgs.coreutils
       pkgs.gnugrep
       pkgs.util-linux
-      pkgs.sqlite
+      config.lososInternal.copyDb
     ];
     text = ''
       db=/var/lib/losos-cloud/cloud.db
@@ -112,7 +112,7 @@ let
         exit 0
       fi
       install -d -m 0700 -o losos-repos -g losos-repos ${stateDir} "$out"
-      sqlite3 -readonly "$db" ".backup '$out/cloud.db'"
+      losos-copy-db "$db" "$out/cloud.db"
       chown losos-repos:losos-repos "$out/cloud.db"
       runuser -u losos-repos -- ${pkg}/bin/losos-repos import-boards \
         --state-dir ${stateDir} --from "$out/cloud.db" --report "$out/import.json"
@@ -121,6 +121,7 @@ let
   };
 in
 {
+  imports = [ ./copy-db.nix ];
   config = lib.mkIf on {
     users.groups.losos-repos.gid = id;
     users.groups.losos-repos-peers = { };
@@ -151,8 +152,7 @@ in
     systemd.services.losos-repos-boards-import = {
       description = "Carry LosOS Cloud's boards into LosOS Repos's issues";
       wantedBy = [ "multi-user.target" ];
-      before = [ "losos-repos.service" ];
-      # A board linked to a repository needs the repository's record.
+      before = [ "losos-cloud.service" "losos-repos.service" ];
       unitConfig.ConditionPathExists = "/var/lib/losos-cloud/cloud.db";
       serviceConfig = {
         Type = "oneshot";

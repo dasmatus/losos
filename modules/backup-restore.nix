@@ -45,7 +45,9 @@ in
 
     if [ -s "$staged/git/git.db" ]; then
       echo "restore: putting back LosOS Repos's records"
-      rm -f ${gitDb}-wal ${gitDb}-shm
+      # Without the mark the server takes the file over again, which a
+      # backup of an older build needs.
+      rm -f ${gitDb}-wal ${gitDb}-shm ${gitDb}-tshm ${gitDb}.turso
       # losos-repos's uid and gid (modules/repos.nix).
       install -m 0600 -o 1003 -g 1003 "$staged/git/git.db" ${gitDb}
     fi

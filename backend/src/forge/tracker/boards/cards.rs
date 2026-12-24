@@ -4,7 +4,7 @@ use super::super::store::{insert_ticket, Actor, NewTicket, Project};
 use super::{date, mapped, remember, user_id, Board, Card, Report};
 use crate::cloud::convert::Float;
 use crate::forge::db::Store;
-use rusqlite::Connection;
+use losos_db::Connection;
 use std::collections::HashMap;
 
 mod card_parts;

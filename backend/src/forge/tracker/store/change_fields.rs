@@ -4,7 +4,7 @@
 use super::change::Apply;
 use super::{login_of, record, subscribe_tx, Change};
 use crate::cloud::convert::Index;
-use rusqlite::params;
+use losos_db::params;
 use serde_json::json;
 
 impl Apply<'_, '_> {

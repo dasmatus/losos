@@ -2,7 +2,7 @@
 //! assignees and comments.
 
 use super::super::store::{insert_ticket, next_number, Actor, NewTicket};
-use rusqlite::{params, OptionalExtension, Transaction};
+use losos_db::{params, OptionalExtension, Transaction};
 
 /// A repository issue that is not a tracker issue yet.
 pub(super) struct WaitingIssue {

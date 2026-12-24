@@ -7,7 +7,7 @@
 //! was waiting keeps its place.
 
 use super::super::db::Store;
-use rusqlite::{params, OptionalExtension};
+use losos_db::{params, OptionalExtension};
 use serde::Serialize;
 
 /// The table this module owns, and the repository setting. Appended to
@@ -112,7 +112,7 @@ pub struct Job {
 const JOB_COLS: &str = "id, repo_id, issue_id, head, since, reason, state, files_total,
     files_done, comments, review_id, error, created, started, finished";
 
-fn job_row(r: &rusqlite::Row<'_>) -> rusqlite::Result<Job> {
+fn job_row(r: &losos_db::Row<'_>) -> losos_db::Result<Job> {
     Ok(Job {
         id: r.get(0)?,
         repo_id: r.get(1)?,

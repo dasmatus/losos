@@ -13,7 +13,7 @@
 
 use super::Category;
 use crate::forge::db::Store;
-use rusqlite::{params, Connection, OpenFlags, OptionalExtension, Transaction};
+use losos_db::{params, Open, OptionalExtension, Transaction};
 use serde::Serialize;
 use std::path::Path;
 
@@ -83,7 +83,7 @@ pub(super) fn mapped(
     tx: &Transaction<'_>,
     kind: &str,
     cloud_id: i64,
-) -> rusqlite::Result<Option<i64>> {
+) -> losos_db::Result<Option<i64>> {
     tx.query_row(
         "SELECT local_id FROM board_ids WHERE kind = ?1 AND cloud_id = ?2",
         params![kind, cloud_id],
@@ -97,7 +97,7 @@ pub(super) fn remember(
     kind: &str,
     cloud_id: i64,
     local: i64,
-) -> rusqlite::Result<()> {
+) -> losos_db::Result<()> {
     tx.execute(
         "INSERT OR REPLACE INTO board_ids (kind, cloud_id, local_id) VALUES (?1, ?2, ?3)",
         params![kind, cloud_id, local],
@@ -145,7 +145,7 @@ pub(super) struct Card {
 /// # Errors
 /// When the work it names fails; the error says why.
 pub fn import(store: &Store, cloud_db: &Path) -> anyhow::Result<Report> {
-    let cloud = Connection::open_with_flags(cloud_db, OpenFlags::SQLITE_OPEN_READ_ONLY)?;
+    let cloud = Open::new().read_only().at(cloud_db)?;
     let mut report = Report::default();
     let has_boards: bool = cloud
         .query_row(
@@ -196,7 +196,7 @@ mod tests {
 
     fn cloud_db(dir: &Path, repo_issue: i64) -> std::path::PathBuf {
         let path = dir.join("cloud.db");
-        let c = Connection::open(&path).unwrap();
+        let c = losos_db::Connection::open(&path).unwrap();
         c.execute_batch(crate::cloud::boards::SCHEMA).unwrap();
         c.execute_batch(&format!(
             "INSERT INTO board (id, title, color, owner, repo, archived, created, updated)

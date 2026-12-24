@@ -6,7 +6,7 @@ use super::{category_of, mapped, remember, user_id, Board, Column, Report};
 use crate::cloud::convert::Signed;
 use crate::forge::db::Permission;
 use crate::forge::db::Store;
-use rusqlite::{params, Connection};
+use losos_db::{params, Connection};
 
 pub(super) struct BoardProject;
 

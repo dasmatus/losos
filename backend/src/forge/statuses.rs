@@ -8,7 +8,7 @@
 //! context replaces the old one.
 
 use super::db::Store;
-use rusqlite::params;
+use losos_db::params;
 use serde::{Deserialize, Serialize};
 
 /// The table, the third entry of `db::MIGRATIONS`.
