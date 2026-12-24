@@ -89,7 +89,7 @@ impl RqliteClient {
     pub fn execute_batch(&self, statements: &[&str]) -> anyhow::Result<()> {
         let array = serde_json::Value::Array(statements.iter().map(|sql| json!([sql])).collect());
         let body = serde_json::to_vec(&array)?;
-        Self::retrying(|| self.post_execute(&body, true).map(|_| ()))
+        Self::retrying(|| self.post_execute(&body, statements.len(), true).map(|_| ()))
     }
 
     /// Execute one statement and return rows affected.
@@ -98,7 +98,7 @@ impl RqliteClient {
     /// When rqlite reports an error.
     pub fn execute(&self, sql: &str, params: &[SqlValue]) -> anyhow::Result<usize> {
         let body = serde_json::to_vec(&json!([Wire::statement_json(sql, params)]))?;
-        let results = self.post_execute(&body, false)?;
+        let results = self.post_execute(&body, 1, false)?;
         Ok(results.first().copied().unwrap_or(0))
     }
 
@@ -114,7 +114,7 @@ impl RqliteClient {
                 .collect(),
         );
         let body = serde_json::to_vec(&array)?;
-        self.post_execute(&body, true)
+        self.post_execute(&body, statements.len(), true)
     }
 
     /// Run one query with strong consistency and blob arrays.
@@ -138,7 +138,12 @@ impl RqliteClient {
         Ok(self.send("GET", "/readyz", None)?.status == 200)
     }
 
-    fn post_execute(&self, body: &[u8], transaction: bool) -> anyhow::Result<Vec<usize>> {
+    fn post_execute(
+        &self,
+        body: &[u8],
+        sent: usize,
+        transaction: bool,
+    ) -> anyhow::Result<Vec<usize>> {
         let suffix = if transaction {
             "/db/execute?transaction"
         } else {
@@ -148,6 +153,6 @@ impl RqliteClient {
         if reply.status != 200 {
             bail!("rqlite execute answered HTTP {}", reply.status);
         }
-        Wire::parse_results(&reply.body)
+        Wire::parse_results(&reply.body, sent)
     }
 }

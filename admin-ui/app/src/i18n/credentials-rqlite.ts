@@ -22,7 +22,7 @@ export default defineMessages({
   "credentials.name.rqliteTlsKey.title": {
     en: "Sign-in database encryption key",
     sk: "Šifrovací kľúč databázy prihlasovania",
-    de: "Schlüssel der Anmeldedatenbank",
+    de: "Verschlüsselungsschlüssel der Anmeldedatenbank",
   },
   "credentials.name.rqliteTlsKey.detail": {
     en: "This box's own key for encrypting that database's traffic.",
@@ -32,6 +32,6 @@ export default defineMessages({
   "credentials.name.rqliteTlsKey.rotate": {
     en: "Other boxes that share this database would no longer know this one.",
     sk: "Ostatné zariadenia, ktoré túto databázu zdieľajú, by toto už nepoznali.",
-    de: "Andere Boxen, die diese Datenbank teilen, würden diese nicht mehr kennen.",
+    de: "Andere Boxen, die diese Datenbank teilen, würden diese Box nicht mehr kennen.",
   },
 });

@@ -117,7 +117,10 @@ pkgs.testers.nixosTest {
       address = "192.168.1.3";
       join = [ "192.168.1.1:4002" ];
     };
-    updated = import ./login-rqlite-older.nix { inherit pkgs lososPkgs; };
+    updated = import ./login-rqlite-older.nix {
+      inherit pkgs lososPkgs;
+      peer = builtins.readFile "${made "one"}/line";
+    };
   };
 
   testScript = ''

@@ -30,7 +30,7 @@
     join = lib.mkOption {
       type = lib.types.listOf lib.types.str;
       default = [ ];
-      description = "Raft addresses (host:raftPort) of rqlite peers to join across Swarm nodes. Needs advertiseAddr, and this box must hold the same rqlite-password credential as they do.";
+      description = "Raft addresses (host:raftPort) of rqlite peers to join across Swarm nodes. Needs advertiseAddr, and the same rqlite-password credential as they have. A box with sign-in data of its own does not join.";
     };
 
     advertiseAddr = lib.mkOption {

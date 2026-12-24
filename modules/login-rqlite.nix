@@ -6,8 +6,9 @@
 # the password (`rqlite-password`) and checks the node's certificate, on the
 # HTTP port, which never leaves loopback: a node that does not lead passes a
 # request on to the one that does. Another node needs a certificate this one
-# was told about (peerCertificates) and, to join, the password. Both are the
-# box's own credentials, and login-rqlite.sh stops the start without them.
+# was told about (peerCertificates) and, to join, the password. A listed box
+# is trusted with everything in here: the certificate alone lets it replicate.
+# login-rqlite.sh stops the start without the box's two credentials.
 #
 # The boxes of a cluster share one password: a node checks it again on what
 # another passes on. Each keeps its own key, so taking a box out is taking its
@@ -24,10 +25,9 @@ let
   enabled =
     cfg.enable && rqlite.enable && config.losos.admin.enable && config.losos.admin.ui != null;
   peopleFile = "/var/lib/losos-identity/users.yml";
-  # rqlited refuses to start on 0.0.0.0 with no address to advertise, and being
-  # in the mesh gives it none, so only advertiseAddr leaves loopback.
+  # Being in the mesh is not enough: only advertiseAddr leaves loopback.
   cluster = rqlite.advertiseAddr != null;
-  raftBind = if cluster then "0.0.0.0" else "127.0.0.1";
+  address = if cluster then rqlite.advertiseAddr else "127.0.0.1";
   dataDir = "/var/lib/losos-login-rqlite";
   runtimeDir = "/run/losos-login-rqlite";
   client = import ./login-rqlite-client.nix {
@@ -40,7 +40,7 @@ let
       pkgs.coreutils
       pkgs.openssl
     ];
-    text = builtins.readFile ./login-rqlite.sh;
+    text = builtins.readFile ./login-rqlite.sh + builtins.readFile ./login-rqlite-member.sh;
   };
   # The password goes in on stdin, off the command line.
   ready = pkgs.writeShellScript "losos-login-rqlite-ready" ''
@@ -49,6 +49,7 @@ let
       if printf 'user = "losos:%s"\n' "$password" \
         | ${pkgs.curl}/bin/curl -fsS --max-time 5 --config - \
           --cacert ${client.certificate} ${client.url}/readyz >/dev/null; then
+        ${pkgs.coreutils}/bin/rm -f "$STATE_DIRECTORY/joining"
         exit 0
       fi
       ${pkgs.coreutils}/bin/sleep 1
@@ -83,6 +84,8 @@ in
       unitConfig.ConditionPathExists = peopleFile;
       environment = {
         CERTIFICATE_CONFIG = "${./login-rqlite.cnf}";
+        ADDRESS = "${address}:${toString rqlite.raftPort}";
+        JOIN = lib.concatStringsSep "," rqlite.join;
         NODE_ID = rqlite.nodeId;
         PEER_CERTIFICATES = lib.concatStringsSep " " rqlite.peerCertificates;
       };
@@ -95,29 +98,25 @@ in
         RuntimeDirectory = "losos-login-rqlite";
         RuntimeDirectoryMode = "0755";
         ExecStartPre = "${secrets}/bin/losos-login-rqlite-secrets";
-        # The NODE_ID of the first start, written by the line above.
+        # NODE_ID as the database knows it, and NODE_FLAGS for its address.
         EnvironmentFile = "-${runtimeDir}/node.env";
-        ExecStart = lib.concatStringsSep " " (
-          [
-            "${pkgs.rqlite}/bin/rqlited"
-            "-node-id \${NODE_ID}"
-            "-http-addr 127.0.0.1:${toString rqlite.httpPort}"
-            "-raft-addr ${raftBind}:${toString rqlite.raftPort}"
-            "-auth ${runtimeDir}/auth.json"
-            "-http-cert ${runtimeDir}/cert.pem"
-            "-http-key ${runtimeDir}/key.pem"
-            "-node-cert ${runtimeDir}/cert.pem"
-            "-node-key ${runtimeDir}/key.pem"
-            "-node-ca-cert ${runtimeDir}/trusted.pem"
-            "-node-verify-client"
-            "-node-verify-server-name losos-rqlite"
-          ]
-          ++ lib.optional cluster "-raft-adv-addr ${rqlite.advertiseAddr}:${toString rqlite.raftPort}"
-          ++ lib.optional (rqlite.join != [ ])
-            "-join-as losos -join ${lib.concatStringsSep "," rqlite.join}"
-          ++ [ dataDir ]
-        );
+        ExecStart = lib.concatStringsSep " " [
+          "${pkgs.rqlite}/bin/rqlited"
+          "-node-id \${NODE_ID}"
+          "-http-addr 127.0.0.1:${toString rqlite.httpPort}"
+          "-auth ${runtimeDir}/auth.json"
+          "-http-cert ${runtimeDir}/cert.pem"
+          "-http-key ${runtimeDir}/key.pem"
+          "-node-cert ${runtimeDir}/cert.pem"
+          "-node-key ${runtimeDir}/key.pem"
+          "-node-ca-cert ${runtimeDir}/trusted.pem"
+          "-node-verify-client"
+          "-node-verify-server-name losos-rqlite"
+          "$NODE_FLAGS"
+          dataDir
+        ];
         ExecStartPost = ready;
+        TimeoutStartSec = "4min"; # longer than `ready` ever tries
         Restart = "always";
         RestartSec = "2s";
         NoNewPrivileges = true;

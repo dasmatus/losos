@@ -1,7 +1,11 @@
 # A box for login-rqlite.nix whose `older` system runs rqlite as LosOS did
 # before it had a password: the same data folder, plain HTTP, no credentials.
 # Switching from it to the box's own system is the update an owner gets.
-{ pkgs, lososPkgs }:
+{
+  pkgs,
+  lososPkgs,
+  peer,
+}:
 { config, lib, ... }:
 let
   data = "/var/lib/losos-login-rqlite";
@@ -24,6 +28,12 @@ in
 
   # What renaming the box changes for rqlite.
   specialisation.renamed.configuration.losos.identity.rqlite.nodeId = "renamed";
+  # Clustering switched on later, on a box with sign-in data of its own.
+  specialisation.clustered.configuration.losos.identity.rqlite = {
+    advertiseAddr = "192.168.1.4";
+    join = [ "192.168.1.1:4002" ];
+    peerCertificates = [ peer ];
+  };
   specialisation.older.configuration = {
     losos.identity.rqlite.enable = lib.mkForce false;
     systemd.services = {

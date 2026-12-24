@@ -1,5 +1,6 @@
 //! Store and Grants lifecycles against the mock rqlite node.
 
+use super::json::Wire;
 use super::mock::Mock;
 use crate::signon::factor::rows::PasskeyRow;
 use crate::signon::lifetime::Lifetime;
@@ -153,17 +154,29 @@ fn grants_lifecycle_over_rqlite() {
 #[test]
 fn json_handles_rqlite_edge_cases() {
     let empty = br#"{"results":[{"types":["text"]}]}"#;
-    let rows = super::json::Wire::parse_rows(empty).expect("parse");
+    let rows = Wire::parse_rows(empty).expect("parse");
     assert_eq!(rows, Vec::new());
     let failed = serde_json::json!({
         "results": [{ "error_v2": { "message": "database is locked" } }]
     });
     let body = serde_json::to_vec(&failed).expect("json");
-    let error = super::json::Wire::parse_rows(&body).expect_err("error");
+    let error = Wire::parse_rows(&body).expect_err("error");
     assert!(error.to_string().contains("database is locked"), "{error}");
     let direct = serde_json::json!({
         "error_v2": { "message": "not the leader" }
     });
-    let error = super::json::Wire::check_error(&direct).expect_err("error");
+    let error = Wire::check_error(&direct).expect_err("error");
     assert!(error.to_string().contains("not the leader"), "{error}");
+}
+
+#[test]
+fn a_starting_node_is_not_an_empty_one() {
+    let starting = br#"{"results":[],"error":"store not open"}"#;
+    assert!(Wire::parse_rows(starting).is_err());
+    assert!(Wire::parse_results(starting, 1).is_err());
+    assert!(Wire::parse_rows(br#"{"results":[]}"#).is_err());
+    let one = br#"{"results":[{"rows_affected":1}]}"#;
+    assert!(Wire::parse_results(one, 2).is_err());
+    let empty = br#"{"results":[{"types":["text"],"columns":["name"]}]}"#;
+    assert_eq!(Wire::parse_rows(empty).expect("no rows").len(), 0);
 }

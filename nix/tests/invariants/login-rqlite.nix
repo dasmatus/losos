@@ -13,7 +13,6 @@ let
   in
     lib.all has [
       "-http-addr 127.0.0.1:4001"
-      "-raft-addr 127.0.0.1:4002"
       "-auth /run/losos-login-rqlite/auth.json"
       "-http-cert /run/losos-login-rqlite/cert.pem"
       "-node-cert /run/losos-login-rqlite/cert.pem"
@@ -22,6 +21,7 @@ let
       "-node-verify-server-name losos-rqlite"
     ]
     && !(lib.hasInfix "-no-verify" start)
+    && box.systemd.services.losos-login-rqlite.environment.ADDRESS == "127.0.0.1:4002"
     && !(lib.elem 4001 box.networking.firewall.allowedTCPPorts)
     && !(lib.elem 4002 box.networking.firewall.allowedTCPPorts);
 in

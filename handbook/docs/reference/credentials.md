@@ -60,6 +60,8 @@ The others cannot, and the pane says why:
   would leave you with a key that no longer works.
 - LosOS Login's storage key: it encrypts everyone's second factors, and a new
   one would lose them.
+- The password and the encryption key of LosOS Login's database: boxes that
+  share the database know each other by them.
 - The keys LosOS Login gives the AI agent companion: a new one would sign
   every companion out.
 - LosOS Mail's secret: the admin pages hold it from the moment they start.

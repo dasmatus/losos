@@ -7,6 +7,7 @@ UNIT = "losos-login-rqlite.service"
 RUN = "/run/losos-login-rqlite"
 CA = f"--cacert {RUN}/cert.pem"
 API = "https://127.0.0.1:4001"
+COMMAND = "tr '\\0' ' ' < /proc/$(systemctl show -P MainPID {})/cmdline"
 OWNER = "Correct-Horse-Battery-9"
 
 # One at a time: all at once is slow without KVM.
@@ -115,7 +116,11 @@ with subtest("rqlite does not start without its secrets"):
     two.succeed("mv /root/rqlite-password /etc/credstore.encrypted/")
     two.succeed("systemctl start losos-login.service")
 
-with subtest("an update puts the password on an older box's rqlite"):
+with subtest("a member does not need the box it joined through to start again"):
+    ran = two.succeed(COMMAND.format(UNIT))
+    assert "-auth " in ran and "-join " not in ran, ran
+
+with subtest("an update puts the password on an older box's rqlite, renamed since"):
     one.shutdown()
     two.shutdown()
     updated.start()
@@ -130,15 +135,14 @@ with subtest("an update puts the password on an older box's rqlite"):
         " -d '[\"CREATE TABLE kept (word TEXT)\"]' | grep -v error",
         timeout=60,
     )
-    updated.succeed(f"/run/booted-system{switch}")
+    updated.succeed(f"/run/booted-system/specialisation/renamed{switch}")
 
     updated.wait_until_succeeds(
         f"systemctl is-active {UNIT} losos-login.service lososd.service", timeout=120
     )
-    command = "tr '\\0' ' ' < /proc/$(systemctl show -P MainPID {})/cmdline"
-    ran = updated.succeed(command.format(UNIT))
+    ran = updated.succeed(COMMAND.format(UNIT))
     assert "-auth " in ran and "-node-verify-client" in ran, ran
-    ran = updated.succeed(command.format("losos-login.service"))
+    ran = updated.succeed(COMMAND.format("losos-login.service"))
     assert "--rqlite https://" in ran, ran
     assert status(updated, "http://127.0.0.1:4001/status") == "400"
     assert status(updated, f"{CA} {API}/status") == "401"
@@ -148,9 +152,21 @@ with subtest("an update puts the password on an older box's rqlite"):
     )
     assert "kept" in names, names
 
-with subtest("a renamed box still opens its database"):
-    updated.succeed(f"/run/booted-system/specialisation/renamed{switch}")
+with subtest("a box renamed again still opens its database"):
+    updated.succeed(f"/run/booted-system{switch}")
     environment = updated.succeed(f"systemctl show -P Environment {UNIT}")
-    assert "NODE_ID=renamed" in environment, environment
+    assert "NODE_ID=renamed" not in environment, environment
     updated.wait_until_succeeds(f"systemctl is-active {UNIT} losos-login.service", timeout=120)
+    ran = updated.succeed(COMMAND.format(UNIT))
+    assert "-node-id renamed " in ran, ran
     assert status(updated, f"{CA} -u losos:{given} {API}/readyz") == "200"
+
+with subtest("clustering switched on later keeps the data and gives out the new address"):
+    updated.succeed(f"/run/booted-system/specialisation/clustered{switch}")
+    updated.wait_until_succeeds(f"systemctl is-active {UNIT} losos-login.service", timeout=120)
+    nodes = updated.succeed(f"curl -sf {CA} -u losos:{given} '{API}/nodes?ver=2'")
+    assert [node["addr"] for node in json.loads(nodes)["nodes"]] == ["192.168.1.4:4002"], nodes
+    names = updated.succeed(
+        f"curl -sf {CA} -u losos:{given} '{API}/db/query?q=SELECT+name+FROM+sqlite_master'"
+    )
+    assert "kept" in names, names
