@@ -27,6 +27,7 @@ search = ["turso/fts"]
 [dependencies]
 # The same pin as losos-hivemind-server, so the workspace holds one engine.
 turso = { version = "=0.9.0-pre.10", default-features = false, features = ["simd"] }
+rustix = { version = "1", features = ["fs"] }
 thiserror = "2"
 anyhow = { workspace = true }
 

@@ -14,6 +14,7 @@ impl Crowd {
         Command::new(std::env::current_exe().unwrap())
             .args(["one_of_the_crowd", "--exact", "--ignored"])
             .env("LOSOS_DB_CROWD", path)
+            .stdout(std::process::Stdio::null())
             .spawn()
             .unwrap()
     }

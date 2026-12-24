@@ -32,6 +32,11 @@ link.
 - One process owns a file unless all of them open it with `Open::shared`.
   SQLite and Turso must not have one file open together, so a backup is
   taken with `losos-db copy` and not with `sqlite3`.
+- `VACUUM INTO` beside another process that writes can mix two moments:
+  one table without a change, a later one with it. `Open::copy` reads the
+  bytes under the write lock instead and runs the command on those. A 1 GB
+  file holds writers up for under a second. A file its service opened
+  without `Open::shared` is refused.
 - Processes that share a file open it one at a time, under a lock on its
   folder, and the first gives a new file its first page. Without that the
   engine can call the file damaged, or lose rows kept while two processes
