@@ -3,7 +3,7 @@
 //! `Open::shared`; nothing in the file is changed here.
 
 use anyhow::{bail, Context, Result};
-use losos_db::Open;
+use losos_db::{Copied, Open};
 use std::path::PathBuf;
 use std::time::Duration;
 
@@ -19,8 +19,12 @@ fn main() -> Result<()> {
     if !from.exists() {
         bail!("{} is not there", from.display());
     }
-    Open::new()
+    let copied = Open::new()
         .wait(Duration::from_secs(60))
         .copy(&from, &to)
-        .with_context(|| format!("copying {}", from.display()))
+        .with_context(|| format!("copying {}", from.display()))?;
+    if let Copied::Unread(why) = copied {
+        eprintln!("losos-db: copied as it is, unread: {why}");
+    }
+    Ok(())
 }

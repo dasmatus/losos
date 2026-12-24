@@ -20,7 +20,9 @@ impl Open {
         Self::default()
     }
 
-    /// Change nothing in the file.
+    /// Change nothing in the file. While such a connection is open, every
+    /// other one this process opens to the same file only reads as well, so
+    /// a process that writes to a file must not open it this way.
     #[must_use]
     pub fn read_only(mut self) -> Self {
         self.read_only = true;
@@ -84,6 +86,9 @@ impl Open {
         let turn = Beside::of(path).folder()?;
         turn.lock()?;
         let guard = Guard::take(path, self.read_only)?;
+        if let Some(guard) = &guard {
+            guard.forget_the_log(path)?;
+        }
         if !self.read_only {
             self.first_page(name)?;
         }
@@ -121,6 +126,12 @@ impl Open {
         Ok(connection)
     }
 
+    /// Whether the engine refuses only for a moment: another process is
+    /// opening the file, or a thread here has not finished closing it.
+    fn passes(why: &str) -> bool {
+        why.contains("Locking error") || why.contains("duplicate same-process shared WAL")
+    }
+
     /// The engine on the file. Two processes that open one file at the same
     /// moment can refuse each other, so a lock is waited for as well.
     fn engine(&self, name: &str) -> Result<turso::Database> {
@@ -135,7 +146,7 @@ impl Open {
                 .experimental_index_method(true);
             match Wait::on(engine.build()) {
                 Err(turso::Error::Error(why))
-                    if why.contains("Locking error") && start.elapsed() < self.wait =>
+                    if Self::passes(&why) && start.elapsed() < self.wait =>
                 {
                     std::thread::sleep(Duration::from_millis(20));
                 }

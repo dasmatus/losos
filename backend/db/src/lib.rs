@@ -13,6 +13,7 @@ mod guard;
 mod header;
 mod idle;
 mod kept;
+mod log;
 mod open;
 mod params;
 mod row;
@@ -25,6 +26,7 @@ mod wait;
 
 pub use carry::Carried;
 pub use connection::Connection;
+pub use copy::Copied;
 pub use error::{Error, OptionalExtension, Result};
 pub use from_sql::FromSql;
 pub use open::Open;
