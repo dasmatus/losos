@@ -160,7 +160,7 @@ pub(crate) enum Principal {
     /// Someone LosOS Login signed in, or a terminal call made with their token.
     Person(crate::people::Person),
     /// The company edge the owner let manage this box, through the box's
-    /// own tunnel (`crate::edge::manager_active`). It may use the sections
+    /// own tunnel (`crate::edge::Manager::active`). It may use the sections
     /// `sections.json` lists under `edge`, and nothing admin.
     Edge,
     /// The LosOS companion in someone's AI tools, as the person who signed
@@ -509,7 +509,7 @@ fn gate_at(
     // Schizo mode takes the owner off the market (`crate::schizo`). A read
     // is the market's own "not offered here", which every pane already
     // shows; anything else is refused.
-    if crate::schizo::market_route(req.path()) && api.schizo.on() {
+    if crate::schizo::MarketRoute::covers(req.path()) && api.schizo.on() {
         audit("schizo", Some(who.audit_name()));
         return Err(Box::new(if method == "GET" {
             HttpResponse::Ok().json(serde_json::json!({ "available": false, "schizo": true }))
@@ -860,6 +860,7 @@ async fn post_people_vouch(
 ) -> HttpResponse {
     const SHAPE: &str = r#"body must be JSON: {"assertion": "signed assertion"}"#;
     guarded_as(&api, &req, "/api/people/vouch", true, |who| {
+        use crate::vouched::{Assertion, IssuerKeys, Refusal, Word};
         if !api.people.headers {
             return not_standalone();
         }
@@ -870,26 +871,24 @@ async fn post_people_vouch(
         if wire.trim().is_empty() {
             return err(StatusCode::BAD_REQUEST, SHAPE);
         }
-        let refused = |why: crate::vouched::Refusal| {
+        let refused = |why: Refusal| {
             let status = match why {
-                crate::vouched::Refusal::Format | crate::vouched::Refusal::Expired => {
-                    StatusCode::BAD_REQUEST
-                }
+                Refusal::Format | Refusal::Expired => StatusCode::BAD_REQUEST,
                 _ => StatusCode::FORBIDDEN,
             };
             err(status, why.detail())
         };
-        let Ok(raw_keys) = std::env::var(crate::vouched::KEYS_ENV) else {
+        let Ok(raw_keys) = std::env::var(Word::KeysVariable.as_str()) else {
             return err(
                 StatusCode::SERVICE_UNAVAILABLE,
                 "this box accepts no vouched issuers",
             );
         };
-        let keys = match crate::vouched::keys_from_json(&raw_keys) {
+        let keys = match IssuerKeys::from_json(&raw_keys) {
             Ok(keys) => keys,
             Err(why) => return refused(why),
         };
-        let issuer = match crate::vouched::issuer(wire) {
+        let issuer = match Assertion::issuer(wire) {
             Ok(issuer) => issuer,
             Err(why) => return refused(why),
         };
@@ -904,7 +903,7 @@ async fn post_people_vouch(
             Err(e) => return error_response(&e),
         };
         let now = crate::login::now();
-        let checked = match crate::vouched::verify_with_existing(wire, key, now, &existing) {
+        let checked = match Assertion::verify_with_existing(wire, key, now, &existing) {
             Ok(checked) => checked,
             Err(why) => return refused(why),
         };
@@ -1259,7 +1258,7 @@ async fn post_login_device_self(
     let onion = serde_json::from_slice::<serde_json::Value>(&body)
         .ok()
         .and_then(|d| d.get("onion")?.as_str().map(str::to_string));
-    let box_onion = crate::schizo::box_onion(std::path::Path::new(HIDDEN_ADDRESSES));
+    let box_onion = crate::schizo::Schizo::box_onion(std::path::Path::new(HIDDEN_ADDRESSES));
     match api.schizo.policy(
         &id,
         &name,
@@ -5255,7 +5254,7 @@ async fn post_lab_order(api: web::Data<Api>, req: HttpRequest, body: web::Bytes)
         &req,
         "/api/lab/order",
         true,
-        || match serde_json::from_slice::<crate::hardware_order::HardwareOrder>(&body) {
+        || match serde_json::from_slice::<crate::market::HardwareOrder>(&body) {
             Ok(order) => run(&api, |b| {
                 let op = crate::market::Op::HardwareOrder(order);
                 crate::losos::cmd_lab_order_op(b, lab_ordering(), &op)
@@ -6482,7 +6481,7 @@ async fn put_vm_image(
         ticket
             .get("upload_path")
             .and_then(serde_json::Value::as_str),
-        crate::market::Config::from_env(),
+        crate::market::ConfigEnv::read(),
     ) else {
         tracing::error!("the edge's upload ticket named no path, or the registrar is unset");
         return err(StatusCode::BAD_GATEWAY, "the edge did not take the image");
@@ -6506,7 +6505,7 @@ async fn put_vm_image(
                     return err(StatusCode::BAD_GATEWAY, "the edge did not take the image");
                 }
             };
-            err(status, &crate::market::public_message(&a.body))
+            err(status, &crate::market::Refused::public_message(&a.body))
         }
         Err(e) => {
             tracing::error!(error = ?e, "image upload to the edge failed");

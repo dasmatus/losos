@@ -5,7 +5,7 @@
 //! what LosOS Cloud keeps (`losos.cloud.trashDays`), LosOS Repos's site
 //! settings and the switches of the AI pane, without `POST /api/apply`,
 //! which writes any option and is admin only. A company edge the owner lets manage the box
-//! (`crate::edge::manageable`) reaches these two routes and nothing that
+//! (`crate::edge::Manager::candidate`) reaches these two routes and nothing that
 //! writes the rest of `overrides.nix`.
 //!
 //! The change is still an apply: [`patch`] rewrites only the named lines,

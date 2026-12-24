@@ -373,7 +373,7 @@ impl Losos for FakeLosos {
     fn set_edge_path(&mut self, url: Option<&str>) -> anyhow::Result<crate::edge::EdgeStatus> {
         if let Some(u) = url {
             let (preferred, cluster) = {
-                let edge = crate::edge::check_path_connect(&self.edge, u)?;
+                let edge = crate::edge::Reach::connect(&self.edge, u)?;
                 let cluster = (edge.tier == crate::edge::Tier::Secondary)
                     .then(|| crate::edge::cluster_key(edge));
                 (edge.url.clone(), cluster)
@@ -851,10 +851,8 @@ impl Losos for FakeLosos {
     }
 
     fn mesh_key(&mut self) -> anyhow::Result<Option<crate::mesh_sign::MeshKey>> {
-        self.mesh_key_hex
-            .as_deref()
-            .map(crate::mesh_sign::MeshKey::from_hex)
-            .transpose()
+        let key = self.mesh_key_hex.as_deref();
+        Ok(key.map(crate::mesh_sign::MeshKey::from_hex).transpose()?)
     }
 
     fn mesh_mark(&mut self) -> anyhow::Result<Option<crate::autoprovision::Mark>> {

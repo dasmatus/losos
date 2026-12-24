@@ -1,19 +1,11 @@
-//! The box's API as MCP tools for AI agents, one per lososd route. Every
-//! route `backend/sections.json` lists is sorted in `backend/agents.json`,
-//! as a tool or as `never` with the reason, and the tests here fail on one
-//! that is not. `GET /api/agents/tools` lists the tools a caller may call,
-//! so a client keeps no copy of its own.
+//! The box's API as MCP tools for AI agents (`losos-agents-core`), and the
+//! file each person's grants to their AI tools are kept in.
+//! `GET /api/agents/tools` lists the tools a caller may call, so a client
+//! keeps no copy of its own.
 
-pub mod catalogue;
-pub mod grants;
-pub mod input;
-pub mod tool;
-
-pub use catalogue::Catalogue;
-pub use grants::{GrantFile, Grants, Refusal};
-pub use tool::{Kind, Tool};
-
+mod grant_file;
 #[cfg(test)]
-mod grant_tests;
-#[cfg(test)]
-mod tests;
+mod grant_file_tests;
+
+pub use grant_file::GrantFile;
+pub use losos_agents_core::*;

@@ -1,0 +1,32 @@
+[package]
+name = "losos-market-core"
+version = "0.1.0"
+edition = "2021"
+publish = false
+authors = ["Matus Mastena <shadiness9530+ou1rlygj@pm.me>"]
+description = "A LosOS box's half of the market: the operations, their checks, and its own keys"
+license = "AGPL-3.0-or-later"
+
+[dependencies]
+# The rules for an order id and a box UUID.
+losos-state-core = { path = "../state-core" }
+losos-jobs = { path = "../jobs" }
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+anyhow.workspace = true
+sha2 = { version = "0.11", default-features = false }
+# The box's escrow keys: secp256k1 and EIP-712's keccak for EVM networks,
+# ed25519 for Solana.
+k256 = { version = "0.14", default-features = false, features = ["alloc", "ecdsa"] }
+sha3 = { version = "0.12", default-features = false }
+ed25519-dalek = { version = "3", default-features = false, features = ["alloc"] }
+# Whether a pasted Monero key is the address's view key.
+curve25519-dalek = { version = "5", default-features = false, features = ["alloc"] }
+
+[dev-dependencies]
+# The library the box signed with before; its keys and signatures must match.
+ring = "0.17"
+
+[lints]
+workspace = true

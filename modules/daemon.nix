@@ -126,8 +126,8 @@ in
       legacy = [ (toString config.losos.admin.tokenFile) ];
     };
 
-    # The box's escrow key (backend/src/escrow_key.rs): with the edge's,
-    # one of the three keys a USDC payment held in escrow needs two of.
+    # The box's escrow key (backend/market-core/src/escrow.rs): with the
+    # edge's, one of the three keys a USDC payment in escrow needs two of.
     # Not rotatable: a deposit names the key it was paid with, and a new
     # value would leave every payment still held waiting on its deadline.
     losos.credentials.entries.market-escrow-key = {

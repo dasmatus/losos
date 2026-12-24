@@ -1064,23 +1064,11 @@
       "long-doc-comment": 1,
       "short-name": 2
     },
-    "backend/src/edge.rs": {
-      "constant": 24,
-      "free-function": 38,
-      "long-doc-comment": 11,
-      "short-name": 1
-    },
     "backend/src/erase.rs": {
       "constant": 4,
       "free-function": 21,
       "long-doc-comment": 2,
       "short-name": 23
-    },
-    "backend/src/escrow_key.rs": {
-      "constant": 1,
-      "free-function": 8,
-      "long-doc-comment": 3,
-      "short-name": 1
     },
     "backend/src/facade.rs": {
       "constant": 3,
@@ -1427,15 +1415,6 @@
       "long-doc-comment": 1,
       "short-name": 1
     },
-    "backend/src/market.rs": {
-      "constant": 27,
-      "free-function": 21,
-      "long-doc-comment": 4,
-      "short-name": 1
-    },
-    "backend/src/mesh_sign.rs": {
-      "long-doc-comment": 1
-    },
     "backend/src/mesh_sign/held.rs": {
       "long-doc-comment": 1
     },
@@ -1444,10 +1423,6 @@
       "free-function": 9,
       "long-doc-comment": 1,
       "short-name": 3
-    },
-    "backend/src/monero_key.rs": {
-      "constant": 2,
-      "free-function": 4
     },
     "backend/src/office/actix.rs": {
       "constant": 1,
@@ -1508,12 +1483,6 @@
       "long-doc-comment": 1,
       "short-name": 1
     },
-    "backend/src/receipt.rs": {
-      "constant": 1,
-      "free-function": 3,
-      "long-doc-comment": 1,
-      "short-name": 2
-    },
     "backend/src/recovery.rs": {
       "constant": 2,
       "free-function": 2
@@ -1528,12 +1497,6 @@
       "constant": 5,
       "free-function": 5,
       "long-doc-comment": 1
-    },
-    "backend/src/schizo.rs": {
-      "constant": 4,
-      "free-function": 6,
-      "long-doc-comment": 1,
-      "short-name": 1
     },
     "backend/src/sections.rs": {
       "constant": 2,
@@ -1693,20 +1656,10 @@
       "free-function": 2,
       "long-doc-comment": 2
     },
-    "backend/src/vouched.rs": {
-      "constant": 6,
-      "free-function": 5,
-      "long-doc-comment": 1
-    },
     "backend/src/windows.rs": {
       "constant": 4,
       "free-function": 4,
       "long-doc-comment": 2
-    },
-    "backend/src/zcash_key.rs": {
-      "constant": 5,
-      "free-function": 1,
-      "long-doc-comment": 1
     },
     "backend/tear/tests/sheets_core.rs": {
       "constant": 3

@@ -49,7 +49,9 @@ registrar), `backend/states` (every state and status word as one enum,
 `no_std`, shared by lososd, its plugins and the registrar), `backend/access` (the terminal envelope, a path dependency of
 lososd, the registrar and the client) over `backend/access-core` (its
 `no_std` rules), `backend/machine` over `backend/machine-core`, `backend/edge-path` (lososd's edge
-path rule, also read by LosOS Desktop's network machine), `backend/hivemind`
+path rule, also read by LosOS Desktop's network machine), `backend/{agents,edge,
+market,mesh,owner}-core` (lososd's rules with no I/O, `no_std`; `backend/src/`
+does the files, sockets and clocks around them), `backend/hivemind`
 and `backend/hivemind-server`, `backend/volumes`, `backend/plugins/*`
 (lososd's WebAssembly plugins, their SDK and WIT, linted for the host and
 wasm32), `backend/tear`, `edge/registrar/`, `edge/vercel/` (outside the
@@ -141,7 +143,7 @@ one hash, `installFor "<package>"`, the `nodeModules` passthru); `nix/tests/admi
   gateways only), each with its own group, `700` home and fscrypt domain
   (`fscrypt.nix` `mkDomain`), no passwords, `openssh` off. `losos.sharingLocally`
   opens `kindashared`; lososd refuses it without a Secondary-tier edge
-  (`edge::check_local_gate`, 409 `localGatewayRequired`) and pauses it like
+  (`edge::Gate::local`, 409 `localGatewayRequired`) and pauses it like
   sharing. `lososInternal.sideUser` (`shared` while in the mesh, else
   `kindashared`) is the account mail, Mesh CI and the knowledge bases run as;
   `sideLive` gates them. Chat and calls are not among them: they run on
@@ -1409,7 +1411,7 @@ A separate `midnight-reboot.timer` reboots unconditionally at 00:07 with
   `edgeRequired`; enable-only, so a box can always leave). A sharing box
   that then finds no edge for `losos.proxy.pauseSharingAfter` (600 s) turns
   `sharingMyStorage` off itself and back on a minute after one answers
-  (`edge::sharing_step`, `State::sharing_paused_at`, `/api/edge`'s
+  (`edge::OutageClock::step`, `State::sharing_paused_at`, `/api/edge`'s
   `sharingPausedAt`); only its own pause is undone, and a box that never
   reached an edge while sharing (the shared side's VM tests) is never
   paused. On top of that,

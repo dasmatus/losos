@@ -1752,7 +1752,7 @@
       "GET /api/agents/grants": {
         "auth": true,
         "out": "{\"write\": bool, \"admin\": bool, \"secure\": bool}",
-        "note": "What the signed-in person lets the AI tools on their computers do beyond reading (src/agents/grants.rs, $LOSOS_STATE_DIR/agent-grants.json): change things, act as the administrator they are, and reach super duper secure messaging. All off until the person turns them on. A person only; 403 for anyone else."
+        "note": "What the signed-in person lets the AI tools on their computers do beyond reading (agents-core/src/grants.rs, $LOSOS_STATE_DIR/agent-grants.json): change things, act as the administrator they are, and reach super duper secure messaging. All off until the person turns them on. A person only; 403 for anyone else."
       },
       "POST /api/agents/grants": {
         "auth": true,

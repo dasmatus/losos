@@ -44,13 +44,8 @@ rustix = { version = "1", features = ["event", "fs", "process", "rand"] }
 
 # Ed25519 verification of an edge's identity (`edge.rs`): is the edge the box
 # found one LosOS runs, or a company's own? The same crate edge/registrar
-# signs with, so the two sides cannot disagree on the primitive. It also
-# signs the box's escrow agreements on Solana (`escrow_key.rs`).
+# signs with, so the two sides cannot disagree on the primitive.
 ring = "0.17"
-# The box's escrow key on EVM networks (`escrow_key.rs`): secp256k1 and the
-# keccak of EIP-712, the versions already in the lock.
-k256 = { version = "0.14", default-features = false, features = ["ecdsa", "std"] }
-sha3 = "0.12"
 tracing-subscriber = { version = "0.3", features = ["env-filter"] }
 # The `Stream` trait, to read an uploaded disk image off the request a chunk
 # at a time (`vm_upload.rs`) rather than holding gigabytes in memory.
@@ -64,6 +59,13 @@ losos-jobs = { path = "jobs" }
 losos-states = { path = "states" }
 # The path rule, which edge to use; LosOS Desktop's network machine shares it.
 losos-edge-path = { path = "edge-path" }
+# The rules lososd goes by, no_std and with no I/O: src/{agents,edge,market,
+# mesh_*,receipt,schizo,vouched} do the files, sockets and clocks around them.
+losos-agents-core = { path = "agents-core" }
+losos-edge-core = { path = "edge-core" }
+losos-market-core = { path = "market-core" }
+losos-mesh-core = { path = "mesh-core" }
+losos-owner-core = { path = "owner-core" }
 # losos-project/common's generic parts, shared with LosOS Desktop:
 losos-trace = { git = "https://github.com/losos-project/common", rev = "3f38aa1b1040a428c37cf07f2204f33283270a61" }
 losos-grow = { git = "https://github.com/losos-project/common", rev = "3f38aa1b1040a428c37cf07f2204f33283270a61" }
@@ -99,11 +101,6 @@ losos-page = { path = "plugins/page" }
 losos-ai-guard.workspace = true # how the issue helpers ask the model
 # The store's launch checks (src/store/launch.rs).
 regex = "1"
-
-# The Monero key check (`monero_key.rs`): the key the owner pasted must be
-# the address's view key, never its spend key, before it goes to the edge.
-# The same major as the access crate's rPGP, so the lock keeps one copy.
-curve25519-dalek = "5"
 
 # Text inside the owner's files for the admin pages' palette
 # (src/textsearch/, the losos-search binary). SQLite's FTS5 is the index: one

@@ -6456,6 +6456,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "losos-agents-core"
+version = "0.1.0"
+dependencies = [
+ "serde",
+ "serde_json",
+ "thiserror 2.0.21",
+]
+
+[[package]]
 name = "losos-ai-guard"
 version = "0.1.0"
 dependencies = [
@@ -6515,19 +6524,19 @@ dependencies = [
  "base64 0.23.1",
  "chrono",
  "clap",
- "curve25519-dalek 5.1.0",
  "flate2",
  "futures-core",
  "futures-util",
  "httpdate",
  "if-addrs",
  "image",
- "k256 0.14.0",
  "kamadak-exif",
  "losos-access",
+ "losos-agents-core",
  "losos-ai-guard",
  "losos-backup",
  "losos-credentials",
+ "losos-edge-core",
  "losos-edge-path",
  "losos-gate",
  "losos-grow",
@@ -6535,8 +6544,11 @@ dependencies = [
  "losos-installer-core",
  "losos-jobs",
  "losos-logs",
+ "losos-market-core",
  "losos-mdx",
+ "losos-mesh-core",
  "losos-names",
+ "losos-owner-core",
  "losos-page",
  "losos-plugin-host",
  "losos-report",
@@ -6565,7 +6577,6 @@ dependencies = [
  "serde_json",
  "serde_yaml",
  "sha1",
- "sha3 0.12.0",
  "similar",
  "str0m",
  "tar",
@@ -6582,6 +6593,18 @@ dependencies = [
  "yrs",
  "zbus",
  "zip",
+]
+
+[[package]]
+name = "losos-edge-core"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "losos-edge-path",
+ "losos-state-core",
+ "serde",
+ "serde_json",
+ "thiserror 2.0.21",
 ]
 
 [[package]]
@@ -6739,6 +6762,24 @@ dependencies = [
 ]
 
 [[package]]
+name = "losos-market-core"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "curve25519-dalek 5.1.0",
+ "ed25519-dalek 3.0.0",
+ "k256 0.14.0",
+ "losos-jobs",
+ "losos-state-core",
+ "ring 0.17.14",
+ "serde",
+ "serde_json",
+ "sha2 0.11.3",
+ "sha3 0.12.0",
+ "thiserror 2.0.21",
+]
+
+[[package]]
 name = "losos-mdx"
 version = "0.1.0"
 source = "git+https://github.com/losos-project/common?rev=3f38aa1b1040a428c37cf07f2204f33283270a61#3f38aa1b1040a428c37cf07f2204f33283270a61"
@@ -6752,8 +6793,31 @@ dependencies = [
 ]
 
 [[package]]
+name = "losos-mesh-core"
+version = "0.1.0"
+dependencies = [
+ "base64 0.23.1",
+ "ed25519-dalek 3.0.0",
+ "losos-state-core",
+ "serde",
+ "serde_json",
+ "sha2 0.11.3",
+ "thiserror 2.0.21",
+]
+
+[[package]]
 name = "losos-names"
 version = "0.1.0"
+
+[[package]]
+name = "losos-owner-core"
+version = "0.1.0"
+dependencies = [
+ "serde",
+ "serde_json",
+ "sha2 0.11.3",
+ "thiserror 2.0.21",
+]
 
 [[package]]
 name = "losos-page"

@@ -454,7 +454,7 @@ fn leave_edge<L: Losos>(l: &mut L) -> Outside {
                 .into_iter()
                 .flatten()
                 .filter_map(|d| d["domain"].as_str())
-                .filter(|d| crate::market::valid_domain(d))
+                .filter(|d| crate::market::Name::is_domain(d))
                 .map(str::to_string)
                 .collect();
             for domain in names {

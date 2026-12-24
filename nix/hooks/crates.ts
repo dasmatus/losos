@@ -50,6 +50,7 @@ export function hookCratesFor(files: string): string[] {
       want.add("admin-ui/tui");
     }
     if (f.startsWith("backend/installer-core/") || f.startsWith("backend/state-core/")) want.add("backend");
+    if (/^backend\/(agents|edge|market|mesh|owner)-core\//.test(f)) want.add("backend");
     if (f.startsWith("backend/machine-core/")) want.add("backend/machine");
     if (f.startsWith("backend/jobs/") || f.startsWith("backend/states/")) {
       for (const c of ["backend", "edge/registrar", "edge/vercel"]) want.add(c);

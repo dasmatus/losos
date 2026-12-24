@@ -346,7 +346,7 @@ pkgs.testers.nixosTest {
     assert code == "200", f"change to mesh after the edge returned answered {code}: {body!r}"
 
     # 8. Sharing pauses by itself when every edge stays away, and comes back
-    #    when one answers (crate::edge::sharing_step). The box shares
+    #    when one answers (crate::edge::OutageClock::step). The box shares
     #    through the edges that just came back; the rebuild that turned it on
     #    fails on its own, and nothing is written over a running one.
     def sharing_line():

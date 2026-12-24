@@ -1,6 +1,6 @@
 # nixos-test-vms config for kindashared: sharing with the local gateways of
 # the box's own network and nothing further (losos.sharingLocally,
-# backend/src/edge.rs `check_local_gate`, backend/src/losos.rs
+# backend/edge-core/src/gates.rs `Gate::local`, backend/src/losos.rs
 # `local_sharing_tick`).
 #
 # Three VMs on one LAN:

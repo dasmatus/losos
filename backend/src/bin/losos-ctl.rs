@@ -434,7 +434,7 @@ fn main() -> ExitCode {
 
     // The domain check is local too: it is delv and nothing of lososd's.
     if let Command::EdgeDomain { url } = &cli.command {
-        let Some(name) = losos_ctl::edge::domain_of(url) else {
+        let Some(name) = losos_ctl::edge::DomainCheck::name_of(url) else {
             eprintln!("losos-ctl: {url} is not an https:// name");
             return ExitCode::FAILURE;
         };
