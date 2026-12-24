@@ -332,7 +332,9 @@ startet nicht von selbst wieder. lososd startet den Daemon dann neu, bis die Box
 dabei ist.
 
 Ist der Schlüssel verloren, etwa weil das TPM gelöscht wurde, kann nichts die
-Kopie dieser Box wieder öffnen. Bietet eine gekoppelte Box einen Swarm an,
+Kopie dieser Box wieder öffnen. Dasselbe gilt, wenn beim ersten Sperren eines
+Swarms der Strom ausfällt, nachdem Docker den Schlüssel erzeugt und bevor
+lososd ihn versiegelt hat. Bietet eine gekoppelte Box einen Swarm an,
 gibt die Box ihre gesperrte Kopie auf und tritt als neuer Knoten wieder bei.
 Eine Box, die allein ist, bleibt gesperrt. **Einstellungen → Mesh → Docker
 Swarm** sagt das, und du kannst dort den Swarm verlassen und einen neuen

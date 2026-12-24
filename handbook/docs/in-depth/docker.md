@@ -303,7 +303,9 @@ port 2377. When they do not, Docker stops its Swarm, and a locked one does not
 start again by itself, so lososd restarts the daemon until it gets in.
 
 If the key is lost, for instance because the TPM was cleared, nothing can
-open that box's copy again. When a paired box offers a Swarm, the box gives
+open that box's copy again. The same goes for a power cut in the moment
+between Docker making the key and lososd sealing it, the first time a Swarm
+is locked. When a paired box offers a Swarm, the box gives
 its locked copy up and joins again as a new node. A box on its own stays
 locked, and **Settings → Mesh → Docker Swarm** says so and lets you leave the
 Swarm and start another; the services of the old one are gone. An edge in

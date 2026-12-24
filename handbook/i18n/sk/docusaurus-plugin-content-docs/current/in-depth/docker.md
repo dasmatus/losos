@@ -306,7 +306,9 @@ Ak sa nedostanú, Docker svoj Swarm zastaví a zamknutý sa sám znova nespustí
 lososd preto démona reštartuje, kým sa box nepripojí.
 
 Ak sa kľúč stratí, napríklad preto, že niekto vymazal TPM, kópiu tohto boxu už
-nič neotvorí. Keď spárovaný box ponúka Swarm, box sa svojej zamknutej kópie
+nič neotvorí. To isté platí, ak pri prvom zamknutí Swarmu vypadne prúd v
+chvíli, keď Docker kľúč už vytvoril a lososd ho ešte nezapečatil. Keď
+spárovaný box ponúka Swarm, box sa svojej zamknutej kópie
 vzdá a pripojí sa znova ako nový uzol. Box, ktorý je sám, ostane zamknutý.
 **Nastavenia → Mesh → Docker Swarm** to ukáže a môžete tam Swarm opustiť a
 vytvoriť nový; služby toho starého sú preč. Aj pri bráne v tomto stave musí
