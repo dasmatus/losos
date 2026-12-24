@@ -57,8 +57,7 @@ futures-core = { version = "0.3", default-features = false }
 
 # Access tokens and the terminal client's envelope (docs/terminal-access.md).
 losos-access = { path = "access" }
-# The edge's GraphQL as a box asks it, from the files the edge serves.
-losos-edge-graph = { path = "../edge/graph" }
+losos-edge-graph = { path = "../edge/graph" } # the edge's GraphQL, as a box asks it
 # The GraphQL API over lososd's own routes (src/graph.rs, graphql/).
 losos-graph = { path = "graph" }
 # Run-once jobs on the Swarm (src/jobs/), the same rules the edge runs.
@@ -66,6 +65,11 @@ losos-jobs = { path = "jobs" }
 losos-states = { path = "states" }
 # Which edge to use (src/edge.rs), shared with LosOS Desktop's network machine.
 losos-edge-path = { path = "edge-path" }
+# The rules of Mesh CI, of calls and of the log reader, without std; src/ci/,
+# src/calls/ and src/logs/ re-export them and do the I/O.
+losos-ci-core = { path = "ci-core" }
+losos-calls-core = { path = "calls-core" }
+losos-logs-core = { path = "logs-core" }
 # The people, group and sign-in rules (src/people.rs, src/signon/), no_std.
 losos-people-core = { path = "people-core" }
 losos-sign-in-core = { path = "sign-in-core" }
@@ -102,8 +106,7 @@ losos-gate = { workspace = true }
 # lososd's basic plugin's markup, so they look alike while lososd is down.
 losos-page = { path = "plugins/page" }
 losos-ai-guard.workspace = true # how the issue helpers ask the model
-# The store's launch checks (src/store/launch.rs).
-regex = "1"
+regex = "1" # the store's launch checks (src/store/launch.rs)
 
 # The Monero key check (`monero_key.rs`): the key the owner pasted must be
 # the address's view key, never its spend key, before it goes to the edge.
@@ -119,8 +122,7 @@ rusqlite = { version = "0.44", features = ["bundled"] }
 # The text of ODF and Office Open XML documents is XML inside a zip. Only
 # deflate, the one method office suites write.
 zip = { version = "9", default-features = false, features = ["deflate-flate2-zlib-rs"] }
-# The walk over the owner's files. Already in the lock file.
-walkdir = "3"
+walkdir = "3" # the walk over the owner's files
 # Apps the builder writes are JSX (src/jsx.rs): parsed for the mistakes a
 # small model makes, then compiled to a plain script for the app frame, once,
 # on the box.
@@ -206,8 +208,6 @@ pgp = { version = "0.22", default-features = false }
 sha1 = "0.11"
 
 [dev-dependencies]
-# Runs the edge's schema against every call the box makes (src/edge_call/).
-losos-graph = { path = "graph" }
 # The CLI book's integration-testing trio: run the real binary, assert on its
 # output, and give it a throwaway filesystem.
 assert_cmd = "2"

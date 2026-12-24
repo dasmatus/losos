@@ -17,7 +17,8 @@
 //! The edge knows enough to knock on the call, never enough to hear it.
 
 use crate::edge_call::{EdgeCall, Schemes};
-use anyhow::{bail, Context};
+use anyhow::Context;
+use losos_calls_core::guest_link::GuestLink;
 use losos_edge_graph::Who;
 use std::path::PathBuf;
 use std::time::Duration;
@@ -57,33 +58,11 @@ impl Edge {
         let (status, answer) = tokio::time::timeout(ASK_WITHIN, asked)
             .await
             .context("the edge did not answer")??;
-        if status != 200 {
-            let why = String::from_utf8_lossy(&answer);
-            bail!("the edge answered {status} {}", why.trim());
-        }
-        let url = serde_json::from_slice::<serde_json::Value>(&answer)?
-            .get("url")
-            .and_then(|u| u.as_str())
-            .map(str::to_owned)
-            .context("the edge's answer has no url")?;
-        check_link(&url, call, invite)?;
-        Ok(url)
+        let said = format!("{}\n{status}", String::from_utf8_lossy(&answer));
+        GuestLink { call, invite }
+            .read(&said, "")
+            .map_err(anyhow::Error::msg)
     }
-}
-
-/// A link is `https://<host>/calls/guest/?call=<call>&invite=<invite>`:
-/// whatever the edge says, the page gets nothing else to hand out.
-pub(crate) fn check_link(url: &str, call: &str, invite: &str) -> anyhow::Result<()> {
-    let rest = url.strip_prefix("https://").context("not an https link")?;
-    let (host, tail) = rest.split_once('/').context("no path")?;
-    let host_ok = !host.is_empty()
-        && host
-            .bytes()
-            .all(|b| b.is_ascii_alphanumeric() || b".-:[]".contains(&b));
-    if !host_ok || tail != format!("calls/guest/?call={call}&invite={invite}") {
-        bail!("an unexpected link: {url}");
-    }
-    Ok(())
 }
 
 #[cfg(test)]

@@ -34,6 +34,24 @@
       "why": "The rules under backend/access, no_std + alloc: tokens, the sealed call's shape and freshness, and a gateway's TPM, certificate, boot log and fee checks. backend/access re-exports them, so nothing else depends on it."
     },
     {
+      "path": "backend/calls-core",
+      "fmt": true,
+      "test": true,
+      "why": "The rules of a call: who may start and join one, and its messages. no_std + alloc; backend/src/calls does the I/O."
+    },
+    {
+      "path": "backend/ci-core",
+      "fmt": true,
+      "test": true,
+      "why": "Mesh CI's rules: expressions, workflows, the plan and the runner's steps. no_std + alloc; backend/src/ci does the I/O."
+    },
+    {
+      "path": "backend/logs-core",
+      "fmt": true,
+      "test": true,
+      "why": "The log reader's rules: who may read, and what lososd answered. no_std + alloc; backend/src/logs does the I/O."
+    },
+    {
       "path": "backend/db",
       "fmt": true,
       "test": true,

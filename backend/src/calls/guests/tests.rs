@@ -35,23 +35,6 @@ impl Ids {
     }
 }
 
-#[test]
-fn only_a_link_to_this_call_on_a_plain_host_passes() {
-    let (call, invite) = (Ids::call(), Ids::invite());
-    let good = format!("https://mattbox.losos.cfd/calls/guest/?call={call}&invite={invite}");
-    check_link(&good, call, invite).unwrap();
-    for bad in [
-        format!("http://mattbox.losos.cfd/calls/guest/?call={call}&invite={invite}"),
-        format!("https://evil.example@mattbox/calls/guest/?call={call}&invite={invite}"),
-        format!("https://mattbox.losos.cfd/calls/guest/?call={invite}&invite={call}"),
-        format!("https://mattbox.losos.cfd/calls/guest/?call={call}&invite={invite}#x"),
-        format!("https://mattbox.losos.cfd/other/?call={call}&invite={invite}"),
-        "javascript:alert(1)".to_string(),
-    ] {
-        assert!(check_link(&bad, call, invite).is_err(), "{bad}");
-    }
-}
-
 #[tokio::test]
 async fn a_new_edge_makes_the_link_over_graphql() {
     let said = json!({ "data": { "callGuestLink": { "url": Ids::link() } } });
