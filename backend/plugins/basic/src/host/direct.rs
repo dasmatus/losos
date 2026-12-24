@@ -2,6 +2,7 @@
 //! run claims the box as nobody, then acts with the spare key it was given.
 
 use super::{Answer, Forwarded};
+use alloc::format;
 use losos_plugin::{http, Config, Log};
 use serde_json::Value;
 

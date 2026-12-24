@@ -3,6 +3,7 @@
 
 use super::Problem;
 use crate::ReportText;
+use alloc::{borrow::ToOwned, string::String};
 
 impl Problem {
     /// The unit without the part that names one app or instance

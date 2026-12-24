@@ -1,6 +1,8 @@
 //! Where a text starts to loop: a sentence said again, or the same few
 //! words over and over with no sentence end between them.
 
+use alloc::{string::String, vec::Vec};
+
 /// Sizes the detector works with, in characters or words.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Size {

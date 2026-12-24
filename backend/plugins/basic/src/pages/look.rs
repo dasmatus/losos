@@ -1,6 +1,8 @@
 //! screens/settings/pane-look.tsx without script: the swatches of the
 //! backgrounds, the person's own picture when there is one, and the veil.
 
+use alloc::string::{String, ToString};
+use alloc::{format, vec, vec::Vec};
 use losos_page::html::{el, Html};
 use losos_page::i18n::{Messages, Var};
 use losos_page::ui::{self, Size, Variant};

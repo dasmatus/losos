@@ -3,6 +3,9 @@
 //! (screens/wizard/progress.ts). Never the password, nor the spare key,
 //! which has a cookie of its own.
 
+use alloc::string::{String, ToString};
+use alloc::{format, vec::Vec};
+
 /// The wizard's steps, in order.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Step {

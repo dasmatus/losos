@@ -1,5 +1,7 @@
 //! What a job's Swarm tasks say about it.
 
+use alloc::string::{String, ToString};
+use alloc::vec::Vec;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
