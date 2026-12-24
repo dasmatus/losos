@@ -2098,7 +2098,7 @@ export interface BoundWallet {
   /** What public DNS showed of each of the box's names when the edge last
    *  looked: `found` means a buyer's wallet finds it. A name not looked up
    *  yet is absent, and so is the map on an edge that predates the check. */
-  published?: Record<string, DomainWalletSeen>;
+  published?: Record<string, DomainWalletSeen> | null;
   published_at?: number | null;
 }
 

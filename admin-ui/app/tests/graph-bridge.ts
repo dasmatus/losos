@@ -5,7 +5,7 @@
 
 import type { BrowserContext } from 'playwright';
 import { areas, schemaRoot } from '../scripts/graph/areas.ts';
-import { readSchema, type SchemaFile } from '../scripts/graph/schema.ts';
+import { type Member, readSchema, type SchemaFile } from '../scripts/graph/schema.ts';
 import { answerInPage } from './graph-page.ts';
 
 /** One area, as plain data for the page. */
@@ -13,9 +13,16 @@ export interface BridgeArea {
   base: string;
   endpoint: string;
   /** Each root field's route and the type it answers with. */
-  roots: Record<string, { method: string; path: string; type: string }>;
-  /** Each type's fields: what they hold and whether they are always there. */
-  types: Record<string, Record<string, { type: string; required: boolean }>>;
+  roots: Record<string, { method: string; path: string; type: string; given: Record<string, BridgeMember> }>;
+  /** Each type's fields. */
+  types: Record<string, Record<string, BridgeMember>>;
+}
+
+/** What a field or an argument holds, and whether it is always there. */
+export interface BridgeMember {
+  type: string;
+  required: boolean;
+  list: boolean;
 }
 
 class Bridge {
@@ -36,13 +43,18 @@ class Bridge {
     const roots: BridgeArea['roots'] = {};
     const types: BridgeArea['types'] = {};
     for (const file of files) {
-      for (const root of file.roots) roots[root.name] = { method: root.method, path: root.path, type: root.type.name };
-      for (const type of file.types) {
-        const members = type.members.map((m) => [m.name, { type: m.type.name, required: m.type.required }] as const);
-        types[type.name] = Object.fromEntries(members);
+      for (const root of file.roots) {
+        roots[root.name] = { method: root.method, path: root.path, type: root.type.name, given: Bridge.members(root.given) };
       }
+      for (const type of file.types) types[type.name] = Bridge.members(type.members);
     }
     return { roots, types };
+  }
+
+  private static members(members: Member[]): Record<string, BridgeMember> {
+    return Object.fromEntries(
+      members.map(({ name, type }) => [name, { type: type.name, required: type.required, list: type.item !== null }]),
+    );
   }
 }
 

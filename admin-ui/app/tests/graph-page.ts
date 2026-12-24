@@ -2,7 +2,7 @@
  * window.fetch and answers what is posted to a GraphQL endpoint. Playwright
  * sends the function as text, so everything it uses is inside it. */
 
-import type { BridgeArea } from './graph-bridge.ts';
+import type { BridgeArea, BridgeMember } from './graph-bridge.ts';
 
 interface Pick {
   name: string;
@@ -58,10 +58,36 @@ export function answerInPage(areas: BridgeArea[]): void {
     return kept;
   }
 
+  /** Throws where the box would refuse what a page gives it. */
+  function check(area: BridgeArea, member: BridgeMember, value: unknown, at: string): void {
+    if (value === undefined || value === null) {
+      if (member.required) throw new Error(`the schema wants ${at}`);
+      return;
+    }
+    if (member.list) {
+      if (!Array.isArray(value)) throw new Error(`the schema wants a list for ${at}`);
+      for (const item of value) check(area, { ...member, list: false }, item, at);
+      return;
+    }
+    const members = area.types[member.type];
+    if (members !== undefined) {
+      const held = value as Record<string, unknown>;
+      for (const name of Object.keys(held)) {
+        if (members[name] === undefined && held[name] !== undefined) throw new Error(`the schema's ${member.type} has no ${name}`);
+      }
+      for (const [name, inner] of Object.entries(members)) check(area, inner, held[name], `${at}.${name}`);
+      return;
+    }
+    const wanted = { String: 'string', ID: 'string', Boolean: 'boolean', Int: 'number', Float: 'number' }[member.type];
+    const fits = wanted === undefined || typeof value === wanted;
+    if (!fits || (member.type === 'Int' && !Number.isInteger(value))) throw new Error(`the schema wants ${member.type} for ${at}`);
+  }
+
   /** The request a field's arguments make of its route. */
   function requestOf(area: BridgeArea, pick: Pick, variables: Record<string, unknown>, sent: RequestInit): [string, RequestInit] {
     const root = area.roots[pick.name];
     if (root === undefined) throw new Error(`the schema has no field ${pick.name}`);
+    for (const [name, member] of Object.entries(root.given)) check(area, member, variables[pick.given[name] ?? ''], `${pick.name}.${name}`);
     const headers = new Headers(sent.headers);
     headers.delete('Content-Type');
     const init: RequestInit = { ...sent, method: root.method, headers };

@@ -100,7 +100,7 @@ export function useDomains(enabled: boolean): DomainsData {
   const waiting =
     state.kind === "ready" &&
     (state.domains.some((d) => d.status === "waiting" || (state.wallet !== null && d.wallet === null)) ||
-      (state.wallet?.published !== undefined &&
+      (state.wallet?.published != null &&
         state.names.some((name) => state.wallet?.published?.[name] !== "found")));
   React.useEffect(() => {
     if (!enabled || !waiting) return;

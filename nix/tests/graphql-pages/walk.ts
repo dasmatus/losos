@@ -52,7 +52,8 @@ async function read(path: string, response: Answer): Promise<void> {
   const body = JSON.parse(text) as { data?: object | null; errors?: Refusal[] };
   for (const field of Object.keys(body.data ?? {})) fields.add(field);
   for (const refusal of body.errors ?? []) {
-    if (!expected(refusal)) faults.push(`${path}: ${JSON.stringify(refusal)}`);
+    if (expected(refusal)) console.log(`  refused on ${path}: ${JSON.stringify(refusal)}`);
+    else faults.push(`${path}: ${JSON.stringify(refusal)}`);
   }
 }
 
