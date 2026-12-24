@@ -4,7 +4,10 @@ import { type NotificationAction, readActions } from "@/lib/notification-actions
  * localStorage, and the reading of it back, which trusts nothing there. */
 
 export enum Store {
-  Key = "losos.notificationCentre.v1",
+  /** One key a person, named by lib/notification-owner.ts. */
+  Prefix = "losos.notificationCentre.v2.",
+  /** The one list everybody on this browser used to share. */
+  Shared = "losos.notificationCentre.v1",
   /* Long enough to be a history, short enough not to grow without bound in a
    * browser that stays signed in for months. Only the oldest entries fall off. */
   MaxEntries = 300,
@@ -78,9 +81,9 @@ function readEntry(value: unknown): NotificationEntry | null {
   };
 }
 
-export function readState(): NotificationState {
+export function readState(owner: string): NotificationState {
   try {
-    const raw = window.localStorage.getItem(Store.Key);
+    const raw = window.localStorage.getItem(Store.Prefix + owner);
     if (raw === null) return emptyHistory;
     const parsed: unknown = JSON.parse(raw);
     if (!isRecord(parsed) || !Array.isArray(parsed.entries)) return emptyHistory;
@@ -94,5 +97,22 @@ export function readState(): NotificationState {
   } catch {
     /* Private window, a broken old value: start empty rather than fail. */
     return emptyHistory;
+  }
+}
+
+export function writeState(owner: string, state: NotificationState): void {
+  try {
+    window.localStorage.setItem(Store.Prefix + owner, JSON.stringify(state));
+  } catch {
+    /* Storage can be full or refused; the in-memory list still works. */
+  }
+}
+
+/** The shared list names nobody, so nobody is shown it. */
+export function dropSharedHistory(): void {
+  try {
+    window.localStorage.removeItem(Store.Shared);
+  } catch {
+    /* Nothing stored. */
   }
 }

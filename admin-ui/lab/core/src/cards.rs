@@ -134,7 +134,7 @@ impl Diagram {
         }
         self.checkpoint(None);
         let out = card.json();
-        self.canvas.nodes.push(card);
+        self.canvas.nodes.push(card.into());
         Ok(json!({ "node": out }))
     }
 

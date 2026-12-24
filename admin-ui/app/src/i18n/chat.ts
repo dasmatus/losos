@@ -36,7 +36,6 @@ export default defineMessages({
   "chat.office.comment.in": { en: "Comment on {name}", sk: "Komentár k {name}", de: "Kommentar zu {name}" },
   "chat.office.comment.open": { en: "Open the sentence", sk: "Otvoriť vetu", de: "Satz öffnen" },
   "chat.back": { en: "Back to the list", sk: "Späť na zoznam", de: "Zurück zur Liste" },
-
   "chat.offline": {
     en: "The box is not answering. Chat reconnects by itself.",
     sk: "Box neodpovedá. Chat sa pripojí znova sám.",
@@ -144,6 +143,7 @@ export default defineMessages({
   "chat.media.open": { en: "Open the picture", sk: "Otvoriť obrázok", de: "Bild öffnen" },
   "chat.media.viewer": { en: "Picture", sk: "Obrázok", de: "Bild" },
   "chat.media.failed": { en: "This file did not load.", sk: "Tento súbor sa nenačítal.", de: "Diese Datei wurde nicht geladen." },
+  "chat.media.play": { en: "Play {name}, {size}", sk: "Prehrať {name}, {size}", de: "{name} abspielen, {size}" },
   "chat.media.download": { en: "Download {name}", sk: "Stiahnuť {name}", de: "{name} herunterladen" },
 
   // ── notices in the timeline ──

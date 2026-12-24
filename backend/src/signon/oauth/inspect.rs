@@ -95,6 +95,12 @@ impl Oauth {
             }
             return Ok(json!({ "active": false }));
         }
+        if !self.still_held(&row) {
+            if let Err(e) = self.grants.end_grant(&row.grant_id) {
+                tracing::error!(error = %e, "ending an old grant");
+            }
+            return Ok(json!({ "active": false }));
+        }
         Ok(json!({
             "active": true,
             "client_id": row.client,

@@ -9,7 +9,7 @@ use losos_edge_graph::Who;
 use reqwest::StatusCode;
 use serde_json::json;
 
-use super::{Answered, EdgeClient, Limit, Unanswered};
+use super::{AnswerLimit, Answered, EdgeClient, Limit, Unanswered};
 
 /// Something at the edge's address: every POST is answered by `says`, and
 /// its path is kept.
@@ -179,10 +179,12 @@ async fn a_redirect_to_another_page_is_no_answer() {
 async fn an_endless_answer_is_cut_off() {
     let edge = Front::start(|path| match path {
         "/graphql" => StatusCode::NOT_FOUND.into_response(),
-        _ => "1".repeat(Limit::AnswerBytes as usize + 1).into_response(),
+        _ => "1"
+            .repeat(AnswerLimit::Heartbeat as usize + 1)
+            .into_response(),
     })
     .await;
     let http = reqwest::Client::new();
     let fault = edge.register(&EdgeClient::new(http)).await.unwrap_err();
-    assert!(matches!(fault, Unanswered::TooLong), "{fault}");
+    assert!(matches!(fault, Unanswered::Unread(_)), "{fault}");
 }

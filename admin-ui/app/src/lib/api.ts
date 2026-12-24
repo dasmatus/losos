@@ -2628,6 +2628,8 @@ export interface ProblemReport {
   title: string;
   /** The whole issue body, Markdown, exactly as it would be sent. */
   body: string;
+  /** Names this text: sending it asks for it by this. */
+  digest: string;
 }
 
 /** GET /api/problems/{id} — the report, written now from the box's records. */
@@ -2646,14 +2648,12 @@ export type ProblemSending =
 /** POST /api/problems/{id}/send — start the sign-in and the sending. */
 export function postProblemSend(
   id: string,
-  note: string,
-  options: RequestOptions = {},
+  send: { note: string; digest: string },
 ): Promise<ProblemSending> {
   return call<ProblemSending>(`/api/problems/${encodeURIComponent(id)}/send`, {
-    ...options,
     method: "POST",
     contentType: "application/json",
-    body: JSON.stringify({ note }),
+    body: JSON.stringify(send),
   });
 }
 

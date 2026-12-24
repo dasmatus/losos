@@ -110,7 +110,7 @@ impl Diagram {
         Patch(o).apply_to_arrow(&mut e)?;
         self.checkpoint(None);
         let v = e.json();
-        self.canvas.edges.push(e);
+        self.canvas.edges.push(e.into());
         Ok(json!({ "edge": v }))
     }
 

@@ -11,6 +11,7 @@ use serde::Serialize;
 use tokio::time::Instant;
 
 use crate::action::Action;
+use crate::bounded::{AnswerLimit, BodyFault, BoundedBody};
 
 #[cfg(test)]
 mod tests;
@@ -39,13 +40,11 @@ pub(crate) enum Unanswered {
     Elsewhere(String),
     #[error("the answer is not the edge's: it is no JSON")]
     NotJson,
-    #[error("the answer is too long")]
-    TooLong,
+    #[error(transparent)]
+    Unread(#[from] BodyFault),
 }
 
 enum Limit {
-    /// The largest answer read, the same as the edge's own limit.
-    AnswerBytes = 4 * 1024 * 1024,
     /// How long an edge without GraphQL is not asked for it again. Edges
     /// update at night, so an hour finds the new one soon enough.
     LookAgainSecs = 3600,
@@ -82,13 +81,13 @@ impl EdgeClient {
         who: Who<'_>,
     ) -> Result<Answered, Unanswered> {
         if let Some(ask) = self.ask(base, path, body, who) {
-            if let Some(answered) = self.over_graph(base, &ask).await? {
+            if let Some(answered) = self.over_graph(base, path, &ask).await? {
                 return Ok(answered);
             }
             self.remember(base);
         }
         let request = self.http.post(format!("{base}{path}")).json(body);
-        let answered = self.send(request).await?;
+        let answered = self.send(request, Self::limit(path)).await?;
         let empty = answered.body.trim().is_empty();
         if answered.status.is_success() && !empty && !answered.is_json() {
             return Err(Unanswered::NotJson);
@@ -106,13 +105,18 @@ impl EdgeClient {
     }
 
     /// The route's answer out of the edge's GraphQL; `None` when it has none.
-    async fn over_graph(&self, base: &str, ask: &Ask) -> Result<Option<Answered>, Unanswered> {
+    async fn over_graph(
+        &self,
+        base: &str,
+        path: &str,
+        ask: &Ask,
+    ) -> Result<Option<Answered>, Unanswered> {
         let request = self
             .http
             .post(format!("{base}{}", EdgeGraph::path()))
             .header(header::CONTENT_TYPE, "application/json")
             .body(ask.body.clone());
-        let said = self.send(request).await?;
+        let said = self.send(request, Self::limit(path)).await?;
         if said.status.is_success() && !said.is_json() {
             return Err(Unanswered::NotJson);
         }
@@ -127,25 +131,30 @@ impl EdgeClient {
 
     /// Sends one request. A redirect may lead to an edge's new address, but
     /// not to another page.
-    async fn send(&self, request: RequestBuilder) -> Result<Answered, Unanswered> {
+    async fn send(
+        &self,
+        request: RequestBuilder,
+        limit: AnswerLimit,
+    ) -> Result<Answered, Unanswered> {
         let request = request.build()?;
         let asked = request.url().clone();
-        let mut response = self.http.execute(request).await?;
+        let response = self.http.execute(request).await?;
         let from = response.url();
         if from.path() != asked.path() {
             let place = from.host_str().unwrap_or_default();
             return Err(Unanswered::Elsewhere(format!("{place}{}", from.path())));
         }
         let status = response.status();
-        let mut body = Vec::new();
-        while let Some(chunk) = response.chunk().await? {
-            if body.len() + chunk.len() > Limit::AnswerBytes as usize {
-                return Err(Unanswered::TooLong);
-            }
-            body.extend_from_slice(&chunk);
-        }
-        let body = String::from_utf8_lossy(&body).into_owned();
+        let body = response.text_within(limit).await?;
         Ok(Answered { status, body })
+    }
+
+    /// How much of `path`'s answer is read, whichever way it is asked.
+    fn limit(path: &str) -> AnswerLimit {
+        match path {
+            "/relay" => AnswerLimit::Relay,
+            _ => AnswerLimit::Heartbeat,
+        }
     }
 
     fn lacks_graph(&self, base: &str) -> bool {

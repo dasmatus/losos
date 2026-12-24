@@ -1,8 +1,9 @@
 //! One worksheet's XML: its cells, their values and formulas.
 
+use super::budget::Budget;
+use super::notes::Notes;
 use super::{
-    attrs, cell_text, local, reference, resolve_ref, text_of, ImportNote, Imported, MAX_COLS,
-    MAX_ROWS,
+    attrs, cell_text, local, reference, resolve_ref, text_of, Imported, MAX_COLS, MAX_ROWS,
 };
 use quick_xml::events::{BytesStart, Event};
 use quick_xml::reader::Reader;
@@ -30,7 +31,8 @@ impl SheetXml {
         name: &str,
         xml: &[u8],
         shared: &[String],
-        notes: &mut Vec<ImportNote>,
+        budget: &mut Budget,
+        notes: &mut Notes,
     ) -> Result<Imported, String> {
         let mut reader = Reader::from_reader(Cursor::new(xml));
         let mut buf = Vec::new();
@@ -50,7 +52,7 @@ impl SheetXml {
                         sheet.text(&value);
                     }
                 }
-                Event::End(e) => sheet.end(&local(e.name().as_ref()), name, shared)?,
+                Event::End(e) => sheet.end(&local(e.name().as_ref()), name, shared, budget)?,
                 Event::Eof => break,
                 _ => {}
             }
@@ -95,7 +97,13 @@ impl SheetXml {
         }
     }
 
-    fn end(&mut self, tag: &str, name: &str, shared: &[String]) -> Result<(), String> {
+    fn end(
+        &mut self,
+        tag: &str,
+        name: &str,
+        shared: &[String],
+        budget: &mut Budget,
+    ) -> Result<(), String> {
         match tag {
             "v" | "t" | "f" => self.capture.clear(),
             "c" if self.in_cell => {
@@ -107,11 +115,12 @@ impl SheetXml {
                 while self.rows.len() <= index {
                     self.rows.push(BTreeMap::new());
                 }
-                let value = self.value(shared);
+                budget.cell()?;
+                let value = self.value(shared, budget)?;
                 self.rows[index].insert(self.cell_col, value);
                 if !self.cell_formula.is_empty() {
-                    self.formulas
-                        .insert((index, self.cell_col), self.cell_formula.trim().to_string());
+                    let formula = budget.copy(self.cell_formula.trim())?;
+                    self.formulas.insert((index, self.cell_col), formula);
                 }
             }
             _ => {}
@@ -120,29 +129,29 @@ impl SheetXml {
     }
 
     /// The cell's value, by its type.
-    fn value(&self, shared: &[String]) -> Value {
+    fn value(&self, shared: &[String], budget: &mut Budget) -> Result<Value, String> {
         let raw = &self.cell_value;
-        match self.cell_type.as_str() {
-            "s" => shared
-                .get(raw.parse::<usize>().unwrap_or(usize::MAX))
-                .map_or(Value::Null, |s| Value::String(s.clone())),
+        Ok(match self.cell_type.as_str() {
+            "s" => match shared.get(raw.parse::<usize>().unwrap_or(usize::MAX)) {
+                Some(text) => Value::String(budget.copy(text)?),
+                None => Value::Null,
+            },
             "b" => Value::Bool(raw == "1" || raw.eq_ignore_ascii_case("true")),
-            "str" | "e" | "d" | "inlineStr" => Value::String(raw.clone()),
-            _ => raw
-                .parse::<f64>()
-                .map_or_else(|_| Value::String(raw.clone()), Value::from),
-        }
+            "str" | "e" | "d" | "inlineStr" => Value::String(budget.copy(raw)?),
+            _ => match raw.parse::<f64>() {
+                Ok(number) => Value::from(number),
+                Err(_) => Value::String(budget.copy(raw)?),
+            },
+        })
     }
 
     /// The sheet as imported: its first row the headers, the rest values.
-    fn finish(self, name: &str, notes: &mut Vec<ImportNote>) -> Imported {
-        let SheetXml { rows, formulas, .. } = self;
+    fn finish(self, name: &str, notes: &mut Notes) -> Imported {
+        let SheetXml {
+            mut rows, formulas, ..
+        } = self;
         if rows.is_empty() {
-            notes.push(ImportNote {
-                sheet: name.to_string(),
-                cell: None,
-                message: "empty sheet".to_string(),
-            });
+            notes.sheet(name, "empty sheet");
         }
         let headers = rows.first().map_or_default(|first| {
             (0..MAX_COLS)
@@ -159,7 +168,7 @@ impl SheetXml {
         let values = if rows.is_empty() {
             Vec::new()
         } else {
-            rows[1..].to_vec()
+            rows.split_off(1)
         };
         // Header names are dropped from the formula map, which is indexed from
         // the first data row.

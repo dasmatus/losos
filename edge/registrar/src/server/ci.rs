@@ -20,6 +20,8 @@ use serde::Deserialize;
 use super::{authenticate, AppState};
 use crate::ci::{Ci, CiError, JobSpec, Report};
 
+mod jobs;
+
 /// A submit's body: the archive in base64, the job, the envelope.
 const MAX_SUBMIT_BYTES: usize =
     crate::ci::MAX_ARCHIVE_BYTES / 3 * 4 + crate::ci::MAX_PAYLOAD_BYTES + 64 * 1024;
@@ -160,31 +162,6 @@ async fn update(State(st): State<AppState>, Json(req): Json<UpdateReq>) -> Respo
 }
 
 #[derive(Debug, Deserialize)]
-#[serde(rename_all = "camelCase")]
-struct Wanted {
-    id: String,
-    #[serde(default)]
-    log_from: usize,
-}
-
-#[derive(Debug, Deserialize)]
-struct JobsReq {
-    #[serde(flatten)]
-    auth: Auth,
-    jobs: Vec<Wanted>,
-}
-
-async fn jobs(State(st): State<AppState>, Json(req): Json<JobsReq>) -> Response {
-    let ci = match member(&st, &req.auth).await {
-        Ok(ci) => ci,
-        Err(r) => return *r,
-    };
-    let wanted: Vec<(String, usize)> = req.jobs.into_iter().map(|w| (w.id, w.log_from)).collect();
-    let views = ci.jobs(&req.auth.appliance_id, &wanted).await;
-    Json(serde_json::json!({ "jobs": views })).into_response()
-}
-
-#[derive(Debug, Deserialize)]
 struct CancelReq {
     #[serde(flatten)]
     auth: Auth,
@@ -211,7 +188,7 @@ pub(super) fn router(state: AppState) -> Router {
         )
         .route("/ci/claim", post(claim))
         .route("/ci/update", post(update))
-        .route("/ci/jobs", post(jobs))
+        .route("/ci/jobs", post(jobs::JobsReq::answer))
         .route("/ci/cancel", post(cancel))
         .layer(DefaultBodyLimit::max(MAX_REPORT_BYTES))
         .with_state(state)

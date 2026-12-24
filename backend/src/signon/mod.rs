@@ -23,12 +23,15 @@ pub mod cookie;
 pub mod factor;
 pub mod http;
 pub mod import;
+pub mod known_browsers;
 pub mod lifetime;
+pub mod live_session;
 pub mod manage;
 pub mod oauth;
 pub mod page;
 pub mod passkey;
 pub mod passkey_sign_in;
+pub mod password_sign_in;
 pub mod redirect;
 pub mod request_path;
 pub mod rules;
@@ -44,4 +47,8 @@ pub mod token;
 #[cfg(test)]
 mod service_tests;
 #[cfg(test)]
+mod session_end_tests;
+#[cfg(test)]
 mod store_tests;
+#[cfg(test)]
+mod throttle_tests;

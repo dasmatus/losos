@@ -2,7 +2,8 @@ use std::sync::{Arc, Mutex};
 
 use crate::commands::Io;
 use crate::keychain::MemoryKeychain;
-use crate::self_update::release::{Asset, Release};
+use crate::self_update::key::ReleaseKey;
+use crate::self_update::release::{Asset, Machine, Release};
 
 #[derive(Clone, Default)]
 pub(super) struct Out(Arc<Mutex<Vec<u8>>>);
@@ -49,5 +50,13 @@ pub(super) fn sample_release(tag: &str, names: &[&str]) -> Release {
                 browser_download_url: format!("https://example.test/{name}"),
             })
             .collect(),
+    }
+}
+
+pub(super) fn machine(key: Option<ReleaseKey>) -> Machine {
+    Machine {
+        os: "linux".into(),
+        arch: "x86_64".into(),
+        key,
     }
 }
