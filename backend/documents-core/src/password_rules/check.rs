@@ -6,6 +6,7 @@ use alloc::{
     vec::Vec,
 };
 
+use losos_people_core::password::Secret;
 use serde::{Deserialize, Serialize};
 
 use super::elements::Elements;
@@ -15,7 +16,7 @@ use super::tally::Tally;
 use super::words::{Calendar, Moon, Words};
 use super::Setting;
 
-/// A kind of character, as [`super::Basics`] sorts them.
+/// A kind of character, as [`Secret::chosen`] sorts them.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub enum Class {
@@ -32,7 +33,7 @@ impl Class {
             Class::Lower => letter.is_lowercase(),
             Class::Upper => letter.is_uppercase(),
             Class::Digit => letter.is_numeric(),
-            Class::Symbol => !letter.is_alphanumeric() && !letter.is_whitespace(),
+            Class::Symbol => Secret::is_symbol(letter),
         }
     }
 

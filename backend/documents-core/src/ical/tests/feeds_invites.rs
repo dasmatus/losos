@@ -35,6 +35,47 @@ fn a_feed_splits_into_objects_with_their_zones() {
 }
 
 #[test]
+fn a_piece_takes_the_zones_it_names_in_the_files_order() {
+    let zone = |name: &str, tag: &str| {
+        format!("BEGIN:VTIMEZONE\r\nTZID:{name}\r\nCOMMENT:{tag}\r\nEND:VTIMEZONE\r\n")
+    };
+    let zones = [
+        zone("B", "1"),
+        zone("A", "2"),
+        zone("C", "3"),
+        zone("B", "4"),
+    ]
+    .concat();
+    let event = "BEGIN:VEVENT\r\nUID:one\r\nDTSTART;TZID=A:20270101T100000\r\n\
+                 DTEND;TZID=B:20270101T110000\r\nEND:VEVENT\r\n";
+    let file = format!("BEGIN:VCALENDAR\r\n{zones}{event}END:VCALENDAR\r\n");
+    let pieces = Piece::split(&file, 10);
+    let tags: Vec<&str> = pieces[0]
+        .text
+        .lines()
+        .filter_map(|line| line.strip_prefix("COMMENT:"))
+        .collect();
+    assert_eq!(tags, ["1", "2", "4"]);
+}
+
+/// 20,000 zones and an event of 20,000 lines: 400 million readings of a
+/// line if each zone read the event again, which no test run would finish.
+#[test]
+fn many_zones_do_not_read_an_event_again() {
+    let zones: Vec<String> = (0..20_000)
+        .map(|number| format!("BEGIN:VTIMEZONE\r\nTZID:Z{number}\r\nEND:VTIMEZONE\r\n"))
+        .collect();
+    let zones = zones.concat();
+    let dates = "EXDATE;TZID=None:20270101T100000\r\n".repeat(20_000);
+    let file = format!(
+        "BEGIN:VCALENDAR\r\n{zones}BEGIN:VEVENT\r\nUID:one\r\n{dates}END:VEVENT\r\nEND:VCALENDAR\r\n"
+    );
+    let pieces = Piece::split(&file, 10);
+    assert_eq!(pieces.len(), 1);
+    assert!(!pieces[0].text.contains("VTIMEZONE"));
+}
+
+#[test]
 fn an_invitation_is_answered_and_the_answer_recorded() {
     let mine = fields().create("inv-1", 0).unwrap();
     let req = Invitation::request(&mine);

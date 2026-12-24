@@ -6679,6 +6679,7 @@ dependencies = [
  "chrono",
  "form_urlencoded",
  "losos-names",
+ "losos-people-core",
  "regex",
  "serde",
  "serde_json",
