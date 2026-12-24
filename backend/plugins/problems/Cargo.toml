@@ -15,6 +15,10 @@ losos-plugin.workspace = true
 losos-report.workspace = true
 serde.workspace = true
 serde_json.workspace = true
+sha2 = { version = "0.11", default-features = false }
+
+[package.metadata.losos]
+std-dependency = "losos-plugin, the SDK, links std"
 
 [lints]
 workspace = true

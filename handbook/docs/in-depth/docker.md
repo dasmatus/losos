@@ -30,7 +30,9 @@ breaks out of a container lands in a user that cannot read the account's files.
 The socket is `/run/losos-docker/<account>/docker.sock`, in a folder of
 mode 700 that belongs to the daemon user. Only that user and root can open
 it. lososd runs as root, so it is the one way in. No app, group or TCP port
-reaches a daemon, and the account itself cannot reach it either. The
+reaches a daemon, and the account itself cannot reach it either. The one
+exception is the box's own [ports plugin](#published-ports), which runs inside
+the daemon. The
 [app format](app-format.md) refuses any Compose file that names a container
 engine's socket or address, so an app cannot ask for one.
 
@@ -47,14 +49,15 @@ those work without root is under [Swarm](#swarm-networking-without-root).
 ## Published ports
 
 The box's firewall opens a port for the LAN while a container or a Swarm
-service publishes it (`docker run -p 8080:80`, `docker service create
---publish 8080:80`), and closes it when the port is gone. Nothing has to be
+service publishes it (`docker run --network front -p
+8080:80`, `docker service create --publish 8080:80`), and closes it when the port is gone. Nothing has to be
 set for a port. Three kinds stay shut:
 
-- a port published on `127.0.0.1`, which is meant for the box alone;
+- a port published on `127.0.0.1`, which is meant for that Docker alone;
 - a port a container on the host network listens on without publishing it;
-- every port of a Swarm the box joined through an edge, since whoever runs the
-  edge decides what is published there.
+- every port of the mesh's Swarm on a box that uses an edge, since whoever runs
+  the edge can decide what is published there. They stay shut when the tunnel is
+  turned off later.
 
 Rootless Docker may not change the box's firewall, so two parts share the work.
 Each daemon runs a
@@ -69,8 +72,8 @@ daemon. When the plugin or its daemon stops, its ports close.
 Only private addresses get through (`10.0.0.0/8`, `172.16.0.0/12` and
 `192.168.0.0/16`), and only over IPv4. Your router is not touched, so nothing
 becomes reachable from the internet. `losos.docker.openPorts = false` turns this
-off. `docker plugin ls` shows the plugin, and **Settings → Logs** shows each
-port as it opens and closes.
+off, and an edge itself has it off. **Settings → Logs**, with **The whole
+journal** as the service, shows each port as it opens and closes.
 
 `nix/tests/docker-ports.nix` checks this from a laptop on the LAN of two boxes.
 

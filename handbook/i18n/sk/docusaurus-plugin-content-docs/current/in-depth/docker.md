@@ -32,6 +32,8 @@ Socket je `/run/losos-docker/<účet>/docker.sock`, v priečinku s právami 700,
 ktorý patrí používateľovi démona. Otvoriť ho môže len tento používateľ a root.
 lososd beží ako root, takže je jedinou cestou dnu. K démonovi sa nedostane
 žiadna aplikácia, skupina ani port TCP a nedostane sa k nemu ani samotný účet.
+Jedinou výnimkou je vlastný [plugin zariadenia pre porty](#zverejnené-porty),
+ktorý beží v démonovi.
 [Formát aplikácií](app-format.md) odmietne každý súbor Compose, ktorý
 menuje socket alebo adresu kontajnerového nástroja, takže aplikácia oň
 nemôže požiadať.
@@ -49,14 +51,15 @@ je v časti [Swarm](#siete-swarmu-bez-roota).
 ## Zverejnené porty
 
 Firewall zariadenia otvorí port pre LAN, kým ho kontajner alebo služba Swarmu
-zverejňuje (`docker run -p 8080:80`, `docker service create --publish
-8080:80`), a zavrie ho, keď port zmizne. Pre port netreba nič nastavovať.
+zverejňuje (`docker run --network front -p 8080:80`, `docker service
+create --publish 8080:80`), a zavrie ho, keď port zmizne. Pre port netreba nič nastavovať.
 Zatvorené ostávajú tri druhy portov:
 
-- port zverejnený na `127.0.0.1`, ktorý je len pre zariadenie samotné;
+- port zverejnený na `127.0.0.1`, ktorý je len pre daný Docker;
 - port, na ktorom kontajner v sieti hostiteľa počúva, ale nezverejňuje ho;
-- každý port Swarmu, ku ktorému sa zariadenie pripojilo cez edge, lebo o tom,
-  čo sa tam zverejní, rozhoduje prevádzkovateľ edge.
+- každý port Swarmu siete mesh na zariadení, ktoré používa edge, lebo o tom, čo
+  sa tam zverejní, môže rozhodovať prevádzkovateľ edge. Zatvorené ostanú, aj keď
+  tunel neskôr vypnete.
 
 Docker bez roota nesmie meniť firewall zariadenia, preto sa o prácu delia dve
 časti. V každom démonovi beží
@@ -68,11 +71,11 @@ zariadení hlásenie prijíma služba `losos-docker-ports` a port otvorí, len a
 neotvorí port samotného zariadenia, ani keby démona ovládol. Keď sa plugin alebo
 jeho démon zastaví, jeho porty sa zavrú.
 
-Dostanú sa cez ne len súkromné adresy (`10.0.0.0/8`, `172.16.0.0/12` a
+Cez tieto porty sa dostanú len súkromné adresy (`10.0.0.0/8`, `172.16.0.0/12` a
 `192.168.0.0/16`) a len cez IPv4. Router sa nemení, takže z internetu nebude
-dostupné nič nové. Vypína sa to voľbou `losos.docker.openPorts = false`. Plugin
-ukáže `docker plugin ls` a **Nastavenia → Záznamy** ukazujú každý port, keď sa
-otvorí a zavrie.
+dostupné nič nové. Vypína sa to voľbou `losos.docker.openPorts = false`, a na
+samotnom edge je to vypnuté. **Nastavenia → Záznamy** so službou **Celý denník**
+ukazujú každý port, keď sa otvorí a zavrie.
 
 `nix/tests/docker-ports.nix` to overuje z notebooku v LAN dvoch zariadení.
 
@@ -188,7 +191,7 @@ vlastníka dostali vlastný Swarm.
 
 Swarm prináša vlastnú infraštruktúru:
 
-- **vstavanú routing mesh** na vstupnej prekryvnej sieti, takže publikovaný
+- **vstavanú routing mesh** na vstupnej prekryvnej sieti, takže zverejnený
   port služby odpovedá na každom zariadení Swarmu;
 - **vstavaný load balancer** (virtuálna IP a interné DNS vyhľadávanie služieb),
   ktorý rozdeľuje požiadavky medzi zdravé repliky služby;
@@ -222,7 +225,7 @@ Jadro dovolí Dockeru bez roota menej, než Swarm potrebuje. Pomôžu mu dve vec
 **Rozdeľovanie záťaže.** Docker zvyčajne rozdeľuje požiadavky cez IPVS, ktoré
 smie nastaviť iba root zariadenia. Tunajší démoni namiesto toho používajú
 nftables (`--firewall-backend=nftables`), ktoré fungujú aj v ich vlastných
-menných priestoroch. Požiadavka na adresu služby alebo na jej publikovaný port
+menných priestoroch. Požiadavka na adresu služby alebo na jej zverejnený port
 na ktoromkoľvek zariadení Swarmu ide na náhodne vybranú úlohu služby. Keď úlohy
 pribudnú alebo zmiznú, Docker pravidlá hneď zmení.
 
@@ -247,7 +250,7 @@ tie, na ktoré ešte čaká.
 
 `nix/tests/swarm-net.nix` spustí tri zariadenia a toto všetko overí zo
 zariadenia, na ktorom nebeží žiadna úloha služby: mená, obe úlohy na
-publikovanom porte každého zariadenia, nič čitateľné na sieti, reštartovaného
+zverejnenom porte každého zariadenia, nič čitateľné na sieti, reštartovaného
 démona a vypnuté zariadenie.
 
 [Edge brána](../types/official-edge.md), ktorá spravuje Swarm, nemá lososd,

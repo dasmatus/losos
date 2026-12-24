@@ -5,7 +5,7 @@
 use actix_web::web;
 use losos_ctl::people::People;
 use losos_ctl::setup::validate_password;
-use losos_ctl::signon::oauth::clients::Clients;
+use losos_ctl::signon::oauth::clients::ClientsFile;
 use losos_ctl::signon::oauth::codes::Opaque;
 use losos_ctl::signon::oauth::store::Grants;
 use losos_ctl::signon::oauth::Oauth;
@@ -38,7 +38,10 @@ impl Fixture {
             file.add(name, name, "", &secret, groups).expect("add");
             sessions.push(store.begin(name, *level, false, now()).expect("session"));
         }
-        let secret = Token::fresh().expect("random").expose().to_owned();
+        let secret = Token::fresh(&losos_ctl::ring_crypto::RingCrypto)
+            .expect("random")
+            .expose()
+            .to_owned();
         let digest = dir.path().join("lososd.digest");
         std::fs::write(&digest, Opaque::digest(&secret)).expect("digest");
         let clients = json!({ "clients": [
@@ -58,7 +61,7 @@ impl Fixture {
             { "id": "lososd", "name": "lososd", "introspect": true,
               "secret_digest_file": digest },
         ]});
-        let clients = Clients::parse(&clients.to_string()).expect("clients");
+        let clients = ClientsFile::parse(&clients.to_string()).expect("clients");
         let oauth = Oauth::new(
             clients,
             Grants::memory().expect("grants"),
@@ -74,7 +77,7 @@ impl Fixture {
 
     fn random_password() -> String {
         loop {
-            let token = Token::fresh().expect("random");
+            let token = Token::fresh(&losos_ctl::ring_crypto::RingCrypto).expect("random");
             if validate_password(token.expose()).is_ok() {
                 return token.expose().to_owned();
             }

@@ -3,6 +3,7 @@
 
 use crate::docker::Docker;
 use crate::port::{Port, Ports, Protocol};
+use crate::services::Services;
 use crate::sockets::Sockets;
 use serde_json::Value;
 use std::io;
@@ -11,7 +12,11 @@ pub(crate) struct Published;
 
 impl Published {
     /// Everything published now, by this Docker or by the Swarm it is in.
-    pub(crate) fn now(docker: &Docker, sockets: &Sockets) -> io::Result<Ports> {
+    pub(crate) fn now(
+        docker: &Docker,
+        sockets: &Sockets,
+        services: &mut Services,
+    ) -> io::Result<Ports> {
         let mut ports = Self::by_containers(&docker.get("/containers/json")?);
         for network in
             Self::ingress(&docker.get("/networks?filters=%7B%22scope%22%3A%5B%22swarm%22%5D%7D")?)
@@ -19,8 +24,9 @@ impl Published {
             // A worker may not list services, but every box of a Swarm is
             // told who is behind the routing mesh.
             let seen = docker.get(&format!("/networks/{network}?verbose=true"))?;
-            ports.0.extend(Self::by_services(&seen, sockets));
+            services.saw(Self::by_services(&seen, sockets));
         }
+        ports.0.extend(services.now(sockets));
         Ok(ports)
     }
 

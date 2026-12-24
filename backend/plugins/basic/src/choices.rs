@@ -2,6 +2,7 @@
 //! the sidebar's width and the notices put away.
 
 use crate::{web, Cookies};
+use alloc::string::ToString;
 use losos_page::i18n::Locale;
 use losos_page::shell;
 use losos_plugin::{Request, Response};

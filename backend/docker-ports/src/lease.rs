@@ -33,8 +33,8 @@ impl Leases {
     fn listen(&self, account: &str, lines: &mut BufReader<UnixStream>) -> io::Result<()> {
         loop {
             let mut line = String::new();
-            // The longest line is a few hundred ports.
-            lines.by_ref().take(8192).read_line(&mut line)?;
+            // Every port there is, in both protocols, takes 1.3 MB.
+            lines.by_ref().take(2 << 20).read_line(&mut line)?;
             if line.is_empty() {
                 return Ok(());
             }
@@ -80,6 +80,14 @@ mod tests {
         let Told(held, returned) = Told::by("tcp/8080\n");
         assert_eq!(held.as_deref(), Some("tcp/8080"));
         assert!(returned);
+    }
+
+    #[test]
+    fn a_wide_range_of_ports_is_held_whole() {
+        let range: Vec<String> = (10_000..20_000).map(|port| format!("udp/{port}")).collect();
+        let range = range.join(" ");
+        let Told(held, _) = Told::by(&format!("{range}\n"));
+        assert_eq!(held, Some(range));
     }
 
     #[test]

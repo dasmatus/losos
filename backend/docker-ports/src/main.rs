@@ -11,6 +11,7 @@ mod lease;
 mod plugin;
 mod port;
 mod published;
+mod services;
 mod sockets;
 
 use std::process::ExitCode;

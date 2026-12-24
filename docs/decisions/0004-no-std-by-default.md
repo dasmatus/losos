@@ -1,0 +1,50 @@
+# 0004 · `no_std` by default
+
+Status: accepted.
+
+## Context
+
+Every backend crate linked `std`, also the ones that only turn one value
+into another: the token rules, the volume and job plans, the WebAssembly
+plugins that have no operating system to talk to. Nothing kept a file read
+or a clock out of code that is meant to be pure, and code that LosOS
+Desktop, the browser or the Solana program could share came with a
+dependency on an operating system. The owner wants the backend `no_std`,
+and `no_std` to be what a new crate starts as.
+
+## Decision
+
+A crate is `#![no_std]` and takes `alloc`. One that has to have std says so
+in its `Cargo.toml`, with the reason:
+
+```toml
+[package.metadata.losos]
+std = "sockets and files: it is the server"
+```
+
+A crate whose own source is `no_std` while a dependency links std names the
+dependency instead: `std-dependency = "losos-plugin, whose WIT glue links std"`.
+
+std stays where the operating system is: tokio, actix, zbus, the database
+engines, files, processes and sockets. lososd is such a program and cannot
+be `no_std`. What it decides moves into a `*-core` crate next to it
+(`backend/access-core`, `backend/machine-core`), and the std crate re-exports
+that crate, so the callers do not change.
+
+Rule 8 of `cargo losos-rules` holds the source and the reasons, with no
+baseline. `cargo losos-rules --bare` holds the claim: it builds every
+`no_std` library for `wasm32v1-none`, a target that ships core and alloc
+and no std, so a dependency that links std fails the build.
+
+## Consequences
+
+- `serde`, `serde_json`, `anyhow` and `thiserror` are `default-features =
+  false` in `[workspace.dependencies]`. A crate that wants their std half
+  asks for it with `features = ["std"]`.
+- `HashMap` and `HashSet` are `BTreeMap` and `BTreeSet` in the `no_std`
+  crates: there is no source of random keys without std. Their order is now
+  the same on every run.
+- `alloc`'s types are imported by name, since the prelude has none of them.
+- Tests may use std, through `#[cfg(test)] extern crate std;`.
+- The plugins' `.wasm` files still carry std through `losos-plugin`, which
+  lives in losos-project/common.

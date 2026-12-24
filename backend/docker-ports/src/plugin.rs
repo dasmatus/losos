@@ -3,11 +3,16 @@
 
 use crate::docker::Docker;
 use crate::published::Published;
+use crate::services::Services;
 use crate::sockets::Sockets;
 use std::io::{self, BufRead as _, BufReader, Write as _};
 use std::os::unix::net::{UnixListener, UnixStream};
 use std::path::{Path, PathBuf};
+use std::sync::atomic::AtomicBool;
+use std::sync::Arc;
 use std::time::Duration;
+
+use signal_hook::consts::SIGTERM;
 
 pub(crate) struct Plugin {
     /// Where Docker asks what this is (`config.json` names it).
@@ -29,6 +34,8 @@ impl Plugin {
     }
 
     pub(crate) fn run(self) -> io::Result<()> {
+        let always = Arc::new(AtomicBool::new(true));
+        signal_hook::flag::register_conditional_shutdown(SIGTERM, 0, always)?;
         // Docker waits for this socket before it goes on, also while it
         // starts and answers nobody itself.
         let _ = std::fs::remove_file(&self.socket);
@@ -50,9 +57,10 @@ impl Plugin {
     fn report(&self) -> io::Result<()> {
         let mut gate = UnixStream::connect(&self.gate)?;
         gate.set_write_timeout(Some(Duration::from_secs(10)))?;
+        let mut services = Services::default();
         loop {
             let sockets = Sockets::read(Path::new("/proc/net"))?;
-            match Published::now(&self.docker, &sockets) {
+            match Published::now(&self.docker, &sockets, &mut services) {
                 Ok(ports) => writeln!(gate, "{ports}")?,
                 Err(error) => eprintln!("Docker does not say its ports: {error}"),
             }

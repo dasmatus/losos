@@ -13,7 +13,7 @@
 #               a daemon that goes takes its ports along.
 #
 # The gate writes one chain, losos-docker-ports. nixos-fw sends the packets
-# of the LAN through it, and no others: the ranges here are lan-only.nix's.
+# from private IPv4 addresses through it, and no others.
 {
   config,
   lib,
@@ -30,7 +30,8 @@ let
   );
   # Whoever manages an edge's Swarm decides what it publishes on every box in
   # it. That is not the owner, so those ports stay shut. The tunnel is what
-  # makes a mesh box ask an edge for its Swarm (modules/cluster.nix).
+  # makes a mesh box ask an edge for its Swarm (modules/cluster.nix), and a
+  # box keeps that Swarm when its tunnel goes: ports-plugin.nix sees to that.
   strangers =
     account:
     account == "mesh" && config.losos.cluster.enable && config.losos.edgeGateway.tunnel.enable;
@@ -46,32 +47,15 @@ let
   ];
   jump = range: "nixos-fw -s ${range} -j losos-docker-ports";
 
-  # Brings an account's Docker to the plugin of this build, or to none.
-  install =
-    account:
-    let
-      context = plugin account;
-      wanted = lib.optionalString (lib.elem account open) (
-        "losos/ports:" + builtins.substring 0 32 (baseNameOf (builtins.unsafeDiscardStringContext context))
-      );
-    in
-    pkgs.writeShellScript "losos-docker-ports-plugin" ''
-      set -eu
-      export DOCKER_HOST=unix:///run/losos-docker/${account}/docker.sock
-      ${import ./wait.nix pkgs}
-      wanted=${wanted}
-      found=
-      plugins=$(docker plugin ls --no-trunc --format '{{.Name}} {{.Enabled}}')
-      while read -r name enabled; do
-        case "$name" in
-          "$wanted") found=$enabled ;;
-          losos/ports:*) docker plugin rm --force "$name" ;;
-        esac
-      done <<<"$plugins"
-      [ -n "$wanted" ] || exit 0
-      [ -n "$found" ] || docker plugin create "$wanted" ${lib.optionalString (wanted != "") context}
-      [ "$found" = true ] || docker plugin enable "$wanted"
-    '';
+  install = import ./ports-plugin.nix {
+    inherit
+      pkgs
+      lib
+      plugin
+      open
+      ;
+    edgeNode = "/var/lib/losos-edge-node";
+  };
 in
 {
   options.losos.docker.openPorts = lib.mkOption {
@@ -80,9 +64,9 @@ in
     description = ''
       Open the box's firewall to the LAN for each port a container or a Swarm
       service publishes, and close it again when the port is no longer
-      published. A port published on 127.0.0.1 stays on the box, and so does
-      every port of a Swarm the box joined through an edge. Off, the firewall
-      refuses published ports.
+      published. A port published on 127.0.0.1 stays in its Docker, and so does
+      every port of the mesh's Swarm on a box that uses an edge. Off, the
+      firewall refuses published ports.
     '';
   };
 

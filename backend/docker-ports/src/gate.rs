@@ -38,10 +38,9 @@ impl Gate {
         loop {
             let sockets = Sockets::read(Path::new("/proc/net"))?;
             let ports = Self::allowed(&self.leases.asked(), &owners, &sockets);
-            // Said once a second until it works: the firewall may restart.
-            if let Err(error) = firewall.open(&ports) {
-                eprintln!("the firewall stays as it is: {error}");
-            }
+            // A gate that cannot close a port ends: its unit empties the chain
+            // and starts it again.
+            firewall.open(&ports)?;
             std::thread::sleep(Duration::from_secs(1));
         }
     }

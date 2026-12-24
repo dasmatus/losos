@@ -1,8 +1,9 @@
 //! A box's data path key, which is also its data path address.
 
+use alloc::string::String;
 use base64::prelude::{Engine as _, BASE64_STANDARD};
+use core::net::Ipv6Addr;
 use sha2::{Digest, Sha256};
-use std::net::Ipv6Addr;
 
 /// A `WireGuard` public key.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

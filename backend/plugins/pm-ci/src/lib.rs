@@ -1,31 +1,12 @@
-//! A pm plugin, not a lososd one: it runs Mesh CI's job containers for
-//! `pm container`, with rootless Podman, as the `shared` user.
-//!
-//! The Mesh CI runner (`losos-ci runner`, backend/src/ci/runner/) starts and
-//! stops every container of a job through pm, and pm asks this plugin what to
-//! run. It is the only plugin in the runner's own pm configuration, so it is
-//! the one that manages containers there. Like pm's own podman plugin it only
-//! writes command lines: it runs in pm's metered WebAssembly sandbox, whose
-//! one import is `log`, and pm runs nothing but [`LAUNCHERS`].
-//!
-//! What it adds to pm's podman plugin is what a CI job needs, and a fence:
-//!
-//! * It answers for Mesh CI's containers alone, the ones named `lci-…`, and
-//!   for compose files named `lci-….yml`. Anything else is refused, so the
-//!   runner's pm cannot touch another container of the user.
-//! * Before a job's compose file goes up, LosOS's own base image is loaded
-//!   from the Nix store unless Podman already has it, so a job that names no
-//!   image never pulls one.
-//! * A container's status is its state, then its exit code once it has
-//!   exited, then its health when it has a health check: `exited 1`,
-//!   `running healthy`. The runner waits on services and on container
-//!   actions by it.
-//! * A compose file whose name ends `.action.yml` is a container action run
-//!   once: taking it down also removes the image built for it.
-//!
-//! Root's requests are refused, so no job runs with the whole system's
-//! privilege.
+//! A pm plugin, not a lososd one: it writes the command lines that run Mesh
+//! CI's job containers under rootless Podman, as `shared`. It answers only for
+//! containers and compose files named `lci-…`, and refuses root. A status is the
+//! state, then the exit code or the health (`exited 1`, `running healthy`).
+#![no_std]
 
+extern crate alloc;
+
+use alloc::{format, string::String, vec, vec::Vec};
 use losos_pm_ci_wit::{
     ContainerPlace, ContainerRequest, Grant, Guest, Launch, Machine, MachineStep, Manifest,
     SourceFile, Verdict,

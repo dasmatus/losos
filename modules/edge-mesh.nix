@@ -94,6 +94,9 @@ in
   config = lib.mkIf on {
     losos.docker.enable = true;
     losos.docker.mesh = true;
+    # An edge has no LAN of its owner's: its tenants and its provider's other
+    # customers have private addresses too.
+    losos.docker.openPorts = lib.mkDefault false;
 
     systemd.services.losos-mesh-swarm = {
       description = "losos mesh swarm — initialise Docker Swarm and write the worker join token";

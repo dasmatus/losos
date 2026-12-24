@@ -47,7 +47,9 @@ Kým je priečinok zapnutý, záznam mDNS pre LosOS Cloud je priečinok SMB
 (`_smb._tcp`), takže Finder a správcovia súborov v Linuxe ukážu zariadenie
 raz.
 
-Nič iné otvorené nie je. Zariadenie sa k mesh sieti a k edge pripája smerom
+Okrem nich zariadenie otvára len
+[porty, ktoré zverejnia kontajnery](../in-depth/docker.md#zverejnené-porty), a to
+iba pre lokálnu sieť. Zariadenie sa k mesh sieti a k edge pripája smerom
 von. Tunel otvára a ku clustru sa pripája samo, takže doma neotvárate žiadny
 prichádzajúci port.
 

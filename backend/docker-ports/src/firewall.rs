@@ -24,8 +24,11 @@ impl Firewall {
     }
 
     fn say<'port>(what: &str, ports: impl Iterator<Item = &'port Port>) {
-        for port in ports {
-            eprintln!("{what} {port} for the LAN");
+        let mut names = ports.map(Port::to_string);
+        let first: Vec<String> = names.by_ref().take(20).collect();
+        if !first.is_empty() {
+            let more = names.count();
+            eprintln!("{what} for the LAN: {} and {more} more", first.join(" "));
         }
     }
 

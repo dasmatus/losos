@@ -12,7 +12,13 @@ license.workspace = true
 description = "A Docker plugin that opens the box's firewall for the ports containers publish"
 
 [dependencies]
-serde_json = { workspace = true }
+serde_json = { workspace = true, features = ["std"] }
+# Docker stops a plugin with SIGTERM, which the first process of a namespace
+# never sees unless it asks for it.
+signal-hook = { version = "0.3", default-features = false }
+
+[package.metadata.losos]
+std = "asks Docker and the box: Unix sockets, /proc, threads and iptables-restore"
 
 [lints]
 workspace = true
