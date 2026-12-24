@@ -21,7 +21,7 @@
 # from the box's own routing table, which /proc/1/net shows inside the
 # namespace, and are looked at every second while dockerd runs. The kernel
 # tells of a change only in the box's own namespace, which is out of reach.
-{ pkgs }:
+{ pkgs, dockerd }:
 let
   rules = pkgs.writeText "losos-guests.nft" ''
     table inet losos_guests
@@ -98,5 +98,5 @@ pkgs.writeShellScript "losos-dockerd-fenced" ''
       echo "the box's addresses could not be read; the last ones stay" >&2
     fi
   done &
-  exec ${pkgs.docker}/bin/dockerd "$@"
+  exec ${dockerd} "$@"
 ''

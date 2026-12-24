@@ -1,6 +1,6 @@
 //! The self-update command's words, kept apart from the rest of the client's.
 
-use super::{auth::Auth, menu_bar::MenuBar, messages, sync::Sync, Entry, Text};
+use super::{auth::Auth, menu_bar::MenuBar, messages, storage::Storage, sync::Sync, Entry, Text};
 
 /// The self-update command's words.
 pub(super) struct SelfUpdate;
@@ -13,6 +13,7 @@ impl SelfUpdate {
             .chain(Auth::messages().iter())
             .chain(MenuBar::messages())
             .chain(Sync::messages())
+            .chain(Storage::messages())
     }
 
     pub(super) fn messages() -> &'static [(&'static str, Entry)] {

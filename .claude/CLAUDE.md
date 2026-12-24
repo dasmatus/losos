@@ -142,18 +142,18 @@ one hash, `installFor "<package>"`, the `nodeModules` passthru); `nix/tests/admi
   every box as `notshared` (`lososInternal.chatUser`).
 - Swarm networking (`docker/swarm-{net,link,unit}.nix`,
   `backend/plugins/swarmnet`): overlays, the routing mesh and service VIPs on
-  rootless Docker. IPVS's netlink wants the box's own CAP_NET_ADMIN, so the
-  plugin reads each daemon's `/networks/<id>?verbose=true` and writes an
-  nftables table per sandbox (`ingress_sbox` by Docker's mark, `lb_<id>` by
-  VIP) into `/run/losos-swarm-net/plan/<account>`; `losos-swarm-net@<account>`
-  applies them as `docker-<account>` inside the daemon's namespaces. Keep
-  `ip_vs` and `xt_ipvs` loaded though nothing uses them: Docker stops before
-  it marks a port without them. ESP does not cross pasta, so the data path is
+  rootless Docker. The daemons run `--firewall-backend=nftables`: Docker's
+  default load balancer, IPVS, wants the box's own CAP_NET_ADMIN, and Docker
+  publishes no port until it works. ESP does not cross pasta, so the data path is
   WireGuard (4790/udp), a device made on the host and moved into the mesh
   daemon's namespace; its address is `fd` + the SHA-256 of the public key, so
-  a key fetched from 4790/tcp is checked against what Swarm gossips.
+  a key fetched from 4790/tcp is checked against what Swarm gossips. The
+  plugin finds the peers and `losos-swarm-net@mesh` sets them.
   `/var/lib/docker` is bind-mounted per daemon because libnetwork hard-codes
-  it. `nix/tests/swarm-net.nix` boots three boxes.
+  it. `nix/tests/swarm-net.nix` boots three boxes. The mesh Swarm locks at
+  rest: lososd (`docker/lock.rs`) turns autolock on, seals Docker's key as
+  `swarm-unlock-key` and unlocks a restarted daemon; an edge does it in
+  `modules/docker/edge-lock.nix`. `nix/tests/swarm-lock.nix` boots it.
 - `daemon.nix` + `backend/`: `lososd` is a root daemon owning
   `/var/lib/losos/state.json`, exporting one D-Bus method per subcommand
   (`org.losos1`, `/org/losos1`, `org.losos.Control1`) and a Bearer-authed

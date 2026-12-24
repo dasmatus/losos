@@ -8,14 +8,17 @@
 //! blogs ([`forum`]), which the losos-forum service draws for every browser.
 #![forbid(unsafe_code)]
 
+mod document;
 pub mod fold;
 pub mod forum;
 pub mod html;
 pub mod i18n;
 pub mod icons;
+pub mod language_picker;
 pub mod logs;
 pub mod nav;
 pub mod person_menu;
+pub mod setup_icons;
 pub mod shell;
 pub mod sidebar;
 pub mod store_view;

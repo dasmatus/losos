@@ -185,9 +185,9 @@ let
           steps:
             - run: echo started; sleep 900
     '';
-    # A job that plants links to the box's own data where the runner reads
-    # and writes: the step logs, the steps to come, done, a file command.
-    links = pkgs.writeText "links.yml" ''
+    # A job that plants links to the box's own data among the runner's files.
+    # Its name sorts after slow.yml, the first in the list, which the film starts.
+    links = pkgs.writeText "symlinks.yml" ''
       name: Links
       on: [workflow_dispatch]
       jobs:
@@ -287,7 +287,7 @@ let
         ../../modules/containers.nix
         ../../modules/daemon.nix
         ../../modules/repos.nix
-        ../../modules/ci.nix
+        ./mesh-ci/noexec-var.nix
       ]
       ++ lib.optionals real [
         ../../modules/tls.nix
@@ -687,7 +687,7 @@ let
         "cp -r ${recipe}/pkg /tmp/salmon-linux/pkg",
         f"sed \"s/KEY/$(cat {key})/\" ${workflows.ci} > /tmp/salmon-linux/.github/workflows/ci.yml",
         "cp ${workflows.slow} /tmp/salmon-linux/.github/workflows/slow.yml",
-        "cp ${workflows.links} /tmp/salmon-linux/.github/workflows/links.yml",
+        "cp ${workflows.links} /tmp/salmon-linux/.github/workflows/symlinks.yml",
         "cp ${workflows.private} /tmp/price-offers/.github/workflows/private.yml",
     )
 
@@ -755,7 +755,7 @@ let
                 "chown shared:shared /home/shared/data/canary",
             )
         run_id = api(boxa, "POST", "/api/ci/dispatch",
-                     {"owner": "juraj", "repo": "salmon-linux", "workflow": ".github/workflows/links.yml"})["id"]
+                     {"owner": "juraj", "repo": "salmon-linux", "workflow": ".github/workflows/symlinks.yml"})["id"]
         run = run_done(boxa, run_id, timeout=900)
         job = run["jobs"][0]
         text = log_of(boxa, job["id"])
