@@ -1,0 +1,4 @@
+#!/bin/sh
+# Which box runs the service, for the laptop that keeps asking.
+[ -d /data/files ] || exit 1
+printf 'Content-Type: text/plain\r\n\r\n%s\n' "$BOX"

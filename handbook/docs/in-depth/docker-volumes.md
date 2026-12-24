@@ -146,6 +146,13 @@ counts on such a volume. The box it runs on loses power, and the service
 goes on from the same number on another box. The first box comes back and
 catches up, then the second one loses power, and the first carries on.
 
+To see it happen, run `nix run github:dasmatus/losos#losos-demo` on a Linux
+computer with Nix. It boots three boxes, saves files through one of them and
+cuts the power of the box that serves them, while a page in your browser shows
+what a laptop on the same network still gets back. [The demo's
+README](https://github.com/dasmatus/losos/tree/main/nix/demo/shared-storage)
+says how to run it without a network.
+
 ## Limits
 
 - The boxes and the size are chosen when the volume is made. A copy is not
