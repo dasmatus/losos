@@ -308,7 +308,8 @@ nemá čo zamykať. Brána, ktorá spravuje Swarm, robí to isté bez lososd, v
 
 Povýšený worker sa stane managerom, až keď sa ostatní dostanú na jeho port 2377.
 Ak sa nedostanú, Docker svoj Swarm zastaví a zamknutý sa sám znova nespustí.
-lososd preto démona reštartuje, kým sa box nepripojí.
+lososd preto démona reštartuje, kým sa box nepripojí. Najprv to skúsi hneď
+znova, potom čaká vždy dlhšie, najviac desať minút.
 
 Ak sa kľúč stratí, napríklad preto, že niekto vymazal TPM, kópiu tohto boxu už
 nič neotvorí. To isté platí, ak pri prvom zamknutí Swarmu vypadne prúd v
