@@ -70,10 +70,7 @@ impl Routes {
             )
             .route("/api/tag", web::get().to(get_tag))
             .route("/api/tag/areas", web::post().to(post_tag_area))
-            .route(
-                "/api/tag/assistants",
-                web::post().to(super::tag_assistant::Saving::post),
-            )
+            .configure(super::tag_assistant::Saving::routes)
             .route("/api/tag/skills", web::post().to(post_tag_skill))
             .route("/api/tag/skills/{slug}", web::delete().to(delete_tag_skill))
             .route("/api/tag/clearance", web::post().to(post_tag_clearance))
