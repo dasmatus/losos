@@ -2,6 +2,7 @@ use super::{
     el, ui, ArticleView, Context, Html, Links, Messages, Pieces, PostView, Site, Size, Variant,
     Views, Words,
 };
+use alloc::format;
 
 impl Views {
     /// A blog post with its conversation from the Forum under it.

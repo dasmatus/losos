@@ -1,5 +1,6 @@
 use super::{Step, Turn};
 use crate::{Budget, Chunk, Mode};
+use alloc::{format, vec::Vec};
 
 fn thought(text: &str) -> Chunk {
     Chunk {
