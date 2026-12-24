@@ -247,9 +247,9 @@ await signIn(page, base, name, password);
 // as tests/*.browser.ts baseline it): LosOS Cloud's pages may log nothing
 // beyond that.
 const baseline = new Set();
-// Answers a box without LosOS Office gives on purpose: LosOS Cloud asks
-// which types Office opens and takes a 404 as "none" (src/cloud/office/opener.ts).
-const expected = new Set(["404 GET /cloud/api/office/extensions"]);
+// 404s the pages ask for on purpose: which types a box without LosOS Office opens
+// (src/cloud/office/opener.ts), and Notes before its folder exists (notes/vault-store.ts).
+const expected = new Set(["404 GET /cloud/api/office/extensions", "404 GET /cloud/api/notes/vault"]);
 const listen = (sink) => {
   // Chromium logs a failed request without its address; the response
   // names it, so a 404 says which route the box did not serve.
