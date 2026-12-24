@@ -301,8 +301,8 @@ seine Prometheus-Metriken antworten auf `127.0.0.1:${losos.apps.traefikPort}`
 `losos-repos` aus dem Crate von lososd). Der Git-Server der Box, unter einem
 eigenen Benutzer. Das Smart HTTP von git (`git-upload-pack` und
 `git-receive-pack --stateless-rpc`, Protokoll v2 eingeschlossen) streamt in
-beide Richtungen, Konten, Tokens und Repository-Einträge sind eine Datei,
-die die Engine von Turso im Server liest und schreibt, und die Repositorys
+beide Richtungen, Konten, Tokens und Repository-Einträge liegen in einer Datei, die von der Turso-Engine im
+Server gelesen und geschrieben wird, und die Repositorys
 liegen bare unter
 `/var/lib/losos-repos/repositories/<owner>/<name>.git`. Es lauscht zweimal:
 auf `/run/losos-repos/http.sock`, den nur nginx öffnen darf und der einzige

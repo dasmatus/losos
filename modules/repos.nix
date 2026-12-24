@@ -93,7 +93,7 @@ let
   # columns the workflow, its cards issues, and a card that stood for a
   # repository's issue moves that issue instead of making a second one.
   # cloud.db is LosOS Cloud's, so a consistent copy is taken as its owner
-  # for losos-repos to read, before LosOS Cloud opens it, and removed after.
+  # for losos-repos to read, and removed after.
   # Once `boards/import.json` says complete this does nothing.
   boardsDir = "${stateDir}/boards";
   importBoards = pkgs.writeShellApplication {
@@ -102,7 +102,8 @@ let
       pkgs.coreutils
       pkgs.gnugrep
       pkgs.util-linux
-      config.lososInternal.copyDb
+      pkgs.sqlite
+      pkgs.bash
     ];
     text = ''
       db=/var/lib/losos-cloud/cloud.db
@@ -111,17 +112,27 @@ let
       if grep -qs '"complete": true' "$out/import.json"; then
         exit 0
       fi
-      install -d -m 0700 -o losos-repos -g losos-repos ${stateDir} "$out"
-      losos-copy-db "$db" "$out/cloud.db"
-      chown losos-repos:losos-repos "$out/cloud.db"
-      runuser -u losos-repos -- ${pkg}/bin/losos-repos import-boards \
+      install -d -m 0700 -o losos-repos -g losos-repos ${stateDir}
+      # Root touches no path either account chose: each half works as its
+      # own account, and the copy goes from one to the other by a pipe.
+      as_owner() {
+        setpriv --reuid "$(stat -c %u -- "$db")" --regid "$(stat -c %g -- "$db")" \
+          --clear-groups --no-new-privs -- "$@"
+      }
+      as_repos() { runuser -u losos-repos -- "$@"; }
+      work=$(as_owner mktemp -d /var/tmp/losos-boards.XXXXXX)
+      trap 'as_owner rm -rf -- "$work"; as_repos rm -f -- "$out/cloud.db"' EXIT
+      # SQLite's own copy, as LosOS Cloud may be writing with SQLite.
+      as_owner sqlite3 "$db" ".backup '$work/cloud.db'"
+      as_repos mkdir -p -- "$out"
+      # shellcheck disable=SC2016
+      as_owner cat -- "$work/cloud.db" | as_repos bash -c 'cat > "$1"' - "$out/cloud.db"
+      as_repos ${pkg}/bin/losos-repos import-boards \
         --state-dir ${stateDir} --from "$out/cloud.db" --report "$out/import.json"
-      rm -f "$out/cloud.db"
     '';
   };
 in
 {
-  imports = [ ./copy-db.nix ];
   config = lib.mkIf on {
     users.groups.losos-repos.gid = id;
     users.groups.losos-repos-peers = { };
@@ -152,7 +163,9 @@ in
     systemd.services.losos-repos-boards-import = {
       description = "Carry LosOS Cloud's boards into LosOS Repos's issues";
       wantedBy = [ "multi-user.target" ];
-      before = [ "losos-cloud.service" "losos-repos.service" ];
+      # The records may still be in the old folder.
+      after = [ "losos-repos-migrate.service" ];
+      before = [ "losos-repos.service" ];
       unitConfig.ConditionPathExists = "/var/lib/losos-cloud/cloud.db";
       serviceConfig = {
         Type = "oneshot";

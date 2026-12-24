@@ -56,7 +56,7 @@ impl BoardProject {
         {
             let flow = store.workflow(project.id)?;
             let mut conn = store.conn();
-            let tx = conn.transaction()?;
+            let tx = conn.write()?;
             for (i, c) in columns.iter().enumerate() {
                 if mapped(&tx, "column", c.id)?.is_some() {
                     continue;
@@ -110,7 +110,7 @@ impl BoardProject {
         }
         // The board's columns are the workflow.
         let mut conn = store.conn();
-        let tx = conn.transaction()?;
+        let tx = conn.write()?;
         tx.execute("DELETE FROM workflow_states WHERE project_id = ?1", [p.id])?;
         let mut have: Vec<Category> = Vec::new();
         let mut names: Vec<String> = Vec::new();

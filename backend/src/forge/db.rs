@@ -518,7 +518,7 @@ impl Store {
         conn.pragma_update("foreign_keys", "ON")?;
         let version: i64 = conn.pragma_query_value("user_version", |r| r.get(0))?;
         for (i, sql) in MIGRATIONS.iter().enumerate().skip(version.index()) {
-            let tx = conn.transaction()?;
+            let tx = conn.write()?;
             tx.execute_batch(sql)?;
             tx.pragma_update("user_version", (i + 1).signed())?;
             tx.commit()?;
@@ -727,10 +727,14 @@ impl Store {
             )
             .optional()?;
         let Some(token) = token else { return Ok(None) };
-        conn.execute(
+        // Being busy, with a backup taking its copy, refuses nobody.
+        match conn.execute(
             "UPDATE tokens SET last_used = ?2 WHERE id = ?1",
             params![token.id, super::now()],
-        )?;
+        ) {
+            Err(losos_db::Error::Busy(why)) => tracing::info!(why, "a token's last use not noted"),
+            noted => drop(noted?),
+        }
         let user = conn.query_row(
             &format!("SELECT {USER_COLS} FROM users WHERE id = ?1"),
             [token.user_id],
@@ -1396,7 +1400,7 @@ impl Store {
     ) -> anyhow::Result<Issue> {
         let number = {
             let mut conn = self.conn();
-            let tx = conn.transaction()?;
+            let tx = conn.write()?;
             let number: i64 = tx.query_row(
                 "SELECT COALESCE(MAX(number), 0) + 1 FROM issues WHERE repo_id = ?1",
                 [repo_id],
@@ -1526,7 +1530,7 @@ impl Store {
     ) -> anyhow::Result<Review> {
         let id = {
             let mut conn = self.conn();
-            let tx = conn.transaction()?;
+            let tx = conn.write()?;
             let now = super::now();
             tx.execute(
                 "INSERT INTO reviews (issue_id, reviewer_id, state, body, commit_id, created)

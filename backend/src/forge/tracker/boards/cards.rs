@@ -101,7 +101,7 @@ impl CardCopy {
         };
         let linked = CardParts::linked_ticket(store, card)?;
         let mut conn = store.conn();
-        let tx = conn.transaction()?;
+        let tx = conn.write()?;
         if mapped(&tx, "card", card.id)?.is_some() {
             return Ok(());
         }

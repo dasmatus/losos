@@ -370,7 +370,8 @@ one hash, `installFor "<package>"`, the `nodeModules` passthru); `nix/tests/admi
   backend crate): LosOS Repos, the box's Git server.
   Smart HTTP (`git upload-pack`/`receive-pack --stateless-rpc`, protocol
   v2), repositories in `/var/lib/losos-repos/repositories/<owner>/<name>.git`,
-  accounts and SHA-256-hashed scoped tokens in SQLite. Beside each `.git`
+  accounts and SHA-256-hashed scoped tokens in `git.db` (Turso's engine
+  through `losos-db`; `sqlite3` finds it locked while the server runs). Beside each `.git`
   is a speedrun store, `<name>.speedrun` (`forge/store.rs`,
   `losos.repos.speedrun`, `tools/speedrun/README.md`): it is the truth and
   the `.git` an export of it with the same SHA-1s; git pushes are taken in
@@ -379,7 +380,7 @@ one hash, `installFor "<package>"`, the `nodeModules` passthru); `nix/tests/admi
   unix socket nginx reaches (headers trusted) and `127.0.0.1:3000`
   (tokens only; lososd uses the admin token in
   `/var/lib/losos-repos/admin-token` with `X-Losos-As`). Issues, PRs,
-  comments, labels and attachments are in the same SQLite. Pull requests
+  comments, labels and attachments are in the same file. Pull requests
   are writable: compare, open, line comments in threads, reviews with a
   verdict, requested reviewers, merge (merge, squash, fast-forward) in a
   temporary worktree (`forge/pulls.rs`). Worktrees are marked by push

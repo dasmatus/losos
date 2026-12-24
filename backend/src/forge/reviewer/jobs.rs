@@ -184,7 +184,7 @@ impl Store {
     ) -> anyhow::Result<Job> {
         let now = super::super::now();
         let mut conn = self.conn();
-        let tx = conn.transaction()?;
+        let tx = conn.write()?;
         tx.execute(
             "UPDATE review_jobs SET state = 'superseded', finished = ?2
              WHERE issue_id = ?1 AND state IN ('queued', 'reviewing')",
@@ -265,7 +265,7 @@ impl Store {
     /// Take the oldest waiting review and mark it running.
     pub(crate) fn next_review_job(&self) -> anyhow::Result<Option<Job>> {
         let mut conn = self.conn();
-        let tx = conn.transaction()?;
+        let tx = conn.write()?;
         let job = tx
             .query_row(
                 &format!(

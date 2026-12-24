@@ -10,7 +10,7 @@ fn old_file(folder: &Path, version: usize) -> PathBuf {
     let live = folder.join("live.db");
     let old = Connection::open(&live).unwrap();
     old.pragma_update(None, "journal_mode", "WAL").unwrap();
-    // The schema is in the file, the rows only in its journal.
+    // The schema is in the file, the rows only in its log.
     upgrade_with_sqlite(&old, version);
     old.execute_batch("PRAGMA wal_checkpoint(TRUNCATE)")
         .unwrap();

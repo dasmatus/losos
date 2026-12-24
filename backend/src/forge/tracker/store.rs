@@ -575,7 +575,7 @@ impl Store {
         admin: Option<i64>,
     ) -> anyhow::Result<Project> {
         let mut conn = self.conn();
-        let tx = conn.transaction()?;
+        let tx = conn.write()?;
         let at = now();
         let inserted = tx.execute(
             "INSERT INTO projects (key, name, description, color, lead_id, visibility, created, updated)
@@ -846,7 +846,7 @@ impl Store {
     /// Remove a state; its issues move to `into` first.
     pub(crate) fn delete_state(&self, id: i64, into: i64) -> anyhow::Result<()> {
         let mut conn = self.conn();
-        let tx = conn.transaction()?;
+        let tx = conn.write()?;
         tx.execute(
             "UPDATE tickets SET state_id = ?2 WHERE state_id = ?1",
             params![id, into],
@@ -1073,7 +1073,7 @@ impl Store {
     ) -> anyhow::Result<Ticket> {
         let id = {
             let mut conn = self.conn();
-            let tx = conn.transaction()?;
+            let tx = conn.write()?;
             let id = insert_ticket(&tx, project_id, new, actor, None)?;
             tx.commit()?;
             id
@@ -1091,7 +1091,7 @@ impl Store {
         actor: &Actor,
     ) -> anyhow::Result<Vec<String>> {
         let mut conn = self.conn();
-        let tx = conn.transaction()?;
+        let tx = conn.write()?;
         let changed = apply_change(&tx, id, change, actor)?;
         tx.commit()?;
         Ok(changed)
@@ -1106,7 +1106,7 @@ impl Store {
         actor: &Actor,
     ) -> anyhow::Result<()> {
         let mut conn = self.conn();
-        let tx = conn.transaction()?;
+        let tx = conn.write()?;
         let (from_project, state_id): (i64, i64) = tx.query_row(
             "SELECT project_id, state_id FROM tickets WHERE id = ?1",
             [id],
@@ -1175,7 +1175,7 @@ impl Store {
 
     pub(crate) fn delete_ticket(&self, id: i64) -> anyhow::Result<()> {
         let mut conn = self.conn();
-        let tx = conn.transaction()?;
+        let tx = conn.write()?;
         // The repository keeps its number taken, as GitHub does.
         tx.execute("DELETE FROM tickets WHERE id = ?1", [id])?;
         tx.commit()?;
@@ -1226,7 +1226,7 @@ impl Store {
     ) -> anyhow::Result<Comment> {
         let id = {
             let mut conn = self.conn();
-            let tx = conn.transaction()?;
+            let tx = conn.write()?;
             let at = now();
             tx.execute(
                 "INSERT INTO ticket_comments (ticket_id, author_id, author_name, body, created, updated)
@@ -1362,7 +1362,7 @@ impl Store {
             other => anyhow::bail!("{other} is not a relation"),
         };
         let mut conn = self.conn();
-        let tx = conn.transaction()?;
+        let tx = conn.write()?;
         let at = now();
         let added = tx.execute(
             "INSERT OR IGNORE INTO ticket_relations (from_id, to_id, kind, created) VALUES (?1, ?2, ?3, ?4)",
@@ -1467,7 +1467,7 @@ impl Store {
             closes,
         } = *mention;
         let mut conn = self.conn();
-        let tx = conn.transaction()?;
+        let tx = conn.write()?;
         let at = now();
         let added = tx.execute(
             "INSERT OR IGNORE INTO ticket_links (ticket_id, repo_id, kind, target, title, actor_name, closes, created)
