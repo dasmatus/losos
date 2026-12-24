@@ -68,7 +68,7 @@ on:
 # GitHub release itself. The demo QCOW2 is too large for a GitHub release
 # asset, so it and a copy of the ISO go to GHCR as OCI artifacts
 # (ghcr.io/<owner>/<repo>-{installer-iso,demo-qcow2}:<tag>), and the demo
-# disk once more as a KubeVirt containerDisk image that the edge's machine
+# disk once more as a container image that the edge's machine
 # catalogue starts LosOS replicas from
 # (ghcr.io/<owner>/<repo>-demo-containerdisk:<tag>, `stable`). Every push to
 # main (and every tag) also publishes the static losos-registrar for the
@@ -257,7 +257,7 @@ jobs:
           - id: edge
             crates: edge/registrar edge/vercel edge/contracts/solana
           - id: small
-            crates: backend/access backend/edge-path backend/hivemind backend/hivemind-server backend/jobs backend/tear backend/volumes backend/plugins/* admin-ui/lab/core admin-ui/tui tools/cargo-losos-rules tools/speedrun/speedrun-core tools/speedrun/speedrun tools/speedrun/speedrun-tests
+            crates: backend/access backend/edge-path backend/hivemind backend/hivemind-server backend/jobs backend/machine backend/tear backend/volumes backend/plugins/* admin-ui/lab/core admin-ui/tui tools/cargo-losos-rules tools/speedrun/speedrun-core tools/speedrun/speedrun tools/speedrun/speedrun-tests
     # Runs in devShells.ci — a lean cargo/rustc/clippy/rustfmt shell from this
     # flake's pinned nixpkgs, i.e. the SAME rustc buildRustPackage compiles
     # with. On Codeberg this job first ran on docker.io/rust:latest and went red
@@ -373,7 +373,7 @@ jobs:
           - id: edge
             crates: edge/registrar edge/vercel
           - id: small
-            crates: backend/access backend/edge-path backend/hivemind backend/hivemind-server backend/jobs backend/tear backend/volumes backend/plugins/* admin-ui/lab/core admin-ui/tui tools/cargo-losos-rules
+            crates: backend/access backend/edge-path backend/hivemind backend/hivemind-server backend/jobs backend/machine backend/tear backend/volumes backend/plugins/* admin-ui/lab/core admin-ui/tui tools/cargo-losos-rules
     # The suites live here rather than inside buildRustPackage. doCheck used to
     # run them, but it also recompiles each crate in test configuration and
     # links a binary per test target, which pushed `nix build .#losos-ctl` to
@@ -819,7 +819,7 @@ jobs:
           include-hidden-files: true
 
   images:
-    name: "nix: OCI image for the edge"
+    name: "nix: container images"
     needs: [changes]
     if: ${{ needs.changes.outputs.images == 'true' }}
     runs-on: ubuntu-latest
@@ -831,24 +831,24 @@ jobs:
       - uses: ./.github/actions/setup-nix
       # What devenv.nix's `build-images` builds.
       #
-      # An edge substitutes this image and never builds it (nix/images.nix),
-      # and the eval job cannot catch a broken one: evaluation does not notice
-      # a buildEnv whose paths collide.
-      - name: build losos-image-rest-server
-        id: build-losos-image-rest-server
+      # A box and an edge substitute these and never build one. The one rented
+      # machines run in holds a cut down QEMU no other cache has. The eval job
+      # misses a broken one: it does not notice a buildEnv whose paths collide.
+      - name: build the images
+        id: build-images
         run: |
           set -o pipefail
-          nix build .#losos-image-rest-server -L 2>&1 | tee "$RUNNER_TEMP/nix-build.log"
+          nix build .#losos-image-rest-server .#losos-image-machine -L 2>&1 | tee "$RUNNER_TEMP/nix-build.log"
       - name: file an issue for the failed nix build
-        if: failure() && steps.build-losos-image-rest-server.outcome == 'failure'
+        if: failure() && steps.build-images.outcome == 'failure'
         uses: ./.github/actions/nix-build-failure
         with:
-          target: .#losos-image-rest-server
+          target: .#losos-image-machine
       - name: export images for the publisher
         if: github.event_name != 'pull_request'
         run: |
-          nix copy --to "file://$PWD/images-cache" --no-check-sigs .#losos-image-rest-server
-          nix path-info .#losos-image-rest-server > images-cache/store-paths
+          nix copy --to "file://$PWD/images-cache" --no-check-sigs .#losos-image-rest-server .#losos-image-machine
+          nix path-info .#losos-image-rest-server .#losos-image-machine > images-cache/store-paths
       - uses: actions/upload-artifact@v7
         if: github.event_name != 'pull_request'
         with:
@@ -941,7 +941,7 @@ jobs:
           xargs -r nix copy --from "file://$PWD/mail-cache" --no-check-sigs < mail-cache/store-paths
       - uses: ./.github/actions/proxy-push
         with:
-          installables: ".#losos-ctl .#losos-registrar .#losos-admin-ui .#losos-handbook .#losos-basic-classes .#losos-image-rest-server .#losos-stalwart"
+          installables: ".#losos-ctl .#losos-registrar .#losos-admin-ui .#losos-handbook .#losos-basic-classes .#losos-image-rest-server .#losos-image-machine .#losos-stalwart"
           signing-key: ${{ secrets.NIX_CACHE_SIGNING_KEY }}
       # The same paths as a static file cache, for the copy the GitHub Pages
       # site serves at /proxy when the LosOS proxy does not answer. The
@@ -2141,14 +2141,14 @@ jobs:
             echo "qcow2Ref=${base}-demo-qcow2:${TAG}"
             echo "edgeRef=${base}-edge-gateway-qcow2:${TAG}"
           } >> "$GITHUB_OUTPUT"
-      # The same demo disk as a KubeVirt containerDisk: a container image with
-      # the disk under /disk/, owned by qemu's uid 107, which is the layout
-      # KubeVirt and CDI's registry import read. The edge's machine catalogue
+      # The same demo disk as a container image with the disk under /disk/,
+      # which is where the rented machines' runner looks (backend/machine/src/
+      # unpack.rs). The edge's machine catalogue
       # (edge/registrar/vm-images.json) starts LosOS replicas from its
       # `stable` tag, and only the tag's own push moves it: a manual run for
       # older tags pushes their versions and leaves `stable` where it is.
-      # Compressed, because every replica's importer pulls it whole.
-      - name: publish the demo disk as a KubeVirt containerDisk
+      # Compressed, because every replica pulls it whole.
+      - name: publish the demo disk as a container image
         env:
           TAG: ${{ matrix.tag }}
           QCOW2_NAME: ${{ steps.stage.outputs.qcow2Name }}
@@ -2167,7 +2167,7 @@ jobs:
           docker build \
             --label "org.opencontainers.image.source=https://github.com/${REPO}" \
             --label "org.opencontainers.image.version=${TAG}" \
-            --label "org.opencontainers.image.description=LosOS demo disk as a KubeVirt containerDisk" \
+            --label "org.opencontainers.image.description=LosOS demo disk for rented virtual machines" \
             --tag "${image}:${TAG}" containerdisk
           docker push "${image}:${TAG}"
           if [ "$MOVES_STABLE" = true ]; then

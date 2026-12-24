@@ -262,7 +262,9 @@ meno), `losos.kvm` (či jeho kontajnery štartujú v hosťovi KVM) a
 `losos.sharing` (či zdieľa svoje úložisko). Uzol môže meniť len správca,
 takže každý správca nastaví štítky každého boxu podľa jeho ponuky a stack
 môže umiestniť službu podmienkou ako `node.labels.losos.sharing == true`.
-Štítky, ktoré nezačínajú na `losos.`, zostávajú, ako sú.
+Ponuka boxu platí len pre uzol, ktorého vlastný Docker nesie meno toho boxu,
+takže žiadny box nemôže vyprázdniť ani preznačiť iný. Všetky ostatné štítky
+zostávajú, ako sú.
 
 Skôr než box pôjde dolu, pri nočnom reštarte alebo vymazaní, sa vyprázdni.
 Jednotka `losos-swarm-drain` pri vypínaní čaká: požiada lososd, aby označil
@@ -281,7 +283,8 @@ napríklad prenajatý stroj, takú podmienku nemá a beží ďalej. Okno sa čí
 časovom pásme boxu a okno, ktoré sa nedá prečítať, znamená `closed`. Brána
 nájde uzol boxu podľa štítku démona `losos.node`, ktorý `docker-mesh` nesie
 s menom uzla boxu v sieti mesh. lososd ponechá každý štítok, ktorý sám
-nenastavuje, takže box štítok od brány nikdy nezruší.
+nenastavuje, takže box štítok od brány nikdy nezruší. Box v Swarme brány sa
+nevyprázdňuje: môže to urobiť len správca, a tým je brána.
 
 `nix/tests/swarm-hivemind.nix` overuje štítky a vyprázdnenie na svojich
 troch boxoch.

@@ -93,7 +93,6 @@ impl Market {
                 "appliance id cannot name a storage namespace",
             ));
         }
-        listing.kind.sellable()?;
         if listing.seller == buyer {
             return Err(MarketError::Invalid("cannot buy your own listing"));
         }

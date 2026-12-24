@@ -7,13 +7,6 @@ mdx:
 
 # Virtuelle Maschinen
 
-:::note[Noch nicht verfügbar]
-Maschinen lassen sich noch nicht anbieten oder bestellen, weil im Mesh nichts
-sie ausführt. Diese Seite beschreibt, wie sie dann verkauft und betrieben
-werden. Eine noch einbehaltene Zahlung für eine Maschine geht an die Käuferin
-oder den Käufer zurück.
-:::
-
 ![Der Bereich Mesh auf einer Box ohne Edge; Maschinen liegt unter Mesh.](@site/docs/img/mesh-none-de.png)
 
 Eine Box, die ihre Festplatte mit dem Mesh teilt, kann im Mesh virtuelle
@@ -24,12 +17,12 @@ wird über den [Marktplatz](/in-depth/market.md), und jeder Verkauf wird **zur H
 zwischen der Besitzerin oder dem Besitzer der betreibenden Box und LosOS
 geteilt.
 
-Die Maschinen laufen als Docker-Swarm-Dienste auf dem Rootless-Docker-Daemon
-der Box, mit ihren Festplatten importiert in den gebündelten Hivemind-Speicher
-des Mesh über das verschlüsselte Overlay `losos-mesh`. Der `losos-registrar`
-des Edge verkauft die Replikate und legt die Maschinen an; in der
-Admin-Oberfläche erledigst du alles auf der Seite **Maschinen** (in der
-Seitenleiste unter **Mesh**, unter `/machines`).
+Jedes Replikat ist ein Docker-Swarm-Dienst auf der betreibenden Box: ein
+Container, in dem QEMU mit dem KVM der Box läuft und sonst nichts. Seine
+Festplatte ist ein Docker-Volume auf dieser Box. Der `losos-registrar` des
+Edge verkauft die Replikate und legt die Dienste an; in der Admin-Oberfläche
+erledigst du alles auf der Seite **Maschinen** (in der Seitenleiste unter
+**Mesh**, unter `/machines`).
 
 ## Wer es nutzen kann {#who-can-use-it}
 
@@ -110,7 +103,7 @@ den Haken **Startet mit UEFI**; Secure Boot ist in beiden Fällen aus.
 ## Replikate und Preis {#replicas-and-the-price}
 
 Eine betreibende Box bietet Maschinen mit einem Preis **pro Replikat-Monat**
-an und mit der Zahl der Replikate, die sie betreiben will (höchstens 50). Wer
+an und mit der Zahl der Replikate, die sie betreiben will (höchstens 16). Wer
 kauft, wählt ein System, einen Namen, ein Angebot und eine Zahl von Replikaten
 (höchstens 10 und nicht mehr, als frei sind) und bezahlt die USDC-Rechnung mit
 der Wallet im Bereich Markt.
@@ -135,27 +128,38 @@ Box bekommt 9,00 und LosOS behält 9,00.
 Sobald die Edge die Zahlung auf der Chain bestätigt hat, macht der Reconciler des Registrars
 Folgendes:
 
-1. Er legt im Mesh den Label-Bereich `market-<buyer id>` an, falls es ihn noch
-   nicht gibt.
-2. Er legt pro Replikat einen Docker-Swarm-Dienst an, `vm-<order>-0`, `-1` und
-   so weiter, über das Node-Label `losos.dev/appliance` an die betreibende Box
-   gebunden, jede mit eigener Festplatte, die der Volume-Bereiter des Swarm in
-   den Hivemind-Pool `losos-vm-local` importiert.
-3. Er legt vor den Replikaten einen Docker-Swarm-Dienst auf Port 80 an,
-   veröffentlicht über das eingebaute Routing Mesh.
+1. Er wählt für jedes Replikat einen Platz: einen Port auf der betreibenden Box
+   und einen auf dem Edge.
+2. Er legt das cloud-init der Käuferin oder des Käufers als
+   Docker-Swarm-Secret ab, falls es eins gibt.
+3. Er legt pro Replikat einen Swarm-Dienst an, `vm-<order>-0`, `-1` und so
+   weiter, über das Knoten-Label `losos.appliance` an die betreibende Box
+   gebunden. Der Edge schreibt dieses Label selbst, auf den Knoten, dessen Id
+   die Box mit ihrem eigenen Token geschickt hat, sodass keine andere Box
+   ihren Namen und ihre Maschinen übernehmen kann.
 
-Ist `losos.edgeGateway.vms.domain` gesetzt, stellt Traefik auf dem Edge diesen
-Dienst unter `https://vm-<order>.<domain>` bereit, verteilt auf die
-Replikate, mit einem Zertifikat von Let's Encrypt. Ohne die Option haben die
-Maschinen keine öffentliche Adresse.
+Beim ersten Start lädt der Dienst das Image in sein Volume, prüft es, erstellt
+daraus die Festplatte der Maschine und startet sie. Eine Maschine, die anhält,
+wird wieder gestartet.
+
+Die Maschine belegt ihre ganze Festplatte auf der Box sofort, sodass sie
+später nicht mehr Platz braucht, wenn der Gast sie füllt. Vorher prüft sie, ob
+neben Image und Festplatte 8 GiB auf der Box frei bleiben. Wenn nicht, startet
+die Maschine nie, und wer sie gekauft hat, bekommt das Geld zurück.
+
+Ist `losos.edgeGateway.vms.domain` gesetzt, stellt Traefik auf dem Edge Port 80
+der Maschinen unter `https://vm-<order>.<domain>` bereit, verteilt auf die
+Replikate, mit einem Zertifikat von Let's Encrypt. Die Anfragen laufen durch
+den eigenen Tunnel der betreibenden Box zum Edge, die Box öffnet dafür also
+keinen Port. Ohne Domain haben die Maschinen keine Adresse.
 
 Die Seite Maschinen zeigt jede Maschine mit dem Zustand jedes Replikats
-(läuft, startet, kopiert die Festplatte, pausiert, angehalten oder
-fehlgeschlagen) und ihrer Adresse und fragt alle 15 Sekunden neu, solange ein
-Replikat noch hochfährt.
+(läuft, wird vorbereitet, angehalten oder fehlgeschlagen) und ihrer Adresse und
+fragt alle 15 Sekunden neu, solange ein Replikat noch hochfährt.
 
 **Wenn der Monat um ist**, wird jedes Replikat auf null skaliert
-(`replicas: 0`), und sein Platz geht an das Angebot zurück. Die
+(der Einschaltknopf des Gasts wird gedrückt und 80 Sekunden gewartet).
+Sobald der Gast aus ist, geht sein Platz an das Angebot zurück. Die
 Festplatten bleiben. Sie enthalten die Daten der Käuferin oder des Käufers,
 und sie zu löschen entscheidet der Betreiber, wie beim Volume einer
 Speicherbestellung.
@@ -164,22 +168,27 @@ Speicherbestellung.
 
 Eine Box betreibt Maschinen, solange sie im Mesh ist, ihre Festplatte teilt
 und `losos.vms.host` an ist (Standard). Sie tritt dann mit `--host-vms true`
-bei, und der Edge lässt sie Maschinen anbieten. Auf so einer Box werden die
-Kernelmodule `kvm-intel`, `kvm-amd`, `tun` und `vhost_net` geladen, und die
-Festplatten der Replikate liegen unter `losos.edgeGateway.vms.hostPath` (standardmäßig
-`/home/shared/vms`), im Home des geteilten Benutzers und damit in der
-geteilten Datendomäne.
+bei, und der Edge lässt sie Maschinen anbieten. So eine Box lädt das
+Image, in dem die Maschinen laufen, aus ihrem eigenen Store, und die
+Festplatten der Replikate sind Volumes des eigenen Docker-Daemons des Mesh
+(`docker-mesh`, unter `/var/lib/losos-docker/mesh`), auf der verschlüsselten
+Datenpartition und außerhalb der Dateien aller Konten.
+
+Wird einer der beiden Schalter ausgeschaltet, endet nur die Vermietung neuer
+Maschinen. Bereits gemietete Maschinen laufen weiter und bleiben erreichbar,
+bis ihre Miete endet.
 
 :::warning[Maschinen ignorieren das Rechenfenster]
-Maschinen laufen rund um die Uhr. Docker-Swarm-Platzierungsbedingungen und
-der Festplatten-Bereiter tolerieren das Label des Rechenfensters, weil eine
-für einen Monat gekaufte Maschine nicht jeden Morgen anhalten kann. Biete nur so viele
-Replikate an, wie die Box neben ihrer eigenen Arbeit tragen kann.
+Maschinen laufen rund um die Uhr. Ihre Dienste verlangen das Node-Label des
+Rechenfensters nicht, weil eine für einen Monat gekaufte Maschine nicht jeden
+Morgen anhalten kann. Biete nur so viele Replikate an, wie die Box neben ihrer
+eigenen Arbeit tragen kann: Swarm lehnt eins ab, für das der Box der
+Arbeitsspeicher fehlt.
 :::
 
 ### Verschachtelte Virtualisierung {#nested-virtualisation}
 
-Die Maschinendienste brauchen auf der betreibenden Box `/dev/kvm`. Auf einem echten
+Die Maschinen brauchen auf der betreibenden Box `/dev/kvm`. Auf einem echten
 Mini-PC ist das VT-x oder AMD-V des Prozessors. Eine Box, die selbst eine
 virtuelle Maschine ist, braucht von ihrem Host **verschachtelte
 Virtualisierung** (`kvm_intel nested=1` oder `kvm_amd nested=1` und
@@ -205,12 +214,8 @@ losos.edge = {
 };
 ```
 
-`modules/edge-vms.nix` installiert die Maschinen-Runtime im Docker-Swarm-Mesh
-der Edge: ein QEMU/KVM-Image, das als Swarm-Dienst startet, und einen
-Festplatten-Importer, der jedes hochgeladene QCOW2 in ein Volume im
-Hivemind-Pool `losos-vm-local` verwandelt, das eine Festplatte erst bindet,
-wenn ihr Dienst platziert ist, und nie eine löscht. Der Registrar darf
-Swarm-Dienste und -Volumes lesen, anlegen und ändern.
+Der Edge selbst betreibt keine Maschine. Der Registrar spricht mit dem Daemon
+`docker-mesh` des Edge, dem Manager des Swarm, über dessen Unix-Socket.
 
 Für `domain` richte einen Wildcard-DNS-Eintrag (`*.vms.example.net`) auf den
 Edge. Solange Maschinen an sind, ist das Lese-Timeout am öffentlichen
@@ -253,6 +258,20 @@ zulassen.
   Befehlszeile.
 - Nichts, was der Registrar tut, löscht eine Festplatte der Käuferin oder des
   Käufers.
+- Der Gast ist doppelt eingezäunt: durch KVM und durch einen Container mit
+  schreibgeschütztem Root, in dem QEMU keine Capability hat, dafür einen eigenen
+  Filter für Systemaufrufe und einen Benutzer, den kein anderer Prozess hat.
+- Ein Gast erreicht das Internet, aber weder die betreibende Box noch ihr
+  Heimnetz noch eine andere Maschine. Eine Firewall im Netzwerk-Namespace des
+  Daemons lehnt für diesen Benutzer jede private Adresse ab; nur DNS zu den
+  Nameservern der Box geht durch. Lädt die Firewall nicht, startet der Daemon
+  nicht.
+- Die Firewall der betreibenden Box verwirft Zugriffe auf den Port der Maschine
+  aus dem lokalen Netz. Nur der eigene Tunnel der Box erreicht ihn.
+- Das cloud-init erreicht die betreibende Box als Swarm-Secret, im
+  Arbeitsspeicher gehalten. Vor der Person, der die Box gehört, verbirgt das
+  nichts, denn sie hat Festplatte und Arbeitsspeicher der Maschine in der Hand:
+  Lege nichts in eine gemietete Maschine, das ihr Host nicht sehen darf.
 
 ## Nicht abgedeckt {#not-covered}
 
@@ -262,6 +281,4 @@ zulassen.
   wurde.
 - Keine Snapshots, keine Größenänderung einer laufenden Maschine, keine
   Größenwahl pro Bestellung.
-- Die VM-Tests starten keine echte Maschine; die Tests des Registrars
-  spielen Bestellung, Upload und Bereitstellung gegen einen falschen
-  Swarm-Manager und eine falsche Chain durch.
+- Zwei Replikate einer Bestellung können einander nicht erreichen.

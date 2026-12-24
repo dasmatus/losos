@@ -441,6 +441,8 @@ let
     meshServerAddr
     "--compute-windows-file"
     computeWindowsFile
+    "--engine-socket"
+    "/run/losos-docker/mesh/docker.sock"
   ];
 
   # The hardware the edge sells: the registrar shows it and checks a cart
@@ -619,9 +621,8 @@ let
   binance = cfg.market.usdc.binance;
   binanceOn = usdcOn && binance.enable;
 
-  # Machines (losos.edgeGateway.vms, modules/edge-vms.nix): the shape of a replica,
-  # where its disk is claimed from, and the origin an
-  # uploaded image is fetched back from, which is this registrar's public name.
+  # Machines (modules/edge-vms.nix): a replica's shape, and the origin a
+  # hosting box fetches an uploaded image from, this registrar's own name.
   vmServeArgs = lib.optionals cfg.vms.enable (
     [
       "--vm-enable"
@@ -631,8 +632,6 @@ let
       (toString cfg.vms.memoryMiB)
       "--vm-disk-gib"
       (toString cfg.vms.diskGiB)
-      "--vm-storage-class"
-      "losos-vm-local"
       "--vm-upload-dir"
       "/var/lib/losos-registrar/vm-images"
       "--vm-upload-max-gib"
@@ -640,6 +639,7 @@ let
       "--vm-fetch-base"
       "https://${registerDomain}"
     ]
+    ++ lib.optional cfg.vms.useEmulation "--vm-emulate"
     ++ lib.optionals (cfg.vms.domain != null) [
       "--vm-domain"
       cfg.vms.domain

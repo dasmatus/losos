@@ -21,6 +21,7 @@ fn node(name: &str, role: &str, state: &str, raft: bool) -> Value {
 
 fn wish(name: &str, availability: &'static str) -> NodeWish {
     NodeWish {
+        owner: name.into(),
         node: format!("id-{name}"),
         labels: std::collections::BTreeMap::default(),
         availability,

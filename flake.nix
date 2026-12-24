@@ -572,7 +572,6 @@
             ./modules/tag.nix
             ./modules/services.nix
             ./modules/containers.nix
-            # The compute mesh: joining a Docker Swarm.
             ./modules/cluster.nix
             # The fscrypt policy on the shared data domain, locked and unlocked
             # off losos.sharingMyStorage.
@@ -998,6 +997,7 @@
         losos-swarm-hivemind = import ./nix/tests/swarm-hivemind.nix { inherit pkgs; };
         losos-swarm-net = import ./nix/tests/swarm-net.nix { inherit pkgs; };
         losos-swarm-jobs = import ./nix/tests/swarm-jobs.nix { inherit pkgs; };
+        losos-swarm-machines = import ./nix/tests/swarm-machines.nix { inherit pkgs; };
         losos-swarm-lock = import ./nix/tests/swarm-lock.nix { inherit pkgs; };
         losos-swarm-move = import ./nix/tests/swarm-move.nix { inherit pkgs; };
         losos-swarm-volumes = import ./nix/tests/swarm-volumes.nix { inherit pkgs; };

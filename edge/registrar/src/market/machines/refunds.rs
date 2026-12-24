@@ -1,5 +1,6 @@
 //! What the buyer of a machine nothing runs gets back from the escrow.
 
+use crate::machines::Place;
 use crate::market::{Escrow, EscrowStep, Kind, MarketState, Order};
 use crate::slots::{refund_offline, refund_undelivered, Presence};
 
@@ -43,10 +44,9 @@ impl OfflineSeller {
 }
 
 #[test]
-fn a_forgotten_machine_is_refunded_whole_though_its_seller_is_offline() {
+fn a_machine_an_older_edge_ran_is_refunded_whole_though_its_seller_is_offline() {
     let mut sale = OfflineSeller::new();
     assert_eq!(sale.state.orders["ord"].kind, Kind::Vm);
-    assert!(sale.state.forget_machines(sale.now));
     let escrow = sale.pass();
     assert_eq!(escrow.step, EscrowStep::Refund);
     assert_eq!(escrow.refund, None);
@@ -55,6 +55,13 @@ fn a_forgotten_machine_is_refunded_whole_though_its_seller_is_offline() {
 #[test]
 fn a_machine_that_ran_until_its_box_went_away_is_split() {
     let mut sale = OfflineSeller::new();
+    let order = sale.state.orders.get_mut("ord").expect("the order");
+    let vm = order.vm.as_mut().expect("a machine order");
+    vm.ran = true;
+    vm.places = vec![Place {
+        slot: 0,
+        edge_port: 24000,
+    }];
     let escrow = sale.pass();
     assert_eq!(escrow.step, EscrowStep::Split);
     assert_eq!(escrow.refund, Some(2_200));

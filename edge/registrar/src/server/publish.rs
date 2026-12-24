@@ -77,6 +77,18 @@ impl AppState {
         }
     }
 
+    /// A box hosting rented machines gets a tunnel service for each.
+    pub(super) async fn assign_machines(&self, live: &mut [TenantView]) {
+        let Some(market) = &self.market else {
+            return;
+        };
+        for (host, place) in market.machine_places().await {
+            if let Some(t) = live.iter_mut().find(|t| t.id == host) {
+                t.machines.push(place);
+            }
+        }
+    }
+
     /// Tor and I2P (`crate::hidden`): never fatal, like the zone. A box whose
     /// address is not made yet is routed on a later tick.
     pub(super) async fn publish_hidden(&self, live: &[TenantView]) -> bool {

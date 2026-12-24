@@ -76,9 +76,8 @@ let
   # yourself. Anything that is not 64 hex characters is refused rather than
   # written, and the unit fails and retries (Restart=always).
   #
-  # A box that lends memory to AI models (modules/inference-lend.nix) serves
-  # a second service, the llama.cpp RPC server's port, under the name the
-  # edge gives it, with the box's own token.
+  # A box that lends memory (modules/inference-lend.nix) or hosts machines
+  # (modules/docker/machines.nix) serves more services with the same token.
   # Opt-in override, or nothing: never a baked-in host. lososd's env file
   # supplies both once a scan has chosen a path. `${VAR:?}` fails the unit
   # (Restart=always) until that file is there, which is the wait for mDNS.
@@ -117,6 +116,7 @@ let
     ${lib.optionalString lend ''
       , ${builtins.toJSON "${cfg.applianceId}:llm"}: { token: $token, local: "127.0.0.1:50052" }
     ''}
+    ${config.lososInternal.machineTunnels}
         }
       }' > ${confDir}/client.json.new
     mv ${confDir}/client.json.new ${confDir}/client.json

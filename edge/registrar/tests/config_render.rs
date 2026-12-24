@@ -2,9 +2,8 @@
 //!
 //! No IO, no clock, no randomness, so these assert on bytes and on the parsed
 //! documents. The registrar is the sole writer of both files, which is what
-//! makes the odd-input cases below severe rather than pedantic: one
-//! unparseable tunnel file would keep every tunnel on the edge at its last
-//! state, not just the tenant that caused it.
+//! makes the odd-input cases below severe: one unparseable tunnel file would
+//! keep every tunnel on the edge at its last state.
 
 use losos_registrar::tunnel::{ClientFile, ServerFile};
 use losos_registrar::{desired_config, TenantView};
@@ -18,6 +17,7 @@ fn tenant(id: &str, hostname: &str, port: u16, token: &str) -> TenantView {
         llm_port: None,
         tls: None,
         serve_port: None,
+        machines: Vec::new(),
     }
 }
 

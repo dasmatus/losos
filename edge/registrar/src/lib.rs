@@ -63,6 +63,7 @@ pub mod identity;
 pub mod idle;
 pub mod inference;
 pub mod join;
+pub mod machines;
 pub mod market;
 pub mod meter;
 pub mod monero;

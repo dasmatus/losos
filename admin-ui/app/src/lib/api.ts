@@ -1980,7 +1980,7 @@ export interface VmUpload {
 }
 
 /** One replica, in the few words the page draws. */
-export type VmReplicaStatus = "Running" | "Starting" | "Preparing" | "Stopped" | "Paused" | "Failed";
+export type VmReplicaStatus = "Running" | "Preparing" | "Stopped" | "Failed";
 
 export interface VmMachine {
   order_id: string;

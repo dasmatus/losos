@@ -19,6 +19,7 @@ use tokio::sync::oneshot;
 
 pub mod chain;
 pub mod coins;
+pub mod engine_stub;
 pub mod escrow;
 pub mod serve_opts;
 pub mod start;
@@ -29,9 +30,8 @@ pub use start::Setup;
 pub const GOOD_TOKEN: &str = "0f1e2d3c4b5a69788796a5b4c3d2e1f00f1e2d3c4b5a69788796a5b4c3d2e1f0";
 /// A second valid token, distinct from [`GOOD_TOKEN`].
 pub const OTHER_TOKEN: &str = "abad1deaabad1deaabad1deaabad1deaabad1deaabad1deaabad1deaabad1dea";
-/// The shape of a real rke2 node token: `K10<ca hash>::server:<password>`.
-/// Long, and carrying `:` — which `token_fault` allows and a control-character
-/// check must not be tightened into rejecting.
+/// The shape of a node token: `K10<ca hash>::server:<password>`. It is long
+/// and carries `:`, which `token_fault` must go on allowing.
 pub const MESH_AGENT_TOKEN: &str =
     "K10bb0dcafebb0dcafebb0dcafebb0dcafebb0dcafebb0dcafe::server:meshpassword0123456789";
 /// The `ServiceAccount` bearer token the registrar presents to the apiserver.

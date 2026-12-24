@@ -38,6 +38,8 @@ in
   losos.sheets.enable = lib.mkDefault true;
   # Rootless Docker per account (modules/docker.nix).
   losos.docker.enable = lib.mkDefault true;
+  # What rented virtual machines run in (modules/docker/machines.nix).
+  lososInternal.machineImage = lib.mkDefault pkgs'.losos-image-machine;
   # LosOS Forum and the blogs ship inside the backend package too
   # (modules/forum.nix).
   losos.forum.enable = lib.mkDefault true;
