@@ -1067,7 +1067,7 @@ pub(crate) fn cmd_add_disk<L: Losos>(
     path: &str,
     confirm: &str,
 ) -> anyhow::Result<Value> {
-    use crate::add_disk::{confirmed, plan, valid_path, Invalid};
+    use crate::add_disk::{confirmed, valid_path, Invalid};
     if !valid_path(path) {
         return Err(Invalid("that is not a disk's device path".into()).into());
     }
@@ -1087,7 +1087,7 @@ pub(crate) fn cmd_add_disk<L: Losos>(
     if let Some(refusal) = assess_now(l, &disk, &system)? {
         return Err(Invalid(refusal.sentence()).into());
     }
-    for argv in plan(path) {
+    for argv in system.plan(path) {
         l.run_add_disk(&argv)?;
     }
     let grown = cmd_grow(l)?;
@@ -2622,10 +2622,8 @@ mod tests {
         f.disks = vec![sda, disk("/dev/sdb"), sdc, disk("/dev/sdd")];
         f.disk_sigs
             .insert("/dev/sdd".into(), vec!["zfs_member".into()]);
-        f.system = crate::add_disk::System {
-            disks: vec!["/dev/sda".into()],
-            transports: vec![Some("sata".into())],
-        };
+        f.system.disks = vec!["/dev/sda".into()];
+        f.system.transports = vec![Some("sata".into())];
         f
     }
 

@@ -39,8 +39,8 @@ pub(crate) fn import_error(e: &ImportError) -> HttpResponse {
         | ImportError::SuspiciousRatio(_)
         | ImportError::HtmlTooLarge
         | ImportError::BodyTooLarge => StatusCode::PAYLOAD_TOO_LARGE,
-        ImportError::Unsupported(_)
-        | ImportError::InvalidMediaName(_)
+        ImportError::Unsupported(_) => StatusCode::UNPROCESSABLE_ENTITY,
+        ImportError::InvalidMediaName(_)
         | ImportError::InvalidMedia(_)
         | ImportError::EmptyBody
         | ImportError::RawMarkup
@@ -49,7 +49,7 @@ pub(crate) fn import_error(e: &ImportError) -> HttpResponse {
         | ImportError::BadPart(_)
         | ImportError::MissingPart(_) => StatusCode::BAD_REQUEST,
     };
-    HttpResponse::build(status).json(serde_json::json!({ "error": e.to_string() }))
+    HttpResponse::build(status).json(e.answer())
 }
 
 pub(crate) fn create_error(e: CreateError) -> HttpResponse {

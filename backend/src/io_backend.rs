@@ -2670,7 +2670,7 @@ impl Losos for IoLosos {
             parts.extend(boot.split_whitespace().map(str::to_string));
         }
         let devices = self.block_devices()?;
-        let mut system = crate::add_disk::System::default();
+        let mut system = crate::add_disk::System::probed(command_out)?;
         for part in parts {
             if let Some(disk) = devices.iter().find(|d| holds(d, &part)) {
                 if !system.disks.contains(&disk.path) {

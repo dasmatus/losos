@@ -71,15 +71,15 @@ impl Capabilities {
         add("tmpltx", OfficeMode::Native, true, None);
 
         // Legacy document formats: import to native (target chosen by client/importer).
-        for ext in ["doc", "docx", "docm", "dotx", "odt", "rtf", "txt"] {
+        for ext in ["docx", "docm", "dotx", "odt", "txt"] {
             add(ext, OfficeMode::Import, false, Some("paper"));
         }
         // Presentations: import to native slides/deck.
-        for ext in ["ppt", "pptx", "pptm", "ppsx", "odp", "odg"] {
+        for ext in ["pptx", "pptm", "ppsx", "odp", "odg"] {
             add(ext, OfficeMode::Import, false, Some("slides"));
         }
         // Spreadsheets: importable, but target is limited initially.
-        for ext in ["xls", "xlsx", "xlsm", "xlsb", "ods", "csv"] {
+        for ext in ["xlsx", "xlsm", "xlsb", "ods", "csv"] {
             add(ext, OfficeMode::Import, false, Some("paper"));
         }
         // View-only / import as content where supported later.

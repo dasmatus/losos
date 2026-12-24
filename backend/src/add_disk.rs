@@ -18,13 +18,18 @@
 //! * it uses the same transport (SATA, `NVMe`, virtio, …) as a disk the box
 //!   already boots from, so the initrd already carries its driver;
 //! * it has no partitions, no partition table, no filesystem, RAID, LUKS or
-//!   LVM signature (`wipefs --no-act`), and nothing on it is mounted;
+//!   LVM signature (`wipefs --no-act`; `unfinished.rs` has the one
+//!   exception), and nothing on it is mounted;
 //! * it is not one of the disks the system lives on.
 //!
 //! The pure half (parsing and [`assess`]) is here and tested; the IO half is
 //! `io_backend.rs`, and the command layer re-probes right before it writes,
 //! so a disk that changed between the list and the button is refused.
 
+mod candidate;
+mod unfinished;
+
+pub use candidate::Candidate;
 use serde::{Deserialize, Serialize};
 
 /// A request to add a disk that is refused, in a sentence the owner can act
@@ -136,6 +141,8 @@ pub struct System {
     pub disks: Vec<String>,
     /// Their transports, `None` for a disk lsblk names none for (virtio).
     pub transports: Vec<Option<String>>,
+    /// Physical volumes in no volume group ([`System::unfinished`]).
+    pub unused: Vec<String>,
 }
 
 /// Why a disk is not offered. The owner reads [`Refusal::sentence`].
@@ -194,12 +201,11 @@ pub(crate) fn assess(disk: &Probe, signatures: &[String], system: &System) -> Op
             table: table.to_string(),
         });
     }
-    if let Some(found) = disk.fstype.as_deref().filter(|t| !t.is_empty()) {
-        return Some(Refusal::Signature {
-            found: found.to_string(),
-        });
-    }
-    if let Some(found) = signatures.first() {
+    let seen = disk.fstype.iter().chain(signatures);
+    if let Some(found) = seen
+        .filter(|t| !t.is_empty())
+        .find(|t| !system.unfinished(&disk.path, t))
+    {
         return Some(Refusal::Signature {
             found: found.clone(),
         });
@@ -251,44 +257,6 @@ pub(crate) fn confirmed(path: &str, typed: &str) -> bool {
         .is_some_and(|name| !name.is_empty() && typed.trim() == name)
 }
 
-/// The two commands, in order, as argv. No `--yes`: if pvcreate finds
-/// anything after all, it asks, finds no terminal, and refuses.
-pub(crate) fn plan(path: &str) -> Vec<Vec<String>> {
-    vec![
-        vec!["pvcreate".into(), path.into()],
-        vec!["vgextend".into(), crate::grow::VG.into(), path.into()],
-    ]
-}
-
-/// One row of `GET /api/storage/disks`.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
-#[serde(rename_all = "camelCase")]
-pub struct Candidate {
-    pub path: String,
-    pub name: String,
-    pub size_bytes: u64,
-    pub model: Option<String>,
-    pub serial: Option<String>,
-    pub blank: bool,
-    pub refusal: Option<Refusal>,
-    pub reason: Option<String>,
-}
-
-impl Candidate {
-    pub fn of(disk: &Probe, refusal: Option<Refusal>) -> Self {
-        Candidate {
-            path: disk.path.clone(),
-            name: disk.path.trim_start_matches("/dev/").to_string(),
-            size_bytes: disk.size,
-            model: disk.model.as_ref().map(|m| m.trim().to_string()),
-            serial: disk.serial.clone(),
-            blank: refusal.is_none(),
-            reason: refusal.as_ref().map(Refusal::sentence),
-            refusal,
-        }
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -307,6 +275,7 @@ mod tests {
         System {
             disks: vec!["/dev/sda".into()],
             transports: vec![Some("sata".into())],
+            ..System::default()
         }
     }
 
@@ -445,7 +414,7 @@ mod tests {
 
     #[test]
     fn the_plan_is_pvcreate_then_vgextend_with_no_yes_flag() {
-        let plan = plan("/dev/sdb");
+        let plan = system().plan("/dev/sdb");
         assert_eq!(
             plan,
             vec![
