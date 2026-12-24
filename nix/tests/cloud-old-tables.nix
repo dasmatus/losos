@@ -53,6 +53,11 @@ pkgs.testers.nixosTest {
       # The script puts the old files there first, then starts them.
       systemd.services.losos-cloud.wantedBy = lib.mkForce [ ];
       systemd.timers.losos-cloud-photos.wantedBy = lib.mkForce [ ];
+      # Taken away once lososd starts again with the files there.
+      systemd.services.lososd.serviceConfig.InaccessiblePaths = [
+        "-/var/lib/losos-cloud/cloud.db"
+        "-/var/lib/losos-cloud/.mesh/mesh.db"
+      ];
       users.users.notshared = {
         isNormalUser = true;
         uid = 1000;
@@ -67,7 +72,7 @@ pkgs.testers.nixosTest {
         pkgs.sqlite
         (import ./cloud-tables.nix {
           inherit pkgs;
-          inherit (lososPkgs) losos-db;
+          inherit (lososPkgs) losos-copy-db;
         })
       ];
       virtualisation = {

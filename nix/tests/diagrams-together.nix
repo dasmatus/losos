@@ -51,7 +51,7 @@ let
       environment.systemPackages = [
         pkgs.jq
         pkgs.curl
-        (import ./cloud-tables.nix { inherit pkgs; inherit (lososPkgs) losos-db; })
+        (import ./cloud-tables.nix { inherit pkgs; inherit (lososPkgs) losos-copy-db; })
       ];
       virtualisation = {
         memorySize = 2048;

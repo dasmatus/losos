@@ -30,6 +30,9 @@ in
   inherit sides;
 
   stopUnits = [
+    # The photo pass opens Cloud's tables too; its timer first.
+    "losos-cloud-photos.timer"
+    "losos-cloud-photos.service"
     "losos-cloud.service"
     "losos-repos.service"
     "losos-sheets.service"

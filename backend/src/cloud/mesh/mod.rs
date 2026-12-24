@@ -21,6 +21,7 @@ pub mod routes;
 #[cfg(test)]
 mod tests;
 
+mod copies;
 mod peers;
 use losos_states::State;
 use std::collections::{HashMap, HashSet};
@@ -628,28 +629,6 @@ impl Mesh {
         Ok((name, data))
     }
 
-    /// Open this box's copy of a shared text file for `login`, and keep it
-    /// in step with the owner's box while anyone has it open.
-    pub(crate) async fn open_copy(
-        self: &Arc<Self>,
-        login: &str,
-        id: &str,
-        file: FileId,
-    ) -> Result<(Arc<Doc>, Access), MeshError> {
-        let s = self.incoming_of(login, id)?;
-        if s.state != State::Accepted {
-            return Err(MeshError::Forbidden);
-        }
-        let doc = self.hub.open(DocKey::Copy(id.into(), file)).await?;
-        let access = if s.perm == Perm::Edit {
-            Access::Write
-        } else {
-            Access::Read
-        };
-        self.keep(s, file, doc.clone());
-        Ok((doc, access))
-    }
-
     /// Start the task that keeps a copy linked, unless one runs.
     fn keep(self: &Arc<Self>, s: Incoming, file: FileId, doc: Arc<Doc>) {
         let name = doc_name(&s.id, file);
@@ -855,7 +834,7 @@ impl Mesh {
             }
             for s in self.db.unsynced() {
                 for file in self.hub.copies_of(&s.id) {
-                    if let Ok(doc) = self.hub.open(DocKey::Copy(s.id.clone(), file)).await {
+                    if let Ok(doc) = self.open_kept(&s.id, file).await {
                         self.keep(s.clone(), file, doc);
                     }
                 }

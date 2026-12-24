@@ -279,13 +279,8 @@ impl Hub {
                     self.merge_outside(&doc, &mut sync, &etag).await;
                 }
                 () = idle => {
-                    if doc.room.peers() == 0 {
-                        let mut docs = self.docs();
-                        // Nobody joined between the check and the lock.
-                        if doc.room.peers() == 0 {
-                            docs.remove(&doc.key);
-                            break;
-                        }
+                    if self.close_if_empty(&doc) {
+                        break;
                     }
                 }
             }
@@ -399,6 +394,7 @@ fn atomic_write(path: &Path, bytes: &[u8]) -> io::Result<()> {
     std::fs::rename(tmp, path)
 }
 
+mod closing;
 mod copies;
 
 #[cfg(test)]

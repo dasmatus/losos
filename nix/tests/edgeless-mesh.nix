@@ -28,7 +28,7 @@ let
       environment.systemPackages = [
         pkgs.curl
         pkgs.jq
-        (import ./cloud-tables.nix { inherit pkgs; inherit (self.packages.x86_64-linux) losos-db; })
+        (import ./cloud-tables.nix { inherit pkgs; inherit (self.packages.x86_64-linux) losos-copy-db; })
       ];
     };
   screens = import ./screens { inherit pkgs; };

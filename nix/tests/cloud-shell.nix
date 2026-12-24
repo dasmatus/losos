@@ -70,7 +70,7 @@ pkgs.testers.nixosTest {
       };
       environment.systemPackages = [
         pkgs.jq
-        (import ./cloud-tables.nix { inherit pkgs; inherit (lososPkgs) losos-db; })
+        (import ./cloud-tables.nix { inherit pkgs; inherit (lososPkgs) losos-copy-db; })
       ];
       virtualisation = {
         # The smallest box LosOS is made for: two cores and 4 GiB, and

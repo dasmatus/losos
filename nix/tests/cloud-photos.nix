@@ -353,7 +353,7 @@ pkgs.testers.nixosTest {
         assert all(p["people"] == [] for p in off["photos"])
         assert {p["name"]: p for p in off["photos"]}["iss074e0365172.jpg"]["camera"] == "NIKON Z 9"
         assert box.succeed(
-            "${import ./cloud-tables.nix { inherit pkgs; inherit (lososPkgs) losos-db; }}/bin/cloud-tables cloud.db"
+            "${import ./cloud-tables.nix { inherit pkgs; inherit (lososPkgs) losos-copy-db; }}/bin/cloud-tables cloud.db"
             " 'SELECT COUNT(*) FROM photo_faces; SELECT COUNT(*) FROM photo_people;'"
         ).split() == ["0", "0"]
 

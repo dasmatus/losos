@@ -465,14 +465,8 @@ impl Db {
         )?;
         Ok(())
     }
-
-    pub(crate) fn remove_incoming(&self, remote: &str, id: &str) -> losos_db::Result<bool> {
-        Ok(self.c().execute(
-            "DELETE FROM incoming_mesh WHERE remote = ?1 AND id = ?2",
-            params![remote, id],
-        )? > 0)
-    }
 }
 
+mod taken_back;
 #[cfg(test)]
 mod tests;

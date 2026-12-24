@@ -66,6 +66,12 @@ with subtest("the device, the file's id and the rest are what they were"):
     assert tables(".mesh/mesh.db", "SELECT key FROM pins WHERE name = 'labbox.local'") == "old-key"
 
 with subtest("lososd is told who may see the document, and opens nothing itself"):
+    # From here on neither file can be opened from lososd's unit.
+    box.succeed("systemctl restart lososd.service")
+    box.wait_for_open_port(8082)
+    pid = box.succeed("systemctl show -P MainPID lososd.service").strip()
+    for file in TABLES:
+        box.fail(f"nsenter -t {pid} -m test -s {file}")
     password = "Correct-Horse-Battery-9"
     claimed = json.loads(box.succeed(
         f"curl -sSf -H 'Content-Type: application/json' {API}/api/setup/claim "

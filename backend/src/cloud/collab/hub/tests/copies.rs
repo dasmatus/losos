@@ -29,3 +29,15 @@ async fn a_copy_dropped_before_its_save_stays_gone() {
     settle().await;
     assert_eq!(hub.copies_of("s1"), Vec::<FileId>::new());
 }
+
+#[tokio::test]
+async fn a_dropped_copy_going_idle_leaves_a_new_one_open() {
+    let dir = tempdir();
+    let hub = hub(&Arc::new(MemStore::new()), &dir);
+    let key = DocKey::Copy("s1".into(), 7);
+    let dropped = hub.open(key.clone()).await.unwrap();
+    hub.drop_copies("s1");
+    let fresh = hub.open(key.clone()).await.unwrap();
+    assert!(hub.close_if_empty(&dropped));
+    assert!(Arc::ptr_eq(&hub.get(&key).unwrap(), &fresh));
+}
