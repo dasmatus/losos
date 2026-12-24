@@ -2,6 +2,7 @@
 //! way.
 
 use super::{starting_box, Mode, SignInPage};
+use alloc::{format, string::String};
 use losos_page::html::{el, Html};
 use losos_page::ui;
 

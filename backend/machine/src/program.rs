@@ -1,45 +1,20 @@
-//! The programs of the image, run with their words apart and never a shell.
+//! Running the programs of the image, never through a shell.
 
 use std::path::Path;
 use std::process::Stdio;
 
 use anyhow::{bail, ensure, Context as _};
+use losos_machine_core::{Program, User};
 use tokio::io::AsyncReadExt as _;
 use tokio::process::Command;
 
-/// The user QEMU and everything that reads the guest's image runs as. The
-/// daemon's firewall knows it by this number (`modules/docker/fence.nix`).
-#[derive(Debug, Clone, Copy)]
-#[repr(u32)]
-pub(crate) enum User {
-    Guest = 8006,
-}
+/// One program of [`losos_machine_core`]'s, to run.
+pub(crate) struct Run(pub Program);
 
-/// One program and its words.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub(crate) struct Program {
-    pub name: &'static str,
-    pub words: Vec<String>,
-}
-
-impl Program {
-    pub(crate) fn new(name: &'static str, words: &[&str]) -> Self {
-        Self {
-            name,
-            words: words.iter().map(ToString::to_string).collect(),
-        }
-    }
-
-    /// Add a path as the next word.
-    #[must_use]
-    pub(crate) fn path(mut self, path: &Path) -> Self {
-        self.words.push(path.display().to_string());
-        self
-    }
-
+impl Run {
     pub(crate) fn command(&self) -> Command {
-        let mut command = Command::new(self.name);
-        command.args(&self.words);
+        let mut command = Command::new(self.0.name);
+        command.args(&self.0.words);
         command
     }
 
@@ -118,27 +93,28 @@ impl Program {
 
 #[cfg(test)]
 mod tests {
-    use super::Program;
+    use super::Run;
+    use losos_machine_core::Program;
 
     #[tokio::test]
     async fn what_a_program_writes_is_kept_only_while_it_fits() {
         let file = std::env::temp_dir().join(format!("losos-machine-{}", std::process::id()));
-        let zeros = |bytes| Program::new("head", &["-c", bytes, "/dev/zero"]).command();
-        Program::into_file(zeros("100"), &file, 100)
+        let zeros = |bytes| Run(Program::new("head", &["-c", bytes, "/dev/zero"])).command();
+        Run::into_file(zeros("100"), &file, 100)
             .await
             .expect("it fits");
         assert_eq!(std::fs::metadata(&file).expect("kept").len(), 100);
 
-        let long = Program::into_file(zeros("101"), &file, 100).await;
+        let long = Run::into_file(zeros("101"), &file, 100).await;
         assert!(long.expect_err("too long").to_string().contains("larger"));
         assert!(!file.exists());
 
         // One that never ends is stopped.
-        let endless = Program::new("cat", &["/dev/zero"]).command();
-        assert!(Program::into_file(endless, &file, 100).await.is_err());
+        let endless = Run(Program::new("cat", &["/dev/zero"])).command();
+        assert!(Run::into_file(endless, &file, 100).await.is_err());
 
-        let failing = Program::new("cat", &["/no/such/file"]).command();
-        assert!(Program::into_file(failing, &file, 100).await.is_err());
+        let failing = Run(Program::new("cat", &["/no/such/file"])).command();
+        assert!(Run::into_file(failing, &file, 100).await.is_err());
         let _ = std::fs::remove_file(&file);
     }
 }

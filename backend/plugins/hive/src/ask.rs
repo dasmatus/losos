@@ -1,5 +1,6 @@
 //! `losos-hivemind ask`: one line to the service, its words back.
 
+use alloc::{format, string::String, vec::Vec};
 use losos_plugin::exec;
 
 /// The service, reached through its own program.

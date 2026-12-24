@@ -1,4 +1,6 @@
 use super::{el, icons, ui, Context, El, Html, Messages, Site, Size, Var, Variant};
+use alloc::format;
+use alloc::string::{String, ToString};
 
 /// Messages looked up for a page.
 pub struct Words;
