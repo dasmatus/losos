@@ -146,7 +146,7 @@ fn run_one(cfg: &Config, work: &Work) {
             .unpack(&work.archive, &dirs.workspace, false)
             .context("unpacking the commit")?;
         let bundled = dirs.workspace.join(Room::dir());
-        if bundled.is_dir() {
+        if dirs.beneath().kind(&bundled) == Some(beneath::Kind::Folder) {
             std::fs::remove_dir_all(&dirs.artifacts)?;
             std::fs::rename(&bundled, &dirs.artifacts)?;
         }

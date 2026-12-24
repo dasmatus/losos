@@ -33,8 +33,12 @@ impl Store {
         if !Artifact::valid_name(name) {
             return None;
         }
-        let p = self.job_dir(job).join(Artifact::file(name));
-        p.is_file().then_some(p)
+        let kept = self
+            .list(&[job])
+            .into_iter()
+            .find(|kept| kept.name == name)?;
+        let file = self.job_dir(job).join(Artifact::file(&kept.name));
+        file.is_file().then_some(file)
     }
 
     /// Keep `data` as `name` of `job`. `taken` is every name the run

@@ -751,7 +751,7 @@
     },
     "backend/src/ci/runner/job.rs": {
       "constant": 1,
-      "free-function": 3,
+      "free-function": 2,
       "long-doc-comment": 1
     },
     "backend/src/ci/runner/mod.rs": {

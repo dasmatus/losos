@@ -25,6 +25,7 @@ impl Reference {
             if path.split('/').any(|part| part == "..") {
                 return Err("A local action stays inside the workspace.".to_string());
             }
+            let path = path.trim_start_matches('/');
             return Ok(Reference::Local(path.to_string()));
         }
         Self::remote(uses)
@@ -44,8 +45,10 @@ impl Reference {
                     .all(|symbol| symbol.is_ascii_alphanumeric() || others.contains(symbol))
         };
         let name = |text: &str| made_of(text, "-_.") && text != "..";
-        let ref_fits = made_of(git_ref, "-_./") && !git_ref.contains("..");
-        if !name(owner) || !name(repo) || !ref_fits || path.split('/').any(|part| part == "..") {
+        let ref_fits =
+            made_of(git_ref, "-_./") && !git_ref.contains("..") && !git_ref.starts_with('/');
+        let path_fits = !path.starts_with('/') && path.split('/').all(|part| part != "..");
+        if !name(owner) || !name(repo) || !ref_fits || !path_fits {
             return None;
         }
         Some(Reference::Remote {
@@ -111,6 +114,8 @@ mod tests {
             "a/b@../c",
             "a/b/../c@v1",
             "a b/c@v1",
+            "a/b@/etc",
+            "a/b//etc@v1",
         ] {
             assert!(Reference::parse(bad).is_err(), "{bad}");
         }
@@ -124,6 +129,7 @@ mod tests {
     fn an_action_has_a_folder_inside() {
         let at = |uses: &str| Reference::parse(uses).unwrap().inside(&Inside::container());
         assert_eq!(at("./.github/greet/"), "/github/workspace/.github/greet");
+        assert_eq!(at(".//etc"), "/github/workspace/etc");
         assert_eq!(at("a/b@v1"), "/github/actions/a/b/v1");
         assert_eq!(at("a/b/c@v1"), "/github/actions/a/b/v1/c");
     }

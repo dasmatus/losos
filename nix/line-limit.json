@@ -375,7 +375,7 @@
     "backend/src/ci/api.rs": 493,
     "backend/src/ci/db.rs": 574,
     "backend/src/ci/net.rs": 290,
-    "backend/src/ci/runner/job.rs": 518,
+    "backend/src/ci/runner/job.rs": 486,
     "backend/src/ci/runner/mod.rs": 253,
     "backend/src/ci/runner/pm.rs": 550,
     "backend/src/ci/runner/sandbox.rs": 220,
