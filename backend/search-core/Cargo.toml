@@ -7,10 +7,5 @@ authors = ["Matus Mastena <shadiness9530+ou1rlygj@pm.me>"]
 description = "Search inside files: what is read, how text comes out of it and how hits are shown"
 license = "AGPL-3.0-or-later"
 
-[dependencies]
-serde = { workspace = true }
-serde_json = { workspace = true }
-thiserror = { workspace = true }
-
 [lints]
 workspace = true
