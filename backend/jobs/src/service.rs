@@ -1,5 +1,7 @@
 //! The Swarm service a job becomes.
 
+use alloc::string::{String, ToString};
+use alloc::{format, vec, vec::Vec};
 use serde_json::{json, Map, Value};
 
 use crate::Ask;

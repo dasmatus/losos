@@ -13,10 +13,15 @@
 //! when. A page with no file draws LosOS's default. Every save and reset is
 //! a commit by the administrator who made it.
 
+use alloc::collections::BTreeMap;
+use alloc::string::{String, ToString};
+use alloc::{format, vec::Vec};
 use losos_mdx::page::{PageSpec, Registry};
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
-use std::collections::BTreeMap;
+
+mod errors;
+pub use errors::{Author, Invalid, NoSuchPage};
 
 /// The largest page an administrator may save.
 pub const MAX_PAGE: usize = 256 * 1024;
@@ -27,39 +32,6 @@ pub const HISTORY: usize = 20;
 
 pub const META_FILE: &str = "pages.json";
 pub const STYLE_FILE: &str = "style.css";
-
-/// A request the rules turn down, with the sentence the editor shows.
-#[derive(Debug)]
-pub struct Invalid(pub String);
-
-impl std::fmt::Display for Invalid {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.write_str(&self.0)
-    }
-}
-
-impl std::error::Error for Invalid {}
-
-/// No such page in `blocks.json`.
-#[derive(Debug)]
-pub struct NoSuchPage(pub String);
-
-impl std::fmt::Display for NoSuchPage {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        write!(f, "there is no page {}", self.0)
-    }
-}
-
-impl std::error::Error for NoSuchPage {}
-
-/// Who saved.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Author {
-    /// The sign-in name, or `spare-key`.
-    pub login: String,
-    pub name: String,
-}
-
 /// One commit of the repository.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct Commit {

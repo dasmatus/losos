@@ -5,6 +5,8 @@ use super::Visit;
 use crate::host::Host;
 use crate::settings::{self, Mine, Watch};
 use crate::{encode, pages, web};
+use alloc::format;
+use alloc::string::{String, ToString};
 use losos_plugin::Response;
 
 impl Visit<'_> {

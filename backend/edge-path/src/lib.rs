@@ -9,14 +9,23 @@
 //! scan found ([`assemble_with`], [`EdgeStatus`]), and which edge is the
 //! path ([`choose_path`]). The handbook's In depth chapter,
 //! `edge-federation.md`, is the long form of the rule.
+#![no_std]
+
+extern crate alloc;
+
+use alloc::string::{String, ToString};
+use alloc::{format, vec, vec::Vec};
 
 mod choose;
 
-use std::net::{IpAddr, Ipv4Addr, Ipv6Addr};
+use core::net::{IpAddr, Ipv4Addr, Ipv6Addr};
 
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use sha2::{Digest, Sha256};
+
+mod bans;
+pub use bans::Bans;
 
 /// The tunnel port an edge binds unless its advert says otherwise
 /// (`losos.edgeGateway.tunnelBindPort`'s default). Used for a LAN edge whose
@@ -262,28 +271,6 @@ impl EdgePath {
             member: e.member.clone(),
             official_cluster: e.official_cluster.clone(),
         }
-    }
-}
-
-/// What is banned (`edge/registrar/src/official.rs`, the same file shape):
-/// single edges by registrar URL, whole official clusters by name. Read from
-/// `$LOSOS_EDGE_BANS_FILE`, which the ban list's source writes once it has
-/// checked it.
-#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
-pub struct Bans {
-    #[serde(default)]
-    pub edges: Vec<String>,
-    #[serde(default)]
-    pub clusters: Vec<String>,
-}
-
-impl Bans {
-    /// Whether the edge at `url`, in official cluster `cluster`, is banned.
-    #[must_use]
-    pub fn banned(&self, url: &str, cluster: Option<&str>) -> bool {
-        let url = url.trim_end_matches('/');
-        self.edges.iter().any(|e| e.trim_end_matches('/') == url)
-            || cluster.is_some_and(|c| self.clusters.iter().any(|b| b == c))
     }
 }
 
@@ -1001,7 +988,7 @@ impl EdgeStatus {
     /// and gives its addresses.
     pub fn mark_on_network(&mut self, nets: &[Net], resolve: impl Fn(&str) -> Vec<IpAddr>) {
         for e in &mut self.edges {
-            let hosts = std::iter::once(bracketed_host(&e.url))
+            let hosts = core::iter::once(bracketed_host(&e.url))
                 .chain(e.tunnel.as_deref().map(bracketed_host_of_endpoint));
             e.on_network = e.source == Source::Lan
                 && hosts.into_iter().all(|h| {

@@ -7,8 +7,9 @@ use crate::fail::Fail;
 use crate::file::Parsed;
 use crate::model::{Canvas, Edge, Node};
 use crate::style::Limit;
+use alloc::collections::BTreeSet;
+use alloc::string::String;
 use serde_json::{json, Value};
-use std::collections::HashSet;
 
 /// Puts back the commas that two people's edits, merged as text, can lose
 /// or double: one too many before a `]` or `}` or after another comma, or
@@ -64,7 +65,7 @@ impl Repair {
     }
 
     /// The rest of a string, escapes and all, as it is.
-    fn string(chars: &mut std::str::Chars<'_>, out: &mut String) {
+    fn string(chars: &mut core::str::Chars<'_>, out: &mut String) {
         let mut escaped = false;
         for s in chars.by_ref() {
             out.push(s);
@@ -91,7 +92,7 @@ impl Diagram {
             ..Canvas::default()
         };
         let mut skipped = 0;
-        let mut seen = HashSet::new();
+        let mut seen = BTreeSet::new();
         for v in &doc.nodes {
             match Node::read(v) {
                 Some(n) if canvas.nodes.len() < Limit::Nodes.get() && seen.insert(n.id.clone()) => {

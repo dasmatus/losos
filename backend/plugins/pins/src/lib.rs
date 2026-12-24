@@ -2,6 +2,12 @@
 //! sidebar. What a pin is and which ones are refused is [`model`]; this
 //! file is the two routes and `pins.json` beside `state.json`, the one root
 //! the manifest grants.
+#![no_std]
+
+extern crate alloc;
+
+use alloc::string::{String, ToString};
+use alloc::{format, vec::Vec};
 
 pub mod model;
 
