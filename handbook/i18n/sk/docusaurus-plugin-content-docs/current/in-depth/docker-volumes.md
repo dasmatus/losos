@@ -80,12 +80,12 @@ ho má väčšina, `stalled`, keď zápisy čakajú.
 
 ## Prehľad úložiska {#combined-storage}
 
-**Nastavenia → Mesh** ukazujú **Spoločné úložisko**, len čo je box v sieti
+Stránka **Úložisko** ukazuje **Spoločné úložisko**, len čo je box v sieti
 spárovaný s ďalším. Nič netreba nastavovať. Sčíta úložisko tohto boxu a
 boxov, s ktorými je spárovaný, každých pár sekúnd sa ich znova opýta a
 vypíše, čo ktorý box pridáva, aj každý zväzok s jeho kópiami.
 
-![Spoločné úložisko na stránke Mesh: súčet troch boxov ako jeden pruh, miesto na nové dáta v 3 kópiách, riadok pre každý box a zväzok s 3 z 3 kópií.](@site/docs/img/mesh-storage-sk.png)
+![Spoločné úložisko na stránke Úložisko: súčet troch boxov ako jeden pruh, miesto na nové dáta v 3 kópiách, riadok pre každý box a zväzok s 3 z 3 kópií.](@site/docs/img/mesh-storage-sk.png)
 
 **Miesto na nové dáta** je menšie než voľné miesto všetkých boxov spolu,
 lebo každý kúsok dát je na viacerých boxoch. Pri troch kópiách na troch

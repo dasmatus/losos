@@ -11,6 +11,7 @@ use super::passkey::wire::{AssertionReply, Credential};
 use super::rules::Level;
 use super::service::{Refusal, Service};
 use super::token::Token;
+use crate::ring_crypto::RingCrypto;
 use serde_json::Value;
 
 impl Service {
@@ -61,7 +62,7 @@ impl Service {
             .rows(|rows| rows.serves(&key.id, &party.id))
             .unwrap_or(false);
         let same_person = serves && handle.is_some() && asserted.user_handle == handle;
-        let count = asserted.verify(&party, &key.cose, key.sign_count, true);
+        let count = asserted.verify(&RingCrypto, &party, &key.cose, key.sign_count, true);
         let person = self.people.get(&key.name).ok().flatten();
         let (Some(count), Some(person), true) = (count, person, same_person) else {
             return Err(refused(&key.name));

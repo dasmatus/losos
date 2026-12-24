@@ -1,6 +1,7 @@
 //! `POST /api/hive/pair`'s body: the other box's address and the code it
 //! shows, as the owner typed them.
 
+use alloc::{format, string::String};
 use serde_json::Value;
 
 /// The address as the service's `pair-type` takes it, and the code.

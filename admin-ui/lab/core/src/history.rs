@@ -5,6 +5,7 @@
 
 use crate::model::Canvas;
 use crate::style::Limit;
+use alloc::vec::Vec;
 
 /// One canvas to go back to, and the memory it alone holds.
 #[derive(Clone, Debug)]

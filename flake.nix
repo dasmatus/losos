@@ -827,6 +827,8 @@
         losos-identity = import ./nix/tests/identity.nix { inherit pkgs; };
         losos-login = import ./nix/tests/login.nix { inherit pkgs; };
         losos-login-rqlite = import ./nix/tests/login-rqlite.nix { inherit pkgs; };
+        # Second factors through the move to rqlite (nix/tests/login-carry.nix).
+        losos-login-carry = import ./nix/tests/login-carry.nix { inherit pkgs; };
         losos-chat = import ./nix/tests/chat.nix { inherit pkgs; };
         losos-chat-gifs = import ./nix/tests/chat-gifs.nix { inherit pkgs; };
         # LosOS Contacts: the book in LosOS Cloud, vCard in and out, and the
@@ -834,9 +836,7 @@
         losos-contacts = import ./nix/tests/contacts.nix { inherit pkgs; };
         # Super duper secure messaging mode: two people over a local SimpleX relay.
         losos-super-duper-secure = import ./nix/tests/super-duper-secure.nix { inherit pkgs; };
-        losos-super-duper-secure-screens = import ./nix/tests/super-duper-secure-screens.nix {
-          inherit pkgs;
-        };
+        losos-super-duper-secure-screens = import ./nix/tests/super-duper-secure-screens.nix { inherit pkgs; };
         # LosOS Calendar: WebCal subscriptions through the sandboxed fetcher,
         # .ics import, published feeds and an invitation answered in Mail
         # (nix/tests/calendar.nix).
@@ -912,9 +912,9 @@
         losos-diagrams-together = import ./nix/tests/diagrams-together.nix { inherit pkgs; };
         losos-network-wait = import ./nix/tests/network-wait.nix { inherit pkgs; };
         losos-app-sign-in = import ./nix/tests/app-sign-in.nix { inherit pkgs; };
+        losos-graphql = import ./nix/tests/graphql.nix { inherit pkgs; };
         # Your apps: Chromium on a laptop asks the box for an app, watches it
-        # written, uses it and saves it, and keeps every screen
-        # (nix/tests/app-builder.nix).
+        # written, uses it and saves it, keeps every screen (app-builder.nix).
         losos-app-builder = import ./nix/tests/app-builder.nix { inherit pkgs; };
         losos-mail = import ./nix/tests/mail.nix { inherit pkgs; };
         losos-mail-screens = import ./nix/tests/mail.nix {

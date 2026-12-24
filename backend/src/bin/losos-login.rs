@@ -5,9 +5,8 @@
 #![forbid(unsafe_code)]
 #![deny(clippy::all, clippy::pedantic, clippy::perf, clippy::too_many_lines)]
 
-use clap::{Parser, Subcommand};
-use losos_ctl::signon::http::Asked;
-use losos_ctl::signon::import::files::ImportFiles;
+use clap::Parser;
+use losos_ctl::signon::import::command::Command;
 use losos_ctl::signon::page::Assets;
 use losos_ctl::signon::serve::{Listen, Serve};
 use losos_ctl::signon::sql::RqliteAt;
@@ -56,60 +55,6 @@ struct Cli {
     /// The OAuth tokens file, made if missing.
     #[arg(long, requires = "oauth_clients")]
     grants: Option<PathBuf>,
-}
-
-#[derive(Subcommand)]
-enum Command {
-    /// Carry authenticator apps and passkeys over from Authelia, once.
-    /// Authelia's database is only read; a second run changes nothing.
-    ImportAuthelia {
-        /// Authelia's SQLite database.
-        #[arg(long)]
-        authelia_db: PathBuf,
-        /// The file holding Authelia's storage encryption key.
-        #[arg(long)]
-        authelia_key: PathBuf,
-        /// LosOS Login's session file, where second factors are kept.
-        #[arg(long, required_unless_present = "rqlite")]
-        sessions: Option<PathBuf>,
-        #[command(flatten)]
-        rqlite: Option<RqliteAt>,
-        /// LosOS Login's key for authenticator app secrets (made if missing).
-        #[arg(long)]
-        factor_key: PathBuf,
-        /// Where the JSON report of what was carried goes.
-        #[arg(long)]
-        report: PathBuf,
-    },
-}
-
-impl Command {
-    fn run(self) -> anyhow::Result<()> {
-        let Command::ImportAuthelia {
-            authelia_db,
-            authelia_key,
-            sessions,
-            rqlite,
-            factor_key,
-            report,
-        } = self;
-        let files = ImportFiles {
-            authelia_db,
-            authelia_key,
-            sessions,
-            rqlite,
-            factor_key,
-            report,
-        };
-        let done = files.run(Asked::now())?;
-        tracing::info!(
-            apps = done.apps.carried,
-            passkeys = done.passkeys.carried,
-            skipped = done.skipped.len(),
-            "second factors carried over from Authelia"
-        );
-        Ok(())
-    }
 }
 
 impl Cli {

@@ -4,7 +4,7 @@
 
 use super::factor::seal::SealKey;
 use super::http::{Asked, Route};
-use super::oauth::clients::Clients;
+use super::oauth::clients::ClientsFile;
 use super::oauth::http::OauthRoute;
 use super::oauth::store::Grants;
 use super::oauth::Oauth;
@@ -95,7 +95,7 @@ impl Serve {
             Grants::open(grants)?
         };
         Ok(Some(web::Data::new(Oauth::new(
-            Clients::load(clients)?,
+            ClientsFile::load(clients)?,
             grants,
             People::new(self.people.clone(), None),
         ))))

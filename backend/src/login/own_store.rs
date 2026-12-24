@@ -29,27 +29,28 @@ impl OwnStore {
     }
 
     /// `name`'s factors; none before `losos-login` made its file.
-    #[must_use]
-    pub(super) fn factors(&self, name: &str) -> Factors {
+    ///
+    /// # Errors
+    /// When the store cannot be read: not the same as having none.
+    pub(super) fn factors(&self, name: &str) -> anyhow::Result<Factors> {
         let summary = match self {
+            OwnStore::File(file) if !file.path().exists() => return Ok(Factors::default()),
             OwnStore::File(file) => {
                 // Read-write: a read-only connection cannot open a WAL file whose
                 // shared-memory file is missing.
-                let summary = file.open(true).and_then(|conn| {
-                    let db = SqlDb::from_connection(conn);
-                    Rows::new(&db).summary(name).ok()
-                });
+                let conn = file.open(true);
+                let summary =
+                    conn.map(|conn| Rows::new(&SqlDb::from_connection(conn)).summary(name));
                 file.give_back();
-                summary
+                summary.ok_or_else(|| anyhow::anyhow!("LosOS Login's file did not open"))??
             }
-            OwnStore::Rqlite(db) => Rows::new(db).summary(name).ok(),
-            OwnStore::Unusable(_) => None,
+            OwnStore::Rqlite(db) => Rows::new(db).summary(name)?,
+            OwnStore::Unusable(why) => anyhow::bail!("{why}"),
         };
-        let summary = summary.unwrap_or_default();
-        Factors {
+        Ok(Factors {
             app: summary.app,
             passkeys: summary.passkeys,
-        }
+        })
     }
 
     /// Remove every factor of `name`.

@@ -1,6 +1,7 @@
 //! The address the browser used, with its port.
 
 use crate::web;
+use alloc::string::String;
 use losos_plugin::Request;
 
 pub(crate) struct Named;
