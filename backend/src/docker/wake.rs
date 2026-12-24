@@ -30,6 +30,26 @@ impl Daemon {
         self.socket.exists() && self.swarm().is_ok()
     }
 
+    fn mesh_unit(verb: &str) -> anyhow::Result<()> {
+        let status = Command::new("systemctl")
+            .args([verb, "--no-block", "losos-docker-mesh.service"])
+            .status()?;
+        anyhow::ensure!(status.success(), "systemctl could not {verb} docker-mesh");
+        Ok(())
+    }
+
+    /// Restart docker-mesh, whose Swarm part Docker has stopped for good.
+    ///
+    /// # Errors
+    /// systemctl refuses.
+    pub(super) fn restart_mesh(&self) -> anyhow::Result<()> {
+        tracing::warn!(
+            "swarm: restarting docker-mesh, {} stopped its Swarm",
+            self.socket.display()
+        );
+        Self::mesh_unit("restart")
+    }
+
     /// Start docker-mesh if it is not running and lososd may, and wait until
     /// it answers, at most `limit`.
     ///
@@ -39,10 +59,7 @@ impl Daemon {
         if self.is_up() || !Self::on_demand() {
             return Ok(());
         }
-        let status = Command::new("systemctl")
-            .args(["start", "--no-block", "losos-docker-mesh.service"])
-            .status()?;
-        anyhow::ensure!(status.success(), "systemctl could not start docker-mesh");
+        Self::mesh_unit("start")?;
         let started = Instant::now();
         while started.elapsed() < limit {
             if self.is_up() {

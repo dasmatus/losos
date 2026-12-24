@@ -42,6 +42,10 @@ class Fixture {
     return { available: true, state: 'worker', cluster: 'abc123', advertiseAddr: null, managers: [], workerToken: null, managerToken: null, nodes: [] };
   }
 
+  static locked(): Swarm {
+    return { ...Fixture.worker(), state: 'locked', cluster: null };
+  }
+
   static down(): Swarm {
     return { available: false, state: 'unavailable', cluster: null, advertiseAddr: null, managers: [], workerToken: null, managerToken: null, nodes: [] };
   }
@@ -158,6 +162,17 @@ await check('leaving a Swarm returns the box to alone, and an unavailable daemon
   assert.match(await row.innerText(), /Docker daemon is not answering/);
   assert.equal(await down.section.getByRole('button', { name: 'Start a Swarm' }).count(), 0);
   await down.context.close();
+});
+
+await check('a Swarm that stays locked can be left', async () => {
+  const { context, section, calls } = await open(Fixture.locked());
+  const row = section.locator('[data-testid="swarm-status"][data-state="locked"]');
+  await row.waitFor();
+  assert.match(await row.innerText(), /Locked/);
+  await row.getByRole('button', { name: 'Leave Swarm', exact: true }).click();
+  await section.locator('[data-testid="swarm-status"][data-state="alone"]').waitFor();
+  assert.deepEqual(calls, [{ path: '/api/swarm/leave', body: {} }]);
+  await context.close();
 });
 
 await check('a joined edgeless box shows no mesh notice', async () => {
