@@ -21,7 +21,7 @@ impl Ci {
     ) -> Result<(), CiError> {
         let own = jobs.values().filter(|job| job.origin == origin);
         let (kept, open) = own.fold((0, 0), |(kept, open), job| {
-            (kept + 1, open + usize::from(!job.state.finished()))
+            (kept + 1, open + usize::from(!job.state.is_over()))
         });
         if open >= MAX_OPEN_PER_BOX {
             return Err(CiError::Full(
@@ -45,7 +45,7 @@ impl Ci {
     /// The box with the most finished jobs, if any job is finished.
     fn most_finished(jobs: &HashMap<String, Job>) -> Option<String> {
         let mut finished: HashMap<&str, usize> = HashMap::new();
-        for job in jobs.values().filter(|job| job.state.finished()) {
+        for job in jobs.values().filter(|job| job.state.is_over()) {
             *finished.entry(job.origin.as_str()).or_default() += 1;
         }
         finished
@@ -58,7 +58,7 @@ impl Ci {
     fn forget_oldest(&self, jobs: &mut HashMap<String, Job>, origin: &str) {
         let oldest = jobs
             .iter()
-            .filter(|(_, job)| job.origin == origin && job.state.finished())
+            .filter(|(_, job)| job.origin == origin && job.state.is_over())
             .min_by_key(|(id, job)| (job.touched, id.as_str()))
             .map(|(id, _)| id.clone());
         if let Some(id) = oldest {

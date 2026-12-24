@@ -81,12 +81,12 @@ when a majority has, `stalled` when writes are waiting.
 
 ## Seeing the storage {#combined-storage}
 
-**Settings → Mesh** shows **Combined storage** once a box in the mesh is
+The **Storage** page shows **Combined storage** once a box in the mesh is
 paired with another. There is nothing to set up. It adds up the storage of
 this box and the boxes it is paired with, asks each of them again every few
 seconds, and lists what every box adds and every volume with its copies.
 
-![Combined storage on the Mesh page: the total of three boxes as one bar, room for new data in 3 copies, a row for each box, and a volume with 3 of 3 copies.](../img/mesh-storage.png)
+![Combined storage on the Storage page: the total of three boxes as one bar, room for new data in 3 copies, a row for each box, and a volume with 3 of 3 copies.](../img/mesh-storage.png)
 
 **Room for new data** is smaller than the free space of all boxes together,
 because every piece of data is kept on several boxes. With three copies on
