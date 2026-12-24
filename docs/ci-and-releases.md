@@ -195,7 +195,9 @@ repositories an organisation owns, so on a personal repository
 fallen behind, after each history-scrub run (so after every push to
 `main`), after each `ci` run and hourly. It leaves a branch alone while
 any check on its head commit is still running, because the update would
-cancel that run, and it skips drafts and forks. A branch that conflicts
+cancel that run, and it skips drafts, forks and pull requests labelled
+`no-branch-update`, such as a stack that must keep a linear history. A
+branch that conflicts
 gets one comment per head commit. Stacked pull requests are visited
 bottom up and get the branch below merged in, not `main`. The merge is
 made on GitHub's side with the subject `Merge branch '<base>'`, which the
