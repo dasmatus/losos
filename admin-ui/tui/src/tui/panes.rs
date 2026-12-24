@@ -19,7 +19,8 @@ use super::form::{Form, SettingKey};
 use super::model::{
     pad, Confirm, ConfirmSpec, Control, EditTarget, Job, PaneModel, Row, Section, Span, Tone,
 };
-use super::resources::{Resource, Resources};
+use super::resources::{Read, Resource, Resources};
+use crate::graph::Ask;
 use crate::i18n::{self, format_bytes, format_unix, t, Locale};
 use crate::num::{Float, Whole};
 use crate::theme::C;
@@ -202,22 +203,22 @@ impl PaneId {
 
     /// The reads this pane draws from.
     #[must_use]
-    pub fn needs(self) -> &'static [&'static str] {
+    pub fn needs(self) -> &'static [Read] {
         match self {
             PaneId::Overview => &[
-                "/api/health",
-                "/api/state",
-                "/api/status",
-                "/api/storage",
-                "/api/apps",
+                Read::Health,
+                Read::Box(Ask::BoxState),
+                Read::Box(Ask::BoxStatus),
+                Read::Box(Ask::Storage),
+                Read::Box(Ask::AppsList),
             ],
-            PaneId::Storage => &["/api/storage", "/api/storage/disks"],
-            PaneId::Mesh | PaneId::Network => &["/api/edge"],
-            PaneId::Apps => &["/api/apps"],
-            PaneId::History => &["/api/config"],
-            PaneId::Backup => &["/api/backup"],
-            PaneId::EdgeOverview => &["/overview"],
-            PaneId::EdgeSecrets => &["/secrets"],
+            PaneId::Storage => &[Read::Box(Ask::Storage), Read::Box(Ask::StorageDisks)],
+            PaneId::Mesh | PaneId::Network => &[Read::Box(Ask::EdgeStatus)],
+            PaneId::Apps => &[Read::Box(Ask::AppsList)],
+            PaneId::History => &[Read::Box(Ask::ConfigHistory)],
+            PaneId::Backup => &[Read::Box(Ask::BackupStatus)],
+            PaneId::EdgeOverview => &[Read::EdgeOverview],
+            PaneId::EdgeSecrets => &[Read::EdgeSecrets],
             _ => &[],
         }
     }
@@ -471,7 +472,7 @@ fn settings_base(pane: PaneId) -> PaneModel {
 
 fn storage(ctx: &Ctx<'_>, cols: usize) -> PaneModel {
     let base = settings_base(PaneId::Storage);
-    let resource = ctx.res.get("/api/storage");
+    let resource = ctx.res.get(Read::Box(Ask::Storage));
     if let Some(waiting) = loading_section("storage", resource) {
         return base.with(vec![waiting]);
     }
@@ -556,7 +557,7 @@ fn storage(ctx: &Ctx<'_>, cols: usize) -> PaneModel {
 /// One row per disk: a blank one takes its name typed back (the box checks
 /// it again and re-reads the disk); any other says why it is not offered.
 fn add_disk_section(ctx: &Ctx<'_>) -> Section {
-    let found = ctx.res.get("/api/storage/disks");
+    let found = ctx.res.get(Read::Box(Ask::StorageDisks));
     if let Some(section) = loading_section("add-disk", found) {
         return section.title(t("panes.storage.addDisk.title"));
     }
@@ -786,7 +787,7 @@ fn edge_status_section(edge: &Resource, now: f64) -> Section {
 fn apps(ctx: &Ctx<'_>) -> PaneModel {
     let base = settings_base(PaneId::Apps);
     let mut sections = Vec::new();
-    let apps = ctx.res.get("/api/apps");
+    let apps = ctx.res.get(Read::Box(Ask::AppsList));
     let available = apps
         .data()
         .is_some_and(|a| a["available"] == Value::Bool(true));
@@ -901,11 +902,8 @@ fn network(ctx: &Ctx<'_>) -> PaneModel {
         Section::new("reach")
             .title(t("panes.network.reaching"))
             .rows(vec![{
-                let edgeless = ctx
-                    .res
-                    .get("/api/edge")
-                    .data()
-                    .is_some_and(|e| e["edgeless"] == Value::Bool(true));
+                let edge = ctx.res.get(Read::Box(Ask::EdgeStatus)).data();
+                let edgeless = edge.is_some_and(|e| e["edgeless"] == Value::Bool(true));
                 let mut row =
                     Row::new("outside", t("panes.network.outside")).control(Control::Toggle {
                         on: draft.proxy_enable.on(),

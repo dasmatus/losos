@@ -6476,6 +6476,7 @@ dependencies = [
  "hex",
  "keyring",
  "losos-access",
+ "losos-graph",
  "miette",
  "num-traits",
  "percent-encoding",
@@ -6692,6 +6693,18 @@ dependencies = [
  "yrs",
  "zbus",
  "zip",
+]
+
+[[package]]
+name = "losos-db"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "rusqlite",
+ "rustix 1.1.6",
+ "tempfile",
+ "thiserror 2.0.21",
+ "turso",
 ]
 
 [[package]]
@@ -7107,6 +7120,7 @@ dependencies = [
  "k256 0.14.0",
  "losos-access",
  "losos-jobs",
+ "losos-states",
  "md-5",
  "miette",
  "orchard",
