@@ -47,7 +47,7 @@ Two more reasons the page can give:
 | ----------------- | --------------------------------------------------------------- |
 | LosOS             | The LosOS demo disk, pulled as a container image and run as a Swarm service |
 | Cloud images      | Systems Quickemu supports that publish a ready-to-boot cloud disk |
-| Your own QCOW2    | An image you upload from the Machines page                      |
+| Your own QCOW2    | An image you upload from the Machines page or pick from your files in LosOS Cloud |
 
 The catalogue is `edge/registrar/vm-images.json`, built into the
 registrar; an operator can replace it with `--vm-catalogue`. It lists Ubuntu
@@ -93,6 +93,17 @@ from it imports it from a single-purpose address that only the buyer's own
 machines are given. A replica of an image gets a disk at least as large as the
 image's virtual size. Tick **Boots with UEFI** for an image that needs UEFI
 firmware; Secure Boot is off either way.
+
+### An image from LosOS Cloud
+
+**From LosOS Cloud** on the Machines page picks a QCOW2 file out of your own
+files there. The page says who will be able to read the image, and once you
+agree the box sends a copy to the edge, where the checks above apply to it.
+The box copies one image at a time and does so by itself, so you can close the
+page. **Stop** calls the copy off, and the edge deletes the part it had
+received. When the copy is complete, the image is listed with your other
+images. The file in LosOS Cloud stays as it was, and later changes to it do
+not reach the copy.
 
 ## Replicas and the price
 
@@ -215,6 +226,9 @@ On the box (Bearer-authed, behind the LAN-only guard):
 | `POST /api/vms/listings/close`     | `{listing_id}`                                 |
 | `PUT /api/vms/images?name=&efi=1`  | Upload a QCOW2 (the body is the file)          |
 | `POST /api/vms/images/remove`      | `{upload_id}`                                  |
+| `POST /api/vms/images/cloud`       | `{path, name, efi?}`, copy one of the caller's files in LosOS Cloud |
+| `GET /api/vms/images/cloud`        | How far the caller's copy is                   |
+| `DELETE /api/vms/images/cloud`     | Stop the copy, or dismiss a finished one       |
 
 On the edge, beside the rest of `/market/*`: `GET /market/vm-images` (public,
 like the shelf), `POST /market/vms/status`, `POST /market/vm-images/ticket`,
@@ -233,6 +247,12 @@ tenant token and are limited to four transfers at a time.
 - An uploaded image is reachable only through a 64-character capability that
   is written only into the buyer's own disks; the upload ticket is single-use
   and lapses after an hour.
+- The edge keeps an image unencrypted. Its operator can read it, and so can the
+  owner of any box that runs a machine made from it.
+- Everyone who may use the Machines page on a box sees the names of its images
+  and can start them.
+- An image from LosOS Cloud comes only out of the files of the person who asks
+  for it. An edge that manages the box cannot ask for one.
 - The upload ticket travels to curl in a temporary file, not on its command
   line.
 - Nothing the registrar does deletes a buyer's disk.

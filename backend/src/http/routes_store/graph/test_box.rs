@@ -92,6 +92,7 @@ impl TestBox {
             tag: Arc::new(crate::tag::Tag::new(dir.join("tag.json"))),
             plugins: crate::plugin::Runtime::empty(crate::plugin::HOST_NAME).unwrap(),
             schizo: crate::schizo::Schizo::new(dir.join("schizo.json")),
+            image_copies: crate::vm_upload::cloud_copy::CloudCopies::default(),
         }
     }
 

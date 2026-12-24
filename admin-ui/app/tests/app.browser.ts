@@ -327,8 +327,7 @@ async function open({
     }
     return json(route, 409, { error: 'not in this test' });
   });
-  // The machines relay: `vms` is GET /api/vms's document; every action and
-  // every image upload is recorded and answered the way lososd does.
+  // The machines relay: `vms` is GET /api/vms's document; actions and uploads are recorded.
   const vmPosts: [string, ...unknown[]][] = [];
   await page.route('**/api/vms', (route) =>
     authed(route) ? json(route, 200, vms) : json(route, 401, { error: 'unauthorized' }),
@@ -337,6 +336,7 @@ async function open({
     if (!authed(route)) return json(route, 401, { error: 'unauthorized' });
     const request = route.request();
     const url = new URL(request.url());
+    if (request.method() === 'GET') return json(route, 200, { copy: null });
     if (request.method() === 'PUT') {
       vmPosts.push(['PUT', url.pathname + url.search, request.postDataBuffer()?.length ?? 0]);
       return json(route, 201, { upload_id: 'upl_9f00', size: 64, min_disk_gib: 1 });

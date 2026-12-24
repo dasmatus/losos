@@ -1,6 +1,8 @@
 extend type Query {
   "Virtual machines on the mesh: the catalogue, listings, this box's account and its machines."
   vms: Vms! @route(is: "GET /api/vms")
+  "How far the copy of a disk image out of LosOS Cloud is: the running one, or the last."
+  vmImageCopy: VmImageCopies! @route(is: "GET /api/vms/images/cloud")
 }
 
 extend type Mutation {
@@ -12,6 +14,10 @@ extend type Mutation {
   vmListingClose(input: VmListingCloseInput!): MarketAction! @route(is: "POST /api/vms/listings/close")
   "Remove an uploaded machine image."
   vmImageRemove(input: VmImageRemoveInput!): MarketAction! @route(is: "POST /api/vms/images/remove")
+  "Copy a disk image of your own from LosOS Cloud to the edge. Answers once the copy has started."
+  vmImageCopyStart(input: VmImageCopyStartInput!): VmImageCopies! @route(is: "POST /api/vms/images/cloud")
+  "Stop the copy, or put away one that has ended."
+  vmImageCopyStop: VmImageCopies! @route(is: "DELETE /api/vms/images/cloud")
 }
 
 type Vms {
@@ -62,6 +68,24 @@ type VmCatalogueShape {
   disk_gib: Int!
 }
 
+type VmImageCopies {
+  "Null when none is running and the last one was put away."
+  copy: VmImageCopy
+}
+
+type VmImageCopy {
+  name: String!
+  "Bytes in the file."
+  size: Float!
+  "Bytes the edge has taken so far."
+  sent: Float!
+  "`copying`, `stored` or `failed`."
+  state: String!
+  "The image's id on the edge, once stored."
+  upload_id: String
+  error: String
+}
+
 type VmMachine {
   order_id: String!
   replicas: [VmMachineReplica!]!
@@ -91,4 +115,12 @@ input VmListingCloseInput {
 
 input VmImageRemoveInput {
   upload_id: String!
+}
+
+input VmImageCopyStartInput {
+  "The file, among your own in LosOS Cloud."
+  path: String!
+  "What the image is called on the Machines page."
+  name: String!
+  efi: Boolean
 }

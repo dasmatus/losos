@@ -8,26 +8,13 @@ import { KnownMembership, type MatrixClient } from "matrix-js-sdk";
 import { Dialog, DialogBody, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { toast } from "@/components/ui/toast";
-import { cloudAvailable, INBOX_FOLDERS, readCloudFile, saveToCloud, type CloudEntry } from "@/lib/cloud-files";
+import { INBOX_FOLDERS, readCloudFile, saveToCloud, type CloudEntry } from "@/lib/cloud-files";
 import { useT } from "@/lib/i18n-react";
 import { Avatar } from "./avatar";
 import { sendFile, mediaFile, type MediaSource } from "./media";
 import { isSpace, lastActive, roomName } from "./model";
 
-/** Whether the person has LosOS Cloud on this box; false until known. */
-export function useCloud(): boolean {
-  const [on, setOn] = React.useState(false);
-  React.useEffect(() => {
-    let live = true;
-    void cloudAvailable().then((ok) => {
-      if (live) setOn(ok);
-    });
-    return () => {
-      live = false;
-    };
-  }, []);
-  return on;
-}
+export { useCloudAvailable as useCloud } from "@/lib/use-cloud-available";
 
 /* What was saved from which message on this page, so the file card turns
  * its save button into an Open link wherever the save started. */
