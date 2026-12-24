@@ -34,6 +34,12 @@
       "why": "lososd's edge path rule, which LosOS Desktop's network machine reads by git too."
     },
     {
+      "path": "backend/graph",
+      "fmt": true,
+      "test": true,
+      "why": "GraphQL over a service's routes: the schema files, the fields bound to routes and the request's limits. Its own crate so that every LosOS service serves GraphQL the same way."
+    },
+    {
       "path": "backend/hivemind",
       "fmt": true,
       "test": true,

@@ -1,0 +1,43 @@
+extend type Query {
+  "What the owner pinned to the sidebar."
+  pins: Pins! @route(is: "GET /api/pins")
+}
+
+extend type Mutation {
+  "Replace the sidebar's pins."
+  pinsSet(input: PinsSetInput!): Pins! @route(is: "PUT /api/pins")
+}
+
+type Pins {
+  pins: [Pin!]!
+  "The most the box keeps."
+  limit: Float!
+}
+
+type Pin {
+  kind: String!
+  app: String
+  release: String
+  id: Float
+  path: String
+  folder: Boolean
+  owner: String
+  name: String
+  key: String
+}
+
+input PinsSetInput {
+  pins: [PinInput!]!
+}
+
+input PinInput {
+  kind: String!
+  app: String
+  release: String
+  id: Float
+  path: String
+  folder: Boolean
+  owner: String
+  name: String
+  key: String
+}

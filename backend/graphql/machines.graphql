@@ -1,0 +1,94 @@
+extend type Query {
+  "Virtual machines on the mesh: the catalogue, listings, this box's account and its machines."
+  vms: Vms! @route(is: "GET /api/vms")
+}
+
+extend type Mutation {
+  "Order machine replicas from a listing."
+  vmOrder(input: VmOrderInput!): MarketAction! @route(is: "POST /api/vms/orders")
+  "Offer replicas of machines on this box, priced per replica-month."
+  vmListingCreate(input: VmListingCreateInput!): MarketAction! @route(is: "POST /api/vms/listings")
+  "Stop offering machines; running ones keep their month."
+  vmListingClose(input: VmListingCloseInput!): MarketAction! @route(is: "POST /api/vms/listings/close")
+  "Remove an uploaded machine image."
+  vmImageRemove(input: VmImageRemoveInput!): MarketAction! @route(is: "POST /api/vms/images/remove")
+}
+
+type Vms {
+  available: Boolean!
+  reason: String
+  catalogue: VmCatalogue
+  "Machine listings only."
+  listings: [MarketShelfListing!]
+  account: MarketAccount
+  machines: [VmMachine!]
+}
+
+type VmCatalogue {
+  images: [VmImage!]!
+  "Systems that ship installer ISOs only, so are not offered yet."
+  installer_only: [String!]!
+  not_offered: [VmCatalogueNot_offeredItem!]!
+  shape: VmCatalogueShape!
+  "The platform's share of a machine sale: half."
+  fee_bps: Float!
+  max_replicas: Float!
+  max_upload_bytes: Float!
+  "Whether a machine gets an https address on the edge."
+  published: Boolean!
+}
+
+type VmImage {
+  id: String!
+  name: String!
+  "Quickemu's name for the system (`quickget <family>`), or `losos`."
+  family: String!
+  "Whether the image reads cloud-init."
+  cloud_init: Boolean!
+  efi: Boolean!
+  "What one replica gets: the edge's size or the image's minimum."
+  disk_gib: Float!
+  memory_mib: Float!
+}
+
+type VmCatalogueNot_offeredItem {
+  family: String!
+  why: String!
+}
+
+type VmCatalogueShape {
+  cpu: Float!
+  memory_mib: Float!
+  disk_gib: Float!
+}
+
+type VmMachine {
+  order_id: String!
+  replicas: [VmMachineReplica!]!
+}
+
+type VmMachineReplica {
+  name: String!
+  status: String!
+}
+
+input VmOrderInput {
+  listing_id: String!
+  quantity: Float!
+  image: String!
+  name: String!
+  user_data: String
+}
+
+input VmListingCreateInput {
+  unit_price: Float!
+  capacity: Float!
+}
+
+input VmListingCloseInput {
+  listing_id: String!
+}
+
+input VmImageRemoveInput {
+  upload_id: String!
+}

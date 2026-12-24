@@ -1,0 +1,99 @@
+extend type Query {
+  "The person's background, veil and widgets."
+  lookRead: Look! @route(is: "GET /api/look")
+}
+
+extend type Mutation {
+  "Choose the person's background, veil, or both."
+  lookUpdate(input: LookPatchInput!): Look! @route(is: "POST /api/look")
+  "Delete the person's uploaded background and go back to plain."
+  lookBackgroundPlain: Look! @route(is: "DELETE /api/look/background")
+  "Add a hand-written widget, or replace the one its id names."
+  lookWidgetSave(input: HandWidgetDraftInput!): LookWidgetSave! @route(is: "POST /api/look/widgets")
+  "Remove a hand-written widget."
+  lookWidgetRemove(id: String!): LookWidgetRemove! @route(is: "DELETE /api/look/widgets/{id}")
+}
+
+type Look {
+  version: Float!
+  "The signed-in person's own background, or the box's for the spare key."
+  background: LookBackground!
+  "Percent of the theme's ground colour laid over the picture."
+  veil: Float!
+  "The background is a person's own; false for the spare key, which sees and sets the box's."
+  personal: Boolean!
+  widgets: [HandWidget!]!
+  "Names of the pictures the box ships, under /backgrounds/<name>.svg."
+  shipped: [String!]!
+  limits: LookLimits!
+}
+
+type LookBackground {
+  kind: String!
+  name: String
+  version: Float
+  contentType: String
+  url: String
+}
+
+type HandWidget {
+  id: String!
+  name: String!
+  span: String!
+  files: [WidgetFile!]!
+}
+
+type WidgetFile {
+  name: String!
+  content: String!
+}
+
+type LookLimits {
+  widgets: Float!
+  nameChars: Float!
+  "All of one widget's files together."
+  widgetBytes: Float!
+  "Files in one widget."
+  files: Float!
+  fileNameChars: Float!
+  "Extensions a widget's file may have."
+  fileKinds: [String!]!
+  imageBytes: Float!
+  veil: LookLimitsVeil!
+}
+
+type LookLimitsVeil {
+  min: Float!
+  max: Float!
+}
+
+input LookPatchInput {
+  background: LookPatchBackgroundInput
+  veil: Float
+}
+
+input LookPatchBackgroundInput {
+  kind: String!
+  name: String
+}
+
+type LookWidgetSave {
+  widget: HandWidget!
+}
+
+input HandWidgetDraftInput {
+  "Absent for a new widget; the box mints the id."
+  id: String
+  name: String!
+  span: String!
+  files: [WidgetFileInput!]!
+}
+
+input WidgetFileInput {
+  name: String!
+  content: String!
+}
+
+type LookWidgetRemove {
+  deleted: Boolean!
+}

@@ -542,7 +542,7 @@ export interface RequestOptions {
   token?: string;
 }
 
-interface CallOptions extends RequestOptions {
+export interface CallOptions extends RequestOptions {
   method?: "GET" | "POST" | "PUT" | "DELETE";
   /** JSON or Nix as text; a picture upload sends its bytes as a Blob. */
   body?: string | Blob;
@@ -587,57 +587,44 @@ export async function call<T>(path: string, options: CallOptions = {}): Promise<
 
   const response = await fetch(path, init);
 
-  if (response.status === 401) {
-    // Only the stored token gets evicted; see RequestOptions.token.
-    if (token === undefined && anonymous !== true) dropToken();
-    throw new ApiError(401, "unauthorized");
-  }
-
+  if (response.status === 401) throw refusal(401, "unauthorized", {}, options);
   if (!response.ok) {
-    const { message, ...rest } = await errorBody(response);
-    throw new ApiError(response.status, message, rest);
+    const { message, details } = await errorBody(response);
+    throw refusal(response.status, message, details, options);
   }
 
   return (await response.json()) as T;
 }
 
-interface ErrorBody {
-  message: string;
-  edgeRequired: boolean;
-  officialEdgeRequired: boolean;
-  edgeless: boolean;
-  code: string | null;
+/** The error a refused call throws. A 401 signs the tab out, unless the
+ *  call asked with another token or with none; see RequestOptions.token. */
+export function refusal(
+  status: number,
+  message: string,
+  details: Record<string, unknown>,
+  { token, anonymous }: CallOptions = {},
+): ApiError {
+  if (status === 401) {
+    if (token === undefined && anonymous !== true) dropToken();
+    return new ApiError(401, "unauthorized");
+  }
+  return new ApiError(status, message, {
+    edgeRequired: details.edgeRequired === true,
+    officialEdgeRequired: details.officialEdgeRequired === true,
+    edgeless: details.edgeless === true,
+    code: typeof details.code === "string" ? details.code : null,
+  });
 }
 
-async function errorBody(response: Response): Promise<ErrorBody> {
-  try {
-    const body = (await response.json()) as {
-      error?: unknown;
-      edgeRequired?: unknown;
-      officialEdgeRequired?: unknown;
-      edgeless?: unknown;
-      code?: unknown;
-    };
-    const flags = {
-      edgeRequired: body.edgeRequired === true,
-      officialEdgeRequired: body.officialEdgeRequired === true,
-      edgeless: body.edgeless === true,
-      code: typeof body.code === "string" ? body.code : null,
-    };
-    if (typeof body.error === "string" && body.error.length > 0) {
-      return { message: body.error, ...flags };
-    }
-    return { message: `HTTP ${response.status}`, ...flags };
-  } catch {
+/** What a refusal's body says: its sentence, and the rest of its keys. */
+async function errorBody(response: Response): Promise<{ message: string; details: Record<string, unknown> }> {
+  const body: unknown = await response.json().catch(() => {
     /* lososd restarting mid-rebuild answers through nginx, not as JSON */
-  }
-  return {
-    message: `HTTP ${response.status}`,
-    edgeRequired: false,
-    officialEdgeRequired: false,
-    edgeless: false,
-    code: null,
-  };
+    return null;
+  });
+  const { error, ...details } = (typeof body === "object" ? (body ?? {}) : {}) as Record<string, unknown>;
+  const message = typeof error === "string" && error.length > 0 ? error : `HTTP ${response.status}`;
+  return { message, details };
 }
 
 // ── Routes ────────────────────────────────────────────────────────────────

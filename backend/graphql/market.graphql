@@ -1,0 +1,13 @@
+extend type Query {
+  "The market as this box sees it: the shelf and its own account."
+  market: Market! @route(is: "GET /api/market")
+}
+
+extend type Mutation {
+  "Sell storage or compute this box already shares on the mesh."
+  marketListingCreate(input: MarketListingCreateInput!): MarketAction! @route(is: "POST /api/market/listings")
+  "Stop selling a listing; paid orders keep their units."
+  marketListingClose(input: MarketListingCloseInput!): MarketAction! @route(is: "POST /api/market/listings/close")
+  "Buy units of a listing; the answer carries the USDC invoice to pay."
+  marketOrder(input: MarketOrderInput!): MarketAction! @route(is: "POST /api/market/orders")
+}

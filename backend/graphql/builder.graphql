@@ -1,0 +1,108 @@
+extend type Query {
+  "Whether Build with AI's model is there to ask, and the recent builds."
+  builderStatus: Builder! @route(is: "GET /api/builder")
+  "One Build with AI build and how far it got."
+  builderBuildRead(id: String!): Build! @route(is: "GET /api/builder/builds/{id}")
+}
+
+extend type Mutation {
+  "Start a Build with AI build of a widget or an app from a description."
+  builderBuildStart(input: BuilderBuildStartInput!): Build! @route(is: "POST /api/builder/builds")
+  "Stop a running Build with AI build."
+  builderBuildStop(id: String!): Build! @route(is: "DELETE /api/builder/builds/{id}")
+  "Reports what the page saw when it tried a built app."
+  builderBuildTried(id: String!, input: BuildTriedInput!): PostBuilderTried! @route(is: "POST /api/builder/builds/{id}/tried")
+}
+
+type Builder {
+  available: Boolean!
+  reason: String
+  model: String
+  builds: [BuildSummary!]
+}
+
+type BuildSummary {
+  id: String!
+  kind: String!
+  status: String!
+  prompt: String!
+  revision: Boolean!
+  created_at: Float!
+  finished_at: Float
+  "Lines of the answer written so far."
+  lines: Float!
+  "The box found a mistake and the model is writing the code again."
+  fixing: Boolean!
+  "How many steps the build has taken."
+  steps: Float!
+  fault: String
+  has_source: Boolean!
+}
+
+type Build {
+  steps: [BuildStep!]!
+  "An app the build asks the page to try in its preview now."
+  trial: BuildTrial
+  "The answer ran into its length limit; the widget may be unfinished."
+  at_limit: Boolean!
+  files: [WidgetFile!]
+  "The name the model gave an app."
+  name: String
+  "An app compiled for the app frame, when it compiles."
+  code: String
+  "What the box's checks still find wrong, as sentences."
+  problems: [String!]!
+  "What the model says it made, in the page's language."
+  notes: String
+  prompt: String!
+  id: String!
+  kind: String!
+  status: String!
+  revision: Boolean!
+  created_at: Float!
+  finished_at: Float
+  "Lines of the answer written so far."
+  lines: Float!
+  "The box found a mistake and the model is writing the code again."
+  fixing: Boolean!
+  fault: String
+}
+
+type BuildStep {
+  kind: String!
+  running: Boolean!
+  "What it found wrong, as sentences."
+  problems: [String!]!
+  "For a try: what the app showed, a line per element."
+  shown: [String!]!
+  "For a try: no page was open to try the app in."
+  skipped: Boolean!
+  started_at: Float!
+}
+
+type BuildTrial {
+  id: String!
+  code: String!
+}
+
+input BuilderBuildStartInput {
+  prompt: String!
+  kind: String
+  base: JSON
+  lang: String!
+}
+
+type PostBuilderTried {
+  taken: Boolean!
+}
+
+input BuildTriedInput {
+  trial: String!
+  shown: [String!]!
+  pressed: String!
+  kept: [String!]!
+  chose: [String!]!
+  keptAfterChoosing: [String!]!
+  errors: [String!]!
+  threwOnPress: [String!]!
+}

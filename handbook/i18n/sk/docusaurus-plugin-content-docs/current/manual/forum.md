@@ -68,9 +68,28 @@ nesťahuje adresy vo vašej vlastnej sieti v mene niekoho iného.
 
 ## Iné aplikácie
 
-Iné aplikácie na zariadení používajú komentáre Fóra cez
-`GET /api/forum/comments?ref=<odkaz>` a `POST /api/forum/comments` s
-`{ref, title, url, body}`. Prvý komentár k odkazu otvorí tému v kategórii **Blog comments**; ďalšie na ňu odpovedajú.
+Iné aplikácie na zariadení čítajú Fórum a píšu doň cez GraphQL. Požiadavku
+pošlite ako JSON cez `POST /api/forum/graphql`. Takto prečítate komentáre pod
+príspevkom na blogu:
+
+```graphql
+query {
+  comments(ref: "blog:ana/hello") { posts { author body } }
+}
+```
+
+Takto pridáte komentár za prihlásenú osobu:
+
+```graphql
+mutation {
+  comment(input: { ref: "blog:ana/hello", title: "Hello", url: "/blog/ana/hello", body: "Nice post." }) {
+    post { id }
+  }
+}
+```
+
+Prvý komentár k `ref` otvorí tému v kategórii **Blog comments**; ďalšie na ňu
+odpovedajú.
 
 ## Zálohy
 

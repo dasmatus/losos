@@ -1,0 +1,43 @@
+extend type Query {
+  "The boxes paired through hivemind and which of them stands in for this one."
+  hiveStatus: Hive! @route(is: "GET /api/hive")
+}
+
+extend type Mutation {
+  "Shows a pairing code for another box to type."
+  hiveCodeShow: ShowHiveCode! @route(is: "POST /api/hive/code")
+  "Pairs this box with another one by its code."
+  hivePair(input: PairHiveInput!): PairHive! @route(is: "POST /api/hive/pair")
+}
+
+type Hive {
+  "hivemind answered."
+  on: Boolean!
+  "This box shares its storage, so it may stand in for a paired box."
+  standby: Boolean!
+  key: String
+  peers: [HivePeer!]!
+}
+
+type HivePeer {
+  name: String!
+  "The address its link answers on, `ws://<name>:2334`."
+  url: String!
+  "Its key's fingerprint, 64 hex characters."
+  key: String!
+  "The edge has this box's people served there now."
+  moved: Boolean!
+}
+
+type ShowHiveCode {
+  code: String!
+}
+
+type PairHive {
+  name: String!
+}
+
+input PairHiveInput {
+  address: String!
+  code: String!
+}

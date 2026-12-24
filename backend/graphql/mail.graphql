@@ -1,0 +1,163 @@
+extend type Query {
+  "The person's address and folders in LosOS Mail, and the people on this box to write to."
+  mailListFolders: MailHome! @route(is: "GET /api/mail")
+  """
+  A page of one mail folder, newest first, optionally only what matches the words. Nothing is
+  marked read.
+  """
+  mailSearch(
+    "The folder id, from mail_list_folders."
+    mailbox: String!
+    "Words in the subject or sender."
+    q: String
+    "Where the page starts."
+    position: Int
+  ): MailPage! @route(is: "GET /api/mail/messages")
+  """
+  The newest mail between the person and one other, from every folder but the bin, junk and
+  drafts.
+  """
+  mailWith(
+    "Someone on the box, by sign-in name."
+    person: String
+    "Or any mail address."
+    address: String
+  ): MailWith! @route(is: "GET /api/mail/with")
+  "One message with its text. A message opened by an AI tool stays unread."
+  mailRead(id: String!): MailMessage! @route(is: "GET /api/mail/messages/{id}")
+}
+
+extend type Mutation {
+  "Send a mail from the person's own address."
+  mailSend(input: MailDraftInput!): MailSend! @route(is: "POST /api/mail/send")
+  "Mark a message read or flagged, or move it to another folder."
+  mailMessageUpdate(id: String!, input: MailChangeInput!): MailMessageUpdate! @route(is: "POST /api/mail/messages/{id}")
+  "Move a message to the bin, or out of the bin for good."
+  mailMessageRemove(id: String!): MailMessageRemove! @route(is: "DELETE /api/mail/messages/{id}")
+}
+
+type MailHome {
+  address: String!
+  name: String!
+  mailboxes: [MailFolder!]!
+  people: [MailNeighbour!]!
+}
+
+type MailFolder {
+  id: String!
+  name: String!
+  role: String
+  "The folder it sits in; null at the top."
+  parentId: String
+  total: Float!
+  unread: Float!
+}
+
+type MailNeighbour {
+  name: String!
+  displayName: String!
+  address: String!
+}
+
+type MailSend {
+  ok: Boolean!
+}
+
+input MailDraftInput {
+  to: [String!]!
+  cc: [String!]!
+  subject: String!
+  text: String!
+  inReplyTo: String
+  "Files the message carries, read by the page (from the computer, from LosOS Cloud, or a forwarded message's own)."
+  attachments: [MailFileInput!]
+  "An OpenPGP/MIME body made in the browser (src/mail/pgp.ts), sent in place of `text`."
+  pgp: MailDraftPgpInput
+}
+
+input MailFileInput {
+  name: String!
+  type: String!
+  "The bytes, base64."
+  data: String!
+}
+
+input MailDraftPgpInput {
+  mime: String!
+  armored: String
+  part: String
+  signature: String
+  micalg: String
+}
+
+type MailPage {
+  messages: [MailSummary!]!
+  position: Float!
+  total: Float
+}
+
+type MailSummary {
+  id: String!
+  threadId: String!
+  subject: String!
+  from: [MailAddress!]!
+  to: [MailAddress!]!
+  receivedAt: String!
+  preview: String!
+  seen: Boolean!
+  flagged: Boolean!
+  hasAttachment: Boolean!
+  "OpenPGP mail: PGP/MIME, or an armoured block in the text."
+  pgp: String
+}
+
+type MailAddress {
+  name: String
+  email: String!
+}
+
+type MailWith {
+  messages: [MailSummary!]!
+}
+
+type MailMessage {
+  cc: [MailAddress!]!
+  replyTo: [MailAddress!]!
+  mailboxIds: [String!]!
+  text: String!
+  hasHtml: Boolean!
+  attachments: [MailAttachment!]!
+  id: String!
+  threadId: String!
+  subject: String!
+  from: [MailAddress!]!
+  to: [MailAddress!]!
+  receivedAt: String!
+  preview: String!
+  seen: Boolean!
+  flagged: Boolean!
+  hasAttachment: Boolean!
+  "OpenPGP mail: PGP/MIME, or an armoured block in the text."
+  pgp: String
+}
+
+type MailAttachment {
+  blobId: String!
+  name: String!
+  type: String!
+  size: Float!
+}
+
+type MailMessageUpdate {
+  ok: Boolean!
+}
+
+input MailChangeInput {
+  seen: Boolean
+  flagged: Boolean
+  mailbox: String
+}
+
+type MailMessageRemove {
+  ok: Boolean!
+}

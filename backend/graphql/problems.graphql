@@ -1,0 +1,90 @@
+extend type Query {
+  "What the box noticed going wrong, newest first."
+  problemsList: Problems! @route(is: "GET /api/problems")
+  "One problem with its details and log excerpt."
+  problemRead(id: String!): ProblemReport! @route(is: "GET /api/problems/{id}")
+  "Exactly what problem_send would send."
+  problemSendPreview(id: String!): ProblemSending! @route(is: "GET /api/problems/{id}/send")
+}
+
+extend type Mutation {
+  "Send a problem report off the box to LosOS's developers."
+  problemSend(id: String!, input: ProblemSendInput!): ProblemSending! @route(is: "POST /api/problems/{id}/send")
+  "Cancel sending a problem report."
+  problemCancel(id: String!): JSON! @route(is: "POST /api/problems/{id}/cancel")
+  "Dismiss a problem."
+  problemDismiss(id: String!): Problem! @route(is: "POST /api/problems/{id}/dismiss")
+}
+
+type Problems {
+  "null when this box cannot send reports (no GitHub App configured)."
+  reporting: ProblemsReporting
+  problems: [Problem!]!
+}
+
+type ProblemsReporting {
+  repository: String!
+}
+
+type Problem {
+  "The fingerprint, eight hex digits, the same on every box."
+  id: String!
+  kind: String!
+  unit: String
+  process: String
+  "The signal's name without SIG, for a crash."
+  signal: String
+  "systemd's result, for a failed unit: exit-code, timeout, …"
+  result: String
+  "The issue's title, in English, as GitHub would show it."
+  title: String!
+  "Unix seconds."
+  first: Float!
+  last: Float!
+  count: Float!
+  dismissed: Boolean!
+  "The handbook page that already explains it, if one does."
+  documented: ProblemDocumented
+  "Where its report went."
+  sent: ProblemSent
+}
+
+type ProblemDocumented {
+  id: String!
+  page: String!
+  title: ProblemDocumentedTitle!
+}
+
+type ProblemDocumentedTitle {
+  en: String!
+  sk: String!
+  de: String!
+}
+
+type ProblemSent {
+  url: String!
+  existing: Boolean!
+  at: Float!
+}
+
+type ProblemReport {
+  problem: Problem!
+  repository: String
+  title: String!
+  "The whole issue body, Markdown, exactly as it would be sent."
+  body: String!
+}
+
+type ProblemSending {
+  state: String!
+  uri: String
+  code: String
+  expires: Float
+  url: String
+  existing: Boolean
+  message: String
+}
+
+input ProblemSendInput {
+  note: String!
+}

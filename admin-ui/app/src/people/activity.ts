@@ -1,3 +1,4 @@
+import { writtenBy as askWrittenBy } from "@/graph/forum/forum";
 import { call, type MailSummary, type RequestOptions } from "@/lib/api";
 import type { Met } from "./who";
 
@@ -41,8 +42,7 @@ export async function mailWith(met: Met, options: RequestOptions): Promise<MailS
 
 export async function writtenBy(met: Pick<Met, "name">, options: RequestOptions): Promise<Written[]> {
   if (met.name === null) return [];
-  const answer = await call<{ items: Written[] }>(`/api/forum/people/${encodeURIComponent(met.name)}`, options);
-  return answer.items;
+  return askWrittenBy<Written[]>({ name: met.name }, options);
 }
 
 /** The rooms Chat's own page knows of, over the ones the box listed: they

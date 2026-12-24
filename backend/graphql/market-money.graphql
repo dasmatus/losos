@@ -1,0 +1,101 @@
+extend type Mutation {
+  "Sets the payout address, proved by a wallet signature."
+  marketPayoutSet(input: PostMarketPayoutInput!): MarketAction! @route(is: "POST /api/market/payout")
+  "Pay this box now for its sales whose slots are over."
+  marketRelease: MarketAction! @route(is: "POST /api/market/release")
+  "Count a mined USDC transfer against a market order."
+  marketConfirm(input: MarketConfirmInput!): MarketAction! @route(is: "POST /api/market/confirm")
+  "Count a USDC transfer against the platform fees owed on coin sales."
+  marketFeesPay(input: MarketFeesPayInput!): MarketFeesPay! @route(is: "POST /api/market/fees/pay")
+  "Sets a coin's payout key."
+  marketCoinKeySet(input: PostMarketCoinKeyInput!): MarketAction! @route(is: "POST /api/market/coins/key")
+  "Pay a market order in a coin."
+  marketCoinPay(input: MarketCoinPayInput!): CoinPayment! @route(is: "POST /api/market/coins/pay")
+  "The wallet's own relay to a chain."
+  marketRpc(input: PostMarketRpcInput!): Rpc! @route(is: "POST /api/market/rpc")
+  "Start a Binance order for USDC on Base to this box's wallet."
+  marketOnramp(input: MarketOnrampInput!): OnrampOrder! @route(is: "POST /api/market/onramp")
+  "Where a Binance order for USDC is."
+  marketOnrampStatus(input: MarketOnrampStatusInput!): OnrampOrder! @route(is: "POST /api/market/onramp/status")
+}
+
+input PostMarketPayoutInput {
+  address: String!
+  signature: String!
+  family: String!
+}
+
+input MarketConfirmInput {
+  order_id: String!
+  tx: String!
+  network: String!
+}
+
+type MarketFeesPay {
+  available: Boolean!
+  "Set on an order: the USDC invoice the owner's wallet pays."
+  stablecoin: StablecoinInvoice
+  paid: Float!
+  credited: Float!
+  owed: Float!
+}
+
+input MarketFeesPayInput {
+  tx: String!
+  network: String!
+}
+
+input PostMarketCoinKeyInput {
+  coin: String!
+  key: String!
+  view_key: JSON
+}
+
+input MarketCoinPayInput {
+  order_id: String!
+  coin: String!
+}
+
+type Rpc {
+  result: JSON
+  error: RpcError
+}
+
+type RpcError {
+  code: Float
+  message: String
+  data: JSON
+}
+
+input PostMarketRpcInput {
+  network: String!
+  method: String!
+  params: [JSON!]!
+}
+
+type OnrampOrder {
+  order_id: String!
+  "Binance's checkout, on binance.com."
+  link: String!
+  "Unix milliseconds; 0 when Binance gave none."
+  link_expires: Float!
+  euros: String!
+  address: String!
+  network: String!
+  stage: String!
+  "Binance's own status number."
+  status: Float!
+  "USDC bought, as Binance writes it."
+  usdc: String
+  "The withdrawal's transaction on Base."
+  tx: String
+}
+
+input MarketOnrampInput {
+  address: String!
+  euros: String!
+}
+
+input MarketOnrampStatusInput {
+  order_id: String!
+}

@@ -73,10 +73,28 @@ will, und sie ruft nie Adressen in deinem eigenen Netz im Auftrag anderer ab.
 
 ## Andere Apps
 
-Andere Apps auf der Box nutzen die Kommentare des Forums über
-`GET /api/forum/comments?ref=<verweis>` und `POST /api/forum/comments` mit
-`{ref, title, url, body}`. Der erste Kommentar zu einem Verweis öffnet ein
-Thema in **Blog comments**; spätere antworten darauf.
+Andere Apps auf der Box lesen und schreiben im Forum mit GraphQL. Schick die
+Anfrage als JSON mit `POST /api/forum/graphql`. So liest du die Kommentare
+unter einem Blogbeitrag:
+
+```graphql
+query {
+  comments(ref: "blog:ana/hello") { posts { author body } }
+}
+```
+
+So schreibst du einen Kommentar als die angemeldete Person:
+
+```graphql
+mutation {
+  comment(input: { ref: "blog:ana/hello", title: "Hello", url: "/blog/ana/hello", body: "Nice post." }) {
+    post { id }
+  }
+}
+```
+
+Der erste Kommentar zu einem `ref` öffnet ein Thema in **Blog comments**;
+spätere antworten darauf.
 
 ## Backups
 

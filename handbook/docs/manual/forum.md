@@ -68,10 +68,28 @@ behalf.
 
 ## Other apps
 
-Other apps on the box use the Forum's comments through
-`GET /api/forum/comments?ref=<reference>` and
-`POST /api/forum/comments` with `{ref, title, url, body}`. The first comment
-on a reference opens a topic in **Blog comments**; later ones reply to it.
+Other apps on the box read and write the Forum with GraphQL. Send the request
+as JSON with `POST /api/forum/graphql`. This reads the comments under a blog
+post:
+
+```graphql
+query {
+  comments(ref: "blog:ana/hello") { posts { author body } }
+}
+```
+
+This adds a comment as the signed-in person:
+
+```graphql
+mutation {
+  comment(input: { ref: "blog:ana/hello", title: "Hello", url: "/blog/ana/hello", body: "Nice post." }) {
+    post { id }
+  }
+}
+```
+
+The first comment on a `ref` opens a topic in **Blog comments**; later ones
+reply to it.
 
 ## Backups
 

@@ -1,0 +1,167 @@
+extend type Mutation {
+  "The models on the mesh, this box's meters, balances and lending."
+  marketLlmModels(input: MarketLlmModelsInput!): LlmModels! @route(is: "POST /api/market/llm/models")
+  "One request to a model running on the mesh, billed on its meter."
+  marketLlmChat(input: MarketLlmChatInput!): ChatAnswer! @route(is: "POST /api/market/llm/chat")
+  "Quote a meter for a model on the mesh."
+  marketTapQuote(input: MarketTapQuoteInput!): TapQuote! @route(is: "POST /api/market/taps")
+  "Say a wallet opened a meter's taps, so it starts."
+  marketTapConfirm(input: MarketTapConfirmInput!): MarketTapConfirm! @route(is: "POST /api/market/taps/confirm")
+  "Stop a meter."
+  marketTapStop(input: MarketTapStopInput!): MarketTapStop! @route(is: "POST /api/market/taps/stop")
+}
+
+type LlmModels {
+  available: Boolean!
+  reason: String
+  network: String
+  feeBps: Float
+  models: [LlmModel!]
+  meters: [LlmMeter!]
+  wallets: [LlmWallet!]
+  lending: LlmLending
+  noticeSecs: Float
+  minSpendPerHour: String
+  maxSpendPerHour: String
+}
+
+type LlmModel {
+  id: String!
+  name: String!
+  "Memory the boxes running it must lend together, MiB."
+  needMib: Float!
+  "Context length, tokens."
+  context: Float!
+  "Base units per million prompt tokens."
+  priceIn: String!
+  "Base units per million answer tokens."
+  priceOut: String!
+  licence: String!
+  "Memory the boxes lending now offer together, MiB."
+  lentMib: Float!
+  group: String
+  boxes: Float
+}
+
+type LlmMeter {
+  id: String!
+  model: String!
+  network: String!
+  state: String!
+  "Why it ended, in the edge's words."
+  reason: String
+  wallet: String
+  spendPerHour: String!
+  boxes: Float!
+  group: String
+  requests: Float!
+  tokensIn: Float!
+  tokensOut: Float!
+  billedE6: String!
+  paid: String!
+  createdAt: Float!
+}
+
+type LlmWallet {
+  network: String!
+  wallet: String!
+  balance: Float!
+  asked: Float!
+  "Unix seconds the ask can be taken from; 0 without one."
+  notBefore: Float!
+  "The balance less what is used and not yet settled."
+  available: String!
+  runwaySecs: Float
+  "The runway is under a day."
+  low: Boolean!
+}
+
+type LlmLending {
+  paid: String!
+  owed: String!
+  model: String
+  group: String
+  lentMib: Float
+}
+
+input MarketLlmModelsInput {
+  network: String
+}
+
+type ChatAnswer {
+  content: String!
+  finishReason: String!
+  tokensIn: Float!
+  tokensOut: Float!
+  "What this answer cost, millionths of a base unit."
+  costE6: String!
+  "The meter's total so far, millionths of a base unit."
+  billedE6: String!
+}
+
+input MarketLlmChatInput {
+  meter: String!
+  messages: [ChatMessageInput!]!
+  maxTokens: Float!
+}
+
+input ChatMessageInput {
+  role: String!
+  content: String!
+}
+
+type TapQuote {
+  meter: String!
+  model: String!
+  network: String!
+  chain: TapQuoteChain!
+  feeBps: Float!
+  spendPerHour: String!
+  "One per lending box: `key` is the 32-byte id the wallet opens it under, `seller` the box's payout address, `rate` base units an hour."
+  taps: [TapQuoteTap!]!
+  "Unix seconds: the taps must be open by then."
+  openBefore: Float!
+}
+
+type TapQuoteChain {
+  network: String!
+  name: String!
+  family: String!
+  chain_id: Float
+  usdc: String!
+  pay: String
+  treasury: String!
+}
+
+type TapQuoteTap {
+  id: String!
+  key: String!
+  seller: String!
+  rate: String!
+}
+
+input MarketTapQuoteInput {
+  model: String!
+  network: String!
+  spendPerHour: String!
+}
+
+type MarketTapConfirm {
+  meter: String!
+  state: String!
+}
+
+input MarketTapConfirmInput {
+  meter: String!
+  wallet: String!
+}
+
+type MarketTapStop {
+  meter: String!
+  state: String!
+}
+
+input MarketTapStopInput {
+  meter: String!
+  wallet: String
+}

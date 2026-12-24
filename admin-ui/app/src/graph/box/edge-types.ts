@@ -1,0 +1,151 @@
+/* Made by scripts/graph.ts from backend/graphql/edge.graphql: change that. */
+
+export interface Edge {
+  /** At least one edge answered. The one bit the gate reads. */
+  reachable: boolean;
+  /** At least one edge is a local edge gateway (its link is secondary): the bit the kindashared gate reads. Missing from an older lososd. */
+  localGateway: boolean | null;
+  /** At least one edge is official: the bit the market gate reads. */
+  official: boolean;
+  /** Every edge that answered, LAN first. */
+  edges: EdgeProxy[];
+  /** False when the LAN could not be searched at all (systemd-resolved down, or it refused the browse). */
+  lanSearched: boolean;
+  /** The configured registrar URL that was tried, if any. */
+  configuredUrl: string | null;
+  /** Unix seconds of the scan; null before the first. */
+  checkedAt: number | null;
+  /** Searching / found / none, plus when the last browse finished. Missing from an older lososd: the pane derives it from reachable and checkedAt. Never names a host. */
+  discovery: EdgeDiscovery | null;
+  /** The registrar URL the owner last connected to, or null when the path is chosen automatically. Missing from an older lososd. */
+  preferredUrl: string | null;
+  /** The edge this box uses, or null when none answers. */
+  path: EdgePath | null;
+  /** The secondary clusters in reach. */
+  clusters: EdgeCluster[] | null;
+  /** The secondary cluster this box belongs to; kept while none of its gateways answers. */
+  cluster: string | null;
+  /** The edge a live custom domain holds this box to, or null. */
+  held: string | null;
+  /** The banned edge this box moved off on the last choice, or null. */
+  leftBanned: string | null;
+  /** Whether a company edge may manage this box. Missing on a box whose lososd predates the switch. */
+  manage: EdgeManage | null;
+  /** Unix seconds when the box turned sharing off by itself because no edge answered; it turns it back on a minute after one does. Null when not paused, missing from an older lososd. */
+  sharingPausedAt: number | null;
+  /** The same for sharing with this network (`sharingLocally`): when the box turned it off because no local edge gateway answered. */
+  localSharingPausedAt: number | null;
+  /** Whether this box ends TLS for its public names itself, so the edge only passes encrypted bytes through (modules/public-tls.nix). Missing from an older lososd. */
+  publicTls: PublicTls | null;
+  /** True on a box built with `losos.edgeless`: it looks for no edge, and settings only an edge can serve stay off. Missing from an older lososd. */
+  edgeless: boolean | null;
+}
+
+export interface EdgeProxy {
+  /** The advertised instance name, or the configured URL's host. */
+  name: string;
+  /** Passed every gateway check on this scan: its TPM showed a published LosOS image, its owner's signed passport and LosOS's fee addresses. Only such an edge may process trading; any edge shares storage. */
+  official: boolean;
+  /** The checks' outcome, when the edge showed a passport. */
+  gateway: EdgeProxyGateway | null;
+  /** Base URL of its registrar API. */
+  url: string;
+  source: string;
+  /** Found on the LAN with its registrar and tunnel on this box's own networks: the only kind of edge that may manage the box. */
+  onNetwork: boolean | null;
+  /** Secondary for a local edge gateway, tertiary for an official edge. Missing on a box whose lososd predates the tiers. */
+  tier: string | null;
+  /** The secondary cluster a gateway belongs to. */
+  cluster: string | null;
+  /** The gateway's name in it. */
+  member: string | null;
+  /** The official cluster (edges behind one load balancer) an official edge sits in. */
+  officialCluster: string | null;
+  /** How long GET /health took, in milliseconds. */
+  latencyMs: number | null;
+  /** What /health named as its version, when it said. */
+  version: string | null;
+}
+
+export interface EdgeProxyGateway {
+  state: string;
+  owner: string | null;
+  fingerprint: string | null;
+  image: string | null;
+  code: string | null;
+  reason: string | null;
+  since: number | null;
+}
+
+export interface EdgeDiscovery {
+  state: string;
+  /** Unix seconds of the last browse; null before the first. */
+  lastLookedAt: number | null;
+}
+
+export interface EdgePath {
+  name: string;
+  url: string;
+  source: string;
+  tunnel: string;
+  tier: string | null;
+  cluster: string | null;
+  member: string | null;
+  officialCluster: string | null;
+}
+
+export interface EdgeCluster {
+  name: string;
+  gateways: string[];
+}
+
+export interface EdgeManage {
+  /** The edge in use that could manage the box, or null. */
+  candidate: EdgeManageCandidate | null;
+  /** Why none can: the box uses no edge on this network. */
+  refused: string | null;
+  /** The registrar URL the owner switched management on for, or null. */
+  managedBy: string | null;
+  /** That edge is the one in use, so it manages the box now. */
+  active: boolean;
+}
+
+export interface EdgeManageCandidate {
+  name: string;
+  url: string;
+}
+
+export interface PublicTls {
+  /** The names this box holds its own certificate for; null while the edge still ends TLS for every name. */
+  own: string[] | null;
+  /** RFC 3339 time of the last look from outside, or null. */
+  checkedAt: string | null;
+  seen: unknown;
+}
+
+export interface EdgeManaged {
+  manage: EdgeManage;
+}
+
+export interface EdgeManageInput {
+  enabled: boolean;
+}
+
+export interface EdgeClustered {
+  cluster: string | null;
+  path: EdgePath | null;
+}
+
+export interface EdgeClusterInput {
+  cluster?: string | null;
+}
+
+export interface EdgePathChosen {
+  cluster: string | null;
+  path: EdgePath | null;
+  preferredUrl: string | null;
+}
+
+export interface EdgePathInput {
+  url?: string | null;
+}

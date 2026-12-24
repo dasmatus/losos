@@ -1,0 +1,132 @@
+extend type Query {
+  "People to write to: the person's contacts and the people on this box, best match first."
+  contactsSuggest(
+    "Part of a name or address."
+    q: String
+    "any, email, matrix, mesh or box."
+    want: String
+    "8 when left out."
+    limit: Int
+  ): ContactsSuggest! @route(is: "GET /api/contacts/suggest")
+  """
+  Search everything the person may read: LosOS Cloud files, LosOS Repos code, their mail and
+  their chat rooms, each hit graded by the box's visibilities.
+  """
+  search(
+    "The words to look for."
+    q: String!
+  ): Search! @route(is: "GET /api/search")
+  "Files in LosOS Cloud whose text holds the words."
+  cloudSearchText(
+    "The words to look for."
+    q: String!
+    "1 to 20, 8 when left out."
+    limit: Int
+  ): CloudTextHits! @route(is: "GET /api/cloud/text")
+  "Lines on the repositories' default branches that hold the words."
+  reposSearchCode(
+    "The words to look for."
+    q: String!
+    "1 to 20, 8 when left out."
+    limit: Int
+  ): ReposTextHits! @route(is: "GET /api/repos/text")
+  """
+  One folder of LosOS Cloud, or with q the files and folders anywhere whose name holds the
+  words.
+  """
+  cloudListFolder(
+    "The folder, such as / or /Documents."
+    path: String
+    "Words in the name."
+    q: String
+  ): CloudFiles! @route(is: "GET /api/cloud/files")
+  "LosOS Repos repositories, or those whose name or description holds the words."
+  reposList(
+    "Words in the name or description."
+    q: String
+  ): GitRepos! @route(is: "GET /api/repos/repos")
+}
+
+type ContactsSuggest {
+  contacts: [ContactSuggestion!]
+}
+
+type ContactSuggestion {
+  key: String!
+  source: String!
+  name: String!
+  picture: String
+  emails: [String!]!
+  matrixId: String
+  meshAddress: String
+  contactId: String
+}
+
+type Search {
+  hits: [TagSearchHit!]!
+}
+
+type TagSearchHit {
+  path: String!
+  snippet: [String!]!
+  source: String!
+}
+
+type CloudTextHits {
+  available: Boolean!
+  reason: String
+  partial: Boolean
+  hits: [CloudTextHit!]
+}
+
+type CloudTextHit {
+  path: String!
+  snippet: [String!]!
+}
+
+type ReposTextHits {
+  available: Boolean!
+  reason: String
+  partial: Boolean
+  hits: [ReposTextHit!]
+}
+
+type ReposTextHit {
+  owner: String!
+  repo: String!
+  branch: String!
+  path: String!
+  line: Float!
+  snippet: [String!]!
+}
+
+type CloudFiles {
+  available: Boolean!
+  path: String!
+  query: String
+  entries: [CloudEntry!]!
+  more: Boolean
+  reason: String
+}
+
+type CloudEntry {
+  name: String!
+  "From the top of LosOS Cloud: '/Documents/plan.pdf'."
+  path: String!
+  id: Float!
+  folder: Boolean!
+  size: Float
+}
+
+type GitRepos {
+  available: Boolean!
+  repos: [GitRepo!]!
+  reason: String
+}
+
+type GitRepo {
+  owner: String!
+  name: String!
+  private: Boolean!
+  description: String!
+}

@@ -1,0 +1,69 @@
+extend type Query {
+  "Whether hardware can be ordered from LosOS Diagrams, and the official edge's catalogue."
+  labOrderCatalogue: LabCatalogue! @route(is: "GET /api/lab/order")
+}
+
+extend type Mutation {
+  "Order hardware from the official edge's catalogue."
+  labOrder(input: LabOrderInput!): LabOrder! @route(is: "POST /api/lab/order")
+  "Count a mined USDC transfer against a hardware order."
+  labOrderPay(input: LabOrderPayInput!): LabOrderPaid! @route(is: "POST /api/lab/order/pay")
+}
+
+type LabCatalogue {
+  "Whether this box orders hardware at all."
+  enabled: Boolean!
+  available: Boolean
+  "noOfficialEdge or notSold."
+  reason: String
+  "What the edge sells, as it sent it."
+  catalogue: JSON
+}
+
+type LabOrder {
+  available: Boolean!
+  order_id: String
+  amount: Float
+  currency: String
+  chains: [LabChain!]
+}
+
+type LabChain {
+  network: String!
+  name: String!
+  chain_id: Float!
+  usdc: String!
+  treasury: String!
+}
+
+input LabOrderInput {
+  items: [LabOrderItemInput!]!
+  ship: LabShipInput!
+  "The wallet that pays."
+  from: String!
+}
+
+input LabOrderItemInput {
+  sku: String!
+  quantity: Int!
+}
+
+input LabShipInput {
+  name: String!
+  street: String!
+  city: String!
+  postal: String!
+  country: String!
+}
+
+type LabOrderPaid {
+  available: Boolean!
+  order_id: String
+  paid: Boolean
+}
+
+input LabOrderPayInput {
+  order_id: String!
+  tx: String!
+  network: String
+}

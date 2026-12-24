@@ -1,0 +1,91 @@
+extend type Query {
+  "The tools this box offers the person's AI tools, with what each changes."
+  agentTools: AgentTools! @route(is: "GET /api/agents/tools")
+  "What the person lets their AI tools do."
+  agentGrants: AgentGrants! @route(is: "GET /api/agents/grants")
+  """
+  The box's key, the seeded keys and the personal access tokens, without their values: a
+  person's own, an administrator's everyone's.
+  """
+  accessTokens: Access! @route(is: "GET /api/access")
+}
+
+extend type Mutation {
+  "Changes what the person lets their AI tools do; what is left out stays."
+  agentGrantsSet(input: AgentGrantsInput!): AgentGrants! @route(is: "POST /api/agents/grants")
+  "Makes a personal access token, shown this once."
+  accessTokenCreate(input: AccessTokenInput!): AccessTokenCreated! @route(is: "POST /api/access/tokens")
+  "Revoke one personal access token at once."
+  accessTokenRevoke(input: AccessTokenRevokeInput!): AccessTokenRevoke! @route(is: "POST /api/access/tokens/revoke")
+}
+
+type AgentTools {
+  "Each one as MCP's tools/list carries it."
+  tools: [JSON!]!
+}
+
+type AgentGrants {
+  write: Boolean!
+  admin: Boolean!
+  secure: Boolean!
+}
+
+input AgentGrantsInput {
+  write: Boolean
+  admin: Boolean
+  secure: Boolean
+}
+
+type Access {
+  "This box's own OpenPGP key, which the client pins on first contact."
+  hostKey: AccessHostKey
+  keys: [AccessKey!]!
+  tokens: [AccessToken!]!
+}
+
+type AccessHostKey {
+  fingerprint: String!
+}
+
+type AccessKey {
+  "40 hex characters, upper case."
+  fingerprint: String!
+  userIds: [String!]!
+  "Unix seconds, or null when the key does not say."
+  created: Float
+}
+
+type AccessToken {
+  id: String!
+  name: String!
+  "The fingerprint of the seeded key the token is bound to."
+  fingerprint: String!
+  scope: String!
+  "Unix seconds."
+  created: Float!
+  "Unix seconds, or null for a token that does not expire."
+  expires: Float
+  "Unix seconds, or null for a token never used."
+  lastUsed: Float
+}
+
+type AccessTokenCreated {
+  "`losos_pat_<id>_<secret>`. Shown once, never served again."
+  token: String!
+  record: AccessToken!
+}
+
+input AccessTokenInput {
+  name: String!
+  fingerprint: String!
+  scope: String!
+  expiresInDays: Float
+}
+
+type AccessTokenRevoke {
+  revoked: Boolean!
+}
+
+input AccessTokenRevokeInput {
+  id: String!
+}

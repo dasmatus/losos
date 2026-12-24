@@ -1,5 +1,5 @@
 /* Publish: a document goes out as a post on its writer's blog or as a new
- * topic in the box's forum (backend/src/forum/server/publish.rs and api.rs).
+ * topic in the box's forum (backend/src/forum/graph/).
  * What goes is the document's own MDX without its front matter, and
  * without its first heading when that heading is the post's title, since
  * the blog and the forum print the title above the text themselves.
@@ -15,13 +15,15 @@ import { Input } from "@/components/ui/input";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import { Textarea } from "@/components/ui/textarea";
 import { toast } from "@/components/ui/toast";
+import { publishArticle } from "@/graph/forum/blog";
+import { categories as askCategories, startTopic } from "@/graph/forum/forum";
+import type { Category } from "@/graph/forum/forum-types";
 import { KeylineIcon } from "@/lib/icon";
 import { useT } from "@/lib/i18n-react";
 import { toMdx } from "@/mdx/to-mdx";
 import { Send } from "@keyline-icons/react";
 
 type Where = "blog" | "forum";
-type Category = { slug: string; name: string; kind: string };
 
 /** The text a post carries, and the title it starts with. */
 export function postOf(text: string, fallback: string): { title: string; body: string } {
@@ -30,16 +32,10 @@ export function postOf(text: string, fallback: string): { title: string; body: s
   return first === null ? { title: fallback, body } : { title: first[1]!.trim(), body: body.slice(first[0].length) };
 }
 
-async function send(path: string, body: unknown): Promise<Record<string, unknown>> {
-  const res = await fetch(path, {
-    method: "POST",
-    credentials: "same-origin",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(body),
-  });
-  const data = (await res.json().catch(() => ({}))) as Record<string, unknown>;
-  if (!res.ok) throw new Error(typeof data["error"] === "string" ? data["error"] : `${res.status} ${res.statusText}`);
-  return data;
+/** Publishes to `where` and answers where the post is read. */
+async function published(where: Where, title: string, summary: string, category: string, body: string): Promise<string> {
+  if (where === "blog") return (await publishArticle({ input: { title, summary, body } })).url;
+  return `/forum/t/${(await startTopic({ input: { category, title, body } })).id}`;
 }
 
 export function PublishMenu({ view, name, disabled }: { view: EditorView | null; name: string; disabled: boolean }) {
@@ -60,10 +56,9 @@ export function PublishMenu({ view, name, disabled }: { view: EditorView | null;
     setProblem(null);
     setWhere(to);
     if (to === "forum" && categories === null) {
-      void fetch("/api/forum/categories", { credentials: "same-origin" })
-        .then((r) => (r.ok ? (r.json() as Promise<{ categories?: Category[] }>) : Promise.reject(new Error(String(r.status)))))
-        .then((d) => {
-          const list = (d.categories ?? []).filter((c) => c.kind === "topics" && c.slug !== "blog-comments");
+      void askCategories()
+        .then((all) => {
+          const list = all.filter((c) => c.kind === "topics" && c.slug !== "blog-comments");
           setCategories(list);
           setCategory((c) => c || (list[0]?.slug ?? ""));
         })
@@ -78,12 +73,7 @@ export function PublishMenu({ view, name, disabled }: { view: EditorView | null;
     setBusy(true);
     setProblem(null);
     try {
-      const answer =
-        where === "blog"
-          ? await send("/api/forum/articles", { title, summary, body })
-          : await send("/api/forum/topics", { category, title, body });
-      const topic = answer["topic"] as { id?: number } | undefined;
-      const url = where === "blog" ? String(answer["url"]) : `/forum/t/${topic?.id ?? ""}`;
+      const url = await published(where, title, summary, category, body);
       setWhere(null);
       toast.done(t(where === "blog" ? "paper.publish.onBlog" : "paper.publish.onForum"), title, {
         action: { kind: "open", href: url, newTab: true },

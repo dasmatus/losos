@@ -1,0 +1,82 @@
+extend type Query {
+  "This box's Tor and I2P addresses."
+  hiddenAddresses: HiddenAddresses! @route(is: "GET /api/hidden")
+  "This box's own domains on the edge, and the DNS records to create for them."
+  domainsList: Domains! @route(is: "GET /api/domains")
+}
+
+extend type Mutation {
+  "Claim a domain for this box."
+  domainClaim(input: DomainClaimInput!): Domains! @route(is: "POST /api/domains")
+  "Give one of this box's domains up."
+  domainRemove(input: DomainRemoveInput!): Domains! @route(is: "POST /api/domains/remove")
+  "Binds a wallet to the domains."
+  domainWalletBind(input: PostDomainWalletInput!): Domains! @route(is: "POST /api/domains/wallet")
+}
+
+type HiddenAddresses {
+  box: HiddenPair!
+  edge: HiddenPair!
+}
+
+type HiddenPair {
+  tor: String
+  i2p: String
+}
+
+type Domains {
+  available: Boolean!
+  reason: String
+  eligible: Boolean
+  "`<label>.<zone>`: what a CNAME points at. Null until eligible."
+  target: String
+  "The edge's addresses, for a domain at a zone apex."
+  addresses: [String!]
+  max_domains: Float
+  domains: [CustomDomain!]
+  "This box's id on the edge and the edge's zone, which the wallet binding message names (`walletMessage`). This and the three below are absent from an edge that predates wallets."
+  box: String
+  zone: String
+  "This box's names in the edge's zone; they carry the wallet record while one is bound."
+  names: [String!]
+  wallet: BoundWallet
+}
+
+type CustomDomain {
+  domain: String!
+  status: String!
+  "`_losos-challenge.<domain>`."
+  txt_name: String!
+  "Null while the market has no payout address or coin key for the box."
+  txt_value: String
+  txt_found: Boolean!
+  points_here: Boolean!
+  problem: String
+  checked_at: Float
+  verified_at: Float
+  "The wallet record at the domain itself, while a wallet is bound: `found` means ENS resolves the domain to the wallet. Absent from an edge that predates wallets."
+  wallet: String
+}
+
+type BoundWallet {
+  address: String!
+  bound_at: Float!
+  "The TXT value (`ENS1 …`) at the box's names, and for the owner's own domains."
+  record: String!
+  "What public DNS showed of each of the box's names when the edge last looked: `found` means a buyer's wallet finds it. A name not looked up yet is absent, and so is the map on an edge that predates the check."
+  published: JSON
+  published_at: Float
+}
+
+input DomainClaimInput {
+  domain: String!
+}
+
+input DomainRemoveInput {
+  domain: String!
+}
+
+input PostDomainWalletInput {
+  address: String
+  signature: String
+}

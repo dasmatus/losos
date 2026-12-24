@@ -1,0 +1,73 @@
+extend type Query {
+  "The settings of LosOS Cloud and LosOS Repos."
+  siteSettings: Options! @route(is: "GET /api/site")
+  """
+  Every losos.* option with its kind, default, description and the value overrides.nix sets
+  now.
+  """
+  optionsList: Options! @route(is: "GET /api/options")
+}
+
+extend type Mutation {
+  """
+  Change settings of LosOS Cloud and LosOS Repos, each a Nix literal or null for the default,
+  and rebuild.
+  """
+  siteSettingsSet(input: SiteSettingsSetInput!): Change! @route(is: "POST /api/site")
+}
+
+type Options {
+  available: Boolean!
+  version: Float!
+  options: [OptionDoc!]!
+  "Assignments in overrides.nix for names the box declares no option for."
+  stray: [OptionsStrayItem!]!
+  "Prefixes left out of the document, with the reason."
+  excluded: JSON!
+}
+
+type OptionDoc {
+  "`losos.` is implied: 'cloud.trashDays'."
+  name: String!
+  "The first segment of the name, or 'general' for a top-level option."
+  group: String!
+  editor: OptionEditor!
+  "The Nix type's own description."
+  nixType: String!
+  description: String!
+  default: JSON
+  defaultText: String
+  "What the last rebuild merged — the value the box runs with."
+  current: JSON
+  "A wrong value leaves the box unreachable or locked out: ask first."
+  danger: Boolean!
+  "Who sets it at normal priority ('installer'), or null."
+  fixed: String
+  readOnly: Boolean!
+  "Declared `visible = false`: settable, but not drawn on the pane."
+  hidden: Boolean
+  "The literal modules/overrides.nix assigns it, or null for none."
+  set: String
+  "The bool option this one takes effect under; while that is off the pane shows this row as unavailable."
+  needs: String
+}
+
+type OptionEditor {
+  kind: String!
+  pattern: String
+  form: String
+  min: Float
+  max: Float
+  values: [String!]
+  inner: OptionEditor
+  reason: String
+}
+
+type OptionsStrayItem {
+  key: String!
+  value: String!
+}
+
+input SiteSettingsSetInput {
+  set: JSON!
+}

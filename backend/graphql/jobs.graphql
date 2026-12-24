@@ -1,0 +1,96 @@
+extend type Query {
+  "The jobs run on the boxes of this box's Swarm, and the boxes that can take one."
+  jobs: JobList! @route(is: "GET /api/jobs")
+  "A job's state and the end of what it wrote."
+  jobLogs(id: String!): Job! @route(is: "GET /api/jobs/{id}/logs")
+  "The jobs this box rents on the mesh, and the images and memory the edge lets a job use."
+  marketJobs: MarketJobs! @route(is: "GET /api/market/jobs")
+}
+
+extend type Mutation {
+  """
+  Run a container once on one box of the Swarm. It has no network; what it writes to its
+  output is kept.
+  """
+  jobStart(input: JobStartInput!): Job! @route(is: "POST /api/jobs")
+  "Stop a job and keep what it wrote."
+  jobStop(id: String!): Job! @route(is: "POST /api/jobs/{id}/stop")
+  """
+  Run a container once on the mesh, paid in vCPU-hours from this box's compute orders, or free
+  on this box when paid is false.
+  """
+  marketJobStart(input: MarketJobStartInput!): Job! @route(is: "POST /api/market/jobs")
+  "A rented job's state and the end of what it wrote."
+  marketJobLogs(input: MarketJobLogsInput!): Job! @route(is: "POST /api/market/jobs/logs")
+  "Stop a rented job; the time it ran is charged."
+  marketJobStop(input: MarketJobStopInput!): Job! @route(is: "POST /api/market/jobs/stop")
+}
+
+type JobList {
+  boxes: [JobBox!]
+  jobs: [Job!]
+}
+
+type JobBox {
+  node: String!
+  name: String!
+  ready: Boolean!
+  vcpus: Float!
+  memory_mib: Float!
+}
+
+type Job {
+  id: String!
+  state: String!
+  outcome: String
+  createdAt: Float!
+  startedAt: Float
+  endedAt: Float
+  exitCode: Float
+  why: String
+  "The box it runs on; the edge never says which one a rented job got."
+  node: String
+  vcpuHoursCharged: Float
+  logs: String
+  image: String!
+  vcpu: Float!
+  memoryMib: Float!
+  maxSeconds: Float!
+  command: [String!]!
+}
+
+input JobStartInput {
+  image: String!
+  vcpu: Float!
+  memoryMib: Float!
+  maxSeconds: Float!
+  command: [String!]!
+  node: String!
+}
+
+type MarketJobs {
+  rules: JobRules
+  jobs: [Job!]
+}
+
+type JobRules {
+  images: [String!]!
+  memoryMibPerVcpu: Float
+}
+
+input MarketJobStartInput {
+  image: String!
+  vcpu: Float!
+  memoryMib: Float!
+  maxSeconds: Float!
+  command: [String!]!
+  paid: Boolean!
+}
+
+input MarketJobLogsInput {
+  job: String!
+}
+
+input MarketJobStopInput {
+  job: String!
+}

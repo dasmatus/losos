@@ -3,7 +3,8 @@
  * the forum; the blog gets the document's MDX without its front matter and
  * without the first heading, which becomes the post's title; the forum
  * lists only categories that take topics; a refusal from the box is shown
- * in the dialog. The forum's JSON routes are stubbed with page.route(). */
+ * in the dialog. The forum's routes are stubbed with page.route(), which
+ * answers its GraphQL API too (graph-bridge.ts). */
 
 import assert from './assert.ts';
 import { launch, runner, serve } from './harness.ts';
@@ -47,19 +48,17 @@ await check('the forum takes a topic in a category that has topics, and a refusa
   const room = yroom(tripDoc);
   const { page, context, errors } = await openPaper('Trip.paper', tripDoc, { room });
   await page.route('**/api/forum/categories', (route) =>
-    json(route, 200, {
-      categories: [
-        { slug: 'lounge', name: 'Lounge', kind: 'channel' },
-        { slug: 'general', name: 'General', kind: 'topics' },
-        { slug: 'blog-comments', name: 'Blog comments', kind: 'topics' },
-      ],
-    }),
+    json(route, 200, [
+      { slug: 'lounge', name: 'Lounge', kind: 'channel' },
+      { slug: 'general', name: 'General', kind: 'topics' },
+      { slug: 'blog-comments', name: 'Blog comments', kind: 'topics' },
+    ]),
   );
   let answer = 409;
   const sent: Record<string, string>[] = [];
   await page.route('**/api/forum/topics', async (route) => {
     sent.push(route.request().postDataJSON() as Record<string, string>);
-    await json(route, answer, answer === 200 ? { topic: { id: 5 } } : { error: 'the box\'s connection does not allow writing' });
+    await json(route, answer, answer === 200 ? { id: 5 } : { error: 'the box\'s connection does not allow writing' });
   });
   await page.locator('[data-action=publish]').click();
   await page.locator('[data-publish=forum]').click();

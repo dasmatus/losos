@@ -1,0 +1,93 @@
+extend type Query {
+  "Whether schizo mode is on, and the computers it reaches."
+  schizoStatus: Schizo! @route(is: "GET /api/schizo")
+  "The LosOS Desktop computers joined to this box, without tokens."
+  joinedComputers: JoinedComputers! @route(is: "GET /api/devices/directory")
+}
+
+extend type Mutation {
+  "Turns schizo mode on or off."
+  schizoSet(input: SchizoInput!): Schizo! @route(is: "POST /api/schizo")
+  "Makes the credentials a computer's backups need."
+  deviceBackups(input: DeviceBackupsInput!): DeviceBackups! @route(is: "POST /api/devices/backups")
+  "Joins a LosOS Desktop computer to this box."
+  joinedComputerAdd(input: JoinedComputerInput!): JoinedComputerToken! @route(is: "POST /api/devices/directory")
+  "Take a joined computer out; its token stops at once."
+  joinedComputerRemove(id: String!): Removed! @route(is: "DELETE /api/devices/directory/{id}")
+  "Makes an app password or a token for one of the computers."
+  deviceCredential(kind: String!, input: DeviceCredentialInput!): DeviceCredential! @route(is: "POST /api/devices/{kind}")
+}
+
+type Schizo {
+  on: Boolean!
+  full: Boolean!
+  since: Float
+  devices: [SchizoDevice!]!
+}
+
+type SchizoDevice {
+  id: String!
+  name: String!
+  seen: Float
+  wiped: Float
+  onion: String
+}
+
+input SchizoInput {
+  on: Boolean!
+  full: Boolean
+  duress: String
+}
+
+type DeviceBackups {
+  cloud: DeviceCredential
+  repos: DeviceCredential
+  reposOff: Boolean
+  problems: [String!]
+}
+
+type DeviceCredential {
+  user: String!
+  "For LosOS Cloud."
+  appPassword: String
+  "For LosOS Repos."
+  token: String
+  path: String!
+}
+
+input DeviceBackupsInput {
+  device: String!
+  "cloud or repos, for just one."
+  only: String
+}
+
+type JoinedComputers {
+  computers: [JoinedComputer!]!
+}
+
+type JoinedComputer {
+  id: String!
+  device: String!
+  joinedBy: String
+  created: Float!
+  lastUsed: Float
+}
+
+type JoinedComputerToken {
+  "Shown this once; only its hash is kept."
+  token: String!
+  computer: JoinedComputer!
+}
+
+input JoinedComputerInput {
+  device: String!
+}
+
+type Removed {
+  removed: Boolean!
+}
+
+input DeviceCredentialInput {
+  password: String!
+  device: String!
+}

@@ -1,0 +1,126 @@
+extend type Query {
+  "The box's state: storage mode, the rebuild running and its last result."
+  boxState: State! @route(is: "GET /api/state")
+  "The box's main settings as the panes show them."
+  settings: Settings! @route(is: "GET /api/settings")
+  "How the box is doing: storage, sharing, the mesh, health and the last update."
+  boxStatus: Status! @route(is: "GET /api/status")
+  """
+  The size of the encrypted storage, how much is used, and the reserve storage_grow would
+  claim.
+  """
+  storage: Storage! @route(is: "GET /api/storage")
+  "The disks in the box and what each holds."
+  storageDisks: StorageDisks! @route(is: "GET /api/storage/disks")
+}
+
+extend type Mutation {
+  "Grow the encrypted storage into the reserve, online."
+  storageGrow: Grow! @route(is: "POST /api/grow")
+  "Format a disk and add it to the box's storage."
+  storageDiskAdd(input: StorageDiskAddInput!): StorageDiskAdd! @route(is: "POST /api/storage/disks")
+  "Switch the box's storage between local and mesh, which rebuilds the box."
+  storageModeChange(input: ModeChangeInput!): Change! @route(is: "POST /api/change")
+  """
+  Replace the box's overrides.nix and rebuild. Every line must name a declared, writable
+  losos.* option; read options_list first.
+  """
+  settingsApply(
+    "The body, as text."
+    text: String!
+  ): Change! @route(is: "POST /api/apply")
+  "Reset the box's settings to the factory defaults and rebuild."
+  factoryReset: FactoryReset! @route(is: "POST /api/factory-reset")
+}
+
+type State {
+  mode: String!
+  "True iff mode === 'mesh'. Mirrors losos.sharingMyStorage."
+  sharing: Boolean!
+}
+
+type Settings {
+  sharingMyStorage: Boolean!
+  "losos.sharingLocally: share as `kindashared` with the local edge gateways of this box's own network only. Missing from an older lososd, which reads as off."
+  sharingLocally: Boolean!
+  hostName: String!
+  gpuEnable: Boolean!
+  proxyEnable: Boolean!
+  clusterEnable: Boolean!
+  shareCompute: Boolean!
+  "HH:MM, 24-hour, in the box's own time zone."
+  computeWindowStart: String!
+  "HH:MM. An end before the start wraps midnight."
+  computeWindowEnd: String!
+  "losos.hardening.malloc — hardened_malloc; host daemons only, not pods."
+  hardeningMalloc: Boolean!
+  "losos.hardening.nosmt — halves the core count."
+  hardeningNosmt: Boolean!
+  "losos.hardening.usbguard — blocks USB devices absent at boot."
+  hardeningUsbguard: Boolean!
+}
+
+type Status {
+  state: String!
+  "0 while building (coarse), 100 on success."
+  progress: Float!
+  "Human-readable; on failure the last rebuild log line."
+  message: String!
+  "Which rebuild this describes. Absent when state is 'idle'."
+  job: String
+}
+
+type Storage {
+  totalBytes: Float
+  usedBytes: Float
+  "0 once the reserve has been claimed."
+  reserveBytes: Float
+}
+
+type Grow {
+  "Measured, not inferred from exit status. The only field worth trusting."
+  grew: Boolean!
+  beforeBytes: Float!
+  afterBytes: Float!
+  claimedBytes: Float!
+}
+
+type StorageDisks {
+  disks: [DiskRow!]!
+}
+
+type DiskRow {
+  path: String!
+  name: String!
+  sizeBytes: Float!
+  model: String
+  serial: String
+  "Blank, fixed and safe to add. Anything else carries a sentence in `reason`."
+  blank: Boolean!
+  reason: String
+}
+
+type StorageDiskAdd {
+  added: String!
+  grow: Grow!
+}
+
+input StorageDiskAddInput {
+  path: String!
+  confirm: String!
+}
+
+type Change {
+  job: String!
+}
+
+input ModeChangeInput {
+  "local or mesh."
+  mode: String!
+}
+
+type FactoryReset {
+  job: String!
+  "Always true; tells a reset ack apart from a change ack."
+  reset: Boolean!
+}

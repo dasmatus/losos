@@ -1,0 +1,114 @@
+extend type Query {
+  "The LosOS account these tools act as, its role, and the sections it may use."
+  whoami: Me! @route(is: "GET /api/me")
+  """
+  Whether the box's Windows shares are on, and whether Windows takes the person's LosOS
+  password yet.
+  """
+  windowsShares: WindowsShare! @route(is: "GET /api/windows")
+  """
+  The person's own account: name, email, second factors, when their password runs out, and
+  what holds them.
+  """
+  accountRead: Account! @route(is: "GET /api/account")
+}
+
+extend type Mutation {
+  "Sets the person's own password."
+  passwordSet(input: PostSetPasswordInput!): SetPassword! @route(is: "POST /api/set-password")
+  "Sets the password Windows signs in with."
+  windowsSharesSet(input: PostWindowsShareInput!): WindowsShare! @route(is: "POST /api/windows")
+  "Change the person's own display name."
+  accountUpdate(input: AccountUpdateInput!): AccountUpdate! @route(is: "POST /api/account")
+}
+
+type Me {
+  "The sign-in name, or null for the spare key."
+  name: String
+  displayName: String
+  "Their profile picture (`/api/profiles/<name>/picture?v=N`), null for none, missing for the spare key or an older lososd."
+  picture: String
+  "Their banner (`/api/profiles/<name>/banner?v=N`), the same way."
+  banner: String
+  "Their colour, one of ACCENTS."
+  accent: String
+  "Whether they picked it (Your account › Profile) rather than having the one their name gives them. Only a picked colour becomes their accent (lib/person-accent.ts). Missing on an older lososd."
+  accentChosen: Boolean
+  groups: [String!]
+  "In losos-admins, or the spare key: every pane is theirs."
+  admin: Boolean
+  spareKey: Boolean
+  "The sections of backend/sections.json this person can use."
+  sections: [String!]
+  "Whether this box signs people in itself. Only then is there a Users pane: a box whose sign-in runs elsewhere has nobody to add here. Missing on a box whose lososd predates the field."
+  standalone: Boolean
+  "What LosOS Login's rules hold this person to their own account for (backend/src/login.rs). Empty or missing: nothing."
+  locked: [String!]
+  "The apps live on this box now ('mail', 'chat', 'ci', 'cloud'): mail and Mesh CI run only while the box shares its storage, chat wherever it is on, and their menu entries are drawn only when listed here."
+  shared: [String!]
+  "Their role (backend/src/roles.rs); missing on an older lososd."
+  role: String
+  "The custom role they hold, by its name."
+  roleName: String
+  "Reports waiting for a moderator, for someone who can act on them."
+  reports: Float
+}
+
+type SetPassword {
+  "The account that changed, echoed back. The wizard shows it: the owner has to type this name on the sign-in page and has no other way to learn it."
+  user: String!
+  "False only on a box with no owner yet. A failure is an error reply."
+  changed: Boolean!
+}
+
+input PostSetPasswordInput {
+  password: String!
+}
+
+type WindowsShare {
+  on: Boolean!
+  "Windows takes the caller's LosOS password now."
+  ready: Boolean
+  "Closed to the caller however often the box sees their password: they sign in with a second step, or a rule holds their account."
+  held: Boolean
+  "The share's name under `//<host>/`."
+  share: String
+  host: String
+}
+
+input PostWindowsShareInput {
+  password: String!
+}
+
+type Account {
+  name: String!
+  displayName: String!
+  email: String!
+  factors: AccountFactors!
+  "Seconds since 1970."
+  passwordSetAt: Float!
+  "When the password runs out, or null when it does not."
+  passwordExpiresAt: Float
+  rules: LoginRulesHeld!
+  locked: [String!]!
+}
+
+type AccountFactors {
+  app: Boolean!
+  passkeys: [String!]!
+}
+
+type LoginRulesHeld {
+  twoFactor: Boolean!
+  "A password runs out this many days after it was set; 0 never."
+  passwordDays: Float!
+}
+
+type AccountUpdate {
+  name: String!
+  displayName: String!
+}
+
+input AccountUpdateInput {
+  displayName: String!
+}

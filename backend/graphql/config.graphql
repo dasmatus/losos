@@ -1,0 +1,74 @@
+extend type Query {
+  "The box's configuration repository as the History pane shows it."
+  configHistory: Config! @route(is: "GET /api/config")
+}
+
+extend type Mutation {
+  "Sync the configuration with its LosOS Repos copy now; can push, fast-forward and rebuild."
+  configSync: Config! @route(is: "POST /api/config/sync")
+  "Update the box now from the published branch, as the nightly update does, and rebuild."
+  configUpdateNow: ConfigUpdate! @route(is: "POST /api/config/update")
+}
+
+type Config {
+  enabled: Boolean!
+  repository: ConfigRepository
+  head: ConfigHead
+  log: [ConfigLogEntry!]!
+  sync: ConfigSync!
+  upstream: ConfigUpstream!
+}
+
+type ConfigRepository {
+  owner: String!
+  name: String!
+  "The repository's page on this box: /git/<owner>/<name>."
+  url: String!
+  "The URL lososd pushes to (loopback; not for the owner)."
+  clone: String!
+  viaServer: Boolean!
+}
+
+type ConfigHead {
+  sha: String!
+  branch: String
+}
+
+type ConfigLogEntry {
+  sha: String!
+  "ISO 8601 committer date."
+  when: String!
+  subject: String!
+}
+
+type ConfigSync {
+  state: String!
+  detail: String!
+  syncedAt: String
+  remoteHead: String
+}
+
+type ConfigUpstream {
+  url: String
+  branch: String
+  report: ConfigUpdateReport!
+}
+
+type ConfigUpdateReport {
+  state: String!
+  detail: String!
+  syncedAt: String
+  "The published commit the last look fetched."
+  remoteHead: String
+}
+
+type ConfigUpdate {
+  "The rebuild's id, or null when the box was up to date or could not take the update."
+  job: String
+  enabled: Boolean!
+  repository: ConfigRepository
+  head: ConfigHead
+  log: [ConfigLogEntry!]!
+  sync: ConfigSync!
+  upstream: ConfigUpstream!
+}

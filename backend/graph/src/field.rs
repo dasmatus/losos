@@ -1,0 +1,117 @@
+//! How a field gets its value: a root field from its route, any other from
+//! the JSON its parent holds.
+
+use std::sync::Arc;
+
+use async_graphql::dynamic::{FieldFuture, FieldValue, ResolverContext, TypeRef};
+use async_graphql::{Error, Value as GraphValue};
+use serde_json::Value;
+
+use crate::schema::Trip;
+use crate::Route;
+
+/// Which kind of value a field's type holds.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Holds {
+    /// Another object, whose fields are read from its JSON.
+    Object,
+    /// A number, string, boolean or any JSON, passed on as it is.
+    Leaf,
+}
+
+/// A field, ready to be resolved.
+#[derive(Debug, Clone)]
+pub(crate) struct Field {
+    pub(crate) name: Arc<str>,
+    pub(crate) holds: Holds,
+    pub(crate) required: bool,
+}
+
+impl Field {
+    pub(crate) fn new(name: &str, holds: Holds, ty: &TypeRef) -> Field {
+        Field {
+            name: name.into(),
+            holds,
+            required: matches!(ty, TypeRef::NonNull(_)),
+        }
+    }
+
+    /// The field of an object: what its parent's JSON has under its name.
+    pub(crate) fn inside<'ctx>(&self, context: &ResolverContext<'ctx>) -> FieldFuture<'ctx> {
+        let found = context
+            .parent_value
+            .try_downcast_ref::<Value>()
+            .and_then(|parent| {
+                let value = parent.get(&*self.name).unwrap_or(&Value::Null);
+                self.checked(value)?;
+                Ok(self.borrowed(value))
+            });
+        FieldFuture::new(async move { found })
+    }
+
+    /// A root field: the answer of its route.
+    pub(crate) fn answered_by<'ctx>(
+        &self,
+        route: &Arc<Route>,
+        context: ResolverContext<'ctx>,
+    ) -> FieldFuture<'ctx> {
+        let (field, route) = (self.clone(), route.clone());
+        FieldFuture::new(async move {
+            let mut arguments = Vec::new();
+            for (name, value) in context.args.iter() {
+                arguments.push((name.clone(), value.deserialize::<Value>()?));
+            }
+            let call = route
+                .call(&arguments)
+                .ok_or_else(|| Error::new("an argument does not fit in the route"))?;
+            let trip = context.data::<Trip>()?;
+            let answer = trip
+                .take(call)
+                .await
+                .ok_or_else(|| Error::new("too many fields in one request"))?;
+            let body = answer.into_body()?;
+            field.checked(&body)?;
+            Ok(field.owned(body))
+        })
+    }
+
+    /// Refuses a missing value the schema promises, by the field's name.
+    fn checked(&self, value: &Value) -> Result<(), Error> {
+        if self.required && value.is_null() {
+            return Err(Error::new(format!("the answer has no {}", self.name)));
+        }
+        Ok(())
+    }
+
+    fn borrowed<'ctx>(&self, value: &'ctx Value) -> Option<FieldValue<'ctx>> {
+        match (self.holds, value) {
+            (_, Value::Null) => None,
+            (Holds::Object, Value::Array(items)) => {
+                let each = items.iter().map(|item| self.borrowed(item));
+                Some(FieldValue::list(
+                    each.map(|item| item.unwrap_or(FieldValue::NULL)),
+                ))
+            }
+            (Holds::Object, object) => Some(FieldValue::borrowed_any(object)),
+            (Holds::Leaf, leaf) => Self::leaf(leaf.clone()),
+        }
+    }
+
+    fn owned(&self, value: Value) -> Option<FieldValue<'static>> {
+        match (self.holds, value) {
+            (_, Value::Null) => None,
+            (Holds::Object, Value::Array(items)) => {
+                let each = items.into_iter().map(|item| self.owned(item));
+                Some(FieldValue::list(
+                    each.map(|item| item.unwrap_or(FieldValue::NULL)),
+                ))
+            }
+            (Holds::Object, object) => Some(FieldValue::owned_any(object)),
+            (Holds::Leaf, leaf) => Self::leaf(leaf),
+        }
+    }
+
+    fn leaf(value: Value) -> Option<FieldValue<'static>> {
+        GraphValue::from_json(value).ok().map(FieldValue::value)
+    }
+}

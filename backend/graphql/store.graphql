@@ -1,0 +1,157 @@
+extend type Query {
+  "MCP servers the store offers."
+  storeMcps(
+    "Read the sources that failed once more: `1`."
+    again: String
+  ): StoreList! @route(is: "GET /api/store/mcps")
+  "Docker services the store offers."
+  storeServices(
+    "Read the sources that failed once more: `1`."
+    again: String
+  ): StoreList! @route(is: "GET /api/store/services")
+  "Skills the store offers."
+  storeSkills(
+    "More repositories, owner/repo[subpath][#ref], comma-separated."
+    sources: String
+    "Read the sources that failed once more: `1`."
+    again: String
+  ): StoreList! @route(is: "GET /api/store/skills")
+  "The document templates that come with the box."
+  storeTemplates(
+    "Read the sources that failed once more: `1`."
+    again: String
+  ): StoreList! @route(is: "GET /api/store/templates")
+  "What was installed from the store, without settings that may hold secrets."
+  storeInstalled: StoreInstalledList! @route(is: "GET /api/store/installed")
+  "What a store share link holds."
+  storeShareRead(token: String!): StoreShare! @route(is: "GET /api/store/share/{token}")
+  "Everything this box has shared from the store."
+  storeShares: StoreShareList! @route(is: "GET /api/store/shares")
+}
+
+extend type Mutation {
+  "Install a service, MCP server or skill from the store."
+  storeInstall(input: StoreInstallInput!): StoreInstalled! @route(is: "POST /api/store/install")
+  "Remove something installed from the store."
+  storeUninstall(id: String!): StoreRemoval! @route(is: "DELETE /api/store/installed/{id}")
+  "Share something from the store with a link anyone holding it can open."
+  storeShare(input: StoreShareInput!): StoreShare! @route(is: "POST /api/store/share")
+  "Revoke a store share link."
+  storeShareRevoke(token: String!): StoreRemoval! @route(is: "DELETE /api/store/share/{token}")
+}
+
+type StoreList {
+  "Which catalog this list is from; absent on a merged list."
+  kind: String
+  items: [StoreItem!]!
+  "Total matches before paging; items.length when nothing pages."
+  total: Float!
+  "More sources are still being read in the background: ask again."
+  refreshing: Boolean
+  "The sources that did not load, by name."
+  unread: [String!]
+  "On the MCP list: the connection gate add-ons need."
+  gate: StoreGate
+  "On the services list: the accounts a service may run as now."
+  runAs: [String!]
+}
+
+type StoreItem {
+  "Stable id inside its source catalog."
+  id: String!
+  kind: String!
+  name: String!
+  "One or two sentences on what it is and does."
+  summary: String!
+  "Which catalog or registry it comes from (shown verbatim, never abbreviated)."
+  source: String!
+  "Who published it."
+  publisher: String!
+  "True when the source has checked it; absent or false when nobody has."
+  verified: Boolean
+  "Free-form grouping ('productivity', 'databases', …), when the source has one."
+  category: String
+  "What installing needs: a package reference, repo URL, image reference, … Passed back in StoreInstallRequest.itemId context to the backend."
+  installRef: String!
+  "Icon to show, when the source has one."
+  iconUrl: String
+}
+
+type StoreGate {
+  open: Boolean!
+  "'primary' | 'secondary' | 'tertiary', when the box has an edge."
+  tier: String
+  "'noEdge' | 'secondaryPath' | 'unknownTier', when closed."
+  reason: String
+  "The box's own sentence, when closed."
+  message: String
+}
+
+type StoreInstalledList {
+  items: [StoreInstalled!]!
+  total: Float!
+}
+
+type StoreInstalled {
+  "Prefixed ins-; this is what storeUninstall takes."
+  id: String!
+  itemId: String!
+  kind: String!
+  name: String!
+  source: String!
+  publisher: String!
+  installRef: String!
+  target: String!
+  assistantSlug: String
+  values: JSON
+  "ISO-8601, UTC."
+  installedAt: String!
+  cloudUser: String
+  "A template's copy in LosOS Cloud; only in the answer to storeInstall."
+  cloudPath: String
+  "Whether a copy was there already and was kept; only in the answer to storeInstall."
+  keptExisting: Boolean
+  runAs: String
+}
+
+input StoreInstallInput {
+  itemId: String!
+  target: String!
+  "Required when target is assistant."
+  assistantSlug: String
+  "At most 16 KiB."
+  values: JSON
+  "A service's account; notshared when left out."
+  runAs: String
+}
+
+type StoreRemoval {
+  id: String!
+  deleted: Boolean!
+}
+
+type StoreShare {
+  token: String!
+  mode: String!
+  item: StoreItem!
+  url: String
+  repoUrl: String
+  signature: String
+  createdAt: String!
+  expiresAt: String
+}
+
+input StoreShareInput {
+  itemId: String!
+  "git or link."
+  mode: String!
+  repoUrl: String
+  values: JSON
+  "RFC 3339, or null for never."
+  expiresAt: String
+}
+
+type StoreShareList {
+  shares: [StoreShare!]!
+  total: Float!
+}

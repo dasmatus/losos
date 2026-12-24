@@ -1,0 +1,43 @@
+extend type Query {
+  "The person's sealed chat keys, opened only by their passkey."
+  chatKeys: ChatKeys! @route(is: "GET /api/chat/keys")
+}
+
+extend type Mutation {
+  "Keeps a sealed copy of the person's chat keys."
+  chatKeysSave(input: ChatKeysInput!): ChatKeys! @route(is: "PUT /api/chat/keys")
+  "Drops the person's sealed chat keys."
+  chatKeysForget: Deleted! @route(is: "DELETE /api/chat/keys")
+}
+
+type ChatKeys {
+  seals: [Seal!]!
+}
+
+type Seal {
+  version: Float!
+  rpId: String!
+  credentialId: String!
+  salt: String!
+  iv: String!
+  ciphertext: String!
+}
+
+input ChatKeysInput {
+  seal: SealInput!
+  "Drop every other seal, for a new recovery key."
+  fresh: Boolean
+}
+
+input SealInput {
+  version: Float!
+  rpId: String!
+  credentialId: String!
+  salt: String!
+  iv: String!
+  ciphertext: String!
+}
+
+type Deleted {
+  deleted: Boolean!
+}
