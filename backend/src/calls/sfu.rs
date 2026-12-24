@@ -12,12 +12,12 @@
 //! holds a `Weak` to it and negotiates a send-only m-line for it, and stops
 //! that m-line once the `Weak` is dead.
 
-use super::admit::{CallId, Calls, ParticipantId, Refusal, UserId};
+use super::admit::{Book, CallId, Calls, ParticipantId, Refusal, UserId};
 use super::relay;
-use super::rings::{Rings, Sign};
+use super::rings::{Page, Rings, Sign};
 use super::rings_wire::RingMsg;
 use super::tap::{Kind, Tap};
-use super::wire::{screen_stream_id, stream_id, MemberInfo, ServerMsg};
+use super::wire::{MemberInfo, ServerMsg, StreamId};
 use std::collections::VecDeque;
 use std::net::SocketAddr;
 use std::sync::{Arc, Weak};
@@ -220,7 +220,7 @@ pub async fn run(config: Config, mut commands: mpsc::Receiver<Command>) {
     drop(dgram_tx);
 
     let mut sfu = Sfu {
-        calls: Calls::new(&config.server_name),
+        calls: Book::on(&config.server_name),
         clients: Vec::new(),
         sockets,
         addrs,
@@ -348,7 +348,7 @@ impl Sfu {
                 let _ = reply.send(r);
             }
             Command::Ring { call, sign } => self.ring(&call, sign),
-            Command::Watch { user, out } => self.rings.watch(user, out, now),
+            Command::Watch { user, out } => self.rings.watch(user, Page(out), now),
             Command::Decline { call, user } => self.decline(&call, &user),
         }
     }
@@ -382,13 +382,9 @@ impl Sfu {
         self.calls.get(call).map_or_default(|c| {
             c.members
                 .iter()
-                .map(|(pid, m)| MemberInfo {
-                    pid: *pid,
-                    user: m.user.to_string(),
-                    device: m.device.clone(),
-                    guest: m.guest.as_ref().map(|g| g.name.clone()),
-                    screen: self.clients.iter().any(|c| c.pid == *pid && c.screen),
-                    agent: m.agent,
+                .map(|(pid, m)| {
+                    let screen = self.clients.iter().any(|c| c.pid == *pid && c.screen);
+                    MemberInfo::of(*pid, m, screen)
                 })
                 .collect()
         })
@@ -679,11 +675,7 @@ impl Client {
             match t.state {
                 OutState::ToOpen => {
                     if let Some(track) = t.track.upgrade() {
-                        let stream = if track.screen {
-                            screen_stream_id(track.origin)
-                        } else {
-                            stream_id(track.origin)
-                        };
+                        let stream = StreamId::of(track.origin, track.screen);
                         let mid = change.add_media(
                             track.kind,
                             Direction::SendOnly,

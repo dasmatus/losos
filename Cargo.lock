@@ -6476,6 +6476,7 @@ dependencies = [
  "hex",
  "keyring",
  "losos-access",
+ "losos-graph",
  "miette",
  "num-traits",
  "percent-encoding",
@@ -6579,6 +6580,26 @@ dependencies = [
 ]
 
 [[package]]
+name = "losos-calls-core"
+version = "0.1.0"
+dependencies = [
+ "serde",
+ "serde_json",
+]
+
+[[package]]
+name = "losos-ci-core"
+version = "0.1.0"
+dependencies = [
+ "base64 0.23.1",
+ "losos-states",
+ "percent-encoding",
+ "serde",
+ "serde_json",
+ "serde_yaml",
+]
+
+[[package]]
 name = "losos-credentials"
 version = "0.1.0"
 source = "git+https://github.com/losos-project/common?rev=3f38aa1b1040a428c37cf07f2204f33283270a61#3f38aa1b1040a428c37cf07f2204f33283270a61"
@@ -6596,7 +6617,6 @@ dependencies = [
  "actix-web",
  "actix-ws",
  "anyhow",
- "argon2",
  "assert_cmd",
  "assert_fs",
  "base64 0.23.1",
@@ -6614,6 +6634,8 @@ dependencies = [
  "losos-access",
  "losos-ai-guard",
  "losos-backup",
+ "losos-calls-core",
+ "losos-ci-core",
  "losos-credentials",
  "losos-edge-path",
  "losos-gate",
@@ -6622,12 +6644,16 @@ dependencies = [
  "losos-install-core",
  "losos-jobs",
  "losos-logs",
+ "losos-logs-core",
  "losos-mdx",
  "losos-names",
  "losos-page",
+ "losos-people-core",
  "losos-plugin-host",
  "losos-report",
  "losos-sheets-core",
+ "losos-sign-in-core",
+ "losos-states",
  "losos-trace",
  "losos-unit-watch",
  "losos-widget",
@@ -6667,6 +6693,18 @@ dependencies = [
  "yrs",
  "zbus",
  "zip",
+]
+
+[[package]]
+name = "losos-db"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "rusqlite",
+ "rustix 1.1.6",
+ "tempfile",
+ "thiserror 2.0.21",
+ "turso",
 ]
 
 [[package]]
@@ -6808,6 +6846,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "losos-logs-core"
+version = "0.1.0"
+dependencies = [
+ "serde_json",
+]
+
+[[package]]
 name = "losos-machine"
 version = "0.1.0"
 dependencies = [
@@ -6852,6 +6897,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "losos-people-core"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "argon2",
+ "serde",
+ "serde_json",
+ "sha2 0.11.3",
+ "thiserror 2.0.21",
+]
+
+[[package]]
 name = "losos-pin-gate"
 version = "0.1.0"
 dependencies = [
@@ -6881,6 +6938,7 @@ version = "0.1.0"
 dependencies = [
  "losos-ai-guard",
  "losos-plugin",
+ "losos-states",
  "serde",
  "serde_json",
 ]
@@ -6893,6 +6951,7 @@ dependencies = [
  "losos-page",
  "losos-plugin",
  "losos-report",
+ "losos-states",
  "serde",
  "serde_json",
 ]
@@ -7061,6 +7120,7 @@ dependencies = [
  "k256 0.14.0",
  "losos-access",
  "losos-jobs",
+ "losos-states",
  "md-5",
  "miette",
  "orchard",
@@ -7110,6 +7170,31 @@ name = "losos-sheets-core"
 version = "0.1.0"
 source = "git+https://github.com/losos-project/common?rev=3f38aa1b1040a428c37cf07f2204f33283270a61#3f38aa1b1040a428c37cf07f2204f33283270a61"
 dependencies = [
+ "serde_json",
+]
+
+[[package]]
+name = "losos-sign-in-core"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "base64 0.23.1",
+ "form_urlencoded",
+ "hmac 0.13.0",
+ "losos-people-core",
+ "percent-encoding",
+ "serde",
+ "serde_json",
+ "sha1",
+ "sha2 0.11.3",
+ "tracing",
+]
+
+[[package]]
+name = "losos-states"
+version = "0.1.0"
+dependencies = [
+ "serde",
  "serde_json",
 ]
 
@@ -8851,7 +8936,6 @@ version = "0.6.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "aab41826031698d6ffcd9cff78ef56ef998e39dc7e5067cdfebe373842d4723b"
 dependencies = [
- "getrandom 0.4.4",
  "phc",
 ]
 
@@ -9049,7 +9133,6 @@ checksum = "44dc769b75f93afdddd8c7fa12d685292ddeff1e66f7f0f3a234cf1818afe892"
 dependencies = [
  "base64ct",
  "ctutils",
- "getrandom 0.4.4",
 ]
 
 [[package]]

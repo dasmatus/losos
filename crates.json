@@ -34,6 +34,30 @@
       "why": "The rules under backend/access, no_std + alloc: tokens, the sealed call's shape and freshness, and a gateway's TPM, certificate, boot log and fee checks. backend/access re-exports them, so nothing else depends on it."
     },
     {
+      "path": "backend/calls-core",
+      "fmt": true,
+      "test": true,
+      "why": "The rules of a call: who may start and join one, and its messages. no_std + alloc; backend/src/calls does the I/O."
+    },
+    {
+      "path": "backend/ci-core",
+      "fmt": true,
+      "test": true,
+      "why": "Mesh CI's rules: expressions, workflows, the plan and the runner's steps. no_std + alloc; backend/src/ci does the I/O."
+    },
+    {
+      "path": "backend/logs-core",
+      "fmt": true,
+      "test": true,
+      "why": "The log reader's rules: who may read, and what lososd answered. no_std + alloc; backend/src/logs does the I/O."
+    },
+    {
+      "path": "backend/db",
+      "fmt": true,
+      "test": true,
+      "why": "losos-db: how the box's services keep their tables, a blocking API over Turso's embedded engine, the take-over of files SQLite wrote and the copy a backup takes."
+    },
+    {
       "path": "backend/edge-path",
       "fmt": true,
       "test": true,
@@ -64,6 +88,12 @@
       "why": "Run-once jobs on a Docker Swarm: the request, the service, the state and the logs. Pure, so that backend and edge/registrar run jobs the same way."
     },
     {
+      "path": "backend/states",
+      "fmt": true,
+      "test": true,
+      "why": "Every state and status word LosOS writes, as one enum of one byte. no_std, no alloc; lososd and edge/registrar depend on it by path."
+    },
+    {
       "path": "backend/machine",
       "fmt": true,
       "test": true,
@@ -74,6 +104,18 @@
       "fmt": true,
       "test": true,
       "why": "What losos-machine decides: the spec it is given, its programs' command lines, QEMU's messages, and when a disk may be made. Pure and no_std; the files, sockets and processes stay in backend/machine."
+    },
+    {
+      "path": "backend/people-core",
+      "fmt": true,
+      "test": true,
+      "why": "The people file's rules, password hashes, groups, roles and the section table. no_std + alloc; lososd does the files and the clock around it."
+    },
+    {
+      "path": "backend/sign-in-core",
+      "fmt": true,
+      "test": true,
+      "why": "LosOS Login's rules: cookies, tokens, throttling, passkeys, authenticator codes, OAuth clients and page markup. no_std + alloc; losos-login serves them."
     },
     {
       "path": "backend/volumes",

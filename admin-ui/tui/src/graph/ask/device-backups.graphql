@@ -1,0 +1,16 @@
+mutation($input: DeviceBackupsInput!) {
+  deviceBackups(input: $input) {
+    cloud {
+      user
+      appPassword
+      path
+    }
+    repos {
+      user
+      token
+      path
+    }
+    reposOff
+    problems
+  }
+}

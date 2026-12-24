@@ -26,7 +26,7 @@ import { credentialRotate, credentialsList } from "@/graph/box/credentials";
 import { domainClaim, domainRemove, domainWalletBind, domainsList, hiddenAddresses } from "@/graph/box/domains";
 import { edgeCluster, edgeManage, edgePath, edgeStatus } from "@/graph/box/edge";
 import { lookBackgroundPlain, lookRead, lookUpdate, lookWidgetRemove, lookWidgetSave } from "@/graph/box/look";
-import { vmImageRemove, vmListingClose, vmListingCreate, vmOrder, vms } from "@/graph/box/machines";
+import { vmListingClose, vmListingCreate, vmOrder, vms } from "@/graph/box/machines";
 import { mailListFolders, mailMessageRemove, mailMessageUpdate, mailRead, mailSearch, mailSend } from "@/graph/box/mail";
 import { mailFilters, mailFiltersSet, mailFolderCreate, mailFolderRemove, mailFolderUpdate } from "@/graph/box/mail-folders";
 import { mailFindKeys, mailKey, mailKeyForget, mailKeySet } from "@/graph/box/mail-keys";
@@ -1961,67 +1961,6 @@ export function postVmListingClose(
   options: RequestOptions = {},
 ): Promise<MarketActionResponse> {
   return vmListingClose<MarketActionResponse>({ input: { listing_id: listingId } }, options);
-}
-
-/** POST /api/vms/images/remove — delete one of this box's images. */
-export function postVmImageRemove(
-  uploadId: string,
-  options: RequestOptions = {},
-): Promise<MarketActionResponse> {
-  return vmImageRemove<MarketActionResponse>({ input: { upload_id: uploadId } }, options);
-}
-
-export interface VmImageStored {
-  upload_id: string;
-  size: number;
-  min_disk_gib: number;
-}
-
-/** PUT /api/vms/images?name=&efi= — stream a QCOW2 to the edge.
- *
- * XMLHttpRequest rather than fetch, because a disk image is gigabytes and
- * fetch reports no upload progress. `onProgress` gets 0 to 100. The token
- * rules are `call`'s: a 401 drops the stored token. */
-export function putVmImage(
-  file: Blob,
-  { name, efi }: { name: string; efi: boolean },
-  { onProgress, signal }: { onProgress?: (percent: number) => void; signal?: AbortSignal } = {},
-): Promise<VmImageStored> {
-  return new Promise((resolve, reject) => {
-    const xhr = new XMLHttpRequest();
-    const query = new URLSearchParams({ name });
-    if (efi) query.set("efi", "1");
-    xhr.open("PUT", `/api/vms/images?${query.toString()}`);
-    const bearer = getToken();
-    if (bearer !== null) xhr.setRequestHeader("Authorization", `Bearer ${bearer}`);
-    xhr.setRequestHeader("Content-Type", "application/octet-stream");
-    xhr.upload.onprogress = (event) => {
-      if (event.lengthComputable && onProgress !== undefined) {
-        onProgress((event.loaded / event.total) * 100);
-      }
-    };
-    xhr.onload = () => {
-      let body: unknown = null;
-      try {
-        body = JSON.parse(xhr.responseText);
-      } catch {
-        /* nginx's own page, not lososd's JSON */
-      }
-      if (xhr.status === 401) {
-        dropToken();
-        reject(new ApiError(401, "unauthorized"));
-      } else if (xhr.status >= 200 && xhr.status < 300) {
-        resolve(body as VmImageStored);
-      } else {
-        const said = (body as { error?: unknown } | null)?.error;
-        reject(new ApiError(xhr.status, typeof said === "string" && said.length > 0 ? said : `HTTP ${xhr.status}`));
-      }
-    };
-    xhr.onerror = () => reject(new ApiError(0, "the upload was cut off"));
-    xhr.onabort = () => reject(new DOMException("aborted", "AbortError"));
-    signal?.addEventListener("abort", () => xhr.abort(), { once: true });
-    xhr.send(file);
-  });
 }
 
 // ── Installed apps ────────────────────────────────────────────────────────
