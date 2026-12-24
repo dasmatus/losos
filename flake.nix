@@ -1082,8 +1082,7 @@
         # recorded answers (nix/tests/repos-reviewer.nix).
         losos-repos-reviewer = import ./nix/tests/repos-reviewer.nix { inherit pkgs; };
         # The signed installer medium under OVMF's Secure Boot build, with a
-        # throwaway key: it starts beside Microsoft's keys, and is refused
-        # without its own key, unsigned or tampered with
+        # throwaway key: refused without that key, unsigned or tampered with
         # (nix/tests/secure-boot.nix). Builds the ISO, so it is slow.
         losos-secure-boot = import ./nix/tests/secure-boot.nix {
           inherit pkgs;
