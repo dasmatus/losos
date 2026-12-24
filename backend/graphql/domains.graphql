@@ -32,7 +32,7 @@ type Domains {
   target: String
   "The edge's addresses, for a domain at a zone apex."
   addresses: [String!]
-  max_domains: Float
+  max_domains: Int
   domains: [CustomDomain!]
   "This box's id on the edge and the edge's zone, which the wallet binding message names (`walletMessage`). This and the three below are absent from an edge that predates wallets."
   box: String
@@ -76,6 +76,7 @@ input DomainRemoveInput {
   domain: String!
 }
 
+"Both to bind a wallet; `{}` takes it off. A null is refused, so leave a field out."
 input PostDomainWalletInput {
   address: String
   signature: String

@@ -20,5 +20,5 @@ export function mailKeySet<T = PutMailKey>(given: { input: PutMailKeyInput }, op
 
 /** Forget the person's encryption key and unpublish it. */
 export function mailKeyForget<T = MailKeyForget>(options: AskOptions = {}): Promise<T> {
-  return box.ask("mailKeyForget", "mutation mailKeyForget { mailKeyForget { key } }", {}, options);
+  return box.ask("mailKeyForget", "mutation mailKeyForget { mailKeyForget { key { fingerprint userIds created publicKey lockedKey sealed wkd } } }", {}, options);
 }

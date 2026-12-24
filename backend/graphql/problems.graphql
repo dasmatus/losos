@@ -3,15 +3,15 @@ extend type Query {
   problemsList: Problems! @route(is: "GET /api/problems")
   "One problem with its details and log excerpt."
   problemRead(id: String!): ProblemReport! @route(is: "GET /api/problems/{id}")
-  "Exactly what problem_send would send."
+  "How far sending this problem's report is; problemRead has the text itself."
   problemSendPreview(id: String!): ProblemSending! @route(is: "GET /api/problems/{id}/send")
 }
 
 extend type Mutation {
   "Send a problem report off the box to LosOS's developers."
-  problemSend(id: String!, input: ProblemSendInput!): ProblemSending! @route(is: "POST /api/problems/{id}/send")
+  problemSend(id: String!, input: ProblemSendInput): ProblemSending! @route(is: "POST /api/problems/{id}/send")
   "Cancel sending a problem report."
-  problemCancel(id: String!): JSON! @route(is: "POST /api/problems/{id}/cancel")
+  problemCancel(id: String!): ProblemSending! @route(is: "POST /api/problems/{id}/cancel")
   "Dismiss a problem."
   problemDismiss(id: String!): Problem! @route(is: "POST /api/problems/{id}/dismiss")
 }
@@ -41,7 +41,7 @@ type Problem {
   "Unix seconds."
   first: Float!
   last: Float!
-  count: Float!
+  count: Int!
   dismissed: Boolean!
   "The handbook page that already explains it, if one does."
   documented: ProblemDocumented
@@ -71,12 +71,17 @@ type ProblemReport {
   problem: Problem!
   repository: String
   title: String!
+  "What problemSend names this report by."
+  digest: String!
   "The whole issue body, Markdown, exactly as it would be sent."
   body: String!
 }
 
 type ProblemSending {
+  "idle, starting, sign-in, sent, failed, cancelling or cancelled."
   state: String!
+  "Where it is sent; only in the answer to problemSend."
+  repository: String
   uri: String
   code: String
   expires: Float
@@ -86,5 +91,7 @@ type ProblemSending {
 }
 
 input ProblemSendInput {
-  note: String!
+  "The digest of the report the person read; nothing else is sent in its place."
+  digest: String!
+  note: String
 }

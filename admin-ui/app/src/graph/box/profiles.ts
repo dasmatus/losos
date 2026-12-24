@@ -5,7 +5,7 @@ import type { AccountPageInput, AccountProfileUpdateInput, PagedProfile, PersonP
 
 /** Everyone's profile on the box. */
 export function profiles<T = Profiles>(options: AskOptions = {}): Promise<T> {
-  return box.ask("profiles", "query profiles { profiles { people { name displayName pronouns about accent accentChosen picture banner role roleName } } }", {}, options);
+  return box.ask("profiles", "query profiles { profiles { people { name displayName pronouns about accent accentChosen picture banner role roleName page { accolades { emblem title note } words { title body } showcases } } } }", {}, options);
 }
 
 /** One person's profile. */
@@ -15,7 +15,7 @@ export function profileRead<T = PagedProfile>(given: { name: string }, options: 
 
 /** Change the person's own profile: pronouns, about text and accent colour. */
 export function accountProfileUpdate<T = Profile>(given: { input: AccountProfileUpdateInput }, options: AskOptions = {}): Promise<T> {
-  return box.ask("accountProfileUpdate", "mutation accountProfileUpdate($input: AccountProfileUpdateInput!) { accountProfileUpdate(input: $input) { name displayName pronouns about accent accentChosen picture banner role roleName } }", given, options);
+  return box.ask("accountProfileUpdate", "mutation accountProfileUpdate($input: AccountProfileUpdateInput!) { accountProfileUpdate(input: $input) { name displayName pronouns about accent accentChosen picture banner role roleName page { accolades { emblem title note } words { title body } showcases } } }", given, options);
 }
 
 /** Change the person's own profile page: their accolades, their own words, and which showcases it has in what order. Each list replaces the old one. */
@@ -25,12 +25,12 @@ export function accountPageUpdate<T = PagedProfile>(given: { input: AccountPageI
 
 /** Take the person's own profile picture down. */
 export function accountPictureRemove<T = Profile>(options: AskOptions = {}): Promise<T> {
-  return box.ask("accountPictureRemove", "mutation accountPictureRemove { accountPictureRemove { name displayName pronouns about accent accentChosen picture banner role roleName } }", {}, options);
+  return box.ask("accountPictureRemove", "mutation accountPictureRemove { accountPictureRemove { name displayName pronouns about accent accentChosen picture banner role roleName page { accolades { emblem title note } words { title body } showcases } } }", {}, options);
 }
 
 /** Take the person's own profile banner down. */
 export function accountBannerRemove<T = Profile>(options: AskOptions = {}): Promise<T> {
-  return box.ask("accountBannerRemove", "mutation accountBannerRemove { accountBannerRemove { name displayName pronouns about accent accentChosen picture banner role roleName } }", {}, options);
+  return box.ask("accountBannerRemove", "mutation accountBannerRemove { accountBannerRemove { name displayName pronouns about accent accentChosen picture banner role roleName page { accolades { emblem title note } words { title body } showcases } } }", {}, options);
 }
 
 /** Take down a picture, a banner or the accolades someone else put up. */

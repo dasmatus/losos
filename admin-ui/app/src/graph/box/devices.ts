@@ -5,7 +5,7 @@ import type { DeviceBackups, DeviceBackupsInput, DeviceCredential, DeviceCredent
 
 /** Whether schizo mode is on, and the computers it reaches. */
 export function schizoStatus<T = Schizo>(options: AskOptions = {}): Promise<T> {
-  return box.ask("schizoStatus", "query schizoStatus { schizoStatus { on full since devices { id name seen wiped onion } } }", {}, options);
+  return box.ask("schizoStatus", "query schizoStatus { schizoStatus { on full since devices { id name seen wiped onion } wipe { id at } } }", {}, options);
 }
 
 /** The LosOS Desktop computers joined to this box, without tokens. */
@@ -15,7 +15,7 @@ export function joinedComputers<T = JoinedComputers>(options: AskOptions = {}): 
 
 /** Turns schizo mode on or off. */
 export function schizoSet<T = Schizo>(given: { input: SchizoInput }, options: AskOptions = {}): Promise<T> {
-  return box.ask("schizoSet", "mutation schizoSet($input: SchizoInput!) { schizoSet(input: $input) { on full since devices { id name seen wiped onion } } }", given, options);
+  return box.ask("schizoSet", "mutation schizoSet($input: SchizoInput!) { schizoSet(input: $input) { on full since devices { id name seen wiped onion } wipe { id at } } }", given, options);
 }
 
 /** Makes the credentials a computer's backups need. */

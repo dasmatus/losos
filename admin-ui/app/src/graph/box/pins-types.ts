@@ -23,6 +23,7 @@ export interface PinsSetInput {
 }
 
 export interface PinInput {
+  /** tile (app), app (release), file (id, path, folder), repo (owner, name), issue (key) or project (key). */
   kind: string;
   app?: string | null;
   release?: string | null;

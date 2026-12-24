@@ -5,7 +5,7 @@ import type { Account, AccountUpdate, AccountUpdateInput, Me, PostSetPasswordInp
 
 /** The LosOS account these tools act as, its role, and the sections it may use. */
 export function whoami<T = Me>(options: AskOptions = {}): Promise<T> {
-  return box.ask("whoami", "query whoami { whoami { name displayName picture banner accent accentChosen groups admin spareKey sections standalone locked shared role roleName reports } }", {}, options);
+  return box.ask("whoami", "query whoami { whoami { name displayName picture banner accent accentChosen groups admin spareKey companion edge sections standalone locked shared role roleName reports } }", {}, options);
 }
 
 /** Whether the box's Windows shares are on, and whether Windows takes the person's LosOS password yet. */
@@ -20,7 +20,7 @@ export function accountRead<T = Account>(options: AskOptions = {}): Promise<T> {
 
 /** Sets the person's own password. */
 export function passwordSet<T = SetPassword>(given: { input: PostSetPasswordInput }, options: AskOptions = {}): Promise<T> {
-  return box.ask("passwordSet", "mutation passwordSet($input: PostSetPasswordInput!) { passwordSet(input: $input) { user changed } }", given, options);
+  return box.ask("passwordSet", "mutation passwordSet($input: PostSetPasswordInput!) { passwordSet(input: $input) { name user changed } }", given, options);
 }
 
 /** Sets the password Windows signs in with. */

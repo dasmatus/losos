@@ -55,12 +55,17 @@ export interface ProblemReport {
   problem: Problem;
   repository: string | null;
   title: string;
+  /** What problemSend names this report by. */
+  digest: string;
   /** The whole issue body, Markdown, exactly as it would be sent. */
   body: string;
 }
 
 export interface ProblemSending {
+  /** idle, starting, sign-in, sent, failed, cancelling or cancelled. */
   state: string;
+  /** Where it is sent; only in the answer to problemSend. */
+  repository: string | null;
   uri: string | null;
   code: string | null;
   expires: number | null;
@@ -70,5 +75,7 @@ export interface ProblemSending {
 }
 
 export interface ProblemSendInput {
-  note: string;
+  /** The digest of the report the person read; nothing else is sent in its place. */
+  digest: string;
+  note?: string | null;
 }

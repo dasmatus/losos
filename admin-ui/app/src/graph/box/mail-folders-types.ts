@@ -53,14 +53,15 @@ export interface MailFiltersSetInput {
 
 export interface MailFilterInput {
   name: string;
-  enabled: boolean;
-  /** Every condition must hold, or one is enough. */
-  match: string;
+  /** On when left out. */
+  enabled?: boolean | null;
+  /** all or any: every condition must hold, or one is enough. all when left out. */
+  match?: string | null;
   conditions: MailFilterConditionInput[];
   /** The folder it files into, the bin included; null leaves it in the inbox. */
   moveTo?: string | null;
-  markRead: boolean;
-  flag: boolean;
+  markRead?: boolean | null;
+  flag?: boolean | null;
 }
 
 export interface MailFilterConditionInput {

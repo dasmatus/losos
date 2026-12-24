@@ -35,14 +35,8 @@ export interface SwarmNetDaemon {
 
 export interface SwarmNetwork {
   name: string;
-  ingress: boolean;
-  services: SwarmNetService[];
-}
-
-export interface SwarmNetService {
-  name: string;
-  address: string | null;
-  tasks: string[];
+  /** The LAN addresses of the boxes on it, this one's too. */
+  boxes: string[];
 }
 
 export interface SwarmNetBox {
@@ -51,11 +45,13 @@ export interface SwarmNetBox {
 }
 
 export interface SwarmStartInput {
+  /** This box's LAN address, found by itself when left out. */
   advertiseAddr?: string | null;
 }
 
 export interface SwarmJoinInput {
   advertiseAddr?: string | null;
+  /** host:port. */
   manager: string;
   token: string;
 }

@@ -1,6 +1,8 @@
 {
   "about": "Which lososd routes AI tools reach as MCP tools. Read by lososd (src/agents/). Every route backend/sections.json names, other than 'public' and 'internal' ones, is here exactly once: as a tool under 'tools', or under 'never' with the reason it is not one. A tool's 'kind' is 'read' (changes nothing), 'write' (changes something the person can see and undo) or 'destructive' (deletes, pays, sends something off the box, or changes the whole box), and a destructive call has to be confirmed by name. 'secure' marks the super duper secure messaging routes, which a person opens to AI tools separately. 'query' names the query parameters a tool takes, 'body' says what JSON body it takes, and 'raw' sends the body as text instead.",
   "never": {
+    "GET /api/graphql": "every read at once; each field is a tool of its own",
+    "POST /api/graphql": "the whole API at once; each field is a tool of its own",
     "POST /api/access/tokens": "makes a personal access token",
     "PUT /api/account/banner": "uploads picture bytes",
     "PUT /api/account/picture": "uploads picture bytes",
@@ -128,6 +130,7 @@
     "storage_grow": { "route": "POST /api/grow", "kind": "destructive", "does": "Grow the encrypted storage into the reserve, online." },
     "hidden_addresses": { "route": "GET /api/hidden", "kind": "read", "does": "This box's Tor and I2P addresses." },
     "hive_status": { "route": "GET /api/hive", "kind": "read", "does": "The boxes paired through hivemind and which of them stands in for this one." },
+    "hive_storage": { "route": "GET /api/hive/storage", "kind": "read", "does": "The storage the paired boxes have together: what each box adds, how much more fits, and every volume with its copies and state." },
     "lab_order_catalogue": { "route": "GET /api/lab/order", "kind": "read", "does": "Whether hardware can be ordered from LosOS Diagrams, and the official edge's catalogue." },
     "lab_order": { "route": "POST /api/lab/order", "kind": "destructive", "does": "Order hardware from the official edge's catalogue." },
     "lab_order_pay": { "route": "POST /api/lab/order/pay", "kind": "destructive", "does": "Count a mined USDC transfer against a hardware order." },

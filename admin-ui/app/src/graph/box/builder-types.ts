@@ -6,6 +6,7 @@ export interface Builder {
   available: boolean;
   reason: string | null;
   model: string | null;
+  /** Null while the model is not there to ask. */
   builds: BuildSummary[] | null;
 }
 
@@ -75,9 +76,12 @@ export interface BuildTrial {
 
 export interface BuilderBuildStartInput {
   prompt: string;
+  /** widget or app; widget when left out. */
   kind?: string | null;
+  /** What to change: a widget's files, each `{name, content}`, or an app's source as text. */
   base?: unknown;
-  lang: string;
+  /** en, sk or de; en when left out. */
+  lang?: string | null;
 }
 
 export interface PostBuilderTried {
@@ -86,11 +90,11 @@ export interface PostBuilderTried {
 
 export interface BuildTriedInput {
   trial: string;
-  shown: string[];
-  pressed: string;
-  kept: string[];
-  chose: string[];
-  keptAfterChoosing: string[];
-  errors: string[];
-  threwOnPress: string[];
+  shown?: string[] | null;
+  pressed?: string | null;
+  kept?: string[] | null;
+  chose?: string[] | null;
+  keptAfterChoosing?: string[] | null;
+  errors?: string[] | null;
+  threwOnPress?: string[] | null;
 }

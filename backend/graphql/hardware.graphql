@@ -23,7 +23,8 @@ type LabCatalogue {
 type LabOrder {
   available: Boolean!
   order_id: String
-  amount: Float
+  "In hundredths of the currency."
+  amount: Int
   currency: String
   chains: [LabChain!]
 }
@@ -31,8 +32,13 @@ type LabOrder {
 type LabChain {
   network: String!
   name: String!
-  chain_id: Float!
+  "evm or solana."
+  family: String!
+  "Null on a network that is not EVM."
+  chain_id: Int
   usdc: String!
+  "The escrow contract, or null where there is none."
+  pay: String
   treasury: String!
 }
 

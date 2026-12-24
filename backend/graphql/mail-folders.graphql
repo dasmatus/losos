@@ -33,7 +33,7 @@ input MailFolderUpdateInput {
 }
 
 type MailFolderRemove {
-  moved: Float!
+  moved: Int!
 }
 
 type MailFilters {
@@ -67,14 +67,15 @@ input MailFiltersSetInput {
 
 input MailFilterInput {
   name: String!
-  enabled: Boolean!
-  "Every condition must hold, or one is enough."
-  match: String!
+  "On when left out."
+  enabled: Boolean
+  "all or any: every condition must hold, or one is enough. all when left out."
+  match: String
   conditions: [MailFilterConditionInput!]!
   "The folder it files into, the bin included; null leaves it in the inbox."
   moveTo: String
-  markRead: Boolean!
-  flag: Boolean!
+  markRead: Boolean
+  flag: Boolean
 }
 
 input MailFilterConditionInput {

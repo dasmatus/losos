@@ -53,6 +53,7 @@ export interface AppData {
 }
 
 export interface AppDataOpInput {
+  /** add, update, remove, replace or set. */
   op: string;
   collection?: string | null;
   value?: unknown;

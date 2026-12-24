@@ -33,14 +33,16 @@ type Profile {
   picture: String
   "`/api/profiles/<name>/banner?v=N`, or null."
   banner: String
-  "Their role; missing on an older lososd."
-  role: String
+  "Their role."
+  role: String!
   roleName: String
+  page: ProfilePage!
 }
 
 input AccountProfileUpdateInput {
   pronouns: String
   about: String
+  "Null goes back to the colour the name gives."
   accent: String
 }
 
@@ -56,10 +58,10 @@ type PagedProfile {
   picture: String
   "`/api/profiles/<name>/banner?v=N`, or null."
   banner: String
-  "Their role; missing on an older lososd."
-  role: String
+  "Their role."
+  role: String!
   roleName: String
-  page: ProfilePage
+  page: ProfilePage!
 }
 
 type ProfilePage {
@@ -92,12 +94,12 @@ input AccoladeInput {
   "One emoji, drawn as its medal."
   emblem: String!
   title: String!
-  note: String!
+  note: String
 }
 
 input OwnWordsInput {
-  title: String!
-  body: String!
+  title: String
+  body: String
 }
 
 type Profiles {

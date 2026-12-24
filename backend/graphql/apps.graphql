@@ -27,12 +27,13 @@ type InstalledApp {
   title: String
   runAs: String!
   "The port the box opens for it on the LAN."
-  frontPort: Float!
+  frontPort: Int!
   "The port it listens on, once known; null for an app with no page."
-  appPort: Float
+  appPort: Int
   phase: String!
   "Why it failed, in the box's words."
   message: String
+  "Unix seconds."
   updatedAt: Float!
 }
 
@@ -42,6 +43,7 @@ input ComposeAppInput {
   title: String
   "Compose YAML or JSON."
   compose: String!
+  "The files beside it: an object of path to text."
   files: JSON
 }
 

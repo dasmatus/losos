@@ -3,6 +3,7 @@
 //! so a writer that lost its place can change nothing.
 
 use std::collections::HashMap;
+use std::os::unix::fs::MetadataExt as _;
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::{Duration, Instant};
@@ -58,6 +59,14 @@ impl Shelf {
     #[must_use]
     pub fn free(&self) -> u64 {
         rustix::fs::statvfs(&self.root).map_or(0, |disk| disk.f_bavail * disk.f_frsize)
+    }
+
+    /// Bytes the copies take on the disk, their journals included.
+    #[must_use]
+    pub fn used(&self) -> u64 {
+        let files = std::fs::read_dir(&self.root).into_iter().flatten();
+        let sizes = files.filter_map(|file| Some(file.ok()?.metadata().ok()?.blocks() * 512));
+        sizes.sum()
     }
 
     /// The names of the volumes with a copy here.

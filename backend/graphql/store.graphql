@@ -17,10 +17,7 @@ extend type Query {
     again: String
   ): StoreList! @route(is: "GET /api/store/skills")
   "The document templates that come with the box."
-  storeTemplates(
-    "Read the sources that failed once more: `1`."
-    again: String
-  ): StoreList! @route(is: "GET /api/store/templates")
+  storeTemplates: StoreList! @route(is: "GET /api/store/templates")
   "What was installed from the store, without settings that may hold secrets."
   storeInstalled: StoreInstalledList! @route(is: "GET /api/store/installed")
   "What a store share link holds."
@@ -45,11 +42,11 @@ type StoreList {
   kind: String
   items: [StoreItem!]!
   "Total matches before paging; items.length when nothing pages."
-  total: Float!
+  total: Int!
   "More sources are still being read in the background: ask again."
-  refreshing: Boolean
+  refreshing: Boolean!
   "The sources that did not load, by name."
-  unread: [String!]
+  unread: [String!]!
   "On the MCP list: the connection gate add-ons need."
   gate: StoreGate
   "On the services list: the accounts a service may run as now."
@@ -89,7 +86,7 @@ type StoreGate {
 
 type StoreInstalledList {
   items: [StoreInstalled!]!
-  total: Float!
+  total: Int!
 }
 
 type StoreInstalled {
@@ -112,10 +109,17 @@ type StoreInstalled {
   "Whether a copy was there already and was kept; only in the answer to storeInstall."
   keptExisting: Boolean
   runAs: String
+  "How it is started: npm, pip, cargo, oci or dockerhub; absent on what runs nothing."
+  runtime: String
+  "The package or image the runtime takes."
+  package: String
+  "The program and its arguments, when the package's own default is not used."
+  command: [String!]
 }
 
 input StoreInstallInput {
   itemId: String!
+  "assistant or box."
   target: String!
   "Required when target is assistant."
   assistantSlug: String
@@ -143,8 +147,9 @@ type StoreShare {
 
 input StoreShareInput {
   itemId: String!
-  "git or link."
+  "repos or link."
   mode: String!
+  "Needed with repos, refused with link."
   repoUrl: String
   values: JSON
   "RFC 3339, or null for never."
@@ -153,5 +158,5 @@ input StoreShareInput {
 
 type StoreShareList {
   shares: [StoreShare!]!
-  total: Float!
+  total: Int!
 }

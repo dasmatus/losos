@@ -48,7 +48,7 @@ extend type Query {
 }
 
 type ContactsSuggest {
-  contacts: [ContactSuggestion!]
+  contacts: [ContactSuggestion!]!
 }
 
 type ContactSuggestion {
@@ -96,7 +96,7 @@ type ReposTextHit {
   repo: String!
   branch: String!
   path: String!
-  line: Float!
+  line: Int!
   snippet: [String!]!
 }
 
@@ -113,7 +113,7 @@ type CloudEntry {
   name: String!
   "From the top of LosOS Cloud: '/Documents/plan.pdf'."
   path: String!
-  id: Float!
+  id: Int!
   folder: Boolean!
   size: Float
 }

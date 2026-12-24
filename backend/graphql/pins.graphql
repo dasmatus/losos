@@ -11,14 +11,14 @@ extend type Mutation {
 type Pins {
   pins: [Pin!]!
   "The most the box keeps."
-  limit: Float!
+  limit: Int!
 }
 
 type Pin {
   kind: String!
   app: String
   release: String
-  id: Float
+  id: Int
   path: String
   folder: Boolean
   owner: String
@@ -31,10 +31,11 @@ input PinsSetInput {
 }
 
 input PinInput {
+  "tile (app), app (release), file (id, path, folder), repo (owner, name), issue (key) or project (key)."
   kind: String!
   app: String
   release: String
-  id: Float
+  id: Int
   path: String
   folder: Boolean
   owner: String

@@ -1,6 +1,6 @@
 extend type Mutation {
   "The models on the mesh, this box's meters, balances and lending."
-  marketLlmModels(input: MarketLlmModelsInput!): LlmModels! @route(is: "POST /api/market/llm/models")
+  marketLlmModels(input: MarketLlmModelsInput): LlmModels! @route(is: "POST /api/market/llm/models")
   "One request to a model running on the mesh, billed on its meter."
   marketLlmChat(input: MarketLlmChatInput!): ChatAnswer! @route(is: "POST /api/market/llm/chat")
   "Quote a meter for a model on the mesh."
@@ -15,7 +15,7 @@ type LlmModels {
   available: Boolean!
   reason: String
   network: String
-  feeBps: Float
+  feeBps: Int
   models: [LlmModel!]
   meters: [LlmMeter!]
   wallets: [LlmWallet!]
@@ -29,18 +29,18 @@ type LlmModel {
   id: String!
   name: String!
   "Memory the boxes running it must lend together, MiB."
-  needMib: Float!
+  needMib: Int!
   "Context length, tokens."
-  context: Float!
+  context: Int!
   "Base units per million prompt tokens."
   priceIn: String!
   "Base units per million answer tokens."
   priceOut: String!
   licence: String!
   "Memory the boxes lending now offer together, MiB."
-  lentMib: Float!
+  lentMib: Int!
   group: String
-  boxes: Float
+  boxes: Int
 }
 
 type LlmMeter {
@@ -52,9 +52,9 @@ type LlmMeter {
   reason: String
   wallet: String
   spendPerHour: String!
-  boxes: Float!
+  boxes: Int!
   group: String
-  requests: Float!
+  requests: Int!
   tokensIn: Float!
   tokensOut: Float!
   billedE6: String!
@@ -81,7 +81,7 @@ type LlmLending {
   owed: String!
   model: String
   group: String
-  lentMib: Float
+  lentMib: Int
 }
 
 input MarketLlmModelsInput {
@@ -91,8 +91,8 @@ input MarketLlmModelsInput {
 type ChatAnswer {
   content: String!
   finishReason: String!
-  tokensIn: Float!
-  tokensOut: Float!
+  tokensIn: Int!
+  tokensOut: Int!
   "What this answer cost, millionths of a base unit."
   costE6: String!
   "The meter's total so far, millionths of a base unit."
@@ -102,7 +102,11 @@ type ChatAnswer {
 input MarketLlmChatInput {
   meter: String!
   messages: [ChatMessageInput!]!
-  maxTokens: Float!
+  maxTokens: Int
+  temperature: Float
+  topP: Float
+  "Texts that end the answer."
+  stop: [String!]
 }
 
 input ChatMessageInput {
@@ -115,7 +119,7 @@ type TapQuote {
   model: String!
   network: String!
   chain: TapQuoteChain!
-  feeBps: Float!
+  feeBps: Int!
   spendPerHour: String!
   "One per lending box: `key` is the 32-byte id the wallet opens it under, `seller` the box's payout address, `rate` base units an hour."
   taps: [TapQuoteTap!]!
@@ -127,7 +131,7 @@ type TapQuoteChain {
   network: String!
   name: String!
   family: String!
-  chain_id: Float
+  chain_id: Int
   usdc: String!
   pay: String
   treasury: String!
@@ -142,7 +146,7 @@ type TapQuoteTap {
 
 input MarketTapQuoteInput {
   model: String!
-  network: String!
+  network: String
   spendPerHour: String!
 }
 

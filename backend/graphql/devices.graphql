@@ -15,14 +15,27 @@ extend type Mutation {
   "Take a joined computer out; its token stops at once."
   joinedComputerRemove(id: String!): Removed! @route(is: "DELETE /api/devices/directory/{id}")
   "Makes an app password or a token for one of the computers."
-  deviceCredential(kind: String!, input: DeviceCredentialInput!): DeviceCredential! @route(is: "POST /api/devices/{kind}")
+  deviceCredential(
+    "cloud or repos."
+    kind: String!
+    input: DeviceCredentialInput!
+  ): DeviceCredential! @route(is: "POST /api/devices/{kind}")
 }
 
 type Schizo {
   on: Boolean!
   full: Boolean!
-  since: Float
+  "When it last changed, Unix seconds; 0 for never."
+  since: Float!
   devices: [SchizoDevice!]!
+  "The wipe order given by the duress code, or null."
+  wipe: SchizoWipe
+}
+
+type SchizoWipe {
+  id: String!
+  "Unix seconds."
+  at: Float!
 }
 
 type SchizoDevice {
@@ -36,13 +49,16 @@ type SchizoDevice {
 input SchizoInput {
   on: Boolean!
   full: Boolean
+  "The duress code, needed for the full form."
   duress: String
 }
 
 type DeviceBackups {
   cloud: DeviceCredential
   repos: DeviceCredential
+  "True when this box runs no LosOS Repos; null otherwise."
   reposOff: Boolean
+  "Why one of the two is missing."
   problems: [String!]
 }
 

@@ -1,6 +1,10 @@
 extend type Query {
   "The person's address and folders in LosOS Mail, and the people on this box to write to."
   mailListFolders: MailHome! @route(is: "GET /api/mail")
+  "A message's HTML, as text: a page shows it only in a sandboxed frame."
+  mailReadHtml(id: String!): String! @route(is: "GET /api/mail/messages/{id}/html")
+  "The whole message as it arrived, headers included."
+  mailReadRaw(id: String!): String! @route(is: "GET /api/mail/messages/{id}/raw")
   """
   A page of one mail folder, newest first, optionally only what matches the words. Nothing is
   marked read.
@@ -49,8 +53,8 @@ type MailFolder {
   role: String
   "The folder it sits in; null at the top."
   parentId: String
-  total: Float!
-  unread: Float!
+  total: Int!
+  unread: Int!
 }
 
 type MailNeighbour {
@@ -65,9 +69,9 @@ type MailSend {
 
 input MailDraftInput {
   to: [String!]!
-  cc: [String!]!
-  subject: String!
-  text: String!
+  cc: [String!]
+  subject: String
+  text: String
   inReplyTo: String
   "Files the message carries, read by the page (from the computer, from LosOS Cloud, or a forwarded message's own)."
   attachments: [MailFileInput!]
@@ -76,8 +80,8 @@ input MailDraftInput {
 }
 
 input MailFileInput {
-  name: String!
-  type: String!
+  name: String
+  type: String
   "The bytes, base64."
   data: String!
 }
@@ -92,8 +96,8 @@ input MailDraftPgpInput {
 
 type MailPage {
   messages: [MailSummary!]!
-  position: Float!
-  total: Float
+  position: Int!
+  total: Int
 }
 
 type MailSummary {
@@ -117,6 +121,8 @@ type MailAddress {
 }
 
 type MailWith {
+  "The other person's address."
+  address: String!
   messages: [MailSummary!]!
 }
 

@@ -10,7 +10,7 @@ export function labOrderCatalogue<T = LabCatalogue>(options: AskOptions = {}): P
 
 /** Order hardware from the official edge's catalogue. */
 export function labOrder<T = LabOrder>(given: { input: LabOrderInput }, options: AskOptions = {}): Promise<T> {
-  return box.ask("labOrder", "mutation labOrder($input: LabOrderInput!) { labOrder(input: $input) { available order_id amount currency chains { network name chain_id usdc treasury } } }", given, options);
+  return box.ask("labOrder", "mutation labOrder($input: LabOrderInput!) { labOrder(input: $input) { available order_id amount currency chains { network name family chain_id usdc pay treasury } } }", given, options);
 }
 
 /** Count a mined USDC transfer against a hardware order. */

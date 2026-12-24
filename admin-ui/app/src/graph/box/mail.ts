@@ -8,6 +8,16 @@ export function mailListFolders<T = MailHome>(options: AskOptions = {}): Promise
   return box.ask("mailListFolders", "query mailListFolders { mailListFolders { address name mailboxes { id name role parentId total unread } people { name displayName address } } }", {}, options);
 }
 
+/** A message's HTML, as text: a page shows it only in a sandboxed frame. */
+export function mailReadHtml<T = string>(given: { id: string }, options: AskOptions = {}): Promise<T> {
+  return box.ask("mailReadHtml", "query mailReadHtml($id: String!) { mailReadHtml(id: $id) }", given, options);
+}
+
+/** The whole message as it arrived, headers included. */
+export function mailReadRaw<T = string>(given: { id: string }, options: AskOptions = {}): Promise<T> {
+  return box.ask("mailReadRaw", "query mailReadRaw($id: String!) { mailReadRaw(id: $id) }", given, options);
+}
+
 /** A page of one mail folder, newest first, optionally only what matches the words. Nothing is marked read. */
 export function mailSearch<T = MailPage>(given: { mailbox: string; q?: string | null; position?: number | null }, options: AskOptions = {}): Promise<T> {
   return box.ask("mailSearch", "query mailSearch($mailbox: String!, $q: String, $position: Int) { mailSearch(mailbox: $mailbox, q: $q, position: $position) { messages { id threadId subject from { name email } to { name email } receivedAt preview seen flagged hasAttachment pgp } position total } }", given, options);
@@ -15,7 +25,7 @@ export function mailSearch<T = MailPage>(given: { mailbox: string; q?: string | 
 
 /** The newest mail between the person and one other, from every folder but the bin, junk and drafts. */
 export function mailWith<T = MailWith>(given: { person?: string | null; address?: string | null } = {}, options: AskOptions = {}): Promise<T> {
-  return box.ask("mailWith", "query mailWith($person: String, $address: String) { mailWith(person: $person, address: $address) { messages { id threadId subject from { name email } to { name email } receivedAt preview seen flagged hasAttachment pgp } } }", given, options);
+  return box.ask("mailWith", "query mailWith($person: String, $address: String) { mailWith(person: $person, address: $address) { address messages { id threadId subject from { name email } to { name email } receivedAt preview seen flagged hasAttachment pgp } } }", given, options);
 }
 
 /** One message with its text. A message opened by an AI tool stays unread. */

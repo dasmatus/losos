@@ -19,13 +19,13 @@ export function storeSkills<T = StoreList>(given: { sources?: string | null; aga
 }
 
 /** The document templates that come with the box. */
-export function storeTemplates<T = StoreList>(given: { again?: string | null } = {}, options: AskOptions = {}): Promise<T> {
-  return box.ask("storeTemplates", "query storeTemplates($again: String) { storeTemplates(again: $again) { kind items { id kind name summary source publisher verified category installRef iconUrl } total refreshing unread gate { open tier reason message } runAs } }", given, options);
+export function storeTemplates<T = StoreList>(options: AskOptions = {}): Promise<T> {
+  return box.ask("storeTemplates", "query storeTemplates { storeTemplates { kind items { id kind name summary source publisher verified category installRef iconUrl } total refreshing unread gate { open tier reason message } runAs } }", {}, options);
 }
 
 /** What was installed from the store, without settings that may hold secrets. */
 export function storeInstalled<T = StoreInstalledList>(options: AskOptions = {}): Promise<T> {
-  return box.ask("storeInstalled", "query storeInstalled { storeInstalled { items { id itemId kind name source publisher installRef target assistantSlug values installedAt cloudUser cloudPath keptExisting runAs } total } }", {}, options);
+  return box.ask("storeInstalled", "query storeInstalled { storeInstalled { items { id itemId kind name source publisher installRef target assistantSlug values installedAt cloudUser cloudPath keptExisting runAs runtime package command } total } }", {}, options);
 }
 
 /** What a store share link holds. */
@@ -40,7 +40,7 @@ export function storeShares<T = StoreShareList>(options: AskOptions = {}): Promi
 
 /** Install a service, MCP server or skill from the store. */
 export function storeInstall<T = StoreInstalled>(given: { input: StoreInstallInput }, options: AskOptions = {}): Promise<T> {
-  return box.ask("storeInstall", "mutation storeInstall($input: StoreInstallInput!) { storeInstall(input: $input) { id itemId kind name source publisher installRef target assistantSlug values installedAt cloudUser cloudPath keptExisting runAs } }", given, options);
+  return box.ask("storeInstall", "mutation storeInstall($input: StoreInstallInput!) { storeInstall(input: $input) { id itemId kind name source publisher installRef target assistantSlug values installedAt cloudUser cloudPath keptExisting runAs runtime package command } }", given, options);
 }
 
 /** Remove something installed from the store. */

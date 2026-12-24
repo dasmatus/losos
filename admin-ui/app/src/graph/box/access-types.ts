@@ -19,7 +19,7 @@ export interface AgentGrantsInput {
 
 export interface Access {
   /** This box's own OpenPGP key, which the client pins on first contact. */
-  hostKey: AccessHostKey | null;
+  hostKey: AccessHostKey;
   keys: AccessKey[];
   tokens: AccessToken[];
 }
@@ -48,6 +48,8 @@ export interface AccessToken {
   expires: number | null;
   /** Unix seconds, or null for a token never used. */
   lastUsed: number | null;
+  /** Who made it and whom it acts as; null for one made with the spare key. */
+  owner: string | null;
 }
 
 export interface AccessTokenCreated {
@@ -59,7 +61,9 @@ export interface AccessTokenCreated {
 export interface AccessTokenInput {
   name: string;
   fingerprint: string;
+  /** read or full. */
   scope: string;
+  /** Left out: it does not expire. */
   expiresInDays?: number | null;
 }
 

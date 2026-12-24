@@ -1,6 +1,7 @@
 /* Made by scripts/graph.ts from backend/graphql/moderation.graphql: change that. */
 
 import type { Hold } from "./people-types";
+import type { ProfilePage } from "./profiles-types";
 
 export interface ReportCreate {
   id: string;
@@ -13,7 +14,7 @@ export interface ReportCreateInput {
   /** A chat event ID, a mail message's ID, a path. */
   ref: string;
   reason: string;
-  note: string;
+  note?: string | null;
 }
 
 export interface Moderation {
@@ -42,7 +43,7 @@ export interface Report {
 }
 
 export interface ModerationPerson {
-  /** Their role; missing on an older lososd. */
+  /** Their role. */
   role: string;
   roleName: string | null;
   muted: Hold | null;
@@ -61,6 +62,7 @@ export interface ModerationPerson {
   picture: string | null;
   /** `/api/profiles/<name>/banner?v=N`, or null. */
   banner: string | null;
+  page: ProfilePage;
 }
 
 export interface ModerationLogEntry {

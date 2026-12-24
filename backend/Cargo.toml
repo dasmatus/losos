@@ -8,9 +8,7 @@ description = "losos appliance control plane: the lososd daemon (D-Bus + admin H
 license = "AGPL-3.0-or-later"
 
 [build-dependencies]
-# build.rs parses the tree's sections.json and schema.json with serde_json,
-# the same reader the run time uses, at the same version it already links
-# here — one dependency, no lock churn for the build script to cause.
+# build.rs parses the tree's sections.json and schema.json with it.
 serde_json = "1"
 
 [dependencies]
@@ -62,6 +60,8 @@ futures-core = { version = "0.3", default-features = false }
 
 # Access tokens and the terminal client's envelope (docs/terminal-access.md).
 losos-access = { path = "access" }
+# The GraphQL API over lososd's own routes (src/graph.rs, graphql/).
+losos-graph = { path = "graph" }
 # Run-once jobs on the Swarm (src/jobs/), the same rules the edge runs.
 losos-jobs = { path = "jobs" }
 # The path rule, which edge to use (src/edge.rs re-exports it): its own crate
@@ -94,8 +94,8 @@ losos-widget = { path = "plugins/widget" }
 # The names the pins plugin takes as well (release, Git owner and repository,
 # LosOS Cloud path), so the two cannot drift apart.
 losos-names = { path = "plugins/names" }
-losos-graph = { path = "graph" } # the services' GraphQL APIs
-losos-gate = { workspace = true } # what add-ons, the Forum and the blogs close on
+# The connection gate add-ons, the Forum and the blogs all close on.
+losos-gate = { workspace = true }
 # Settings › Logs without JavaScript, drawn by the log reader (losos-logs) in
 # lososd's basic plugin's markup, so they look alike while lososd is down.
 losos-page = { path = "plugins/page" }

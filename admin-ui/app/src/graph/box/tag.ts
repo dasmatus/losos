@@ -5,7 +5,7 @@ import type { PutTagClearance, PutTagClearanceInput, Suggestion, Tag, TagAnswer,
 
 /** LosOS Tag: the visibilities, areas, assistants and skills, the asks on the queue and past conversations. */
 export function tagView<T = Tag>(options: AskOptions = {}): Promise<T> {
-  return box.ask("tagView", "query tagView { tagView { levels areas { kind owner ref level } assistants { slug display prompt clearance owner enabled model color icon } skills { slug display prompt owner builtin } clearance jobs { id origin person assistant room question state answer error handoffs } conversations { id person assistant room question answer handoffs } } }", {}, options);
+  return box.ask("tagView", "query tagView { tagView { levels areas { kind owner ref level } assistants { slug display prompt clearance owner enabled model color icon mcps } skills { slug display prompt owner builtin } clearance jobs { id origin person assistant room question state answer error handoffs } conversations { id person assistant room question answer handoffs } } }", {}, options);
 }
 
 /** One LosOS Tag ask's state and its answer so far. */
@@ -13,7 +13,7 @@ export function tagAskRead<T = TagAnswer>(given: { id: string }, options: AskOpt
   return box.ask("tagAskRead", "query tagAskRead($id: String!) { tagAskRead(id: $id) { id state answer error } }", given, options);
 }
 
-/** Whether LosOS Tag is suggested in a chat room, and the unanswered questions there. */
+/** Whether LosOS Tag is suggested in a chat room, and which assistant. */
 export function tagSuggest<T = Suggestion>(given: { room: string }, options: AskOptions = {}): Promise<T> {
   return box.ask("tagSuggest", "query tagSuggest($room: String!) { tagSuggest(room: $room) { suggest assistant } }", given, options);
 }

@@ -37,6 +37,8 @@
     "GET /internal/chat/cas/proxyValidate": "internal",
 
     "GET /api/me": "signed-in",
+    "GET /api/graphql": "signed-in",
+    "POST /api/graphql": "signed-in",
     "GET /api/agents/tools": "signed-in",
     "GET /api/agents/grants": "signed-in",
     "POST /api/agents/grants": "signed-in",
@@ -49,6 +51,7 @@
     "POST /api/edge/cluster": "admin",
     "POST /api/edge/path": "admin",
     "GET /api/hive": "admin",
+    "GET /api/hive/storage": "admin",
     "POST /api/hive/code": "admin",
     "POST /api/hive/pair": "admin",
     "GET /api/jobs": "admin",

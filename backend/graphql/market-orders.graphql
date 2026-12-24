@@ -10,13 +10,15 @@ type MarketShelfListing {
   id: String!
   kind: String!
   unit: String!
-  unit_price: Float!
+  unit_price: Int!
   currency: String!
-  available: Float!
+  available: Int!
+  "test or live: which money the edge trades in."
+  mode: String
 }
 
 type MarketAccount {
-  fee_bps: Float!
+  fee_bps: Int!
   currency: String!
   "Buyers can pay this seller: a payout address or coin key is set."
   seller_ready: Boolean!
@@ -25,7 +27,7 @@ type MarketAccount {
   "Enrolled and hosting machines: what lets this box list them."
   can_host_vms: Boolean
   "The platform's share of a machine sale, when the edge runs machines."
-  vm_fee_bps: Float
+  vm_fee_bps: Int
   "This box's own machine images on the edge."
   uploads: [VmUpload!]
   listings: [MarketOwnListing!]!
@@ -60,6 +62,8 @@ type MarketAccount {
   coin_fee_grace_secs: Float
   "Buyers cannot pay this box in a coin until the fees are settled. USDC still works, and each USDC sale pays toward them."
   coin_sales_paused: Boolean
+  "test or live: which money the edge trades in."
+  mode: String
 }
 
 type VmUpload {
@@ -69,7 +73,7 @@ type VmUpload {
   stored: Boolean!
   size: Float
   "The image's virtual disk size, in GiB rounded up."
-  min_disk_gib: Float!
+  min_disk_gib: Int!
   created_at: Float!
 }
 
@@ -77,9 +81,9 @@ type MarketOwnListing {
   id: String!
   kind: String!
   unit: String!
-  unit_price: Float!
-  capacity: Float!
-  available: Float!
+  unit_price: Int!
+  capacity: Int!
+  available: Int!
   active: Boolean!
   "Unix seconds. Someone paid for a slot on this listing that runs until then, and it cannot be closed before."
   locked_until: Float
@@ -89,13 +93,15 @@ type MarketAccountEntitlements {
   storage_gib: Float!
   compute_vcpu_hours: Float!
   next_expiry: Float
+  "Machine replicas paid for and still running."
+  vm_replicas: Int
 }
 
 type MarketOrder {
   id: String!
   kind: String!
   unit: String!
-  quantity: Float!
+  quantity: Int!
   amount: Float!
   fee: Float!
   "On a USDC sale, the part of the fee that paid platform fees owed on earlier coin sales. `seller_net` already leaves it out."
@@ -121,6 +127,9 @@ type MarketOrder {
   escrow: MarketEscrow
   "Unix seconds. While the payment is held: when the edge pays the seller by itself, if the seller has not asked sooner."
   payout_at: Float
+  listing_id: String
+  "Whether the volume answered the edge's last probe; absent until one ran."
+  volume_ok: Boolean
 }
 
 type VmOrderInfo {
@@ -133,45 +142,4 @@ type VmOrderInfo {
   created: Boolean!
   "The order lapsed and every replica was stopped."
   halted: Boolean!
-}
-
-type CoinPayment {
-  coin: String!
-  address: String!
-  amount: String!
-  "The payment link with the exact amount (BIP 21 for Bitcoin)."
-  uri: String!
-  "Unix seconds. The quote holds until then."
-  pay_before: Float!
-  state: String!
-  paid: String!
-  "What is owed when short: the quote, or the price now when late."
-  due: String
-  "Paid over the quote, for a person to refund."
-  extra: String
-  confirmations: Float
-  required: Float!
-  txs: [String!]!
-}
-
-type MarketEscrow {
-  network: String!
-  deposit: Float!
-  step: String!
-  reason: String
-  "On a split, what goes back to the buyer, minor units."
-  refund: Float
-}
-
-type MarketPayouts {
-  "Held for slots still running."
-  held: Float!
-  "From slots that are over: Pay out sends it now."
-  ready: Float!
-  "On its way to the seller."
-  paying: Float!
-  "Unix seconds: when the next running slot ends."
-  next_at: Float
-  "The edge pays out by itself this long after a slot ends."
-  auto_after_secs: Float!
 }

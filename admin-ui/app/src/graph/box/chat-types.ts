@@ -8,7 +8,7 @@ export interface ChatStatus {
   serverName: string | null;
   /** Whether people here can write to other servers. */
   federation: boolean | null;
-  gifs: ChatGifs | null;
+  gifs: ChatGifs;
 }
 
 export interface ChatGifs {
@@ -31,7 +31,8 @@ export interface Session {
 }
 
 export interface AskSessionInput {
-  deviceName: string;
+  deviceName?: string | null;
+  /** The device to sign in again; left out, a new one. */
   device?: string | null;
 }
 
@@ -52,18 +53,17 @@ export interface SharedRoom {
   id: string;
   name: string | null;
   direct: boolean;
+  /** When the other person last wrote, in milliseconds; null for never. */
   at: number | null;
-  /** The last thing they wrote, which only Chat's own page can read. */
-  said: string | null;
 }
 
 export interface OpenidToken {
   access_token: string;
-  token_type: string | null;
-  matrix_server_name: string | null;
-  expires_in: number | null;
-  user_id: string | null;
-  display_name: string | null;
+  token_type: string;
+  matrix_server_name: string;
+  expires_in: number;
+  user_id: string;
+  display_name: string;
 }
 
 export interface ChatRoom {
@@ -85,14 +85,14 @@ export interface OfficeRoomInput {
 }
 
 export interface OfficeSync {
-  /** What the pass changed. */
-  synced: unknown;
+  /** How many rooms the pass brought in step. */
+  synced: number;
 }
 
 export interface OfficeCommentPosted {
   room: string;
-  eventId: string | null;
-  permalink: string | null;
+  eventId: string;
+  permalink: string;
 }
 
 export interface OfficeCommentInput {
@@ -101,4 +101,6 @@ export interface OfficeCommentInput {
   anchor: string;
   quote: string;
   text: string;
+  /** The name it is signed with; left out, the person's own. */
+  author?: string | null;
 }

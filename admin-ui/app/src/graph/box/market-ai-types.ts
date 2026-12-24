@@ -91,7 +91,11 @@ export interface ChatAnswer {
 export interface MarketLlmChatInput {
   meter: string;
   messages: ChatMessageInput[];
-  maxTokens: number;
+  maxTokens?: number | null;
+  temperature?: number | null;
+  topP?: number | null;
+  /** Texts that end the answer. */
+  stop?: string[] | null;
 }
 
 export interface ChatMessageInput {
@@ -131,7 +135,7 @@ export interface TapQuoteTap {
 
 export interface MarketTapQuoteInput {
   model: string;
-  network: string;
+  network?: string | null;
   spendPerHour: string;
 }
 

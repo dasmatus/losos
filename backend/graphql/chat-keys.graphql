@@ -15,7 +15,7 @@ type ChatKeys {
 }
 
 type Seal {
-  version: Float!
+  version: Int!
   rpId: String!
   credentialId: String!
   salt: String!
@@ -30,7 +30,7 @@ input ChatKeysInput {
 }
 
 input SealInput {
-  version: Float!
+  version: Int!
   rpId: String!
   credentialId: String!
   salt: String!

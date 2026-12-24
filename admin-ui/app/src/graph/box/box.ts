@@ -25,7 +25,7 @@ export function storage<T = Storage>(options: AskOptions = {}): Promise<T> {
 
 /** The disks in the box and what each holds. */
 export function storageDisks<T = StorageDisks>(options: AskOptions = {}): Promise<T> {
-  return box.ask("storageDisks", "query storageDisks { storageDisks { disks { path name sizeBytes model serial blank reason } } }", {}, options);
+  return box.ask("storageDisks", "query storageDisks { storageDisks { disks { path name sizeBytes model serial blank reason refusal { code table found at } } } }", {}, options);
 }
 
 /** Grow the encrypted storage into the reserve, online. */
@@ -40,15 +40,15 @@ export function storageDiskAdd<T = StorageDiskAdd>(given: { input: StorageDiskAd
 
 /** Switch the box's storage between local and mesh, which rebuilds the box. */
 export function storageModeChange<T = Change>(given: { input: ModeChangeInput }, options: AskOptions = {}): Promise<T> {
-  return box.ask("storageModeChange", "mutation storageModeChange($input: ModeChangeInput!) { storageModeChange(input: $input) { job } }", given, options);
+  return box.ask("storageModeChange", "mutation storageModeChange($input: ModeChangeInput!) { storageModeChange(input: $input) { job commit } }", given, options);
 }
 
 /** Replace the box's overrides.nix and rebuild. Every line must name a declared, writable losos.* option; read options_list first. */
 export function settingsApply<T = Change>(given: { text: string }, options: AskOptions = {}): Promise<T> {
-  return box.ask("settingsApply", "mutation settingsApply($text: String!) { settingsApply(text: $text) { job } }", given, options);
+  return box.ask("settingsApply", "mutation settingsApply($text: String!) { settingsApply(text: $text) { job commit } }", given, options);
 }
 
 /** Reset the box's settings to the factory defaults and rebuild. */
 export function factoryReset<T = FactoryReset>(options: AskOptions = {}): Promise<T> {
-  return box.ask("factoryReset", "mutation factoryReset { factoryReset { job reset } }", {}, options);
+  return box.ask("factoryReset", "mutation factoryReset { factoryReset { job reset commit } }", {}, options);
 }

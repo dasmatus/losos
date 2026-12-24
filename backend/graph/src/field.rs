@@ -7,6 +7,7 @@ use async_graphql::dynamic::{FieldFuture, FieldValue, ResolverContext, TypeRef};
 use async_graphql::{Error, Value as GraphValue};
 use serde_json::Value;
 
+use crate::place::Place;
 use crate::schema::Trip;
 use crate::Route;
 
@@ -45,7 +46,8 @@ impl Field {
                 let value = parent.get(&*self.name).unwrap_or(&Value::Null);
                 self.checked(value)?;
                 Ok(self.borrowed(value))
-            });
+            })
+            .map_err(|error| Place::of(context.ctx).mark(error));
         FieldFuture::new(async move { found })
     }
 
@@ -57,22 +59,32 @@ impl Field {
     ) -> FieldFuture<'ctx> {
         let (field, route) = (self.clone(), route.clone());
         FieldFuture::new(async move {
-            let mut arguments = Vec::new();
-            for (name, value) in context.args.iter() {
-                arguments.push((name.clone(), value.deserialize::<Value>()?));
-            }
-            let call = route
-                .call(&arguments)
-                .ok_or_else(|| Error::new("an argument does not fit in the route"))?;
-            let trip = context.data::<Trip>()?;
-            let answer = trip
-                .take(call)
-                .await
-                .ok_or_else(|| Error::new("too many fields in one request"))?;
-            let body = answer.into_body()?;
-            field.checked(&body)?;
-            Ok(field.owned(body))
+            let found = field.fetched(&route, &context).await;
+            found.map_err(|error| Place::of(context.ctx).mark(error))
         })
+    }
+
+    /// Calls the route with the field's arguments and checks its answer.
+    async fn fetched<'ctx>(
+        &self,
+        route: &Route,
+        context: &ResolverContext<'ctx>,
+    ) -> Result<Option<FieldValue<'ctx>>, Error> {
+        let mut arguments = Vec::new();
+        for (name, value) in context.args.iter() {
+            arguments.push((name.clone(), value.deserialize::<Value>()?));
+        }
+        let call = route
+            .call(&arguments)
+            .ok_or_else(|| Error::new("an argument does not fit in the route"))?;
+        let trip = context.data::<Trip>()?;
+        let answer = trip
+            .take(call)
+            .await
+            .ok_or_else(|| Error::new("too many fields in one request"))?;
+        let body = answer.into_body()?;
+        self.checked(&body)?;
+        Ok(self.owned(body))
     }
 
     /// Refuses a missing value the schema promises, by the field's name.

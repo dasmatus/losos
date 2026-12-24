@@ -7,7 +7,7 @@ export interface Statistics {
   /** RFC 3339: when the counters started. */
   since: string | null;
   totals: StatisticsTotals | null;
-  /** Requests by class: 2xx, 3xx, 4xx, 5xx. */
+  /** Requests by class: 1xx to 5xx. */
   codes: unknown;
   /** Requests by HTTP version. */
   protocols: unknown;
@@ -16,12 +16,12 @@ export interface Statistics {
 }
 
 export interface StatisticsTotals {
-  requests: number;
-  clientErrors: number;
-  serverErrors: number;
-  bytesIn: number;
-  bytesOut: number;
-  openConnections: number;
+  requests: number | null;
+  clientErrors: number | null;
+  serverErrors: number | null;
+  bytesIn: number | null;
+  bytesOut: number | null;
+  openConnections: number | null;
 }
 
 export interface StatisticsMinute {

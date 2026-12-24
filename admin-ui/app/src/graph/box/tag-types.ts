@@ -29,10 +29,12 @@ export interface TagAssistant {
   owner: string;
   enabled: boolean;
   /** Per-assistant Ollama model on the box; empty = box default (`losos.tag.model`). */
-  model: string | null;
+  model: string;
   /** Accent colour and mascot; empty = the defaults above. */
   color: string;
   icon: string;
+  /** The MCP servers it may call, by slug. */
+  mcps: string[];
 }
 
 export interface TagSkill {
@@ -72,7 +74,7 @@ export interface TagArea2 {
 
 export interface TagAreaInput {
   kind: string;
-  owner: string;
+  owner?: string | null;
   ref: string;
   /** One of the three shared visibilities, not a free-text level. */
   level: string;
@@ -95,6 +97,8 @@ export interface TagAssistantInput {
   /** Accent colour and mascot; empty = the defaults above. */
   color?: string | null;
   icon?: string | null;
+  /** The MCP servers it may call, by slug; none when left out. */
+  mcps?: string[] | null;
 }
 
 export interface TagSkill2 {
@@ -105,6 +109,9 @@ export interface TagSkillInput {
   slug: string;
   display: string;
   prompt: string;
+  owner?: string | null;
+  /** Keep it true when changing a skill LosOS came with. */
+  builtin?: boolean | null;
 }
 
 export interface TagSkillRemove {
@@ -116,6 +123,7 @@ export interface PutTagClearance {
 }
 
 export interface PutTagClearanceInput {
+  /** private, internal or public. */
   level: string;
 }
 

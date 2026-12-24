@@ -15,7 +15,7 @@ export function chatPeople<T = ChatPeople>(options: AskOptions = {}): Promise<T>
 
 /** The chat rooms the person shares with someone else on the box, and when that someone last wrote in each. No message text. */
 export function chatSharedRooms<T = ChatSharedRooms>(given: { with: string }, options: AskOptions = {}): Promise<T> {
-  return box.ask("chatSharedRooms", "query chatSharedRooms($with: String!) { chatSharedRooms(with: $with) { rooms { id name direct at said } } }", given, options);
+  return box.ask("chatSharedRooms", "query chatSharedRooms($with: String!) { chatSharedRooms(with: $with) { rooms { id name direct at } } }", given, options);
 }
 
 /** Signs a chat device in. */

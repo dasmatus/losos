@@ -17,8 +17,8 @@ export interface BackupTarget {
   region: string;
   accessKeyId: string;
   hasSecret: boolean;
-  /** Missing from a box older than the choice: read it as `standard`. */
-  storageClass: string | null;
+  /** standard, glacierInstant, glacier or deepArchive. */
+  storageClass: string;
   /** Set when the backups go to storage this box bought on the mesh. The S3 fields are empty then. */
   bought: BoughtStorage | null;
 }
@@ -44,6 +44,8 @@ export interface BackupJob {
   finishedAt: number | null;
   /** Why it failed, in lososd's words. */
   message: string;
+  /** Polls in a row that could not read its unit; null when the last one could. */
+  unknownPolls: number | null;
 }
 
 export interface Erase {
@@ -53,6 +55,8 @@ export interface Erase {
   /** Set once the countdown starts. */
   deadline: number | null;
   secondsLeft: number | null;
+  /** The backup job while it backs up, the rebuild while it resets. */
+  job: string | null;
   cancellable: boolean;
   message: string;
   outside: EraseOutside;
@@ -75,19 +79,22 @@ export interface PostBackupTarget {
 export interface BackupTargetInput {
   endpoint: string;
   bucket: string;
-  prefix: string;
-  region: string;
+  prefix?: string | null;
+  region?: string | null;
   accessKeyId: string;
+  /** Left out, the stored one stays. */
   secretAccessKey?: string | null;
   storageClass?: string | null;
 }
 
 export interface BackupTargetForget {
-  target: unknown;
+  /** Always null: no bucket is set. */
+  target: BackupTarget | null;
 }
 
 export interface BackupTargetBought {
   target: BackupTarget;
+  /** The edge took this box's key for the order. */
   keyed: boolean;
 }
 
@@ -111,10 +118,17 @@ export interface EraseStart {
   erase: Erase;
 }
 
+export interface EraseCancel {
+  /** Always null: no erase is under way any more. */
+  erase: Erase | null;
+}
+
 export interface EraseStartInput {
   backup: boolean;
 }
 
 export interface GetRecoveryCode {
   code: string;
+  /** This call made it: the box had none. */
+  minted: boolean;
 }

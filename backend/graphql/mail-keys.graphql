@@ -43,7 +43,8 @@ input PutMailKeyInput {
 }
 
 type MailKeyForget {
-  key: JSON
+  "Always null: the key is gone."
+  key: MailOwnKey
 }
 
 type MailFindKeys {

@@ -18,6 +18,7 @@ type Builder {
   available: Boolean!
   reason: String
   model: String
+  "Null while the model is not there to ask."
   builds: [BuildSummary!]
 }
 
@@ -30,11 +31,11 @@ type BuildSummary {
   created_at: Float!
   finished_at: Float
   "Lines of the answer written so far."
-  lines: Float!
+  lines: Int!
   "The box found a mistake and the model is writing the code again."
   fixing: Boolean!
   "How many steps the build has taken."
-  steps: Float!
+  steps: Int!
   fault: String
   has_source: Boolean!
 }
@@ -62,7 +63,7 @@ type Build {
   created_at: Float!
   finished_at: Float
   "Lines of the answer written so far."
-  lines: Float!
+  lines: Int!
   "The box found a mistake and the model is writing the code again."
   fixing: Boolean!
   fault: String
@@ -87,9 +88,12 @@ type BuildTrial {
 
 input BuilderBuildStartInput {
   prompt: String!
+  "widget or app; widget when left out."
   kind: String
+  "What to change: a widget's files, each `{name, content}`, or an app's source as text."
   base: JSON
-  lang: String!
+  "en, sk or de; en when left out."
+  lang: String
 }
 
 type PostBuilderTried {
@@ -98,11 +102,11 @@ type PostBuilderTried {
 
 input BuildTriedInput {
   trial: String!
-  shown: [String!]!
-  pressed: String!
-  kept: [String!]!
-  chose: [String!]!
-  keptAfterChoosing: [String!]!
-  errors: [String!]!
-  threwOnPress: [String!]!
+  shown: [String!]
+  pressed: String
+  kept: [String!]
+  chose: [String!]
+  keptAfterChoosing: [String!]
+  errors: [String!]
+  threwOnPress: [String!]
 }

@@ -16,7 +16,7 @@ export interface VmCatalogue {
   images: VmImage[];
   /** Systems that ship installer ISOs only, so are not offered yet. */
   installer_only: string[];
-  not_offered: VmCatalogueNot_offeredItem[];
+  not_offered: VmNotOffered[];
   shape: VmCatalogueShape;
   /** The platform's share of a machine sale: half. */
   fee_bps: number;
@@ -39,7 +39,7 @@ export interface VmImage {
   memory_mib: number;
 }
 
-export interface VmCatalogueNot_offeredItem {
+export interface VmNotOffered {
   family: string;
   why: string;
 }

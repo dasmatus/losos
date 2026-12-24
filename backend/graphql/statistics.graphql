@@ -10,7 +10,7 @@ type Statistics {
   "RFC 3339: when the counters started."
   since: String
   totals: StatisticsTotals
-  "Requests by class: 2xx, 3xx, 4xx, 5xx."
+  "Requests by class: 1xx to 5xx."
   codes: JSON
   "Requests by HTTP version."
   protocols: JSON
@@ -18,13 +18,14 @@ type Statistics {
   routes: [StatisticsRoute!]
 }
 
+"Empty while the statistics are not available."
 type StatisticsTotals {
-  requests: Float!
-  clientErrors: Float!
-  serverErrors: Float!
-  bytesIn: Float!
-  bytesOut: Float!
-  openConnections: Float!
+  requests: Float
+  clientErrors: Float
+  serverErrors: Float
+  bytesIn: Float
+  bytesOut: Float
+  openConnections: Float
 }
 
 type StatisticsMinute {
@@ -39,7 +40,7 @@ type StatisticsMinute {
 type StatisticsRoute {
   name: String!
   host: String
-  port: Float
+  port: Int
   requests: Float!
   serverErrors: Float!
   bytesOut: Float!

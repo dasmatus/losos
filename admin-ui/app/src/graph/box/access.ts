@@ -15,7 +15,7 @@ export function agentGrants<T = AgentGrants>(options: AskOptions = {}): Promise<
 
 /** The box's key, the seeded keys and the personal access tokens, without their values: a person's own, an administrator's everyone's. */
 export function accessTokens<T = Access>(options: AskOptions = {}): Promise<T> {
-  return box.ask("accessTokens", "query accessTokens { accessTokens { hostKey { fingerprint } keys { fingerprint userIds created } tokens { id name fingerprint scope created expires lastUsed } } }", {}, options);
+  return box.ask("accessTokens", "query accessTokens { accessTokens { hostKey { fingerprint } keys { fingerprint userIds created } tokens { id name fingerprint scope created expires lastUsed owner } } }", {}, options);
 }
 
 /** Changes what the person lets their AI tools do; what is left out stays. */
@@ -25,7 +25,7 @@ export function agentGrantsSet<T = AgentGrants>(given: { input: AgentGrantsInput
 
 /** Makes a personal access token, shown this once. */
 export function accessTokenCreate<T = AccessTokenCreated>(given: { input: AccessTokenInput }, options: AskOptions = {}): Promise<T> {
-  return box.ask("accessTokenCreate", "mutation accessTokenCreate($input: AccessTokenInput!) { accessTokenCreate(input: $input) { token record { id name fingerprint scope created expires lastUsed } } }", given, options);
+  return box.ask("accessTokenCreate", "mutation accessTokenCreate($input: AccessTokenInput!) { accessTokenCreate(input: $input) { token record { id name fingerprint scope created expires lastUsed owner } } }", given, options);
 }
 
 /** Revoke one personal access token at once. */

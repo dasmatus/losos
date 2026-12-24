@@ -29,9 +29,9 @@ export interface MailSend {
 
 export interface MailDraftInput {
   to: string[];
-  cc: string[];
-  subject: string;
-  text: string;
+  cc?: string[] | null;
+  subject?: string | null;
+  text?: string | null;
   inReplyTo?: string | null;
   /** Files the message carries, read by the page (from the computer, from LosOS Cloud, or a forwarded message's own). */
   attachments?: MailFileInput[] | null;
@@ -40,8 +40,8 @@ export interface MailDraftInput {
 }
 
 export interface MailFileInput {
-  name: string;
-  type: string;
+  name?: string | null;
+  type?: string | null;
   /** The bytes, base64. */
   data: string;
 }
@@ -81,6 +81,8 @@ export interface MailAddress {
 }
 
 export interface MailWith {
+  /** The other person's address. */
+  address: string;
   messages: MailSummary[];
 }
 

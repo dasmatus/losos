@@ -19,33 +19,36 @@ export interface AssistantStatus {
   /** Its model is pulled and answering. */
   ready: boolean | null;
   model: string | null;
-  /** Ask AI in LosOS Office may run. Unset on an older box means yes. */
-  office: boolean | null;
-  /** Ask AI in the other apps may run. Unset on an older box means yes. */
-  assistant: boolean | null;
+  /** Ask AI in LosOS Office may run. */
+  office: boolean;
+  /** Ask AI in the other apps may run. */
+  assistant: boolean;
 }
 
 export interface AssistantAsk {
   id: string;
+  /** queued, running, done, failed or stopped. */
   state: string;
   answer: string;
   /** Some of the material did not fit and was cut. */
   cut: boolean;
   /** The model is still reasoning before it answers. */
-  thinking: boolean | null;
+  thinking: boolean;
   /** The answer started to repeat itself and was cut there. */
-  repeated: boolean | null;
+  repeated: boolean;
   error: string | null;
 }
 
 export interface AssistantAskInput {
   question: string;
-  sources: AssistantSourceInput[];
-  lang: string;
-  context: string;
+  sources?: AssistantSourceInput[] | null;
+  /** en, sk or de; en when left out. */
+  lang?: string | null;
+  /** office for LosOS Office; anything else is another app. */
+  context?: string | null;
 }
 
 export interface AssistantSourceInput {
-  title: string;
+  title?: string | null;
   text: string;
 }

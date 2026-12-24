@@ -5,7 +5,7 @@ import type { HoldInput, Moderation, ModerationReportInput, Muted, NameInput, Re
 
 /** Open reports, who is muted or suspended, and the moderation log. */
 export function moderationLog<T = Moderation>(options: AskOptions = {}): Promise<T> {
-  return box.ask("moderationLog", "query moderationLog { moderationLog { standalone you admin hides reports { id at by app about ref reason note state handledBy handledAt } people { role roleName muted { at by until reason } suspended { at by until reason } disabled actionable name displayName pronouns about accent accentChosen picture banner } log { at by action about detail } } }", {}, options);
+  return box.ask("moderationLog", "query moderationLog { moderationLog { standalone you admin hides reports { id at by app about ref reason note state handledBy handledAt } people { role roleName muted { at by until reason } suspended { at by until reason } disabled actionable name displayName pronouns about accent accentChosen picture banner page { accolades { emblem title note } words { title body } showcases } } log { at by action about detail } } }", {}, options);
 }
 
 /** Report a mail, chat message or profile to the box's moderators. */

@@ -10,6 +10,7 @@ use async_graphql::{dynamic, Response, ServerError};
 use tokio::sync::Semaphore;
 
 use crate::builder::{BadSchema, Builder};
+use crate::place::Place;
 use crate::size::Size;
 use crate::{Answer, Asked, Call, Route};
 
@@ -85,7 +86,8 @@ impl Schema {
             called: AtomicUsize::new(0),
             together: Semaphore::new(Limit::Together as usize),
         };
-        self.inner.execute(asked.into_request().data(trip)).await
+        let request = asked.into_request().data(trip);
+        Place::settle(self.inner.execute(request).await)
     }
 }
 

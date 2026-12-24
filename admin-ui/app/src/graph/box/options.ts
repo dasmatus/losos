@@ -16,5 +16,5 @@ export function optionsList<T = Options>(options: AskOptions = {}): Promise<T> {
 
 /** Change settings of LosOS Cloud and LosOS Repos, each a Nix literal or null for the default, and rebuild. */
 export function siteSettingsSet<T = Change>(given: { input: SiteSettingsSetInput }, options: AskOptions = {}): Promise<T> {
-  return box.ask("siteSettingsSet", "mutation siteSettingsSet($input: SiteSettingsSetInput!) { siteSettingsSet(input: $input) { job } }", given, options);
+  return box.ask("siteSettingsSet", "mutation siteSettingsSet($input: SiteSettingsSetInput!) { siteSettingsSet(input: $input) { job commit } }", given, options);
 }

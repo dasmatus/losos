@@ -3,8 +3,17 @@
 export interface Schizo {
   on: boolean;
   full: boolean;
-  since: number | null;
+  /** When it last changed, Unix seconds; 0 for never. */
+  since: number;
   devices: SchizoDevice[];
+  /** The wipe order given by the duress code, or null. */
+  wipe: SchizoWipe | null;
+}
+
+export interface SchizoWipe {
+  id: string;
+  /** Unix seconds. */
+  at: number;
 }
 
 export interface SchizoDevice {
@@ -18,13 +27,16 @@ export interface SchizoDevice {
 export interface SchizoInput {
   on: boolean;
   full?: boolean | null;
+  /** The duress code, needed for the full form. */
   duress?: string | null;
 }
 
 export interface DeviceBackups {
   cloud: DeviceCredential | null;
   repos: DeviceCredential | null;
+  /** True when this box runs no LosOS Repos; null otherwise. */
   reposOff: boolean | null;
+  /** Why one of the two is missing. */
   problems: string[] | null;
 }
 

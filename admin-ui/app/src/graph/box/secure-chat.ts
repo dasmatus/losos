@@ -3,7 +3,7 @@
 import { box, type AskOptions } from "../box";
 import type { Done, SecureChatMade, SecureChatState, SecureChats, SecureConnectInput, SecureContacts, SecureGroupInput, SecureLink, SecureMessages, SecureSendInput, SecureSent } from "./secure-chat-types";
 
-/** Whether super duper secure messaging (SDSMM) runs for the person, and their address in it. */
+/** Whether super duper secure messaging (SDSMM) is on, and its suggestions with it. */
 export function sdsmmStatus<T = SecureChatState>(options: AskOptions = {}): Promise<T> {
   return box.ask("sdsmmStatus", "query sdsmmStatus { sdsmmStatus { on suggestions } }", {}, options);
 }

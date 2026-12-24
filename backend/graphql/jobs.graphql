@@ -27,16 +27,17 @@ extend type Mutation {
 }
 
 type JobList {
+  "The boxes that can take one; null when this box is in no Swarm."
   boxes: [JobBox!]
-  jobs: [Job!]
+  jobs: [Job!]!
 }
 
 type JobBox {
   node: String!
   name: String!
   ready: Boolean!
-  vcpus: Float!
-  memory_mib: Float!
+  vcpus: Int!
+  memory_mib: Int!
 }
 
 type Job {
@@ -46,25 +47,33 @@ type Job {
   createdAt: Float!
   startedAt: Float
   endedAt: Float
-  exitCode: Float
+  exitCode: Int
   why: String
   "The box it runs on; the edge never says which one a rented job got."
   node: String
-  vcpuHoursCharged: Float
+  "Who started it, on this box's own Swarm."
+  owner: String
+  "The compute order that pays for a rented one; null for a free one."
+  order: String
+  vcpuHoursDrawn: Int
+  "What a rented one cost, once it has ended."
+  vcpuHoursCharged: Int
+  "Only in the answer of the two log fields."
   logs: String
   image: String!
-  vcpu: Float!
-  memoryMib: Float!
-  maxSeconds: Float!
+  vcpu: Int!
+  memoryMib: Int!
+  maxSeconds: Int!
   command: [String!]!
 }
 
 input JobStartInput {
   image: String!
-  vcpu: Float!
-  memoryMib: Float!
-  maxSeconds: Float!
-  command: [String!]!
+  vcpu: Int!
+  memoryMib: Int!
+  maxSeconds: Int!
+  "The image's own when left out."
+  command: [String!]
   node: String!
 }
 
@@ -75,16 +84,18 @@ type MarketJobs {
 
 type JobRules {
   images: [String!]!
-  memoryMibPerVcpu: Float
+  memoryMibPerVcpu: Int
 }
 
 input MarketJobStartInput {
   image: String!
-  vcpu: Float!
-  memoryMib: Float!
-  maxSeconds: Float!
-  command: [String!]!
-  paid: Boolean!
+  vcpu: Int!
+  memoryMib: Int!
+  maxSeconds: Int!
+  "The image's own when left out."
+  command: [String!]
+  "Free on this box when left out."
+  paid: Boolean
 }
 
 input MarketJobLogsInput {

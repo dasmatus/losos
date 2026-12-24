@@ -18,7 +18,7 @@ export function userAppData<T = AppData>(given: { id: string }, options: AskOpti
   return box.ask("userAppData", "query userAppData($id: String!) { userAppData(id: $id) { collections stored } }", given, options);
 }
 
-/** One write to an app's data, as the app itself would make it. */
+/** One write to an app's data. Answers one key: item, removed, items or value. */
 export function userAppDataWrite<T = unknown>(given: { id: string; input: AppDataOpInput }, options: AskOptions = {}): Promise<T> {
   return box.ask("userAppDataWrite", "mutation userAppDataWrite($id: String!, $input: AppDataOpInput!) { userAppDataWrite(id: $id, input: $input) }", given, options);
 }

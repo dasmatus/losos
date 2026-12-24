@@ -1,5 +1,5 @@
 extend type Query {
-  "Whether super duper secure messaging (SDSMM) runs for the person, and their address in it."
+  "Whether super duper secure messaging (SDSMM) is on, and its suggestions with it."
   sdsmmStatus: SecureChatState! @route(is: "GET /api/chat/super-duper-secure")
   "The person's SDSMM contacts."
   sdsmmContacts: SecureContacts! @route(is: "GET /api/chat/super-duper-secure/contacts")
@@ -37,7 +37,7 @@ type SecureContacts {
 }
 
 type SecureContact {
-  id: Float!
+  id: Int!
   name: String!
   ready: Boolean!
 }
@@ -49,13 +49,13 @@ type SecureChats {
 type SecureChat {
   "contact or group."
   kind: String!
-  id: Float!
+  id: Int!
   name: String!
   ready: Boolean!
 }
 
 type SecureChatMade {
-  id: Float!
+  id: Int!
   "What others open to join."
   link: String!
 }
@@ -82,7 +82,7 @@ type SecureMessages {
 }
 
 type SecureMessage {
-  id: Float!
+  id: Int!
   at: String!
   mine: Boolean!
   from: String!

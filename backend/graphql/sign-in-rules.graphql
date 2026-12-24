@@ -23,13 +23,14 @@ extend type Mutation {
 }
 
 input LoginRulesInput {
-  twoFactor: Boolean!
+  "Off when left out: send both, since each save replaces the two."
+  twoFactor: Boolean
   "A password runs out this many days after it was set; 0 never."
-  passwordDays: Float!
+  passwordDays: Int
 }
 
 type PasswordRulesKept {
-  rules: [Rule!]
+  rules: [Rule!]!
 }
 
 type Rule {
@@ -40,21 +41,22 @@ type Rule {
 
 type Check {
   kind: String!
-  min: Float
+  min: Int
   of: String
   any: [String!]
-  times: Float
-  total: Float
+  times: Int
+  total: Int
   regex: String
 }
 
 input PasswordRulesSetInput {
   rules: PasswordRulesSetRulesInput!
-  example: String!
+  "Needed as soon as there is a rule."
+  example: String
 }
 
 input PasswordRulesSetRulesInput {
-  rules: [RuleInput!]!
+  rules: [RuleInput!]
 }
 
 input RuleInput {
@@ -65,11 +67,11 @@ input RuleInput {
 
 input CheckInput {
   kind: String!
-  min: Float
+  min: Int
   of: String
   any: [String!]
-  times: Float
-  total: Float
+  times: Int
+  total: Int
   regex: String
 }
 

@@ -1,12 +1,12 @@
 type UsdcPublic {
   test: Boolean!
   "The chain id an EVM payout signature names; null with no EVM chain."
-  chain_id: Float
+  chain_id: Int
   "The network a Solana payout signature names; null with no Solana."
   solana: String
   chains: [UsdcChain!]!
   "Where ENS names can be looked up through the relay, when the edge can."
-  ens_chain_id: Float
+  ens_chain_id: Int
   "Dollar prices of the fee coins, micro-dollars per whole coin as text, when the edge has a fresh one. Ranks networks by what their fee costs."
   prices: UsdcPublicPrices
   "Who sells USDC on Base for euros through this edge, when anyone does."
@@ -19,7 +19,7 @@ type UsdcChain {
   name: String!
   family: String!
   "EVM chain id; null on Solana."
-  chain_id: Float
+  chain_id: Int
   "Circle's USDC: an 0x address, or the SPL mint on Solana."
   usdc: String!
   "The escrow payments wait in: LososEscrow on an EVM chain, the escrow program on Solana. Null on Solana when the edge takes direct transfers."
@@ -36,12 +36,6 @@ type CoinAddresses {
   btc: String
   xmr: String
   zec: String
-}
-
-type MarketAction {
-  available: Boolean!
-  "Set on an order: the USDC invoice the owner's wallet pays."
-  stablecoin: StablecoinInvoice
 }
 
 type StablecoinInvoice {
@@ -68,7 +62,7 @@ type StablecoinInvoiceChain {
   name: String!
   family: String!
   "EVM chain id; null on Solana."
-  chain_id: Float
+  chain_id: Int
   "Circle's USDC: an 0x address, or the SPL mint on Solana."
   usdc: String!
   "The escrow payments wait in: LososEscrow on an EVM chain, the escrow program on Solana. Null on Solana when the edge takes direct transfers."
@@ -81,8 +75,8 @@ type StablecoinInvoiceChain {
 
 input MarketListingCreateInput {
   kind: String!
-  unit_price: Float!
-  capacity: Float!
+  unit_price: Int!
+  capacity: Int!
 }
 
 input MarketListingCloseInput {
@@ -91,5 +85,5 @@ input MarketListingCloseInput {
 
 input MarketOrderInput {
   listing_id: String!
-  quantity: Float!
+  quantity: Int!
 }

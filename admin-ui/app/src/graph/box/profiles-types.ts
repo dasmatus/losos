@@ -12,14 +12,16 @@ export interface Profile {
   picture: string | null;
   /** `/api/profiles/<name>/banner?v=N`, or null. */
   banner: string | null;
-  /** Their role; missing on an older lososd. */
-  role: string | null;
+  /** Their role. */
+  role: string;
   roleName: string | null;
+  page: ProfilePage;
 }
 
 export interface AccountProfileUpdateInput {
   pronouns?: string | null;
   about?: string | null;
+  /** Null goes back to the colour the name gives. */
   accent?: string | null;
 }
 
@@ -35,10 +37,10 @@ export interface PagedProfile {
   picture: string | null;
   /** `/api/profiles/<name>/banner?v=N`, or null. */
   banner: string | null;
-  /** Their role; missing on an older lososd. */
-  role: string | null;
+  /** Their role. */
+  role: string;
   roleName: string | null;
-  page: ProfilePage | null;
+  page: ProfilePage;
 }
 
 export interface ProfilePage {
@@ -71,12 +73,12 @@ export interface AccoladeInput {
   /** One emoji, drawn as its medal. */
   emblem: string;
   title: string;
-  note: string;
+  note?: string | null;
 }
 
 export interface OwnWordsInput {
-  title: string;
-  body: string;
+  title?: string | null;
+  body?: string | null;
 }
 
 export interface Profiles {

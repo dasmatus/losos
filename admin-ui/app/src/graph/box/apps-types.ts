@@ -20,6 +20,7 @@ export interface InstalledApp {
   phase: string;
   /** Why it failed, in the box's words. */
   message: string | null;
+  /** Unix seconds. */
   updatedAt: number;
 }
 
@@ -29,6 +30,7 @@ export interface ComposeAppInput {
   title?: string | null;
   /** Compose YAML or JSON. */
   compose: string;
+  /** The files beside it: an object of path to text. */
   files?: unknown;
 }
 

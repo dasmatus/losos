@@ -22,7 +22,7 @@ extend type Mutation {
   "Start erasing the whole box, with or without a last backup."
   eraseStart(input: EraseStartInput!): EraseStart! @route(is: "POST /api/erase")
   "Stop an erase before it reaches the edge."
-  eraseCancel: JSON! @route(is: "POST /api/erase/cancel")
+  eraseCancel: EraseCancel! @route(is: "POST /api/erase/cancel")
 }
 
 type Backup {
@@ -32,7 +32,7 @@ type Backup {
   erase: Erase
   "The report the last erase left behind, kept past the wipe."
   lastErase: EraseOutside
-  graceSeconds: Float!
+  graceSeconds: Int!
 }
 
 type BackupTarget {
@@ -42,8 +42,8 @@ type BackupTarget {
   region: String!
   accessKeyId: String!
   hasSecret: Boolean!
-  "Missing from a box older than the choice: read it as `standard`."
-  storageClass: String
+  "standard, glacierInstant, glacier or deepArchive."
+  storageClass: String!
   "Set when the backups go to storage this box bought on the mesh. The S3 fields are empty then."
   bought: BoughtStorage
 }
@@ -57,7 +57,7 @@ type BackupReport {
   "Unix seconds."
   time: Float!
   snapshot: String!
-  files: Float!
+  files: Int!
   bytes: Float!
 }
 
@@ -69,6 +69,8 @@ type BackupJob {
   finishedAt: Float
   "Why it failed, in lososd's words."
   message: String!
+  "Polls in a row that could not read its unit; null when the last one could."
+  unknownPolls: Int
 }
 
 type Erase {
@@ -77,7 +79,9 @@ type Erase {
   startedAt: Float!
   "Set once the countdown starts."
   deadline: Float
-  secondsLeft: Float
+  secondsLeft: Int
+  "The backup job while it backs up, the rebuild while it resets."
+  job: String
   cancellable: Boolean!
   message: String!
   outside: EraseOutside!
@@ -85,8 +89,8 @@ type Erase {
 
 type EraseOutside {
   hadEdge: Boolean!
-  domainsRemoved: Float!
-  listingsClosed: Float!
+  domainsRemoved: Int!
+  listingsClosed: Int!
   leftEdge: Boolean!
   problems: [String!]!
   "Unix seconds; 0 until the erase reached the wipe."
@@ -100,19 +104,22 @@ type PostBackupTarget {
 input BackupTargetInput {
   endpoint: String!
   bucket: String!
-  prefix: String!
-  region: String!
+  prefix: String
+  region: String
   accessKeyId: String!
+  "Left out, the stored one stays."
   secretAccessKey: String
   storageClass: String
 }
 
 type BackupTargetForget {
-  target: JSON
+  "Always null: no bucket is set."
+  target: BackupTarget
 }
 
 type BackupTargetBought {
   target: BackupTarget!
+  "The edge took this box's key for the order."
   keyed: Boolean!
 }
 
@@ -136,10 +143,17 @@ type EraseStart {
   erase: Erase!
 }
 
+type EraseCancel {
+  "Always null: no erase is under way any more."
+  erase: Erase
+}
+
 input EraseStartInput {
   backup: Boolean!
 }
 
 type GetRecoveryCode {
   code: String!
+  "This call made it: the box had none."
+  minted: Boolean!
 }

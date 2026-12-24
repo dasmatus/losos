@@ -10,22 +10,22 @@ export function problemsList<T = Problems>(options: AskOptions = {}): Promise<T>
 
 /** One problem with its details and log excerpt. */
 export function problemRead<T = ProblemReport>(given: { id: string }, options: AskOptions = {}): Promise<T> {
-  return box.ask("problemRead", "query problemRead($id: String!) { problemRead(id: $id) { problem { id kind unit process signal result title first last count dismissed documented { id page title { en sk de } } sent { url existing at } } repository title body } }", given, options);
+  return box.ask("problemRead", "query problemRead($id: String!) { problemRead(id: $id) { problem { id kind unit process signal result title first last count dismissed documented { id page title { en sk de } } sent { url existing at } } repository title digest body } }", given, options);
 }
 
-/** Exactly what problem_send would send. */
+/** How far sending this problem's report is; problemRead has the text itself. */
 export function problemSendPreview<T = ProblemSending>(given: { id: string }, options: AskOptions = {}): Promise<T> {
-  return box.ask("problemSendPreview", "query problemSendPreview($id: String!) { problemSendPreview(id: $id) { state uri code expires url existing message } }", given, options);
+  return box.ask("problemSendPreview", "query problemSendPreview($id: String!) { problemSendPreview(id: $id) { state repository uri code expires url existing message } }", given, options);
 }
 
 /** Send a problem report off the box to LosOS's developers. */
-export function problemSend<T = ProblemSending>(given: { id: string; input: ProblemSendInput }, options: AskOptions = {}): Promise<T> {
-  return box.ask("problemSend", "mutation problemSend($id: String!, $input: ProblemSendInput!) { problemSend(id: $id, input: $input) { state uri code expires url existing message } }", given, options);
+export function problemSend<T = ProblemSending>(given: { id: string; input?: ProblemSendInput | null }, options: AskOptions = {}): Promise<T> {
+  return box.ask("problemSend", "mutation problemSend($id: String!, $input: ProblemSendInput) { problemSend(id: $id, input: $input) { state repository uri code expires url existing message } }", given, options);
 }
 
 /** Cancel sending a problem report. */
-export function problemCancel<T = unknown>(given: { id: string }, options: AskOptions = {}): Promise<T> {
-  return box.ask("problemCancel", "mutation problemCancel($id: String!) { problemCancel(id: $id) }", given, options);
+export function problemCancel<T = ProblemSending>(given: { id: string }, options: AskOptions = {}): Promise<T> {
+  return box.ask("problemCancel", "mutation problemCancel($id: String!) { problemCancel(id: $id) { state repository uri code expires url existing message } }", given, options);
 }
 
 /** Dismiss a problem. */

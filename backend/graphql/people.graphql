@@ -29,17 +29,17 @@ type People {
   you: String
   "The parts of the box a person can be given one by one."
   sections: [String!]!
-  "LosOS Login's rules; missing on a lososd that predates them."
-  rules: LoginRules
-  "Roles saved under a name; missing on an older lososd."
-  roles: [CustomRole!]
+  "LosOS Login's rules."
+  rules: LoginRules!
+  "Roles saved under a name."
+  roles: [CustomRole!]!
   people: [PersonEntry!]!
 }
 
 type LoginRules {
   twoFactor: Boolean!
   "A password runs out this many days after it was set; 0 never."
-  passwordDays: Float!
+  passwordDays: Int!
 }
 
 type CustomRole {
@@ -88,7 +88,7 @@ type PostPerson {
 
 input NewPersonInput {
   name: String!
-  displayName: String!
+  displayName: String
   password: String!
   groups: [String!]!
 }
@@ -141,6 +141,7 @@ type PersonAge {
 
 input PersonAgeInput {
   name: String!
+  "adult or child; send null to clear the mark, since leaving it out is refused."
   age: String
 }
 

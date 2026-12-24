@@ -36,7 +36,7 @@ type ChatStatus {
   serverName: String
   "Whether people here can write to other servers."
   federation: Boolean
-  gifs: ChatGifs
+  gifs: ChatGifs!
 }
 
 "What the chat page may offer: GIPHY search, Tenor embeds, both or none."
@@ -60,7 +60,8 @@ type Session {
 }
 
 input AskSessionInput {
-  deviceName: String!
+  deviceName: String
+  "The device to sign in again; left out, a new one."
   device: String
 }
 
@@ -81,18 +82,17 @@ type SharedRoom {
   id: String!
   name: String
   direct: Boolean!
+  "When the other person last wrote, in milliseconds; null for never."
   at: Float
-  "The last thing they wrote, which only Chat's own page can read."
-  said: String
 }
 
 type OpenidToken {
   access_token: String!
-  token_type: String
-  matrix_server_name: String
-  expires_in: Float
-  user_id: String
-  display_name: String
+  token_type: String!
+  matrix_server_name: String!
+  expires_in: Int!
+  user_id: String!
+  display_name: String!
 }
 
 type ChatRoom {
@@ -114,14 +114,14 @@ input OfficeRoomInput {
 }
 
 type OfficeSync {
-  "What the pass changed."
-  synced: JSON
+  "How many rooms the pass brought in step."
+  synced: Int!
 }
 
 type OfficeCommentPosted {
   room: String!
-  eventId: String
-  permalink: String
+  eventId: String!
+  permalink: String!
 }
 
 input OfficeCommentInput {
@@ -130,4 +130,6 @@ input OfficeCommentInput {
   anchor: String!
   quote: String!
   text: String!
+  "The name it is signed with; left out, the person's own."
+  author: String
 }

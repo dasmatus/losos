@@ -5,9 +5,44 @@ extend type Query {
 
 extend type Mutation {
   "Sell storage or compute this box already shares on the mesh."
-  marketListingCreate(input: MarketListingCreateInput!): MarketAction! @route(is: "POST /api/market/listings")
+  marketListingCreate(input: MarketListingCreateInput!): MarketListed! @route(is: "POST /api/market/listings")
   "Stop selling a listing; paid orders keep their units."
   marketListingClose(input: MarketListingCloseInput!): MarketAction! @route(is: "POST /api/market/listings/close")
   "Buy units of a listing; the answer carries the USDC invoice to pay."
-  marketOrder(input: MarketOrderInput!): MarketAction! @route(is: "POST /api/market/orders")
+  marketOrder(input: MarketOrderInput!): MarketCheckout! @route(is: "POST /api/market/orders")
+}
+
+"The edge took the change. A market that is off refuses it with an error instead."
+type MarketAction {
+  available: Boolean!
+}
+
+type MarketListed {
+  available: Boolean!
+  "What marketListingClose and vmListingClose take."
+  listing_id: String!
+}
+
+"An order waiting for its payment. Amounts are in the currency's minor unit."
+type MarketCheckout {
+  available: Boolean!
+  "test or live."
+  mode: String
+  order_id: String!
+  amount: Float!
+  fee: Float!
+  currency: String!
+  "The USDC invoice the owner's wallet pays."
+  stablecoin: StablecoinInvoice!
+}
+
+"What this box's sales hold for it once the edge has paid out what was ready."
+type MarketReleased {
+  available: Boolean!
+  held: Float!
+  ready: Float!
+  paying: Float!
+  "Unix seconds: when the next running slot ends."
+  next_at: Float
+  auto_after_secs: Float!
 }

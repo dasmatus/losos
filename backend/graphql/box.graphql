@@ -41,7 +41,7 @@ type State {
 
 type Settings {
   sharingMyStorage: Boolean!
-  "losos.sharingLocally: share as `kindashared` with the local edge gateways of this box's own network only. Missing from an older lososd, which reads as off."
+  "Share with the local edge gateways of this box's own network only."
   sharingLocally: Boolean!
   hostName: String!
   gpuEnable: Boolean!
@@ -52,18 +52,18 @@ type Settings {
   computeWindowStart: String!
   "HH:MM. An end before the start wraps midnight."
   computeWindowEnd: String!
-  "losos.hardening.malloc — hardened_malloc; host daemons only, not pods."
+  "losos.hardening.malloc: hardened_malloc, for host daemons only."
   hardeningMalloc: Boolean!
-  "losos.hardening.nosmt — halves the core count."
+  "losos.hardening.nosmt: halves the core count."
   hardeningNosmt: Boolean!
-  "losos.hardening.usbguard — blocks USB devices absent at boot."
+  "losos.hardening.usbguard: blocks USB devices absent at boot."
   hardeningUsbguard: Boolean!
 }
 
 type Status {
   state: String!
   "0 while building (coarse), 100 on success."
-  progress: Float!
+  progress: Int!
   "Human-readable; on failure the last rebuild log line."
   message: String!
   "Which rebuild this describes. Absent when state is 'idle'."
@@ -71,6 +71,7 @@ type Status {
 }
 
 type Storage {
+  "Each is null when the box could not read it."
   totalBytes: Float
   usedBytes: Float
   "0 once the reserve has been claimed."
@@ -98,6 +99,19 @@ type DiskRow {
   "Blank, fixed and safe to add. Anything else carries a sentence in `reason`."
   blank: Boolean!
   reason: String
+  "The same as `reason`, for a program; null for a blank disk."
+  refusal: DiskRefusal
+}
+
+type DiskRefusal {
+  "notADisk, readOnly, removable, usb, tooSmall, systemDisk, partitions, partitionTable, signature, mounted or otherTransport."
+  code: String!
+  "For partitionTable: which kind."
+  table: String
+  "For signature: what was found."
+  found: String
+  "For mounted: where."
+  at: String
 }
 
 type StorageDiskAdd {
@@ -107,11 +121,14 @@ type StorageDiskAdd {
 
 input StorageDiskAddInput {
   path: String!
+  "The disk's name, typed back."
   confirm: String!
 }
 
 type Change {
   job: String!
+  "The commit in the configuration repository, or null when nothing was committed."
+  commit: String
 }
 
 input ModeChangeInput {
@@ -123,4 +140,6 @@ type FactoryReset {
   job: String!
   "Always true; tells a reset ack apart from a change ack."
   reset: Boolean!
+  "The commit in the configuration repository, or null when nothing was committed."
+  commit: String
 }

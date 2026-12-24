@@ -9,6 +9,45 @@ export interface Hive {
   peers: HivePeer[];
 }
 
+export interface HiveStorage {
+  on: boolean;
+  /** ready, degraded or stalled. */
+  state: string | null;
+  thisBox: string | null;
+  total: number | null;
+  free: number | null;
+  used: number | null;
+  /** How many copies a volume is kept in. */
+  copies: number | null;
+  /** How much new data fits in that many copies. */
+  room: number | null;
+  boxes: HiveStorageBox[] | null;
+  volumes: HiveStorageVolume[] | null;
+}
+
+export interface HiveStorageBox {
+  name: string;
+  /** It answered. */
+  on: boolean;
+  shares: boolean;
+  /** Free bytes it offers for copies. */
+  free: number;
+  /** Bytes the copies on it take. */
+  used: number;
+}
+
+export interface HiveStorageVolume {
+  name: string;
+  account: string;
+  size: number;
+  boxes: string[];
+  /** The boxes whose copy has every write. */
+  current: string[];
+  mountedOn: string | null;
+  /** ready, degraded or stalled. */
+  state: string;
+}
+
 export interface HivePeer {
   name: string;
   /** The address its link answers on, `ws://<name>:2334`. */
@@ -24,7 +63,7 @@ export interface ShowHiveCode {
 }
 
 export interface PairHive {
-  name: string;
+  name: string | null;
 }
 
 export interface PairHiveInput {

@@ -128,8 +128,15 @@ impl Route {
         }
     }
 
-    /// Everything but letters and digits, percent-encoded.
+    /// Everything but letters, digits, `-`, `_`, `.` and `~`, percent-encoded.
     fn encoded(word: &str) -> String {
-        utf8_percent_encode(word, NON_ALPHANUMERIC).to_string()
+        let reserved = &const {
+            NON_ALPHANUMERIC
+                .remove(b'-')
+                .remove(b'_')
+                .remove(b'.')
+                .remove(b'~')
+        };
+        utf8_percent_encode(word, reserved).to_string()
     }
 }

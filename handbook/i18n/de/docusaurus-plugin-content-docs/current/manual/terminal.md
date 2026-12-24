@@ -205,4 +205,5 @@ erneuert. `losos auth login` und `losos auth logout` sind dasselbe wie
 `losos login` und `losos logout`. Mit `--json` schreibt ein Befehl ein
 JSON-Objekt pro Zeile, etwa `{"event":"approve","link":"…","code":"…"}`,
 während er bei LosOS Login auf dich wartet. Wer das Token hat, kann bis zu
-eine Stunde lang als du handeln, also schreib es nirgends auf.
+eine Stunde lang als du handeln, also schreib es nirgends auf. Wie du es mit
+`curl` benutzt, zeigt [Die API der Box](../reference/api.md).

@@ -17,12 +17,14 @@ type Config {
   log: [ConfigLogEntry!]!
   sync: ConfigSync!
   upstream: ConfigUpstream!
+  "The mesh's own configuration folder; null when this box follows none."
+  mesh: ConfigMesh
 }
 
 type ConfigRepository {
   owner: String!
   name: String!
-  "The repository's page on this box: /git/<owner>/<name>."
+  "The repository's page on this box: /repos/<owner>/<name>."
   url: String!
   "The URL lososd pushes to (loopback; not for the owner)."
   clone: String!
@@ -31,7 +33,7 @@ type ConfigRepository {
 
 type ConfigHead {
   sha: String!
-  branch: String
+  branch: String!
 }
 
 type ConfigLogEntry {
@@ -62,6 +64,18 @@ type ConfigUpdateReport {
   remoteHead: String
 }
 
+type ConfigMesh {
+  "The hivemind socket the folder is reached through."
+  hivemind: String!
+  "This box's name in the folder."
+  box: String!
+  "This box's signing key, `ed25519:<base64>`, to enrol on the other boxes."
+  key: String
+  "The keys this box takes the mesh's word from."
+  trusted: [String!]!
+  report: ConfigSync!
+}
+
 type ConfigUpdate {
   "The rebuild's id, or null when the box was up to date or could not take the update."
   job: String
@@ -71,4 +85,6 @@ type ConfigUpdate {
   log: [ConfigLogEntry!]!
   sync: ConfigSync!
   upstream: ConfigUpstream!
+  "The mesh's own configuration folder; null when this box follows none."
+  mesh: ConfigMesh
 }

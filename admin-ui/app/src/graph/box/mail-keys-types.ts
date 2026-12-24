@@ -28,7 +28,8 @@ export interface PutMailKeyInput {
 }
 
 export interface MailKeyForget {
-  key: unknown;
+  /** Always null: the key is gone. */
+  key: MailOwnKey | null;
 }
 
 export interface MailFindKeys {

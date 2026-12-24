@@ -15,6 +15,7 @@ export interface Look {
 }
 
 export interface LookBackground {
+  /** none, shipped or upload; the fields below depend on it. */
   kind: string;
   name: string | null;
   version: number | null;
@@ -59,7 +60,9 @@ export interface LookPatchInput {
 }
 
 export interface LookPatchBackgroundInput {
+  /** none or shipped. */
   kind: string;
+  /** Which shipped picture. */
   name?: string | null;
 }
 
@@ -71,8 +74,11 @@ export interface HandWidgetDraftInput {
   /** Absent for a new widget; the box mints the id. */
   id?: string | null;
   name: string;
-  span: string;
-  files: WidgetFileInput[];
+  /** half or full; half when left out. */
+  span?: string | null;
+  files?: WidgetFileInput[] | null;
+  /** In place of files: the text of its only one, index.html. */
+  source?: string | null;
 }
 
 export interface WidgetFileInput {

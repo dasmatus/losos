@@ -7,9 +7,9 @@ export interface StoreList {
   /** Total matches before paging; items.length when nothing pages. */
   total: number;
   /** More sources are still being read in the background: ask again. */
-  refreshing: boolean | null;
+  refreshing: boolean;
   /** The sources that did not load, by name. */
-  unread: string[] | null;
+  unread: string[];
   /** On the MCP list: the connection gate add-ons need. */
   gate: StoreGate | null;
   /** On the services list: the accounts a service may run as now. */
@@ -72,10 +72,17 @@ export interface StoreInstalled {
   /** Whether a copy was there already and was kept; only in the answer to storeInstall. */
   keptExisting: boolean | null;
   runAs: string | null;
+  /** How it is started: npm, pip, cargo, oci or dockerhub; absent on what runs nothing. */
+  runtime: string | null;
+  /** The package or image the runtime takes. */
+  package: string | null;
+  /** The program and its arguments, when the package's own default is not used. */
+  command: string[] | null;
 }
 
 export interface StoreInstallInput {
   itemId: string;
+  /** assistant or box. */
   target: string;
   /** Required when target is assistant. */
   assistantSlug?: string | null;
@@ -103,8 +110,9 @@ export interface StoreShare {
 
 export interface StoreShareInput {
   itemId: string;
-  /** git or link. */
+  /** repos or link. */
   mode: string;
+  /** Needed with repos, refused with link. */
   repoUrl?: string | null;
   values?: unknown;
   /** RFC 3339, or null for never. */

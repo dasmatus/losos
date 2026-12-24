@@ -12,7 +12,7 @@ async fn arguments_fill_the_path_the_query_and_the_body() {
         .ask(r#"{ job(id: "a/../b?c", from: 7) { mode } }"#, json!({}))
         .await;
     let call = recorder.only_call();
-    assert_eq!(call.target, "/api/jobs/a%2F%2E%2E%2Fb%3Fc?from=7");
+    assert_eq!(call.target, "/api/jobs/a%2F..%2Fb%3Fc?from=7");
     assert_eq!(call.pattern, "/api/jobs/{id}");
 
     let recorder = Recorder::new(200, json!({ "mode": "a" }));

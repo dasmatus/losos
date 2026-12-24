@@ -1,5 +1,6 @@
 /* Made by scripts/graph.ts from backend/graphql/market-orders.graphql: change that. */
 
+import type { CoinPayment, MarketEscrow, MarketPayouts } from "./market-money-types";
 import type { CoinAddresses, UsdcPublic } from "./market-usdc-types";
 
 export interface Market {
@@ -17,6 +18,8 @@ export interface MarketShelfListing {
   unit_price: number;
   currency: string;
   available: number;
+  /** test or live: which money the edge trades in. */
+  mode: string | null;
 }
 
 export interface MarketAccount {
@@ -64,6 +67,8 @@ export interface MarketAccount {
   coin_fee_grace_secs: number | null;
   /** Buyers cannot pay this box in a coin until the fees are settled. USDC still works, and each USDC sale pays toward them. */
   coin_sales_paused: boolean | null;
+  /** test or live: which money the edge trades in. */
+  mode: string | null;
 }
 
 export interface VmUpload {
@@ -93,6 +98,8 @@ export interface MarketAccountEntitlements {
   storage_gib: number;
   compute_vcpu_hours: number;
   next_expiry: number | null;
+  /** Machine replicas paid for and still running. */
+  vm_replicas: number | null;
 }
 
 export interface MarketOrder {
@@ -125,6 +132,9 @@ export interface MarketOrder {
   escrow: MarketEscrow | null;
   /** Unix seconds. While the payment is held: when the edge pays the seller by itself, if the seller has not asked sooner. */
   payout_at: number | null;
+  listing_id: string | null;
+  /** Whether the volume answered the edge's last probe; absent until one ran. */
+  volume_ok: boolean | null;
 }
 
 export interface VmOrderInfo {
@@ -137,45 +147,4 @@ export interface VmOrderInfo {
   created: boolean;
   /** The order lapsed and every replica was stopped. */
   halted: boolean;
-}
-
-export interface CoinPayment {
-  coin: string;
-  address: string;
-  amount: string;
-  /** The payment link with the exact amount (BIP 21 for Bitcoin). */
-  uri: string;
-  /** Unix seconds. The quote holds until then. */
-  pay_before: number;
-  state: string;
-  paid: string;
-  /** What is owed when short: the quote, or the price now when late. */
-  due: string | null;
-  /** Paid over the quote, for a person to refund. */
-  extra: string | null;
-  confirmations: number | null;
-  required: number;
-  txs: string[];
-}
-
-export interface MarketEscrow {
-  network: string;
-  deposit: number;
-  step: string;
-  reason: string | null;
-  /** On a split, what goes back to the buyer, minor units. */
-  refund: number | null;
-}
-
-export interface MarketPayouts {
-  /** Held for slots still running. */
-  held: number;
-  /** From slots that are over: Pay out sends it now. */
-  ready: number;
-  /** On its way to the seller. */
-  paying: number;
-  /** Unix seconds: when the next running slot ends. */
-  next_at: number | null;
-  /** The edge pays out by itself this long after a slot ends. */
-  auto_after_secs: number;
 }

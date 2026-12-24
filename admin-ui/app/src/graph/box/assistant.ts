@@ -18,7 +18,7 @@ export function assistantAskRead<T = AssistantAsk>(given: { id: string }, option
   return box.ask("assistantAskRead", "query assistantAskRead($id: String!) { assistantAskRead(id: $id) { id state answer cut thinking repeated error } }", given, options);
 }
 
-/** Ask the box's writing assistant about some sources; poll assistant_ask_read for the answer. */
+/** Ask the box's writing assistant about some sources; poll assistantAskRead for the answer. */
 export function assistantAsk<T = AssistantAsk>(given: { input: AssistantAskInput }, options: AskOptions = {}): Promise<T> {
   return box.ask("assistantAsk", "mutation assistantAsk($input: AssistantAskInput!) { assistantAsk(input: $input) { id state answer cut thinking repeated error } }", given, options);
 }

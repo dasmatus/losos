@@ -1,13 +1,14 @@
 /* Made by scripts/graph.ts from backend/graphql/sign-in-rules.graphql: change that. */
 
 export interface LoginRulesInput {
-  twoFactor: boolean;
+  /** Off when left out: send both, since each save replaces the two. */
+  twoFactor?: boolean | null;
   /** A password runs out this many days after it was set; 0 never. */
-  passwordDays: number;
+  passwordDays?: number | null;
 }
 
 export interface PasswordRulesKept {
-  rules: Rule[] | null;
+  rules: Rule[];
 }
 
 export interface Rule {
@@ -28,11 +29,12 @@ export interface Check {
 
 export interface PasswordRulesSetInput {
   rules: PasswordRulesSetRulesInput;
-  example: string;
+  /** Needed as soon as there is a rule. */
+  example?: string | null;
 }
 
 export interface PasswordRulesSetRulesInput {
-  rules: RuleInput[];
+  rules?: RuleInput[] | null;
 }
 
 export interface RuleInput {

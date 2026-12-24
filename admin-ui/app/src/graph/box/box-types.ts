@@ -8,7 +8,7 @@ export interface State {
 
 export interface Settings {
   sharingMyStorage: boolean;
-  /** losos.sharingLocally: share as `kindashared` with the local edge gateways of this box's own network only. Missing from an older lososd, which reads as off. */
+  /** Share with the local edge gateways of this box's own network only. */
   sharingLocally: boolean;
   hostName: string;
   gpuEnable: boolean;
@@ -19,11 +19,11 @@ export interface Settings {
   computeWindowStart: string;
   /** HH:MM. An end before the start wraps midnight. */
   computeWindowEnd: string;
-  /** losos.hardening.malloc — hardened_malloc; host daemons only, not pods. */
+  /** losos.hardening.malloc: hardened_malloc, for host daemons only. */
   hardeningMalloc: boolean;
-  /** losos.hardening.nosmt — halves the core count. */
+  /** losos.hardening.nosmt: halves the core count. */
   hardeningNosmt: boolean;
-  /** losos.hardening.usbguard — blocks USB devices absent at boot. */
+  /** losos.hardening.usbguard: blocks USB devices absent at boot. */
   hardeningUsbguard: boolean;
 }
 
@@ -38,6 +38,7 @@ export interface Status {
 }
 
 export interface Storage {
+  /** Each is null when the box could not read it. */
   totalBytes: number | null;
   usedBytes: number | null;
   /** 0 once the reserve has been claimed. */
@@ -65,6 +66,19 @@ export interface DiskRow {
   /** Blank, fixed and safe to add. Anything else carries a sentence in `reason`. */
   blank: boolean;
   reason: string | null;
+  /** The same as `reason`, for a program; null for a blank disk. */
+  refusal: DiskRefusal | null;
+}
+
+export interface DiskRefusal {
+  /** notADisk, readOnly, removable, usb, tooSmall, systemDisk, partitions, partitionTable, signature, mounted or otherTransport. */
+  code: string;
+  /** For partitionTable: which kind. */
+  table: string | null;
+  /** For signature: what was found. */
+  found: string | null;
+  /** For mounted: where. */
+  at: string | null;
 }
 
 export interface StorageDiskAdd {
@@ -74,11 +88,14 @@ export interface StorageDiskAdd {
 
 export interface StorageDiskAddInput {
   path: string;
+  /** The disk's name, typed back. */
   confirm: string;
 }
 
 export interface Change {
   job: string;
+  /** The commit in the configuration repository, or null when nothing was committed. */
+  commit: string | null;
 }
 
 export interface ModeChangeInput {
@@ -90,4 +107,6 @@ export interface FactoryReset {
   job: string;
   /** Always true; tells a reset ack apart from a change ack. */
   reset: boolean;
+  /** The commit in the configuration repository, or null when nothing was committed. */
+  commit: string | null;
 }

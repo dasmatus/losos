@@ -40,12 +40,6 @@ export interface CoinAddresses {
   zec: string | null;
 }
 
-export interface MarketAction {
-  available: boolean;
-  /** Set on an order: the USDC invoice the owner's wallet pays. */
-  stablecoin: StablecoinInvoice | null;
-}
-
 export interface StablecoinInvoice {
   order_id: string;
   order_id_hash: string;

@@ -7,12 +7,14 @@ export interface Config {
   log: ConfigLogEntry[];
   sync: ConfigSync;
   upstream: ConfigUpstream;
+  /** The mesh's own configuration folder; null when this box follows none. */
+  mesh: ConfigMesh | null;
 }
 
 export interface ConfigRepository {
   owner: string;
   name: string;
-  /** The repository's page on this box: /git/<owner>/<name>. */
+  /** The repository's page on this box: /repos/<owner>/<name>. */
   url: string;
   /** The URL lososd pushes to (loopback; not for the owner). */
   clone: string;
@@ -21,7 +23,7 @@ export interface ConfigRepository {
 
 export interface ConfigHead {
   sha: string;
-  branch: string | null;
+  branch: string;
 }
 
 export interface ConfigLogEntry {
@@ -52,6 +54,18 @@ export interface ConfigUpdateReport {
   remoteHead: string | null;
 }
 
+export interface ConfigMesh {
+  /** The hivemind socket the folder is reached through. */
+  hivemind: string;
+  /** This box's name in the folder. */
+  box: string;
+  /** This box's signing key, `ed25519:<base64>`, to enrol on the other boxes. */
+  key: string | null;
+  /** The keys this box takes the mesh's word from. */
+  trusted: string[];
+  report: ConfigSync;
+}
+
 export interface ConfigUpdate {
   /** The rebuild's id, or null when the box was up to date or could not take the update. */
   job: string | null;
@@ -61,4 +75,6 @@ export interface ConfigUpdate {
   log: ConfigLogEntry[];
   sync: ConfigSync;
   upstream: ConfigUpstream;
+  /** The mesh's own configuration folder; null when this box follows none. */
+  mesh: ConfigMesh | null;
 }

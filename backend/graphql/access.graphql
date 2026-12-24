@@ -38,7 +38,7 @@ input AgentGrantsInput {
 
 type Access {
   "This box's own OpenPGP key, which the client pins on first contact."
-  hostKey: AccessHostKey
+  hostKey: AccessHostKey!
   keys: [AccessKey!]!
   tokens: [AccessToken!]!
 }
@@ -67,6 +67,8 @@ type AccessToken {
   expires: Float
   "Unix seconds, or null for a token never used."
   lastUsed: Float
+  "Who made it and whom it acts as; null for one made with the spare key."
+  owner: String
 }
 
 type AccessTokenCreated {
@@ -78,8 +80,10 @@ type AccessTokenCreated {
 input AccessTokenInput {
   name: String!
   fingerprint: String!
+  "read or full."
   scope: String!
-  expiresInDays: Float
+  "Left out: it does not expire."
+  expiresInDays: Int
 }
 
 type AccessTokenRevoke {

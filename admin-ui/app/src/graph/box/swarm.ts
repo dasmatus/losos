@@ -8,14 +8,14 @@ export function swarmStatus<T = SwarmStatus>(options: AskOptions = {}): Promise<
   return box.ask("swarmStatus", "query swarmStatus { swarmStatus { available state cluster advertiseAddr managers workerToken managerToken nodes { id hostname role status availability addr } } }", {}, options);
 }
 
-/** The box's Swarm overlay networks: the tasks behind each service address, and the boxes the encrypted data path reaches. */
+/** The box's Swarm overlay networks, the boxes on each, and the boxes the encrypted data path reaches. */
 export function swarmNetworks<T = SwarmNetworks>(options: AskOptions = {}): Promise<T> {
-  return box.ask("swarmNetworks", "query swarmNetworks { swarmNetworks { daemons { account networks { name ingress services { name address tasks } } address boxes { address at } waiting } } }", {}, options);
+  return box.ask("swarmNetworks", "query swarmNetworks { swarmNetworks { daemons { account networks { name boxes } address boxes { address at } waiting } } }", {}, options);
 }
 
 /** Start a Docker Swarm on this box as its first manager. */
-export function swarmStart<T = SwarmStatus>(given: { input: SwarmStartInput }, options: AskOptions = {}): Promise<T> {
-  return box.ask("swarmStart", "mutation swarmStart($input: SwarmStartInput!) { swarmStart(input: $input) { available state cluster advertiseAddr managers workerToken managerToken nodes { id hostname role status availability addr } } }", given, options);
+export function swarmStart<T = SwarmStatus>(given: { input?: SwarmStartInput | null } = {}, options: AskOptions = {}): Promise<T> {
+  return box.ask("swarmStart", "mutation swarmStart($input: SwarmStartInput) { swarmStart(input: $input) { available state cluster advertiseAddr managers workerToken managerToken nodes { id hostname role status availability addr } } }", given, options);
 }
 
 /** Join this box to another Docker Swarm with its manager address and token. */

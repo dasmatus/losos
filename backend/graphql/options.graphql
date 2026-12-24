@@ -18,7 +18,7 @@ extend type Mutation {
 
 type Options {
   available: Boolean!
-  version: Float!
+  version: Int!
   options: [OptionDoc!]!
   "Assignments in overrides.nix for names the box declares no option for."
   stray: [OptionsStrayItem!]!

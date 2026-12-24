@@ -15,8 +15,8 @@ extend type Mutation {
 type Edge {
   "At least one edge answered. The one bit the gate reads."
   reachable: Boolean!
-  "At least one edge is a local edge gateway (its link is secondary): the bit the kindashared gate reads. Missing from an older lososd."
-  localGateway: Boolean
+  "At least one edge is a local edge gateway (its link is secondary): the bit the kindashared gate reads."
+  localGateway: Boolean!
   "At least one edge is official: the bit the market gate reads."
   official: Boolean!
   "Every edge that answered, LAN first."
@@ -27,30 +27,30 @@ type Edge {
   configuredUrl: String
   "Unix seconds of the scan; null before the first."
   checkedAt: Float
-  "Searching / found / none, plus when the last browse finished. Missing from an older lososd: the pane derives it from reachable and checkedAt. Never names a host."
-  discovery: EdgeDiscovery
-  "The registrar URL the owner last connected to, or null when the path is chosen automatically. Missing from an older lososd."
+  "Searching / found / none, plus when the last browse finished."
+  discovery: EdgeDiscovery!
+  "The registrar URL the owner last connected to, or null when the path is chosen automatically."
   preferredUrl: String
   "The edge this box uses, or null when none answers."
   path: EdgePath
   "The secondary clusters in reach."
-  clusters: [EdgeCluster!]
+  clusters: [EdgeCluster!]!
   "The secondary cluster this box belongs to; kept while none of its gateways answers."
   cluster: String
   "The edge a live custom domain holds this box to, or null."
   held: String
   "The banned edge this box moved off on the last choice, or null."
   leftBanned: String
-  "Whether a company edge may manage this box. Missing on a box whose lososd predates the switch."
-  manage: EdgeManage
-  "Unix seconds when the box turned sharing off by itself because no edge answered; it turns it back on a minute after one does. Null when not paused, missing from an older lososd."
+  "Whether a company edge may manage this box."
+  manage: EdgeManage!
+  "Unix seconds when the box turned sharing off by itself because no edge answered; it turns it back on a minute after one does. Null when not paused."
   sharingPausedAt: Float
   "The same for sharing with this network (`sharingLocally`): when the box turned it off because no local edge gateway answered."
   localSharingPausedAt: Float
-  "Whether this box ends TLS for its public names itself, so the edge only passes encrypted bytes through (modules/public-tls.nix). Missing from an older lososd."
-  publicTls: PublicTls
-  "True on a box built with `losos.edgeless`: it looks for no edge, and settings only an edge can serve stay off. Missing from an older lososd."
-  edgeless: Boolean
+  "Whether this box ends TLS for its public names itself, so the edge only passes encrypted bytes through (modules/public-tls.nix)."
+  publicTls: PublicTls!
+  "True on a box built with `losos.edgeless`: it looks for no edge, and settings only an edge can serve stay off."
+  edgeless: Boolean!
 }
 
 type EdgeProxy {
@@ -64,9 +64,9 @@ type EdgeProxy {
   url: String!
   source: String!
   "Found on the LAN with its registrar and tunnel on this box's own networks: the only kind of edge that may manage the box."
-  onNetwork: Boolean
-  "Secondary for a local edge gateway, tertiary for an official edge. Missing on a box whose lososd predates the tiers."
-  tier: String
+  onNetwork: Boolean!
+  "Secondary for a local edge gateway, tertiary for an official edge."
+  tier: String!
   "The secondary cluster a gateway belongs to."
   cluster: String
   "The gateway's name in it."
@@ -74,16 +74,21 @@ type EdgeProxy {
   "The official cluster (edges behind one load balancer) an official edge sits in."
   officialCluster: String
   "How long GET /health took, in milliseconds."
-  latencyMs: Float
+  latencyMs: Int
+  "Where its tunnel server listens, `host:port`; null when this box knows no endpoint for it."
+  tunnel: String
   "What /health named as its version, when it said."
   version: String
 }
 
 type EdgeProxyGateway {
+  "trusted, refused or disabled; the fields below depend on it."
   state: String!
   owner: String
   fingerprint: String
   image: String
+  "The pin of the TLS key it signed, for a trusted one."
+  tls_key: String
   code: String
   reason: String
   since: Float
@@ -100,7 +105,7 @@ type EdgePath {
   url: String!
   source: String!
   tunnel: String!
-  tier: String
+  tier: String!
   cluster: String
   member: String
   officialCluster: String
@@ -132,6 +137,7 @@ type PublicTls {
   own: [String!]
   "RFC 3339 time of the last look from outside, or null."
   checkedAt: String
+  "What that look found, by name: ok, unreachable or foreign."
   seen: JSON!
 }
 
@@ -149,6 +155,7 @@ type EdgeClustered {
 }
 
 input EdgeClusterInput {
+  "Send null to let the box settle anew; leaving it out is refused."
   cluster: String
 }
 
@@ -159,5 +166,6 @@ type EdgePathChosen {
 }
 
 input EdgePathInput {
+  "Send null to forget the edge; leaving it out is refused."
   url: String
 }

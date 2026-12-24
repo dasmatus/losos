@@ -8,7 +8,7 @@ extend type Query {
 }
 
 extend type Mutation {
-  "One write to an app's data, as the app itself would make it."
+  "One write to an app's data. Answers one key: item, removed, items or value."
   userAppDataWrite(id: String!, input: AppDataOpInput!): JSON! @route(is: "POST /api/user-apps/{id}/data")
   "Save one of Your apps: a React component in JSX, checked and compiled on the box."
   userAppSave(input: UserAppSaveInput!): UserAppSave! @route(is: "POST /api/user-apps")
@@ -32,10 +32,10 @@ type UserAppSummary {
 }
 
 type UserAppsLimits {
-  apps: Float!
-  nameChars: Float!
-  sourceBytes: Float!
-  dataBytes: Float!
+  apps: Int!
+  nameChars: Int!
+  sourceBytes: Int!
+  dataBytes: Int!
 }
 
 type UserAppRead {
@@ -71,6 +71,7 @@ type AppData {
 }
 
 input AppDataOpInput {
+  "add, update, remove, replace or set."
   op: String!
   collection: String
   value: JSON

@@ -9,10 +9,10 @@ export interface People {
   you: string | null;
   /** The parts of the box a person can be given one by one. */
   sections: string[];
-  /** LosOS Login's rules; missing on a lososd that predates them. */
-  rules: LoginRules | null;
-  /** Roles saved under a name; missing on an older lososd. */
-  roles: CustomRole[] | null;
+  /** LosOS Login's rules. */
+  rules: LoginRules;
+  /** Roles saved under a name. */
+  roles: CustomRole[];
   people: PersonEntry[];
 }
 
@@ -68,7 +68,7 @@ export interface PostPerson {
 
 export interface NewPersonInput {
   name: string;
-  displayName: string;
+  displayName?: string | null;
   password: string;
   groups: string[];
 }
@@ -121,6 +121,7 @@ export interface PersonAge {
 
 export interface PersonAgeInput {
   name: string;
+  /** adult or child; send null to clear the mark, since leaving it out is refused. */
   age?: string | null;
 }
 

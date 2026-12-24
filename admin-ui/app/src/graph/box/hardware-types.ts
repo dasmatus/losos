@@ -13,6 +13,7 @@ export interface LabCatalogue {
 export interface LabOrder {
   available: boolean;
   order_id: string | null;
+  /** In hundredths of the currency. */
   amount: number | null;
   currency: string | null;
   chains: LabChain[] | null;
@@ -21,8 +22,13 @@ export interface LabOrder {
 export interface LabChain {
   network: string;
   name: string;
-  chain_id: number;
+  /** evm or solana. */
+  family: string;
+  /** Null on a network that is not EVM. */
+  chain_id: number | null;
   usdc: string;
+  /** The escrow contract, or null where there is none. */
+  pay: string | null;
   treasury: string;
 }
 

@@ -1,7 +1,7 @@
 /* Made by scripts/graph.ts from backend/graphql/search.graphql: change that. */
 
 export interface ContactsSuggest {
-  contacts: ContactSuggestion[] | null;
+  contacts: ContactSuggestion[];
 }
 
 export interface ContactSuggestion {

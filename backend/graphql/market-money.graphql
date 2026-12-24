@@ -2,7 +2,7 @@ extend type Mutation {
   "Sets the payout address, proved by a wallet signature."
   marketPayoutSet(input: PostMarketPayoutInput!): MarketAction! @route(is: "POST /api/market/payout")
   "Pay this box now for its sales whose slots are over."
-  marketRelease: MarketAction! @route(is: "POST /api/market/release")
+  marketRelease: MarketReleased! @route(is: "POST /api/market/release")
   "Count a mined USDC transfer against a market order."
   marketConfirm(input: MarketConfirmInput!): MarketAction! @route(is: "POST /api/market/confirm")
   "Count a USDC transfer against the platform fees owed on coin sales."
@@ -22,19 +22,17 @@ extend type Mutation {
 input PostMarketPayoutInput {
   address: String!
   signature: String!
-  family: String!
+  family: String
 }
 
 input MarketConfirmInput {
   order_id: String!
   tx: String!
-  network: String!
+  network: String
 }
 
 type MarketFeesPay {
   available: Boolean!
-  "Set on an order: the USDC invoice the owner's wallet pays."
-  stablecoin: StablecoinInvoice
   paid: Float!
   credited: Float!
   owed: Float!
@@ -42,13 +40,14 @@ type MarketFeesPay {
 
 input MarketFeesPayInput {
   tx: String!
-  network: String!
+  network: String
 }
 
 input PostMarketCoinKeyInput {
   coin: String!
   key: String!
-  view_key: JSON
+  "The private view key; Monero needs it."
+  view_key: String
 }
 
 input MarketCoinPayInput {
@@ -59,18 +58,20 @@ input MarketCoinPayInput {
 type Rpc {
   result: JSON
   error: RpcError
+  jsonrpc: String
+  id: JSON
 }
 
 type RpcError {
-  code: Float
+  code: Int
   message: String
   data: JSON
 }
 
 input PostMarketRpcInput {
-  network: String!
+  network: String
   method: String!
-  params: [JSON!]!
+  params: [JSON]!
 }
 
 type OnrampOrder {
@@ -84,7 +85,7 @@ type OnrampOrder {
   network: String!
   stage: String!
   "Binance's own status number."
-  status: Float!
+  status: Int!
   "USDC bought, as Binance writes it."
   usdc: String
   "The withdrawal's transaction on Base."
@@ -98,4 +99,72 @@ input MarketOnrampInput {
 
 input MarketOnrampStatusInput {
   order_id: String!
+}
+
+type CoinPayment {
+  coin: String!
+  address: String!
+  amount: String!
+  "The payment link with the exact amount (BIP 21 for Bitcoin)."
+  uri: String!
+  "Unix seconds. The quote holds until then."
+  pay_before: Float!
+  state: String!
+  paid: String!
+  "What is owed when short: the quote, or the price now when late."
+  due: String
+  "Paid over the quote, for a person to refund."
+  extra: String
+  confirmations: Int
+  required: Int!
+  txs: [String!]!
+}
+
+type MarketEscrow {
+  network: String!
+  deposit: Float!
+  step: String!
+  reason: String
+  "On a split, what goes back to the buyer, minor units."
+  refund: Float
+  "The account that holds a deposit on Solana."
+  account: String
+  "Unix seconds, on Solana: when the buyer can take the deposit back alone."
+  deadline: Float
+  "The edge's last release or refund transaction, until it is mined."
+  tx: String
+  "Unix seconds the edge sent it."
+  sent_at: Float
+  "The two boxes' escrow keys and the gross, as the chain wrote them."
+  keys: MarketEscrowKeys
+  "The box signature the edge's next call carries."
+  approval: MarketEscrowApproval
+}
+
+type MarketPayouts {
+  "Held for slots still running."
+  held: Float!
+  "From slots that are over: Pay out sends it now."
+  ready: Float!
+  "On its way to the seller."
+  paying: Float!
+  "Unix seconds: when the next running slot ends."
+  next_at: Float
+  "The edge pays out by itself this long after a slot ends."
+  auto_after_secs: Float!
+}
+
+type MarketEscrowKeys {
+  buyer_box: String!
+  seller_box: String!
+  "USDC base units."
+  gross: Float!
+}
+
+type MarketEscrowApproval {
+  "What goes back to the buyer, USDC base units: 0 is a release."
+  refund: Float!
+  "buyer or seller."
+  by: String!
+  signature: String!
 }
