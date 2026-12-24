@@ -1,0 +1,11 @@
+query {
+  storageDisks {
+    disks {
+      path
+      name
+      sizeBytes
+      blank
+      reason
+    }
+  }
+}

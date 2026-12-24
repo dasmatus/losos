@@ -6,6 +6,7 @@
 mod answer;
 mod builder;
 mod field;
+mod operation;
 mod place;
 mod request;
 mod route;
@@ -14,6 +15,7 @@ mod size;
 
 pub use answer::Answer;
 pub use builder::BadSchema;
+pub use operation::{Operation, Operations};
 pub use request::{Asked, Refused};
 pub use route::{Call, Payload, Route};
 pub use schema::{Carried, Carrier, Schema};
