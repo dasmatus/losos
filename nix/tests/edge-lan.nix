@@ -20,7 +20,7 @@
 #      it is the /health probe that decides) and within two scan periods
 #      `/api/edge` says no edge, `lanSearched` still true;
 #   5. `POST /api/change {mesh}` is now 409 with `edgeRequired`, an apply
-#      that turns `losos.cluster.enable` on is 409, an apply that changes only
+#      that joins the mesh under a stock name is 409, one that changes only
 #      the hostname is accepted, and state.json still says what it said;
 #   6. the edge returns and the gate reopens;
 #   7. the open gateway: the registrar is one the box vets for itself
@@ -305,8 +305,8 @@ pkgs.testers.nixosTest {
       "}\n"
     )
     code, body = api("POST", "/api/apply", joining, ctype="text/plain")
-    assert code == "409", f"apply joining the mesh with no edge answered {code}: {body!r}"
-    assert json.loads(body)["setting"] == "losos.cluster.enable", body
+    assert code == "409", f"apply joining the mesh as mattbox answered {code}: {body!r}"
+    assert json.loads(body)["meshNotReady"] is True, body
     after = box.succeed("cat /var/lib/losos/state.json")
     assert before == after, f"state.json changed on a refused request:\n{before}\n{after}"
     assert "cluster.enable = true" not in box.succeed(
