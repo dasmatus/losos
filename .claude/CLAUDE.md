@@ -243,7 +243,7 @@ one hash, `installFor "<package>"`, the `nodeModules` passthru); `nix/tests/admi
   Matrix id `@<name>:<server>`. Calls are a MatrixRTC application of
   their own, `org.losos.call`, one slot per room (`org.losos.call#room`,
   `src/chat/rtc.ts`): `m.call` is LiveKit-only, and this one is str0m.
-  A membership is a sticky `org.matrix.msc4143.rtc.member` event (MSC4354)
+  A membership is a sticky `m.rtc.member` event (MSC4354)
   with a delayed leave (MSC4140), both of which only Synapse has; each
   publishes an `org.losos.sfu` transport, and the page always dials its own
   `/calls/api/ws`. The SFU also tells every page of a person's what rings
