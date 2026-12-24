@@ -1,7 +1,7 @@
 import { call, type Profile, type RequestOptions } from "@/lib/api";
 import type { Repo } from "@/repos/api";
 
-/* A person's own profile page (backend/src/profiles/page.rs): what they are
+/* A person's own profile page (backend/documents-core/src/profiles/page.rs): what they are
  * proud of in their own words, a box for anything else, and which parts the
  * page shows in what order. */
 

@@ -1,5 +1,5 @@
 //! The rules an administrator adds for passwords on this box, over the four
-//! every password keeps ([`Basics`]). A rule is data: a [`Check`] and maybe
+//! every password keeps ([`Secret::chosen`]). A rule is data: a [`Check`] and maybe
 //! a sentence of their own. The admin pages evaluate the same rules
 //! (`admin-ui/app/src/lib/password-rules/`), this side decides;
 //! `backend/password-rules.json` holds the cases both sides are tested on.
@@ -10,9 +10,9 @@ use alloc::{
     vec::Vec,
 };
 
+use losos_people_core::password::Secret;
 use serde::{Deserialize, Serialize};
 
-mod basics;
 mod check;
 mod elements;
 mod limits;
@@ -22,7 +22,6 @@ mod tally;
 mod tests;
 mod words;
 
-pub use basics::{Basics, PasswordSize};
 pub use check::{Check, Class};
 use limits::Limit;
 
@@ -90,8 +89,8 @@ impl PasswordRules {
         if self.rules.is_empty() {
             return Ok(());
         }
-        Basics::keep(example)
-            .and_then(|()| self.keep(example, setting))
+        Secret::chosen(example)
+            .and_then(|_| self.keep(example, setting))
             .map_err(|why| format!("the example password does not fit: {why}"))
     }
 

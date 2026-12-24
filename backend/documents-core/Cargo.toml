@@ -15,6 +15,7 @@ license = "AGPL-3.0-or-later"
 base64 = { version = "0.23", default-features = false, features = ["alloc"] }
 chrono = { version = "0.4", default-features = false, features = ["alloc"] }
 form_urlencoded = { version = "1", default-features = false, features = ["alloc"] }
+losos-people-core = { path = "../people-core" }
 losos-names = { path = "../plugins/names" }
 regex = { version = "1", default-features = false, features = ["unicode"] }
 serde = { workspace = true }

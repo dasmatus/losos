@@ -30,11 +30,7 @@ impl Piece {
             return Vec::new();
         }
         let (_, components) = Component::all(&lines);
-        let zones: Vec<(String, &Component)> = components
-            .iter()
-            .filter(|component| component.name == "VTIMEZONE")
-            .filter_map(|zone| Some((zone.first("TZID")?.value.trim().into(), zone)))
-            .collect();
+        let zones = Zones::of(&components);
         let mut order: Vec<String> = Vec::new();
         let mut by_uid: BTreeMap<String, Vec<&Component>> = BTreeMap::new();
         for component in &components {
@@ -73,15 +69,10 @@ impl Piece {
             })
     }
 
-    fn of(components: &[&Component], uid: String, zones: &[(String, &Component)]) -> Piece {
+    fn of(components: &[&Component], uid: String, zones: &Zones) -> Piece {
         let mut out = Calendar::opening();
-        for (name, zone) in zones {
-            if components
-                .iter()
-                .any(|component| component.names_zone(name))
-            {
-                out.extend(zone.lines.iter().cloned());
-            }
+        for zone in zones.named_in(components) {
+            out.extend(zone.lines.iter().cloned());
         }
         let has_uid = components
             .iter()
@@ -104,11 +95,36 @@ impl Piece {
     }
 }
 
-impl Component {
-    /// Whether a line of it is in the zone called `name`.
-    fn names_zone(&self, name: &str) -> bool {
-        self.lines
-            .iter()
-            .any(|line| Line::parse(line).param("TZID") == Some(name))
+/// A file's VTIMEZONEs by the name in their TZID, each with its place in
+/// the file.
+struct Zones<'a>(BTreeMap<String, Vec<(usize, &'a Component)>>);
+
+impl<'a> Zones<'a> {
+    fn of(components: &'a [Component]) -> Self {
+        let mut by_name: BTreeMap<String, Vec<(usize, &Component)>> = BTreeMap::new();
+        for (place, zone) in components.iter().enumerate() {
+            if zone.name != "VTIMEZONE" {
+                continue;
+            }
+            if let Some(line) = zone.first("TZID") {
+                let name = line.value.trim().into();
+                by_name.entry(name).or_default().push((place, zone));
+            }
+        }
+        Zones(by_name)
+    }
+
+    /// The zones `components` name, in the file's order. Each line is read
+    /// once, however many zones the file has.
+    fn named_in(&self, components: &[&Component]) -> impl Iterator<Item = &'a Component> {
+        let mut found: BTreeMap<usize, &'a Component> = BTreeMap::new();
+        if !self.0.is_empty() {
+            for line in components.iter().flat_map(|component| &component.lines) {
+                let line = Line::parse(line);
+                let zones = line.param("TZID").and_then(|name| self.0.get(name));
+                found.extend(zones.into_iter().flatten().copied());
+            }
+        }
+        found.into_values()
     }
 }

@@ -6631,6 +6631,7 @@ dependencies = [
  "losos-report",
  "losos-sheets-core",
  "losos-sign-in-core",
+ "losos-states",
  "losos-trace",
  "losos-unit-watch",
  "losos-widget",
@@ -6673,6 +6674,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "losos-db"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "rusqlite",
+ "rustix 1.1.6",
+ "tempfile",
+ "thiserror 2.0.21",
+ "turso",
+]
+
+[[package]]
 name = "losos-documents-core"
 version = "0.1.0"
 dependencies = [
@@ -6680,6 +6693,7 @@ dependencies = [
  "chrono",
  "form_urlencoded",
  "losos-names",
+ "losos-people-core",
  "regex",
  "serde",
  "serde_json",
@@ -6911,6 +6925,7 @@ version = "0.1.0"
 dependencies = [
  "losos-ai-guard",
  "losos-plugin",
+ "losos-states",
  "serde",
  "serde_json",
 ]
@@ -6923,6 +6938,7 @@ dependencies = [
  "losos-page",
  "losos-plugin",
  "losos-report",
+ "losos-states",
  "serde",
  "serde_json",
 ]
@@ -7091,6 +7107,7 @@ dependencies = [
  "k256 0.14.0",
  "losos-access",
  "losos-jobs",
+ "losos-states",
  "md-5",
  "miette",
  "orchard",
@@ -7158,6 +7175,14 @@ dependencies = [
  "sha1",
  "sha2 0.11.3",
  "tracing",
+]
+
+[[package]]
+name = "losos-states"
+version = "0.1.0"
+dependencies = [
+ "serde",
+ "serde_json",
 ]
 
 [[package]]
