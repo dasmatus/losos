@@ -74,11 +74,13 @@ mutation.
   GraphQL saves the caller bytes and requests. It saves the box no work.
 - The schema and the Rust can drift apart, since nothing generates one from
   the other. lososd's tests fail when a route in `backend/sections.json` is
-  neither a field nor in `kept.json`, when it is both, when the schema names
-  an unknown route, and when a field's name differs from the AI tool's for
+  neither a field nor in `kept.json`, when it has two fields, when the schema
+  names an unknown route, and when a field's name differs from the AI tool's for
   the same route. They also fail when the files make no schema.
-- No test compares the types with what a route answers. A missing value the
-  schema promises becomes an error that names the field when someone asks for
-  it. A key the schema leaves out is never offered, and nothing reports it.
-  Whoever changes an answer changes the `.graphql` file with it.
+- `nix/tests/graphql.nix` boots a box and compares every read that needs no
+  argument with its route: missing keys, wrong types and forbidden nulls. It
+  does not run in CI, and it skips reads with a required argument and all
+  changes. There, a missing value the schema promises becomes an error that
+  names the field. Whoever changes an answer changes the `.graphql` file with
+  it.
 - A new route needs one more line. [graphql.md](../graphql.md) says which.
