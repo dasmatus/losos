@@ -4,32 +4,8 @@
 use super::{json_body, list, locked, ok, param, path_param, store_error, Call};
 use crate::cloud::store::{clean_path, StoreError};
 use actix_web::{web, HttpResponse};
-use serde::Deserialize;
+use losos_cloud_core::api::{Favorite, FromTo, Lists, Media, PathBody, Paths};
 use serde_json::json;
-
-#[derive(Deserialize)]
-struct PathBody {
-    path: String,
-}
-
-#[derive(Deserialize)]
-struct FromTo {
-    from: String,
-    to: String,
-    #[serde(default)]
-    overwrite: bool,
-}
-
-#[derive(Deserialize)]
-struct Paths {
-    paths: Vec<String>,
-}
-
-#[derive(Deserialize)]
-struct Favorite {
-    path: String,
-    favorite: bool,
-}
 
 impl Call<'_> {
     /// `files/…`, but the content and its versions.
@@ -156,30 +132,19 @@ impl Call<'_> {
                     Err(e) => store_error(&e),
                 }
             }
-            ("GET", ["files", "recent"]) => list(store.recent(login, 100)),
+            ("GET", ["files", "recent"]) => list(store.recent(login, Lists::recent())),
             ("GET", ["files", "favorites"]) => list(store.favorites(login)),
             ("GET", ["files", "search"]) => {
                 let q = param(req, "q").unwrap_or_default();
                 if q.trim().is_empty() {
                     return Ok(ok(json!({ "entries": [] })));
                 }
-                let limit = param(req, "limit")
-                    .and_then(|v| v.parse::<usize>().ok())
-                    .unwrap_or(200)
-                    .clamp(1, 200);
+                let limit = Lists::search(param(req, "limit").as_deref());
                 list(store.search(login, q.trim(), limit))
             }
             ("GET", ["files", "media"]) => {
-                let kinds: &[&str] = match param(req, "kind").as_deref() {
-                    Some("video") => &["video/"],
-                    Some("audio") => &["audio/"],
-                    Some("image") => &["image/"],
-                    _ => &["image/", "video/"],
-                };
-                let limit = param(req, "limit")
-                    .and_then(|l| l.parse().ok())
-                    .unwrap_or(500usize)
-                    .min(5000);
+                let kinds = Media::prefixes(param(req, "kind").as_deref());
+                let limit = Lists::media(param(req, "limit").as_deref());
                 list(store.by_mime_prefix(login, kinds, limit))
             }
             _ => return Err(body),

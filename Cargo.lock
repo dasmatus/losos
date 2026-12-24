@@ -6579,6 +6579,26 @@ dependencies = [
 ]
 
 [[package]]
+name = "losos-cloud-core"
+version = "0.1.0"
+dependencies = [
+ "base64 0.23.1",
+ "chrono",
+ "httpdate",
+ "losos-convert",
+ "percent-encoding",
+ "serde",
+ "serde_json",
+ "similar",
+ "thiserror 2.0.21",
+ "url",
+]
+
+[[package]]
+name = "losos-convert"
+version = "0.1.0"
+
+[[package]]
 name = "losos-credentials"
 version = "0.1.0"
 source = "git+https://github.com/losos-project/common?rev=3f38aa1b1040a428c37cf07f2204f33283270a61#3f38aa1b1040a428c37cf07f2204f33283270a61"
@@ -6613,6 +6633,8 @@ dependencies = [
  "losos-access",
  "losos-ai-guard",
  "losos-backup",
+ "losos-cloud-core",
+ "losos-convert",
  "losos-credentials",
  "losos-edge-path",
  "losos-gate",
@@ -6623,15 +6645,18 @@ dependencies = [
  "losos-logs",
  "losos-mdx",
  "losos-names",
+ "losos-office-core",
  "losos-page",
  "losos-people-core",
  "losos-plugin-host",
  "losos-report",
+ "losos-search-core",
  "losos-sheets-core",
  "losos-sign-in-core",
  "losos-trace",
  "losos-unit-watch",
  "losos-widget",
+ "losos-workbook-core",
  "mime",
  "oxc",
  "percent-encoding",
@@ -6844,6 +6869,16 @@ dependencies = [
 [[package]]
 name = "losos-names"
 version = "0.1.0"
+
+[[package]]
+name = "losos-office-core"
+version = "0.1.0"
+dependencies = [
+ "base64 0.23.1",
+ "serde",
+ "serde_json",
+ "thiserror 2.0.21",
+]
 
 [[package]]
 name = "losos-page"
@@ -7119,6 +7154,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "losos-search-core"
+version = "0.1.0"
+dependencies = [
+ "serde",
+ "serde_json",
+ "thiserror 2.0.21",
+]
+
+[[package]]
 name = "losos-sheets-core"
 version = "0.1.0"
 source = "git+https://github.com/losos-project/common?rev=3f38aa1b1040a428c37cf07f2204f33283270a61#3f38aa1b1040a428c37cf07f2204f33283270a61"
@@ -7202,6 +7246,15 @@ dependencies = [
  "syn 3.0.10",
  "wit-bindgen-core 0.64.1",
  "wit-bindgen-rust 0.64.1",
+]
+
+[[package]]
+name = "losos-workbook-core"
+version = "0.1.0"
+dependencies = [
+ "serde",
+ "serde_json",
+ "thiserror 2.0.21",
 ]
 
 [[package]]

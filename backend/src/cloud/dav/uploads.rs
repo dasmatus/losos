@@ -6,9 +6,9 @@ use super::{
     options, receive, store_error, Ctx, Space, Target,
 };
 use crate::cloud::store::StoreError;
-use crate::cloud::util::encode_path;
-use crate::cloud::xml::{Name, Response, DAV};
+use crate::cloud::xml::Response;
 use actix_web::{web, HttpResponse};
+use losos_cloud_core::dav::{Chunks as Pieces, UploadAsk};
 
 // ── Chunked uploads ─────────────────────────────────────────────────────────
 
@@ -19,31 +19,21 @@ impl Uploads {
         ctx: &Ctx<'_>,
         target: &Target,
     ) -> Result<(std::path::PathBuf, String), Box<HttpResponse>> {
-        let transfer = target.rest.split('/').next().unwrap_or_default().to_owned();
-        if transfer.is_empty() {
+        let Some(transfer) = UploadAsk::transfer(&target.rest) else {
             return Err(Box::new(method_not_allowed()));
-        }
+        };
         let dir = ctx
             .cloud
             .store
             .uploads_dir(&target.owner)
             .map_err(|e| store_error(&e))?
             .join(format!("t-{transfer}"));
-        Ok((dir, transfer))
+        Ok((dir, transfer.to_owned()))
     }
 
-    /// Chunk names in the order they are joined: by number where they are
-    /// numbers (`1`…`10000`, or older zero-padded offsets), else by name.
+    /// Chunk names in the order they are joined.
     pub fn chunk_order(names: &mut [String]) {
-        names.sort_by(|a, b| {
-            let key = |s: &str| {
-                s.split('-')
-                    .next()
-                    .and_then(|n| n.parse::<u64>().ok())
-                    .unwrap_or(u64::MAX)
-            };
-            key(a).cmp(&key(b)).then_with(|| a.cmp(b))
-        });
+        Pieces::order(names);
     }
 
     pub(super) async fn uploads(
@@ -65,9 +55,8 @@ impl Uploads {
             Ok(v) => v,
             Err(r) => return *r,
         };
-        let chunk = target.rest.split_once('/').map(|(_, c)| c.to_owned());
-        match (method, chunk.as_deref()) {
-            ("MKCOL", None) => {
+        match UploadAsk::of(method, &target.rest) {
+            UploadAsk::Start => {
                 if dir.exists() {
                     return method_not_allowed();
                 }
@@ -79,7 +68,7 @@ impl Uploads {
                 }
                 HttpResponse::Created().finish()
             }
-            ("PUT", Some(name)) if !name.contains('/') && !name.starts_with('.') => {
+            UploadAsk::Chunk(name) => {
                 if !dir.is_dir() {
                     return store_error(&StoreError::Conflict);
                 }
@@ -99,14 +88,14 @@ impl Uploads {
                     HttpResponse::Created().finish()
                 }
             }
-            ("PROPFIND", None) => Uploads::listing(ctx, target, &dir, &transfer),
-            ("MOVE", Some(".file")) => Uploads::finish(ctx, target, &dir).await,
-            ("DELETE", None) => {
+            UploadAsk::List => Uploads::listing(ctx, target, &dir, &transfer),
+            UploadAsk::Finish => Uploads::finish(ctx, target, &dir).await,
+            UploadAsk::Cancel => {
                 let _ = std::fs::remove_dir_all(&dir);
                 HttpResponse::NoContent().finish()
             }
-            ("OPTIONS", _) => options(),
-            _ => method_not_allowed(),
+            UploadAsk::Options => options(),
+            UploadAsk::Refused => method_not_allowed(),
         }
     }
 
@@ -120,28 +109,16 @@ impl Uploads {
         if !dir.is_dir() {
             return store_error(&StoreError::NotFound);
         }
-        let mut out = Vec::new();
-        let r = Response::collection(format!("{}/{}/", target.base, encode_path(transfer)));
-        out.push(r);
+        let mut chunks = Vec::new();
         if depth(ctx.req) != Some(0) {
             let mut names = Chunks::chunk_names(dir);
             Uploads::chunk_order(&mut names);
-            for n in names {
-                let size = std::fs::metadata(dir.join(&n)).map_or(0, |m| m.len());
-                let mut r = Response::new(format!(
-                    "{}/{}/{}",
-                    target.base,
-                    encode_path(transfer),
-                    encode_path(&n)
-                ));
-                r.found
-                    .push((Name::new(DAV, "resourcetype"), String::new()));
-                r.found
-                    .push((Name::new(DAV, "getcontentlength"), size.to_string()));
-                out.push(r);
+            for name in names {
+                let size = std::fs::metadata(dir.join(&name)).map_or(0, |m| m.len());
+                chunks.push((name, size));
             }
         }
-        multistatus(&out)
+        multistatus(&Pieces::listing(&target.base, transfer, &chunks))
     }
 
     /// MOVE of `.file`: the chunks joined into the file the client names.

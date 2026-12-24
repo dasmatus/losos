@@ -46,7 +46,10 @@ lososd, the registrar and the client) over `backend/access-core` (its
 `no_std` rules), `backend/machine` over `backend/machine-core`,
 `backend/graph` (`losos-graph`, GraphQL over a service's routes),
 `backend/edge-path` (lososd's edge
-path rule, also read by LosOS Desktop's network machine), `backend/hivemind`
+path rule, also read by LosOS Desktop's network machine), `backend/{cloud,office,
+workbook,search}-core` (the `no_std` rules of LosOS Cloud, Office, Sheets and
+search, re-exported by `backend/src`; files, HTTP and SQLite stay there) and
+`backend/convert` (number conversions they share), `backend/hivemind`
 and `backend/hivemind-server`, `backend/people-core` and `backend/sign-in-core`
 (the people, group, section and LosOS Login rules, `no_std`; `backend/src`
 adds the files, the clock and ring), `backend/volumes`, `backend/plugins/*`
