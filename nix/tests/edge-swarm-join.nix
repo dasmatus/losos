@@ -88,6 +88,7 @@ pkgs.testers.runNixOSTest {
       imports = [
         common
         ../../modules/cluster.nix
+        ../../modules/credentials.nix
         ../../modules/proxy.nix
       ];
       # The box's own zone (modules/configuration.nix) travels with the join.
