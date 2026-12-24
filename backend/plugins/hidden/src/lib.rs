@@ -11,7 +11,11 @@
 //! A name is `null` until its daemon has made it, and when its network is
 //! off. Only names of the right shape are passed on: the page shows them
 //! as links.
+#![no_std]
 
+extern crate alloc;
+
+use alloc::{format, string::String, vec::Vec};
 use losos_plugin::{Config, Fs, Plugin, Request, Response};
 use serde_json::{json, Value};
 

@@ -2,6 +2,7 @@ use super::{
     el, icons, ui, CategoryView, Context, Html, Links, Messages, Pieces, Site, Size, Variant,
     Views, Words,
 };
+use alloc::{format, string::ToString};
 
 // ── The board: categories ───────────────────────────────────────────────
 

@@ -6507,6 +6507,21 @@ dependencies = [
 name = "losos-access"
 version = "0.1.0"
 dependencies = [
+ "base64 0.23.1",
+ "ed25519-dalek 3.0.0",
+ "hex",
+ "losos-access-core",
+ "pgp",
+ "rand 0.10.5",
+ "serde",
+ "serde_json",
+ "thiserror 2.0.21",
+]
+
+[[package]]
+name = "losos-access-core"
+version = "0.1.0"
+dependencies = [
  "aes 0.9.4",
  "base64 0.23.1",
  "cfb-mode",
@@ -6516,8 +6531,8 @@ dependencies = [
  "hmac 0.13.0",
  "p256",
  "p384",
- "pgp",
  "rand 0.10.5",
+ "rand_core 0.10.1",
  "rsa",
  "serde",
  "serde_json",
@@ -6581,7 +6596,6 @@ dependencies = [
  "actix-web",
  "actix-ws",
  "anyhow",
- "argon2",
  "assert_cmd",
  "assert_fs",
  "base64 0.23.1",
@@ -6610,9 +6624,11 @@ dependencies = [
  "losos-mdx",
  "losos-names",
  "losos-page",
+ "losos-people-core",
  "losos-plugin-host",
  "losos-report",
  "losos-sheets-core",
+ "losos-sign-in-core",
  "losos-trace",
  "losos-unit-watch",
  "losos-widget",
@@ -6797,10 +6813,19 @@ name = "losos-machine"
 version = "0.1.0"
 dependencies = [
  "anyhow",
+ "losos-machine-core",
  "rustix 1.1.6",
- "serde",
  "serde_json",
  "tokio",
+]
+
+[[package]]
+name = "losos-machine-core"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "serde",
+ "serde_json",
 ]
 
 [[package]]
@@ -6825,6 +6850,18 @@ name = "losos-page"
 version = "0.1.0"
 dependencies = [
  "serde_json",
+]
+
+[[package]]
+name = "losos-people-core"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "argon2",
+ "serde",
+ "serde_json",
+ "sha2 0.11.3",
+ "thiserror 2.0.21",
 ]
 
 [[package]]
@@ -6977,6 +7014,7 @@ dependencies = [
  "losos-report",
  "serde",
  "serde_json",
+ "sha2 0.11.3",
 ]
 
 [[package]]
@@ -7086,6 +7124,23 @@ version = "0.1.0"
 source = "git+https://github.com/losos-project/common?rev=3f38aa1b1040a428c37cf07f2204f33283270a61#3f38aa1b1040a428c37cf07f2204f33283270a61"
 dependencies = [
  "serde_json",
+]
+
+[[package]]
+name = "losos-sign-in-core"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "base64 0.23.1",
+ "form_urlencoded",
+ "hmac 0.13.0",
+ "losos-people-core",
+ "percent-encoding",
+ "serde",
+ "serde_json",
+ "sha1",
+ "sha2 0.11.3",
+ "tracing",
 ]
 
 [[package]]
@@ -8826,7 +8881,6 @@ version = "0.6.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "aab41826031698d6ffcd9cff78ef56ef998e39dc7e5067cdfebe373842d4723b"
 dependencies = [
- "getrandom 0.4.4",
  "phc",
 ]
 
@@ -9024,7 +9078,6 @@ checksum = "44dc769b75f93afdddd8c7fa12d685292ddeff1e66f7f0f3a234cf1818afe892"
 dependencies = [
  "base64ct",
  "ctutils",
- "getrandom 0.4.4",
 ]
 
 [[package]]

@@ -1,4 +1,5 @@
 use super::*;
+use alloc::{vec, vec::Vec};
 
 /// The list in memory.
 #[derive(Default)]

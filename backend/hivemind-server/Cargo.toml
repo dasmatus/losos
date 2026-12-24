@@ -21,7 +21,7 @@ path = "src/main.rs"
 [dependencies]
 losos-hivemind = { path = "../hivemind" }
 losos-volumes = { path = "../volumes" }
-anyhow = { workspace = true }
+anyhow = { workspace = true, features = ["std"] }
 blake3 = "1"
 aws-lc-rs = "1.19"
 # The index: embedded, a local file, never Turso Cloud. Pinned to the
@@ -39,6 +39,9 @@ futures-util = { version = "0.3", default-features = false, features = ["sink", 
 [dev-dependencies]
 tempfile = "3"
 tokio = { version = "1", features = ["rt-multi-thread", "macros", "io-util"] }
+
+[package.metadata.losos]
+std = "a network service on tokio over Turso's database files"
 
 [lints]
 workspace = true
