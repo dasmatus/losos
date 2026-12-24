@@ -85,8 +85,8 @@ const lanePatterns: Record<Lane, string[]> = {
     "crates.json",
   ],
   wasm: ["backend/plugins/*", "admin-ui/lab/*", "admin-ui/tui/*"],
-  solana: ["edge/contracts/solana/*", "edge/registrar/*", "backend/access/*", "backend/jobs/*"],
-  evm: ["edge/contracts/*", "!edge/contracts/solana/*", "edge/registrar/*", "backend/access/*", "backend/jobs/*", ...bunWorkspace],
+  solana: ["edge/contracts/solana/*", "edge/registrar/*", "backend/access/*", "backend/jobs/*", "backend/states/*"],
+  evm: ["edge/contracts/*", "!edge/contracts/solana/*", "edge/registrar/*", "backend/access/*", "backend/jobs/*", "backend/states/*", ...bunWorkspace],
   eval: [
     "*",
     "!*.md",

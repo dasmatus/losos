@@ -38,6 +38,7 @@ members = [
   "backend/plugins/statistics",
   "backend/plugins/swarmnet",
   "backend/plugins/widget",
+  "backend/states",
   "backend/tear",
   "backend/volumes",
   "edge/contracts/solana",
@@ -62,6 +63,7 @@ default-members = [
   "backend/hivemind-server",
   "backend/jobs",
   "backend/machine",
+  "backend/states",
   "backend/tear",
   "backend/volumes",
   "edge/registrar",
@@ -93,6 +95,8 @@ losos-report = { path = "backend/plugins/report" }
 # redaction and GitHub's device flow, with no I/O.
 losos-report-core = { git = "https://github.com/losos-project/common", rev = "3f38aa1b1040a428c37cf07f2204f33283270a61" }
 losos-gate = { path = "backend/plugins/gate" }
+# Every state and status word, as one enum.
+losos-states = { path = "backend/states" }
 # MDX and Markdown to sanitized HTML, common's, for the page plugins.
 losos-mdx = { git = "https://github.com/losos-project/common", rev = "3f38aa1b1040a428c37cf07f2204f33283270a61" }
 serde = { version = "1", features = ["derive"] }

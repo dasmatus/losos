@@ -546,7 +546,7 @@
     "edge/contracts/test/LososEscrow.t.sol": 1426,
     "edge/registrar/src/bitcoin.rs": 472,
     "edge/registrar/src/calls_relay.rs": 455,
-    "edge/registrar/src/ci.rs": 744,
+    "edge/registrar/src/ci.rs": 725,
     "edge/registrar/src/coins.rs": 540,
     "edge/registrar/src/config.rs": 769,
     "edge/registrar/src/domains.rs": 1798,
