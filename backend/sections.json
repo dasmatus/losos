@@ -220,6 +220,9 @@
     "POST /api/vms/listings/close": "market",
     "PUT /api/vms/images": "market",
     "POST /api/vms/images/remove": "market",
+    "GET /api/vms/images/cloud": "market",
+    "POST /api/vms/images/cloud": "market",
+    "DELETE /api/vms/images/cloud": "market",
 
     "GET /api/domains": "network",
     "POST /api/domains": "network",
