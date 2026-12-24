@@ -456,7 +456,6 @@
     "backend/src/installer_io.rs": 1027,
     "backend/src/io_backend.rs": 3769,
     "backend/src/jsx.rs": 618,
-    "backend/src/login.rs": 276,
     "backend/src/logs/server.rs": 895,
     "backend/src/losos.rs": 4577,
     "backend/src/mail.rs": 2928,
