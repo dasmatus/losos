@@ -166,8 +166,9 @@ Swarm brings its own plumbing:
 
 Swarm uses ports 2377/tcp (manager) and 7946/tcp and 7946/udp (gossip).
 Overlay traffic between boxes uses 4790/udp, and boxes show each other their
-public key on 4790/tcp. The box's firewall still decides which published
-ports the LAN reaches.
+public key on 4790/tcp. A box outside the mesh starts `docker-mesh`, and opens
+these ports, only once it starts or joins a Swarm. The box's firewall still
+decides which published ports the LAN reaches.
 
 A box can start or join a Swarm on its LAN without an edge gateway, from
 **Settings → Mesh → Docker Swarm** or lososd's `/api/swarm` routes:
@@ -183,41 +184,42 @@ the two `notshared` daemons and runs a service that answers on both boxes.
 
 ### Swarm networking without root
 
-The kernel refuses a rootless Docker two things a Swarm needs. lososd's
-`swarmnet` plugin and two small units on the box do them instead.
+The kernel lets a rootless Docker do less than a Swarm needs. Two things get
+it there.
 
-**Load balancing.** Docker spreads requests with IPVS, which only the box's
-own root may set up. Every three seconds the plugin asks each daemon which
-tasks stand behind each service and writes the same rules for nftables.
-`losos-swarm-net@<account>` applies them. It runs as `docker-<account>`
-inside the daemon's own namespaces, so it is root there and nobody on the
-box. A request to a service's address, or to its published port on any box of
-the Swarm, goes to the tasks in turn. When tasks come or go, the rules
-follow within about five seconds.
+**Load balancing.** Docker usually spreads requests with IPVS, which only the
+box's own root may set up. The daemons here use Docker's nftables backend
+(`--firewall-backend=nftables`) instead, which works inside their own
+namespaces. A request to a service's address, or to its published port on any
+box of the Swarm, goes to one of its tasks at random. When tasks come or go,
+Docker changes the rules at once.
 
 **The path between boxes.** Each box makes a WireGuard key and keeps it with
 its other [credentials](../reference/credentials.md). `losos-swarm-link` makes the device
 on the box and moves it into the namespace of the daemon that is in the mesh,
-and every overlay's traffic goes through it, encrypted. A box's address there
+and every overlay's traffic goes through it, encrypted. lososd's `swarmnet`
+plugin finds the other boxes' keys, and `losos-swarm-net@mesh` hands them to the
+device from inside the daemon's namespaces. A box's address there
 is the start of its public key's SHA-256. Swarm tells its members each
 other's addresses, so a key from anyone else fits none of them and is
 refused. A network made with `--opt encrypted` works too, and
-WireGuard is what encrypts it.
+WireGuard is what encrypts it. Docker still drops a packet for such a network
+that did not come through the device.
 
 Names need nothing more: `web` is a service's address and `tasks.web` are the
 addresses of its tasks, on every box with a container on that network.
 
 `GET /api/swarm/net` shows what the plugin sees: each daemon's overlay
-networks, the tasks behind every service, the boxes the encrypted path
-reaches and any it still waits for.
+networks, the boxes on each, the boxes the encrypted path reaches and any it
+still waits for.
 
 `nix/tests/swarm-net.nix` boots three boxes and checks all of this from a box
-that runs no task of the service: the names, both tasks answering in turn on
+that runs no task of the service: the names, both tasks answering on
 the published port of every box, nothing readable on the wire, a daemon
 restarted and a box switched off.
 
-An [edge](../types/official-edge.md) that manages a Swarm runs no lososd, so
-overlays and published ports work on the boxes, not on the edge itself.
+An [edge](../types/official-edge.md) that manages a Swarm runs no lososd and so
+has no encrypted path: overlays reach from box to box, not to the edge itself.
 
 ### Joining over hivemind
 
