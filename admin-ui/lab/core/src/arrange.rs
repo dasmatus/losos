@@ -5,8 +5,9 @@ use crate::diagram::{Diagram, Text};
 use crate::fail::Fail;
 use crate::model::{Kind, Node};
 use crate::style::Limit;
+use alloc::rc::Rc;
+use alloc::{string::String, vec::Vec};
 use serde_json::{json, Value};
-use std::rc::Rc;
 
 /// Where a stack of cards goes.
 pub(crate) enum Stack {

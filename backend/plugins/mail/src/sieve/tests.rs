@@ -1,4 +1,6 @@
 use super::*;
+use alloc::string::{String, ToString};
+use alloc::{format, vec, vec::Vec};
 use serde_json::json;
 
 fn folders() -> Vec<String> {
@@ -124,7 +126,7 @@ fn filters_that_are_off_ride_in_the_comment_only() {
         enabled: false,
         ..filter()
     };
-    let s = script(std::slice::from_ref(&off), &|_| None);
+    let s = script(core::slice::from_ref(&off), &|_| None);
     assert_eq!(s.lines().count(), 1, "{s}");
     assert_eq!(from_script(&s), vec![off]);
 }

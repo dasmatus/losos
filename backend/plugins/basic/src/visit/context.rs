@@ -6,6 +6,8 @@ use super::Visit;
 use crate::host::Host;
 use crate::view::{self, Ctx, Me};
 use crate::{custom, locale_of, Cookies};
+use alloc::format;
+use alloc::string::{String, ToString};
 use losos_plugin::Request;
 use serde_json::Value;
 

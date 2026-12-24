@@ -4,6 +4,8 @@
 use super::moment::Moment;
 use super::Store;
 use crate::encode;
+use alloc::format;
+use alloc::string::{String, ToString};
 use losos_page::html::{el, El, Html};
 use losos_page::i18n::Var;
 use losos_page::store_view::StoreView;

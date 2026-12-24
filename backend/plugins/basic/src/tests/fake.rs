@@ -1,6 +1,8 @@
 //! A box made of fixtures, which answers for lososd and LosOS Login.
 
 use crate::host::{Answer, Direct, Forwarded, Host, LoginAnswer};
+use alloc::string::{String, ToString};
+use alloc::{format, vec::Vec};
 use serde_json::{json, Value};
 use std::collections::HashMap;
 

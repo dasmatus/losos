@@ -12,9 +12,13 @@
 //! to the key that signed the request. That is why the plain HTTP of a LAN
 //! box carries neither the token nor the answers in the clear.
 //!
-//! Everything here is pure apart from [`HostKey::load_or_create`] and
-//! [`Tokens`], which own one file each. Time is passed in, so freshness,
-//! expiry and the replay window are tested without sleeping.
+//! The rules are `losos-access-core`'s, without std and re-exported here at
+//! the paths they always had. This crate adds what needs rPGP or the
+//! operating system: the keys, sealing and opening, the files, the locks,
+//! the random numbers and the clock.
+
+#[cfg(test)]
+extern crate alloc;
 
 mod client;
 mod envelope;

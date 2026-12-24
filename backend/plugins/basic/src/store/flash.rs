@@ -3,6 +3,7 @@
 
 use crate::host::Answer;
 use crate::{encode, web};
+use alloc::{format, string::String};
 use losos_page::i18n::{Messages, Var};
 use losos_page::ui::Toast;
 

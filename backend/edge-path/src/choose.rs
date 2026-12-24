@@ -1,6 +1,7 @@
 //! The parts of [`crate::choose_path`] that read one rule against the edges.
 
 use super::{weight, Bans, Edge, EdgePath, PathRule, Source, Tier};
+use alloc::vec::Vec;
 
 impl<'a> PathRule<'a> {
     /// The registrar URL the box uses now, when it or its official cluster

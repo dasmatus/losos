@@ -1,6 +1,7 @@
 //! LosOS Login's API, asked for the browser this page is for.
 
 use super::{Forwarded, LoginAnswer};
+use alloc::format;
 use losos_plugin::{http, Config, Log};
 use serde_json::Value;
 

@@ -1,6 +1,7 @@
 //! Form bodies, and where a form may send the reader back to.
 
 use super::*;
+use alloc::{string::ToString, vec};
 
 #[test]
 fn forms_decode() {

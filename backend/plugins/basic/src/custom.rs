@@ -9,6 +9,8 @@
 //! button classes. A page nobody changed is not in the answer, and draws
 //! as it always has.
 
+use alloc::format;
+use alloc::string::{String, ToString};
 use losos_page::html::Html;
 use losos_page::ui::{self, Size, Variant};
 use serde_json::{Map, Value};

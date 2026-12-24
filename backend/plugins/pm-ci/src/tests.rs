@@ -1,4 +1,5 @@
 use super::*;
+use alloc::{format, string::String, vec::Vec};
 
 /// The base image and its archive the tests plan with.
 fn base() -> (&'static str, &'static str) {
@@ -13,7 +14,7 @@ fn lines(request: ContainerRequest) -> Vec<String> {
         .unwrap()
         .iter()
         .map(|s| {
-            std::iter::once(s.run.program.as_str())
+            core::iter::once(s.run.program.as_str())
                 .chain(s.run.args.iter().map(String::as_str))
                 .collect::<Vec<_>>()
                 .join(" ")

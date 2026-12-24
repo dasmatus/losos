@@ -3,6 +3,7 @@
 use crate::host::Forwarded;
 use crate::settings::Mine;
 use crate::setup::Progress;
+use alloc::string::{String, ToString};
 use losos_page::shell::Prefs;
 use losos_plugin::{Request, Response};
 

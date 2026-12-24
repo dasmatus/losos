@@ -9,6 +9,7 @@
 //! hearing about. A box that stood still is not one of those.
 
 use crate::ReportText;
+use alloc::{borrow::ToOwned, string::String, vec::Vec};
 use serde_json::Value;
 
 const KNOWN: &str = include_str!("../known.json");

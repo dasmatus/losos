@@ -8,6 +8,8 @@ use super::progress::{Progress, Step};
 use super::Setup;
 use crate::host::{Answer, Direct, Host};
 use crate::{signin, web};
+use alloc::string::{String, ToString};
+use alloc::{format, vec::Vec};
 use losos_page::ui::Toast;
 use losos_plugin::Response;
 use serde_json::{json, Value};

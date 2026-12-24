@@ -2,6 +2,7 @@
 //! certificate to install (modules/setup.nix's state.json, read the way
 //! screens/wizard/api.ts reads it).
 
+use alloc::string::{String, ToString};
 use serde_json::Value;
 
 /// The box's own certificate.

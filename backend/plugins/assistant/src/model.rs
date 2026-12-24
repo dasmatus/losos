@@ -1,10 +1,15 @@
 //! What an ask is, what the model is told, and how its answer is read.
 //! Plain functions, so the host build tests them without a model.
 
+use alloc::string::{String, ToString};
+use alloc::{format, vec::Vec};
+use core::fmt::Write as _;
 use losos_ai_guard::Mode;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
-use std::fmt::Write as _;
+
+mod state;
+pub use state::{Kept, State};
 
 /// The longest question, in characters.
 pub const MAX_QUESTION_CHARS: usize = 2000;
@@ -204,32 +209,6 @@ pub fn has_model(tags: &Value, wanted: &str) -> bool {
     })
 }
 
-/// Where an ask stands, as the page polls it.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct State {
-    pub id: String,
-    /// queued, running, done, failed, stopped
-    pub state: String,
-    pub answer: String,
-    pub cut: bool,
-    /// The model is still reasoning before it answers.
-    #[serde(default)]
-    pub thinking: bool,
-    /// The answer began to repeat itself and was cut there.
-    #[serde(default)]
-    pub repeated: bool,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub error: Option<String>,
-}
-
-/// The owner rides in the cache but never to the page.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-pub struct Kept {
-    pub owner: String,
-    pub state: State,
-}
-
 /// An id the page may send back: what [`new_id`] makes.
 #[must_use]
 pub fn valid_id(id: &str) -> bool {
@@ -255,7 +234,7 @@ pub fn loopback_url(url: &str) -> bool {
     if host == "localhost" || host == "::1" {
         return true;
     }
-    host.parse::<std::net::Ipv4Addr>()
+    host.parse::<core::net::Ipv4Addr>()
         .is_ok_and(|ip| ip.is_loopback())
 }
 

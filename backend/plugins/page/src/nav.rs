@@ -1,10 +1,10 @@
-//! The sidebar a person sees (components/app-sidebar.tsx's TREE and
-//! `visible`, screens/settings/panes.ts's `paneOpen`), read from `GET
-//! /api/me`. Shared by lososd's basic plugin and the log reader
-//! (backend/src/logs/), which draws the same sidebar around its page.
+//! The sidebar a person sees (components/app-sidebar.tsx's TREE), read from
+//! `GET /api/me`, for the basic plugin and the log reader (backend/src/logs/).
 
 use crate::shell::{self, NavEntry};
 use crate::{i18n::Messages, icons, store_view::StoreView};
+use alloc::string::{String, ToString};
+use alloc::{format, vec, vec::Vec};
 use serde_json::Value;
 
 mod folds;

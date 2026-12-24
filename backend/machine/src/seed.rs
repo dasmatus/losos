@@ -1,15 +1,13 @@
-//! The cloud-init seed: a small `cidata` disk (the `NoCloud` source) with
-//! the machine's name and what its renter wrote.
+//! Writing the cloud-init seed ([`SeedPlan`]).
 
 use anyhow::Context as _;
+use losos_machine_core::SeedPlan;
 
-use crate::paths::Paths;
-use crate::program::Program;
+use crate::program::Run;
 
 /// The seed of one machine.
 pub(crate) struct Seed<'a> {
-    pub name: &'a str,
-    pub paths: &'a Paths,
+    pub plan: SeedPlan<'a>,
 }
 
 impl Seed<'_> {
@@ -19,32 +17,24 @@ impl Seed<'_> {
     /// # Errors
     /// A tool fails, or the secret cannot be read.
     pub(crate) async fn write(&self) -> anyhow::Result<()> {
-        let given = std::fs::read(self.paths.user_data());
+        let (plan, paths) = (&self.plan, self.plan.paths);
+        let given = std::fs::read(paths.user_data());
         let user = match given {
             Ok(text) => text,
-            Err(why) if why.kind() == std::io::ErrorKind::NotFound => b"#cloud-config\n".to_vec(),
+            Err(why) if why.kind() == std::io::ErrorKind::NotFound => {
+                SeedPlan::no_user_data().into()
+            }
             Err(why) => return Err(why).context("reading the cloud-init secret"),
         };
-        let files = self.paths.run().join("seed");
+        let files = paths.seed_files();
         std::fs::create_dir_all(&files)?;
-        std::fs::write(files.join("user-data"), user)?;
-        std::fs::write(files.join("meta-data"), self.meta())?;
-        let seed = self.paths.seed();
-        std::fs::File::create(&seed)?.set_len(1 << 20)?;
-        let format = Program::new("mkfs.vfat", &["-n", "CIDATA"]).path(&seed);
-        Program::output(format.command()).await?;
-        let copy = Program::new("mcopy", &["-i"])
-            .path(&seed)
-            .path(&files.join("user-data"))
-            .path(&files.join("meta-data"));
-        let mut command = copy.command();
-        command.arg("::");
-        Program::output(command).await?;
+        std::fs::write(plan.user_data(), user)?;
+        std::fs::write(plan.meta_data(), plan.meta())?;
+        let seed = paths.seed();
+        std::fs::File::create(&seed)?.set_len(SeedPlan::bytes())?;
+        Run::output(Run(plan.format()).command()).await?;
+        Run::output(Run(plan.copy()).command()).await?;
         std::fs::remove_dir_all(&files)?;
-        Program::give(&seed)
-    }
-
-    fn meta(&self) -> String {
-        format!("instance-id: {0}\nlocal-hostname: {0}\n", self.name)
+        Run::give(seed.as_ref())
     }
 }

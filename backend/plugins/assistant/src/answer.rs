@@ -4,6 +4,8 @@
 
 use crate::model::{Ask, Kept};
 use crate::{context, env_flag, model_name, save, stop_key, WRITE_EVERY_MS};
+use alloc::string::{String, ToString};
+use alloc::{format, vec::Vec};
 use losos_ai_guard::{Chunk, Mode, Step, Turn};
 use losos_plugin::{http, Cache, Clock};
 

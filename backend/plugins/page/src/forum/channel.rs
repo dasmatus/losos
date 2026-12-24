@@ -2,6 +2,8 @@ use super::{
     el, icons, ui, CategoryView, Context, Html, Links, Messages, Pieces, PostView, Site, Size,
     Variant, Views, Words,
 };
+use alloc::format;
+use alloc::string::{String, ToString};
 
 // ── The blogs ───────────────────────────────────────────────────────────
 

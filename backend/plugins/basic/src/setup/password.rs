@@ -1,6 +1,7 @@
 //! The rules the first password and the sign-in name are held to, as
 //! screens/wizard/api.ts and claim.ts state them. lososd holds them too.
 
+use alloc::{format, string::String};
 use losos_page::i18n::Messages;
 
 /// The shortest and the longest password.

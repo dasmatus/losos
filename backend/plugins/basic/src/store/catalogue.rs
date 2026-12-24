@@ -2,6 +2,7 @@
 //! (`super::item` draws one of them).
 
 use super::Store;
+use alloc::{format, vec::Vec};
 use losos_page::fold::Fold;
 use losos_page::html::{el, Html};
 use losos_page::icons;

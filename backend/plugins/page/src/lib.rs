@@ -6,7 +6,10 @@
 //! ([`nav`], and the Store's pages in it, [`store_view`]), Settings › Logs
 //! ([`logs`]), which lososd's log reader draws too, and LosOS Forum and the
 //! blogs ([`forum`]), which the losos-forum service draws for every browser.
+#![no_std]
 #![forbid(unsafe_code)]
+
+extern crate alloc;
 
 mod document;
 pub mod fold;

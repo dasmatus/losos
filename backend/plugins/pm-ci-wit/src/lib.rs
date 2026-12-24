@@ -1,6 +1,9 @@
 //! pm's plugin world for Mesh CI's pm plugin (`losos-pm-ci`), generated
 //! from `../pm-ci/wit/plugin.wit`. The export glue wit-bindgen writes
 //! lives in the `export!` macro, so the plugin itself holds no `unsafe`.
+#![no_std]
+
+extern crate alloc;
 
 #[doc(hidden)]
 pub mod bindings {

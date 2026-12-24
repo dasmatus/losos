@@ -1,6 +1,7 @@
 //! A day written out, as the script page's `toLocaleDateString` with
 //! `dateStyle: "long"` writes it (en-GB, sk-SK, de-DE).
 
+use alloc::{format, string::String};
 use losos_page::i18n::Locale;
 
 pub(crate) struct LongDate {

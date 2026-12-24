@@ -15,167 +15,32 @@
 //! Platform Firmware Profile, 10.2): little-endian, unlike the TPM's own
 //! structures.
 
-use super::tpm::ALG_SHA256;
+pub use losos_access_core::gateway::eventlog::{Event, LogError};
+use losos_access_core::gateway::eventlog::{EventKind, EventLog};
 
-pub const EV_NO_ACTION: u32 = 0x0000_0003;
-pub const EV_SEPARATOR: u32 = 0x0000_0004;
-pub const EV_EFI_BOOT_SERVICES_APPLICATION: u32 = 0x8000_0003;
-pub const EV_EFI_ACTION: u32 = 0x8000_0007;
+pub const EV_NO_ACTION: u32 = EventKind::NoAction.code();
+pub const EV_SEPARATOR: u32 = EventKind::Separator.code();
+pub const EV_EFI_BOOT_SERVICES_APPLICATION: u32 = EventKind::BootServicesApplication.code();
+pub const EV_EFI_ACTION: u32 = EventKind::EfiAction.code();
 
-const SPEC_ID: &[u8] = b"Spec ID Event03\0";
-/// More entries than any real boot makes; a bound, not a guess.
-const MAX_EVENTS: usize = 10_000;
-
-#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
-pub enum LogError {
-    #[error("the event log is not a crypto-agile TCG log: {0}")]
-    Malformed(&'static str),
-}
-
-/// One extend: which PCR, what kind of event, the SHA-256 digest that went
-/// in, and the event's own data.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Event {
-    pub pcr: u32,
-    pub kind: u32,
-    pub sha256: [u8; 32],
-    pub data: Vec<u8>,
-}
-
-struct Le<'a> {
-    b: &'a [u8],
-    at: usize,
-}
-
-impl<'a> Le<'a> {
-    fn take(&mut self, n: usize) -> Result<&'a [u8], LogError> {
-        let end = self
-            .at
-            .checked_add(n)
-            .filter(|e| *e <= self.b.len())
-            .ok_or(LogError::Malformed("truncated"))?;
-        let out = &self.b[self.at..end];
-        self.at = end;
-        Ok(out)
-    }
-    fn u8(&mut self) -> Result<u8, LogError> {
-        Ok(self.take(1)?[0])
-    }
-    fn u16(&mut self) -> Result<u16, LogError> {
-        let b = self.take(2)?;
-        Ok(u16::from_le_bytes([b[0], b[1]]))
-    }
-    fn u32(&mut self) -> Result<u32, LogError> {
-        let b = self.take(4)?;
-        Ok(u32::from_le_bytes([b[0], b[1], b[2], b[3]]))
-    }
-    fn rest(&self) -> usize {
-        self.b.len() - self.at
-    }
-}
-
-/// Every event in the log with its SHA-256 digest. The old-format header
-/// names the banks; an entry without a SHA-256 digest is an error, since
-/// the SHA-256 bank is the one quoted.
+/// Every event in the log with its SHA-256 digest ([`EventLog::parse`]).
+///
 /// # Errors
 /// Why the event log does not read.
 pub fn parse(bytes: &[u8]) -> Result<Vec<Event>, LogError> {
-    let mut r = Le { b: bytes, at: 0 };
-    // The header: a TCG_PCR_EVENT with a SHA-1 sized digest field.
-    let _pcr = r.u32()?;
-    if r.u32()? != EV_NO_ACTION {
-        return Err(LogError::Malformed("the first entry is not the header"));
-    }
-    r.take(20)?;
-    let size = r.u32()? as usize;
-    let header = r.take(size)?;
-    let mut h = Le { b: header, at: 0 };
-    if h.take(16)? != SPEC_ID {
-        return Err(LogError::Malformed("no Spec ID Event03 header"));
-    }
-    h.take(4 + 4)?; // platform class, version, errata, uintn size
-    let banks = h.u32()?;
-    if banks == 0 || banks > 8 {
-        return Err(LogError::Malformed("an implausible number of banks"));
-    }
-    let mut sizes = Vec::new();
-    for _ in 0..banks {
-        let alg = h.u16()?;
-        let size = h.u16()?;
-        sizes.push((alg, usize::from(size)));
-    }
-    let vendor = h.u8()?;
-    h.take(usize::from(vendor))?;
-
-    let mut events = Vec::new();
-    while r.rest() > 0 {
-        if events.len() >= MAX_EVENTS {
-            return Err(LogError::Malformed("too many entries"));
-        }
-        let pcr = r.u32()?;
-        let kind = r.u32()?;
-        let count = r.u32()?;
-        if count == 0 && pcr == 0 && kind == 0 {
-            // Some firmware pads the log with zeroes.
-            break;
-        }
-        let mut sha256 = None;
-        for _ in 0..count {
-            let alg = r.u16()?;
-            let size = sizes
-                .iter()
-                .find(|(a, _)| *a == alg)
-                .map(|(_, s)| *s)
-                .ok_or(LogError::Malformed(
-                    "a digest of a bank the header did not name",
-                ))?;
-            let digest = r.take(size)?;
-            if alg == ALG_SHA256 {
-                sha256 = Some(
-                    <[u8; 32]>::try_from(digest)
-                        .map_err(|_| LogError::Malformed("a SHA-256 digest of the wrong size"))?,
-                );
-            }
-        }
-        let size = r.u32()? as usize;
-        let data = r.take(size)?.to_vec();
-        let sha256 = sha256.ok_or(LogError::Malformed("an entry without a SHA-256 digest"))?;
-        events.push(Event {
-            pcr,
-            kind,
-            sha256,
-            data,
-        });
-    }
-    Ok(events)
+    EventLog::parse(bytes)
 }
 
-/// The value `pcr` holds after `events`, from zero. `EV_NO_ACTION` entries
-/// are not extended.
+/// The value `pcr` holds after `events`, from zero.
 #[must_use]
 pub fn replay(events: &[Event], pcr: u32) -> [u8; 32] {
-    events
-        .iter()
-        .filter(|e| e.pcr == pcr && e.kind != EV_NO_ACTION)
-        .fold([0u8; 32], |acc, e| super::tpm::extend(&acc, &e.sha256))
+    EventLog(events).replay(pcr)
 }
 
-/// The Authenticode hashes of every program the firmware started, in order,
-/// or the first PCR 4 entry that is neither a program, a separator nor a
-/// plain action (whose kind is returned).
+/// The Authenticode hashes of every program the firmware started, in order.
+///
 /// # Errors
-/// Why the event log does not read.
+/// The kind of the first PCR 4 entry this box does not judge.
 pub fn boot_applications(events: &[Event]) -> Result<Vec<[u8; 32]>, u32> {
-    let mut apps = Vec::new();
-    for e in events.iter().filter(|e| e.pcr == 4) {
-        match e.kind {
-            EV_EFI_BOOT_SERVICES_APPLICATION => apps.push(e.sha256),
-            EV_EFI_ACTION | EV_SEPARATOR | EV_NO_ACTION => {}
-            other => return Err(other),
-        }
-    }
-    Ok(apps)
+    EventLog(events).boot_applications()
 }
-
-#[cfg(test)]
-mod tests;

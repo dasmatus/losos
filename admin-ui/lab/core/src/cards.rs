@@ -5,6 +5,7 @@ use crate::fail::Fail;
 use crate::fields::TextField;
 use crate::model::{Kind, Node};
 use crate::style::{Background, Color, Limit, StyleKey};
+use alloc::string::String;
 use serde_json::{json, Map, Value};
 
 /// A patch as the page sends it: keys to set, `null` to clear.

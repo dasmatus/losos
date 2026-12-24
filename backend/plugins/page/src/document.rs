@@ -6,6 +6,8 @@
 
 use crate::html::{el, Html};
 use crate::shell::{Frame, Theme};
+use alloc::format;
+use alloc::string::{String, ToString};
 
 impl Frame<'_> {
     /// The `<html>` around a body: the script page's head, without a script.

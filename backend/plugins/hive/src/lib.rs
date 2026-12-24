@@ -3,6 +3,11 @@
 //! reach no socket, so each call runs `losos-hivemind` or `losos-volumes`;
 //! `edge.json` and `candidates` on /run are what the service and the edge's
 //! heartbeat share.
+#![no_std]
+
+extern crate alloc;
+
+use alloc::{string::String, vec::Vec};
 
 mod ask;
 mod storage;

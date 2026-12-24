@@ -9,8 +9,9 @@ fn crate_in(dir: &std::path::Path) -> Workspace {
     let json = serde_json::json!({
         "workspace_root": dir,
         "packages": [{
+            "name": "sample",
             "manifest_path": dir.join("Cargo.toml"),
-            "targets": [{ "src_path": dir.join("src/main.rs") }],
+            "targets": [{ "kind": ["bin"], "src_path": dir.join("src/main.rs") }],
         }],
     });
     serde_json::from_value(json).expect("a workspace")

@@ -1,13 +1,10 @@
 //! The admin UI's primitives (admin-ui/app/src/components/ui/ and
-//! screens/settings/rows.tsx) as markup with the same classes, so the
-//! script page's stylesheet draws them the same. Where a primitive moves on
-//! its own in the script page (a switch, a fold, a menu), the version here
-//! does it with a form control and CSS (`basic.css` beside index.css).
-//!
-//! Keep the class strings in step with the components they copy: they are
-//! what makes the two pages look alike.
+//! screens/settings/rows.tsx) as markup with the same classes, moving by form
+//! controls and CSS (`basic.css`) where the script page uses a script. Keep the
+//! class strings in step with the components: they make the two look alike.
 
 use crate::html::{el, El, Html};
+use alloc::{format, string::String};
 
 /// A Hugeicon the way @hugeicons/react draws it: `inner` is one of
 /// [`crate::icons`], `size` its width and height in pixels.

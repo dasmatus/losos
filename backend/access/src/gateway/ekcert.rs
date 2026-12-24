@@ -9,64 +9,17 @@
 //! 9999, some before the chip's service life does), so a box does not judge
 //! a TPM by its certificate's dates, as other attestation verifiers do not.
 
-use x509_cert::der::{Decode, Encode};
-use x509_cert::ext::pkix::BasicConstraints;
-use x509_cert::Certificate;
+pub use losos_access_core::gateway::ekcert::CertError;
+use losos_access_core::gateway::ekcert::{Certificate, EkCert};
 
-use super::tpm::{Key, Public};
+use super::tpm::Public;
 
-const RSA_SHA256: &str = "1.2.840.113549.1.1.11";
-const RSA_SHA384: &str = "1.2.840.113549.1.1.12";
-const RSA_SHA512: &str = "1.2.840.113549.1.1.13";
-const ECDSA_SHA256: &str = "1.2.840.10045.4.3.2";
-const ECDSA_SHA384: &str = "1.2.840.10045.4.3.3";
-const BASIC_CONSTRAINTS: &str = "2.5.29.19";
-/// Leaf, intermediates, root: more than any maker uses.
-const MAX_DEPTH: usize = 6;
-
-#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
-pub enum CertError {
-    #[error("not an X.509 certificate")]
-    Malformed,
-    #[error("the certificate is for another key than the TPM's endorsement key")]
-    WrongKey,
-    #[error("the certificate does not lead to a TPM maker this box knows")]
-    UnknownIssuer,
-    #[error("a signature algorithm this box does not check: {0}")]
-    Unsupported(String),
-}
-
-/// Parse DER. A TPM keeps its certificate in an NV index that some makers
-/// size larger than the certificate and pad with zeros or 0xff, so the
-/// bytes after the outer SEQUENCE are dropped when they are only padding.
+/// Parse DER, with the padding a TPM may keep behind it ([`EkCert::parse`]).
+///
 /// # Errors
 /// Why the certificate does not hold.
 pub fn parse(der: &[u8]) -> Result<Certificate, CertError> {
-    let end = der_len(der).ok_or(CertError::Malformed)?;
-    if der[end..].iter().any(|b| *b != 0 && *b != 0xff) {
-        return Err(CertError::Malformed);
-    }
-    Certificate::from_der(&der[..end]).map_err(|_| CertError::Malformed)
-}
-
-/// The length of the DER element at the start of `der`, header included.
-fn der_len(der: &[u8]) -> Option<usize> {
-    let first = *der.get(1)?;
-    let (header, body) = if first & 0x80 == 0 {
-        (2, usize::from(first))
-    } else {
-        let n = usize::from(first & 0x7f);
-        if n == 0 || n > 4 {
-            return None;
-        }
-        let len = der
-            .get(2..2 + n)?
-            .iter()
-            .fold(0usize, |acc, b| (acc << 8) | usize::from(*b));
-        (2 + n, len)
-    };
-    let end = header.checked_add(body)?;
-    (end <= der.len()).then_some(end)
+    EkCert::parse(der)
 }
 
 /// Does `cert` certify the RSA endorsement key `ek`?
@@ -74,101 +27,7 @@ fn der_len(der: &[u8]) -> Option<usize> {
 /// # Errors
 /// Why the certificate does not hold.
 pub fn certifies(cert: &Certificate, ek: &Public) -> Result<(), CertError> {
-    use rsa::pkcs8::DecodePublicKey;
-    use rsa::traits::PublicKeyParts;
-    let Key::Rsa {
-        modulus, exponent, ..
-    } = &ek.key
-    else {
-        return Err(CertError::WrongKey);
-    };
-    let spki = cert
-        .tbs_certificate()
-        .subject_public_key_info()
-        .to_der()
-        .map_err(|_| CertError::Malformed)?;
-    let key = rsa::PublicKey::from_public_key_der(&spki).map_err(|_| CertError::WrongKey)?;
-    let ours = rsa::BoxedUint::from_be_slice_vartime(modulus).to_be_bytes_trimmed_vartime();
-    let e = rsa::BoxedUint::from(*exponent).to_be_bytes_trimmed_vartime();
-    if key.n_bytes() == ours && key.e_bytes() == e {
-        Ok(())
-    } else {
-        Err(CertError::WrongKey)
-    }
-}
-
-fn is_ca(cert: &Certificate) -> bool {
-    cert.tbs_certificate()
-        .extensions()
-        .into_iter()
-        .flatten()
-        .find(|e| e.extn_id.to_string() == BASIC_CONSTRAINTS)
-        .and_then(|e| BasicConstraints::from_der(e.extn_value.as_bytes()).ok())
-        .is_some_and(|b| b.ca)
-}
-
-/// Did `issuer` sign `cert`?
-fn signed_by(cert: &Certificate, issuer: &Certificate) -> Result<bool, CertError> {
-    if cert.tbs_certificate().issuer() != issuer.tbs_certificate().subject() {
-        return Ok(false);
-    }
-    let tbs = cert
-        .tbs_certificate()
-        .to_der()
-        .map_err(|_| CertError::Malformed)?;
-    let sig = cert.signature().raw_bytes();
-    let spki = issuer
-        .tbs_certificate()
-        .subject_public_key_info()
-        .to_der()
-        .map_err(|_| CertError::Malformed)?;
-    let alg = cert.signature_algorithm().oid.to_string();
-    Ok(match alg.as_str() {
-        RSA_SHA256 => rsa_verify::<sha2::Sha256>(&spki, &tbs, sig),
-        RSA_SHA384 => rsa_verify::<sha2::Sha384>(&spki, &tbs, sig),
-        RSA_SHA512 => rsa_verify::<sha2::Sha512>(&spki, &tbs, sig),
-        ECDSA_SHA256 | ECDSA_SHA384 => ecdsa_verify(&alg, &spki, &tbs, sig),
-        other => return Err(CertError::Unsupported(other.to_string())),
-    })
-}
-
-fn rsa_verify<D>(spki: &[u8], tbs: &[u8], sig: &[u8]) -> bool
-where
-    D: sha2::Digest + rsa::pkcs8::AssociatedOid,
-{
-    use rsa::pkcs8::DecodePublicKey;
-    use rsa::signature::Verifier;
-    let Ok(key) = rsa::PublicKey::from_public_key_der(spki) else {
-        return false;
-    };
-    let Ok(sig) = rsa::pkcs1v15::Signature::try_from(sig) else {
-        return false;
-    };
-    rsa::pkcs1v15::VerifyingKey::<D>::new(key)
-        .verify(tbs, &sig)
-        .is_ok()
-}
-
-/// ECDSA with the hash the algorithm names, on the curve the issuer's key
-/// is on (P-256 or P-384).
-fn ecdsa_verify(alg: &str, spki: &[u8], tbs: &[u8], sig: &[u8]) -> bool {
-    use p256::ecdsa::signature::hazmat::PrehashVerifier;
-    use p256::pkcs8::DecodePublicKey;
-    use sha2::Digest;
-    let digest = if alg == ECDSA_SHA256 {
-        sha2::Sha256::digest(tbs).to_vec()
-    } else {
-        sha2::Sha384::digest(tbs).to_vec()
-    };
-    if let Ok(key) = p256::ecdsa::VerifyingKey::from_public_key_der(spki) {
-        return p256::ecdsa::Signature::from_der(sig)
-            .is_ok_and(|s| key.verify_prehash(&digest, &s).is_ok());
-    }
-    if let Ok(key) = p384::ecdsa::VerifyingKey::from_public_key_der(spki) {
-        return p384::ecdsa::Signature::from_der(sig)
-            .is_ok_and(|s| key.verify_prehash(&digest, &s).is_ok());
-    }
-    false
+    EkCert(cert).certifies(ek)
 }
 
 /// Walk `leaf` up through `intermediates` to one of `roots`. Every issuer
@@ -181,27 +40,5 @@ pub fn chains_to(
     intermediates: &[Certificate],
     roots: &[Certificate],
 ) -> Result<(), CertError> {
-    let mut at = leaf.clone();
-    for _ in 0..MAX_DEPTH {
-        for root in roots {
-            if signed_by(&at, root)? {
-                return Ok(());
-            }
-        }
-        let mut next = None;
-        for c in intermediates {
-            if is_ca(c) && signed_by(&at, c)? {
-                next = Some(c.clone());
-                break;
-            }
-        }
-        match next {
-            Some(c) => at = c,
-            None => return Err(CertError::UnknownIssuer),
-        }
-    }
-    Err(CertError::UnknownIssuer)
+    EkCert(leaf).chains_to(intermediates, roots)
 }
-
-#[cfg(test)]
-mod tests;

@@ -2,8 +2,9 @@
 //! with a key only their passkey can make (WebAuthn PRF, HKDF, AES-GCM).
 //! The box checks the shape of the fields and never sees the key itself.
 
+use alloc::string::String;
+use core::fmt;
 use serde::{Deserialize, Serialize};
-use std::fmt;
 
 /// A seal as the browser made it, every byte field in base64url.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -51,7 +52,7 @@ impl fmt::Display for Invalid {
     }
 }
 
-impl std::error::Error for Invalid {}
+impl core::error::Error for Invalid {}
 
 /// How long each base64url field may be, in characters.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

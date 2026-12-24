@@ -4,6 +4,7 @@
 use crate::history::History;
 use crate::model::Canvas;
 use crate::style::Limit;
+use alloc::{format, string::String};
 use serde_json::{Map, Value};
 
 /// Ids: sixteen hex digits, as Obsidian writes them, from a counter mixed

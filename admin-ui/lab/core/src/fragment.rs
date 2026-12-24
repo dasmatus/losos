@@ -7,8 +7,10 @@ use crate::file::Parsed;
 use crate::model::{Edge, Node};
 use crate::style::Limit;
 use crate::templates::Template;
+use alloc::collections::BTreeMap;
+use alloc::string::{String, ToString};
+use alloc::vec::Vec;
 use serde_json::{json, Value};
-use std::collections::HashMap;
 
 /// What reading a fragment placed, and how much it left out.
 pub(crate) struct Placed {
@@ -23,7 +25,7 @@ impl Diagram {
     /// ids kept as written (opening a file).
     pub(crate) fn read_fragment(&mut self, doc: &Parsed, fresh: bool, at: (f64, f64)) -> Placed {
         let mut skipped = 0;
-        let mut seen: HashMap<String, String> = HashMap::new();
+        let mut seen: BTreeMap<String, String> = BTreeMap::new();
         let mut nodes: Vec<Node> = Vec::new();
         for v in &doc.nodes {
             match Node::read(v) {

@@ -2,6 +2,7 @@
 //! systemd describes a failure with, so an entry counts only when the fields
 //! journald adds itself (the ones that begin with `_`) name a manager.
 
+use alloc::format;
 use serde_json::Value;
 
 /// A systemd that reports on units.

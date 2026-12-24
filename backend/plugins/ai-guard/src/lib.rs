@@ -3,6 +3,9 @@
 //! ([`Mode::Thinking`]); reasoning that loops or runs long is dropped and the
 //! ask is made again without it ([`Mode::Plain`]). The answer stops at the
 //! first sentence it repeats. The caller does the HTTP; this crate decides.
+#![no_std]
+
+extern crate alloc;
 
 mod chunk;
 mod repeats;

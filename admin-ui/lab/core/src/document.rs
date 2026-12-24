@@ -6,6 +6,8 @@ use crate::fail::Fail;
 use crate::file::Parsed;
 use crate::model::Canvas;
 use crate::style::Limit;
+use alloc::string::{String, ToString};
+use alloc::{format, vec::Vec};
 use serde_json::{json, Map, Value};
 
 impl Diagram {

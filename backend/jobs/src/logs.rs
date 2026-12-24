@@ -1,5 +1,7 @@
 //! Docker's log stream as text.
 
+use alloc::{string::String, vec::Vec};
+
 /// The sizes of Docker's log framing: a stream byte, three zeroes, a
 /// big-endian length, then that many bytes.
 enum Frame {
@@ -29,7 +31,7 @@ impl Logs {
     /// as many each time the answer is too long to read whole, because an
     /// answer cut short is missing its end.
     pub fn tails(most: u32) -> impl Iterator<Item = u32> {
-        std::iter::successors(Some(most), |&lines| (lines > 1).then_some(lines / 2))
+        core::iter::successors(Some(most), |&lines| (lines > 1).then_some(lines / 2))
     }
 
     /// Unframe `GET /services/{id}/logs` and keep the last `most` bytes.

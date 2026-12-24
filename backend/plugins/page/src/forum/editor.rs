@@ -2,6 +2,7 @@ use super::{
     el, icons, ui, ArticleView, Context, Html, Links, Messages, Pieces, Site, Size, Variant, Views,
     Words,
 };
+use alloc::format;
 
 impl Views {
     /// Writing a blog post, or changing one (`slug` given).

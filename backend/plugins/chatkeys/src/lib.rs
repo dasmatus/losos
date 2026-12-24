@@ -3,6 +3,14 @@
 //! WebAuthn PRF extension). The box keeps the ciphertext in
 //! `chat-keys/<name>.json`, one seal per passkey, and cannot open it. Only the signed-in person
 //! reads or changes their own; the spare key and the edge are refused.
+#![no_std]
+
+extern crate alloc;
+#[cfg(test)]
+extern crate std;
+
+use alloc::string::{String, ToString};
+use alloc::{format, vec::Vec};
 
 pub mod book;
 pub mod seal;

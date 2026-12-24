@@ -1,7 +1,12 @@
 //! A plugin that pokes at every import and misbehaves on request, so
 //! lososd's tests (`backend/tests/plugins.rs`) can show what the host
 //! allows, refuses and survives. Not in the losos-plugins package.
+#![no_std]
 
+extern crate alloc;
+
+use alloc::string::{String, ToString};
+use alloc::{format, vec, vec::Vec};
 use losos_plugin::{exec, fs, http, Cache, Clock, Config, Dispatch, Fs, Jobs, Lock, Plugin};
 use losos_plugin::{Principal, Request, Response};
 use serde_json::{json, Value};
@@ -131,13 +136,13 @@ impl Plugin for Probe {
             "/api/probe/open" => Response::bytes(200, "text/plain", b"open".to_vec()),
             "/api/probe/config" => Response::ok(&json!({ "dir": Config::get("dir") })),
             "/api/probe/spin" => loop {
-                std::hint::black_box(0u64);
+                core::hint::black_box(0u64);
             },
             "/api/probe/grow" => {
                 let mut hoard: Vec<Vec<u8>> = Vec::new();
                 loop {
                     hoard.push(vec![1u8; 1024 * 1024]);
-                    std::hint::black_box(&hoard);
+                    core::hint::black_box(&hoard);
                 }
             }
             "/api/probe/panic" => panic!("asked to"),

@@ -8,6 +8,7 @@ use crate::settings::Watch;
 use crate::store::{Asked, Store};
 use crate::tour::Tour;
 use crate::{pages, problems, view, web};
+use alloc::{format, string::String};
 use losos_page::html::Html;
 use losos_page::icons;
 use losos_plugin::Response;

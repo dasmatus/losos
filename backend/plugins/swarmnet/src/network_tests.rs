@@ -1,4 +1,6 @@
 use super::Network;
+use alloc::string::{String, ToString};
+use alloc::vec::Vec;
 use serde_json::json;
 
 #[test]
@@ -18,5 +20,5 @@ fn reads_the_boxes() {
 #[test]
 fn a_network_on_this_box_alone_has_no_boxes() {
     let network = Network::parse(&json!({"Name": "ingress", "Peers": null}));
-    assert_eq!(network.boxes, Vec::<std::net::IpAddr>::new());
+    assert_eq!(network.boxes, Vec::<core::net::IpAddr>::new());
 }

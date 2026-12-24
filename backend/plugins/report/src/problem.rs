@@ -12,7 +12,11 @@
 //! the unit and the lines before it are what the report has instead.
 
 use crate::{known, Known, Limit, LogLines, Report, ReportText, Source, System};
-use std::fmt::Write as _;
+use alloc::{borrow::ToOwned, format, string::String, vec::Vec};
+use core::fmt::Write as _;
+
+mod evidence;
+pub use evidence::Evidence;
 
 mod family;
 mod kind;
@@ -125,19 +129,6 @@ impl Problem {
             _ => format!("**{}** stopped.", self.subject()),
         }
     }
-}
-
-/// What was read about a problem when its report was written.
-#[derive(Debug, Clone, Default, PartialEq, Eq)]
-pub struct Evidence {
-    /// `systemctl show`'s lines that say how the unit is and how it ended.
-    pub state: Vec<String>,
-    /// The unit's journal around the problem, or the kernel's, oldest first.
-    pub journal: Vec<String>,
-    /// How often, and when first and last, in seconds since the epoch.
-    pub count: u64,
-    pub first: u64,
-    pub last: u64,
 }
 
 /// The handbook page for this problem, when it is one the handbook

@@ -1,5 +1,7 @@
 //! The first run, walked form by form on a box made of fixtures.
 
+use alloc::{string::String, vec};
+
 mod bench;
 mod guard;
 

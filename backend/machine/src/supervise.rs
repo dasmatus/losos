@@ -4,16 +4,15 @@ use std::os::unix::fs::PermissionsExt as _;
 use std::process::ExitStatus;
 use std::time::Duration;
 
-use anyhow::{bail, ensure, Context as _};
+use anyhow::{ensure, Context as _};
+use losos_machine_core::{DiskPlan, Engine, Paths, Qemu, SeedPlan, Spec};
 use tokio::process::Child;
 use tokio::signal::unix::{signal, Signal, SignalKind};
 
 use crate::disk::Disk;
-use crate::paths::Paths;
-use crate::qemu::{Engine, Qemu};
+use crate::program::Run;
 use crate::qmp::Qmp;
 use crate::seed::Seed;
-use crate::spec::Spec;
 
 /// One machine and where its files are.
 pub(crate) struct Machine {
@@ -45,8 +44,7 @@ impl Machine {
             engine,
         };
         println!("starting the machine");
-        let mut child = qemu
-            .program()
+        let mut child = Run(qemu.program())
             .as_guest()
             .kill_on_drop(true)
             .spawn()
@@ -64,38 +62,32 @@ impl Machine {
         std::fs::create_dir_all(run)?;
         // QEMU makes its socket here; nobody else in the container writes.
         std::fs::set_permissions(run, std::fs::Permissions::from_mode(0o1777))?;
-        Disk {
+        let paths = &self.paths;
+        let plan = DiskPlan {
             spec: &self.spec,
-            paths: &self.paths,
-        }
-        .ready()
-        .await?;
-        Seed {
+            paths,
+        };
+        Disk { plan }.ready().await?;
+        let plan = SeedPlan {
             name: &self.spec.name,
-            paths: &self.paths,
-        }
-        .write()
-        .await
+            paths,
+        };
+        Seed { plan }.write().await
     }
 
-    /// KVM where this task can open it, software only when asked for.
     fn engine(&self) -> anyhow::Result<Engine> {
         let kvm = std::fs::File::options()
             .read(true)
             .write(true)
             .open("/dev/kvm");
-        match kvm {
-            Ok(_) if !self.spec.emulate => Ok(Engine::Kvm),
-            _ if self.spec.emulate => Ok(Engine::Software),
-            _ => bail!("this box has no KVM, so it cannot run the machine"),
-        }
+        Engine::of(kvm.is_ok(), self.spec.emulate)
     }
 
     /// Press the power button and wait. Swarm kills the task when its own
     /// patience ends; a second stop kills the machine at once.
     async fn shut_down(&self, child: &mut Child, stop: &mut Signal) -> anyhow::Result<ExitStatus> {
         println!("switching the machine off");
-        if let Err(why) = Qmp::power_button(&self.paths.monitor()).await {
+        if let Err(why) = Qmp::power_button(self.paths.monitor().as_ref()).await {
             eprintln!("the power button does not work: {why:#}");
             child.kill().await?;
         }

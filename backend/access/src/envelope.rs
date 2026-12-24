@@ -2,10 +2,11 @@
 //! encrypted to the server's, the answer signed by the server and encrypted
 //! back to the owner. `docs/terminal-access.md` is the contract.
 
-use std::collections::HashMap;
 use std::io::Read;
-use std::sync::Mutex;
+use std::sync::{Mutex, PoisonError};
 
+pub use losos_access_core::envelope::Refusal;
+use losos_access_core::envelope::{Claims, NonceWindow, Span};
 use pgp::composed::{ArmorOptions, Message, MessageBuilder};
 use pgp::crypto::hash::HashAlgorithm;
 use pgp::crypto::sym::SymmetricKeyAlgorithm;
@@ -18,16 +19,13 @@ use crate::{
 };
 
 /// How far a request's `ts` may be from the server's clock.
-pub const MAX_SKEW_SECS: i64 = 300;
+pub const MAX_SKEW_SECS: i64 = Span::Skew.secs();
 /// How long a nonce is remembered: twice the skew, so a request cannot be
 /// replayed while its `ts` still passes.
-pub const REPLAY_SECS: i64 = 2 * MAX_SKEW_SECS;
+pub const REPLAY_SECS: i64 = Span::Replay.secs();
 /// The largest plaintext either side accepts. Settings, an apply body and
 /// the option document all fit with room to spare.
 const MAX_PLAINTEXT: u64 = 1 << 20;
-/// Nonces kept at most. Only holders of a seeded key get as far as the
-/// replay check, so this is a bound, not a defence.
-const MAX_NONCES: usize = 100_000;
 
 /// What the client asked for, inside the envelope.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -44,6 +42,17 @@ pub struct Request {
     pub body: serde_json::Value,
 }
 
+impl Request {
+    fn claims(&self) -> Claims<'_> {
+        Claims {
+            version: self.v,
+            host: &self.host,
+            sent: self.ts,
+            nonce: &self.nonce,
+        }
+    }
+}
+
 /// A request that decrypted, verified and is fresh.
 #[derive(Debug)]
 pub struct Opened {
@@ -52,66 +61,17 @@ pub struct Opened {
     pub request: Request,
 }
 
-/// Why a request was turned away before anyone it could be sealed to was
-/// known. Each answers as plain JSON, `{"error": message}`.
-#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
-pub enum Refusal {
-    #[error("this is not a message for this server's key")]
-    NotForThisHost,
-    #[error("the request was not signed by a GPG key seeded on this server")]
-    Unsigned,
-    #[error("the request is not shaped like a terminal call: {0}")]
-    Malformed(String),
-    #[error("the request was made for another server's key")]
-    WrongHost,
-    #[error("the request's clock is more than five minutes from this server's")]
-    Stale,
-    #[error("this request was already answered")]
-    Replayed,
-    #[error("the access token is not valid for this key")]
-    Token,
-    #[error("this token is read only")]
-    Scope,
-    #[error("a terminal token cannot reach this path")]
-    Path,
-}
-
-impl Refusal {
-    /// The HTTP status the contract gives it.
-    #[must_use]
-    pub fn status(&self) -> u16 {
-        match self {
-            Refusal::NotForThisHost | Refusal::Malformed(_) | Refusal::WrongHost => 400,
-            Refusal::Unsigned | Refusal::Stale | Refusal::Token => 401,
-            Refusal::Scope | Refusal::Path => 403,
-            Refusal::Replayed => 409,
-        }
-    }
-}
-
 /// Nonces seen in the last [`REPLAY_SECS`].
 #[derive(Default)]
 pub struct Replay {
-    seen: Mutex<HashMap<String, i64>>,
+    seen: Mutex<NonceWindow>,
 }
 
 impl Replay {
     /// Record `nonce`; refuse it if it was already seen.
     fn admit(&self, nonce: &str, now: i64) -> Result<(), Refusal> {
-        let mut seen = self
-            .seen
-            .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner);
-        seen.retain(|_, at| now - *at < REPLAY_SECS);
-        if seen.contains_key(nonce) {
-            return Err(Refusal::Replayed);
-        }
-        if seen.len() >= MAX_NONCES {
-            // Full of live nonces: refusing is safe, forgetting is not.
-            return Err(Refusal::Replayed);
-        }
-        seen.insert(nonce.to_string(), now);
-        Ok(())
+        let mut seen = self.seen.lock().unwrap_or_else(PoisonError::into_inner);
+        seen.admit(nonce, now)
     }
 }
 
@@ -162,21 +122,8 @@ pub fn open(
 
     let request: Request =
         serde_json::from_slice(&plaintext).map_err(|e| Refusal::Malformed(e.to_string()))?;
-    if request.v != 1 {
-        return Err(Refusal::Malformed(format!("version {}", request.v)));
-    }
-    if !request.host.eq_ignore_ascii_case(host.fingerprint()) {
-        return Err(Refusal::WrongHost);
-    }
-    if (request.ts - now).abs() > MAX_SKEW_SECS {
-        return Err(Refusal::Stale);
-    }
-    if request.nonce.len() != 32 || !request.nonce.bytes().all(|b| b.is_ascii_hexdigit()) {
-        return Err(Refusal::Malformed(
-            "the nonce is not 32 hex characters".into(),
-        ));
-    }
-    replay.admit(&request.nonce.to_ascii_lowercase(), now)?;
+    request.claims().check(host.fingerprint(), now)?;
+    replay.admit(&request.nonce, now)?;
     Ok(Opened { signer, request })
 }
 
@@ -224,7 +171,7 @@ pub fn seal(
     body: serde_json::Value,
 ) -> Result<String, KeyError> {
     let answer = Answer {
-        v: 1,
+        v: Claims::current_version(),
         nonce: nonce.to_string(),
         status,
         body,

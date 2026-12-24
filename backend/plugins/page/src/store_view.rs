@@ -5,6 +5,8 @@
 use crate::i18n::Messages;
 use crate::icons;
 use crate::shell::{self, NavEntry};
+use alloc::string::{String, ToString};
+use alloc::{format, vec::Vec};
 
 /// One page of the Store.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

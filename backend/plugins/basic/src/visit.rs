@@ -2,6 +2,8 @@
 //! the box says, read once for the change ([`Visit::change`]) or the page
 //! drawn ([`Visit::show`]).
 
+use alloc::{format, string::String, vec::Vec};
+
 mod arrival;
 mod change;
 mod context;

@@ -5,6 +5,7 @@
 
 use crate::file::Parsed;
 use crate::pieces::{Piece, Words};
+use alloc::vec::Vec;
 use serde_json::json;
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -125,6 +126,7 @@ impl Template {
 mod tests {
     use super::Template;
     use crate::model::{Edge, Node};
+    use alloc::vec::Vec;
 
     #[test]
     fn every_template_reads_in_every_language() {

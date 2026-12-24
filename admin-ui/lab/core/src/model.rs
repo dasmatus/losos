@@ -3,8 +3,9 @@
 //! know stays on its card, arrow or document, so a file Obsidian or one of
 //! its plugins wrote survives a round trip.
 
+use alloc::rc::Rc;
+use alloc::{string::String, vec::Vec};
 use serde_json::{Map, Value};
-use std::rc::Rc;
 
 /// The four kinds of card JSON Canvas 1.0 has.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

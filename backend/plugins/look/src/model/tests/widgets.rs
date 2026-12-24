@@ -1,4 +1,5 @@
 use super::*;
+use alloc::{format, string::ToString, vec, vec::Vec};
 
 #[test]
 fn widgets_are_minted_with_ids_that_are_never_reused() {

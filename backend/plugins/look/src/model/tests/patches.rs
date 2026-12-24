@@ -1,4 +1,5 @@
 use super::*;
+use alloc::{string::ToString, vec};
 
 #[test]
 fn whose_comes_from_the_caller() {
@@ -18,7 +19,7 @@ fn whose_comes_from_the_caller() {
         person("ada")
     );
     assert_eq!(
-        Whose::of(&p("ola", &["losos-admins", OWNER_GROUP])).unwrap(),
+        Whose::of(&p("ola", &["losos-admins", Whose::owner_group()])).unwrap(),
         owner("ola")
     );
     for bad in ["", "../etc", "Ada", "a/b", "1ada", ".hidden"] {

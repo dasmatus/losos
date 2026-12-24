@@ -1,43 +1,24 @@
 use super::*;
 use crate::gateway::passport::tests::{armored_public, owner_key, sign, statement};
-use crate::gateway::tpm::tests::vectors;
-use ed25519_dalek::Signer;
+use crate::gateway::passport::PassportError;
+use base64::{engine::general_purpose::STANDARD, Engine};
+use ed25519_dalek::{Signer, SigningKey};
+use tpm_keys::TpmKeys;
 
-fn gateway_url() -> &'static str {
-    "http://gw.local:8080"
-}
-
-fn test_nonce() -> &'static str {
-    "00112233445566778899aabbccddeeff"
-}
-
-fn tls_key() -> &'static str {
-    "q83vEjRWeJCrze8SNFZ4kKvN7xI0VniQq83vEjRWeJA="
-}
-
-fn base_address() -> &'static str {
-    "0x52908400098527886E0F7030069857D2E4169EE7"
-}
+/// The TPM values the core's own tests use.
+#[path = "../../../../access-core/src/gateway/testdata/tpm_keys.rs"]
+mod tpm_keys;
 
 fn ours() -> BTreeMap<String, String> {
-    BTreeMap::from([(
-        "base".to_string(),
-        "0x1111111111111111111111111111111111111111".to_string(),
-    )])
+    let address = "0x1111111111111111111111111111111111111111";
+    BTreeMap::from([("base".to_string(), address.to_string())])
 }
 
-fn anchors() -> Anchors {
-    Anchors {
-        tpm_roots: vec![ekcert::parse(&hex::decode(vectors::CA_CERT).unwrap()).unwrap()],
-        tpm_intermediates: vec![],
-        images: vec![],
-        payouts: ours(),
-    }
-}
-
-fn hello(edge: &ed25519_dalek::SigningKey, losos: BTreeMap<String, String>) -> Hello {
+fn hello(url: &str, nonce: &str) -> Hello {
+    let edge = SigningKey::from_bytes(&[9; 32]);
+    let tls_key = "q83vEjRWeJCrze8SNFZ4kKvN7xI0VniQq83vEjRWeJA=";
     let key = owner_key("Ada Gateway <ada@example.net>");
-    let text = statement(gateway_url(), &hex::encode(edge.verifying_key().as_bytes())).render();
+    let text = statement(url, &hex::encode(edge.verifying_key().as_bytes())).render();
     let settings = Settings {
         version: 1,
         passport: PassportFields {
@@ -46,32 +27,47 @@ fn hello(edge: &ed25519_dalek::SigningKey, losos: BTreeMap<String, String>) -> H
             statement: text,
         },
         fees: Fees {
-            losos_bps: 200,
-            owner_bps: 200,
-            losos,
+            losos_bps: LOSOS_BPS,
+            owner_bps: OWNER_BPS,
+            losos: ours(),
         },
         edge: EdgeSettings::default(),
     };
+    let signed = edge.sign(nonce_message(nonce, tls_key).as_bytes());
     Hello {
         settings: serde_json::to_string(&settings).unwrap(),
-        tls_key: tls_key().into(),
-        nonce_signature: hex::encode(
-            edge.sign(nonce_message(test_nonce(), tls_key()).as_bytes())
-                .to_bytes(),
-        ),
+        tls_key: tls_key.into(),
+        nonce_signature: hex::encode(signed.to_bytes()),
         tpm: TpmIdentity {
-            ek_public: vectors::EK_PUB.into(),
-            ek_cert: base64::engine::general_purpose::STANDARD
-                .encode(hex::decode(vectors::EK_CERT).unwrap()),
+            ek_public: TpmKeys::EkPub.hex().into(),
+            ek_cert: STANDARD.encode(TpmKeys::EkCert.bytes()),
             ek_chain: vec![],
-            ak_public: vectors::AK_PUB.into(),
+            ak_public: TpmKeys::AkPub.hex().into(),
         },
     }
 }
 
-fn edge_key() -> ed25519_dalek::SigningKey {
-    ed25519_dalek::SigningKey::from_bytes(&[9; 32])
-}
+/// The rest of the check is the core's to test; this is the owner's `OpenPGP`
+/// signature in its place there.
+#[test]
+fn a_gateway_is_introduced_by_the_owner_who_signed_its_passport() {
+    let (url, nonce) = ("http://gw.local:8080", "00112233445566778899aabbccddeeff");
+    let anchors = Anchors {
+        tpm_roots: vec![crate::gateway::ekcert::parse(&TpmKeys::CaCert.bytes()).unwrap()],
+        payouts: ours(),
+        ..Anchors::default()
+    };
+    let honest = hello(url, nonce);
+    let intro = introduce(url, nonce, &honest, &anchors, 1_800_000_000).unwrap();
+    assert_eq!(intro.owner.user_id, "Ada Gateway <ada@example.net>");
+    assert!(challenge(&intro, nonce, &mut rand::rng()).is_ok());
 
-mod introduce;
-mod quote;
+    let late = introduce(url, nonce, &honest, &anchors, 2_000_000_000).unwrap_err();
+    assert_eq!(late, Refusal::Passport(PassportError::Expired));
+
+    // Another passport under the same signature.
+    let mut forged = honest.clone();
+    forged.settings = honest.settings.replace("0x5290", "0x5291");
+    let refused = introduce(url, nonce, &forged, &anchors, 1_800_000_000).unwrap_err();
+    assert_eq!(refused, Refusal::Passport(PassportError::Signature));
+}

@@ -3,8 +3,9 @@
 use std::path::Path;
 use std::time::Duration;
 
-use anyhow::{bail, ensure, Context as _};
-use serde_json::{json, Value};
+use anyhow::{bail, Context as _};
+use losos_machine_core::{Ask, Awaited};
+use serde_json::Value;
 use tokio::io::{AsyncBufReadExt as _, AsyncWriteExt as _, BufReader, Lines};
 use tokio::net::unix::{OwnedReadHalf, OwnedWriteHalf};
 use tokio::net::UnixStream;
@@ -22,9 +23,7 @@ impl Qmp {
     /// QEMU does not answer yet, or the guest is not running.
     pub(crate) async fn running(socket: &Path) -> anyhow::Result<()> {
         let mut qmp = Self::open(socket).await?;
-        let status = qmp.run("query-status").await?;
-        ensure!(status["running"] == true, "the machine is not running");
-        Ok(())
+        Awaited::running(&qmp.run(Ask::Status).await?)
     }
 
     /// Press the guest's power button.
@@ -33,7 +32,7 @@ impl Qmp {
     /// QEMU does not answer.
     pub(crate) async fn power_button(socket: &Path) -> anyhow::Result<()> {
         let mut qmp = Self::open(socket).await?;
-        qmp.run("system_powerdown").await.map(drop)
+        qmp.run(Ask::PowerButton).await.map(drop)
     }
 
     async fn open(socket: &Path) -> anyhow::Result<Self> {
@@ -45,27 +44,22 @@ impl Qmp {
             said: BufReader::new(read).lines(),
             ask,
         };
-        qmp.answer("QMP").await?;
-        qmp.run("qmp_capabilities").await?;
+        qmp.answer(Awaited::Greeting).await?;
+        qmp.run(Ask::Capabilities).await?;
         Ok(qmp)
     }
 
-    async fn run(&mut self, command: &str) -> anyhow::Result<Value> {
-        let line = format!("{}\n", json!({ "execute": command }));
-        self.ask.write_all(line.as_bytes()).await?;
-        self.answer("return").await
+    async fn run(&mut self, ask: Ask) -> anyhow::Result<Value> {
+        self.ask.write_all(ask.line().as_bytes()).await?;
+        self.answer(Awaited::Answer).await
     }
 
-    /// The next message with `key`; events in between are skipped.
-    async fn answer(&mut self, key: &str) -> anyhow::Result<Value> {
+    /// The next message that is `awaited`; events in between are skipped.
+    async fn answer(&mut self, awaited: Awaited) -> anyhow::Result<Value> {
         let wait = async {
             while let Some(line) = self.said.next_line().await? {
-                let mut message: Value = serde_json::from_str(&line)?;
-                if let Some(why) = message.get("error") {
-                    bail!("QEMU says {why}");
-                }
-                if let Some(found) = message.get_mut(key) {
-                    return Ok(found.take());
+                if let Some(found) = awaited.read(&line)? {
+                    return Ok(found);
                 }
             }
             bail!("QEMU hung up")

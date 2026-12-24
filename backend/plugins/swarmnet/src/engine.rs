@@ -2,6 +2,8 @@
 
 use crate::account::Account;
 use crate::network::Network;
+use alloc::string::{String, ToString};
+use alloc::{format, vec::Vec};
 use losos_plugin::http;
 use serde_json::Value;
 

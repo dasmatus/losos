@@ -3,6 +3,8 @@
 use super::Setup;
 use crate::host::{Direct, Host};
 use crate::{signin, web};
+use alloc::string::{String, ToString};
+use alloc::vec::Vec;
 use serde_json::Value;
 
 /// LosOS Login starts once the claim wrote its people file.

@@ -9,6 +9,7 @@ use super::trust::Trust;
 use super::Setup;
 use crate::host::Host;
 use crate::web;
+use alloc::string::String;
 use losos_page::html::Html;
 use losos_plugin::Response;
 

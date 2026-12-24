@@ -1,5 +1,6 @@
 use super::*;
 use crate::model::{State, FAILURE_RESULT, PROCESS_EXIT};
+use alloc::{format, vec::Vec};
 use serde_json::json;
 
 /// Journal entries as systemd writes them.

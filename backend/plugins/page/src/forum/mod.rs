@@ -8,6 +8,7 @@ use crate::html::{el, El, Html};
 use crate::i18n::{Messages, Var};
 use crate::icons;
 use crate::ui::{self, Size, Variant};
+use alloc::string::String;
 
 /// Where each half lives under the box's address.
 #[derive(Clone, Copy)]
@@ -16,8 +17,8 @@ pub enum Site {
     Blog,
 }
 
-impl std::fmt::Display for Site {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+impl core::fmt::Display for Site {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
         f.write_str(match self {
             Site::Forum => "/forum",
             Site::Blog => "/blog",

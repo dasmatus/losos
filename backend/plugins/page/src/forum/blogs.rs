@@ -2,6 +2,7 @@ use super::{
     el, icons, ui, BlogPage, Context, Html, Links, Messages, Pieces, Site, Size, Variant, Views,
     Words,
 };
+use alloc::{format, string::String};
 
 impl Views {
     /// Everyone with a blog: (name, label, posts, when last).

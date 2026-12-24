@@ -12,6 +12,7 @@ pub(crate) enum Rule {
     AllowAttribute,
     UnsafeCode,
     LocalLints,
+    NoStd,
 }
 
 /// The numbers the rules are written in.
@@ -26,7 +27,7 @@ impl Limit {
 }
 
 impl Rule {
-    pub(crate) fn all() -> [Rule; 7] {
+    pub(crate) fn all() -> [Rule; 8] {
         [
             Rule::FreeFunction,
             Rule::Constant,
@@ -35,6 +36,7 @@ impl Rule {
             Rule::AllowAttribute,
             Rule::UnsafeCode,
             Rule::LocalLints,
+            Rule::NoStd,
         ]
     }
 
@@ -47,6 +49,7 @@ impl Rule {
             Rule::AllowAttribute => "allow-attribute",
             Rule::UnsafeCode => "unsafe-code",
             Rule::LocalLints => "local-lints",
+            Rule::NoStd => "no-std",
         }
     }
 
@@ -69,6 +72,7 @@ impl Rule {
             Rule::LocalLints => {
                 "the crate takes `[lints] workspace = true` and no lint table of its own"
             }
+            Rule::NoStd => "a crate is no_std, or its Cargo.toml says why it needs std",
         }
     }
 }

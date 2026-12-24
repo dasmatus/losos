@@ -7,6 +7,7 @@ use crate::i18n::Locale;
 use crate::icons;
 use crate::shell::{choice, menu, prefs_form, Frame, POPUP_UP, SUMMARY};
 use crate::ui::icon;
+use alloc::{string::ToString, vec};
 
 /// The picker for a page with no top bar, its choices opening upwards.
 pub struct LanguagePicker<'a> {

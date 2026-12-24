@@ -3,6 +3,8 @@
 use super::PANES;
 use crate::i18n::Messages;
 use crate::shell::Person;
+use alloc::string::{String, ToString};
+use alloc::{format, vec::Vec};
 use serde_json::Value;
 
 /// GET /api/me, read the way lib/api.ts reads it.

@@ -10,6 +10,7 @@ use super::progress::{Progress, Signed, Step};
 use super::steps::Steps;
 use crate::host::Host;
 use crate::view;
+use alloc::{format, string::String, vec::Vec};
 use losos_page::html::{el, El, Html};
 use losos_page::i18n::Messages;
 use losos_page::icons;
@@ -146,9 +147,9 @@ impl Scene<'_> {
             let title = messages.t(&format!("wizard.steps.{}", step.code()));
             let vars = [("step", title.as_str().into())];
             let label = match place.cmp(&here) {
-                std::cmp::Ordering::Less => messages.tv("wizard.rail.done", &vars),
-                std::cmp::Ordering::Equal => messages.tv("wizard.rail.current", &vars),
-                std::cmp::Ordering::Greater => title,
+                core::cmp::Ordering::Less => messages.tv("wizard.rail.done", &vars),
+                core::cmp::Ordering::Equal => messages.tv("wizard.rail.current", &vars),
+                core::cmp::Ordering::Greater => title,
             };
             el("li")
                 .attr_opt("aria-current", (place == here).then_some("step"))

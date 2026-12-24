@@ -3,6 +3,7 @@
 
 use crate::host::Host;
 use crate::view::Me;
+use alloc::vec::Vec;
 use losos_page::nav::SignIn;
 
 /// Whose tour it is.

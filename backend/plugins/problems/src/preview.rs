@@ -2,9 +2,11 @@
 //! changes the next report, so what is sent names the one that was on screen
 //! by its digest, and nothing else goes out in its place.
 
+use alloc::{borrow::ToOwned, format, string::String};
+use core::fmt::Write as _;
 use losos_report::Report;
 use serde_json::{json, Value};
-use std::hash::{DefaultHasher, Hash, Hasher};
+use sha2::{Digest, Sha256};
 
 /// A written report and the key it is kept under.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -16,17 +18,21 @@ impl Preview {
     /// 32 hex digits that name this text: title, body and fingerprint.
     #[must_use]
     pub fn digest(&self) -> String {
-        let half = |salt: u8| {
-            let mut hasher = DefaultHasher::new();
-            let Report {
-                title,
-                body,
-                fingerprint,
-            } = &self.report;
-            (salt, title, body, fingerprint).hash(&mut hasher);
-            hasher.finish()
-        };
-        format!("{:016x}{:016x}", half(0), half(1))
+        let Report {
+            title,
+            body,
+            fingerprint,
+        } = &self.report;
+        let mut hasher = Sha256::new();
+        for part in [title, body, fingerprint] {
+            hasher.update((part.len() as u64).to_le_bytes());
+            hasher.update(part.as_bytes());
+        }
+        let mut name = String::with_capacity(32);
+        for byte in &hasher.finalize()[..16] {
+            let _ = write!(name, "{byte:02x}");
+        }
+        name
     }
 
     /// Where the report of problem `id` with this digest is kept.

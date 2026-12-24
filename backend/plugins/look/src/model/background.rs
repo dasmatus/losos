@@ -1,6 +1,7 @@
 //! What sits behind the pages: the background, what it is before anyone
 //! picks one, and the document a person's is kept in.
 
+use alloc::string::{String, ToString};
 use serde::{Deserialize, Serialize};
 
 use super::{default_veil, Look, DEFAULT_VEIL};

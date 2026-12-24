@@ -1,6 +1,8 @@
 //! Who is signed in, read from `GET /api/me`, and what they may open.
 
 use super::PANES;
+use alloc::string::{String, ToString};
+use alloc::{format, vec::Vec};
 use losos_page::i18n::Messages;
 use losos_page::nav::{Accent, SignIn};
 use losos_page::shell::Person;
