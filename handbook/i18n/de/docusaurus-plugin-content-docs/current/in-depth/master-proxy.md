@@ -101,7 +101,7 @@ beantwortet GraphQL unter `POST /graphql`, an derselben Adresse wie seine
 [`edge/graph/graphql/`](https://github.com/dasmatus/losos/tree/main/edge/graph/graphql),
 und jedes Feld nennt die Route, für die es steht.
 
-Eine Box weist sich mit ihrer Id und ihrem Token in `extensions` aus, nie in der
+Eine Box weist sich mit ihrer ID und ihrem Token in `extensions` aus, nie in der
 Abfrage selbst. Dieses Beispiel liest das Marktkonto der Box `matt`. Das Token
 kommt aus einer Datei und geht über die Standardeingabe an curl, steht also in
 keiner Befehlszeile:
@@ -116,7 +116,8 @@ jq -n --rawfile token /run/secrets/tenant-matt '{
 
 Das Ergebnis steht in der Antwort unter `data`. Eine Ablehnung steht unter
 `errors`, mit dem Satz der Route in `message` und ihrem HTTP-Status in
-`extensions.status`.
+`extensions.status`. Bei falscher ID oder falschem Token kommt stattdessen nur
+ein HTTP 401.
 
 Einige Routen bleiben, wie sie sind. Dateiübertragungen bestehen aus rohen
 Bytes, Tang und restic haben eigene Protokolle, und `/health`, `/tunnel-pin` und

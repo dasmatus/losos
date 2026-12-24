@@ -43,8 +43,8 @@ pub(crate) enum Schemes {
 }
 
 impl EdgeCall<'_> {
-    /// The route's answer to `body`, whose credentials are added here;
-    /// `None` is a GET, sent without them to the route itself.
+    /// The route's answer to `body`, `None` for a GET. GraphQL always gets
+    /// the credentials; the route itself gets them only within a `body`.
     /// # Errors
     /// When curl gets no answer, or one that is too long.
     pub(crate) fn run(

@@ -3,8 +3,8 @@
 The edge's GraphQL schema, and the requests a box makes with it. The registrar
 serves the schema at `POST /graphql`, beside its older JSON routes. lososd reads
 the same files to turn a call of a route into a GraphQL request.
-[`backend/graph`](../../backend/graph) runs the schema; every LosOS
-service uses it.
+[`backend/graph`](../../backend/graph) runs the schema, as it does for
+lososd's own API.
 
 ## The files
 
@@ -44,8 +44,8 @@ it and what it answers. The schema adds no rule of its own.
    it.
 4. In `graphql/`, mark a field `@omitted` when the route leaves the key out
    instead of sending null. The box's side then leaves it out too. In
-   `graphql-manage/` there is no `@omitted`: a browser reads both as null, and
-   the generator of its client takes no other directive than `@route`.
+   `graphql-manage/` there is no `@omitted`: only a box's side reads it, and no
+   box asks this schema.
 5. A route that must stay REST goes into `kept.json` with its reason instead.
 6. A new `.graphql` file also goes into `EdgeGraph::text` or
    `ManageGraph::text`.

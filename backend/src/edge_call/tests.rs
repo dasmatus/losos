@@ -132,6 +132,41 @@ fn curl_is_held_to_https_the_pin_a_time_and_a_size_and_never_told_the_token() {
     }
 }
 
+// The whole list, because curl can send a request again by itself: neither
+// call may be told `--retry` or anything like it.
+#[test]
+fn curl_is_told_these_arguments_and_never_to_retry() {
+    let curl = FakeCurl::new()
+        .answers(Called::Graph, 404, "")
+        .answers(Called::Route, 204, "");
+    Call::order(&curl).unwrap();
+    for (called, size, path) in [
+        (Called::Graph, "1250", "graphql"),
+        (Called::Route, "1000", "market/listings/close"),
+    ] {
+        let url = format!("https://register.example/{path}");
+        let list = [
+            "--silent",
+            "--show-error",
+            "--max-redirs\n0",
+            "--proto\n=https",
+            "--proto-redir\n=https",
+            "--max-time\n25",
+            "--max-filesize",
+            size,
+            "--header\nAccept: application/json",
+            "--write-out\n\n%{http_code}",
+            "--request\nPOST",
+            "--pinnedpubkey\nsha256//cGlu",
+            "--header\nContent-Type: application/json",
+            "--data-binary\n@-",
+            url.as_str(),
+        ];
+        assert_eq!(curl.told(called), list.join("\n") + "\n");
+        assert_eq!(curl.times(called), 1);
+    }
+}
+
 #[test]
 fn a_kept_route_is_called_directly() {
     let curl = FakeCurl::new().answers(Called::Route, 200, "{}");

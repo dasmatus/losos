@@ -92,7 +92,7 @@ Schéma je v
 [`edge/graph/graphql/`](https://github.com/dasmatus/losos/tree/main/edge/graph/graphql)
 a každé pole v nej uvádza trasu, ktorú zastupuje.
 
-Zariadenie podpisuje požiadavku svojím id a tokenom v `extensions`, nikdy nie v
+Zariadenie sa preukazuje svojím id a tokenom v `extensions`, nikdy nie v
 samotnom dopyte. Tento príklad prečíta účet zariadenia `matt` na trhu. Token sa
 číta zo súboru a do curl ide cez štandardný vstup, takže nie je v žiadnom
 príkazovom riadku:
@@ -107,11 +107,12 @@ jq -n --rawfile token /run/secrets/tenant-matt '{
 
 Výsledok je v odpovedi pod `data`. Odmietnutie je pod `errors`: v `message` je
 veta samotnej trasy a v `extensions.status` jej stavový kód HTTP.
+Pri nesprávnom id alebo tokene príde namiesto toho len HTTP 401.
 
 Niektoré trasy zostávajú, ako sú. Prenosy súborov nesú bajty, Tang a restic
 majú vlastné protokoly a na `/health`, `/tunnel-pin` a `/passport` sa
-zariadenie pýta skôr, než edge dôveruje. Všetky aj s dôvodom uvádza
-`kept.json` vedľa schémy.
+zariadenie pýta ešte predtým, než začne tomuto edge dôverovať. Všetky aj s
+dôvodom uvádza `kept.json` vedľa schémy.
 
 Staršie trasy s JSON odpovedajú ako doteraz, takže zariadenie so staršou verziou
 LosOS funguje ďalej. Novšie zariadenie ich volá vtedy, keď edge ešte GraphQL

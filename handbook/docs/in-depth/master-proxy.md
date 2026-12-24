@@ -93,9 +93,9 @@ joins the mesh and trades on the market. The registrar answers GraphQL at
 [`edge/graph/graphql/`](https://github.com/dasmatus/losos/tree/main/edge/graph/graphql),
 and each field names the route it stands for.
 
-A box signs a request with its id and its token in `extensions`, never in the
-query. This reads the market account of the box `matt`. The token comes from a
-file and goes to curl on standard input, so it is in no command line:
+A box sends its id and its token in `extensions`, never in the query. This reads
+the market account of the box `matt`. The token comes from a file and goes to
+curl on standard input, so it is in no command line:
 
 ```sh
 jq -n --rawfile token /run/secrets/tenant-matt '{
@@ -107,6 +107,7 @@ jq -n --rawfile token /run/secrets/tenant-matt '{
 
 The answer has the result under `data`. A refusal is under `errors`, with the
 route's own sentence in `message` and its HTTP status in `extensions.status`.
+A wrong id or token gets a plain HTTP 401 instead.
 
 Some routes stay as they are. File transfers carry bytes, Tang and restic speak
 protocols of their own, and `/health`, `/tunnel-pin` and `/passport` are asked

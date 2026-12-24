@@ -35,10 +35,12 @@ erzeugt einen neuen, und der alte gilt nicht mehr.
 Die Seite antwortet unter der Adresse der Edge im lokalen Netz, unter der
 die Boxen sie finden, zum Beispiel `http://<edge>.local:8443/manage/`.
 
-Skripte können dieselben Daten lesen und dieselben Änderungen machen, über
-GraphQL unter `POST /manage/api/graphql` mit dem Verwaltungsschlüssel als
-Bearer-Token. Die JSON-Routen, die die Seite selbst aufruft, bleiben daneben
-bestehen.
+Skripte können über GraphQL unter `POST /manage/api/graphql` die Liste der
+Boxen, die Statistik und die eigenen Einstellungen der Edge lesen, mit dem
+Verwaltungsschlüssel als Bearer-Token. Sie können dort auch den Uplink und den
+Cluster setzen, eine Box vergessen und einen Entwurf der Einstellungen
+erstellen. Änderungen in einer Box und die signierte Einstellungsdatei laufen
+weiterhin über die JSON-Routen, die auch die Seite aufruft.
 
 ## Anmelden
 

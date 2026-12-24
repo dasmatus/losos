@@ -66,9 +66,9 @@ async fn a_listing_is_sold_and_closed() {
     let fresh = ["order_id", "order_id_hash", "pay_before", "deadline"];
     let (status, invoice) = buyer.same_but("/market/orders", order, &fresh).await;
     assert_eq!(status, 200, "{invoice}");
-    let (_, account) = buyer.same("/market/account", json!({})).await;
-    let bought = account["purchases"].as_array().map(Vec::len);
-    assert_eq!(bought, Some(2), "each way ordered once: {account}");
+    let (_, ledger) = buyer.same("/market/account", json!({})).await;
+    let bought = ledger["purchases"].as_array().map(Vec::len);
+    assert_eq!(bought, Some(2), "each way ordered once: {ledger}");
     seller.same("/market/account", json!({})).await;
 
     let greedy = json!({ "listing_id": id, "quantity": 1000 });
@@ -117,14 +117,14 @@ async fn machine_images_are_shown_reserved_and_removed() {
         .same_but("/market/vm-images/ticket", ask, &fresh)
         .await;
     assert_eq!(status, 200, "{ticket}");
-    let (_, account) = buyer.same("/market/account", json!({})).await;
-    assert_eq!(account["uploads"].as_array().map(Vec::len), Some(2));
+    let (_, ledger) = buyer.same("/market/account", json!({})).await;
+    assert_eq!(ledger["uploads"].as_array().map(Vec::len), Some(2));
     let remove = json!({ "upload_id": ticket["upload_id"] });
     let removed = buyer.graph("/market/vm-images/remove", &remove).await;
     assert_eq!(removed.0, 204);
     assert_eq!(buyer.same("/market/vm-images/remove", remove).await.0, 404);
-    let (_, account) = buyer.same("/market/account", json!({})).await;
-    assert_eq!(account["uploads"].as_array().map(Vec::len), Some(1));
+    let (_, ledger) = buyer.same("/market/account", json!({})).await;
+    assert_eq!(ledger["uploads"].as_array().map(Vec::len), Some(1));
     buyer.same("/market/vms/status", json!({})).await;
     edge.shutdown().await;
     kube.shutdown().await;

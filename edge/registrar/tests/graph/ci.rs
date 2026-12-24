@@ -2,6 +2,7 @@
 
 use serde_json::{json, Value};
 
+use crate::common::echo::Echo;
 use crate::common::{Edge, TenantSpec, GOOD_TOKEN, OTHER_TOKEN};
 use crate::twin::Twin;
 
@@ -77,5 +78,65 @@ async fn a_job_of_another_box_is_not_there() {
     // Whoever does not run the job is told to stop.
     let told = alpha.same("/ci/update", json!({ "id": id })).await;
     assert_eq!(told, (200, json!({ "cancel": true })));
+    edge.shutdown().await;
+}
+
+/// `POST path`, without [`Edge::post`]'s second look at every answer: these
+/// are megabytes.
+async fn plain(edge: &Edge, path: &str, body: &Value) -> (u16, String) {
+    let request = edge.client.post(format!("{}{path}", edge.base)).json(body);
+    let answer = request.send().await.expect("an answer");
+    let status = answer.status().as_u16();
+    (status, answer.text().await.expect("a body"))
+}
+
+/// Beta writes the job's whole log, in reports the route takes, and ends it.
+async fn finish(edge: &Edge, id: &str, log: &str) {
+    // An ESC is six bytes in JSON and a newline two: 480 KiB a report.
+    let pieces: Vec<&[u8]> = log.as_bytes().chunks(120 * 1024).collect();
+    for (at, piece) in pieces.iter().enumerate() {
+        let mut report = json!({
+            "appliance_id": "beta", "token": OTHER_TOKEN, "id": id,
+            "log": std::str::from_utf8(piece).expect("text"),
+        });
+        if at + 1 == pieces.len() {
+            report["state"] = json!("success");
+            report["exitCode"] = json!(0);
+        }
+        let (status, said) = plain(edge, "/ci/update", &report).await;
+        assert_eq!(status, 200, "{said}");
+    }
+}
+
+#[tokio::test]
+async fn four_full_logs_fit_in_one_answer() {
+    let edge = start("graph-ci-logs").await;
+    // One MiB, the most the edge keeps of a log, and four times that as JSON.
+    let log = "\u{1b}\n".repeat(512 * 1024);
+    let mut ids = Vec::new();
+    for _ in 0..4 {
+        let id = job(&edge).await;
+        assert!(!ids.contains(&id), "{id} twice");
+        finish(&edge, &id, &log).await;
+        ids.push(id);
+    }
+    let wanted: Vec<Value> = ids.iter().map(|id| json!({ "id": id })).collect();
+    let wanted = json!({ "jobs": wanted });
+    let mut asked = wanted.clone();
+    asked["appliance_id"] = json!("alpha");
+    asked["token"] = json!(GOOD_TOKEN);
+    let (status, text) = plain(&edge, "/ci/jobs", &asked).await;
+    let rest = Echo::expected(status, &text);
+    let alpha = Twin::new(&edge, "alpha", GOOD_TOKEN);
+    let graph = alpha.graph("/ci/jobs", &wanted).await;
+    assert_eq!((rest.0, graph.0), (200, 200));
+    // Not `assert_eq!`: it would print both answers.
+    assert!(rest == graph, "the answers differ");
+    for (at, id) in ids.iter().enumerate() {
+        let seen = &graph.1["jobs"][at];
+        assert_eq!(seen["id"], json!(id));
+        assert_eq!(seen["state"], "success", "{id}");
+        assert!(seen["log"] == log, "{id} lost some of its log");
+    }
     edge.shutdown().await;
 }

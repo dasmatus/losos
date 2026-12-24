@@ -24,10 +24,16 @@ struct Envelope {
 }
 
 impl Signed {
+    /// Longer than any name an edge gives; a longer one is not worth a look.
+    fn longest_name() -> usize {
+        256
+    }
+
     /// Who signed the request in `body`; `None` when nobody did.
     #[must_use]
     pub fn of(body: &[u8]) -> Option<Signed> {
         let envelope: Envelope = serde_json::from_slice(body).ok()?;
-        Some(envelope.extensions)
+        let signed = envelope.extensions;
+        (signed.appliance_id.len() <= Signed::longest_name()).then_some(signed)
     }
 }

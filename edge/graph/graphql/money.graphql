@@ -158,6 +158,7 @@ input OnrampStatusInput {
 type OnrampOrder {
   order_id: String!
   link: String!
+  "Unix time in milliseconds; 0 when Binance gave none."
   link_expires: Float!
   euros: String!
   address: String!

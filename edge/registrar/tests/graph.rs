@@ -18,6 +18,10 @@ mod mesh;
 mod money;
 #[path = "graph/requests.rs"]
 mod requests;
+#[path = "graph/shed.rs"]
+mod shed;
+#[path = "graph/sources.rs"]
+mod sources;
 #[path = "graph/table.rs"]
 mod table;
 #[path = "graph/twin.rs"]

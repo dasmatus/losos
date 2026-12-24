@@ -33,9 +33,11 @@ working.
 The page answers at the edge's address on the local network, the one boxes
 find it by, for example `http://<edge>.local:8443/manage/`.
 
-Scripts can read the same data and make the same changes with GraphQL at
-`POST /manage/api/graphql`, with the manage key as a Bearer token. The JSON
-routes the page itself calls stay beside it.
+Scripts can read the list of boxes, the statistics and the edge's own settings
+with GraphQL at `POST /manage/api/graphql`, with the manage key as a Bearer
+token. They can also set the uplink and the cluster, forget a box and draft the
+settings there. Changes inside a box and the signed settings file still go
+through the JSON routes that the page itself calls.
 
 ## Signing in
 

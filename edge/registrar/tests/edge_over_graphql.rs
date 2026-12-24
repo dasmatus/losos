@@ -10,8 +10,12 @@ mod announcing;
 mod boxes;
 #[path = "edge_over_graphql/broken.rs"]
 mod broken;
+#[path = "edge_over_graphql/every_key.rs"]
+mod every_key;
 #[path = "edge_over_graphql/mesh.rs"]
 mod mesh;
+#[path = "edge_over_graphql/passing.rs"]
+mod passing;
 #[path = "edge_over_graphql/real.rs"]
 mod real;
 #[path = "edge_over_graphql/refusals.rs"]

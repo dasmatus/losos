@@ -6,7 +6,7 @@
     "GET /passport": "The open gateway check, before a box trusts the edge.",
     "GET /passport/edge-key": "The open gateway check, before a box trusts the edge.",
     "POST /passport/attest": "The open gateway check, before a box trusts the edge.",
-    "POST /passport/settings": "The open gateway check, before a box trusts the edge.",
+    "POST /passport/settings": "The owner's signed settings file; the signature is the proof, and no box sends it.",
     "GET /cluster/secondary": "What an edge says of itself to a box that has not chosen it yet.",
     "POST /cluster/secondary/sync": "Between two edges, signed with their shared secret.",
     "GET /calls/relay": "A public port and hash, asked before the box signs in.",

@@ -11,6 +11,7 @@ use axum::Router;
 use losos_edge_graph::Signed;
 use losos_graph::{Answer, Asked, Call, Carried, Carrier, Payload, Schema};
 use serde_json::{json, Value};
+use tokio::sync::Semaphore;
 use tower::ServiceExt as _;
 
 /// How a route learns who calls it.
@@ -28,14 +29,18 @@ pub(in crate::server) struct Inside {
     routes: Router,
     sign: Sign,
     called: Arc<AtomicUsize>,
+    turn: Arc<Semaphore>,
 }
 
 /// What one request may take of the edge.
 enum Limit {
     /// Routes one request may call.
     Calls = 8,
-    /// The largest answer of one route.
-    AnswerBytes = 4 * 1024 * 1024,
+    /// Routes one request may hold at once, as a box on the old routes.
+    Together = 1,
+    /// The largest answer of one route, which is Mesh CI's: four logs of
+    /// 1 MiB whose bytes JSON may spell as six. A box reads as much.
+    AnswerBytes = 34 * 1024 * 1024,
 }
 
 impl Inside {
@@ -44,6 +49,7 @@ impl Inside {
             routes,
             sign,
             called: Arc::default(),
+            turn: Arc::new(Semaphore::new(Limit::Together as usize)),
         }
     }
 
@@ -62,11 +68,15 @@ impl Inside {
         } else {
             StatusCode::BAD_REQUEST
         };
+        let Ok(said) = serde_json::to_string(&said) else {
+            let failed = StatusCode::INTERNAL_SERVER_ERROR;
+            return (failed, HeaderMap::new(), String::new());
+        };
         let mut headers = HeaderMap::new();
         let json = HeaderValue::from_static("application/json");
         headers.insert(header::CONTENT_TYPE, json);
         headers.insert(header::CACHE_CONTROL, HeaderValue::from_static("no-store"));
-        (status, headers, json!(said).to_string())
+        (status, headers, said)
     }
 
     fn request(&self, call: Call) -> Option<Request<Body>> {
@@ -94,6 +104,9 @@ impl Inside {
     }
 
     async fn fetch(self, call: Call) -> Answer {
+        let Ok(_turn) = self.turn.acquire().await else {
+            return Self::failed(StatusCode::SERVICE_UNAVAILABLE, "the edge is stopping");
+        };
         let Some(request) = self.request(call) else {
             return Self::failed(StatusCode::BAD_REQUEST, "that does not fit in a request");
         };
@@ -139,3 +152,6 @@ impl Carrier for Inside {
         Box::pin(self.clone().fetch(call))
     }
 }
+
+#[cfg(test)]
+mod tests;

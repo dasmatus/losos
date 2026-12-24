@@ -13,14 +13,14 @@ use crate::common::escrow::set_payout;
 use crate::common::{Edge, TenantSpec, GOOD_TOKEN, OTHER_TOKEN};
 use crate::twin::send;
 
-fn boxes() -> Vec<TenantSpec> {
+pub(crate) fn boxes() -> Vec<TenantSpec> {
     vec![
         TenantSpec::new("seller-box", "seller.example", GOOD_TOKEN).with_market(),
         TenantSpec::new("buyer-box", "buyer.example", OTHER_TOKEN).with_market(),
     ]
 }
 
-fn signed(query: &str) -> Value {
+pub(crate) fn signed(query: &str) -> Value {
     let who = json!({ "appliance_id": "seller-box", "token": GOOD_TOKEN });
     json!({ "query": query, "extensions": who })
 }
@@ -114,7 +114,7 @@ async fn a_mutation_runs_once_and_the_ninth_field_not_at_all() {
 }
 
 /// Opens a request that says it is longer than what it sends.
-async fn stalled(address: &str) -> TcpStream {
+pub(crate) async fn stalled(address: &str) -> TcpStream {
     let mut stream = TcpStream::connect(address).await.expect("connect");
     let head = format!(
         "POST {} HTTP/1.1\r\nhost: edge\r\ncontent-type: application/json\r\ncontent-length: 99\r\n\r\n{{",
