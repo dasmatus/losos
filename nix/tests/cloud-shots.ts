@@ -282,8 +282,8 @@ const s = new Shots(page, base, out, { commit: opts.commit ?? "", test: opts.tes
 if (opts.before) {
   await before(s, base);
 } else {
+  if (opts.connect) await connect(s, opts.connect); // first: its link expires after 20 minutes
   await after(s, base);
-  if (opts.connect) await connect(s, opts.connect);
 }
 await s.save();
 await browser.close();
