@@ -648,7 +648,7 @@
     "nix/packages.nix": 664,
     "nix/tests/agents.nix": 442,
     "nix/tests/app-builder.nix": 323,
-    "nix/tests/app-builder/shots.ts": 281,
+    "nix/tests/app-builder/shots.ts": 280,
     "nix/tests/apps-together.nix": 401,
     "nix/tests/binance-onramp.nix": 520,
     "nix/tests/bottom-nav.nix": 306,
