@@ -1,7 +1,9 @@
 //! One overlay network as Docker describes it.
 
+use alloc::string::{String, ToString};
+use alloc::vec::Vec;
+use core::net::IpAddr;
 use serde_json::Value;
-use std::net::IpAddr;
 
 /// An overlay network this daemon takes part in.
 #[derive(Debug, Clone, PartialEq, Eq)]

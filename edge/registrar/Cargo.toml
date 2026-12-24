@@ -101,6 +101,9 @@ tonic = { version = "0.14", default-features = false, features = ["server", "rou
 # the access crate's pgp.
 rsa = { version = "0.10", default-features = false, features = ["std", "encoding", "getrandom"] }
 
+[package.metadata.losos]
+std = "the edge's web server: axum, tokio, files, processes and nodes' RPC"
+
 [lints]
 workspace = true
 

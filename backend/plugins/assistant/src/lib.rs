@@ -1,22 +1,14 @@
-//! The assistant plugin: `/api/assistant`, questions to the box's own
-//! language model about what the person shows it.
-//!
-//! Every LosOS app offers "Ask AI" where it fits: a mail thread, a file in
-//! LosOS Cloud, a note. The page reads the material with the person's own
-//! session, so the model sees nothing the person could not open, and sends
-//! it here with the question. This plugin asks Ollama on loopback the
-//! box's one model (`modules/builder.nix`, `losos.ai.model`, Qwen 3.5 0.8B
-//! by default): the question and the material never leave the box, and nothing is kept
-//! but the answer, in lososd's memory, for an hour.
-//!
-//! A small model on a mini PC's processor takes minutes over a long thread,
-//! so an ask is a job: `POST /api/assistant/asks` answers at once with an
-//! id, the job streams the model's answer into the cache, and the page
-//! polls `GET /api/assistant/asks/{id}` and draws the answer as it grows.
-//! One job at a time (the manifest's `jobs: 1`): the worst box LosOS runs on
-//! has two cores and 4 GiB, and a second model run beside the first would
-//! only make both slower. A second ask meanwhile gets 429 and the page tries
-//! again. `DELETE` stops one.
+//! `/api/assistant`: questions to the box's own model (Ollama on loopback)
+//! about what the person shows it; nothing leaves the box. A small model takes
+//! minutes on a mini PC, so an ask is a job the page polls, and only one runs
+//! at a time (the manifest's `jobs: 1`): the worst box has two cores and 4 GiB,
+//! and a second model beside the first would only make both slower.
+#![no_std]
+
+extern crate alloc;
+
+use alloc::string::{String, ToString};
+use alloc::{format, vec::Vec};
 
 mod answer;
 pub mod model;

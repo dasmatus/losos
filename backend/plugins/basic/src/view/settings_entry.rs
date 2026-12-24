@@ -1,6 +1,7 @@
 //! The sidebar's Settings group: every pane this person may open.
 
 use super::Me;
+use alloc::{string::ToString, vec::Vec};
 use losos_page::i18n::Messages;
 use losos_page::icons;
 use losos_page::shell::{self, NavEntry};

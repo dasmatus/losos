@@ -1,0 +1,145 @@
+type Market {
+  available: Boolean!
+  "Why, when the owner can see it on the Mesh pane: the edges in reach are none that LosOS runs, so trading is off while sharing works."
+  reason: String
+  listings: [MarketShelfListing!]
+  account: MarketAccount
+}
+
+type MarketShelfListing {
+  id: String!
+  kind: String!
+  unit: String!
+  unit_price: Int!
+  currency: String!
+  available: Int!
+  "test or live: which money the edge trades in."
+  mode: String
+}
+
+type MarketAccount {
+  fee_bps: Int!
+  currency: String!
+  "Buyers can pay this seller: a payout address or coin key is set."
+  seller_ready: Boolean!
+  can_sell_storage: Boolean!
+  can_sell_compute: Boolean!
+  "Enrolled and hosting machines: what lets this box list them."
+  can_host_vms: Boolean
+  "The platform's share of a machine sale, when the edge runs machines."
+  vm_fee_bps: Int
+  "This box's own machine images on the edge."
+  uploads: [VmUpload!]
+  listings: [MarketOwnListing!]!
+  entitlements: MarketAccountEntitlements!
+  purchases: [MarketOrder!]!
+  sales: [MarketOrder!]!
+  "What this box's sales hold for it."
+  payouts: MarketPayouts
+  "The edge also takes payments it cannot hold for the slot (coins, USDC on Solana). Off, it offers only USDC on EVM networks."
+  direct_pay: Boolean
+  "A seller's box offline this long in a row during a slot refunds its buyer the share not delivered."
+  offline_refund_secs: Float
+  "The seller's USDC address on EVM chains, once they have signed it."
+  payout: String
+  "The seller's USDC owner on Solana, once they have signed it."
+  payout_solana: String
+  "Present when this edge settles the market in USDC. No RPC URL."
+  usdc: UsdcPublic
+  "Coins other than USDC this edge takes for orders."
+  coins: [String!]
+  "This box's watch-only keys for them, as the edge's node read them."
+  coin_keys: CoinAddresses
+  "Platform fees owed on this box's coin sales, in the currency's minor unit: the coins went straight to this box's wallet."
+  coin_fees_owed: Float
+  "Unix seconds: when this box began to owe them."
+  coin_fees_since: Float
+  "A USDC sale that took more than was still owed leaves the rest here; the next coin sale's fee comes out of it first."
+  coin_fee_credit: Float
+  "Above this many minor units owed, coin payments stop. Present when the edge takes coins."
+  coin_fee_limit: Float
+  "Owed for this long, any amount stops them too."
+  coin_fee_grace_secs: Float
+  "Buyers cannot pay this box in a coin until the fees are settled. USDC still works, and each USDC sale pays toward them."
+  coin_sales_paused: Boolean
+  "test or live: which money the edge trades in."
+  mode: String
+}
+
+type VmUpload {
+  id: String!
+  name: String!
+  "The file is on the edge. False while an upload is under way."
+  stored: Boolean!
+  size: Float
+  "The image's virtual disk size, in GiB rounded up."
+  min_disk_gib: Int!
+  created_at: Float!
+}
+
+type MarketOwnListing {
+  id: String!
+  kind: String!
+  unit: String!
+  unit_price: Int!
+  capacity: Int!
+  available: Int!
+  active: Boolean!
+  "Unix seconds. Someone paid for a slot on this listing that runs until then, and it cannot be closed before."
+  locked_until: Float
+}
+
+type MarketAccountEntitlements {
+  storage_gib: Float!
+  compute_vcpu_hours: Float!
+  next_expiry: Float
+  "Machine replicas paid for and still running."
+  vm_replicas: Int
+}
+
+type MarketOrder {
+  id: String!
+  kind: String!
+  unit: String!
+  quantity: Int!
+  amount: Float!
+  fee: Float!
+  "On a USDC sale, the part of the fee that paid platform fees owed on earlier coin sales. `seller_net` already leaves it out."
+  fee_offset: Float
+  seller_net: Float!
+  currency: String!
+  status: String!
+  created_at: Float!
+  paid_at: Float
+  expires_at: Float
+  expired: Boolean!
+  "`<namespace>/<claim>` once a storage order has its volume."
+  volume: String
+  "A machine order's image, name and address. Absent on other kinds."
+  vm: VmOrderInfo
+  "The transaction that paid a USDC order."
+  tx: String
+  "The network it was paid on; absent on an order from before the edge named networks, which was paid on its first EVM network."
+  network: String
+  "The coin payment, when the buyer chose to pay in a coin."
+  coin: CoinPayment
+  "Where an EVM payment held in the escrow is going."
+  escrow: MarketEscrow
+  "Unix seconds. While the payment is held: when the edge pays the seller by itself, if the seller has not asked sooner."
+  payout_at: Float
+  listing_id: String
+  "Whether the volume answered the edge's last probe; absent until one ran."
+  volume_ok: Boolean
+}
+
+type VmOrderInfo {
+  "A catalogue id, or one of this box's upload ids (`upl_…`)."
+  image: String!
+  name: String!
+  "`https://<order>.<domain>`, when the edge publishes machines."
+  address: String
+  "The replicas exist on the hosting box."
+  created: Boolean!
+  "The order lapsed and every replica was stopped."
+  halted: Boolean!
+}
