@@ -6,6 +6,7 @@ use alloc::collections::BTreeMap;
 use alloc::format;
 use alloc::string::{String, ToString};
 use alloc::vec::Vec;
+use losos_states::State;
 use serde_json::{json, Map, Value};
 
 /// A job's payload on the box that runs it.
@@ -47,7 +48,7 @@ impl Contexts<'_> {
     #[must_use]
     pub fn job(failed: bool) -> Value {
         json!({
-            "status": if failed { "failure" } else { "success" },
+            "status": if failed { State::Failure } else { State::Success },
             "container": { "id": "", "network": "" },
             "services": {},
         })

@@ -66,8 +66,11 @@ fn a_failure_the_step_may_have_does_not_count() {
     let step = json!({ "continue-on-error": "${{ matrix.slow }}" });
     assert!(Step(&step).may_fail(&scope));
     assert!(!Step(&json!({})).may_fail(&scope));
-    let failed = StepResult::of("failure");
-    assert_eq!(failed.conclusion(true), "success");
-    assert_eq!(failed.conclusion(false), "failure");
-    assert_eq!(StepResult::of("cancelled").conclusion(true), "cancelled");
+    let failed = StepResult::of(State::Failure);
+    assert_eq!(failed.conclusion(true), State::Success);
+    assert_eq!(failed.conclusion(false), State::Failure);
+    assert_eq!(
+        StepResult::of(State::Cancelled).conclusion(true),
+        State::Cancelled
+    );
 }

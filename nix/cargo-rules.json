@@ -745,7 +745,7 @@
     },
     "backend/src/ci/db.rs": {
       "constant": 3,
-      "free-function": 5,
+      "free-function": 4,
       "long-doc-comment": 1,
       "short-name": 2
     },

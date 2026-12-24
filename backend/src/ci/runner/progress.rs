@@ -3,6 +3,7 @@
 
 use super::{report, take_chunk, Work};
 use crate::ci::net::Report;
+use losos_states::State;
 use serde_json::{Map, Value};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -47,14 +48,14 @@ impl Progress<'_> {
     }
 
     /// What is left of the log, then the end, each report tried ten times.
-    pub(super) fn end(self, buf: &Mutex<String>, state: &str, outputs: &Map<String, Value>) {
+    pub(super) fn end(self, buf: &Mutex<String>, state: State, outputs: &Map<String, Value>) {
         loop {
             let chunk = take_chunk(buf);
             let last = buf.lock().map_or(true, |left| left.is_empty());
             let end = Report {
                 log: chunk,
-                state: last.then(|| state.to_string()),
-                exit_code: last.then_some(i64::from(state != "success")),
+                state: last.then_some(state),
+                exit_code: last.then_some(i64::from(state != State::Success)),
                 outputs: last.then(|| outputs.clone()),
             };
             let mut tries = 0;

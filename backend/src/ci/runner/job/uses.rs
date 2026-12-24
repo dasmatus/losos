@@ -6,6 +6,7 @@ use losos_ci_core::expr::{Loose, Scope};
 use losos_ci_core::runner::action::{Inputs, Manifest, Using};
 use losos_ci_core::runner::builtin::Builtin;
 use losos_ci_core::runner::options::Words;
+use losos_states::State;
 use serde_json::{json, Map, Value};
 use std::collections::BTreeMap;
 use std::path::PathBuf;
@@ -42,10 +43,10 @@ impl Engine<'_, '_> {
             return done;
         }
         let Some((host_dir, inside_dir)) = self.locate(uses) else {
-            return StepResult::of("failure");
+            return StepResult::of(State::Failure);
         };
         let Some(manifest) = self.manifest(&host_dir, uses) else {
-            return StepResult::of("failure");
+            return StepResult::of(State::Failure);
         };
         let (inputs, missing) = Inputs::collect(&manifest, with, &Scope::new(ctx));
         for name in missing {
@@ -104,11 +105,11 @@ impl Engine<'_, '_> {
         Some(match Builtin::of(uses)? {
             Builtin::Checkout => {
                 self.log(Builtin::checkout(with));
-                StepResult::of("success")
+                StepResult::of(State::Success)
             }
             Builtin::Cache => {
                 self.log("There is no cache store on the mesh, so nothing is restored or saved.");
-                let mut done = StepResult::of("success");
+                let mut done = StepResult::of(State::Success);
                 done.outputs.insert("cache-hit".into(), json!("false"));
                 done
             }

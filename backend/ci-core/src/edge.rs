@@ -12,6 +12,7 @@ pub use request::Request;
 
 use alloc::string::String;
 use alloc::vec::Vec;
+use losos_states::State;
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 
@@ -44,7 +45,7 @@ pub struct EdgeSpec {
 #[serde(rename_all = "camelCase")]
 pub struct EdgeJob {
     pub id: String,
-    pub state: String,
+    pub state: State,
     #[serde(default)]
     pub runner: Option<String>,
     #[serde(default)]
@@ -64,11 +65,23 @@ pub struct Report {
     #[serde(default)]
     pub log: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub state: Option<String>,
+    pub state: Option<State>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub exit_code: Option<i64>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub outputs: Option<Map<String, Value>>,
+}
+
+impl Report {
+    /// The state the job ended in, once this report says it did. Any other
+    /// word is an error: the runner is done, whatever it calls it.
+    #[must_use]
+    pub fn ended(&self) -> Option<State> {
+        self.state.map(|state| match state {
+            State::Success | State::Failure | State::Cancelled => state,
+            _ => State::Error,
+        })
+    }
 }
 
 /// A repository as LosOS Repos describes it to Mesh CI.

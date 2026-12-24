@@ -22,6 +22,7 @@ use losos_ci_core::runner::outcome::Post;
 use losos_ci_core::runner::recipe::Request;
 use losos_ci_core::runner::shell::Shell;
 use losos_ci_core::runner::step::{Step, StepResult};
+use losos_states::State;
 use serde_json::{json, Map, Value};
 use std::collections::BTreeMap;
 use std::fmt::Write as _;
@@ -277,7 +278,7 @@ impl Engine<'_, '_> {
                 Err(why) => {
                     self.log(&format!("##[error]{why}"));
                     failed = true;
-                    steps.insert(id, StepResult::of("failure").context("failure"));
+                    steps.insert(id, StepResult::of(State::Failure).context(State::Failure));
                     continue;
                 }
             };
@@ -300,7 +301,7 @@ impl Engine<'_, '_> {
             if !run_it {
                 self.log("##[skipped]");
                 self.log("##[endgroup]");
-                steps.insert(id, StepResult::of("skipped").context("skipped"));
+                steps.insert(id, StepResult::of(State::Skipped).context(State::Skipped));
                 continue;
             }
             let started = std::time::Instant::now();
@@ -312,11 +313,9 @@ impl Engine<'_, '_> {
                 started.elapsed().as_secs()
             ));
             self.log("##[endgroup]");
-            if conclusion == "failure" {
+            if conclusion == State::Failure {
                 failed = true;
-                if !composite {
-                    self.failed = true;
-                }
+                self.failed |= !composite;
             }
             steps.insert(id, result.context(conclusion));
         }
@@ -355,7 +354,7 @@ impl Engine<'_, '_> {
     fn or_failure(&mut self, done: Result<StepResult, String>) -> StepResult {
         done.unwrap_or_else(|why| {
             self.log(&format!("##[error]{why}"));
-            StepResult::of("failure")
+            StepResult::of(State::Failure)
         })
     }
 
@@ -389,7 +388,7 @@ impl Engine<'_, '_> {
     fn pm_recipe(&mut self, with: &Map<String, Value>, timeout: Duration) -> StepResult {
         let Some(tool) = self.job.pm else {
             self.log("##[error]pm is not on this runner.");
-            return StepResult::of("failure");
+            return StepResult::of(State::Failure);
         };
         let request = Request::of(with);
         let recipe = super::pm::Recipe {

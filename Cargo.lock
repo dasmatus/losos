@@ -6504,6 +6504,7 @@ name = "losos-ci-core"
 version = "0.1.0"
 dependencies = [
  "base64 0.23.1",
+ "losos-states",
  "percent-encoding",
  "serde",
  "serde_json",

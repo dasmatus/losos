@@ -6,25 +6,26 @@ use alloc::collections::BTreeMap;
 use alloc::format;
 use alloc::string::String;
 use alloc::vec::Vec;
+use losos_states::State;
 use serde_json::{json, Map, Value};
 
 /// What a job came to.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Outcome {
-    /// success, failure or cancelled.
-    pub state: &'static str,
+    /// `success`, `failure` or `cancelled`.
+    pub state: State,
     pub outputs: Map<String, Value>,
 }
 
 impl Outcome {
     #[must_use]
-    pub fn state(cancelled: bool, failed: bool) -> &'static str {
+    pub fn state(cancelled: bool, failed: bool) -> State {
         if cancelled {
-            "cancelled"
+            State::Cancelled
         } else if failed {
-            "failure"
+            State::Failure
         } else {
-            "success"
+            State::Success
         }
     }
 
@@ -89,9 +90,9 @@ mod tests {
             Value::Object(Outcome::outputs(&payload, &scope, &masks)),
             json!({ "word": "a ***", "bad": "" })
         );
-        assert_eq!(Outcome::state(true, true), "cancelled");
-        assert_eq!(Outcome::state(false, true), "failure");
-        assert_eq!(Outcome::state(false, false), "success");
+        assert_eq!(Outcome::state(true, true), State::Cancelled);
+        assert_eq!(Outcome::state(false, true), State::Failure);
+        assert_eq!(Outcome::state(false, false), State::Success);
     }
 
     #[test]

@@ -4,6 +4,7 @@
 use super::{Engine, StepResult};
 use crate::ci::runner::artifacts::Transfer;
 use losos_ci_core::runner::transfer::{Download, Upload};
+use losos_states::State;
 use serde_json::{Map, Value};
 
 impl Engine<'_, '_> {
@@ -44,11 +45,11 @@ impl Engine<'_, '_> {
                 if let Some(said) = said {
                     self.log(&said);
                 }
-                "success"
+                State::Success
             }
             Err(e) => {
                 self.log(&format!("##[error]{e:#}"));
-                "failure"
+                State::Failure
             }
         };
         StepResult { outcome, outputs }

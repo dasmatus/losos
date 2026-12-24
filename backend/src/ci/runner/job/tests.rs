@@ -82,7 +82,7 @@ fn steps_env_outputs_and_masks() {
         &json!({ "word": "${{ steps.one.outputs.word }}" }),
     );
     let (out, log) = go(&p, |_| {});
-    assert_eq!(out.state, "success", "{log}");
+    assert_eq!(out.state, losos_states::State::Success, "{log}");
     assert_eq!(out.outputs["word"], "hello");
     assert!(log.contains("hi 2"), "{log}");
     assert!(log.contains("from-env hello"), "{log}");
@@ -105,7 +105,7 @@ fn a_failure_skips_the_rest_but_always_runs() {
         &json!({}),
     );
     let (out, log) = go(&p, |_| {});
-    assert_eq!(out.state, "failure");
+    assert_eq!(out.state, losos_states::State::Failure);
     assert!(log.contains("cleanup"));
     assert!(log.contains("status failure"), "{log}");
     assert!(!log.contains("\nskipped"));
@@ -151,7 +151,7 @@ runs:
         )
         .unwrap();
     });
-    assert_eq!(out.state, "success", "{log}");
+    assert_eq!(out.state, losos_states::State::Success, "{log}");
     assert!(log.contains("hello mesh"), "{log}");
     assert!(log.contains("said hello mesh"), "{log}");
     assert!(log.contains("hit false"), "{log}");
@@ -176,7 +176,7 @@ fn path_and_timeouts() {
     let (out, log) = go(&p, |_| {});
     assert!(log.contains("tool ran"), "{log}");
     assert!(log.contains("past its timeout-minutes"), "{log}");
-    assert_eq!(out.state, "failure");
+    assert_eq!(out.state, losos_states::State::Failure);
 }
 
 #[test]

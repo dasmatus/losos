@@ -5,6 +5,7 @@ use alloc::collections::BTreeMap;
 use alloc::format;
 use alloc::string::{String, ToString};
 use core::time::Duration;
+use losos_states::State;
 
 /// The job's directories as the steps see them.
 #[derive(Debug, Clone)]
@@ -39,11 +40,11 @@ pub enum Exit {
 impl Exit {
     /// The step's outcome.
     #[must_use]
-    pub fn outcome(self) -> &'static str {
+    pub fn outcome(self) -> State {
         match self {
-            Exit::Code(0) => "success",
-            Exit::Code(_) | Exit::TimedOut => "failure",
-            Exit::Stopped => "cancelled",
+            Exit::Code(0) => State::Success,
+            Exit::Code(_) | Exit::TimedOut => State::Failure,
+            Exit::Stopped => State::Cancelled,
         }
     }
 

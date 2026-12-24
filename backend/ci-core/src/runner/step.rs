@@ -6,6 +6,7 @@ use alloc::collections::BTreeMap;
 use alloc::format;
 use alloc::string::String;
 use core::time::Duration;
+use losos_states::State;
 use serde_json::{json, Map, Value};
 
 /// A step of a job or of a composite action.
@@ -15,14 +16,14 @@ pub struct Step<'a>(pub &'a Value);
 /// A step's result, as `steps.<id>` holds it.
 #[derive(Debug, Clone, PartialEq)]
 pub struct StepResult {
-    pub outcome: &'static str,
+    pub outcome: State,
     pub outputs: Map<String, Value>,
 }
 
 impl StepResult {
     /// `outcome`, with no outputs.
     #[must_use]
-    pub fn of(outcome: &'static str) -> StepResult {
+    pub fn of(outcome: State) -> StepResult {
         StepResult {
             outcome,
             outputs: Map::new(),
@@ -31,9 +32,9 @@ impl StepResult {
 
     /// What the job goes on with: a step that may fail did not.
     #[must_use]
-    pub fn conclusion(&self, may_fail: bool) -> &'static str {
-        if self.outcome == "failure" && may_fail {
-            "success"
+    pub fn conclusion(&self, may_fail: bool) -> State {
+        if self.outcome == State::Failure && may_fail {
+            State::Success
         } else {
             self.outcome
         }
@@ -41,7 +42,7 @@ impl StepResult {
 
     /// The step in the `steps` context.
     #[must_use]
-    pub fn context(self, conclusion: &str) -> Value {
+    pub fn context(self, conclusion: State) -> Value {
         json!({ "outcome": self.outcome, "conclusion": conclusion, "outputs": self.outputs })
     }
 }

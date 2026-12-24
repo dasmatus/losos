@@ -8,6 +8,7 @@ use super::{Engine, StepResult};
 use crate::ci::runner::sandbox::Exit;
 use losos_ci_core::artifact::Missing;
 use losos_ci_core::runner::nix_build::Build;
+use losos_states::State;
 use serde_json::{json, Map, Value};
 use std::collections::BTreeMap;
 use std::time::Duration;
@@ -21,7 +22,7 @@ impl Engine<'_, '_> {
         timeout: Duration,
     ) -> StepResult {
         let failure = |outputs| StepResult {
-            outcome: "failure",
+            outcome: State::Failure,
             outputs,
         };
         let build = match Build::from(with) {
@@ -67,7 +68,7 @@ impl Engine<'_, '_> {
                 outputs.insert("artifact-name".into(), json!(build.name));
                 outputs.insert("path".into(), json!(at));
                 StepResult {
-                    outcome: "success",
+                    outcome: State::Success,
                     outputs,
                 }
             }

@@ -6,6 +6,7 @@ use super::uses::Action;
 use super::{Engine, Post, StepResult};
 use losos_ci_core::expr::Scope;
 use losos_ci_core::runner::action::{Inputs, Manifest};
+use losos_states::State;
 use serde_json::{json, Map, Value};
 use std::collections::BTreeMap;
 use std::time::Duration;
@@ -33,7 +34,7 @@ impl Engine<'_, '_> {
         let runs = Manifest(&action.manifest);
         let Some(node) = self.job.sandbox.node() else {
             self.log("##[error]JavaScript actions need node, and this runner has none.");
-            return StepResult::of("failure");
+            return StepResult::of(State::Failure);
         };
         let (env, cwd, timeout) = (&action.env, action.cwd, action.timeout);
         let mut state = Map::new();
@@ -86,7 +87,11 @@ impl Engine<'_, '_> {
         ctx.insert("steps".into(), Value::Object(inner));
         let scope = Scope::new(&ctx);
         StepResult {
-            outcome: if failed { "failure" } else { "success" },
+            outcome: if failed {
+                State::Failure
+            } else {
+                State::Success
+            },
             outputs: manifest.outputs(&scope),
         }
     }

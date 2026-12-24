@@ -213,7 +213,7 @@ fn run_one(cfg: &Config, work: &Work) {
         sandbox.finish();
         if Instant::now() >= deadline && !stop.load(Ordering::Relaxed) {
             say("##[error]The job ran past its timeout-minutes.");
-            out.state = "failure";
+            out.state = losos_states::State::Failure;
         }
         Ok(out)
     })();
@@ -222,7 +222,7 @@ fn run_one(cfg: &Config, work: &Work) {
         Ok(o) => (o.state, o.outputs),
         Err(e) => {
             say(&format!("##[error]{e:#}"));
-            ("error", Map::new())
+            (losos_states::State::Error, Map::new())
         }
     };
     say(&format!("The job ended: {state}."));
