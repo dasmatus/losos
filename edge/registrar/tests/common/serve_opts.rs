@@ -4,6 +4,7 @@ use std::time::Duration;
 
 use losos_registrar::opts::ServeOpts;
 
+use super::engine_stub::EngineStub;
 use super::{chain, usdc_opts, MeshFixture, TempDir, DNS_ZONE, EDGE_IPV4, HARDWARE_CATALOGUE};
 
 /// The test ledger and the mesh's enrolled boxes, before `serve` reads them.
@@ -32,6 +33,7 @@ pub(super) fn seed(
                         "window_start": "23:00",
                         "window_end": "07:00",
                         "tz": "UTC",
+                        "node_id": EngineStub::sellers_node(),
                     }),
                 )
             })
@@ -60,8 +62,7 @@ pub(super) fn market_opts(
             state_file: dir.path_str("market.json"),
             currency: "usd".to_string(),
             fee_bps: losos_registrar::market::DEFAULT_FEE_BPS,
-            storage_class: losos_registrar::market::DEFAULT_STORAGE_CLASS.to_string(),
-            storage_image: None,
+            storage_ports: (25000, 25999),
             hardware_catalogue: Some(dir.path_str("hardware.json")),
             vms: None,
             usdc: usdc_opts(dir),
@@ -87,10 +88,6 @@ pub(super) fn serve_opts(
         std::fs::write(dir.join("mesh-agent.token"), token).expect("write mesh agent token");
         dir.path_str("mesh-agent.token")
     });
-    let kube_token_file = mesh.kube_token.map(|token| {
-        std::fs::write(dir.join("kube.token"), token).expect("write kube token");
-        dir.path_str("kube.token")
-    });
 
     let tunnel_pin_file = tunnel_pin.map(|pin| {
         std::fs::write(dir.join("tunnel.pin"), format!("{pin}\n")).expect("write tunnel pin");
@@ -110,17 +107,8 @@ pub(super) fn serve_opts(
         heartbeat_ttl: Duration::from_mins(5),
         mesh_agent_token_file,
         mesh_server_addr: mesh.server_addr,
-        // The default is the production `https://127.0.0.1:6443`, which
-        // would make every cleanup demand a pinned CA — so a test that
-        // supplies no stub gets a URL that cannot connect, which is the
-        // honest shape of "this edge has no cluster".
         engine_socket: None,
         jobs_file: None,
-        kube_api: mesh
-            .kube_api
-            .unwrap_or_else(|| "https://127.0.0.1:6443".to_string()),
-        kube_token_file,
-        kube_ca_file: None,
         compute_windows_file: dir.path_str("compute-windows.json"),
         market: None,
         inference: None,

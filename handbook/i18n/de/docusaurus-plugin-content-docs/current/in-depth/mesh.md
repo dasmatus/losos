@@ -149,16 +149,15 @@ sie aus ist; fscrypt schützt dieses Verzeichnis, wenn sie läuft.
 
 Beigesteuerte Dateien sind pro Maschine in eigenen Namespaces abgelegt.
 
-Hivemind bündelt Speicher über die Boxen im Mesh und führt ihn über Docker
-Swarms verschlüsseltes Overlay-Netz `losos-mesh`. Es ersetzt Longhorn: Es gibt
-keine Kubernetes-Storage-Class und kein Chart auf der Edge. Jede Box, die dem
-Mesh beitritt, steuert ihre `shared`-Datendomäne bei, und die Speicher-Volumes
-des Markts werden zwischen den beisteuernden Boxen über das Swarm-Overlay
-repliziert. Der fscrypt-Schlüssel schützt die Platte des Verleihers, liegt
-aber auf dessen Box, also kann ein Verleiher lesen, was in seinem Anteil
-landet. Backups eines Käufers auf so einem Volume werden deshalb zuerst auf
-der Box des Käufers verschlüsselt, mit restic und dem Wiederherstellungscode
-des Käufers ([Marktplatz](/in-depth/market.md)).
+Auf dem Markt verkaufter Speicher ist ein Docker-Volume auf der Box des
+Verkäufers selbst. Der [Volume-Treiber `losos`](/in-depth/docker-volumes.md)
+legt es an, so groß wie gekauft. Derselbe Treiber hält das Volume eines
+Dienstes auf Wunsch in mehreren Kopien auf gekoppelten Boxen. Die Platte der
+Box ist verschlüsselt, aber ihr Schlüssel liegt auf dieser Box, also kann ein
+Verleiher lesen, was dort gespeichert ist. Backups eines Käufers auf so einem
+Volume werden deshalb zuerst auf der Box des Käufers verschlüsselt, mit restic
+und dem Wiederherstellungscode des Käufers
+([Marktplatz](/in-depth/market.md)).
 
 ## Verkaufen {#selling}
 

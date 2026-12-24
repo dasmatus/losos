@@ -141,15 +141,13 @@ on.
 
 Contributed files are namespaced per machine.
 
-Hivemind pools storage across the boxes on the mesh, routed over Docker
-Swarm's encrypted overlay network `losos-mesh`. It replaces Longhorn: there is
-no Kubernetes storage class and no chart on the edge. Every box that joins the
-mesh contributes its `shared` data domain, and the market's storage volumes
-are replicated between the contributing boxes over the Swarm overlay. The
-fscrypt key protects the lender's disk, but it lives on the lender's box, so a
-lender can read what lands in its share. A buyer's backups on such a volume are
-therefore encrypted on the buyer's box first, with restic and the buyer's
-recovery code ([Market](/in-depth/market.md)).
+Storage sold on the market is a Docker volume on the seller's own box, made by
+the [`losos` volume driver](docker-volumes.md) and as large as what was
+bought. The same driver keeps a service's volume in several copies on paired
+boxes when asked to. The box's disk is encrypted, but its key lives on that
+box, so a lender can read what is stored there. A buyer's backups on such a
+volume are therefore encrypted on the buyer's box first, with restic and the
+buyer's recovery code ([Market](/in-depth/market.md)).
 
 ## Selling
 

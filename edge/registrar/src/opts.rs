@@ -12,6 +12,7 @@ use crate::provision::{ProvisionGithub, GITHUB_API_URL, GITHUB_OAUTH_URL};
 
 mod join;
 mod machines;
+mod ranges;
 mod serve;
 mod serve_links;
 mod serve_parts;
@@ -89,7 +90,7 @@ pub struct RoutesOpts {
 /// `tunnel_config`, which the tunnel re-reads every second (no signal
 /// needed), so there is no tunnel handle here.
 ///
-/// The `mesh_*` / `kube_*` fields are the `/cluster/join` half and are all
+/// The `mesh_*` fields are the `/cluster/join` half and are all
 /// optional. `modules/edge.nix` only appends their flags under
 /// `lib.optionals cfg.cluster.enable`, so an edge with
 /// `losos.edgeGateway.cluster.enable = false` parses exactly the arguments it always
@@ -125,14 +126,6 @@ pub struct ServeOpts {
     pub engine_socket: Option<std::path::PathBuf>,
     /// What rented jobs may ask for (`losos_jobs::Rules`); none without it.
     pub jobs_file: Option<std::path::PathBuf>,
-    /// The mesh control API the stale-node cleanup talks to, on loopback.
-    pub kube_api: String,
-    /// Bearer token for `kube_api`.
-    pub kube_token_file: Option<String>,
-    /// The mesh cluster CA. The cleanup client pins its root store to this
-    /// file and disables the built-in webpki roots, so a public CA cannot
-    /// impersonate the cluster's control API.
-    pub kube_ca_file: Option<String>,
     /// Where the reconciler publishes the per-node compute windows for the
     /// edge's `losos-mesh-taint.service` to read.
     pub compute_windows_file: String,
@@ -764,13 +757,6 @@ fn parse_market(args: &[String]) -> Result<Option<Box<MarketOpts>>> {
             "--market-fee-bps {fee_bps} exceeds the {MAX_FEE_BPS} basis point ceiling"
         ));
     }
-    let storage_class =
-        arg(args, "--market-storage-class").unwrap_or(crate::market::DEFAULT_STORAGE_CLASS);
-    if !crate::relay::dns_name(storage_class) {
-        return Err(miette!(
-            "bad --market-storage-class {storage_class:?}; expected a DNS-1123 subdomain"
-        ));
-    }
     let Some(usdc) = parse_usdc(args, currency)? else {
         // A market flag without a network to settle on would be ignored.
         if let Some(flag) = args.iter().find(|a| a.starts_with("--market-")) {
@@ -806,18 +792,7 @@ fn parse_market(args: &[String]) -> Result<Option<Box<MarketOpts>>> {
             "--market-offline-refund-after {offline_refund_secs} is outside {MIN_OFFLINE_REFUND_SECS}..={MAX_OFFLINE_REFUND_SECS} seconds"
         ));
     }
-    // The image of the backup door on bought storage (`server/storage.rs`).
-    // Only ever run with imagePullPolicy Never, so it is a name the edge's own
-    // node already holds, and the shape is checked here rather than at the
-    // first box's backup.
-    let storage_image = arg(args, "--market-storage-image").map(str::to_string);
-    if let Some(image) = &storage_image {
-        if !image_ref_ok(image) {
-            return Err(miette!(
-                "bad --market-storage-image {image:?}; expected an image reference such as losos.local/rest-server:0.13.0"
-            ));
-        }
-    }
+    let storage_ports = arg(args, "--market-storage-port-range").unwrap_or("25000-25999");
     // Coins and Solana USDC reach the seller's wallet at once, so nothing
     // can be held for the slot or refunded from it. Off unless the operator
     // takes that on.
@@ -828,8 +803,7 @@ fn parse_market(args: &[String]) -> Result<Option<Box<MarketOpts>>> {
             .to_string(),
         currency: currency.to_string(),
         fee_bps,
-        storage_class: storage_class.to_string(),
-        storage_image,
+        storage_ports: parse_range(storage_ports)?,
         hardware_catalogue: hardware,
         vms: crate::vms::VmOpts::parse(args)?,
         usdc,
@@ -840,23 +814,6 @@ fn parse_market(args: &[String]) -> Result<Option<Box<MarketOpts>>> {
         offline_refund_secs,
         direct_pay,
     })))
-}
-
-/// `registry/name:tag`: lowercase letters, digits and `.-_/:`, one tag.
-fn image_ref_ok(image: &str) -> bool {
-    let Some((name, tag)) = image.rsplit_once(':') else {
-        return false;
-    };
-    !name.is_empty()
-        && !tag.is_empty()
-        && image.len() <= 200
-        && !name.starts_with(['/', '.', '-'])
-        && name.bytes().all(|b| {
-            b.is_ascii_lowercase() || b.is_ascii_digit() || matches!(b, b'.' | b'-' | b'_' | b'/')
-        })
-        && tag
-            .bytes()
-            .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'.' | b'-' | b'_'))
 }
 
 const MIN_OFFLINE_REFUND_SECS: u64 = 60;

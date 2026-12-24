@@ -111,16 +111,15 @@ läuft, sodass keine Seite mit dem Anteil der anderen davongehen kann.
   Zeitraums zurück, der nicht geliefert wurde, auf den Cent aufgerundet, und
   der Verkäufer wird für den Rest bezahlt, abzüglich der Gebühr auf diesen
   Teil. Ist die Box von Anfang an offline, wird die ganze Zahlung erstattet.
-- **Ein Volume, das nicht antwortet, erstattet dem Käufer ebenfalls.** Dass
-  der Node des Verkäufers `Ready` ist, sagt nichts über den Claim, in den der
-  Käufer seine Backups legt. Sobald der Käufer die Tür zum Volume-Backup
-  mit einem Schlüssel geöffnet hat, fragt die Edge das Volume daher bei jedem
-  Reconcile-Durchlauf selbst: eine signierte Anfrage an den eigenen Server
-  des Volumes, der nur gelingt, wenn das Volume dahinter antwortet. 24
-  Stunden am Stück oder insgesamt 48 Stunden Stille beenden den Zeitraum, und
-  der Käufer wird genauso schadlos gehalten wie bei einer offline Box. Zeit,
-  die die Edge nicht prüfen konnte — sie war ausgefallen, oder der Swarm-Manager
-  antwortete nicht — zählt gegen niemanden.
+- **Ein Volume, das nicht antwortet, erstattet dem Käufer ebenfalls.** Eine
+  Box kann im Mesh sein und trotzdem nicht liefern, was sie verkauft hat.
+  Deshalb fragt die Edge den Server vor dem Volume bei jedem
+  Reconcile-Durchlauf, mit einer signierten Anfrage durch den Tunnel der
+  Box, und zwar ab dem ersten Mal, dass dieser Server geantwortet hat.
+  Schweigt er 24 Stunden am Stück oder insgesamt 48 Stunden, endet der
+  Zeitraum dort, und der Käufer bekommt sein Geld zurück wie bei einer
+  offline Box. Zeit, in der die Edge nicht nachsehen konnte, weil sie oder
+  ihr eigener Tunnel ausgefallen war, zählt gegen niemanden.
 - **Nichts eingerichtet, nichts bezahlt.** Ist das Gekaufte nicht innerhalb
   von 23 Stunden nach der Zahlung eingerichtet, bekommt der Käufer alles
   zurück.
@@ -138,7 +137,7 @@ läuft, sodass keine Seite mit dem Anteil der anderen davongehen kann.
 
 | Art       | Einheit      | Bedeutung                                              |
 | --------- | ------------ | ------------------------------------------------------ |
-| `storage` | GiB-Monat    | Kapazität im Hivemind-Pool des Mesh                    |
+| `storage` | GiB-Monat    | Ein Volume auf der Box des Verkäufers, für Backups     |
 | `compute` | vCPU-Stunde  | Scheduling auf dem Node des Verkäufers, in seinem Fenster |
 | `vm`      | Replikat-Monat | Ein Replikat einer virtuellen Maschine auf der Box des Verkäufers, 50/50 geteilt |
 
@@ -153,39 +152,43 @@ insgesamt mindestens 50 kleinste Einheiten betragen.
 
 Eine bezahlte Bestellung ist ein **Anspruch für 30 Tage** (`expires_at`).
 Recheneinheiten gehen nach Ablauf an das Angebot zurück. Speichereinheiten
-kehren erst zurück, wenn das Volume verschwunden ist, denn das Volume belegt
-nach Monatsende weiterhin Hivemind-Kapazität.
+kehren erst zurück, wenn der Betreiber der Edge den Dienst der Bestellung
+entfernt hat, denn das Volume belegt nach Monatsende weiterhin Platz auf der
+Platte des Verkäufers.
 
-- **Speicher.** Die Edge legt ein Docker-Swarm-Volume für die Bestellung
-  (`ord-...`) in der gekauften Größe aus dem Hivemind-Pool des Mesh an, mit
-  `losos.edgeGateway.market.storageClass` (die Hivemind-Pool-Klasse). Das läuft
-  nach jedem Reconcile-Durchlauf und direkt nachdem die Zahlung bestätigt ist.
-  Es ist idempotent, da eine „already exists“-Antwort als erledigt zählt, und
-  wird in jedem Reconcile-Intervall wiederholt, wenn der Swarm-Manager
-  ablehnt. Die Bestellung gilt erst als erfüllt, wenn das Volume bereit ist.
-  Ein Volume, das im Wartezustand bleibt (keine Kapazität), prüft die Edge bei
-  jedem Durchlauf erneut. Die Kontoansicht meldet ein bereites Volume und
-  `volume_ok` danach, ob es auf die letzte Prüfung der Edge geantwortet hat.
-  Die Edge notiert den Namen des Volumes, bevor sie ihn anfordert, sodass ein
-  Volume, das nie bereit wird, oder eines, das kurz vor dem Anhalten der Edge
-  entstand, seine Einheiten auch nach Monatsende verkauft hält.
+- **Speicher.** Die Edge legt pro Bestellung einen Docker-Swarm-Dienst an
+  (`rest-ord-...`), fest auf der Box des Verkäufers: restics eigenen
+  `rest-server` auf einem neuen Volume (`ord-...`) des
+  [Treibers `losos`](/in-depth/docker-volumes.md), so groß wie gekauft, in
+  einer Kopie. Das läuft nach jedem Reconcile-Durchlauf und direkt nachdem
+  die Zahlung bestätigt ist. Eine Box hält bis zu 16 Speicherbestellungen
+  gleichzeitig, jede mit höchstens 4096 GiB.
+
+  Der Dienst läuft als niemand (`nobody`), mit einem nur lesbaren System und
+  ohne Rechte. Sein Image gehört zu LosOS, es wird also nichts gezogen. Die
+  Edge erreicht ihn durch den Tunnel des Verkäufers, und die Box öffnet
+  dafür keinen Port. Das einzige Konto, das er kennt, ist das der Edge, mit
+  einem Passwort nur für diese Bestellung, das als Swarm-Secret übergeben
+  wird. Andere Boxen im Netz des Verkäufers öffnen ihn also nicht.
+
+  Swarm nimmt auch einen Dienst an, der nie starten kann. Deshalb gilt die
+  Bestellung erst als erfüllt, wenn der Server der Edge durch den Tunnel
+  geantwortet hat. Die Kontoansicht meldet das als bereites Volume, und
+  `volume_ok` sagt, ob er auf die letzte Prüfung geantwortet hat. Die Edge
+  notiert den Platz der Bestellung, bevor sie Swarm um etwas bittet, und
+  findet ihn wieder, wenn sie mittendrin angehalten wurde. Einen Server, der
+  bis zur Rückzahlung an den Käufer nicht geantwortet hat, entfernt sie, und
+  der Platz des Verkäufers ist wieder frei.
 - **Backups auf gekauftem Speicher.** Die Box des Käufers kann ihre Backups
-  auf einer gebundenen Speicherbestellung ablegen (Einstellungen, Backup).
-  Die Box verschlüsselt mit restic, bevor etwas sie verlässt, wie bei einem
-  Bucket, und spricht mit `/market/storage/<order>/` auf der Edge, das
-  restics REST-Protokoll bedient. Die Edge startet beim ersten Zugriff —
-  oder früher, wenn die unten beschriebene Gesundheitsprüfung schneller ist —
-  einen `rest-server` pro Bestellung als Swarm-Dienst im Mesh neben dem
-  Volume, aus einem Image, das sie mitbringt
-  (`losos.edgeGateway.market.backups.enable`, standardmäßig an) und nie
-  zieht. Das einzige Konto des Servers ist das der Edge, mit einem Passwort
-  nur für diese Bestellung, also öffnen ihn die Mesh-Boxen nicht, die seine
-  Overlay-Adresse des Swarms erreichen. Die Edge öffnet diesen Pfad nur für
-  einen Schlüssel, den sie als SHA-256-Hash speichert. Die Box des Käufers
-  setzt ihn mit `POST /market/storage-door` und leitet ihn aus ihrem
-  Wiederherstellungscode und der Bestell-ID ab. Eine neue Box mit demselben
-  Wiederherstellungscode erreicht also dasselbe Volume. Die Boxen mit
-  Hiveminds Replikaten und die Edge sehen nur restics Chiffretext.
+  auf einer Speicherbestellung ablegen (Einstellungen, Backup). Sie
+  verschlüsselt mit restic bei sich und spricht mit
+  `/market/storage/<order>/` auf der Edge über restics REST-Protokoll. Die
+  Edge öffnet diesen Pfad nur für einen Schlüssel, den sie als SHA-256-Hash
+  speichert. Die Box des Käufers setzt ihn mit `POST /market/storage-door`
+  und leitet ihn aus ihrem Wiederherstellungscode und der Bestell-ID ab.
+  Eine neue Box mit demselben Wiederherstellungscode erreicht also dasselbe
+  Volume, und die Edge und die Box des Verkäufers sehen nur restics
+  Chiffretext.
 - **Rechenleistung.** Ein Guthaben in vCPU-Stunden, aufgeführt unter
   `entitlements`. Ein bezahlter [Job](../manual/jobs)
   (`POST /market/compute/rent` mit `paid`) nimmt vor dem Start seinen
@@ -199,27 +202,19 @@ nach Monatsende weiterhin Hivemind-Kapazität.
 :::note[Noch nicht durchgesetzte Grenzen]
 Grenzen, die du kennen solltest und von denen noch keine durchgesetzt wird:
 
-- Das Volume ist nicht an den Node des Verkäufers gebunden. Hivemind verteilt
-  Replikate über den Pool über das Overlay-Netzwerk von Docker Swarm, also
-  wird der Verkäufer für seinen Beitrag dazu bezahlt, nicht dafür, genau
-  dieses Volume zu hosten.
+- Es gibt eine Kopie, auf der Box des Verkäufers. Geht deren Platte kaputt,
+  sind die Backups darauf weg, und der Käufer bekommt den Anteil des Monats
+  zurück, der nicht geliefert wurde.
 - Der einzige Weg zum Volume ist der Backup-Pfad oben. Nichts anderes hängt
   es ein.
-- Es wird nie etwas gelöscht. Ein abgelaufener Anspruch wird nicht mehr
-  gemeldet, und seine Backup-Tür ist zu — der Server vor dem Volume wird
-  gestoppt und sein Passwort verworfen — aber das Volume enthält die Daten
-  des Käufers, und das Entfernen
-  entscheidet der Betreiber. Bis der Betreiber das Volume löscht, bleiben
-  seine GiB verkauft, sodass dieselbe Kapazität nie zweimal verkauft wird. Das
-  gilt auch für ein Volume, das noch im Wartezustand ist, da es noch bereit
-  werden kann. Der Reconcile-Durchlauf prüft jedes abgelaufene Volume und gibt
-  seine Einheiten wieder in den Verkauf, sobald der Swarm-Manager meldet,
-  dass es weg ist.
-- Das Token des Registrars erhält bei aktiviertem Marktplatz
-  `get`/`create`/`delete` auf Swarm-Volumes, -Diensten und -Secrets und kann
-  den Dienst einer abgelaufenen Bestellung auf null skalieren, wenn Backups
-  auf gekauftem Speicher an sind. Docker-Swarm-Labels beschränken diese auf
-  `market-*`-Namen.
+- Wenn ein Monat endet, wird der Server gestoppt, sein Passwort verworfen und
+  die Backup-Tür geschlossen. Das Volume bleibt auf der Platte des
+  Verkäufers, denn es enthält die Daten des Käufers, und seine GiB bleiben
+  verkauft, sodass derselbe Platz nie zweimal verkauft wird. Der Betreiber
+  der Edge beendet das mit `docker service rm rest-ord-...` auf der Edge. Der
+  nächste Reconcile-Durchlauf gibt die Einheiten dann wieder in den Verkauf.
+  Das Volume selbst liegt auf der Box des Verkäufers, und kein Befehl auf der
+  Edge löscht es: Es belegt dort weiter Platz.
 :::
 
 ## Admin-UI {#admin-ui}
@@ -321,8 +316,10 @@ Jeder Modus führt sein eigenes Buch: `market.json` für live und daneben
 Die Testverkäufer, -angebote und -bestellungen bleiben im Testbuch, das
 Live-Regal beginnt leer, und jeder Verkäufer hinterlegt seine
 Auszahlungsadresse erneut. Trägt man wieder die Testnetze ein, kommt das
-Testbuch so zurück, wie es war. Volumes, die Testbestellungen belegt haben,
-bleiben im Mesh, bis der Betreiber sie entfernt.
+Testbuch so zurück, wie es war. Die Dienste von Testbestellungen
+bleiben auf den Boxen der Verkäufer, bis der Betreiber sie entfernt. Entferne
+sie, bevor es live geht: Sie belegen dort Plätze, von denen das Live-Buch
+nichts weiß.
 
 ## Sicherheitseigenschaften {#safety-properties}
 
@@ -796,7 +793,7 @@ der nur Coins annimmt, kann bis dahin nicht bestellt werden.
 - **Messung auf die Sekunde.** Ein gemieteter Job wird in ganzen vCPU-Stunden
   berechnet, ab dem Moment, in dem der Edge ihn zum ersten Mal laufen sah; er
   schaut alle paar Sekunden nach. Was der Edge beim Rest durchsetzt: Gekaufter
-  Speicher ist auf die Größe seines Claims begrenzt, die Backup-Tür ist nach
+  Speicher ist auf die Größe seines Volumes begrenzt, die Backup-Tür ist nach
   Ende der bezahlten Zeit zu (das beschreibt die [Erfüllung](#fulfilment)), und
   die Replikate einer abgelaufenen Maschine werden gestoppt.
 - **Steuern, Rechnungsstellung und Verkäuferprüfung.** Der Betrieb eines Marktplatzes bringt

@@ -102,15 +102,14 @@ while it runs, so neither side can walk away with the other's share.
   delivered, rounded up to the cent, and the seller is paid for the rest,
   less the fee on that part. A box offline from the start refunds the whole
   payment.
-- **A volume that stops answering refunds its buyer too.** The seller's node
-  being `Ready` says nothing about the claim the buyer's backups land in.
-  So once the buyer has opened the volume's backup door, the edge asks the
-  volume itself on every reconcile pass: a signed request through the
-  volume's own server, which only succeeds when the volume behind it
-  answers. Silent for 24 hours in a row, or for 48 hours in all, the period
-  ends there and the buyer is made whole the same way as with an offline
-  box. Time the edge could not check (because it was down or the Swarm
-  manager did not answer) counts against nobody.
+- **A volume that stops answering refunds its buyer too.** A box can be in
+  the mesh and still not serve what it sold. So the edge asks the server in
+  front of the volume on every reconcile pass, with a signed request through
+  the box's tunnel, from the first time that server answered. Silent for 24
+  hours in a row, or for 48 hours in all, the period ends there and the
+  buyer is made whole the same way as with an offline box. Time in which the
+  edge could not look, because it or its own tunnel was down, counts against
+  nobody.
 - **Nothing set up, nothing paid.** If what was bought is not set up within
   23 hours of payment, the buyer gets everything back.
 - **The seller is paid when the period ends.** The Market pane's Earnings
@@ -126,7 +125,7 @@ while it runs, so neither side can walk away with the other's share.
 
 | Kind      | Unit        | Meaning                                              |
 | --------- | ----------- | ---------------------------------------------------- |
-| `storage` | GiB-month   | Capacity in the mesh's Hivemind pool                 |
+| `storage` | GiB-month   | A volume on the seller's box, for backups            |
 | `compute` | vCPU-hour   | Scheduling on the seller's node, inside its window   |
 | `vm`      | replica-month | A virtual machine replica on the seller's box, split 50/50 |
 
@@ -140,36 +139,38 @@ least 50 minor units.
 ## Fulfilment
 
 A paid order is a **30 day entitlement** (`expires_at`). Compute units return
-to the listing when it lapses. Storage units return only once the volume is
-gone, because the volume still holds Hivemind capacity after the month ends.
+to the listing when it lapses. Storage units return only once the
+edge's operator has removed the order's service, because the volume still
+takes room on the seller's disk after the month ends.
 
-- **Storage.** The edge creates a Docker Swarm volume for the order (`ord-...`)
-  of the purchased size from the mesh's Hivemind pool, using
-  `losos.edgeGateway.market.storageClass` (the Hivemind pool class). This runs after every reconcile pass
-  and straight after the payment is confirmed. It is idempotent, since an
-  "already exists" answer counts as done, and it retries every reconcile
-  interval if the Swarm manager refuses. The order counts as fulfilled only
-  once the volume is ready. The edge checks a volume left pending (no
-  capacity) again on every pass. The account view reports a ready volume and
-  `volume_ok` as whether it answered the edge's last check. The edge writes
-  the volume's name down before it asks for it, so a volume that never
-  becomes ready, or one created just before the edge stopped, still keeps its
-  units sold after the month ends.
+- **Storage.** The edge creates one Docker Swarm service per order
+  (`rest-ord-...`), held to the seller's box: restic's own `rest-server`, on
+  a new volume (`ord-...`) of the [`losos` driver](docker-volumes.md) as
+  large as what was bought, kept in one copy. This runs after every
+  reconcile pass and straight after the payment is confirmed. A box holds up
+  to 16 storage orders at a time, each of at most 4096 GiB.
+
+  The service runs as nobody, with a read-only system and no privileges. Its
+  image is part of LosOS, so nothing is pulled. The edge reaches it through
+  the seller's tunnel, and the box opens no port for it. The one account it
+  knows is the edge's, with a password made for this order and handed over
+  as a Swarm secret, so other boxes on the seller's network cannot open it.
+
+  Swarm also accepts a service that can never start, so the order counts as
+  fulfilled only once the server has answered the edge through the tunnel.
+  The account view reports that as a ready volume, and `volume_ok` as
+  whether it answered the last check. The edge writes the order's place
+  down before it asks Swarm for anything, so an edge that stops halfway
+  finds it again. A server that has not answered by the time the buyer is
+  paid back is removed, and the seller's room is free again.
 - **Backups on bought storage.** The buyer's box can store backups on a
-  bound storage order (Settings, Backup). It encrypts with restic locally
-  and talks to the edge's `/market/storage/<order>/` endpoint over restic's
-  REST protocol. On first use (or earlier if the health check arrives first),
-  the edge starts one `rest-server` Swarm service beside the volume from its
-  bundled image (`losos.edgeGateway.market.backups.enable`, on by default,
-  never pulled).
-
-  Each server has one account owned by the edge with a per-order password,
-  so other mesh boxes on the Swarm overlay cannot open it. The edge opens
-  the path only to a key stored as a SHA-256 hash, set by the buyer's box
-  via `POST /market/storage-door` and derived from its recovery code and the
-  order id. A replacement box with the same recovery code can therefore
-  reach the same volume, and both the edge and Hivemind replica boxes see
-  only restic ciphertext.
+  storage order (Settings, Backup). It encrypts with restic locally and
+  talks to the edge's `/market/storage/<order>/` endpoint over restic's REST
+  protocol. The edge opens the path only to a key stored as a SHA-256 hash,
+  set by the buyer's box via `POST /market/storage-door` and derived from its
+  recovery code and the order id. A replacement box with the same recovery
+  code can therefore reach the same volume, and both the edge and the
+  seller's box see only restic ciphertext.
 - **Compute.** A credit in vCPU-hours, listed under `entitlements`. A paid
   [job](../manual/jobs) (`POST /market/compute/rent` with `paid`) takes its
   worst case, vCPU times its time cap rounded up to whole hours, from one
@@ -182,23 +183,18 @@ gone, because the volume still holds Hivemind capacity after the month ends.
 :::note[Limits not enforced yet]
 Limits to know about, none of which are enforced yet:
 
-- The volume is not pinned to the seller's node. Hivemind places replicas
-  across the pool over the Docker Swarm overlay, so the seller is paid for
-  contributing to it, not for hosting that particular volume.
+- There is one copy, on the seller's box. If that disk dies, the backups on
+  it are gone, and the buyer gets back the share of the month that was not
+  delivered.
 - The only way to the volume is the backup path above. Nothing else mounts
   it.
-- Nothing is ever deleted. A lapsed entitlement stops being reported and
-  its backup door is shut (the server in front of the volume is stopped
-  and its password dropped), but the volume holds the buyer's data, and
-  removing it is the operator's call.
-  Until the operator deletes the volume, its GiB stay sold, so the same
-  capacity is never sold twice. That holds for a volume still pending too,
-  since it may yet become ready. The reconcile pass checks each lapsed volume
-  and puts its units back on sale once the Swarm manager reports it gone.
-- The registrar's token gains `get`/`create`/`delete` on Swarm volumes,
-  services and secrets when the market is enabled, and can scale a lapsed
-  order's service to zero when backups on bought storage are on. Docker
-  Swarm labels keep these to `market-*` names.
+- When a month ends, the server is stopped, its password is dropped and the
+  backup door is shut. The volume stays on the seller's disk, since it holds
+  the buyer's data, and its GiB stay sold, so the same room is never sold
+  twice. The edge's operator ends that with
+  `docker service rm rest-ord-...` on the edge. The next reconcile pass then
+  puts the units back on sale. The volume itself is on the seller's box, and
+  no command on the edge deletes it: it goes on taking room there.
 :::
 
 ## Admin UI
@@ -291,8 +287,10 @@ Each mode keeps its own ledger: `market.json` for live and `market-test.json`
 beside it for test. Going live is listing the live networks. The test
 sellers, listings and orders stay in the test ledger, the live shelf starts
 empty, and each seller sets its payout address again. Listing the test
-networks brings the test ledger back as it was. Volumes claimed by test
-orders stay on the mesh until the operator removes them.
+networks brings the test ledger back as it was. The services of
+test orders stay on the sellers' boxes until the operator removes them. Remove
+them before going live: they keep places there that the live ledger does not
+know of.
 
 ## Safety properties
 
@@ -722,7 +720,7 @@ from until then.
   released the payment.
 - **Metering by the second.** A rented job is charged in whole vCPU-hours
   from when the edge first saw it run, looking every few seconds. What the
-  edge enforces for the rest: bought storage is capped by its claim's size,
+  edge enforces for the rest: bought storage is capped by its volume's size,
   the backup door is shut once the paid time is over
   ([Fulfilment](#fulfilment) says how), and a lapsed machine's replicas are
   stopped.

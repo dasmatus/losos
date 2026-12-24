@@ -1006,7 +1006,7 @@ mod tests {
     use super::*;
     use crate::inference::{HeadFuture, HeadSpec, Heads, InferenceOpts};
     use crate::market::Mode;
-    use crate::market::{MarketOpts, Seller, DEFAULT_COIN_FEE_LIMIT, DEFAULT_STORAGE_CLASS};
+    use crate::market::{MarketOpts, Seller, DEFAULT_COIN_FEE_LIMIT};
     use crate::stablecoin::sepolia_opts as usdc;
 
     const BUYER: &str = "buyer-box";
@@ -1360,8 +1360,7 @@ mod tests {
             state_file: file.to_string_lossy().into_owned(),
             currency: "usd".into(),
             fee_bps: 400,
-            storage_class: DEFAULT_STORAGE_CLASS.into(),
-            storage_image: None,
+            storage_ports: (25000, 25999),
             hardware_catalogue: None,
             vms: None,
             usdc: usdc(),

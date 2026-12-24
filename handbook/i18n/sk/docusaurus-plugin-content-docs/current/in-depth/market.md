@@ -100,15 +100,14 @@ s podielom tej druhej.
   dodaný, zaokrúhlený nahor na cent, a predajca dostane zaplatené za
   zvyšok, mínus poplatok z tejto časti. Zariadenie, ktoré je offline od
   začiatku, vráti celú platbu.
-- **Úložisko, ktoré neodpovedá, vráti peniaze kupujúcemu tiež.** To, že je
-  uzol predajcu `Ready`, nehovorí nič o claime, do ktorého kupujúci zálohuje.
-  Preto keď si kupujúci raz otvorí dverám zálohovaného zväzku kľúč, edge sa
-  pri každom prechode reconcile zväzku sám pýta: podpísaná požiadavka cez
-  server zväzku, ktorej sa darí len vtedy, keď zväzok za ním odpovedá.
-  Tichých 24 hodín v kuse alebo 48 hodín spolu skončí obdobie a kupujúci je
-  urobený celým tým istým spôsobom ako pri offline zariadení. Čas, ktorý
-  edge nemohol skontrolovať — bol down, alebo správca Swarmu neodpovedal — nikomu
-  nepočíta.
+- **Úložisko, ktoré neodpovedá, vráti peniaze kupujúcemu tiež.** Zariadenie
+  môže byť v sieti mesh a aj tak neposkytovať, čo predalo. Preto sa edge
+  servera pred zväzkom pýta pri každom prechode reconcile, podpísanou
+  požiadavkou cez tunel zariadenia, a to od chvíle, keď server prvý raz
+  odpovedal. Ak mlčí 24 hodín v kuse alebo spolu 48 hodín, obdobie sa tým
+  skončí a kupujúci dostane peniaze späť rovnako ako pri offline zariadení.
+  Čas, keď sa edge pozrieť nemohol, lebo nebežal on alebo jeho vlastný
+  tunel, sa nepočíta nikomu.
 - **Nič nepripravené, nič nezaplatené.** Ak kúpené nie je pripravené do 23
   hodín od platby, kupujúci dostane všetko späť.
 - **Predajca dostane zaplatené, keď obdobie skončí.** Skupina Zárobky na
@@ -124,7 +123,7 @@ s podielom tej druhej.
 
 | Druh      | Jednotka    | Význam                                                |
 | --------- | ----------- | ----------------------------------------------------- |
-| `storage` | GiB-mesiac  | Kapacita v Hivemind poole mesh                        |
+| `storage` | GiB-mesiac  | Zväzok na zariadení predajcu, na zálohy               |
 | `compute` | vCPU-hodina | Plánovanie na uzle predajcu, v rámci jeho okna        |
 | `vm`      | replika-mesiac | Replika virtuálneho stroja na zariadení predajcu, delené 50/50 |
 
@@ -138,38 +137,41 @@ aspoň 50 menších jednotiek.
 ## Plnenie {#fulfilment}
 
 Zaplatená objednávka je **30-dňový nárok** (`expires_at`). Výpočtové jednotky
-sa po jeho vypršaní vrátia do ponuky. Jednotky úložiska sa vrátia, až keď zväzok
-zmizne, pretože zväzok drží kapacitu v Hiveminde aj po skončení mesiaca.
+sa po jeho vypršaní vrátia do ponuky. Jednotky úložiska sa vrátia, až keď
+operátor edge odstráni službu objednávky, pretože zväzok zaberá miesto na
+disku predajcu aj po skončení mesiaca.
 
-- **Úložisko.** Edge vytvorí zväzok Docker Swarm pre objednávku (`ord-...`)
-  zakúpenej veľkosti zo spoločného priestoru Hivemind mesi, s použitím
-  `losos.edgeGateway.market.storageClass` (trieda poola Hivemind). Beží to po
-  každom prechode reconcile a hneď po potvrdení platby. Je to idempotentné,
-  keďže odpoveď „already exists“ sa počíta ako hotovo, a ak správca Swarmu
-  odmietne, skúša sa to znova v každom intervale reconcile. Objednávka sa
-  považuje za splnenú, až keď je zväzok pripravený. Zväzok, ktorý zostal
-  v stave čakania (chýba kapacita), edge kontroluje znova pri každom prechode.
-  Prehľad účtu hlási pripravený zväzok a `volume_ok` ako to, či odpovedal na
-  poslednú kontrolu edge. Edge si meno zväzku zapíše skôr, než oň požiada,
-  takže zväzok, ktorý sa nikdy nestane pripraveným, alebo taký, ktorý vznikol
-  tesne pred zastavením edge, si po skončení mesiaca stále ponechá svoje
-  jednotky predané.
+- **Úložisko.** Edge vytvorí pre každú objednávku jednu službu Docker Swarm
+  (`rest-ord-...`), pripnutú na zariadenie predajcu: vlastný `rest-server`
+  nástroja restic na novom zväzku (`ord-...`)
+  [ovládača `losos`](/in-depth/docker-volumes.md), takom veľkom, koľko sa kúpilo,
+  v jednej kópii. Beží to po každom prechode reconcile a hneď po potvrdení
+  platby. Zariadenie drží naraz najviac 16 objednávok úložiska, každú
+  najviac so 4096 GiB.
+
+  Služba beží ako nikto (`nobody`), so systémom len na čítanie a bez
+  oprávnení. Jej obraz je súčasťou LosOS, takže sa nič nesťahuje. Edge sa
+  k nej dostane cez tunel predajcu a zariadenie preň neotvára žiadny port.
+  Jediný účet, ktorý služba pozná, patrí edge, s heslom vytvoreným pre túto
+  objednávku a odovzdaným ako tajná hodnota Swarmu, takže iné zariadenia
+  v sieti predajcu ju neotvoria.
+
+  Swarm prijme aj službu, ktorá sa nikdy nespustí, preto sa objednávka
+  považuje za splnenú, až keď server odpovedal edge cez tunel. Prehľad účtu
+  to hlási ako pripravený zväzok a `volume_ok` hovorí, či odpovedal na
+  poslednú kontrolu. Edge si miesto objednávky zapíše skôr, než si čokoľvek
+  od Swarmu vyžiada, takže ho nájde aj potom, čo sa zastavil uprostred. Server,
+  ktorý neodpovedal do chvíle, keď kupujúci dostal peniaze späť, edge
+  odstráni a miesto predajcu je opäť voľné.
 - **Zálohy na kúpenom úložisku.** Zariadenie kupujúceho môže svoje zálohy
-  držať na viazanej objednávke úložiska (Nastavenia, Záloha). Zariadenie
-  šifruje pomocou restic skôr, než čokoľvek odíde, rovnako ako pri buckete,
-  a hovorí s cestou edge `/market/storage/<order>/`, ktorá obsluhuje protokol
-  REST nástroja restic. Edge spustí pre každú objednávku jeden `rest-server`
-  ako službu Swarmu na meshi vedľa zväzku pri prvom použití — alebo skôr, keď
-  sa tam dostane skôr kontrola zdravia uvedená nižšie — z obrazu, ktorý nesie
-  so sebou (`losos.edgeGateway.market.backups.enable`, predvolene zapnuté)
-  a nikdy ho nesťahuje. Jediný účet servera patrí edge, s heslom vytvoreným
-  pre túto objednávku, takže zariadenia mesh siete, ktoré dosiahnu jeho adresu
-  overlay siete Swarmu, ho neotvoria. Edge túto cestu otvorí len kľúču, ktorý
-  ukladá ako hash SHA-256, ktorý zariadenie kupujúceho nastaví cez
+  držať na objednávke úložiska (Nastavenia, Záloha). Šifruje ich nástrojom
+  restic u seba a hovorí s cestou edge `/market/storage/<order>/` protokolom
+  REST nástroja restic. Edge túto cestu otvorí len kľúču, ktorý ukladá ako
+  hash SHA-256. Zariadenie kupujúceho ho nastaví cez
   `POST /market/storage-door` a odvodí ho zo svojho kódu obnovy a id
   objednávky. Nové zariadenie s tým istým kódom obnovy sa preto dostane
-  k tomu istému zväzku. Zariadenia, ktoré držia repliky Hivemindu, aj edge
-  vidia len šifrovaný text restic.
+  k tomu istému zväzku a edge aj zariadenie predajcu vidia len šifrovaný text
+  nástroja restic.
 - **Výpočtový výkon.** Kredit vo vCPU-hodinách, uvedený pod `entitlements`.
   Platená [úloha](../manual/jobs) (`POST /market/compute/rent` s `paid`) si
   pred spustením vezme svoj najhorší prípad, vCPU krát časový limit
@@ -181,24 +183,17 @@ zmizne, pretože zväzok drží kapacitu v Hiveminde aj po skončení mesiaca.
 :::note[Obmedzenia, ktoré sa zatiaľ nevynucujú]
 Obmedzenia, o ktorých treba vedieť a z ktorých sa zatiaľ žiadne nevynucuje:
 
-- Zväzok nie je pripnutý k uzlu predajcu. Hivemind rozmiestňuje repliky po
-  celom poole cez overlay sieť Docker Swarmu, takže predajca dostáva zaplatené
-  za príspevok doň, nie za hosťovanie práve tohto zväzku.
+- Kópia je jedna, na zariadení predajcu. Ak jeho disk odíde, zálohy na ňom
+  sú preč a kupujúci dostane späť podiel mesiaca, ktorý nebol dodaný.
 - Jediná cesta k zväzku je cesta pre zálohy uvedená vyššie. Nič iné ho
   nepripája.
-- Nič sa nikdy nemaže. Vypršaný nárok sa prestane hlásiť a jeho dvere do
-  záloh sú zatvorené — server pred zväzkom je zastavený a jeho heslo
-  zahodené — ale zväzok drží dáta kupujúceho a jeho odstránenie je na
-  rozhodnutí operátora. Kým operátor
-  zväzok nezmaže, jeho GiB zostávajú predané, takže tá istá kapacita sa nikdy
-  nepredá dvakrát. Platí to aj pre zväzok, ktorý je stále v stave čakania,
-  keďže sa ešte môže stať pripraveným. Prechod reconcile kontroluje každý
-  vypršaný zväzok a jeho jednotky vráti do predaja, keď správca Swarmu hlási,
-  že zmizol.
-- Token registrara po zapnutí trhu získa `get`/`create`/`delete` na zväzkoch,
-  službách a tajných hodnotách Swarmu a pri zapnutých zálohách na kúpenom
-  úložisku dokáže škálovať službu vypršanej objednávky na nulu. Štítky Docker
-  Swarmu tieto obmedzujú na mená `market-*`.
+- Keď sa mesiac skončí, server sa zastaví, jeho heslo sa zahodí a dvere do
+  záloh sa zatvoria. Zväzok ostáva na disku predajcu, lebo drží dáta
+  kupujúceho, a jeho GiB ostávajú predané, takže to isté miesto sa nikdy
+  nepredá dvakrát. Operátor edge to ukončí príkazom
+  `docker service rm rest-ord-...` na edge. Najbližší prechod reconcile potom
+  jednotky vráti do predaja. Samotný zväzok je na zariadení predajcu a žiadny
+  príkaz na edge ho nezmaže: miesto tam zaberá ďalej.
 :::
 
 ## Admin UI {#admin-ui}
@@ -292,8 +287,10 @@ Každý režim má vlastnú knihu: `market.json` pre ostrý a `market-test.json`
 vedľa neho pre testovací. Prechod do ostrého režimu je uvedenie ostrých
 sietí. Testoví predajcovia, ponuky a objednávky zostanú v testovacej knihe,
 ostrý pult začína prázdny a každý predajca znova nastaví adresu pre výplaty.
-Uvedenie testovacích sietí vráti testovaciu knihu, ako bola. Zväzky, ktoré si
-vzali testovacie objednávky, zostanú v sieti, kým ich operátor neodstráni.
+Uvedenie testovacích sietí vráti testovaciu knihu, ako bola. Služby
+testovacích objednávok zostanú na zariadeniach predajcov, kým ich operátor
+neodstráni. Odstráň ich pred prechodom do ostrého režimu: držia tam miesta,
+o ktorých ostrá kniha nevie.
 
 ## Bezpečnostné vlastnosti {#safety-properties}
 
@@ -716,7 +713,7 @@ objednávať nedá.
   platbu uvoľnil.
 - **Meranie na sekundy.** Prenajatá úloha sa účtuje v celých vCPU-hodinách od
   chvíle, keď edge prvý raz videl, že beží; pozerá sa každých pár sekúnd. Čo
-  edge vynucuje pri ostatnom: kúpené úložisko ohraničuje veľkosť claimu, dvere
+  edge vynucuje pri ostatnom: kúpené úložisko ohraničuje veľkosť zväzku, dvere
   do záloh sú po skončení plateného času zatvorené (ako hovorí
   [Plnenie](#fulfilment)) a repliky vypršaného stroja sú zastavené.
 - **Dane, fakturácia a overovanie predajcov.** Prevádzka trhoviska prináša právne povinnosti, ktoré

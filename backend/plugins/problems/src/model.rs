@@ -394,12 +394,12 @@ mod tests {
             ("_TRANSPORT", "kernel"),
             (
                 "MESSAGE",
-                "Out of memory: Killed process 4242 (k3s-server) total-vm:1234kB, anon-rss:99kB",
+                "Out of memory: Killed process 4242 (dockerd) total-vm:1234kB, anon-rss:99kB",
             ),
         ]))
         .unwrap();
         assert_eq!(oom.problem.kind, Kind::OutOfMemory);
-        assert_eq!(oom.problem.process.as_deref(), Some("k3s-server"));
+        assert_eq!(oom.problem.process.as_deref(), Some("dockerd"));
         let segv = event_of(&entry(&[
             ("_TRANSPORT", "kernel"),
             (

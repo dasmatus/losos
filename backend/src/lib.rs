@@ -56,7 +56,6 @@ pub mod erase;
 pub mod escrow_key;
 pub mod facade;
 pub mod fake;
-pub mod fleet;
 pub mod forge;
 pub mod forum;
 pub mod grow;

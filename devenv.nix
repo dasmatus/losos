@@ -53,7 +53,7 @@ let
   # `vm-tests` used to carry four hand-typed names against six exported checks,
   # under a description that said "all four" — and the two it had never been
   # taught about, losos-front-vhost and losos-impermanence, were exactly the
-  # two the k3s/fscrypt rework broke. A local gate that quietly skips whatever
+  # two the fscrypt rework broke. A local gate that quietly skips whatever
   # nobody remembered to add to it does not merely miss the regression: it
   # prints a row of green ticks over the top of it. Same for `build-pkgs` and
   # the OCI images. If you add a check or a package, this picks it up;
