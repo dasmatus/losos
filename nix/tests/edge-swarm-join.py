@@ -64,6 +64,13 @@ with subtest("an edge that could not seal the key tries again"):
     assert edge.succeed(lock).strip() == "false"
     edge.succeed(f"rmdir {sealed}.new", "systemctl start losos-mesh-window")
     assert edge.succeed(lock).strip() == "true"
+    edge.succeed(f"test -s {sealed}")
+    # Locked, but the saved key is gone and cannot be saved again: unlocked,
+    # so that a restart does not lose the Swarm.
+    edge.succeed(f"rm {sealed}", f"mkdir {sealed}.new", "systemctl start losos-mesh-window")
+    assert edge.succeed(lock).strip() == "false"
+    edge.succeed(f"rmdir {sealed}.new", "systemctl start losos-mesh-window")
+    assert edge.succeed(lock).strip() == "true"
     edge.succeed(f"test -s {sealed}", "systemctl start losos-mesh-window.timer")
 
 with subtest("a box is open only while the edge's file says so"):

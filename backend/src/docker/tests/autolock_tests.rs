@@ -73,6 +73,7 @@ fn a_box_with_a_lost_key_joins_again_only_where_a_swarm_is_offered() {
     );
     assert_eq!(step(LockState::Opened, &heard), Step::Stay);
     assert_eq!(step(LockState::Stopped, &heard), Step::Stay);
+    assert_eq!(step(LockState::Waiting, &heard), Step::Stay);
     // Alone, or beside a box with no Swarm: the owner decides.
     assert_eq!(step(LockState::Lost, &[]), Step::Stay);
     let idle = vec![("beta".to_owned(), Offer::default())];

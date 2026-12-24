@@ -3,6 +3,7 @@
 # `image` (the test image's tarball) is set by the Nix file.
 import json
 import os
+import re
 import signal
 import time
 
@@ -48,10 +49,26 @@ def back_with_its_service():
     assert services == ["web"], services
 
 
+def tpm_helper_runs():
+    """Whether what is left of the last start script still runs."""
+    for entry in os.listdir("/proc"):
+        try:
+            line = open(f"/proc/{entry}/cmdline", "rb").read()
+        except OSError:
+            continue
+        if entry != str(os.getpid()) and re.search(rb"swtpm_ioctl|bin/run-[^/\0]*-vm", line):
+            return True
+    return False
+
+
 def power_cycle():
-    """The test VM's swtpm can outlive QEMU, and the next start then talks to
-    that old one and fails, so it is stopped in between."""
+    """The start script leaves a helper that stops the TPM once QEMU is gone.
+    A late one stops the next start's TPM, so it has to end first."""
     box.shutdown()
+    deadline = time.monotonic() + 120
+    while tpm_helper_runs():
+        assert time.monotonic() < deadline, "the last start's TPM helper still runs"
+        time.sleep(1)
     pidfile = box.state_dir / f"{box.name}-swtpm" / "pid"
     if pidfile.exists():
         pid = int(pidfile.read_text().strip())

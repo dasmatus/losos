@@ -37,8 +37,9 @@ in
         docker swarm update --autolock=false >/dev/null
         echo "the Swarm's unlock key could not be sealed; it stays unlocked" >&2
       fi
-    elif [ ! -s ${sealed} ]; then
-      seal
+    elif [ ! -s ${sealed} ] && ! seal; then
+      docker swarm update --autolock=false >/dev/null
+      echo "the Swarm's unlock key is gone and could not be sealed again; it is unlocked now" >&2
     fi
   '';
 }
