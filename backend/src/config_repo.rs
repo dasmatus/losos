@@ -241,8 +241,8 @@ impl GitOp {
             }),
             GitOp::EnsureAppRepo { .. } => json!({
                 "private": true,
-                "default_branch": crate::app_repo::BRANCH,
-                "description": crate::app_repo::REPO_DESCRIPTION,
+                "default_branch": crate::app_repo::Kept::Branch.as_str(),
+                "description": crate::app_repo::Kept::Description.as_str(),
             }),
             GitOp::CreateToken { name, .. } => json!({
                 "name": name,

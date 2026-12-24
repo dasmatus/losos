@@ -40,7 +40,9 @@ Every Rust crate is a member of one Cargo workspace (`Cargo.toml` at the
 root, one `Cargo.lock`, one vendored copy in `nix/rust-workspace.nix`;
 `docs/decisions/0003-one-cargo-workspace.md`), and `[workspace.lints]`
 forbids `unsafe_code`: `backend/` (lososd +
-losos-ctl), `backend/jobs` (run-once jobs on the Swarm, pure, shared by lososd and the
+losos-ctl), `backend/{apps,store,docker,windows,secure-chat}-core` (the rules of the apps,
+the Store, the Swarm, the Windows shares and the encrypted chat bridge, `no_std`; lososd does
+their I/O), `backend/jobs` (run-once jobs on the Swarm, pure, shared by lososd and the
 registrar), `backend/access` (the terminal envelope, a path dependency of
 lososd, the registrar and the client) over `backend/access-core` (its
 `no_std` rules), `backend/machine` over `backend/machine-core`, `backend/edge-path` (lososd's edge
@@ -383,7 +385,7 @@ one hash, `installFor "<package>"`, the `nodeModules` passthru); `nix/tests/admi
   site, its own page of the admin UI under nginx's `/wiki/` location beside `/repos/`,
   not LAN-guarded. Pictures come from `…/wiki/raw/`, raster only.
   `nix/tests/wiki.nix` boots it.
-- `modules/apps/` + `backend/src/apps.rs` + `backend/src/compose.rs`: the run-as
+- `modules/apps/` + `backend/apps-core` + `backend/src/{apps,compose}.rs`: the run-as
   user picks the account. Apps (a Compose file in the LosOS app format from
   `POST /api/apps/compose`, the box's own `losos.apps.builtin`) run on
   `notshared`'s rootless Docker as Swarm stacks, `app-<name>`, no other box
@@ -1376,7 +1378,7 @@ A separate `midnight-reboot.timer` reboots unconditionally at 00:07 with
   handed strangers' pods the first hours of the owner's working day, the exact
   thing the feature exists to prevent. Don't hoist `now` back out of the
   per-node loop in `modules/edge-mesh.nix`: it is per-node because the zone
-  is. lososd's node tending (`docker/tend.rs`) keeps every label it does not
+  is. lososd's node tending (`backend/docker-core/src/tend.rs`) keeps every label it does not
   set, `losos.window` included, and only undoes its own drain.
 - **The market is the registrar's third opt-in.** `/market/*` (USDC and coins,
   `edge/registrar/src/market.rs`, `handbook/docs/in-depth/market.md`) answers 503 unless

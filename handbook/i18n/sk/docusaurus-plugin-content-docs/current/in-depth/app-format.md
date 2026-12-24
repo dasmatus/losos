@@ -220,7 +220,7 @@ formátu.
 Aplikácia zo zariadenia, ktoré ešte spúšťalo aplikácie na Podmane, sa pri
 prvom štarte novej verzie raz presunie aj s dátami a portom.
 
-Pravidlá sú v `backend/src/compose.rs`, jednotky v `modules/apps/` a
+Pravidlá sú v `backend/apps-core/src/compose/`, jednotky v `modules/apps/` a
 `losos-stack` v `modules/stacks.nix` posiela stack Dockeru a sleduje ho.
 `nix/tests/apps.nix` spustí zariadenie a na ňom jednu aplikáciu každého druhu,
 `nix/tests/apps-update.nix` jednu aktualizuje, jednu pokazí a zmení heslo.

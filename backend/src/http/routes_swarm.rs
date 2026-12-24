@@ -2,7 +2,7 @@
 
 use super::{err, error_response, guarded, guarded_as, Api};
 use crate::docker::mesh::Mesh;
-use crate::docker::{Account, Daemon, Engine};
+use crate::docker::{Account, Daemon, Engine, SwarmJoin};
 use actix_web::http::StatusCode;
 use actix_web::{web, HttpRequest, HttpResponse};
 use serde_json::Value;
@@ -110,7 +110,7 @@ impl super::Routes {
                 .and_then(Value::as_str)
                 .unwrap_or_default();
             let token = doc.get("token").and_then(Value::as_str).unwrap_or_default();
-            let Ok((manager, token)) = Mesh::validate_join(manager, token) else {
+            let Ok((manager, token)) = SwarmJoin::check(manager, token) else {
                 return err(
                     StatusCode::BAD_REQUEST,
                     "manager must be host:port and token must not be empty",

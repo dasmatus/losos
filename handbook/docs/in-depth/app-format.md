@@ -211,7 +211,7 @@ socket only nginx can open, outside this format.
 An app from a box that still ran apps on Podman is moved over once, at the
 first start of the new version, with its data and its port.
 
-The rules are `backend/src/compose.rs`; the units are `modules/apps/`;
+The rules are `backend/apps-core/src/compose/`; the units are `modules/apps/`;
 `losos-stack` in `modules/stacks.nix` sends a stack to Docker and watches
 it. `nix/tests/apps.nix` boots a box and runs one app of each kind on it, and
 `nix/tests/apps-update.nix` updates one, breaks one and changes a password.

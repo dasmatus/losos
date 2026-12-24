@@ -411,12 +411,9 @@ pub fn cmd_delete<L: Losos>(l: &mut L, id: &str) -> anyhow::Result<Value> {
 /// Commit a save to the app's repository: its first version gets the README.
 fn commit_save<L: Losos>(l: &mut L, app: &UserApp, problems: &[String]) -> anyhow::Result<()> {
     let first = l.app_repo_head(&app.id)?.is_none();
-    let (subject, body) = crate::app_repo::save_message(app, first, problems);
-    let files = if first {
-        crate::app_repo::first_files(app)
-    } else {
-        crate::app_repo::files(app)
-    };
+    let version = crate::app_repo::AppVersion::of(app);
+    let (subject, body) = version.save_message(first, problems);
+    let files = version.commit_files(first);
     l.app_repo_commit(&app.id, &files, &subject, &body)?;
     Ok(())
 }
@@ -465,17 +462,14 @@ fn sync_one<L: Losos>(
     remote: Option<&crate::config_repo::RepoConfig>,
     taken: &mut Option<Vec<String>>,
 ) -> anyhow::Result<()> {
-    use crate::app_repo::{Plan, RepoState};
+    use crate::app_repo::{AppVersion, Plan, RepoState};
 
     // The box's own copy first: an app from before its repository, or one a
     // failed commit left behind, gets its version now.
     let first = l.app_repo_head(&app.id)?.is_none();
-    let (subject, body) = crate::app_repo::sync_message(app, first);
-    let files = if first {
-        crate::app_repo::first_files(app)
-    } else {
-        crate::app_repo::files(app)
-    };
+    let version = AppVersion::of(app);
+    let (subject, body) = version.sync_message(first);
+    let files = version.commit_files(first);
     l.app_repo_commit(&app.id, &files, &subject, &body)?;
 
     let Some(remote) = remote else {
@@ -506,7 +500,7 @@ fn sync_one<L: Losos>(
         _ => (false, false),
     };
     let was = app.repo.clone();
-    let state = match crate::app_repo::plan(&local, fetched.as_deref(), remote_ahead, local_ahead) {
+    let state = match Plan::of(&local, fetched.as_deref(), remote_ahead, local_ahead) {
         // A refusal stays on the page until the next version lands.
         Plan::Nothing => match was {
             Some(r) if r.state == "refused" => r,
@@ -560,7 +554,7 @@ fn make_repo<L: Losos>(
         *taken = Some(names);
     }
     let names = taken.as_mut().expect("filled above");
-    let short = crate::app_repo::repo_name(&app.name, names);
+    let short = crate::app_repo::RepoName::of(&app.name, names);
     let (status, body) = l.git_request(&GitOp::EnsureAppRepo {
         owner: remote.owner.clone(),
         name: short.clone(),
@@ -587,11 +581,11 @@ fn take<L: Losos>(
     url: &str,
     name: String,
 ) -> anyhow::Result<crate::app_repo::RepoState> {
-    use crate::app_repo::RepoState;
+    use crate::app_repo::{AppVersion, Kept, Pushed, RepoState};
 
-    let source = l.app_repo_show(&app.id, sha, crate::app_repo::SOURCE_FILE)?;
-    let meta = l.app_repo_show(&app.id, sha, crate::app_repo::META_FILE)?;
-    let verdict = crate::app_repo::read_pushed(app, source, meta).and_then(|pushed| {
+    let source = l.app_repo_show(&app.id, sha, Kept::Source.as_str())?;
+    let meta = l.app_repo_show(&app.id, sha, Kept::Meta.as_str())?;
+    let verdict = Pushed::read(&AppVersion::of(app), source, meta).and_then(|pushed| {
         let trimmed = pushed.name.trim().to_string();
         validate(&trimmed, &pushed.source).map(|checked| (pushed, trimmed, checked))
     });
@@ -613,8 +607,9 @@ fn take<L: Losos>(
             tracing::info!(app = %app.id, sha, "took a version pushed to the app's repository");
             // The box writes losos-app.json its own way; when that differs
             // from what was pushed, it says so in a commit and pushes it.
-            let (subject, body) = crate::app_repo::sync_message(app, false);
-            if l.app_repo_commit(&app.id, &crate::app_repo::files(app), &subject, &body)?
+            let version = AppVersion::of(app);
+            let (subject, body) = version.sync_message(false);
+            if l.app_repo_commit(&app.id, &version.files(), &subject, &body)?
                 .is_some()
             {
                 l.app_repo_push(&app.id, url)?;
@@ -622,8 +617,9 @@ fn take<L: Losos>(
             Ok(RepoState::new(Some(name), "synced", ""))
         }
         Err(why) => {
-            let (subject, body) = crate::app_repo::refused_message(app, sha, &why);
-            l.app_repo_commit(&app.id, &crate::app_repo::files(app), &subject, &body)?;
+            let version = AppVersion::of(app);
+            let (subject, body) = version.refused_message(sha, &why);
+            l.app_repo_commit(&app.id, &version.files(), &subject, &body)?;
             l.app_repo_push(&app.id, url)?;
             let short: String = sha.chars().take(7).collect();
             Ok(RepoState::new(

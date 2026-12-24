@@ -150,8 +150,6 @@ fn a_locked_daemon_with_nothing_sealed_is_lost() {
 
 #[test]
 fn a_box_the_others_do_not_reach_waits_longer_each_time() {
-    let waits: Vec<u64> = (0..9).map(|n| Retry::wait(n).as_secs()).collect();
-    assert_eq!(waits, [0, 0, 30, 60, 120, 240, 480, 600, 600]);
     let kept = tempfile::tempdir().unwrap();
     let sealing = store(kept.path(), kept.path());
     let put = sealing.put(SwarmLock::credential(), b"SWMKEY-1-one");

@@ -13,6 +13,7 @@ mod config_health;
 mod edge_path;
 mod turns;
 
+use crate::app_repo::Kept;
 use crate::losos::Losos;
 use crate::model::State;
 use crate::overrides::DEFAULT_OVERRIDES_NIX;
@@ -1867,7 +1868,7 @@ pub fn app_launch_args(
     script: &str,
 ) -> Vec<String> {
     vec![
-        format!("--unit={}", crate::apps::job_unit(release)),
+        format!("--unit={}", crate::apps::Action::unit(release)),
         format!("--description=losos app {} {release}", action.as_str()),
         "--property=CollectMode=inactive-or-failed".to_string(),
         format!("--property=StandardOutput=append:{log}"),
@@ -2374,13 +2375,13 @@ impl Losos for IoLosos {
     }
 
     fn save_installed(&mut self, record: &crate::store::StoreInstalled) -> anyhow::Result<()> {
-        crate::store::validate_id(&record.id).map_err(|e| anyhow::anyhow!("{e}"))?;
+        crate::store::Text::id(&record.id).map_err(|e| anyhow::anyhow!("{e}"))?;
         let bytes = serde_json::to_vec(record).context("encoding an installed item")?;
         atomic_write_secret(&self.paths.store_installed_file(&record.id), &bytes)
     }
 
     fn remove_installed(&mut self, id: &str) -> anyhow::Result<()> {
-        crate::store::validate_id(id).map_err(|e| anyhow::anyhow!("{e}"))?;
+        crate::store::Text::id(id).map_err(|e| anyhow::anyhow!("{e}"))?;
         remove_if_present(&self.paths.store_installed_file(id))
     }
 
@@ -2408,12 +2409,11 @@ impl Losos for IoLosos {
         if !self.paths.app_repo_dir(id).exists() {
             return Ok(None);
         }
-        let branch = format!("refs/heads/{}", crate::app_repo::BRANCH);
         let out = app_git(
             &self.paths,
             id,
             false,
-            &["rev-parse", "--verify", "-q", &branch],
+            &["rev-parse", "--verify", "-q", Kept::Head.as_str()],
             None,
         )?;
         if !out.status.success() {
@@ -2436,7 +2436,7 @@ impl Losos for IoLosos {
             let parent = dir.parent().context("an app repository has a parent")?;
             std::fs::create_dir_all(parent).context("making the apps directory")?;
             let out = std::process::Command::new("git")
-                .args(["init", "-q", "--bare", "-b", crate::app_repo::BRANCH])
+                .args(["init", "-q", "--bare", "-b", Kept::Branch.as_str()])
                 .arg(&dir)
                 .env("HOME", &self.paths.state_dir)
                 .stdin(std::process::Stdio::null())
@@ -2499,13 +2499,12 @@ impl Losos for IoLosos {
             args.extend(["-m", body]);
         }
         let sha = app_git_ok(&self.paths, id, false, &args, None)?;
-        let branch = format!("refs/heads/{}", crate::app_repo::BRANCH);
         let old = head.unwrap_or_default();
         app_git_ok(
             &self.paths,
             id,
             false,
-            &["update-ref", &branch, &sha, &old],
+            &["update-ref", Kept::Head.as_str(), &sha, &old],
             None,
         )?;
         tracing::info!(app = id, sha = %sha, subject, "committed an app's version");
@@ -2513,12 +2512,11 @@ impl Losos for IoLosos {
     }
 
     fn app_repo_fetch(&mut self, id: &str, url: &str) -> anyhow::Result<Option<String>> {
-        let branch = format!("refs/heads/{}", crate::app_repo::BRANCH);
         let out = app_git(
             &self.paths,
             id,
             true,
-            &["ls-remote", "--heads", url, &branch],
+            &["ls-remote", "--heads", url, Kept::Head.as_str()],
             None,
         )?;
         if !out.status.success() {
@@ -2531,7 +2529,7 @@ impl Losos for IoLosos {
         if String::from_utf8_lossy(&out.stdout).trim().is_empty() {
             return Ok(None);
         }
-        let refspec = format!("+{branch}:{APP_REMOTE_REF}");
+        let refspec = format!("+{}:{APP_REMOTE_REF}", Kept::Head.as_str());
         app_git_ok(
             &self.paths,
             id,
@@ -2580,14 +2578,13 @@ impl Losos for IoLosos {
     }
 
     fn app_repo_set_head(&mut self, id: &str, sha: &str) -> anyhow::Result<()> {
-        let branch = format!("refs/heads/{}", crate::app_repo::BRANCH);
-        app_git_ok(&self.paths, id, false, &["update-ref", &branch, sha], None)?;
+        let update = ["update-ref", Kept::Head.as_str(), sha];
+        app_git_ok(&self.paths, id, false, &update, None)?;
         Ok(())
     }
 
     fn app_repo_push(&mut self, id: &str, url: &str) -> anyhow::Result<()> {
-        let branch = format!("refs/heads/{}", crate::app_repo::BRANCH);
-        let refspec = format!("{branch}:{branch}");
+        let refspec = format!("{0}:{0}", Kept::Head.as_str());
         app_git_ok(&self.paths, id, true, &["push", "-q", url, &refspec], None)?;
         Ok(())
     }
@@ -2765,7 +2762,8 @@ impl Losos for IoLosos {
     fn apps_config(&mut self) -> Option<crate::apps::Config> {
         // modules/apps/ wires the job only while apps are on.
         std::env::var_os("LOSOS_APPS_JOB")?;
-        let ports = crate::apps::parse_port_range(&std::env::var("LOSOS_APPS_PORTS").ok()?)?;
+        let ports =
+            crate::apps::Config::parse_port_range(&std::env::var("LOSOS_APPS_PORTS").ok()?)?;
         let builtin = std::env::var("LOSOS_APPS_BUILTIN")
             .unwrap_or_default()
             .split(',')
@@ -2856,7 +2854,7 @@ impl Losos for IoLosos {
     }
 
     fn app_job_active(&mut self, release: &str) -> bool {
-        supervisor::poll_named(&crate::apps::job_unit(release)) == supervisor::Poll::Wait
+        supervisor::poll_named(&crate::apps::Action::unit(release)) == supervisor::Poll::Wait
     }
 
     fn write_public_names(&mut self, names: &[String]) -> anyhow::Result<()> {

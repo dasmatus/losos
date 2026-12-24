@@ -1,38 +1,30 @@
-//! lososd's way into the box's rootless Docker daemons (`modules/docker.nix`).
-//!
-//! One daemon per account, run by its homeless `docker-<account>` user; its
-//! socket opens only for root, so lososd is the one caller. [`Engine`] is
-//! what the rest of lososd asks; [`Daemon`] answers it over the socket.
+//! lososd's way into the box's rootless Docker daemons (`modules/docker.nix`),
+//! one per account. A daemon's socket opens only for root, so lososd is the
+//! one caller: [`Engine`] is what it asks, [`Daemon`] answers over the socket.
+//! What the answers mean and what follows from them is `losos_docker_core`.
 
-mod account;
 mod autolock;
 mod call;
 mod daemon;
 mod engine;
 mod hive;
 mod lock;
-mod lock_state;
 pub mod mesh;
-mod offer;
-mod overlay;
 mod promote;
 mod prune;
 mod retry;
-mod swarm;
 mod tend;
 mod wake;
 
-pub use account::Account;
-pub use autolock::Unlocking;
 pub use daemon::Daemon;
 pub use engine::Engine;
 pub use hive::HiveSwarm;
 pub use lock::SwarmLock;
-pub use lock_state::LockState;
-pub use offer::{Offer, Step};
+use losos_docker_core::Request;
+pub use losos_docker_core::{
+    Account, LockState, NodeWish, Offer, Step, Swarm, SwarmJoin, SwarmNode, SwarmStatus, Unlocking,
+};
 pub use retry::Retry;
-pub use swarm::{Swarm, SwarmJoin, SwarmNode, SwarmStatus};
-pub use tend::NodeWish;
 
 #[cfg(test)]
 mod tests;

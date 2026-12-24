@@ -99,15 +99,15 @@ fn the_open_accounts_follow_the_two_sides() {
         losos_ctl::overrides::parse_settings(&fake.config.join("\n"))
     };
     assert_eq!(
-        Accounts::of(&settings(false, false, false)).open(),
+        Accounts::from(&settings(false, false, false)).open(),
         [RunAs::Notshared]
     );
     assert_eq!(
-        Accounts::of(&settings(true, false, true)).open(),
+        Accounts::from(&settings(true, false, true)).open(),
         [RunAs::Notshared, RunAs::Kindashared]
     );
     assert_eq!(
-        Accounts::of(&settings(true, true, false)).open(),
+        Accounts::from(&settings(true, true, false)).open(),
         [RunAs::Notshared, RunAs::Shared]
     );
 }
@@ -115,7 +115,7 @@ fn the_open_accounts_follow_the_two_sides() {
 #[test]
 fn the_service_list_names_the_open_accounts() {
     let mut fake = box_sharing(true, true, false);
-    let list = store::ServiceList::of(&mut fake, store::Look::Now).unwrap();
+    let list = store::Catalogue::services_with_accounts(&mut fake, store::Look::Now).unwrap();
     let doc = serde_json::to_value(&list).unwrap();
     assert_eq!(doc["runAs"], json!(["notshared", "shared"]));
     assert_eq!(doc["kind"], "service");

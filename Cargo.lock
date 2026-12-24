@@ -6483,6 +6483,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "losos-apps-core"
+version = "0.1.0"
+dependencies = [
+ "losos-names",
+ "serde",
+ "serde_json",
+ "sha2 0.11.3",
+ "thiserror 2.0.21",
+]
+
+[[package]]
 name = "losos-backup"
 version = "0.1.0"
 source = "git+https://github.com/losos-project/common?rev=3f38aa1b1040a428c37cf07f2204f33283270a61#3f38aa1b1040a428c37cf07f2204f33283270a61"
@@ -6526,8 +6537,10 @@ dependencies = [
  "kamadak-exif",
  "losos-access",
  "losos-ai-guard",
+ "losos-apps-core",
  "losos-backup",
  "losos-credentials",
+ "losos-docker-core",
  "losos-edge-path",
  "losos-gate",
  "losos-grow",
@@ -6539,10 +6552,13 @@ dependencies = [
  "losos-page",
  "losos-plugin-host",
  "losos-report",
+ "losos-secure-chat-core",
  "losos-sheets-core",
+ "losos-store-core",
  "losos-trace",
  "losos-unit-watch",
  "losos-widget",
+ "losos-windows-core",
  "mime",
  "oxc",
  "percent-encoding",
@@ -6579,6 +6595,17 @@ dependencies = [
  "yrs",
  "zbus",
  "zip",
+]
+
+[[package]]
+name = "losos-docker-core"
+version = "0.1.0"
+dependencies = [
+ "chrono",
+ "percent-encoding",
+ "serde",
+ "serde_json",
+ "thiserror 2.0.21",
 ]
 
 [[package]]
@@ -7006,11 +7033,33 @@ dependencies = [
 ]
 
 [[package]]
+name = "losos-secure-chat-core"
+version = "0.1.0"
+dependencies = [
+ "serde",
+ "serde_json",
+ "thiserror 2.0.21",
+ "tracing",
+]
+
+[[package]]
 name = "losos-sheets-core"
 version = "0.1.0"
 source = "git+https://github.com/losos-project/common?rev=3f38aa1b1040a428c37cf07f2204f33283270a61#3f38aa1b1040a428c37cf07f2204f33283270a61"
 dependencies = [
  "serde_json",
+]
+
+[[package]]
+name = "losos-store-core"
+version = "0.1.0"
+dependencies = [
+ "losos-apps-core",
+ "serde",
+ "serde_json",
+ "sha2 0.11.3",
+ "thiserror 2.0.21",
+ "url",
 ]
 
 [[package]]
@@ -7062,6 +7111,14 @@ dependencies = [
  "serde",
  "serde_json",
  "thiserror 2.0.21",
+]
+
+[[package]]
+name = "losos-windows-core"
+version = "0.1.0"
+dependencies = [
+ "serde",
+ "serde_json",
 ]
 
 [[package]]

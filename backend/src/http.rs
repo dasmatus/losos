@@ -5214,7 +5214,7 @@ async fn post_app_compose(api: web::Data<Api>, req: HttpRequest, body: web::Byte
         let doc = serde_json::from_slice::<serde_json::Value>(&body).unwrap_or_default();
         match crate::apps::ComposeRequest::parse(&doc) {
             Ok(request) => run(&api, |b| crate::apps::cmd_app_compose(b, &request)),
-            Err(e) => error_response(&e),
+            Err(e) => error_response(&e.into()),
         }
     })
 }
@@ -7244,7 +7244,7 @@ fn store_value<T: serde::Serialize>(value: anyhow::Result<T>) -> anyhow::Result<
 /// lososd; no network.
 async fn get_store_templates(api: web::Data<Api>, req: HttpRequest) -> HttpResponse {
     guarded(&api, &req, "/api/store/templates", false, || {
-        HttpResponse::Ok().json(crate::store::templates::Template::catalogue())
+        HttpResponse::Ok().json(crate::store::Catalogue::templates())
     })
 }
 
@@ -7280,7 +7280,7 @@ async fn post_store_install(
             Ok(request) if request.item_id.starts_with("template:") => {
                 let user = who.cloud_user();
                 run(&api, |b| {
-                    store_value(crate::store::templates::Template::install(
+                    store_value(crate::store::templates::install::TemplateCopy::install(
                         b, &request, &user,
                     ))
                 })
@@ -7316,7 +7316,7 @@ async fn delete_store_installed(
 async fn post_store_share(api: web::Data<Api>, req: HttpRequest, body: web::Bytes) -> HttpResponse {
     guarded_as(&api, &req, "/api/store/share", true, |who| {
         let doc = serde_json::from_slice::<serde_json::Value>(&body).unwrap_or_default();
-        match crate::store::ShareRequest::parse(&doc) {
+        match crate::store::ShareRequest::parse(&doc, crate::store::OnBox::read_time) {
             Ok(request) => {
                 let admin = who.is_admin();
                 run(&api, |b| {
