@@ -28,6 +28,12 @@
       "why": "The terminal envelope (OpenPGP, tokens) that backend, edge/registrar and admin-ui/tui all depend on by path, and LosOS Desktop reads by git."
     },
     {
+      "path": "backend/documents-core",
+      "fmt": true,
+      "test": true,
+      "why": "The rules of calendars, contacts, small apps, pins, password rules, picture settings and profiles, no_std + alloc, which lososd and LosOS Cloud call with the file's text and the time."
+    },
+    {
       "path": "backend/edge-path",
       "fmt": true,
       "test": true,

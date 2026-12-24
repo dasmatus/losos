@@ -881,9 +881,9 @@
     },
     "backend/src/cloud/contacts.rs": {
       "constant": 6,
-      "free-function": 26,
+      "free-function": 24,
       "long-doc-comment": 2,
-      "short-name": 11
+      "short-name": 8
     },
     "backend/src/cloud/dav.rs": {
       "constant": 5,
@@ -1064,9 +1064,8 @@
       "long-doc-comment": 2
     },
     "backend/src/contacts.rs": {
-      "free-function": 2,
       "long-doc-comment": 1,
-      "short-name": 3
+      "short-name": 2
     },
     "backend/src/credentials.rs": {
       "constant": 1,
@@ -1367,12 +1366,6 @@
       "long-doc-comment": 17,
       "short-name": 18
     },
-    "backend/src/ical.rs": {
-      "constant": 10,
-      "free-function": 35,
-      "long-doc-comment": 1,
-      "short-name": 15
-    },
     "backend/src/install_report.rs": {
       "constant": 8,
       "free-function": 26,
@@ -1405,9 +1398,8 @@
       "short-name": 2
     },
     "backend/src/jsx.rs": {
-      "constant": 8,
-      "free-function": 13,
-      "long-doc-comment": 2
+      "free-function": 1,
+      "long-doc-comment": 1
     },
     "backend/src/lib.rs": {
       "long-doc-comment": 1
@@ -1539,14 +1531,12 @@
       "long-doc-comment": 1
     },
     "backend/src/pictures.rs": {
-      "constant": 6,
-      "free-function": 7,
-      "long-doc-comment": 1,
-      "short-name": 5
+      "constant": 2,
+      "free-function": 1,
+      "long-doc-comment": 1
     },
     "backend/src/pins.rs": {
-      "constant": 8,
-      "free-function": 20,
+      "free-function": 2,
       "long-doc-comment": 1,
       "short-name": 2
     },
@@ -1555,10 +1545,9 @@
       "free-function": 2
     },
     "backend/src/profiles.rs": {
-      "constant": 8,
-      "free-function": 8,
-      "long-doc-comment": 1,
-      "short-name": 1
+      "constant": 5,
+      "free-function": 3,
+      "long-doc-comment": 1
     },
     "backend/src/receipt.rs": {
       "constant": 1,
@@ -1595,9 +1584,8 @@
     },
     "backend/src/setup.rs": {
       "constant": 3,
-      "free-function": 3,
-      "long-doc-comment": 4,
-      "short-name": 1
+      "free-function": 2,
+      "long-doc-comment": 4
     },
     "backend/src/sheets/archive.rs": {
       "constant": 5,
@@ -1727,16 +1715,10 @@
       "short-name": 3
     },
     "backend/src/user_apps.rs": {
-      "constant": 10,
-      "free-function": 28,
+      "constant": 2,
+      "free-function": 17,
       "long-doc-comment": 1,
       "short-name": 12
-    },
-    "backend/src/vcard.rs": {
-      "constant": 5,
-      "free-function": 23,
-      "long-doc-comment": 2,
-      "short-name": 17
     },
     "backend/src/version.rs": {
       "long-doc-comment": 1

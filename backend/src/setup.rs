@@ -11,6 +11,8 @@
 //! in an argv. `/proc/<pid>/cmdline` is world-readable, so a password
 //! travels as a [`Secret`] beside a request, never inside a command line.
 
+use losos_documents_core::password_rules::{Basics, PasswordSize};
+
 /// The account that holds the owner's files in LosOS Cloud, matching the
 /// uid-1000 data domain in `modules/configuration.nix`
 /// (`modules/app-sign-in.nix`).
@@ -30,12 +32,12 @@ pub const DEFAULT_ADMIN_USER: &str = "notshared";
 /// symbol here is any character that is not a letter, a digit or
 /// whitespace, so a hyphen between two words counts and nothing has to be
 /// hunted for on a phone keyboard.
-pub const MIN_PASSWORD_CHARS: usize = 12;
+pub const MIN_PASSWORD_CHARS: usize = PasswordSize::MinChars.size();
 
 /// Longest password accepted, in bytes.
 ///
 /// Not a security limit, a cap on what gets handed to a password hasher.
-pub const MAX_PASSWORD_BYTES: usize = 256;
+pub const MAX_PASSWORD_BYTES: usize = PasswordSize::MaxBytes.size();
 
 /// A password, wrapped so it cannot be printed by accident.
 ///
@@ -100,52 +102,8 @@ pub fn validate_user(user: &str) -> Result<&str, String> {
 /// # Errors
 /// With a sentence that says why the password is refused.
 pub fn validate_password(password: &str) -> Result<Secret, String> {
-    // Characters, not bytes, so a passphrase in a non-Latin script is measured
-    // the way its owner would count it.
-    let chars = password.chars().count();
-    if chars < MIN_PASSWORD_CHARS {
-        return Err(format!(
-            "password must be at least {MIN_PASSWORD_CHARS} characters (got {chars})"
-        ));
-    }
-    if password.len() > MAX_PASSWORD_BYTES {
-        return Err(format!(
-            "password must be at most {MAX_PASSWORD_BYTES} bytes"
-        ));
-    }
-    // A control character would end a header line early on the way to
-    // LosOS Repos, and none of them can be typed back reliably on a phone.
-    if let Some(c) = password.chars().find(|c| c.is_control()) {
-        return Err(format!(
-            "password must not contain control characters (found U+{:04X})",
-            c as u32
-        ));
-    }
-    // The three composition rules, each with its own sentence so the wizard
-    // can show the one that is missing. Unicode-aware on purpose: `Ž` is an
-    // upper-case letter and `ß` a lower-case one, and an owner typing on a
-    // Slovak or German keyboard should not be told otherwise.
-    if !password.chars().any(char::is_lowercase) {
-        return Err("password must contain a lower-case letter".to_string());
-    }
-    if !password.chars().any(char::is_uppercase) {
-        return Err("password must contain an upper-case letter".to_string());
-    }
-    if !password.chars().any(char::is_numeric) {
-        return Err("password must contain a digit".to_string());
-    }
-    if !password.chars().any(is_symbol) {
-        return Err("password must contain a symbol (anything that is not a letter or a digit, such as - or !)".to_string());
-    }
+    Basics::keep(password)?;
     Ok(Secret(password.to_string()))
-}
-
-/// A "special character" for the password rule: not a letter, not a digit,
-/// not whitespace. Punctuation and symbols in any script, so `-`, `!`, `€`
-/// and `…` all count, and a space does not — a space separates the words
-/// the hint recommends and should not satisfy a rule about symbols.
-pub(crate) fn is_symbol(c: char) -> bool {
-    !c.is_alphanumeric() && !c.is_whitespace()
 }
 
 /// Something the request needs is not up yet: LosOS Cloud or LosOS Repos still

@@ -1,0 +1,26 @@
+# The rules of what people keep on a box: calendars, contacts, small apps,
+# pins, password rules, picture settings and profiles. Pure: lososd and LosOS
+# Cloud do the files, the sockets and the clock, and hand the text and the
+# time in.
+[package]
+name = "losos-documents-core"
+version = "0.1.0"
+edition = "2021"
+publish = false
+authors = ["Matus Mastena <shadiness9530+ou1rlygj@pm.me>"]
+description = "The rules of LosOS's calendars, contacts, small apps, pins, password rules and profiles, without std"
+license = "AGPL-3.0-or-later"
+
+[dependencies]
+base64 = { version = "0.23", default-features = false, features = ["alloc"] }
+chrono = { version = "0.4", default-features = false, features = ["alloc"] }
+form_urlencoded = { version = "1", default-features = false, features = ["alloc"] }
+losos-names = { path = "../plugins/names" }
+regex = { version = "1", default-features = false, features = ["unicode"] }
+serde = { version = "1", default-features = false, features = ["alloc", "derive"] }
+serde_json = { version = "1", default-features = false, features = ["alloc", "preserve_order"] }
+sha1 = { version = "0.11", default-features = false }
+thiserror = { version = "2", default-features = false }
+
+[lints]
+workspace = true

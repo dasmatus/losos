@@ -18,26 +18,22 @@
 //! The files live under `$LOSOS_PROFILES_DIR` (`/var/lib/losos/profiles`,
 //! inside lososd's own state directory, persisted with `/var`): one
 //! `profiles.json` and one file per picture, named by the sign-in name,
-//! which `crate::people::validate_name` keeps to safe characters.
+//! which `crate::people::validate_name` keeps to safe characters. The rules
+//! are `losos_documents_core::profiles`; this decodes and keeps the files.
 
 use std::collections::BTreeMap;
 use std::io::Cursor;
 use std::path::{Path, PathBuf};
 use std::sync::{Mutex, PoisonError};
 
-use serde::{Deserialize, Serialize};
-use serde_json::{json, Value};
+use losos_documents_core::profiles::{Crop, Document, Format};
+use serde_json::Value;
 
-use crate::people::BadDetails;
+use crate::people::{BadDetails, Refused};
 
-mod accent;
-mod page;
-mod part;
-
-pub use accent::Accent;
-pub use page::Page;
-pub(crate) use page::PageChange;
-pub(crate) use part::Part;
+pub use losos_documents_core::profiles::{
+    Accent, Details, Kind, Limit, Page, PageChange, Part, Profile, Stored,
+};
 
 const DEFAULT_DIR: &str = "/var/lib/losos/profiles";
 /// Most bytes in one upload, before it is decoded.
@@ -49,219 +45,17 @@ const MAX_SOURCE_SIDE: u32 = 8192;
 /// The decoder may allocate this much at most, so a small file that claims a
 /// huge picture cannot take the box's memory.
 const MAX_DECODE_BYTES: u64 = 192 * 1024 * 1024;
-/// Longest pronouns, in characters.
-pub const MAX_PRONOUNS_CHARS: usize = 40;
-/// Longest line about a person, in characters.
-pub const MAX_ABOUT_CHARS: usize = 160;
 /// JPEG quality for photos; transparent pictures stay PNG.
 const JPEG_QUALITY: u8 = 86;
-
-/// The two pictures a profile has.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Kind {
-    /// Square, shown round.
-    Picture,
-    /// Three times as wide as it is tall, behind the picture.
-    Banner,
-}
-
-impl Kind {
-    pub(crate) fn parse(s: &str) -> Option<Kind> {
-        match s {
-            "picture" => Some(Kind::Picture),
-            "banner" => Some(Kind::Banner),
-            _ => None,
-        }
-    }
-
-    pub(crate) fn as_str(self) -> &'static str {
-        match self {
-            Kind::Picture => "picture",
-            Kind::Banner => "banner",
-        }
-    }
-
-    /// The size every stored picture of this kind has, at most: a smaller
-    /// upload is cropped to the shape and kept at its own size.
-    pub(crate) fn size(self) -> (u32, u32) {
-        match self {
-            Kind::Picture => (512, 512),
-            Kind::Banner => (1500, 500),
-        }
-    }
-}
-
-/// One stored picture: which upload it is and its type.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-pub struct Stored {
-    /// Never reused on the box, not even for someone who is removed and
-    /// added again under the same name, so the URL of a replaced or removed
-    /// picture never serves another one from a cache.
-    pub version: u64,
-    #[serde(rename = "contentType")]
-    pub content_type: String,
-}
-
-/// What a person set on their profile.
-#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
-pub struct Profile {
-    #[serde(default)]
-    pub pronouns: String,
-    #[serde(default)]
-    pub about: String,
-    /// `None`: the colour [`Accent::of_name`] gives them.
-    #[serde(default)]
-    pub accent: Option<Accent>,
-    #[serde(default)]
-    pub picture: Option<Stored>,
-    #[serde(default)]
-    pub banner: Option<Stored>,
-    #[serde(default)]
-    pub page: Page,
-}
-
-fn first_version() -> u64 {
-    1
-}
-
-impl Profile {
-    fn slot(&mut self, kind: Kind) -> &mut Option<Stored> {
-        match kind {
-            Kind::Picture => &mut self.picture,
-            Kind::Banner => &mut self.banner,
-        }
-    }
-
-    fn stored(&self, kind: Kind) -> Option<&Stored> {
-        match kind {
-            Kind::Picture => self.picture.as_ref(),
-            Kind::Banner => self.banner.as_ref(),
-        }
-    }
-}
-
-#[derive(Debug, Serialize, Deserialize)]
-struct Document {
-    #[serde(default)]
-    people: BTreeMap<String, Profile>,
-    /// The version the next picture on the box gets. It outlives the
-    /// people, so a name taken again starts after the old one's pictures.
-    #[serde(default = "first_version", rename = "nextVersion")]
-    next_version: u64,
-}
-
-impl Default for Document {
-    fn default() -> Document {
-        Document {
-            people: BTreeMap::new(),
-            next_version: first_version(),
-        }
-    }
-}
-
-/// A change to the words and colour of a profile. Absent fields stay as
-/// they are; `accent: Some(None)` goes back to the colour of the name.
-#[derive(Debug, Clone, Default, PartialEq, Eq)]
-pub struct Details {
-    pub pronouns: Option<String>,
-    pub about: Option<String>,
-    pub accent: Option<Option<Accent>>,
-}
-
-const DETAILS_SHAPE: &str = r#"body must be JSON: {"pronouns": "...", "about": "...", "accent": "teal|blue|violet|rose|amber|green" or null}, every field optional"#;
-
-/// Read a [`Details`] out of a request body, or the sentence saying why not.
-pub(crate) fn parse_details(doc: &Value) -> Result<Details, String> {
-    let Some(record) = doc.as_object() else {
-        return Err(DETAILS_SHAPE.into());
-    };
-    let text = |key: &str| -> Result<Option<String>, String> {
-        match record.get(key) {
-            None => Ok(None),
-            Some(Value::String(s)) => Ok(Some(s.clone())),
-            Some(_) => Err(DETAILS_SHAPE.into()),
-        }
-    };
-    let accent = match record.get("accent") {
-        None => None,
-        Some(Value::Null) => Some(None),
-        Some(Value::String(s)) => match Accent::parse(s) {
-            Some(a) => Some(Some(a)),
-            None => return Err(format!("{s} is not one of the colours a profile can have")),
-        },
-        Some(_) => return Err(DETAILS_SHAPE.into()),
-    };
-    Ok(Details {
-        pronouns: text("pronouns")?,
-        about: text("about")?,
-        accent,
-    })
-}
-
-/// One line of text, trimmed, at most `max` characters.
-fn one_line(value: &str, max: usize, what: &str) -> anyhow::Result<String> {
-    let value = value.trim();
-    if value.chars().count() > max {
-        anyhow::bail!(BadDetails(format!("{what} are at most {max} characters")));
-    }
-    if value.chars().any(char::is_control) {
-        anyhow::bail!(BadDetails(format!("{what} are one line of text")));
-    }
-    Ok(value.to_string())
-}
-
-/// Where the page reads one of `name`'s pictures.
-pub(crate) fn image_url(name: &str, kind: Kind, stored: &Stored) -> String {
-    format!(
-        "/api/profiles/{name}/{}?v={}",
-        kind.as_str(),
-        stored.version
-    )
-}
 
 /// A profile as every page shows it: never the email address, which the
 /// person gave LosOS Login for themselves.
 pub(crate) fn render(person: &crate::people::Listed, profile: &Profile) -> Value {
-    let display = match person.display_name.trim() {
-        "" => person.name.as_str(),
-        shown => shown,
-    };
-    let url = |kind: Kind| {
-        profile
-            .stored(kind)
-            .map(|s| image_url(&person.name, kind, s))
-    };
-    json!({
-        "name": person.name,
-        "displayName": display,
-        "pronouns": profile.pronouns,
-        "about": profile.about,
-        "accent": profile.accent.unwrap_or_else(|| Accent::of_name(&person.name)).as_str(),
-        "accentChosen": profile.accent.is_some(),
-        "picture": url(Kind::Picture),
-        "banner": url(Kind::Banner),
-        "role": crate::roles::role_of(&person.groups).role.as_str(),
-        "page": profile.page,
-    })
+    let role = crate::roles::role_of(&person.groups).role.as_str();
+    profile.render(&person.name, &person.display_name, role)
 }
 
 // ── Pictures ──────────────────────────────────────────────────────────────
-
-/// The type by the first bytes, never by what the browser called it. SVG
-/// is not one: it is a document that may carry script.
-fn sniff(bytes: &[u8]) -> Option<&'static str> {
-    if bytes.starts_with(b"\x89PNG\r\n\x1a\n") {
-        Some("image/png")
-    } else if bytes.starts_with(b"\xff\xd8\xff") {
-        Some("image/jpeg")
-    } else if bytes.starts_with(b"GIF87a") || bytes.starts_with(b"GIF89a") {
-        Some("image/gif")
-    } else if bytes.len() >= 12 && &bytes[0..4] == b"RIFF" && &bytes[8..12] == b"WEBP" {
-        Some("image/webp")
-    } else {
-        None
-    }
-}
 
 /// Decode `bytes`, turn the picture upright, crop it to `kind`'s shape from
 /// the middle, scale it down to `kind`'s size if it is larger, and encode it
@@ -276,12 +70,12 @@ pub(crate) fn normalize(kind: Kind, bytes: &[u8]) -> anyhow::Result<(&'static st
             MAX_UPLOAD_BYTES / (1024 * 1024)
         )));
     }
-    let format = match sniff(bytes) {
-        Some("image/png") => ImageFormat::Png,
-        Some("image/jpeg") => ImageFormat::Jpeg,
-        Some("image/gif") => ImageFormat::Gif,
-        Some("image/webp") => ImageFormat::WebP,
-        _ => anyhow::bail!(BadDetails(
+    let format = match Format::sniff(bytes) {
+        Some(Format::Png) => ImageFormat::Png,
+        Some(Format::Jpeg) => ImageFormat::Jpeg,
+        Some(Format::Gif) => ImageFormat::Gif,
+        Some(Format::Webp) => ImageFormat::WebP,
+        None => anyhow::bail!(BadDetails(
             "the picture must be a PNG, JPEG, GIF or WebP".into()
         )),
     };
@@ -318,25 +112,11 @@ pub(crate) fn normalize(kind: Kind, bytes: &[u8]) -> anyhow::Result<(&'static st
 }
 
 /// The largest middle part of `picture` with the shape of `target`, scaled
-/// down to `target` when it is larger. Never scaled up: a small picture
-/// stays sharp and the page scales it.
+/// down to `target` when it is larger ([`Crop`]).
 fn fit(picture: &image::DynamicImage, target: (u32, u32)) -> image::DynamicImage {
-    let (w, h) = (picture.width(), picture.height());
-    let (tw, th) = (u64::from(target.0), u64::from(target.1));
-    // The widest crop that has the target's shape and fits.
-    let (cw, ch) = if u64::from(w) * th > u64::from(h) * tw {
-        (
-            u32::try_from(((u64::from(h) * tw) / th).max(1)).unwrap_or(w),
-            h,
-        )
-    } else {
-        (
-            w,
-            u32::try_from(((u64::from(w) * th) / tw).max(1)).unwrap_or(h),
-        )
-    };
-    let cropped = picture.crop_imm((w - cw) / 2, (h - ch) / 2, cw, ch);
-    if cw > target.0 {
+    let crop = Crop::fit(picture.width(), picture.height(), target);
+    let cropped = picture.crop_imm(crop.left, crop.top, crop.width, crop.height);
+    if crop.shrinks(target) {
         cropped.resize_exact(target.0, target.1, image::imageops::FilterType::Lanczos3)
     } else {
         cropped
@@ -435,13 +215,13 @@ impl Profiles {
     /// When the profile exists but cannot be read.
     pub fn get(&self, name: &str) -> anyhow::Result<Profile> {
         let _g = self.lock.lock().unwrap_or_else(PoisonError::into_inner);
-        Ok(self.read()?.people.remove(name).unwrap_or_default())
+        Ok(self.read()?.profile(name))
     }
 
     /// Every profile anyone has set, by name.
     pub(crate) fn all(&self) -> anyhow::Result<BTreeMap<String, Profile>> {
         let _g = self.lock.lock().unwrap_or_else(PoisonError::into_inner);
-        Ok(self.read()?.people)
+        Ok(self.read()?.into_people())
     }
 
     /// Change the words and colour of `name`'s profile. `listed` says, under
@@ -453,34 +233,50 @@ impl Profiles {
         details: &Details,
         listed: impl FnOnce() -> anyhow::Result<bool>,
     ) -> anyhow::Result<Profile> {
-        let pronouns = details
-            .pronouns
-            .as_deref()
-            .map(|p| one_line(p, MAX_PRONOUNS_CHARS, "pronouns"))
-            .transpose()?;
-        let about = details
-            .about
-            .as_deref()
-            .map(|a| one_line(a, MAX_ABOUT_CHARS, "a few words about you"))
-            .transpose()?;
-        let _g = self.lock.lock().unwrap_or_else(PoisonError::into_inner);
+        let details = details.checked().map_err(BadDetails)?;
+        self.edit(name, listed, |doc| doc.change_details(name, details))
+    }
+
+    /// Change `name`'s page. `listed` is as in [`Profiles::set_details`].
+    pub(crate) fn set_page(
+        &self,
+        name: &str,
+        change: PageChange,
+        listed: impl FnOnce() -> anyhow::Result<bool>,
+    ) -> anyhow::Result<Profile> {
+        let change = change.checked().map_err(BadDetails)?;
+        self.edit(name, listed, |doc| doc.change_page(name, change))
+    }
+
+    /// One change under the lock, for someone who is still on the box.
+    fn edit(
+        &self,
+        name: &str,
+        listed: impl FnOnce() -> anyhow::Result<bool>,
+        change: impl FnOnce(&mut Document) -> Profile,
+    ) -> anyhow::Result<Profile> {
+        let _held = self.lock.lock().unwrap_or_else(PoisonError::into_inner);
         if !listed()? {
-            return Err(crate::people::Refused::Unknown(name.to_string()).into());
+            return Err(Refused::Unknown(name.to_string()).into());
         }
         let mut doc = self.read()?;
-        let profile = doc.people.entry(name.to_string()).or_default();
-        if let Some(p) = pronouns {
-            profile.pronouns = p;
-        }
-        if let Some(a) = about {
-            profile.about = a;
-        }
-        if let Some(accent) = details.accent {
-            profile.accent = accent;
-        }
-        let out = profile.clone();
+        let saved = change(&mut doc);
         self.write(&doc)?;
-        Ok(out)
+        Ok(saved)
+    }
+
+    /// Take `part` of `name`'s profile down.
+    pub(crate) fn take_down(&self, name: &str, part: Part) -> anyhow::Result<Profile> {
+        if let Part::Image(kind) = part {
+            return self.remove_image(name, kind);
+        }
+        let _held = self.lock.lock().unwrap_or_else(PoisonError::into_inner);
+        let mut doc = self.read()?;
+        let Some(left) = doc.clear_page(name) else {
+            return Ok(Profile::default());
+        };
+        self.write(&doc)?;
+        Ok(left)
     }
 
     /// Store a new picture of `kind` for `name`, made from `bytes` by
@@ -511,30 +307,23 @@ impl Profiles {
         Profiles::check_name(name)?;
         let _g = self.lock.lock().unwrap_or_else(PoisonError::into_inner);
         if !listed()? {
-            return Err(crate::people::Refused::Unknown(name.to_string()).into());
+            return Err(Refused::Unknown(name.to_string()).into());
         }
         let mut doc = self.read()?;
-        let version = doc.next_version.max(1);
-        doc.next_version = version + 1;
-        let profile = doc.people.entry(name.to_string()).or_default();
+        let new = doc.replace(name, kind, content_type);
         // The new file first, then the document that names it, then the old
         // file: a crash anywhere leaves a file nothing names, never a name
         // with no file or the old URL on the new bytes.
-        let path = self.image_path(kind, version);
+        let path = self.image_path(kind, new.version);
         self.write_file(&path, &encoded)?;
-        let old = profile.slot(kind).replace(Stored {
-            version,
-            content_type: content_type.to_string(),
-        });
-        let out = profile.clone();
         if let Err(e) = self.write(&doc) {
             Self::remove_file(&path);
             return Err(e);
         }
-        if let Some(old) = old {
-            Self::remove_file(&self.image_path(kind, old.version));
+        if let Some(old) = new.old {
+            Self::remove_file(&self.image_path(kind, old));
         }
-        Ok(out)
+        Ok(new.profile)
     }
 
     /// Take `name`'s picture of `kind` away. Doing it twice is not an error.
@@ -546,16 +335,12 @@ impl Profiles {
 
     fn remove_locked(&self, name: &str, kind: Kind) -> anyhow::Result<Profile> {
         let mut doc = self.read()?;
-        let Some(profile) = doc.people.get_mut(name) else {
-            return Ok(Profile::default());
-        };
-        let Some(old) = profile.slot(kind).take() else {
-            return Ok(profile.clone());
-        };
-        let out = profile.clone();
-        self.write(&doc)?;
-        Self::remove_file(&self.image_path(kind, old.version));
-        Ok(out)
+        let taken = doc.take(name, kind);
+        if let Some(old) = taken.old {
+            self.write(&doc)?;
+            Self::remove_file(&self.image_path(kind, old));
+        }
+        Ok(taken.profile)
     }
 
     /// The bytes and type of `name`'s picture of `kind` at `version`, if that
@@ -571,17 +356,12 @@ impl Profiles {
     ) -> anyhow::Result<Option<(String, Vec<u8>)>> {
         Profiles::check_name(name)?;
         let _g = self.lock.lock().unwrap_or_else(PoisonError::into_inner);
-        let Some(stored) = self
-            .read()?
-            .people
-            .remove(name)
-            .and_then(|mut p| p.slot(kind).take())
-            .filter(|s| s.version == version)
-        else {
+        let doc = self.read()?;
+        let Some(stored) = doc.stored(name, kind, version) else {
             return Ok(None);
         };
         match std::fs::read(self.image_path(kind, stored.version)) {
-            Ok(bytes) => Ok(Some((stored.content_type, bytes))),
+            Ok(bytes) => Ok(Some((stored.content_type.clone(), bytes))),
             Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(None),
             Err(e) => Err(e.into()),
         }
@@ -597,7 +377,7 @@ impl Profiles {
             self.remove_locked(name, kind)?;
         }
         let mut doc = self.read()?;
-        if doc.people.remove(name).is_some() {
+        if doc.forget(name) {
             self.write(&doc)?;
         }
         Ok(())
@@ -608,6 +388,9 @@ impl Profiles {
 mod tests {
     use super::*;
     use image::{DynamicImage, GenericImageView, ImageFormat, Rgb, RgbImage, Rgba, RgbaImage};
+    use serde_json::json;
+    #[cfg(test)]
+    mod page;
     #[cfg(test)]
     mod removal;
 
@@ -832,14 +615,6 @@ mod tests {
             shown.get("email").is_none(),
             "a profile never shows the address"
         );
-        // Stable, and spread over the palette.
-        assert_eq!(Accent::of_name("eva"), Accent::of_name("eva"));
-        let names = [
-            "eva", "matus", "oma", "jana", "peter", "lucia", "tomas", "zuzana",
-        ];
-        let spread: std::collections::BTreeSet<_> =
-            names.iter().map(|n| Accent::of_name(n).as_str()).collect();
-        assert!(spread.len() >= 4, "{spread:?}");
         // No display name falls back to the sign-in name.
         assert_eq!(
             render(&listed("eva", " "), &Profile::default())["displayName"],
@@ -851,7 +626,7 @@ mod tests {
     fn details_change_one_field_at_a_time() {
         let (_d, profiles) = store();
         let set =
-            |doc: Value| profiles.set_details("eva", &parse_details(&doc).unwrap(), || Ok(true));
+            |doc: Value| profiles.set_details("eva", &Details::parse(&doc).unwrap(), || Ok(true));
         set(json!({"pronouns": " she/her ", "accent": "rose"})).unwrap();
         let p = set(json!({"about": "Keeps the family photos in order."})).unwrap();
         assert_eq!(p.pronouns, "she/her");
@@ -863,15 +638,9 @@ mod tests {
     }
 
     #[test]
-    fn details_are_read_strictly() {
-        assert!(parse_details(&json!([])).is_err());
-        assert!(parse_details(&json!({"pronouns": 3})).is_err());
-        assert_eq!(
-            parse_details(&json!({"accent": "mauve"})).unwrap_err(),
-            "mauve is not one of the colours a profile can have"
-        );
+    fn details_that_do_not_fit_are_never_written() {
         let (_d, profiles) = store();
-        let long = "x".repeat(MAX_ABOUT_CHARS + 1);
+        let long = "x".repeat(Limit::About.size() + 1);
         let said = profiles
             .set_details(
                 "eva",

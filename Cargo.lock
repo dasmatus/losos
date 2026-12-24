@@ -6513,6 +6513,7 @@ dependencies = [
  "losos-ai-guard",
  "losos-backup",
  "losos-credentials",
+ "losos-documents-core",
  "losos-edge-path",
  "losos-gate",
  "losos-grow",
@@ -6564,6 +6565,21 @@ dependencies = [
  "yrs",
  "zbus",
  "zip",
+]
+
+[[package]]
+name = "losos-documents-core"
+version = "0.1.0"
+dependencies = [
+ "base64 0.23.1",
+ "chrono",
+ "form_urlencoded",
+ "losos-names",
+ "regex",
+ "serde",
+ "serde_json",
+ "sha1",
+ "thiserror 2.0.21",
 ]
 
 [[package]]

@@ -43,7 +43,8 @@ forbids `unsafe_code`: `backend/` (lososd +
 losos-ctl), `backend/jobs` (run-once jobs on the Swarm, pure, shared by lososd and the
 registrar), `backend/access` (the terminal envelope, a path dependency of
 lososd, the registrar and the client), `backend/edge-path` (lososd's edge
-path rule, also read by LosOS Desktop's network machine), `backend/hivemind`
+path rule, also read by LosOS Desktop's network machine), `backend/documents-core` (the rules of calendars, contacts, apps, pins,
+password rules, picture settings and profiles, `no_std`), `backend/hivemind`
 and `backend/hivemind-server`, `backend/volumes`, `backend/plugins/*`
 (lososd's WebAssembly plugins, their SDK and WIT, linted for the host and
 wasm32), `backend/tear`, `edge/registrar/`, `edge/vercel/` (outside the
