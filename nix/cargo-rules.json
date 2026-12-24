@@ -685,14 +685,10 @@
       "long-doc-comment": 7
     },
     "backend/src/calls/admit.rs": {
-      "constant": 9,
-      "free-function": 1,
-      "long-doc-comment": 2,
-      "short-name": 2
+      "long-doc-comment": 1
     },
     "backend/src/calls/guests.rs": {
       "constant": 3,
-      "free-function": 1,
       "long-doc-comment": 1
     },
     "backend/src/calls/mod.rs": {
@@ -703,10 +699,9 @@
       "long-doc-comment": 1
     },
     "backend/src/calls/relay.rs": {
-      "constant": 3,
-      "free-function": 5,
-      "long-doc-comment": 1,
-      "short-name": 1
+      "constant": 1,
+      "free-function": 3,
+      "long-doc-comment": 1
     },
     "backend/src/calls/rooms.rs": {
       "long-doc-comment": 1
@@ -724,19 +719,14 @@
       "short-name": 3
     },
     "backend/src/calls/stream.rs": {
-      "constant": 4,
-      "free-function": 8,
+      "free-function": 5,
       "long-doc-comment": 1,
       "short-name": 1
     },
     "backend/src/calls/tap.rs": {
-      "constant": 2,
-      "free-function": 2,
-      "long-doc-comment": 1,
-      "short-name": 2
+      "long-doc-comment": 1
     },
     "backend/src/calls/wire.rs": {
-      "free-function": 2,
       "long-doc-comment": 1
     },
     "backend/src/chat.rs": {
@@ -766,14 +756,7 @@
       "short-name": 6
     },
     "backend/src/ci/expr.rs": {
-      "free-function": 19,
-      "long-doc-comment": 1,
-      "short-name": 11
-    },
-    "backend/src/ci/glob.rs": {
-      "free-function": 5,
-      "long-doc-comment": 1,
-      "short-name": 3
+      "free-function": 1
     },
     "backend/src/ci/mod.rs": {
       "free-function": 1,
@@ -784,36 +767,26 @@
       "constant": 1,
       "free-function": 2
     },
-    "backend/src/ci/runner/commands.rs": {
-      "free-function": 3,
-      "short-name": 1
-    },
     "backend/src/ci/runner/job.rs": {
       "constant": 1,
-      "free-function": 7,
-      "long-doc-comment": 1,
-      "short-name": 2
+      "free-function": 3,
+      "long-doc-comment": 1
     },
     "backend/src/ci/runner/mod.rs": {
-      "constant": 1,
-      "free-function": 9,
+      "free-function": 8,
       "short-name": 1
     },
     "backend/src/ci/runner/pm.rs": {
-      "constant": 2,
-      "free-function": 13,
+      "free-function": 2,
       "long-doc-comment": 1,
-      "short-name": 8
+      "short-name": 4
     },
     "backend/src/ci/runner/sandbox.rs": {
-      "free-function": 2,
-      "short-name": 4
+      "free-function": 1,
+      "short-name": 3
     },
     "backend/src/ci/workflow.rs": {
-      "constant": 3,
-      "free-function": 17,
-      "long-doc-comment": 1,
-      "short-name": 4
+      "free-function": 6
     },
     "backend/src/cloud/api.rs": {
       "constant": 1,
@@ -1404,8 +1377,7 @@
       "long-doc-comment": 1
     },
     "backend/src/logs/lososd.rs": {
-      "constant": 1,
-      "free-function": 1
+      "constant": 1
     },
     "backend/src/logs/mod.rs": {
       "long-doc-comment": 1

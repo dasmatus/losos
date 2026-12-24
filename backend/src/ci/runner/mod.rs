@@ -6,14 +6,19 @@
 
 pub mod artifacts;
 pub mod beneath;
-pub mod commands;
 pub mod job;
 pub mod pm;
 mod progress;
 pub mod sandbox;
 
+pub use losos_ci_core::runner::commands;
+
 use super::net::{unix_http, Report};
 use anyhow::Context;
+use losos_ci_core::edge::Request;
+use losos_ci_core::runner::compose::JobSpec;
+use losos_ci_core::runner::work::{Chunk, Images, Work};
+use progress::Progress;
 use sandbox::{Dirs, Host, Limits, Sandbox};
 use serde_json::{json, Map, Value};
 use std::collections::BTreeMap;
@@ -44,9 +49,6 @@ pub struct Config {
     pub node: Option<String>,
 }
 
-/// The most of a log one report carries; the edge takes 512 KiB.
-const MAX_CHUNK: usize = 256 * 1024;
-
 fn post(socket: &Path, path: &str, body: &Value, wait: Duration) -> anyhow::Result<(u16, Vec<u8>)> {
     unix_http(
         socket,
@@ -59,19 +61,7 @@ fn post(socket: &Path, path: &str, body: &Value, wait: Duration) -> anyhow::Resu
     )
 }
 
-/// A job as the daemon hands it over.
-struct Work {
-    kind: String,
-    id: String,
-    origin: String,
-    name: String,
-    payload: Value,
-    timeout: Duration,
-    archive: Vec<u8>,
-}
-
 fn claim(socket: &Path) -> anyhow::Result<Option<Work>> {
-    use base64::Engine as _;
     let (code, body) = post(
         socket,
         "/runner/claim",
@@ -82,18 +72,7 @@ fn claim(socket: &Path) -> anyhow::Result<Option<Work>> {
         204 => Ok(None),
         200 => {
             let v: Value = serde_json::from_slice(&body)?;
-            let s = |k: &str| v[k].as_str().unwrap_or("").to_string();
-            Ok(Some(Work {
-                kind: s("kind"),
-                id: s("id"),
-                origin: s("origin"),
-                name: s("name"),
-                payload: v["payload"].clone(),
-                timeout: Duration::from_secs(v["timeoutSecs"].as_u64().unwrap_or(3600).max(60)),
-                archive: base64::engine::general_purpose::STANDARD
-                    .decode(s("archive").as_bytes())
-                    .context("the archive is not base64")?,
-            }))
+            Ok(Some(Work::read(&v).context("the archive is not base64")?))
         }
         _ => anyhow::bail!(
             "the daemon answered {code}: {}",
@@ -103,9 +82,7 @@ fn claim(socket: &Path) -> anyhow::Result<Option<Work>> {
 }
 
 fn report(socket: &Path, kind: &str, id: &str, r: &Report) -> anyhow::Result<bool> {
-    let mut body = serde_json::to_value(r)?;
-    body["kind"] = json!(kind);
-    body["id"] = json!(id);
+    let body = Request::report(kind, id, r)?;
     let (code, raw) = post(socket, "/runner/report", &body, Duration::from_secs(60))?;
     if code != 200 {
         anyhow::bail!(
@@ -119,9 +96,7 @@ fn report(socket: &Path, kind: &str, id: &str, r: &Report) -> anyhow::Result<boo
 
 /// Hand the daemon an artifact of the job, which it keeps with the run.
 fn keep(socket: &Path, kind: &str, id: &str, name: &str, data: &[u8]) -> anyhow::Result<()> {
-    use base64::Engine as _;
-    let data = base64::engine::general_purpose::STANDARD.encode(data);
-    let body = json!({ "kind": kind, "id": id, "name": name, "data": data });
+    let body = Request::keep(kind, id, name, data);
     let (code, raw) = post(socket, "/runner/artifact", &body, Duration::from_secs(300))?;
     if !(200..300).contains(&code) {
         let v: Value = serde_json::from_slice(&raw).unwrap_or_default();
@@ -151,33 +126,16 @@ fn fetch_action(repo: &str, git_ref: &str) -> anyhow::Result<Vec<u8>> {
     Ok(out.stdout)
 }
 
-/// The image for a job: its `container:`, else the first `runs-on` label
-/// the box has an image for, else the default.
-fn image_for(cfg: &Config, payload: &Value) -> String {
-    let container = &payload["container"];
-    let from_container = match container {
-        Value::String(s) => Some(s.clone()),
-        Value::Object(m) => m.get("image").and_then(Value::as_str).map(str::to_string),
-        _ => None,
-    };
-    if let Some(img) = from_container.filter(|s| !s.is_empty()) {
-        return img;
-    }
-    payload["runsOn"]
-        .as_array()
-        .into_iter()
-        .flatten()
-        .filter_map(Value::as_str)
-        .find_map(|l| cfg.images.get(&l.to_ascii_lowercase()).cloned())
-        .unwrap_or_else(|| cfg.default_image.clone())
-}
-
 /// One job, start to end. The log goes to the daemon every two seconds.
 fn run_one(cfg: &Config, work: &Work) {
     let buf = Arc::new(Mutex::new(String::new()));
     let stop = Arc::new(AtomicBool::new(false));
     let done = Arc::new(AtomicBool::new(false));
-    let flusher = work.flusher(&cfg.socket, &buf, &stop, &done);
+    let progress = Progress {
+        work,
+        socket: &cfg.socket,
+    };
+    let flusher = progress.flusher(&buf, &stop, &done);
     let say = |line: &str| {
         let mut b = buf
             .lock()
@@ -190,11 +148,7 @@ fn run_one(cfg: &Config, work: &Work) {
         work.name, work.origin, cfg.name
     ));
 
-    let root = cfg.work.join(format!(
-        "{}-{}",
-        work.kind,
-        work.id.replace(['/', '.'], "_")
-    ));
+    let root = cfg.work.join(work.folder());
     let _ = std::fs::remove_dir_all(&root);
     let outcome = (|| -> anyhow::Result<job::Outcome> {
         let dirs = Dirs::new(&root)?;
@@ -209,7 +163,11 @@ fn run_one(cfg: &Config, work: &Work) {
         let mut sandbox: Box<dyn Sandbox> = if cfg.sandbox == "host" {
             Box::new(Host::new(&dirs))
         } else {
-            let image = image_for(cfg, &work.payload);
+            let images = Images {
+                by_label: &cfg.images,
+                default: &cfg.default_image,
+            };
+            let image = images.of(&work.payload);
             say(&format!("##[group]Starting the job's container ({image})"));
             let mut log = |l: &str| say(l);
             let tool = cfg
@@ -219,9 +177,11 @@ fn run_one(cfg: &Config, work: &Work) {
             let id = format!("{}-{}", work.kind, work.id);
             let spec = pm::Spec {
                 id: &id,
-                image: &image,
-                container: &work.payload["container"],
-                services: &work.payload["services"],
+                containers: JobSpec {
+                    image: &image,
+                    container: &work.payload["container"],
+                    services: &work.payload["services"],
+                },
             };
             let p = pm::Pm::start(
                 tool,
@@ -268,24 +228,15 @@ fn run_one(cfg: &Config, work: &Work) {
     say(&format!("The job ended: {state}."));
     done.store(true, Ordering::Relaxed);
     let _ = flusher.join();
-    work.report_end(&cfg.socket, &buf, state, &outputs);
+    progress.end(&buf, state, &outputs);
 }
 
-/// Up to [`MAX_CHUNK`] bytes off the front of the buffer, on a character
-/// boundary.
+/// The next piece of the log, off the front of the buffer.
 fn take_chunk(buf: &Mutex<String>) -> String {
-    let mut b = buf
+    let mut log = buf
         .lock()
         .unwrap_or_else(std::sync::PoisonError::into_inner);
-    if b.len() <= MAX_CHUNK {
-        return std::mem::take(&mut *b);
-    }
-    let mut cut = MAX_CHUNK;
-    while !b.is_char_boundary(cut) {
-        cut -= 1;
-    }
-    let rest = b.split_off(cut);
-    std::mem::replace(&mut *b, rest)
+    Chunk::take(&mut log)
 }
 
 /// Take jobs one at a time, forever.

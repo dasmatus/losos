@@ -1,0 +1,23 @@
+# Mesh CI's rules, apart from the service that runs them: lososd's crate does
+# the database, the sockets, the files and the containers (backend/src/ci/).
+[package]
+name = "losos-ci-core"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+authors.workspace = true
+description = "Mesh CI's rules: expressions, workflows, the plan, and what a runner makes of a step"
+license.workspace = true
+
+[dependencies]
+base64 = { version = "0.23", default-features = false, features = ["alloc"] }
+percent-encoding = { version = "2", default-features = false, features = ["alloc"] }
+serde = { workspace = true, features = ["derive"] }
+serde_json = { workspace = true, features = ["preserve_order"] }
+
+# The tests write their workflows as people do, in YAML.
+[dev-dependencies]
+serde_yaml = "0.9"
+
+[lints]
+workspace = true

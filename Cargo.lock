@@ -6492,6 +6492,25 @@ dependencies = [
 ]
 
 [[package]]
+name = "losos-calls-core"
+version = "0.1.0"
+dependencies = [
+ "serde",
+ "serde_json",
+]
+
+[[package]]
+name = "losos-ci-core"
+version = "0.1.0"
+dependencies = [
+ "base64 0.23.1",
+ "percent-encoding",
+ "serde",
+ "serde_json",
+ "serde_yaml",
+]
+
+[[package]]
 name = "losos-credentials"
 version = "0.1.0"
 source = "git+https://github.com/losos-project/common?rev=3f38aa1b1040a428c37cf07f2204f33283270a61#3f38aa1b1040a428c37cf07f2204f33283270a61"
@@ -6527,6 +6546,8 @@ dependencies = [
  "losos-access",
  "losos-ai-guard",
  "losos-backup",
+ "losos-calls-core",
+ "losos-ci-core",
  "losos-credentials",
  "losos-edge-path",
  "losos-gate",
@@ -6534,6 +6555,7 @@ dependencies = [
  "losos-install-core",
  "losos-jobs",
  "losos-logs",
+ "losos-logs-core",
  "losos-mdx",
  "losos-names",
  "losos-page",
@@ -6704,6 +6726,13 @@ dependencies = [
  "form_urlencoded",
  "losos-redact",
  "serde",
+ "serde_json",
+]
+
+[[package]]
+name = "losos-logs-core"
+version = "0.1.0"
+dependencies = [
  "serde_json",
 ]
 

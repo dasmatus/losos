@@ -37,7 +37,7 @@ const TOUCH_SECS: i64 = 300;
 /// gate.
 pub const PEOPLE_ROUTE: &str = "/api/directory/people";
 /// Mesh CI's jobs for the computer (`runs-on: [losos-desktop, <computer>]`,
-/// `crate::ci::workflow::desktop_job`): asking for one, and reporting on it.
+/// `losos_ci_core::workflow::DesktopJob`): asking for one, and reporting on it.
 pub const JOBS_CLAIM_ROUTE: &str = "/api/directory/jobs/claim";
 pub const JOBS_REPORT_ROUTE: &str = "/api/directory/jobs/report";
 

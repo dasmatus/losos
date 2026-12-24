@@ -188,13 +188,4 @@ fn hashing_files() {
     assert_eq!(h.len(), 64);
     assert_eq!(hash_files(&root, &["*.none".into()]), "");
     let _ = std::fs::remove_dir_all(root);
-    assert_eq!(
-        split_uses("actions/setup-node@v4"),
-        Some(("actions/setup-node".into(), "v4".into(), String::new()))
-    );
-    assert_eq!(
-        split_uses("github/codeql-action/init@v3"),
-        Some(("github/codeql-action".into(), "v3".into(), "init".into()))
-    );
-    assert!(split_uses("../x@v1").is_none());
 }

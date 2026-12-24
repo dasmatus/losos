@@ -2,9 +2,9 @@
 //! with the run ([`super::super::artifacts`]), not to GitHub.
 
 use super::{Engine, StepResult};
-use crate::ci::expr;
-use crate::ci::runner::artifacts::{Missing, Transfer};
-use serde_json::{json, Map, Value};
+use crate::ci::runner::artifacts::Transfer;
+use losos_ci_core::runner::transfer::{Download, Upload};
+use serde_json::{Map, Value};
 
 impl Engine<'_, '_> {
     pub(super) fn transfer(&self) -> Transfer<'_> {
@@ -15,47 +15,35 @@ impl Engine<'_, '_> {
     }
 
     pub(super) fn upload_artifact(&mut self, with: &Map<String, Value>) -> StepResult {
-        let get = |k: &str| with.get(k).map_or_default(expr::to_text);
-        let name = match get("name") {
-            n if n.is_empty() => "artifact".to_string(),
-            n => n,
-        };
-        let missing = Missing::parse(&get("if-no-files-found"));
-        let packed = self.transfer().pack(&get("path"), missing);
+        let upload = Upload::of(with);
+        let packed = self.transfer().pack(&upload.paths, upload.missing);
         let kept = packed.and_then(|data| match data {
-            Some(data) => (self.job.keep)(&name, &data).map(|()| Some(data.len())),
+            Some(data) => (self.job.keep)(&upload.name, &data).map(|()| Some(data.len())),
             None => Ok(None),
         });
-        let outcome = match kept {
-            Ok(Some(size)) => {
-                self.log(&format!(
-                    "Uploaded {name} ({size} bytes gzipped); the run keeps it."
-                ));
-                "success"
-            }
-            Ok(None) if missing == Missing::Ignore => "success",
-            Ok(None) => {
-                self.log(&format!(
-                    "##[warning]No files were found for {name}; nothing was uploaded."
-                ));
-                "success"
-            }
-            Err(e) => {
-                self.log(&format!("##[error]{e:#}"));
-                "failure"
-            }
-        };
-        let mut outputs = Map::new();
-        outputs.insert("artifact-name".into(), json!(name));
-        StepResult { outcome, outputs }
+        let done = kept.map(|size| upload.said(size));
+        self.report(done, upload.outputs())
     }
 
     pub(super) fn download_artifact(&mut self, with: &Map<String, Value>) -> StepResult {
-        let get = |k: &str| with.get(k).map_or_default(expr::to_text);
-        let dest = get("path");
-        let outcome = match self.transfer().unpack(&get("name"), &dest) {
-            Ok(names) => {
-                self.log(&format!("Downloaded {}.", names.join(", ")));
+        let download = Download::of(with);
+        let unpacked = self.transfer().unpack(&download.name, &download.dest);
+        let done = unpacked.map(|names| Some(format!("Downloaded {}.", names.join(", "))));
+        let outputs = download.outputs(&self.job.sandbox.inside().workspace);
+        self.report(done, outputs)
+    }
+
+    /// The step's result, with what it did or why it failed in the log.
+    fn report(
+        &mut self,
+        done: anyhow::Result<Option<String>>,
+        outputs: Map<String, Value>,
+    ) -> StepResult {
+        let outcome = match done {
+            Ok(said) => {
+                if let Some(said) = said {
+                    self.log(&said);
+                }
                 "success"
             }
             Err(e) => {
@@ -63,13 +51,6 @@ impl Engine<'_, '_> {
                 "failure"
             }
         };
-        let mut outputs = Map::new();
-        let at = if dest.is_empty() {
-            self.job.sandbox.inside().workspace.clone()
-        } else {
-            dest
-        };
-        outputs.insert("download-path".into(), json!(at));
         StepResult { outcome, outputs }
     }
 }
