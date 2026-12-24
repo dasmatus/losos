@@ -78,6 +78,7 @@ use std::net::{Ipv4Addr, Ipv6Addr};
 use std::path::PathBuf;
 use std::time::Duration;
 
+use losos_states::State::{self, Live, Waiting};
 use ring::digest::{digest, SHA256};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
@@ -719,12 +720,11 @@ impl From<serde_json::Error> for DomainError {
     }
 }
 
-/// One domain as its own box sees it.
+/// One domain as its own box sees it, `live` or `waiting`.
 #[derive(Debug, Clone, Serialize, PartialEq, Eq)]
 pub struct DomainView {
     pub domain: String,
-    /// `"live"` or `"waiting"`.
-    pub status: &'static str,
+    pub status: State,
     /// `_losos-challenge.<domain>`.
     pub txt_name: String,
     /// The TXT value to publish; `None` while buyers cannot pay the box,
@@ -804,7 +804,7 @@ pub fn view(
         .filter(|c| c.tenant == tenant)
         .map(|c| DomainView {
             domain: c.domain.clone(),
-            status: if c.live() { "live" } else { "waiting" },
+            status: if c.live() { Live } else { Waiting },
             txt_name: format!("{CHALLENGE_LABEL}.{}", c.domain),
             txt_value: vouched.map(|v| challenge_token(&c.domain, &v.box_uuid, &v.tenant)),
             txt_found: c.txt_found,

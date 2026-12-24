@@ -1465,9 +1465,8 @@ pub struct CoinView {
     /// The payment link with the exact amount: BIP 21, `monero:` or ZIP 321.
     pub uri: String,
     pub pay_before: u64,
-    /// `waiting`, `seen`, `underpaid`, `confirming`, `paid`, `late` or
-    /// `repricing` (see [`crate::coins::Settlement`]).
-    pub state: &'static str,
+    /// Which [`crate::coins::Settlement`] it is.
+    pub state: losos_states::State,
     pub paid: String,
     /// What is owed when it is short: the quote, or the price now when late.
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -1484,24 +1483,25 @@ pub struct CoinView {
 impl CoinView {
     pub(crate) fn of(order_id: &str, c: &CoinPayment) -> Self {
         use crate::coins::{format_amount, Settlement};
+        use losos_states::State;
         let coin = c.quote.coin;
         let fmt = |a: u128| format_amount(coin, a);
         let waiting = Settlement::Waiting;
         let settlement = c.settlement.as_ref().unwrap_or(&waiting);
         let (state, paid, due, extra, confirmations) = match *settlement {
-            Settlement::Waiting => ("waiting", 0, None, None, None),
-            Settlement::Seen { paid } => ("seen", paid, None, None, Some(0)),
-            Settlement::Underpaid { paid, due } => ("underpaid", paid, Some(due), None, None),
+            Settlement::Waiting => (State::Waiting, 0, None, None, None),
+            Settlement::Seen { paid } => (State::Seen, paid, None, None, Some(0)),
+            Settlement::Underpaid { paid, due } => (State::Underpaid, paid, Some(due), None, None),
             Settlement::Confirming {
                 paid,
                 confirmations,
                 ..
-            } => ("confirming", paid, None, None, Some(confirmations)),
+            } => (State::Confirming, paid, None, None, Some(confirmations)),
             Settlement::Paid { paid, extra } => {
-                ("paid", paid, None, (extra > 0).then_some(extra), None)
+                (State::Paid, paid, None, (extra > 0).then_some(extra), None)
             }
-            Settlement::Late { paid, due_now } => ("late", paid, Some(due_now), None, None),
-            Settlement::Repricing { paid } => ("repricing", paid, None, None, None),
+            Settlement::Late { paid, due_now } => (State::Late, paid, Some(due_now), None, None),
+            Settlement::Repricing { paid } => (State::Repricing, paid, None, None, None),
         };
         Self {
             coin: coin.key(),
