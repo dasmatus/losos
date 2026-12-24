@@ -69,6 +69,8 @@ Ostatné nie, a panel povie prečo:
   samo vždy, keď je to potrebné.
 - Kľúč Docker sietí v meshi: ostatné zariadenia podľa neho toto zariadenie
   spoznajú, takže nový by zmenil jeho adresu.
+- Kľúč, ktorý po reštarte otvorí Docker Swarm siete mesh: vytvára ho Docker a
+  každé zariadenie, ktoré Swarm spravuje, musí mať ten istý.
 - Kľúče bucketu: tie zadávate v paneli Záloha, na ktorý panel Prihlasovacie
   údaje odkazuje.
 

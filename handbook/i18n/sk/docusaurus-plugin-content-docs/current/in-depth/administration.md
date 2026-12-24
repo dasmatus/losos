@@ -34,9 +34,9 @@ mien, takže odpovie na tej adrese, na ktorú požiadavka prišla.
 `losos.tls.enable` (predvolene zapnuté) pridáva HTTPS na :443 s certifikátom,
 ktorý si zariadenie vygeneruje samo, s platnosťou dva roky. Obyčajné HTTP na
 :80 zostáva otvorené. Prehliadače certifikátu nedôverujú, kým ho
-nenainštalujete. Sprievodca prvým spustením ponúka jednoriadkový inštalátor
-pre macOS, Linux a Windows (`/setup/trust.ts`, `/setup/trust.ps1`, oba len z
-LAN) a obyčajné stiahnutie (`/setup/losos-ca.crt`). Pozri [Inštalácia podrobne](/in-depth/install.md).
+nenainštalujete. Sprievodca prvým spustením ho dá na stiahnutie
+(`/setup/losos-ca.crt`, len z LAN) a nechá vás porovnať jeho odtlačok s tým
+na vlastnej obrazovke zariadenia. Pozri [Inštalácia podrobne](/in-depth/install.md).
 
 ## Vzhľad {#look}
 

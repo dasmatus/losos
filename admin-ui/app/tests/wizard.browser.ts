@@ -139,14 +139,13 @@ async function open({
         /* What nginx substitutes per request: the box's LAN address. */
         address: BOX_ADDRESS,
         tls,
-        /* The shape modules/setup.nix writes, installers included. */
+        /* The shape modules/setup.nix writes. */
         certificate: tls
           ? {
               url: '/setup/losos-ca.crt',
               fingerprint: 'sha256:' + 'ab'.repeat(32),
               fingerprintDisplay: 'AB:'.repeat(31) + 'AB',
               expires: '2028-01-01T00:00:00Z',
-              install: { node: '/setup/trust.ts', ps1: '/setup/trust.ps1' },
             }
           : null,
       }),
@@ -209,76 +208,26 @@ await check('a box that already has an owner asks to sign in, not to set up', as
   await page.close();
 });
 
-/* The one-line installer: the line names the box by the IP address the box
- * reports (state.json `address`, which nginx fills in per request), on plain
- * http, whatever name the page itself was opened on — `mattbox.local` here,
- * which the next computer over may not resolve. The Windows switch has to
- * change both the fetch command and the script. */
-await check('step 1 offers a one-line install command naming the box by its IP address', async () => {
+/* The page hands over the file and shows no fingerprint: it arrived the same
+ * way as the file, so only the box's own screen can vouch for it. Nothing on
+ * the page is for pasting into a terminal and running. */
+await check("step 1 offers the certificate and sends the owner to the box's own screen", async () => {
   const { page, errors } = await open({ claimed: false, tls: true, at: 'http://mattbox.local' });
-  const base = `http://${BOX_ADDRESS}`;
-  const line = page.getByTestId('trust-command-line');
-  const text = (await line.innerText()).trim();
-  assert.strictEqual(
-    text,
-    `curl -fsSL ${base}/setup/trust.ts | node`,
-    `unexpected command; page errors: ${JSON.stringify(errors)}`,
-  );
-  await page.getByRole('button', { name: 'What the line does' }).click();
-  await page.getByRole('link', { name: /Read the script first/i }).waitFor();
-  const body = await page.locator('body').innerText();
-  assert.ok(/Read the script first/i.test(body), 'the script must be offered to read before running');
-  assert.ok(/Or do it by hand/i.test(body), 'the download stays as the manual route');
-  const readLink = page.getByRole('link', { name: /Read the script first/i });
-  assert.strictEqual(await readLink.getAttribute('href'), `${base}/setup/trust.ts`);
-
-  await page.getByRole('radio', { name: 'Windows' }).click();
-  assert.strictEqual(
-    (await line.innerText()).trim(),
-    `irm ${base}/setup/trust.ps1 | iex`,
-    'the Windows choice must switch both the fetcher and the script',
-  );
-  assert.strictEqual(await readLink.getAttribute('href'), `${base}/setup/trust.ps1`);
-  await page.close();
-});
-
-/* Behind a port forward (a VM's `localhost:8080`, or this harness) the
- * address the box sees on its side is not reachable from the page's, so the
- * page's own host and port are what the line has to carry. */
-await check("behind a port forward the command keeps the page's own host and port", async () => {
-  const { page } = await open({ claimed: false, tls: true });
-  const text = (await page.getByTestId('trust-command-line').innerText()).trim();
-  assert.strictEqual(text, `curl -fsSL ${origin}/setup/trust.ts | node`);
-  await page.close();
-});
-
-await check('a box without the installers offers the download only', async () => {
-  const { page } = await open({ claimed: false, tls: true });
-  // Re-stub with no `install` field, as a box on older software answers.
-  await page.route('**/setup/state.json', (route) =>
-    route.fulfill({
-      status: 200,
-      contentType: 'application/json',
-      body: JSON.stringify({
-        hostName: 'mattbox',
-        fqdn: 'mattbox.local',
-        address: BOX_ADDRESS,
-        tls: true,
-        certificate: {
-          url: '/setup/losos-ca.crt',
-          fingerprint: 'sha256:' + 'ab'.repeat(32),
-          fingerprintDisplay: 'AB:'.repeat(31) + 'AB',
-          expires: '2028-01-01T00:00:00Z',
-        },
-      }),
-    }),
-  );
-  await page.reload({ waitUntil: 'networkidle' });
-  assert.strictEqual(await page.getByTestId('trust-command').count(), 0);
+  const file = page.getByRole('link', { name: 'Get the certificate' });
+  assert.equal(await file.getAttribute('href'), '/setup/losos-ca.crt', JSON.stringify(errors));
+  const picker = page.getByRole('radiogroup', { name: 'This device' });
+  const steps = page.getByTestId('trust-steps');
+  for (const [device, check] of [['Windows', /Thumbprint/], ['Mac', /Keychain/], ['Linux', /openssl x509/], ['Phone', /iPhone/]] as const) {
+    await picker.getByRole('radio', { name: device }).click();
+    const text = await steps.innerText();
+    assert.match(text, check);
+    assert.match(text, /box's own screen/);
+  }
   await page.getByRole('button', { name: 'About this certificate' }).click();
+  await page.getByText('only the screen plugged into mattbox').waitFor();
   const body = await page.locator('body').innerText();
-  assert.ok(/Get the certificate/i.test(body), 'the download must still be there');
-  assert.ok(!/by hand/i.test(body), '"by hand" makes no sense when there is no other way');
+  assert.doesNotMatch(body, /AB:AB:AB/, 'the page vouches for its own file');
+  assert.doesNotMatch(body, /curl|\| node|\biex\b/, 'the page still asks to run a script');
   await page.close();
 });
 
@@ -842,16 +791,16 @@ await check('the wizard notes are Alerts, each with a title and an icon', async 
   await page.close();
 });
 
-await check('the OS picker is a Toggle Group: arrow keys switch the command too', async () => {
+await check('the device picker is a Toggle Group: arrow keys switch the steps too', async () => {
   const { page } = await open({ claimed: false, tls: true, at: 'http://mattbox.local' });
   const picker = page.getByRole('radiogroup', { name: /this device/i });
   await picker.waitFor();
-  const unix = picker.getByRole('radio', { name: /macOS/ });
-  assert.equal(await unix.getAttribute('aria-checked'), 'true');
-  await unix.focus();
+  const windows = picker.getByRole('radio', { name: 'Windows' });
+  await windows.click();
+  assert.equal(await windows.getAttribute('aria-checked'), 'true');
   await page.keyboard.press('ArrowRight');
-  assert.equal(await picker.getByRole('radio', { name: 'Windows' }).getAttribute('aria-checked'), 'true');
-  assert.match((await page.getByTestId('trust-command-line').innerText()).trim(), /^irm .*trust\.ps1 \| iex$/);
+  assert.equal(await picker.getByRole('radio', { name: 'Mac' }).getAttribute('aria-checked'), 'true');
+  assert.match(await page.getByTestId('trust-steps').innerText(), /Keychain/);
   await page.close();
 });
 

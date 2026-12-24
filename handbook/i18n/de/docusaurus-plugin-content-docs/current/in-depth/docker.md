@@ -179,7 +179,9 @@ Swarm bringt seine eigene Infrastruktur mit:
 
 Swarm verwendet die Ports 2377/tcp (Manager) sowie 7946/tcp und 7946/udp
 (Gossip). Der Overlay-Verkehr zwischen den Boxen läuft über 4790/udp, und auf
-4790/tcp zeigen sich die Boxen gegenseitig ihren öffentlichen Schlüssel. Welche
+4790/tcp zeigen sich die Boxen gegenseitig ihren öffentlichen Schlüssel. Eine
+Box außerhalb des Mesh startet `docker-mesh` und öffnet diese Ports erst, wenn
+sie einen Swarm startet oder einem beitritt. Welche
 veröffentlichten Ports das LAN erreicht, entscheidet weiter die Firewall der
 Box.
 
@@ -198,45 +200,45 @@ beiden Boxen antwortet.
 
 ### Swarm-Netze ohne root
 
-Zwei Dinge, die ein Swarm braucht, verweigert der Kernel einem rootless
-Docker. Das Plugin `swarmnet` von lososd und zwei kleine Units auf der Box
-übernehmen sie.
+Der Kernel erlaubt einem rootless Docker weniger, als ein Swarm braucht. Zwei
+Dinge helfen ihm.
 
-**Lastverteilung.** Docker verteilt Anfragen mit IPVS, das nur root der Box
-einrichten darf. Alle drei Sekunden fragt das Plugin jeden Daemon, welche
-Tasks hinter welchem Dienst stehen, und schreibt dieselben Regeln für
-nftables. `losos-swarm-net@<Konto>` wendet sie an. Die Unit läuft als
-`docker-<Konto>` in den Namespaces des Daemons, ist also dort root und auf der
-Box niemand. Eine Anfrage an die Adresse eines Dienstes oder an seinen
-veröffentlichten Port auf irgendeiner Box des Swarms geht reihum an die
-Tasks. Kommen oder gehen Tasks, folgen die Regeln in etwa fünf Sekunden.
+**Lastverteilung.** Docker verteilt Anfragen sonst mit IPVS, das nur root der
+Box einrichten darf. Die Daemons hier nutzen stattdessen nftables
+(`--firewall-backend=nftables`), das in ihren eigenen Namespaces funktioniert.
+Eine Anfrage an die Adresse eines Dienstes oder an seinen veröffentlichten Port
+auf irgendeiner Box des Swarms geht an einen zufällig gewählten Task. Kommen
+oder gehen Tasks, ändert Docker die Regeln sofort.
 
 **Der Weg zwischen den Boxen.** Jede Box erzeugt einen WireGuard-Schlüssel
 und bewahrt ihn bei ihren anderen [Zugangsdaten](../reference/credentials.md) auf.
 `losos-swarm-link` legt das Gerät auf der Box an und verschiebt es in den
 Namespace des Daemons, der im Mesh ist. Der Verkehr aller Overlays läuft
-verschlüsselt hindurch. Die Adresse einer Box ist dort der Anfang des SHA-256
+verschlüsselt hindurch. Die Schlüssel der anderen Boxen findet das Plugin
+`swarmnet` von lososd, und `losos-swarm-net@mesh` gibt sie dem Gerät aus den
+Namespaces des Daemons heraus. Die Adresse einer Box ist dort der Anfang des SHA-256
 ihres öffentlichen Schlüssels. Swarm nennt seinen Mitgliedern die Adressen der
 anderen, also passt ein fremder Schlüssel zu keiner davon und wird abgelehnt.
 Ein Netz mit `--opt encrypted` funktioniert auch, und verschlüsselt
-wird es von WireGuard.
+wird es von WireGuard. Ein Paket für so ein Netz, das nicht durch das Gerät kam,
+verwirft Docker weiterhin.
 
 Namen brauchen nichts weiter: `web` ist die Adresse eines Dienstes, und
 `tasks.web` sind die Adressen seiner Tasks, auf jeder Box mit einem Container
 in diesem Netz.
 
 `GET /api/swarm/net` zeigt, was das Plugin sieht: die Overlay-Netze jedes
-Daemons, die Tasks hinter jedem Dienst, die Boxen, die der verschlüsselte Weg
+Daemons, die Boxen in jedem davon, die Boxen, die der verschlüsselte Weg
 erreicht, und die, auf die er noch wartet.
 
 `nix/tests/swarm-net.nix` startet drei Boxen und prüft das alles von einer Box
-aus, auf der kein Task des Dienstes läuft: die Namen, beide Tasks reihum auf
+aus, auf der kein Task des Dienstes läuft: die Namen, beide Tasks auf
 dem veröffentlichten Port jeder Box, nichts Lesbares auf der Leitung, einen
 neu gestarteten Daemon und eine ausgeschaltete Box.
 
 Ein [Edge](../types/official-edge.md), der einen Swarm verwaltet, führt kein
-lososd aus. Overlays und veröffentlichte Ports funktionieren also auf den
-Boxen, nicht auf dem Edge selbst.
+lososd aus und hat keinen verschlüsselten Weg: Overlays reichen von Box zu Box,
+nicht bis zum Edge selbst.
 
 ### Beitritt über Hivemind
 
@@ -307,6 +309,48 @@ selbst setzt, also hebt eine Box das Label des Edge nie auf.
 
 `nix/tests/swarm-hivemind.nix` prüft die Labels und das Leeren auf seinen
 drei Boxen.
+
+### Im Ruhezustand gesperrt
+
+Ein Swarm-Manager hat den ganzen Swarm auf der Platte: jeden Dienst, jedes
+Geheimnis und die Stelle, die die Zertifikate der Knoten signiert. Der Swarm
+des Mesh nutzt Dockers Autolock. Damit ist diese Kopie verschlüsselt, und ein
+Daemon, der neu startet, bleibt `locked`, bis er den Schlüssel bekommt.
+
+Den Schlüssel erzeugt Docker. lososd schaltet Autolock in jedem Swarm ein, den
+diese Box verwaltet, und versiegelt den Schlüssel als Zugangsdatum
+`swarm-unlock-key` ([Zugangsdaten](../reference/credentials.md)), an das TPM,
+wenn die Box eines hat. Nach einem Neustart, einem Absturz oder einem Update
+gibt es ihn dem Daemon innerhalb weniger Sekunden. Lässt sich der Schlüssel
+nicht versiegeln, geht Autolock wieder aus, ein Swarm ist also nie mit einem
+Schlüssel gesperrt, den es nirgends gibt. Alle Manager eines Swarms teilen
+sich einen Schlüssel, und jeder versiegelt seine eigene Kopie. Ein Worker hat
+keine Kopie des Swarms und damit nichts zu sperren. Ein Edge, der einen Swarm
+verwaltet, macht dasselbe ohne lososd, in `losos-mesh-swarm`.
+
+Ein beförderter Worker wird erst Manager, wenn die anderen seinen Port 2377
+erreichen. Gelingt das nicht, hält Docker seinen Swarm an, und ein gesperrter
+startet nicht von selbst wieder. lososd startet den Daemon dann neu, bis die Box
+dabei ist.
+
+Ist der Schlüssel verloren, etwa weil das TPM gelöscht wurde, kann nichts die
+Kopie dieser Box wieder öffnen. Dasselbe gilt, wenn beim ersten Sperren eines
+Swarms der Strom ausfällt, nachdem Docker den Schlüssel erzeugt und bevor
+lososd ihn versiegelt hat. Bietet eine gekoppelte Box einen Swarm an,
+gibt die Box ihre gesperrte Kopie auf und tritt als neuer Knoten wieder bei.
+Eine Box, die allein ist, bleibt gesperrt. **Einstellungen → Mesh → Docker
+Swarm** sagt das, und du kannst dort den Swarm verlassen und einen neuen
+starten; die Dienste des alten sind dann weg. Auch bei einem Edge in diesem
+Zustand muss der Betreiber einen neuen Swarm starten.
+
+Die Swarms aus einer Box, in denen die Apps und die Dienste aus dem Store
+laufen ([Stacks](#stacks)), sind nicht so gesperrt. Sie liegen wie alles andere
+auf dem verschlüsselten Volume der Box.
+
+`nix/tests/swarm-lock.nix` prüft, dass der Schlüssel in keiner Datei auf der
+Platte steht, dass der Daemon ohne lososd gesperrt bleibt und dass der Swarm
+und sein Dienst nach einem Neustart des Daemons, einem Absturz und einem
+Neustart der Box wieder da sind.
 
 ## Grenzen
 

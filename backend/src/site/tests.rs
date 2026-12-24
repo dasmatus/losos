@@ -22,19 +22,35 @@ fn doc() -> OptionsDoc {
 }
 
 #[test]
-fn only_the_two_apps_settings_are_site_settings() {
+fn only_the_apps_settings_and_the_ai_switches_are_site_settings() {
     assert!(is_site("cloud.trashDays"));
     assert!(is_site("repos.site.defaultPrivate"));
     assert!(is_site("ai.disable"));
     assert!(is_site("ai.office.enable"));
     assert!(is_site("assistant.enable"));
     assert!(is_site("builder.enable"));
+    assert!(is_site("tag.enable"));
+    assert!(is_site("calls.agent.enable"));
+    assert!(is_site("cloud.photos.faces"));
     assert!(!is_site("repos.site."));
     assert!(!is_site("repos.siteX.a"));
     assert!(!is_site("cloud.trashDaysX"));
     assert!(!is_site("hostName"));
     assert!(!is_site("sharingMyStorage"));
     assert!(!is_site("cloud.enable"));
+}
+
+#[test]
+fn lending_and_the_model_stay_with_the_owner() {
+    for name in [
+        "inference.lend.enable",
+        "inference.lend.memoryMiB",
+        "ai.lend.enable",
+        "ai.model",
+        "ai.contextTokens",
+    ] {
+        assert!(!is_site(name), "{name}");
+    }
 }
 
 #[test]

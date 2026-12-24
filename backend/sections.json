@@ -317,6 +317,8 @@
     "POST /api/basic/sign-in/code": "public",
     "POST /api/basic/sign-in/key": "public",
     "POST /api/basic/sign-out": "public",
+    "GET /api/basic/setup": "public",
+    "POST /api/basic/setup": "public",
     "POST /api/basic/prefs": "public",
     "GET /api/basic/counts.css": "public",
     "GET /api/basic/look.css": "signed-in",

@@ -7,7 +7,13 @@
 #                     whose Swarm is older than its key, or whose key is new,
 #                     gets the address its key makes before Docker reads it.
 #   the namespaces    are new at every start, so what lives in them
-#                     (swarm-link.nix, swarm-net.nix) is started again.
+#                     (swarm-link.nix, swarm-net.nix) is bound to the daemon
+#                     and wanted by it: down with it, and started again.
+#
+# No ExecStartPre or ExecStartPost on purpose. They make the unit's .control
+# cgroup, and the kernel kills whatever starts in a cgroup that was killed
+# before. The daemon's ExecStopPost (user-manager.nix), which ends the
+# containers a killed daemon leaves, would die there.
 {
   config,
   lib,
@@ -16,8 +22,7 @@
 account:
 let
   state = "/var/lib/losos-docker/${account}";
-  systemctl = "${config.systemd.package}/bin/systemctl";
-  mesh = config.losos.cluster.enable && account == config.lososInternal.swarmNet.account;
+  mesh = config.lososInternal.swarmNet.enable && account == config.lososInternal.swarmNet.account;
 
   address = pkgs.writeShellScript "losos-swarm-address" ''
     file=${state}/data/swarm/docker-state.json
@@ -27,14 +32,16 @@ let
   '';
 in
 {
-  StateDirectory = [
-    "losos-docker/${account}"
-    "losos-docker/${account}/net"
+  before = lib.optionalString mesh "${address}";
+  wants = lib.optionals mesh [
+    "losos-swarm-net@${account}.service"
+    "losos-swarm-link.service"
   ];
-  BindPaths = [ "${state}/net:/var/lib/docker" ];
-  # Docker says this of every load balancer each time the plugin asks.
-  LogFilterPatterns = "~Inconsistent driver and libnetwork state";
-  ExecStartPre = lib.mkIf mesh address;
-  # As root ("+"), outside the daemon's sandbox.
-  ExecStartPost = "+${systemctl} restart --no-block losos-swarm-net@${account}.service ${lib.optionalString mesh "losos-swarm-link.service"}";
+  serviceConfig = {
+    StateDirectory = [
+      "losos-docker/${account}"
+      "losos-docker/${account}/net"
+    ];
+    BindPaths = [ "${state}/net:/var/lib/docker" ];
+  };
 }

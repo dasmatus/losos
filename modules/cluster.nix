@@ -6,7 +6,7 @@
 # unconditionally at 00:07. They are host units, and the owner's apps are
 # rootless containers of this box alone (modules/apps/, modules/quadlets.nix).
 #
-# The mesh talks over Docker's own ports (modules/docker.nix opens them):
+# The mesh talks over Docker's own ports (docker/swarm-link.nix opens them):
 # 2377/TCP for managers and 7946/TCP+UDP for gossip. An edge-connected box
 # runs losos-mesh-join.service to fetch its worker token from the edge
 # registrar and join at losos.cluster.serverAddr; a LAN-only Swarm uses

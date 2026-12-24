@@ -821,7 +821,7 @@
         losos-nix-cache = import ./nix/tests/nix-cache.nix { inherit pkgs; };
         losos-tour = import ./nix/tests/tour.nix { inherit pkgs; };
         losos-tour-people = import ./nix/tests/tour-people.nix { inherit pkgs; };
-        # The wizard's last step, "Let's go" included (nix/tests/setup-desktop.nix).
+        losos-setup-no-js = import ./nix/tests/setup-no-js.nix { inherit pkgs; };
         losos-setup-desktop = import ./nix/tests/setup-desktop.nix { inherit pkgs; };
         # The game a long wait offers, played during a real wizard wait and a
         # real rebuild, with the pull request's pictures (nix/tests/wait-game.nix).
@@ -882,8 +882,7 @@
         # Presentation mode: Alt+Shift+H paints Your account's secrets as
         # bars; the output holds the pull request's pictures.
         losos-presenting = import ./nix/tests/presenting.nix { inherit pkgs; };
-        # The admin pages with JavaScript off, from sign-in to a rebuild, with
-        # the pull request's pictures (nix/tests/no-js.nix).
+        # The admin pages with JavaScript off, from sign-in to a rebuild.
         losos-no-js = import ./nix/tests/no-js.nix { inherit pkgs; };
         # Each person's own look: the theme and the language in the person
         # menu, a background picture each, with the pull request's pictures
@@ -985,9 +984,8 @@
           callsPackage = self.packages.${system}.losos-ctl;
           voice = self.packages.${system}.losos-voice;
         };
-        # Not a VM: the option document (nix/options-doc.nix), forced here so
-        # `nix flake check --no-build` fails the moment an option is declared
-        # with a type the Advanced pane has no editor for.
+        # Not a VM: the option document (nix/options-doc.nix), forced here so `nix flake
+        # check --no-build` fails on an option type the Advanced pane has no editor for.
         losos-options-doc =
           self.nixosConfigurations.install.config.environment.etc."losos/options.json".source;
         losos-credentials = import ./nix/tests/credentials.nix { inherit pkgs; };
@@ -1000,6 +998,7 @@
         losos-swarm-hivemind = import ./nix/tests/swarm-hivemind.nix { inherit pkgs; };
         losos-swarm-net = import ./nix/tests/swarm-net.nix { inherit pkgs; };
         losos-swarm-jobs = import ./nix/tests/swarm-jobs.nix { inherit pkgs; };
+        losos-swarm-lock = import ./nix/tests/swarm-lock.nix { inherit pkgs; };
         losos-swarm-move = import ./nix/tests/swarm-move.nix { inherit pkgs; };
         losos-swarm-volumes = import ./nix/tests/swarm-volumes.nix { inherit pkgs; };
         losos-edge-swarm-join = import ./nix/tests/edge-swarm-join.nix { inherit pkgs; };
@@ -1083,8 +1082,7 @@
         # recorded answers (nix/tests/repos-reviewer.nix).
         losos-repos-reviewer = import ./nix/tests/repos-reviewer.nix { inherit pkgs; };
         # The signed installer medium under OVMF's Secure Boot build, with a
-        # throwaway key: it starts beside Microsoft's keys, and is refused
-        # without its own key, unsigned or tampered with
+        # throwaway key: refused without that key, unsigned or tampered with
         # (nix/tests/secure-boot.nix). Builds the ISO, so it is slow.
         losos-secure-boot = import ./nix/tests/secure-boot.nix {
           inherit pkgs;

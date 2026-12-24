@@ -1066,9 +1066,6 @@
     "handbook/src/web-ui/i18n.ts": {
       "constant": 2
     },
-    "modules/setup/trust.ts": {
-      "constant": 4
-    },
     "nix/demo/edge-lan/compose.ts": {
       "constant": 1
     },

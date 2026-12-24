@@ -11,14 +11,14 @@ import { losos, workers } from "./bundler";
 import { fontFiles, guestFonts } from "./fonts";
 import { basicClasses } from "./scripts/basic-classes.ts";
 import { loginField } from "./login-field";
+import { basicPages } from "./basic-pages";
 import { compilePages } from "./pages";
 import { shellPrecache, stampServiceWorker } from "./precache";
 
 const root = import.meta.dirname;
 const dist = `${root}/dist`;
 
-/* Bun's bundler for the classic scripts below: one file, no imports left.
- * A failed build throws with Bun's messages rather than emitting nothing. */
+/* One file, no imports left. A failed build throws with Bun's messages. */
 async function bundle(config: Bun.BuildConfig): Promise<Bun.BuildOutput> {
   const result = await Bun.build({ target: "browser", throw: false, external: ["/assets/slop-sans-*"], ...config });
   if (!result.success) {
@@ -132,26 +132,8 @@ export function copiedFiles(): [string, string][] {
   return [...list, ...fontFiles()];
 }
 
-/* The pages for a browser with JavaScript off (/basic/, the `basic` plugin
- * in backend/plugins/basic/) are drawn by lososd in Rust, in this bundle's
- * stylesheet, and say what the script pages say. So the catalogue in
- * src/i18n/ is written out once per language as plain JSON,
- * basic/messages.<locale>.json, a key to its text or its plural forms, and
- * the plugin reads the copy in this package. nginx sends /basic/ to lososd,
- * so the files are never served. */
-async function basicMessages() {
-  // Bun runs the TypeScript catalogue as it is.
-  const { MESSAGES } = (await import(`${root}/src/i18n/index.ts`)) as {
-    MESSAGES: Record<string, Record<"en" | "sk" | "de", unknown>>;
-  };
-  for (const locale of ["en", "sk", "de"] as const) {
-    const out: Record<string, unknown> = {};
-    for (const [key, entry] of Object.entries(MESSAGES)) out[key] = entry[locale];
-    await Bun.write(`${dist}/basic/messages.${locale}.json`, JSON.stringify(out));
-  }
-}
-
-/* The default pages' sources and table under pages/, for the `pages` plugin. */
+/* The default pages' sources and their table, beside the bundle under
+ * pages/, for the `pages` plugin (pages.ts says why). */
 async function pageSources() {
   const { registry, sources } = await compilePages(root);
   await Bun.write(`${dist}/pages/blocks.json`, registry);
@@ -230,7 +212,7 @@ async function main() {
   const frame = await appFrame(true);
   await Bun.write(`${dist}/app-frame/runtime.js`, frame.js);
   await Bun.write(`${dist}/app-frame/runtime.css`, frame.css);
-  await basicMessages();
+  await basicPages(root, dist);
   await pageSources();
   for (const [path, src] of copiedFiles()) await Bun.write(`${dist}/${path}`, Bun.file(src));
 
