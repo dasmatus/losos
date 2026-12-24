@@ -78,6 +78,30 @@ zväzok ešte má, nemôže nič zmeniť: ostatné kópie jeho zápisy odmietnu.
 pripojený, aj stav: `ready`, keď má každá kópia každý zápis, `degraded`, keď
 ho má väčšina, `stalled`, keď zápisy čakajú.
 
+## Prehľad úložiska {#combined-storage}
+
+**Nastavenia → Mesh** ukazujú **Spoločné úložisko**, len čo je box v sieti
+spárovaný s ďalším. Nič netreba nastavovať. Sčíta úložisko tohto boxu a
+boxov, s ktorými je spárovaný, každých pár sekúnd sa ich znova opýta a
+vypíše, čo ktorý box pridáva, aj každý zväzok s jeho kópiami.
+
+![Spoločné úložisko na stránke Mesh: súčet troch boxov ako jeden pruh, miesto na nové dáta v 3 kópiách, riadok pre každý box a zväzok s 3 z 3 kópií.](@site/docs/img/mesh-storage-sk.png)
+
+**Miesto na nové dáta** je menšie než voľné miesto všetkých boxov spolu,
+lebo každý kúsok dát je na viacerých boxoch. Pri troch kópiách na troch
+boxoch rozhoduje box s najmenším voľným miestom. Ak jeden z troch
+neodpovedá, miesto nie je žiadne, kým sa nevráti: nový zväzok by nemal svoje
+tri kópie. Zväzky, ktoré už existujú, fungujú ďalej.
+Box, ktorý nie je spárovaný so všetkými ostatnými, miesto nepridáva, lebo
+jeden zväzok nemôže byť na oboch stranách.
+
+Zväzok ukazuje, koľko jeho kópií má všetko, čo bolo uložené. Správca si tie
+isté čísla prečíta ako JSON z `GET /api/hive/storage`. Každý box počíta
+boxy, s ktorými je spárovaný, takže všetky odpovedia rovnako, keď je každý
+spárovaný so všetkými ostatnými.
+
+## Aktualizácia služby
+
 Aktualizácia služby s takým zväzkom musí zastaviť starú úlohu skôr, než
 spustí novú (`order: stop-first`, predvolené správanie Swarmu).
 
@@ -120,6 +144,13 @@ túto verziu privedie väčšinu skôr, než sa zväzok otvorí.
 počíta. Box, na ktorom beží, stratí napájanie a služba pokračuje od toho
 istého čísla na inom boxe. Prvý box sa vráti a doplní si, čo mu chýba, potom
 stratí napájanie druhý a prvý pokračuje.
+
+Naživo to ukáže `nix run github:dasmatus/losos#losos-demo` na počítači s Linuxom
+a Nixom. Spustí tri boxy, cez jeden z nich uloží súbory a boxu, ktorý ich
+poskytuje, vypne napájanie. Stránka v prehliadači pritom ukazuje, čo ešte
+dostane späť notebook v tej istej sieti. [README
+dema](https://github.com/dasmatus/losos/tree/main/nix/demo/shared-storage)
+opisuje, ako ho spustiť bez siete.
 
 ## Obmedzenia
 

@@ -31,15 +31,15 @@ starts sharing its disk into a network that has no trusted edge in it**.
 | # | Do | Look at | Expected |
 | --- | --- | --- | --- |
 | B1 | Switch the edge on (the same LAN, `lan.advertise` on). | Both Mesh panes; `GET /api/edge` on both. | Within one scan (20 s; the pane refreshes every 10 s) both boxes show **Edge gateway found: losos edge on edge** with **On this network**, a check sign for an official edge or a warning sign for any other. The API lists it with `source: "lan"` and the advertised URL. |
-| B2 | On both boxes turn **Join the mesh** on and Apply (or `POST /api/change {"mode":"mesh"}`). | The API status; the box's status line; on the edge `docker node ls` against the mesh's Docker. | **200**; the box rebuilds into mesh mode; afterwards `docker node ls` on the edge lists both boxes (their appliance ids) as Ready. |
-| B3 | On both boxes turn disk sharing on, and pair them. | On the edge the node labels (`docker node inspect <node>`); on a box the Storage pane. | Each box says how much it lends; `/home/shared` on each box is unlocked (fscrypt) while sharing is on. |
-| B4 | On one box create a volume with two copies (`docker volume create -d losos -o size=1G -o copies=2`) and write data into it. | `docker volume inspect` on both boxes. | The volume lists both boxes and is `ready`. |
+| B2 | On both boxes turn **Join the mesh** on and Apply (or `POST /api/change {"mode":"mesh"}`). | The API status; the box's status line; `GET /api/swarm` on each box. | **200**; the box rebuilds into mesh mode and joins the Swarm. |
+| B3 | Pair the boxes with each other (Settings › Mesh, the code one box shows) and turn disk sharing on. | `losos-hivemind ask peers` on each box; the Storage pane. | Each box lists the others. `/home/shared` on each box is unlocked (fscrypt) while sharing is on. |
+| B4 | With three boxes: put a service on a `losos` volume with three copies, save files through one box, then cut the power of the box that serves them. | The files and their checksums through each of the other boxes; `docker volume inspect`. | Every box has a copy. The files come back whole through both boxes that are left. This is what "storage pooled and visible from every box" means. Two boxes can share a volume too, but it waits while either is off. |
 | B5 | Switch the edge off. | Both Mesh panes; `POST /api/change {"mode":"mesh"}`; each box's own apps. | Within two scans both boxes say **Searching for edge gateways…** again, sharing is refused with the same 409, and each box's own files and apps keep working (back to scenario A). |
-| B6 | Switch the edge back on. | Both Mesh panes; `docker node ls` on the edge. | Found again on both without any hand on the boxes; the gate reopens; already-joined nodes return to Ready without re-adding themselves (`/var` is persisted, so Docker keeps its place in the Swarm). |
-| B7 | Set the compute window to 23:00–07:00 on a box and look at its node on the edge outside the window. | `docker node inspect <node>` on the edge. | The node's label `losos.window` is `closed` outside the window; inside it, while the box is idle, it is `open`. The edge evaluates the window in the box's time zone. |
+| B6 | Switch the edge back on. | Both Mesh panes; `docker node ls` on the edge. | Found again on both without any hand on the boxes; the gate reopens; boxes that had joined are Ready again without joining anew. |
+| B7 | Set the compute window to 23:00–07:00 on a box and look at its node on the edge outside the window. | The `losos.window` label in `docker node inspect <box>` on the edge. | The label is `closed` outside the window; inside it, while the box is idle, it is `open`. The edge evaluates the window in the box's time zone. |
 | B8 | Point the boxes at an edge they cannot check (a company's own edge, or the demo edge with no passport). | The warning sign and its tooltip on the Mesh pane; `GET /api/market`; `POST /api/market/orders`. | Sharing is allowed through it; the tooltip lists what is missing ("buying storage or compute on the market", "selling this box's spare storage and compute"); the market answers `{available: false, reason: "noOfficialEdge"}` and an order is **409** `officialEdgeRequired`. |
 
-Result of B: **one volume is kept on both boxes and seen from both sides**;
+Result of B: **two boxes' storage is one pool, seen from both sides**;
 membership survives the edge going away and a reboot; trading is allowed
 only through an official edge.
 
@@ -48,6 +48,6 @@ only through an official edge.
 | Steps | Covered by |
 | --- | --- |
 | A1–A4, B1, B2 (acceptance), B5, B6, B8 | `checks.losos-edge-lan-two-boxes` (`nix/demo/edge-lan/two-boxes.nix`: two boxes with the real admin UI, one edge, the exact order above; the recording made by `record-driver.ts` is the same run photographed) and `checks.losos-edge-lan` (`nix/tests/edge-lan.nix`, one box). |
-| B2 (the rebuild and the node registering), B6 (the node's return) | `checks.losos-edge-swarm-join` (`nix/tests/edge-swarm-join.nix`) for a box joining the edge's Swarm and joining again after a wipe; the join route in `edge/registrar/tests/cluster_join.rs`. |
-| B3, B4 | `checks.losos-swarm-volumes` (`nix/tests/swarm-volumes.nix`): three boxes, a volume with three copies, and two power cuts. |
+| B2 (a box joining the edge's Swarm), B6 (the node's return) | `checks.losos-edge-swarm-join` (`nix/tests/edge-swarm-join.nix`). |
+| B3, B4 | `checks.losos-shared-storage` (`nix/demo/shared-storage/`: three boxes and a laptop). `nix run .#losos-demo` is the same walk shown in the browser. |
 | B7 | Manual on a real site. |

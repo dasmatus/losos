@@ -1,14 +1,16 @@
-//! The hive plugin behind Settings › Mesh's Hive section: `GET /api/hive`
-//! (`{ on, standby, key, peers }`), `POST /api/hive/code` (a code shown here
-//! for ten minutes) and `POST /api/hive/pair` (`{ address, code }`). Plugins
-//! reach no socket, so each call runs `losos-hivemind ask`; `edge.json` and
-//! `candidates` on /run are what the service and the edge's heartbeat share.
+//! The hive plugin behind Settings › Mesh: the paired boxes, their combined
+//! storage, and pairing by a code (ten minutes, or the other box's). Plugins
+//! reach no socket, so each call runs `losos-hivemind` or `losos-volumes`;
+//! `edge.json` and `candidates` on /run are what the service and the edge's
+//! heartbeat share.
 
 mod ask;
+mod storage;
 mod typed;
 mod view;
 
 pub use ask::{Refused, Service};
+pub use storage::Storage;
 pub use typed::Typed;
 pub use view::View;
 
@@ -39,6 +41,7 @@ impl Plugin for HivePlugin {
     fn handle(req: Request) -> Response {
         match (req.method.as_str(), req.route.as_str()) {
             ("GET", "/api/hive") => Response::ok(&View::read().json()),
+            ("GET", "/api/hive/storage") => Response::ok(&Storage::read()),
             ("POST", "/api/hive/code") => Self::code(),
             ("POST", "/api/hive/pair") => Self::pair(&req),
             _ => Response::error(404, "not found"),

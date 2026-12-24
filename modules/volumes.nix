@@ -91,6 +91,10 @@ in
     boot.extraModprobeConfig = "options nbd nbds_max=64 max_part=0";
 
     systemd.services = {
+      # The hive plugin runs `losos-volumes survey` for the combined storage
+      # in Settings › Mesh.
+      lososd.path = [ package ];
+
       losos-hivemind.environment.LOSOS_HIVEMIND_VOLUMES = "/run/losos-hivemind/volumes.sock";
 
       losos-volumes = {
