@@ -128,6 +128,7 @@
         # under the `losos-disk-` prefix so `build-pkgs` leaves it to
         # `build-media discovery`.
         // {
+          losos-demo = import ./nix/demo/shared-storage { inherit pkgs; };
           losos-disk-discovery-box = self.nixosConfigurations.discovery-box.config.system.build.discoveryBox;
         };
 
@@ -1002,6 +1003,7 @@
         losos-swarm-volumes = import ./nix/tests/swarm-volumes.nix { inherit pkgs; };
         losos-combined-storage = import ./nix/tests/combined-storage.nix { inherit pkgs; };
         losos-edge-swarm-join = import ./nix/tests/edge-swarm-join.nix { inherit pkgs; };
+        losos-shared-storage = import ./nix/demo/shared-storage/demo.nix { inherit pkgs; };
         losos-erase = import ./nix/tests/erase.nix { inherit pkgs common; };
         # Backups on storage bought on the mesh, ciphertext only on the edge.
         losos-mesh-backup = import ./nix/tests/mesh-backup.nix { inherit pkgs common; };
@@ -1047,11 +1049,9 @@
         losos-installer-screen = import ./nix/tests/installer-screen.nix { inherit pkgs common; };
         losos-installer-report = import ./nix/tests/installer-report.nix { inherit pkgs common; };
         # LosOS Repos: the configuration repository's round trip through
-        # lososd, clone and push through nginx, and who it believes
-        # (nix/tests/repos.nix).
+        # lososd, clone and push through nginx, and who it believes.
         losos-repos = import ./nix/tests/repos.nix { inherit pkgs; };
-        # Its pages in Chromium: code, a pull request reviewed and merged, the
-        # worktrees (nix/tests/repos-pages.nix).
+        # Its pages in Chromium: code, a pull request merged, the worktrees.
         losos-repos-pages = import ./nix/tests/repos-pages.nix { inherit pkgs; };
         # LosOS Repos's issue tracker: issues carried over and LosOS Cloud's
         # boards taken in, closing words in commits and pull requests, and

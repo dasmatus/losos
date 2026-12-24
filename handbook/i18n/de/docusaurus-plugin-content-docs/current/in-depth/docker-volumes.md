@@ -159,6 +159,13 @@ und der Dienst zählt auf einer anderen Box von derselben Zahl weiter. Die
 erste Box kommt zurück und holt auf, dann verliert die zweite den Strom, und
 die erste macht weiter.
 
+Zum Zusehen: `nix run github:dasmatus/losos#losos-demo` auf einem
+Linux-Computer mit Nix. Das startet drei Boxen, speichert Dateien über eine
+davon und nimmt der Box, die sie ausliefert, den Strom. Eine Seite im Browser
+zeigt dabei, was ein Laptop im selben Netz noch zurückbekommt. [Die README der
+Demo](https://github.com/dasmatus/losos/tree/main/nix/demo/shared-storage)
+beschreibt, wie sie ohne Netz läuft.
+
 ## Grenzen
 
 - Die Boxen und die Größe stehen beim Anlegen fest. Verlässt eine Box das

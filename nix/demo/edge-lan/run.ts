@@ -610,7 +610,7 @@ async function cmdWalk(): Promise<void> {
   );
   log(
     `B2. The gate is open: the Join switch is live on every box. '${arg0} join N' performs the real ` +
-      `join (a rebuild on the box); the pooled-storage steps B3/B4 need the mesh wiring listed in CHECKLIST.md.`,
+      `join (a rebuild on the box); for the pooled-storage steps B3/B4 run: nix run .#losos-demo`,
   );
 
   log("B5. Powering the edge off; both boxes notice within two scans and refuse again:");
