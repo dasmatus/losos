@@ -910,9 +910,9 @@
         # LosOS Diagrams on a box with LosOS Cloud: the /lab/ move, a .canvas
         # file opened and saved back, and the pull request's pictures.
         losos-diagrams = import ./nix/tests/diagrams.nix { inherit pkgs; };
-        # Two people on two boxes drawing in one shared diagram at once
-        # (nix/tests/diagrams-together.nix).
+        # Two people on two boxes drawing in one shared diagram at once.
         losos-diagrams-together = import ./nix/tests/diagrams-together.nix { inherit pkgs; };
+        losos-network-wait = import ./nix/tests/network-wait.nix { inherit pkgs; };
         losos-app-sign-in = import ./nix/tests/app-sign-in.nix { inherit pkgs; };
         # Your apps: Chromium on a laptop asks the box for an app, watches it
         # written, uses it and saves it, and keeps every screen
@@ -993,7 +993,7 @@
         losos-credentials = import ./nix/tests/credentials.nix { inherit pkgs; };
         # hivemind: three boxes pair, a candidate reads lazily, drops its copy.
         losos-hivemind = import ./nix/tests/hivemind.nix { inherit pkgs; };
-        # Rootless Docker per account, its limits, its AppArmor profiles, Swarms and their networks.
+        # Rootless Docker per account, its limits, its AppArmor profiles, Swarms, their networks and volumes.
         losos-docker-accounts = import ./nix/tests/docker-accounts.nix { inherit pkgs; };
         losos-docker-limits = import ./nix/tests/docker-limits.nix { inherit pkgs; };
         losos-docker-apparmor = import ./nix/tests/docker-apparmor.nix { inherit pkgs; commonHardening = common.nixosModules.hardening; };
@@ -1001,6 +1001,7 @@
         losos-swarm-net = import ./nix/tests/swarm-net.nix { inherit pkgs; };
         losos-swarm-jobs = import ./nix/tests/swarm-jobs.nix { inherit pkgs; };
         losos-swarm-move = import ./nix/tests/swarm-move.nix { inherit pkgs; };
+        losos-swarm-volumes = import ./nix/tests/swarm-volumes.nix { inherit pkgs; };
         losos-edge-swarm-join = import ./nix/tests/edge-swarm-join.nix { inherit pkgs; };
         losos-erase = import ./nix/tests/erase.nix { inherit pkgs common; };
         # Backups on storage bought on the mesh, ciphertext only on the edge.
@@ -1008,8 +1009,7 @@
         # Two appliances join one Swarm through an edge; no volume moves between them.
         losos-mesh-storage = import ./nix/tests/mesh-storage.nix { inherit pkgs; };
         losos-console = import ./nix/tests/console.nix { inherit pkgs common; };
-        # The text search behind the admin palette: the cloud index pass in its
-        # sandbox, PDFs, a changed file, the Git search and who may ask.
+        # The palette's text search: the index in its sandbox, PDFs, a changed file, Git, who may ask.
         losos-search = import ./nix/tests/search.nix { inherit pkgs; };
         # Not a VM: the Sheets module's service, socket and nginx route.
         losos-sheets = import ./nix/tests/sheets.nix {

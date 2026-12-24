@@ -44,7 +44,7 @@ losos-ctl), `backend/jobs` (run-once jobs on the Swarm, pure, shared by lososd a
 registrar), `backend/access` (the terminal envelope, a path dependency of
 lososd, the registrar and the client), `backend/edge-path` (lososd's edge
 path rule, also read by LosOS Desktop's network machine), `backend/hivemind`
-and `backend/hivemind-server`, `backend/plugins/*`
+and `backend/hivemind-server`, `backend/volumes`, `backend/plugins/*`
 (lososd's WebAssembly plugins, their SDK and WIT, linted for the host and
 wasm32), `backend/tear`, `edge/registrar/`, `edge/vercel/` (outside the
 flake), `tools/speedrun/*`, the terminal client `admin-ui/tui`, Diagrams'
@@ -339,6 +339,16 @@ one hash, `installFor "<package>"`, the `nodeModules` passthru); `nix/tests/admi
   in rootless containers, and the mesh is Docker Swarm on the rootless
   daemons of `docker.nix` (`losos.cluster.enable`). nginx holds 80 and 443: `/cloud/`,
   `/repos/`, admin SPA on `/`. Traefik holds `losos.apps.ports` (modules/apps/).
+- `volumes.nix` + `backend/volumes` (`losos-volumes`): the Docker volume
+  driver `losos` while the box is in the mesh: a volume in 1 to 5 copies on
+  mutually paired boxes, written by one box at a time. `losos-hivemind` holds
+  the copies (SQLite files) and answers for them on `/volume` of its LAN port;
+  `losos-volumes` (root) is Docker's plugin and serves a mounted volume to the
+  kernel over NBD. A flush returns only once a majority of the copies took it;
+  a takeover needs promises from a majority and waits out a 30 s lease. The
+  unit must keep the host's mount namespace: `ProtectSystem`, `PrivateTmp`
+  and their like would hide every volume from Docker.
+  `nix/tests/swarm-volumes.nix` cuts the power of two boxes in turn.
 - `git.nix` + `backend/src/forge/` (`losos-repos`, a second binary of the
   backend crate): LosOS Repos, the box's Git server.
   Smart HTTP (`git upload-pack`/`receive-pack --stateless-rpc`, protocol
@@ -538,7 +548,8 @@ one hash, `installFor "<package>"`, the `nodeModules` passthru); `nix/tests/admi
   makes new values for the rotatable ones; no value is ever in the API.
   `nix/tests/credentials.nix` boots it with and without a TPM.
 - `hardening.nix` (install only): KSPP primitives, on by default, with
-  `apparmor` on for the containers and `malloc`, `nosmt`, `usbguard` opt-in.
+  AppArmor always on for the containers (`lososInternal.apparmor`; the old
+  `losos.hardening.apparmor` is retired) and `malloc`, `nosmt`, `usbguard` opt-in.
   `modules/docker/apparmor.nix` holds the containers' profiles: rootless
   dockerd can apply none, so the host loads them and `docker/runtime.nix`, a
   front before runc and krun, names one in each container's config. Never
@@ -1069,7 +1080,7 @@ through LosOS Repos's admin API (admin token at
 when behind, and when a clone has pushed ahead fast-forwards, gates
 the new `overrides.nix` the same way, and rebuilds; a diverged history is
 reported, never touched. There is deliberately **no CI runner**
-behind this. `POST /api/config/sync` runs one pass on demand. The fifteen settings the other panes own are linked
+behind this. `POST /api/config/sync` runs one pass on demand. The fourteen settings the other panes own are linked
 from the Advanced pane, not edited twice; `OWNED` in
 `admin-ui/app/src/lib/option-value.ts` and `OWNED_NAMES` in `lib/api.ts`
 are that list, and `buildOverridesNix` filters extras against it so the
@@ -1179,7 +1190,7 @@ blocks explicit `modprobe` (plain `boot.blacklistedKernelModules` does **not** â
 it only stops alias autoloading), `boot.tmp.useTmpfs`, dbus-broker, and systemd
 sandboxing on `nginx`/`lososd`. mDNS is systemd-resolved (`mdns.nix`,
 `losos.mdns.*`, set by modules and kept off the Advanced pane), on every
-physical interface and with LLMNR off; there is no Avahi. `apparmor` is on; three opt-in flags, `malloc`,
+physical interface and with LLMNR off; there is no Avahi. AppArmor is always on; three opt-in flags, `malloc`,
 `nosmt` and `usbguard`, carry what can break something. Not imported by
 `iso`: the live medium needs squashfs. `nix/tests/hardening.nix` asserts both halves,
 including that nothing blocks the kernel surface rootless Docker, containerd

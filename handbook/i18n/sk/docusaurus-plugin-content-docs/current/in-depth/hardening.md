@@ -7,7 +7,7 @@ mdx:
 
 # Hardening
 
-![Nastavenia, Zabezpečenie: štyri ďalšie ochrany, AppArmor zapnutý a ostatné tri vypnuté.](@site/docs/img/settings-security-sk.png)
+![Nastavenia, Zabezpečenie: tri ďalšie ochrany, všetky predvolene vypnuté.](@site/docs/img/settings-security-sk.png)
 
 `losos.hardening.enable` je predvolene zapnuté. Nastavuje:
 
@@ -70,11 +70,12 @@ nájdu.
 
 ## AppArmor
 
-AppArmor je predvolene zapnutý (`losos.hardening.apparmor`). Každý kontajner
+AppArmor je stále zapnutý a nemá prepínač. Každý kontajner
 v Dockeroch zariadenia dostane vlastný profil; čo profil odmieta, opisuje
 [Docker pre každý účet](docker.md#apparmor). Z vlastných programov zariadenia
-sú obmedzené len tie, pre ktoré má profil nixpkgs. Zmena prepínača sa prejaví
-po najbližšom reštarte, lebo jadro si bezpečnostné moduly vyberá pri štarte.
+sú obmedzené len tie, pre ktoré má profil nixpkgs. Skôr nainštalované
+zariadenie sa pridá pri najbližšej aktualizácii a reštarte, aj keď malo
+AppArmor vypnutý.
 
 ## Voliteľné {#opt-in}
 

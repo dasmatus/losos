@@ -7,7 +7,7 @@ mdx:
 
 # Hardening
 
-![Settings, Security: the four extra protections, AppArmor on and the other three off.](../img/settings-security.png)
+![Settings, Security: the three extra protections, all off by default.](../img/settings-security.png)
 
 `losos.hardening.enable` is on by default. It sets:
 
@@ -69,12 +69,12 @@ other.
 
 ## AppArmor
 
-AppArmor is on by default (`losos.hardening.apparmor`). It puts every
+AppArmor is always on; there is no switch for it. It puts every
 container on the box's Dockers under a profile of its own;
 [Docker per account](docker.md#apparmor) says what the profile refuses. Of
 the host's own programs, only the few that nixpkgs has a profile for are
-confined. A change to the switch takes effect at the next reboot, as the
-kernel picks its security modules at boot.
+confined. A box installed before this follows with its next update and reboot,
+even if it had AppArmor switched off.
 
 ## Opt-in
 

@@ -133,7 +133,7 @@ There are two profiles. `losos-container` is for a container under runc.
 programs run inside the machine, so the monitor may not start any program on
 the box at all.
 
-`losos.hardening.apparmor` switches it off, from **Settings → Security**.
+AppArmor is always on; no setting switches it off.
 `nix/tests/docker-apparmor.nix` checks plain, privileged and Swarm containers.
 
 ## Swarm
@@ -236,15 +236,15 @@ one: a box alone in a Swarm with no services leaves it and joins the bigger
 Swarm, or the lowest-named box's when they are the same size. A Swarm with
 a second box or a service never moves. Managers also clear the dead entry a
 box leaves behind when its join fails half way, so it never counts against
-the managers' quorum. When fewer than three managers are left, they promote
-the lowest-named worker that has offered its node, so the Swarm gets back to
-three. A manager that is only switched off still counts as one.
+the managers' quorum. When fewer than three managers are left, their leader
+promotes the lowest-named worker that has offered its node, so the Swarm gets
+back to three. A manager that is only switched off still counts as one.
 
 `nix/tests/swarm-hivemind.nix` boots three boxes that pair over hivemind
 and form one Swarm with three managers by themselves. A service then runs
 on all three, and one box is switched off while the Swarm moves its task to
-a living box. The service is stateless: a volume stays on the box that
-wrote it.
+a living box. That service keeps no data. One that does
+can put it on [a volume with copies on several boxes](docker-volumes.md).
 
 A [job](../manual/jobs) is a service that runs once on one box. lososd starts it,
 reads its output and removes it.

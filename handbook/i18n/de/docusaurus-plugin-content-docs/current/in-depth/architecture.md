@@ -399,7 +399,7 @@ systemd-Sandboxing für `nginx` und `lososd`. mDNS ist systemd-resolved in
 der Sandbox seiner eigenen Upstream-Unit (`modules/mdns.nix`). Die Blacklist
 blockiert auch ein explizites `modprobe`. Ein einfaches
 `boot.blacklistedKernelModules` tut das **nicht**; es verhindert nur das
-automatische Laden über Aliase. `apparmor` schränkt die Container ein und ist an.
+automatische Laden über Aliase. AppArmor schränkt die Container ein und ist immer an.
 Drei Opt-in-Flags tragen das, was etwas kaputt machen kann: `malloc`, `nosmt`,
 `usbguard`. Das System
 `iso` importiert das Modul nicht, weil das Live-Medium squashfs braucht.
