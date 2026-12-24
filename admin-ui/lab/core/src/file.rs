@@ -19,17 +19,16 @@ pub(crate) struct Parsed {
 impl Parsed {
     /// An object whose `nodes` and `edges`, where present, are arrays (an
     /// empty `{}` is a canvas).
-    pub(crate) fn from_value(doc: &Value) -> Option<Parsed> {
-        let m = doc.as_object()?;
-        let list = |k: &str| match m.get(k) {
+    pub(crate) fn from_value(doc: Value) -> Option<Parsed> {
+        let Value::Object(mut extra) = doc else {
+            return None;
+        };
+        let mut list = |key: &str| match extra.shift_remove(key) {
             None => Some(Vec::new()),
-            Some(Value::Array(a)) => Some(a.clone()),
+            Some(Value::Array(items)) => Some(items),
             Some(_) => None,
         };
         let (nodes, edges) = (list("nodes")?, list("edges")?);
-        let mut extra = m.clone();
-        extra.remove("nodes");
-        extra.remove("edges");
         Some(Parsed {
             nodes,
             edges,
@@ -42,7 +41,7 @@ impl Parsed {
             return Err(Fail::TooBig);
         }
         let v: Value = serde_json::from_str(text).map_err(|_| Fail::NotACanvas)?;
-        Parsed::from_value(&v).ok_or(Fail::NotACanvas)
+        Parsed::from_value(v).ok_or(Fail::NotACanvas)
     }
 
     /// The width and height its readable cards span.

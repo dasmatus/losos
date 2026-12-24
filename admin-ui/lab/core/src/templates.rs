@@ -50,7 +50,7 @@ impl Template {
             Template::Board => Template::board(&w),
             Template::Network => Template::network(&w),
         };
-        Parsed::from_value(&v).unwrap_or(Parsed {
+        Parsed::from_value(v).unwrap_or(Parsed {
             nodes: Vec::new(),
             edges: Vec::new(),
             extra: serde_json::Map::new(),

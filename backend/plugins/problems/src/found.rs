@@ -3,6 +3,7 @@
 //! end several services.
 
 use crate::model::{event_of, Event};
+use crate::sender::Sender;
 use crate::stall::Stall;
 use losos_report::problem::{Kind, Problem};
 use serde_json::Value;
@@ -12,9 +13,11 @@ use serde_json::Value;
 pub struct Found(Vec<Event>);
 
 impl Found {
+    /// The problems `entries` name, from the senders that can know.
     #[must_use]
     pub fn among(entries: &[Value]) -> Found {
-        Found(entries.iter().filter_map(event_of).collect())
+        let vouched = entries.iter().filter(|entry| Sender::vouches(entry));
+        Found(vouched.filter_map(event_of).collect())
     }
 
     /// Whether `event` is systemd ending a unit that no longer reported in.

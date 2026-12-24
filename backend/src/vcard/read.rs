@@ -1,13 +1,13 @@
 //! One line of a card read into a [`Contact`].
 
 use super::{
-    label_of, matrix_from_uri, split_escaped, unescape, Address, Contact, Labelled, Line, Name,
+    matrix_from_uri, split_escaped, unescape, Address, Contact, Labelled, Labels, Line, Name,
 };
 
 impl Contact {
     /// Take what `line` says into the contact; `labels` are the card's
     /// `X-ABLABEL`s by group.
-    pub(super) fn read(&mut self, line: &Line, labels: &[(String, String)]) {
+    pub(super) fn read(&mut self, line: &Line, labels: &Labels) {
         match line.name.as_str() {
             "FN" => self.name = line.text(),
             "N" => self.read_name(line),
@@ -32,11 +32,11 @@ impl Contact {
             "TITLE" => self.title = line.text(),
             "EMAIL" => self.emails.push(Labelled {
                 value: line.text(),
-                label: label_of(line, labels),
+                label: labels.label(line),
             }),
             "TEL" => self.phones.push(Labelled {
                 value: line.text(),
-                label: label_of(line, labels),
+                label: labels.label(line),
             }),
             "ADR" => self.read_address(line, labels),
             "CATEGORIES" => {
@@ -54,7 +54,7 @@ impl Contact {
                 } else {
                     self.urls.push(Labelled {
                         value,
-                        label: label_of(line, labels),
+                        label: labels.label(line),
                     });
                 }
             }
@@ -102,7 +102,7 @@ impl Contact {
     }
 
     /// An `ADR` line: the street's two parts joined, then the rest.
-    fn read_address(&mut self, line: &Line, labels: &[(String, String)]) {
+    fn read_address(&mut self, line: &Line, labels: &Labels) {
         let parts = line.parts();
         let at = |index: usize| parts.get(index).cloned().unwrap_or_default();
         let street = [at(2), at(1)]
@@ -117,7 +117,7 @@ impl Contact {
             region: at(4),
             code: at(5),
             country: at(6),
-            label: label_of(line, labels),
+            label: labels.label(line),
         });
     }
 }

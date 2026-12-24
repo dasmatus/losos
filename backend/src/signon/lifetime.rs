@@ -10,6 +10,8 @@ pub enum Lifetime {
     Expiration,
     /// "Keep me signed in" stretches both limits to a month.
     Remember,
+    /// A browser nobody signed in with for this long is no longer known.
+    KnownBrowser,
 }
 
 impl Lifetime {
@@ -20,6 +22,7 @@ impl Lifetime {
             Self::Inactivity => 2 * 60 * 60,
             Self::Expiration => 12 * 60 * 60,
             Self::Remember => 30 * 24 * 60 * 60,
+            Self::KnownBrowser => 180 * 24 * 60 * 60,
         }
     }
 

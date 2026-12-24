@@ -29,9 +29,14 @@
 //! the job goes there and the box that pushed stays free for its owner.
 
 pub mod artifacts;
+mod asked;
+mod ending;
 mod leftovers;
+mod quota;
+#[cfg(test)]
+mod testing;
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
@@ -152,6 +157,8 @@ struct Job {
     runner: Option<String>,
     attempts: u32,
     created: Instant,
+    /// When the box that runs it now took it.
+    claimed: Instant,
     touched: Instant,
     created_at: u64,
     started_at: Option<u64>,
@@ -160,7 +167,8 @@ struct Job {
     outputs: Option<serde_json::Map<String, serde_json::Value>>,
     log: String,
     cut: bool,
-    cancel: bool,
+    /// When its box asked for it to stop.
+    cancel: Option<Instant>,
 }
 
 /// A job handed to a runner.
@@ -227,6 +235,11 @@ pub struct Ci {
     dir: PathBuf,
     jobs: Mutex<HashMap<String, Job>>,
     wake: Notify,
+    /// The boxes whose `/ci/jobs` is being answered.
+    asking: std::sync::Mutex<HashSet<String>>,
+    /// Held while an artifact is let in, so the room it was let in for is
+    /// still there when it is written.
+    admission: Mutex<()>,
     counter: std::sync::atomic::AtomicU64,
     /// [`MAX_INFLIGHT`].
     pub inflight: Semaphore,
@@ -271,6 +284,8 @@ impl Ci {
             dir: dir.to_path_buf(),
             jobs: Mutex::new(HashMap::new()),
             wake: Notify::new(),
+            asking: std::sync::Mutex::default(),
+            admission: Mutex::default(),
             counter: std::sync::atomic::AtomicU64::new(0),
             inflight: Semaphore::new(MAX_INFLIGHT),
         })
@@ -307,20 +322,7 @@ impl Ci {
         {
             let mut jobs = self.jobs.lock().await;
             self.sweep(&mut jobs);
-            if jobs.len() >= MAX_JOBS {
-                return Err(CiError::Full(
-                    "the edge holds as many jobs as it can; try again later",
-                ));
-            }
-            let open = jobs
-                .values()
-                .filter(|j| j.origin == origin && !j.state.finished())
-                .count();
-            if open >= MAX_OPEN_PER_BOX {
-                return Err(CiError::Full(
-                    "this box has 64 jobs waiting or running already",
-                ));
-            }
+            self.make_room(&mut jobs, origin)?;
             // Written under the lock, so a claim never sees a job whose
             // archive is not there yet.
             tokio::fs::write(self.archive_path(&id), &archive).await?;
@@ -334,6 +336,7 @@ impl Ci {
                     runner: None,
                     attempts: 0,
                     created: now,
+                    claimed: now,
                     touched: now,
                     created_at: unix_now(),
                     started_at: None,
@@ -342,7 +345,7 @@ impl Ci {
                     outputs: None,
                     log: String::new(),
                     cut: false,
-                    cancel: false,
+                    cancel: None,
                 },
             );
         }
@@ -393,6 +396,7 @@ impl Ci {
                         job.state = JobState::Running;
                         job.runner = Some(runner.to_string());
                         job.attempts += 1;
+                        job.claimed = now;
                         job.touched = now;
                         job.started_at = Some(unix_now());
                         Some((id, job.origin.clone(), job.spec.clone()))
@@ -459,21 +463,22 @@ impl Ci {
             // Another box has it now, or it is over: this box stops.
             return Ok(true);
         }
+        let now = Instant::now();
+        let overdue = job.out_of_time(now).filter(|_| report.state.is_none());
+        if let Some((state, note)) = overdue {
+            job.end(state, now, note);
+            drop(jobs);
+            let _ = tokio::fs::remove_file(self.archive_path(id)).await;
+            return Ok(true);
+        }
+        // Checked first: a report that is refused does not renew the lease.
+        if let Some(why) = report.fault() {
+            return Err(CiError::Invalid(why));
+        }
         append(&mut job.log, &mut job.cut, &report.log);
-        job.touched = Instant::now();
-        let cancel = job.cancel;
+        job.touched = now;
+        let cancel = job.cancel.is_some();
         if let Some(state) = report.state {
-            if !state.finished() {
-                return Err(CiError::Invalid(
-                    "a job ends in success, failure, error or cancelled",
-                ));
-            }
-            if let Some(outputs) = &report.outputs {
-                let size = serde_json::to_vec(outputs).map_or(usize::MAX, |v| v.len());
-                if size > MAX_OUTPUTS_BYTES {
-                    return Err(CiError::Invalid("a job's outputs are at most 64 KiB"));
-                }
-            }
             job.state = state;
             job.exit_code = report.exit_code;
             job.outputs = report.outputs;
@@ -482,54 +487,6 @@ impl Ci {
             let _ = tokio::fs::remove_file(self.archive_path(id)).await;
         }
         Ok(cancel)
-    }
-
-    /// The jobs `origin` asks about, each with its log from the offset
-    /// given.
-    pub async fn jobs(&self, origin: &str, wanted: &[(String, usize)]) -> Vec<JobView> {
-        let mut jobs = self.jobs.lock().await;
-        self.sweep(&mut jobs);
-        wanted
-            .iter()
-            .take(256)
-            .map(
-                |(id, from)| match jobs.get(id).filter(|j| j.origin == origin) {
-                    None => JobView {
-                        id: id.clone(),
-                        state: "lost".into(),
-                        runner: None,
-                        exit_code: None,
-                        outputs: None,
-                        created_at: 0,
-                        started_at: None,
-                        finished_at: None,
-                        log: String::new(),
-                        log_len: 0,
-                    },
-                    Some(j) => {
-                        let mut from = (*from).min(j.log.len());
-                        while !j.log.is_char_boundary(from) {
-                            from -= 1;
-                        }
-                        JobView {
-                            id: id.clone(),
-                            state: serde_json::to_value(j.state)
-                                .ok()
-                                .and_then(|v| v.as_str().map(str::to_string))
-                                .unwrap_or_default(),
-                            runner: j.runner.clone(),
-                            exit_code: j.exit_code,
-                            outputs: j.outputs.clone(),
-                            created_at: j.created_at,
-                            started_at: j.started_at,
-                            finished_at: j.finished_at,
-                            log: j.log[from..].to_string(),
-                            log_len: j.log.len(),
-                        }
-                    }
-                },
-            )
-            .collect()
     }
 
     /// Stop a job `origin` sent: a queued one at once, a running one at
@@ -542,74 +499,16 @@ impl Ci {
             .ok_or(CiError::NotFound)?;
         match job.state {
             JobState::Queued => {
-                job.state = JobState::Cancelled;
-                job.finished_at = Some(unix_now());
+                job.end(JobState::Cancelled, Instant::now(), "");
                 drop(jobs);
                 let _ = tokio::fs::remove_file(self.archive_path(id)).await;
             }
-            JobState::Running => job.cancel = true,
+            JobState::Running => {
+                job.cancel.get_or_insert_with(Instant::now);
+            }
             _ => {}
         }
         Ok(())
-    }
-
-    /// Requeue jobs whose box went quiet, fail jobs nobody took, forget
-    /// old ones.
-    fn sweep(&self, jobs: &mut HashMap<String, Job>) {
-        let now = Instant::now();
-        let mut requeued = false;
-        let mut gone = Vec::new();
-        for (id, job) in jobs.iter_mut() {
-            match job.state {
-                JobState::Running if now.duration_since(job.touched) > LEASE => {
-                    let who = job.runner.take().unwrap_or_default();
-                    if job.attempts < MAX_ATTEMPTS {
-                        append(
-                            &mut job.log,
-                            &mut job.cut,
-                            &format!("\n[{who} stopped answering; the job goes to another box.]\n"),
-                        );
-                        job.state = JobState::Queued;
-                        job.cancel = false;
-                        requeued = true;
-                    } else {
-                        append(
-                            &mut job.log,
-                            &mut job.cut,
-                            &format!("\n[{who} stopped answering, and no box finished the job.]\n"),
-                        );
-                        job.state = JobState::Error;
-                        job.finished_at = Some(unix_now());
-                        gone.push((id.clone(), false));
-                    }
-                    job.runner = Some(who);
-                }
-                JobState::Queued if now.duration_since(job.created) > KEEP_QUEUED => {
-                    append(
-                        &mut job.log,
-                        &mut job.cut,
-                        "[No box took this job in a day.]\n",
-                    );
-                    job.state = JobState::Error;
-                    job.finished_at = Some(unix_now());
-                    gone.push((id.clone(), false));
-                }
-                s if s.finished() && now.duration_since(job.touched) > KEEP_FINISHED => {
-                    gone.push((id.clone(), true));
-                }
-                _ => {}
-            }
-        }
-        for (id, forget) in gone {
-            let _ = std::fs::remove_file(self.archive_path(&id));
-            if forget {
-                let _ = std::fs::remove_dir_all(self.artifacts_dir(&id));
-                jobs.remove(&id);
-            }
-        }
-        if requeued {
-            self.wake.notify_waiters();
-        }
     }
 }
 

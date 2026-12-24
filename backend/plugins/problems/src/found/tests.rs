@@ -7,12 +7,12 @@ struct Journal;
 
 impl Journal {
     fn exit(unit: &str, status: &str, at: u64) -> Value {
-        json!({ "MESSAGE_ID": PROCESS_EXIT, "UNIT": unit, "EXIT_CODE": "dumped",
+        json!({ "_PID": "1", "MESSAGE_ID": PROCESS_EXIT, "UNIT": unit, "EXIT_CODE": "dumped",
                 "EXIT_STATUS": status, "__REALTIME_TIMESTAMP": format!("{at}000000") })
     }
 
     fn result(unit: &str, result: &str, at: u64) -> Value {
-        json!({ "MESSAGE_ID": FAILURE_RESULT, "UNIT": unit, "UNIT_RESULT": result,
+        json!({ "_PID": "1", "MESSAGE_ID": FAILURE_RESULT, "UNIT": unit, "UNIT_RESULT": result,
                 "__REALTIME_TIMESTAMP": format!("{at}000000") })
     }
 

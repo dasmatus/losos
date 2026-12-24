@@ -315,7 +315,7 @@ pub enum WalletSeen {
     /// The domain is a CNAME, which can carry no other record. Only a name
     /// with A/AAAA records (a zone apex) can be paid by name.
     Cname,
-    /// An `ENS1` record for another address.
+    /// An `ENS1` record for another address, alone or beside the right one.
     Other,
     /// No `ENS1` record.
     Missing,
@@ -596,16 +596,16 @@ pub fn wallet_seen(
             .map(str::to_ascii_lowercase)
             .eq(want.split_whitespace().map(str::to_ascii_lowercase))
     };
-    if records.iter().any(|r| same(r)) {
-        if validated {
-            WalletSeen::Found
-        } else {
-            WalletSeen::Unsigned
-        }
-    } else if records.is_empty() {
+    // One record that pays elsewhere is enough to say so: which of two a
+    // payer's resolver takes is not known here.
+    if records.is_empty() {
         WalletSeen::Missing
-    } else {
+    } else if !records.iter().all(|r| same(r)) {
         WalletSeen::Other
+    } else if validated {
+        WalletSeen::Found
+    } else {
+        WalletSeen::Unsigned
     }
 }
 
@@ -1399,6 +1399,10 @@ mod tests {
                 WalletSeen::Other,
                 "{wrong}"
             );
+            // Nor does it pay beside the right record, in either order.
+            let both = [record.as_str(), &wrong, &record].map(|text| txt(d, text));
+            assert_eq!(wallet_seen(d, &both[..2], true, a), WalletSeen::Other);
+            assert_eq!(wallet_seen(d, &both[1..], true, a), WalletSeen::Other);
         }
         // ENS reads the first character-string only: the record split after
         // the resolver names no address to it.
@@ -1407,11 +1411,7 @@ mod tests {
         assert_eq!(wallet_seen(d, &[split], true, a), WalletSeen::Other);
         // A CNAME's target carrying the record is not the domain carrying it.
         let cname = [
-            (
-                "example.org".to_string(),
-                5,
-                "abc.boxes.losos.cfd.".to_string(),
-            ),
+            (d.to_string(), 5, "abc.boxes.losos.cfd.".to_string()),
             txt("abc.boxes.losos.cfd", &record),
         ];
         assert_eq!(wallet_seen(d, &cname, true, a), WalletSeen::Cname);

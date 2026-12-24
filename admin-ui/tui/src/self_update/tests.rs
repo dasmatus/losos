@@ -7,6 +7,7 @@ use common::sample_release;
 
 mod common;
 mod end_to_end;
+mod signed;
 
 #[test]
 fn release_urls_follow_the_tag() {

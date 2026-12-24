@@ -75,7 +75,8 @@ kann mehr verraten, als du öffentlich haben willst.
 dich an und gib den Code ein, den der Bereich zeigt. Der Bericht geht dann
 als Issue unter deinem GitHub-Konto hinaus, damit die Entwickler dich
 dazu fragen können. Die Box behält die Anmeldung nur, bis der Bericht
-gesendet ist.
+gesendet ist. Sie sendet genau den Text, den du gelesen hast; nach einer
+Stunde öffne den Bericht vorher noch einmal.
 
 Vorher kannst du eine Notiz hinzufügen, etwa was du gerade gemacht hast.
 Sie steht über dem Bericht.

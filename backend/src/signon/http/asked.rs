@@ -14,6 +14,8 @@ pub struct Asked {
     pub address: String,
     pub path: String,
     pub token: Option<Token>,
+    /// The cookie of a browser that may be known.
+    pub browser: Option<Token>,
 }
 
 impl Asked {
@@ -43,6 +45,7 @@ impl Asked {
             address,
             path,
             token,
+            browser: Cookie::Browser.read(&header("cookie")),
         }
     }
 

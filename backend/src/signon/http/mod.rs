@@ -4,6 +4,7 @@
 mod asked;
 mod authz;
 mod first;
+mod leaving;
 mod manage;
 mod manage_passkeys;
 mod passkey_first;
@@ -54,11 +55,12 @@ impl Route {
                 Self::FirstFactor.path(),
                 web::post().to(first::Api::first_factor),
             )
-            .route(Self::Logout.path(), web::post().to(first::Api::logout))
+            .route(Self::Logout.path(), web::post().to(leaving::Api::logout))
             .route(
                 Self::LogoutPage.path(),
-                web::get().to(first::Api::logout_page),
+                web::get().to(leaving::Api::logout_page),
             )
+            .route(Self::LogoutPage.path(), web::post().to(leaving::Api::leave))
             .route(Self::UserInfo.path(), web::get().to(first::Api::user_info))
             .route(
                 Self::AuthRequest.path(),

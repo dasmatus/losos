@@ -18,6 +18,7 @@
 pub mod companion;
 pub mod jsonc;
 pub mod mcp;
+mod settings_file;
 
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
@@ -27,6 +28,7 @@ use serde_json::{json, Value};
 
 use crate::problem::{Problem, Result};
 use crate::tr;
+use settings_file::SettingsFile;
 
 /// The one name the companion goes by everywhere: the MCP entry, the
 /// plugin, its marketplace and the extension.
@@ -673,28 +675,9 @@ fn write_problem(path: &Path, e: &std::io::Error) -> Problem {
     )
 }
 
-fn write(path: &Path, text: &str) -> Result<()> {
-    if let Some(dir) = path.parent() {
-        std::fs::create_dir_all(dir).map_err(|e| write_problem(dir, &e))?;
-    }
-    // A temporary file and a rename, so a tool never reads half a file.
-    let tmp = path.with_extension(format!("losos-tmp.{}", std::process::id()));
-    std::fs::write(&tmp, text)
-        .and_then(|()| {
-            if let Ok(meta) = std::fs::metadata(path) {
-                std::fs::set_permissions(&tmp, meta.permissions())?;
-            }
-            std::fs::rename(&tmp, path)
-        })
-        .map_err(|e| {
-            let _ = std::fs::remove_file(&tmp);
-            write_problem(path, &e)
-        })
-}
-
 fn write_json(path: &Path, value: &Value) -> Result<()> {
     let text = serde_json::to_string_pretty(value).expect("a Value always serialises");
-    write(path, &format!("{text}\n"))
+    SettingsFile::write(path, &format!("{text}\n"))
 }
 
 /// The plugin's version, strict semver as Codex wants it.
@@ -769,7 +752,7 @@ fn claude_marketplace(root: &Path, launch: &Launch) -> Result<()> {
         &plugin.join(".mcp.json"),
         &json!({ "mcpServers": launch.servers() }),
     )?;
-    write(&plugin.join("skills").join(NAME).join("SKILL.md"), &skill())
+    SettingsFile::write(&plugin.join("skills").join(NAME).join("SKILL.md"), &skill())
 }
 
 /// Write the Codex marketplace: `.agents/plugins/marketplace.json` and the
@@ -814,7 +797,7 @@ fn codex_marketplace(root: &Path, launch: &Launch) -> Result<()> {
         &plugin.join(".mcp.json"),
         &json!({ "mcpServers": launch.servers() }),
     )?;
-    write(&plugin.join("skills").join(NAME).join("SKILL.md"), &skill())
+    SettingsFile::write(&plugin.join("skills").join(NAME).join("SKILL.md"), &skill())
 }
 
 /// Write an extension folder: the manifest and its context file.
@@ -829,7 +812,7 @@ fn extension(root: &Path, manifest: &str, launch: &Launch) -> Result<()> {
             "mcpServers": launch.servers(),
         }),
     )?;
-    write(&root.join("LOSOS.md"), &guide())
+    SettingsFile::write(&root.join("LOSOS.md"), &guide())
 }
 
 /// Put the companion in `found`. Already there, it is put in again, so it
@@ -901,7 +884,7 @@ pub fn install(desk: &Desk, found: &Found, launch: &Launch) -> Result<Done> {
                     .map_err(|e| read_problem(&file, &e.0))?;
                 if new != text {
                     back_up(desk, tool, &file, &mut done)?;
-                    write(&file, &new)?;
+                    SettingsFile::write(&file, &new)?;
                     done.changed.push(file);
                 }
             }
@@ -954,7 +937,7 @@ fn install_json(
     let new = jsonc::upsert(&text, container, NAME, &launch.entry(shape))
         .map_err(|e| read_problem(&file, &e.0))?;
     back_up(desk, tool, &file, done)?;
-    write(&file, &new)?;
+    SettingsFile::write(&file, &new)?;
     done.changed.push(file);
     Ok(())
 }
@@ -1037,7 +1020,7 @@ pub fn remove(desk: &Desk, found: &Found) -> Result<Done> {
                     if jsonc::read(&new).is_ok_and(|v| v == json!({})) {
                         std::fs::remove_file(&file).map_err(|e| write_problem(&file, &e))?;
                     } else {
-                        write(&file, &new)?;
+                        SettingsFile::write(&file, &new)?;
                     }
                     done.changed.push(file);
                 }
@@ -1058,7 +1041,7 @@ pub fn remove(desk: &Desk, found: &Found) -> Result<Done> {
                 jsonc::remove(&text, container, NAME).map_err(|e| read_problem(&file, &e.0))?
             {
                 back_up(desk, tool, &file, &mut done)?;
-                write(&file, &new)?;
+                SettingsFile::write(&file, &new)?;
                 done.changed.push(file);
             }
         }

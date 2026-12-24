@@ -25,28 +25,20 @@ impl Diagram {
         self.name = Text::cut(label.trim_end_matches(".canvas"), Limit::NameChars.get());
         self.adopt_name(&mut doc.extra);
         let placed = self.read_fragment(&doc, false, (0.0, 0.0));
-        self.canvas.extra = doc.extra;
+        self.canvas.extra = doc.extra.into();
         Ok(json!({ "name": self.name, "skipped": placed.skipped }))
     }
 
     /// The whole diagram as a JSON Canvas document.
     pub(crate) fn document(&self) -> Value {
-        let mut m = self.canvas.extra.clone();
+        let mut m = Map::clone(&self.canvas.extra);
         m.insert(
             "nodes".into(),
-            self.canvas
-                .nodes
-                .iter()
-                .map(crate::model::Node::json)
-                .collect(),
+            self.canvas.nodes.iter().map(|node| node.json()).collect(),
         );
         m.insert(
             "edges".into(),
-            self.canvas
-                .edges
-                .iter()
-                .map(crate::model::Edge::json)
-                .collect(),
+            self.canvas.edges.iter().map(|edge| edge.json()).collect(),
         );
         if !self.name.is_empty() {
             // Obsidian ignores it; the picker shows it for the last diagram.
@@ -119,12 +111,7 @@ impl Diagram {
     /// The canvas as the page draws it: every card and arrow as the file
     /// has it, plus each arrow's path, label spot, sides and arrowheads.
     pub(crate) fn snapshot(&self) -> Value {
-        let nodes: Vec<Value> = self
-            .canvas
-            .nodes
-            .iter()
-            .map(crate::model::Node::json)
-            .collect();
+        let nodes: Vec<Value> = self.canvas.nodes.iter().map(|node| node.json()).collect();
         let edges: Vec<Value> = self
             .canvas
             .edges

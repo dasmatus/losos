@@ -48,8 +48,9 @@ Tick **Remember me** on LosOS Login to stay signed in on that computer for a
 month. **Sign out** in the admin pages ends it at once.
 
 :::note[Wrong attempts]
-After a few wrong passwords in a row, LosOS Login refuses that name for
-a few minutes. Wait, then try again.
+After three wrong passwords in a row, LosOS Login refuses that computer for
+five minutes. Wait, then try again. Someone else's wrong guesses do not lock
+you out of a browser you have signed in with before.
 :::
 
 ## LosOS Cloud and LosOS Repos

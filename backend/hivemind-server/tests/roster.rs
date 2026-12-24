@@ -69,3 +69,22 @@ async fn ask_sends_one_line_and_exits_by_the_answer() {
     let bare = Ask::from_args(&Words::of(&["ask", "pair-show"])).expect("asked");
     assert_eq!(bare.line().as_deref(), Some("pair-show\n"));
 }
+
+#[test]
+fn a_lone_dash_reads_the_words_from_stdin() {
+    let line = |args: &[&str], input: &str| {
+        Ask::from_args(&Words::of(args))
+            .expect("asked")
+            .or_from(input.as_bytes())
+            .line()
+    };
+    let typed = "pair-type\tws://home.local:2334\tabcdabcdabcdabcdabcd\n";
+    assert_eq!(line(&["ask", "-"], typed).as_deref(), Some(typed));
+    assert_eq!(line(&["ask", "peers"], typed).as_deref(), Some("peers\n"));
+    assert_eq!(line(&["ask", "-"], ""), None);
+    assert_eq!(line(&["ask", "-"], "\n"), None);
+    assert_eq!(line(&["ask", "-"], "pair-type\tws://home"), None, "cut off");
+    assert_eq!(line(&["ask", "-"], "pair-show\r\n"), None);
+    let long = "x".repeat(64 * 1024);
+    assert_eq!(line(&["ask", "-"], &format!("{long}\n")), None);
+}

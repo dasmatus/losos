@@ -149,7 +149,3 @@ export function deleteChart(workbook: string, sheet: string, id: string): Promis
     method: "DELETE",
   });
 }
-
-export function runQuery(workbook: string, sql: string): Promise<{ columns: string[]; rows: unknown[][]; truncated: boolean }> {
-  return request(`/workbooks/${encodeURIComponent(workbook)}/query`, { method: "POST", body: JSON.stringify({ sql }) });
-}

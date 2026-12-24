@@ -1,7 +1,6 @@
 /* LosOS Sheets' formula engine in the browser, compiled from
  * losos-project/common's crates/sheets-core (the same source lososd uses). The page computes a
- * formula optimistically while the box commits it; a preview of the SQL
- * expression is shown in the query view. Strings in, JSON out, like
+ * formula optimistically while the box commits it. Strings in, JSON out, like
  * src/mdx/wasm.ts, which renders the MDX cells beside it.
  *
  * ./pkg is gitignored: `bun run sheets` writes it in a checkout and the
@@ -24,11 +23,6 @@ export async function formulaValue(
 ): Promise<unknown> {
   await loadSheetsEngine();
   return JSON.parse(Formula.evaluate(source, JSON.stringify(row), JSON.stringify(table)));
-}
-
-export async function formulaSql(source: string, table: string): Promise<string> {
-  await loadSheetsEngine();
-  return Formula.toSql(source, table);
 }
 
 export async function formulaTree(source: string): Promise<unknown> {

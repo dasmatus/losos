@@ -4,9 +4,10 @@
 use miette::{Context, IntoDiagnostic, Result};
 use tracing::{error, info, warn};
 
+use super::dial::Dialer;
 use super::requests::{HeartbeatReq, RegisterReq};
-use super::{CONNECT_TIMEOUT, REQUEST_TIMEOUT};
 use crate::action::Action;
+use crate::bounded::{AnswerLimit, BoundedBody};
 use crate::idle;
 use crate::opts::AnnounceOpts;
 
@@ -33,29 +34,7 @@ pub(super) struct Announcer<'a> {
 impl<'a> Announcer<'a> {
     pub(super) async fn new(opts: &'a AnnounceOpts) -> Result<Announcer<'a>> {
         let base = opts.registrar_url.trim_end_matches('/');
-        // `https_only` refuses to follow a redirect that would downgrade the
-        // token to cleartext. It is conditional on the configured scheme because
-        // the VM test dials the registrar's loopback API over plain HTTP with no
-        // Traefik in front; forcing it unconditionally would break that path
-        // rather than secure it. In production `losos.edgeGateway.registrarUrl` is
-        // `https://register.<domain>`, so this is on.
-        let https_only = base.starts_with("https://");
-        if !https_only {
-            warn!(
-                target: Action::Announce.target(),
-                "registrar URL {base} is not https; the appliance token crosses the network in cleartext",
-            );
-        }
-        let client = reqwest::Client::builder()
-            .timeout(REQUEST_TIMEOUT)
-            .connect_timeout(CONNECT_TIMEOUT)
-            // Identifies the appliance side in the edge's access log; an
-            // unlabelled client is indistinguishable from a scanner.
-            .user_agent(concat!("losos-registrar/", env!("CARGO_PKG_VERSION")))
-            .https_only(https_only)
-            .build()
-            .into_diagnostic()
-            .context("build HTTP client")?;
+        let client = Dialer::client(base)?;
 
         let token = tokio::fs::read_to_string(&opts.token_file)
             .await
@@ -144,7 +123,13 @@ impl<'a> Announcer<'a> {
         {
             Ok(r) if r.status().is_success() => {
                 let body = if r.status() == reqwest::StatusCode::OK {
-                    r.text().await.ok()
+                    match r.text_within(AnswerLimit::Heartbeat).await {
+                        Ok(text) => Some(text),
+                        Err(e) => {
+                            warn!(target: Action::Heartbeat.target(), "heartbeat answer: {e}");
+                            return Beat::Failed;
+                        }
+                    }
                 } else {
                     None
                 };
@@ -197,3 +182,6 @@ impl<'a> Announcer<'a> {
         }
     }
 }
+
+#[cfg(test)]
+mod tests;

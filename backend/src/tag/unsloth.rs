@@ -38,10 +38,14 @@
 //! ask names, and a model that reads them as text cannot be tricked into
 //! treating a skill's words as an executable verb.
 
+mod tool_calls;
+
 use std::io::{BufRead, BufReader};
 
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
+
+use super::post_json::PostJson;
 
 /// The built-in `@LosOS` assistant's default model, and the box-wide
 /// fallback when `LOSOS_TAG_MODEL` is unset. Must stay in lock-step with
@@ -76,6 +80,9 @@ pub struct Reply {
     pub thinking: String,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub tool_calls: Vec<ToolCall>,
+    /// Whether a tool ran on the way to the answer.
+    #[serde(default)]
+    pub used_tools: bool,
 }
 
 /// The box's Ollama as an OpenAI-compatible endpoint. Loopback only; no key.
@@ -308,24 +315,10 @@ impl Unsloth {
         let caps = self.capabilities();
         let body = request_body(&self.model, messages, tools, self.tools && caps.tools, caps);
         let url = format!("{}/v1/chat/completions", self.base_url);
-        let mut call = std::process::Command::new("curl");
-        call.arg("-fsSN")
-            .arg("--max-time")
-            .arg("1700")
-            .arg("-X")
-            .arg("POST")
-            .arg("-H")
-            .arg("Content-Type: application/json")
-            .arg("-H")
-            .arg("Accept: text/event-stream")
-            .arg("-d")
-            .arg(serde_json::to_string(&body).unwrap_or_default())
-            .arg(&url)
-            .stdout(std::process::Stdio::piped())
-            .stderr(std::process::Stdio::null())
-            .stdin(std::process::Stdio::null());
+        let mut call = PostJson::new(&url, &body, 1700);
+        call.curl().args(["-N", "-H", "Accept: text/event-stream"]);
         let mut child = call
-            .spawn()
+            .start()
             .map_err(|e| format!("the box's model did not answer: {e}"))?;
         let stdout = child
             .stdout
@@ -352,7 +345,7 @@ impl Unsloth {
                 continue;
             };
             if let Some(err) = chunk.get("error") {
-                let _ = child.kill();
+                PostJson::stop(&mut child);
                 return Err(format!("the box's model failed: {err}"));
             }
             let Some(choice) = chunk["choices"].as_array().and_then(|c| c.first()) else {
@@ -381,15 +374,13 @@ impl Unsloth {
             }
             // native tool calls streamed in pieces:
             if let Some(calls) = delta["tool_calls"].as_array() {
-                round.merge_tool_calls(calls);
+                if let Err(why) = round.merge_tool_calls(calls) {
+                    PostJson::stop(&mut child);
+                    return Err(why);
+                }
             }
         }
-        let status = child
-            .wait()
-            .map_err(|e| format!("waiting on the box's model: {e}"))?;
-        if !status.success() {
-            return Err(format!("the box's model answered {status}"));
-        }
+        PostJson::finished(child).map_err(|e| format!("the box's model answered {e}"))?;
         Ok(round)
     }
 }
@@ -473,36 +464,6 @@ pub(crate) fn request_body(
 /// The native tools the model may ask for: the box's own graded search,
 /// one function per tool of each enabled registered MCP, and the small
 /// read-only view of installed services, Tag config and skills.
-impl Reply {
-    /// Fold streamed pieces of native tool calls into whole calls, by index.
-    fn merge_tool_calls(&mut self, calls: &[Value]) {
-        let slots = &mut self.tool_calls;
-        for call in calls {
-            let idx = call["index"]
-                .as_u64()
-                .and_then(|i| usize::try_from(i).ok())
-                .unwrap_or(0);
-            while slots.len() <= idx {
-                slots.push(ToolCall {
-                    id: String::new(),
-                    name: String::new(),
-                    arguments: String::new(),
-                });
-            }
-            let slot = &mut slots[idx];
-            if let Some(id) = call["id"].as_str() {
-                slot.id.push_str(id);
-            }
-            if let Some(name) = call["function"]["name"].as_str() {
-                slot.name.push_str(name);
-            }
-            if let Some(a) = call["function"]["arguments"].as_str() {
-                slot.arguments.push_str(a);
-            }
-        }
-    }
-}
-
 #[cfg(test)]
 pub(crate) fn local_tools() -> Vec<Value> {
     local_tools_for(&crate::tag::mcps::load())

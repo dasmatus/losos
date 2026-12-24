@@ -17,7 +17,7 @@
 //! ```text
 //! GET  /api/problems              the list, and where reports go
 //! GET  /api/problems/{id}         the report as it would be sent
-//! POST /api/problems/{id}/send    { "note": "…" } → 202, the job starts
+//! POST /api/problems/{id}/send    { "digest", "note" } → 202, the job starts
 //! GET  /api/problems/{id}/send    where the sending stands
 //! POST /api/problems/{id}/cancel  stop waiting for the code
 //! POST /api/problems/{id}/dismiss hide it until it happens again
@@ -25,6 +25,9 @@
 
 pub mod found;
 pub mod model;
+pub mod preview;
+pub mod private_names;
+pub mod sender;
 pub mod stall;
 
 use found::Found;
@@ -35,6 +38,8 @@ use losos_report::{
     Call, FormFields, Progress, Refusal, Report, System, SystemFiles, Target, Transport,
 };
 use model::{Sent, State};
+use preview::Preview;
+use private_names::{PrivateNames, Unknown};
 use serde_json::{json, Value};
 use stall::Stall;
 
@@ -264,10 +269,8 @@ fn this_system() -> System {
     )
 }
 
-/// What a report must not carry: the box's name and everyone on it, asked
-/// of lososd as the caller.
-fn private_names(req: &Request) -> Vec<String> {
-    let mut names = vec![read_text("/proc/sys/kernel/hostname").trim().to_owned()];
+/// What a report must not carry, the people asked of lososd as the caller.
+fn private_names(req: &Request) -> Result<PrivateNames, Unknown> {
     let ask = Request {
         method: "GET".into(),
         path: "/api/people".into(),
@@ -278,31 +281,21 @@ fn private_names(req: &Request) -> Vec<String> {
         body: Vec::new(),
         caller: req.caller.clone(),
     };
-    match Dispatch::call(ask) {
-        Ok(r) if r.status == 200 => names.extend(model::people_names(&r.json_value())),
-        Ok(r) => Log::warn(&format!("GET /api/people answered {}", r.status)),
-        Err(e) => Log::warn(&format!("GET /api/people: {e}")),
-    }
-    names
+    let answer = Dispatch::call(ask)
+        .map_err(|e| Log::warn(&format!("GET /api/people: {e}")))
+        .ok();
+    let people = answer.map(|r| (r.status, r.json_value()));
+    let host_name = read_text("/proc/sys/kernel/hostname");
+    let names = PrivateNames::from_answers(&host_name, people.as_ref().map(|(s, v)| (*s, v)));
+    names.inspect_err(|_| Log::warn("no report written: the names to take out are unknown"))
 }
 
-fn write_report(req: &Request, kept: &model::Kept) -> Report {
+fn write_report(req: &Request, kept: &model::Kept) -> Result<Preview, Unknown> {
+    let PrivateNames(names) = private_names(req)?;
     let problem = kept.problem();
     let evidence = gather(&problem, kept.first, kept.last, kept.count);
-    problem::build(&problem, &this_system(), &evidence, &private_names(req))
-}
-
-fn report_key(id: &str) -> String {
-    format!("report/{id}")
-}
-
-fn cached_report(id: &str) -> Option<Report> {
-    let v: Value = Cache::get_json(&report_key(id))?;
-    Some(Report {
-        title: v["title"].as_str()?.to_owned(),
-        body: v["body"].as_str()?.to_owned(),
-        fingerprint: v["fingerprint"].as_str()?.to_owned(),
-    })
+    let report = problem::build(&problem, &this_system(), &evidence, &names);
+    Ok(Preview { report })
 }
 
 // ── Sending ─────────────────────────────────────────────────────────────
@@ -450,8 +443,11 @@ fn handle_send(req: &Request, id: &str) -> Response {
     if sending(id) {
         return Response::error(409, "The report is already being sent.");
     }
-    let report = cached_report(id).unwrap_or_else(|| write_report(req, kept));
-    let note = req.json_value()["note"].as_str().unwrap_or("").to_owned();
+    let sent = req.json_value();
+    let Some(Preview { report }) = Preview::named_by(&sent, id, Cache::get_json) else {
+        return Response::error(409, Preview::gone());
+    };
+    let note = sent["note"].as_str().unwrap_or("").to_owned();
     let body = report.with_note(NOTE_HEADING, &note);
     let input = json!({
         "id": id,
@@ -504,18 +500,18 @@ impl Plugin for ProblemsPlugin {
                 let Some(kept) = state.get(&id) else {
                     return Response::error(404, "No such problem.");
                 };
-                let report = write_report(&req, kept);
-                Cache::set_json(
-                    &report_key(&id),
-                    &json!({ "title": report.title, "body": report.body,
-                             "fingerprint": report.fingerprint }),
-                    KEEP_SECS,
-                );
+                let preview = match write_report(&req, kept) {
+                    Ok(preview) => preview,
+                    Err(unknown) => return Response::error(503, unknown.message()),
+                };
+                let digest = preview.digest();
+                Cache::set_json(&Preview::key(&id, &digest), &preview.to_kept(), KEEP_SECS);
                 Response::ok(&json!({
                     "problem": model::view(kept),
                     "repository": target().map(|t| t.repo),
-                    "title": report.title,
-                    "body": report.body,
+                    "title": preview.report.title,
+                    "body": preview.report.body,
+                    "digest": digest,
                 }))
             }
             ("POST", "/api/problems/{id}/send") => handle_send(&req, &id),

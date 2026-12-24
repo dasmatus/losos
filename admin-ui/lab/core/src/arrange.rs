@@ -6,6 +6,7 @@ use crate::fail::Fail;
 use crate::model::{Kind, Node};
 use crate::style::Limit;
 use serde_json::{json, Value};
+use std::rc::Rc;
 
 /// Where a stack of cards goes.
 pub(crate) enum Stack {
@@ -73,6 +74,7 @@ impl Diagram {
             .nodes
             .iter_mut()
             .filter(|n| moving.contains(&n.id))
+            .map(Rc::make_mut)
         {
             n.x += by.0;
             n.y += by.1;
@@ -123,7 +125,7 @@ impl Diagram {
     /// To the front or the back. Groups are drawn under the other cards
     /// whatever their order, as in Obsidian.
     pub(crate) fn stack(&mut self, ids: &[String], how: &Stack) -> Result<Value, Fail> {
-        let (mut picked, mut rest): (Vec<Node>, Vec<Node>) = self
+        let (mut picked, mut rest): (Vec<Rc<Node>>, Vec<Rc<Node>>) = self
             .canvas
             .nodes
             .iter()
@@ -160,7 +162,7 @@ impl Diagram {
         }
         let v = g.json();
         // Under everything, so it never hides the cards it holds.
-        self.canvas.nodes.insert(0, g);
+        self.canvas.nodes.insert(0, Rc::new(g));
         Ok(json!({ "node": v }))
     }
 

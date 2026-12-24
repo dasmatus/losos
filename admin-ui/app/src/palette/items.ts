@@ -93,7 +93,7 @@ export function pageItems(): Item[] {
     title: t("sheets.title"),
     detail: t("sheets.summary"),
     icon: FileSpreadsheet,
-    words: `${template("sheets.title", undefined, "en")} spreadsheet workbook grid sql table`,
+    words: `${template("sheets.title", undefined, "en")} spreadsheet workbook grid table`,
     target: { kind: "route", to: "/sheets" },
   });
   if (canUse("lab")) items.push({

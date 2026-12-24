@@ -25,8 +25,7 @@
 //!   [`MAX_HANDOFFS`], so they talk to each other in the room.
 //! * **skills** ([`Skill`]) — reusable instructions an ask names, the
 //!   user-defined ones beside the box's own ([`predefined`]). A skill
-//!   never widens an ask's clearance or tools; it only says how to go
-//!   about it.
+//!   never widens an ask's clearance or tools.
 //!
 //! Two sources call the same gate ([`State::allowed`]): the tag's asks,
 //! and each person's companion tool reads, which read at the clearance
@@ -41,8 +40,7 @@
 //! market's own words, refused in [`no_go`]), and never touches the file
 //! system of `notshared` — its home, its LosOS Cloud root on disk, its
 //! app data. Not a prompt suggestion: [`no_go`] refuses the tool call and
-//! the prompt carries it, so the model's own answer confirms the refusal
-//! instead of considering it.
+//! the prompt carries it, so the model's own answer confirms it.
 //!
 //! # The queue
 //!
@@ -78,6 +76,8 @@ pub(crate) mod heard;
 pub mod mcps;
 mod mesh;
 mod model_choice;
+mod post_json;
+mod prompts;
 pub mod queue;
 pub mod reader;
 pub mod rooms;

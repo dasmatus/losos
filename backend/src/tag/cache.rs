@@ -30,6 +30,23 @@ pub struct CacheEvent {
     pub text: String,
 }
 
+impl CacheEvent {
+    /// Whether an assistant of LosOS Tag said it.
+    fn is_assistants(&self) -> bool {
+        self.sender
+            .strip_prefix('@')
+            .is_some_and(|name| name.starts_with(super::TAG_PREFIX))
+    }
+}
+
+/// Whose words of a room are read.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Speakers {
+    All,
+    /// Everyone but the assistants.
+    People,
+}
+
 /// The ring. Bodies only, no attachments.
 #[derive(Default)]
 pub struct Cache {
@@ -71,10 +88,13 @@ impl Cache {
 
     /// What the room said last, one `name: words` line per message and the
     /// oldest first, as an ask in that room reads it.
-    pub(crate) fn talk(&self, room: &str) -> String {
+    pub(crate) fn talk(&self, room: &str, speakers: Speakers) -> String {
         let mut left = Bound::TalkChars as usize;
         let mut lines = Vec::new();
         for event in self.room(room, Bound::TalkEvents as usize) {
+            if speakers == Speakers::People && event.is_assistants() {
+                continue;
+            }
             let line = format!("{}: {}", event.sender_name, event.text);
             let Some(rest) = left.checked_sub(line.chars().count()) else {
                 break;
@@ -138,10 +158,10 @@ mod tests {
         cache.remember(said("$2", "!b", "eva", "elsewhere"));
         cache.remember(said("$3", "!a", "Scribe", "noted"));
         assert_eq!(
-            cache.talk("!a"),
+            cache.talk("!a", Speakers::All),
             "eva: the freeze is on Friday\nScribe: noted"
         );
-        assert_eq!(cache.talk("!c"), "");
+        assert_eq!(cache.talk("!c", Speakers::All), "");
     }
 
     #[test]
@@ -151,7 +171,7 @@ mod tests {
             cache.remember(said(&format!("${number}"), "!a", "eva", &"x".repeat(900)));
         }
         cache.remember(said("$last", "!a", "eva", "the newest"));
-        let talk = cache.talk("!a");
+        let talk = cache.talk("!a", Speakers::All);
         assert!(talk.ends_with("the newest"));
         assert!(talk.chars().count() <= Bound::TalkChars as usize + 10);
     }

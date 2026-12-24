@@ -11,7 +11,7 @@ use std::time::Duration;
 use super::running::Running;
 use crate::problem::{Problem, Result};
 use crate::self_update::install::{Agent, Download, Install};
-use crate::self_update::release::Release;
+use crate::self_update::release::{Machine, Release};
 use crate::tr;
 
 /// A `losos` that knows `losos auth`.
@@ -45,19 +45,15 @@ impl Program {
             .find(Program::new_enough)
     }
 
-    /// Download the latest release's `losos` for `os` and `arch`, check it
-    /// against its published SHA-256 and put it under `home`.
+    /// Download the latest release's `losos` for `machine`, check it as
+    /// `losos self-update` does and put it under `home`.
     ///
     /// # Errors
     /// When that fails, or the release predates `losos auth`.
-    pub fn download(api_base: &str, home: &Path, os: &str, arch: &str) -> Result<Program> {
+    pub fn download(api_base: &str, home: &Path, machine: &Machine) -> Result<Program> {
         let agent = Agent::agent();
         let release = Download::fetch_release(&agent, &Release::url(api_base, None), None)?;
-        let assets = release.match_assets(os, arch)?;
-        let expected =
-            Release::parse_sha256(&Download::download_text(&agent, &assets.sha256_url)?)?;
-        let bytes = Download::download_bytes(&agent, &assets.binary_url)?;
-        Install::verify_sha256(&bytes, &expected)?;
+        let bytes = Download::program(&agent, &release, machine)?;
         let path = Program::home(home);
         if path.exists() {
             Install::check_writable_install(&path)?;

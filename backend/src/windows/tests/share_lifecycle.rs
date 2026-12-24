@@ -10,16 +10,16 @@ fn a_changed_password_a_lock_or_a_removal_closes_the_share() {
     // Locked by a rule of LosOS Login: out, but the hash is kept for
     // when the lock lifts.
     let locked = account("eva", "$argon-2", &[LOCKED]);
-    b.w.sync(std::slice::from_ref(&locked));
+    b.w.sync(std::slice::from_ref(&locked)).unwrap();
     assert_eq!(read(b.root.join("windows/smbpasswd")), "");
     assert!(!b.root.join("userdb/losos-win-eva.user").exists());
-    b.w.sync(std::slice::from_ref(&eva));
+    b.w.sync(std::slice::from_ref(&eva)).unwrap();
     assert!(b.w.status(&eva).ready);
 
     // A new password set somewhere this daemon did not see it in the
     // clear: the old one stops working on Windows too.
     let changed = account("eva", "$argon-3", &[]);
-    b.w.sync(std::slice::from_ref(&changed));
+    b.w.sync(std::slice::from_ref(&changed)).unwrap();
     assert!(!b.w.status(&changed).ready);
     assert_eq!(read(b.root.join("windows/smbpasswd")), "");
 
@@ -29,7 +29,7 @@ fn a_changed_password_a_lock_or_a_removal_closes_the_share() {
         std::slice::from_ref(&changed),
     );
     assert!(b.w.status(&changed).ready);
-    b.w.sync(&[]);
+    b.w.sync(&[]).unwrap();
     assert!(!read(b.root.join("windows/learned.json")).contains("eva"));
     assert!(!b.root.join("userdb/losos-win-eva.user").exists());
     // Its group and both by-number links went with it.
@@ -57,7 +57,7 @@ fn a_second_step_at_sign_in_keeps_the_share_closed() {
 
     // The hash is kept, so dropping the second step opens it at once.
     let plain = account("eva", "$argon-2", &[]);
-    b.w.sync(std::slice::from_ref(&plain));
+    b.w.sync(std::slice::from_ref(&plain)).unwrap();
     let status = b.w.status(&plain);
     assert!(status.ready && !status.held, "{status:?}");
 }

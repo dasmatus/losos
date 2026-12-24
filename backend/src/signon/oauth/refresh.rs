@@ -96,7 +96,7 @@ impl Oauth {
             self.end_reused(&row.grant_id, &row.name);
             return Err(Problem::InvalidGrant);
         }
-        if now >= row.expires || self.holder(&row.name).is_none() {
+        if now >= row.expires || !self.still_held(&row) {
             self.grants
                 .end_grant(&row.grant_id)
                 .map_err(|e| Problem::logged(&e))?;

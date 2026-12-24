@@ -26,6 +26,8 @@ use serde::{Deserialize, Serialize};
 use crate::setup::Secret;
 
 mod addresses;
+mod sign_in_end;
+mod windows_shares;
 pub use addresses::MailDomain;
 
 /// Where `modules/identity.nix` points LosOS Login.
@@ -81,12 +83,24 @@ pub struct Record {
     /// for everyone who signed up on this box.
     #[serde(default, rename = "vouchedSequence")]
     pub vouched_sequence: u64,
+    /// Sign-ins from before this second (Unix time) are over, whether or
+    /// not they were used since: when the account was last taken away.
+    #[serde(
+        default,
+        rename = "signInsFrom",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub sign_ins_from: Option<u64>,
 }
 
 #[derive(Debug, Default, Serialize, Deserialize)]
 struct Document {
     #[serde(default)]
     users: BTreeMap<String, Record>,
+    /// When a removed name was given up, so an account made under it later
+    /// does not take over its sign-ins.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    removed: BTreeMap<String, u64>,
 }
 
 /// A change to the people file that cannot be made, in words the Users pane
@@ -158,20 +172,6 @@ pub struct Listed {
     pub email: String,
     pub groups: Vec<String>,
     pub disabled: bool,
-}
-
-/// Everyone in `doc`, as the Windows shares need them.
-fn accounts(doc: &Document) -> Vec<crate::windows::Account> {
-    doc.users
-        .iter()
-        .map(|(name, r)| crate::windows::Account {
-            name: name.clone(),
-            display_name: r.displayname.clone(),
-            groups: r.groups.clone(),
-            disabled: r.disabled,
-            hash: r.password.clone(),
-        })
-        .collect()
 }
 
 /// Whether anyone enabled in `doc` is an administrator.
@@ -322,53 +322,6 @@ impl People {
         people
     }
 
-    /// The same file, with the Windows shares kept by `windows`.
-    #[must_use]
-    pub fn with_windows(mut self, windows: crate::windows::Windows) -> People {
-        self.windows = Some(windows);
-        self
-    }
-
-    /// Whether the Windows shares are on.
-    pub(crate) fn windows_on(&self) -> bool {
-        self.windows.is_some()
-    }
-
-    /// Where `name` stands with Windows, while the shares are on.
-    /// # Errors
-    /// When the people file cannot be read.
-    pub fn windows_status(&self, name: &str) -> anyhow::Result<Option<crate::windows::Status>> {
-        let Some(windows) = &self.windows else {
-            return Ok(None);
-        };
-        let _g = self.lock.lock().unwrap_or_else(PoisonError::into_inner);
-        let doc = self.read()?;
-        Ok(accounts(&doc)
-            .into_iter()
-            .find(|a| a.name == name)
-            .map(|a| windows.status(&a)))
-    }
-
-    /// Write what Samba reads from the file as it is: once at start, since
-    /// its accounts live on /run.
-    pub(crate) fn sync_windows(&self) -> anyhow::Result<()> {
-        if let Some(windows) = &self.windows {
-            let _g = self.lock.lock().unwrap_or_else(PoisonError::into_inner);
-            windows.sync(&accounts(&self.read()?));
-        }
-        Ok(())
-    }
-
-    /// `secret` is `name`'s password in `doc`: Windows may take it too.
-    fn learn_windows(&self, doc: &Document, name: &str, secret: &Secret) {
-        if let Some(windows) = &self.windows {
-            let all = accounts(doc);
-            if let Some(account) = all.iter().find(|a| a.name == name) {
-                windows.learn(account, secret, &all);
-            }
-        }
-    }
-
     pub fn path(&self) -> &Path {
         &self.path
     }
@@ -428,7 +381,7 @@ impl People {
             std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o640))?;
         }
         if let Some(windows) = &self.windows {
-            windows.sync(&accounts(doc));
+            windows.sync(&doc.accounts())?;
         }
         Ok(())
     }
@@ -551,7 +504,7 @@ impl People {
         if record.groups.iter().any(|g| g == OWNER) {
             return Err(Refused::Owner(name.to_string()).into());
         }
-        doc.users.remove(name);
+        doc.give_up(name);
         if !any_admin(&doc) {
             return Err(Refused::LastAdmin.into());
         }
@@ -620,7 +573,7 @@ impl People {
         if record.disabled == disabled {
             return Ok(());
         }
-        record.disabled = disabled;
+        record.set_disabled(disabled);
         if !any_admin(&doc) {
             return Err(Refused::LastAdmin.into());
         }
@@ -681,6 +634,7 @@ impl People {
         if doc.users.contains_key(name) {
             return Err(Refused::Taken(name.to_string()).into());
         }
+        let sign_ins_from = doc.take_over(name);
         doc.users.insert(
             name.to_string(),
             Record {
@@ -694,6 +648,7 @@ impl People {
                 email: email.to_string(),
                 groups: groups.iter().map(ToString::to_string).collect(),
                 vouched_sequence: 0,
+                sign_ins_from,
             },
         );
         self.write(&doc)?;
@@ -784,6 +739,7 @@ impl People {
         } else {
             let seed = rand::random::<[u8; 32]>();
             let secret = Secret::new(&crate::io_backend::hex(&seed));
+            let sign_ins_from = doc.take_over(name);
             doc.users.insert(
                 name.to_string(),
                 Record {
@@ -793,6 +749,7 @@ impl People {
                     email: email.to_string(),
                     groups,
                     vouched_sequence: sequence,
+                    sign_ins_from,
                 },
             );
         }
@@ -878,18 +835,6 @@ impl People {
             self.learn_windows(&doc, name, secret);
         }
         Ok(ok)
-    }
-
-    /// A password checked outside the lock against the hash
-    /// [`People::with_hash`] gave (`crate::cloud_share`) turned out right.
-    pub(crate) fn password_checked(&self, name: &str, secret: &Secret) {
-        if self.windows.is_none() {
-            return;
-        }
-        let _g = self.lock.lock().unwrap_or_else(PoisonError::into_inner);
-        if let Ok(doc) = self.read() {
-            self.learn_windows(&doc, name, secret);
-        }
     }
 
     /// Replace `name`'s password.

@@ -1,6 +1,8 @@
 import { useSyncExternalStore } from "react";
 import type { NotificationAction } from "@/lib/notification-actions";
+import { followNotificationOwner, notificationOwner } from "@/lib/notification-owner";
 import {
+  dropSharedHistory,
   emptyHistory,
   type NotificationEntry,
   type NotificationSource,
@@ -8,6 +10,7 @@ import {
   type NotificationTone,
   readState,
   Store,
+  writeState,
 } from "@/lib/notification-record";
 
 export type { NotificationEntry, NotificationSource } from "@/lib/notification-record";
@@ -24,7 +27,11 @@ export type { NotificationEntry, NotificationSource } from "@/lib/notification-r
  * A plain external store, like lib/theme.ts and ui/corner.ts: the bell and any
  * other part of the shell read one snapshot, while toast.tsx can write it
  * from a plain function outside React. localStorage is the whole persistence
- * story; no daemon or API is involved. */
+ * story; no daemon or API is involved.
+ *
+ * The list is the signed-in person's (lib/notification-owner.ts). Another
+ * person on the same browser gets their own, and what this page holds in
+ * memory goes when the person does. */
 
 export interface RecordNotificationInput {
   /** A name for the event itself: every tab that hears of it records it once. */
@@ -37,48 +44,72 @@ export interface RecordNotificationInput {
 }
 
 let state: NotificationState = emptyHistory;
-let loaded = false;
+let owner: string | null = null;
+/** Whether this page has known a person yet. */
+let met = false;
 let sequence = 0;
 const listeners = new Set<() => void>();
+let unwatch = (): void => undefined;
 
+/** The history of whoever is here now. What came in before the page first
+ *  knew them is theirs too; what comes in after they left is nobody's. */
 function current(): NotificationState {
-  if (!loaded) {
-    loaded = true;
-    state = readState();
+  const now = notificationOwner();
+  if (now === owner) return state;
+  const early = met ? [] : state.entries;
+  owner = now;
+  state = now === null ? emptyHistory : readState(now);
+  if (!met) dropSharedHistory();
+  met = true;
+  if (now !== null && early.length > 0) {
+    const known = state.entries.filter((entry) => !early.some((one) => one.id === entry.id));
+    state = { ...state, entries: [...early, ...known].slice(0, Store.MaxEntries) };
+    writeState(now, state);
   }
   return state;
 }
 
 /** The history with what other tabs added, before this one adds to it. */
 function latest(): NotificationState {
-  const stored = readState();
+  const now = current();
+  if (owner === null) return now;
+  const stored = readState(owner);
   if (stored !== emptyHistory) state = stored;
-  return current();
+  return state;
 }
 
 function emit(next: NotificationState): void {
   state = next;
-  try {
-    window.localStorage.setItem(Store.Key, JSON.stringify(next));
-  } catch {
-    /* Storage can be full or refused; the in-memory list still works. */
-  }
+  if (owner !== null) writeState(owner, next);
+  tell();
+}
+
+function tell(): void {
   for (const listener of listeners) listener();
 }
 
 /** What another tab wrote: every tab of the box shows one history. */
 function follow(event: StorageEvent): void {
-  if (event.key !== Store.Key) return;
-  state = readState();
-  for (const listener of listeners) listener();
+  if (owner === null || event.key !== Store.Prefix + owner) return;
+  state = readState(owner);
+  tell();
+}
+
+function watch(): () => void {
+  window.addEventListener("storage", follow);
+  const leave = followNotificationOwner(tell);
+  return () => {
+    window.removeEventListener("storage", follow);
+    leave();
+  };
 }
 
 function subscribe(listener: () => void): () => void {
-  if (listeners.size === 0) window.addEventListener("storage", follow);
+  if (listeners.size === 0) unwatch = watch();
   listeners.add(listener);
   return () => {
     listeners.delete(listener);
-    if (listeners.size === 0) window.removeEventListener("storage", follow);
+    if (listeners.size === 0) unwatch();
   };
 }
 

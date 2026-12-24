@@ -18,12 +18,14 @@ mod fields;
 mod file;
 mod fragment;
 mod geom;
+mod history;
 mod input;
 mod model;
 mod pieces;
 mod shared;
 mod style;
 mod templates;
+mod weight;
 mod write;
 
 use diagram::Diagram;

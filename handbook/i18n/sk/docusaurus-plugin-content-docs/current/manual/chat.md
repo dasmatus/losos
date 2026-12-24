@@ -138,7 +138,8 @@ ukáže **Eva píše…**; zmizne, keď správu pošle alebo prestane písať.
 
 Obrázky, videá a súbory priložíte kancelárskou sponkou, vložením zo
 schránky alebo pretiahnutím. V šifrovanej miestnosti sa zašifrujú skôr, ako
-opustia váš prehliadač. Mikrofón nahrá hlasovú správu.
+opustia váš prehliadač. Mikrofón nahrá hlasovú správu. Video alebo zvuk nad
+4 MB sa načíta, až keď stlačíte prehrať.
 
 Ak má zariadenie LosOS Cloud, tlačidlo s oblakom vedľa sponky pošle súbory
 priamo z vášho Cloudu. Súbor, ktorý vám niekto pošle, má na svojej karte

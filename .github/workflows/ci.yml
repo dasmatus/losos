@@ -1134,15 +1134,11 @@ jobs:
               echo "- ${PROXY_URL}/updates/${channel}/x86_64/losos-registrar"
               echo "- ${PROXY_URL}/updates/${channel}/x86_64/install.mjs"
             fi
-            echo "- https://nightly.link/${REPO}/workflows/ci/${REF_NAME}/losos-pages-updates.zip (once this run is green)"
             echo "- $(cat SHA256SUMS)"
           } >> "$GITHUB_STEP_SUMMARY"
       # The same files as one zip: the GitHub Pages copy of the proxy serves
-      # main's at /proxy/updates/main/x86_64/, and the README and the
-      # handbook link nightly.link's
-      # workflows/ci/<branch>/losos-pages-updates.zip, which is the newest
-      # successful run's. 90 days, so the link outlives a long red stretch
-      # on main.
+      # main's at /proxy/updates/main/x86_64/. 90 days, so it outlives a
+      # long red stretch on main.
       - uses: actions/upload-artifact@v7
         with:
           name: losos-pages-updates

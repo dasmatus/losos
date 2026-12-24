@@ -135,10 +135,19 @@ redirects.
 - **Session.** Cookie `losos_session`, host-only, `Secure`, `HttpOnly`,
   `SameSite=Lax`: 12 h, 2 h of inactivity, one month with "keep me signed
   in" (`backend/src/signon/lifetime.rs`).
-- **Brute force.** Three wrong passwords within two minutes ban that name,
-  and separately that address, for five minutes
-  (`backend/src/signon/throttle.rs`). lososd's per-address throttle still
-  counts bad Bearer tokens.
+- **Brute force.** Three wrong passwords within two minutes ban the address
+  they came from for five minutes; a name is banned only after thirty, which
+  one address cannot reach (`backend/src/signon/throttle.rs`). A browser the
+  person signed in with before (cookie `losos_browser`,
+  `backend/src/signon/known_browsers.rs`) has three tries of its own and is
+  held to neither ban, so nobody can keep a person out by guessing. lososd's
+  per-address throttle still counts bad Bearer tokens.
+- **Taken away.** Disabling or removing an account ends its sessions and
+  tokens for good, also the ones nobody used meanwhile
+  (`backend/src/people/sign_in_end.rs`), and closes its open Windows shares
+  (`backend/src/windows/revoke.rs`).
+- **Signing out.** `GET /auth/logout` ends the session only when the browser
+  says a page of the box opened it; any other link shows a page that asks.
 - **Backup and erase.** The people file is in the backup and comes back on a
   restore. The factory wipe deletes it and LosOS Login's state.
 
@@ -244,11 +253,14 @@ policy); the admin page itself still cannot.
 ### The LAN
 
 `losos.tls.enable` (default on) serves HTTPS with a certificate the box
-generates (`modules/tls.nix`). The first-run wizard shows its fingerprint.
-ACME is not possible for a `.local` name.
+generates (`modules/tls.nix`). The first-run wizard hands the certificate out
+over plain http, and the box's own screen shows its fingerprint
+(`modules/console/certificate.nix`). ACME is not possible for a `.local` name.
 
 Until a client trusts that certificate, an attacker on the LAN who can
-ARP-spoof can intercept first use.
+ARP-spoof can intercept first use, and can swap the certificate for one of
+their own. Comparing the file with the screen is what catches that; the page
+offers no script to run and no fingerprint of its own.
 
 ### Physical access
 

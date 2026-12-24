@@ -32,7 +32,7 @@
 //! The owner's files are the `notshared` account's in LosOS Cloud, as on
 //! every other door (`modules/app-sign-in.nix`).
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::fmt::Write as _;
 use std::io::Write;
 use std::os::unix::fs::{MetadataExt, OpenOptionsExt};
@@ -43,6 +43,9 @@ use serde::{Deserialize, Serialize};
 
 use crate::people::{MARKS, OWNER};
 use crate::setup::Secret;
+
+mod revoke;
+mod smbd;
 
 /// The prefix of the accounts Samba knows people by.
 pub const ACCOUNT_PREFIX: &str = "losos-win-";
@@ -109,7 +112,9 @@ pub struct Windows {
     userdb: PathBuf,
     cloud: PathBuf,
     smbcontrol: Option<PathBuf>,
-    lock: Mutex<()>,
+    /// Shares taken away whose open connections still have to be closed.
+    /// Its lock is held around every write here.
+    closing: Mutex<BTreeSet<String>>,
 }
 
 impl Windows {
@@ -142,7 +147,7 @@ impl Windows {
             userdb,
             cloud,
             smbcontrol,
-            lock: Mutex::new(()),
+            closing: Mutex::default(),
         }
     }
 
@@ -169,7 +174,7 @@ impl Windows {
 
     /// Where `account` stands.
     pub(crate) fn status(&self, account: &Account) -> Status {
-        let _g = self.lock.lock().unwrap_or_else(PoisonError::into_inner);
+        let _g = self.closing.lock().unwrap_or_else(PoisonError::into_inner);
         let learned = self.read_learned();
         Status {
             ready: account.may_use()
@@ -185,7 +190,7 @@ impl Windows {
     /// one kept is already for that password. Then [`Windows::sync`].
     pub fn learn(&self, account: &Account, secret: &Secret, everyone: &[Account]) {
         {
-            let _g = self.lock.lock().unwrap_or_else(PoisonError::into_inner);
+            let _g = self.closing.lock().unwrap_or_else(PoisonError::into_inner);
             let mut learned = self.read_learned();
             if learned
                 .get(&account.name)
@@ -208,20 +213,18 @@ impl Windows {
                 return;
             }
         }
-        self.sync(everyone);
-    }
-
-    /// Write what Samba reads from `everyone`, and drop what a person no
-    /// longer may have.
-    pub fn sync(&self, everyone: &[Account]) {
-        let _g = self.lock.lock().unwrap_or_else(PoisonError::into_inner);
-        if let Err(e) = self.sync_locked(everyone) {
-            tracing::error!(error = ?e, "the Windows shares could not be written");
+        if let Err(e) = self.sync(everyone) {
+            tracing::error!(error = ?e, "an old Windows sign-in is still open");
         }
     }
 
-    fn sync_locked(&self, everyone: &[Account]) -> anyhow::Result<()> {
-        std::fs::create_dir_all(&self.dir)?;
+    /// Write what Samba reads from `everyone`. What a person no longer may
+    /// have goes first, so nothing that fails later can leave it open.
+    ///
+    /// # Errors
+    /// When Samba could not be kept from an access that was taken away.
+    pub fn sync(&self, everyone: &[Account]) -> anyhow::Result<()> {
+        let mut closing = self.closing.lock().unwrap_or_else(PoisonError::into_inner);
         let mut learned = self.read_learned();
         // Forget the hashes of people who are gone or changed their
         // password since: nothing may open a share with an old password.
@@ -231,14 +234,29 @@ impl Windows {
                 .iter()
                 .any(|a| a.name == *name && a.hash == l.argon)
         });
-        if learned.len() != before {
-            self.write_private(&self.learned_file(), &serde_json::to_vec_pretty(&learned)?)?;
-        }
         let ready: Vec<(&Account, &Learned)> = everyone
             .iter()
             .filter(|a| a.may_use())
             .filter_map(|a| learned.get(&a.name).map(|l| (a, l)))
             .collect();
+        self.revoke(&ready, &mut closing)?;
+        let forgot = learned.len() != before;
+        if let Err(e) = self.provide(&ready, forgot.then_some(&learned)) {
+            tracing::error!(error = ?e, "the Windows shares could not be written");
+        }
+        Ok(())
+    }
+
+    /// Write what the people in `ready` need, and `learned` when it changed.
+    fn provide(
+        &self,
+        ready: &[(&Account, &Learned)],
+        learned: Option<&BTreeMap<String, Learned>>,
+    ) -> anyhow::Result<()> {
+        std::fs::create_dir_all(&self.dir)?;
+        if let Some(learned) = learned {
+            self.write_private(&self.learned_file(), &serde_json::to_vec_pretty(learned)?)?;
+        }
 
         // The cloud's own user, who owns its store and every file in it.
         let store = std::fs::metadata(&self.cloud)?;
@@ -278,9 +296,9 @@ impl Windows {
         changed |= Self::replace(&self.dir.join("smbpasswd"), passwd.as_bytes(), 0o600)?;
         changed |= Self::replace(&self.dir.join("users.map"), map.as_bytes(), 0o644)?;
         changed |= Self::replace(&self.dir.join("shares.conf"), shares.as_bytes(), 0o644)?;
-        changed |= self.write_userdb(&ready)?;
+        changed |= self.write_userdb(ready)?;
         if changed {
-            self.reload();
+            self.smbd().reload();
         }
         Ok(())
     }
@@ -414,27 +432,6 @@ impl Windows {
         std::fs::set_permissions(&tmp, std::fs::Permissions::from_mode(mode))?;
         std::fs::rename(&tmp, path)?;
         Ok(())
-    }
-
-    /// Have smbd read its configuration again now rather than at its next
-    /// look. Samba reads the password file on every sign-in anyway.
-    fn reload(&self) {
-        let Some(program) = &self.smbcontrol else {
-            return;
-        };
-        match std::process::Command::new(program)
-            // smbd and the helpers that list the shares.
-            .args(["all", "reload-config"])
-            .stdin(std::process::Stdio::null())
-            .stdout(std::process::Stdio::null())
-            .stderr(std::process::Stdio::null())
-            .status()
-        {
-            Ok(s) if s.success() => {}
-            // Not running yet: it reads the files when it starts.
-            Ok(_) => tracing::debug!("smbd did not take the reload"),
-            Err(e) => tracing::warn!(error = %e, "smbcontrol could not be run"),
-        }
     }
 }
 
@@ -577,6 +574,8 @@ mod tests {
     use crate::people::{LOCKED, TWO_FACTOR};
     #[cfg(test)]
     mod share_lifecycle;
+    #[cfg(test)]
+    mod share_revoked;
 
     fn hex(b: &[u8]) -> String {
         crate::io_backend::hex(b)

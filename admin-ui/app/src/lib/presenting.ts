@@ -1,3 +1,5 @@
+import { CaptureLock } from "./capture-lock";
+
 /* Presentation mode: while the screen may be seen by others, everything
  * marked `data-private` (styles/presenting.css) is painted as a striped bar.
  *
@@ -7,7 +9,9 @@
  *            kept in localStorage so every tab and the next load follow it.
  *   capture  a LosOS page of this box is sharing the screen (a call's
  *            screen share): `holdCapture` beats on a BroadcastChannel, and
- *            every page of the box hears it.
+ *            every page of the box hears it. A page just opened has heard
+ *            nothing yet, so it asks lib/capture-lock.ts first and hides
+ *            everything until it is told (`asking`, a few milliseconds).
  *   system   a native shell said the system records or mirrors the
  *            screen, by a `losos:os-capture` event (none sends it yet).
  *
@@ -16,7 +20,7 @@
  * before the first paint, so a reload while presenting never flashes a
  * secret. This file stays free of React for that reason. */
 
-export type PresentingSource = "manual" | "capture" | "system";
+export type PresentingSource = "manual" | "capture" | "system" | "asking";
 
 enum Name {
   Stored = "losos-presenting",
@@ -38,21 +42,47 @@ interface Shared {
   system: boolean;
   heardCapture: number;
   watching: boolean;
+  /** Not known yet whether another page shares the screen. */
+  asking: boolean;
+  /** The switch, while storage does not hold it; null once it does. */
+  unkept: boolean | null;
 }
 
 class Presenting {
   static get shared(): Shared {
     const host = globalThis as { __LOSOS_PRESENTING__?: Shared };
-    host.__LOSOS_PRESENTING__ ??= { system: false, heardCapture: 0, watching: false };
+    host.__LOSOS_PRESENTING__ ??= { system: false, heardCapture: 0, watching: false, asking: false, unkept: null };
     return host.__LOSOS_PRESENTING__;
   }
 
   static manual(): boolean {
+    return Presenting.shared.unkept ?? Presenting.stored() === true;
+  }
+
+  /** What storage says of the switch; null when it cannot be read. */
+  static stored(): boolean | null {
     try {
-      return globalThis.localStorage?.getItem(Name.Stored) === "on";
+      const store = globalThis.localStorage;
+      return store ? store.getItem(Name.Stored) === "on" : null;
     } catch {
-      return false;
+      return null;
     }
+  }
+
+  static onStorage(event: StorageEvent): void {
+    if (event.key !== Name.Stored) return;
+    Presenting.shared.unkept = null;
+    Presenting.apply();
+  }
+
+  /** Hide everything until it is known that no other page shares the screen. */
+  static async ask(): Promise<void> {
+    if (!CaptureLock.possible) return;
+    Presenting.shared.asking = true;
+    Presenting.apply();
+    if (await CaptureLock.held()) Presenting.shared.heardCapture = Date.now();
+    Presenting.shared.asking = false;
+    Presenting.apply();
   }
 
   static sources(): PresentingSource[] {
@@ -60,6 +90,7 @@ class Presenting {
     if (Presenting.manual()) out.push("manual");
     if (Date.now() - Presenting.shared.heardCapture < Beat.Trusted) out.push("capture");
     if (Presenting.shared.system) out.push("system");
+    if (Presenting.shared.asking) out.push("asking");
     return out;
   }
 
@@ -109,8 +140,9 @@ export function setManualPresenting(on: boolean): void {
     if (on) globalThis.localStorage?.setItem(Name.Stored, "on");
     else globalThis.localStorage?.removeItem(Name.Stored);
   } catch {
-    // Storage refused (a private window's quota): the switch lasts this page.
+    // Storage refused: the switch lasts as long as this page.
   }
+  Presenting.shared.unkept = Presenting.stored() === on ? null : on;
   Presenting.apply();
 }
 
@@ -129,7 +161,7 @@ export function watchPresenting(): void {
   if (Presenting.shared.watching || typeof window === "undefined") return;
   Presenting.shared.watching = true;
   window.addEventListener("keydown", Presenting.onKey, true);
-  window.addEventListener("storage", (event) => event.key === Name.Stored && Presenting.apply());
+  window.addEventListener("storage", Presenting.onStorage);
   window.addEventListener(Name.System, Presenting.onSystem);
   Presenting.openChannel()?.addEventListener("message", () => {
     Presenting.shared.heardCapture = Date.now();
@@ -138,6 +170,8 @@ export function watchPresenting(): void {
   // A beat that stops (the sharing tab closed) ages out here.
   window.setInterval(Presenting.apply, Beat.Every);
   Presenting.apply();
+  // After the channel is open: a share that starts from here on is heard.
+  void Presenting.ask();
 }
 
 /** Say "this box's screen is being shared" for as long as `track` lives.
@@ -150,10 +184,12 @@ export function holdCapture(track: MediaStreamTrack): () => void {
     Presenting.apply();
   };
   beat();
+  const unlock = CaptureLock.hold(beat);
   const timer = window.setInterval(beat, Beat.Every);
   const release = () => {
     window.clearInterval(timer);
     channel?.close();
+    unlock();
     track.removeEventListener("ended", release);
     Presenting.shared.heardCapture = 0;
     Presenting.apply();

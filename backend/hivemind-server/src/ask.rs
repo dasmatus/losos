@@ -1,6 +1,8 @@
 //! `losos-hivemind ask <word>...`: one line to the control socket and its
 //! answer on stdout, for lososd's hive plugin, which reaches programs but
 //! not sockets. It runs as root under lososd, the socket's only opener.
+//! `losos-hivemind ask -` reads the words from stdin, separated by tabs: a
+//! pairing code among a program's arguments is open to every process.
 
 use std::io::{BufRead, BufReader, Write};
 use std::os::unix::net::UnixStream;
@@ -20,6 +22,25 @@ impl Ask {
                 words: words.to_vec(),
             }),
             _ => None,
+        }
+    }
+
+    /// The same question, its words read from `input` when it is a lone `-`.
+    /// Input that ends early or runs too long is no question.
+    #[must_use]
+    pub fn or_from(self, input: impl BufRead) -> Self {
+        if self.words != ["-"] {
+            return self;
+        }
+        let longest = 64 * 1024;
+        let mut line = String::new();
+        let read = input.take(longest).read_line(&mut line);
+        let words = match (read, line.strip_suffix('\n')) {
+            (Ok(_), Some(words)) if !words.is_empty() => words.split('\t').map(Into::into),
+            _ => return Self { words: Vec::new() },
+        };
+        Self {
+            words: words.collect(),
         }
     }
 

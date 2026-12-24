@@ -16,6 +16,9 @@ pub struct Page {
     pub name: String,
     /// A line to show above the form.
     pub notice: Option<Notice>,
+    /// What shows that the form comes from this page
+    /// ([`super::form_proof`]).
+    pub proof: String,
 }
 
 /// Why the form is shown again.
@@ -89,10 +92,12 @@ impl Page {
         }
         let target = self.target.as_deref().map_or_default(Self::escape);
         let name = Self::escape(&self.name);
+        let proof = Self::escape(&self.proof);
         let _ = write!(
             html,
             r#"<form method="post" action="/auth/" class="form">
 <input type="hidden" name="rd" value="{target}">
+<input type="hidden" name="proof" value="{proof}">
 <label class="field"><span>Sign-in name</span>
 <input name="username" value="{name}" autocomplete="username" autocapitalize="none" spellcheck="false" required autofocus></label>
 <label class="field"><span>Password</span>
@@ -128,6 +133,7 @@ mod tests {
             target: Some("/x?a=1&b=\"2\"".into()),
             name: "<script>alert(1)</script>".into(),
             notice: Some(Notice::Refused),
+            proof: String::new(),
         }
         .render();
         assert!(!page.contains("<script>"));

@@ -74,7 +74,8 @@ Stručne:
    v tej istej sieti nájdu edge cez mDNS bez akejkoľvek konfigurácie. Ak
    edge *nie je* v tej istej sieti, zadajte jeho adresu v Nastavenia →
    Rozšírené, v `losos.edgeGateway.registrarUrl`. Ohlasovania mDNS neprejdú cez
-   routery.
+   routery. Adresa na internete musí začínať `https://`; `http://` funguje
+   len v súkromnej sieti.
 
 ## Správa zariadení z edge \{#managing-the-boxes-from-the-edge}
 

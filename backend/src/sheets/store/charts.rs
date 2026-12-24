@@ -1,9 +1,12 @@
 //! A sheet's charts: only their definitions; the values stay in the cells.
 
-use super::{clean_name, id_ok, new_id, table, Store, CHART_TYPES};
+use super::{clean_name, id_ok, table, Store, CHART_TYPES};
 use crate::cloud::convert::Index;
+use keep::ChartLimit;
 use rusqlite::params;
 use serde_json::{json, Value};
+
+mod keep;
 
 impl Store {
     /// Charts: only the definition is stored, the values stay in the typed
@@ -15,10 +18,12 @@ impl Store {
         let _ = table(sheet)?;
         let mut stmt = self
             .conn
-            .prepare("SELECT id, definition FROM cell_charts WHERE sheet = ?1 ORDER BY rowid")
+            .prepare(
+                "SELECT id, definition FROM cell_charts WHERE sheet = ?1 ORDER BY rowid LIMIT ?2",
+            )
             .map_err(|e| e.to_string())?;
         let entries = stmt
-            .query_map(params![sheet], |r| {
+            .query_map(params![sheet, ChartLimit::PerSheet as i64], |r| {
                 Ok((r.get::<_, String>(0)?, r.get::<_, String>(1)?))
             })
             .map_err(|e| e.to_string())?;
@@ -37,7 +42,8 @@ impl Store {
     }
 
     /// Writes one bounded chart definition. A request may omit the id to have
-    /// one assigned, or send an existing 16-hex id to replace that chart.
+    /// one assigned, or send a 16-hex id to replace that chart or put back
+    /// one that was removed.
     /// # Errors
     /// A workbook, sheet or row that is not there, or a database error.
     pub fn set_chart(&mut self, sheet: &str, value: &Value) -> Result<Value, String> {
@@ -104,26 +110,7 @@ impl Store {
         if stored.len() > 4096 {
             return Err("chart definition is too large".to_string());
         }
-        let count: i64 = self
-            .conn
-            .query_row(
-                "SELECT COUNT(*) FROM cell_charts WHERE sheet = ?1",
-                params![sheet],
-                |r| r.get(0),
-            )
-            .map_err(|e| e.to_string())?;
-        if count >= 30 && id.is_none() {
-            return Err("too many charts on this sheet".to_string());
-        }
-        let id = id.unwrap_or_else(new_id);
-        let tx = self.conn.transaction().map_err(|e| e.to_string())?;
-        tx.execute(
-            "INSERT INTO cell_charts (id, sheet, definition) VALUES (?1, ?2, ?3)
-             ON CONFLICT (id) DO UPDATE SET sheet = excluded.sheet, definition = excluded.definition",
-            params![id, sheet, stored],
-        )
-        .map_err(|e| e.to_string())?;
-        tx.commit().map_err(|e| e.to_string())?;
+        let id = self.keep_chart(sheet, id, &stored)?;
         Ok(json!({
             "id": id,
             "sheet": sheet,

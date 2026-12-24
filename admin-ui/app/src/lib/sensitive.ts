@@ -6,6 +6,10 @@
  * anywhere to be checked. What is found is named by its last four
  * characters only. */
 
+import { ibansIn } from "./iban";
+
+export { ibanValid } from "./iban";
+
 export type DetailKind = "card" | "iban" | "document" | "birthNumber" | "ssn";
 
 export interface Detail {
@@ -45,27 +49,6 @@ function cardNetwork(n: string): boolean {
   if ((p3 >= 300 && p3 <= 305) || p2 === 36 || p2 === 38 || p2 === 39) return len >= 14; // Diners Club
   if (p2 === 50 || (p2 >= 56 && p2 <= 69)) return len >= 13; // Maestro
   return false;
-}
-
-/* IBAN lengths by country, from the SWIFT registry. */
-const IBAN_LENGTH: Record<string, number> = {
-  AD: 24, AE: 23, AL: 28, AT: 20, AZ: 28, BA: 20, BE: 16, BG: 22, BH: 22, BR: 29, BY: 28, CH: 21, CR: 22,
-  CY: 28, CZ: 24, DE: 22, DK: 18, DO: 28, EE: 20, EG: 29, ES: 24, FI: 18, FO: 18, FR: 27, GB: 22, GE: 22,
-  GI: 23, GL: 18, GR: 27, GT: 28, HR: 21, HU: 28, IE: 22, IL: 23, IQ: 23, IS: 26, IT: 27, JO: 30, KW: 30,
-  KZ: 20, LB: 28, LC: 32, LI: 21, LT: 20, LU: 20, LV: 21, MC: 27, MD: 24, ME: 22, MK: 19, MR: 27, MT: 31,
-  MU: 30, NL: 18, NO: 15, PK: 24, PL: 28, PS: 29, PT: 25, QA: 29, RO: 24, RS: 22, SA: 24, SC: 31, SE: 24,
-  SI: 19, SK: 24, SM: 27, ST: 25, SV: 28, TL: 23, TN: 24, TR: 26, UA: 29, VA: 22, VG: 24, XK: 20,
-};
-
-/** ISO 7064 mod 97-10, as an IBAN is checked. */
-export function ibanValid(iban: string): boolean {
-  const moved = iban.slice(4) + iban.slice(0, 4);
-  let rest = 0;
-  for (const ch of moved) {
-    const value = ch >= "A" ? ch.charCodeAt(0) - 55 : ch.charCodeAt(0) - 48;
-    rest = value > 9 ? (rest * 100 + value) % 97 : (rest * 10 + value) % 97;
-  }
-  return rest === 1;
 }
 
 /** ICAO 9303's check digit: weights 7, 3, 1; A is 10, < is 0. */
@@ -143,7 +126,6 @@ const SSN = /(?<![\d-])(\d{3})-(\d{2})-(\d{4})(?![\d-])/g;
 /* Thirteen to nineteen digits in one run, single spaces or dashes between
  * groups, with no digit or letter right before and no digit right after. */
 const CARD = /(?<!\d[ -]?)(?<![\p{L}])(?:\d[ -]?){12,18}\d(?![ -]?\d)/gu;
-const IBAN = /(?<![\p{L}\p{N}])([A-Za-z]{2})(\d{2})((?: ?[A-Za-z0-9]){10,32})/gu;
 
 /** Where one private detail sits in a text. */
 export interface DetailSpan extends Detail {
@@ -169,19 +151,7 @@ function scan(text: string): Found[] {
     if (luhn(digits) && cardNetwork(digits) && !/^(\d)\1+$/.test(digits)) add("card", digits, m.index, m.index + m[0].length);
   }
 
-  for (const m of text.matchAll(IBAN)) {
-    const country = (m[1] as string).toUpperCase();
-    const length = IBAN_LENGTH[country];
-    if (length === undefined) continue;
-    const compact = `${country}${m[2]}${(m[3] as string).replace(/ /g, "")}`.toUpperCase();
-    if (compact.length < length) continue;
-    const iban = compact.slice(0, length);
-    if (!/^[A-Z]{2}\d{2}[A-Z0-9]+$/.test(iban) || !ibanValid(iban)) continue;
-    // Where the IBAN's last character is in the text, spaces counted.
-    let end = m.index;
-    for (let seen = 0; seen < length; end++) if (text[end] !== " ") seen++;
-    add("iban", iban, m.index, end);
-  }
+  for (const { iban, start, end } of ibansIn(text)) add("iban", iban, start, end);
 
   // A machine-readable zone, line by line. An ID card's zone has its number
   // on one line and the dates on the next: both are blacked out, and the

@@ -196,7 +196,7 @@ await check('the History clone address and Problems report body are wrapped Code
   await page.route('**/api/settings', (route) => json(route, 200, SETTINGS));
   await page.route('**/api/state', (route) => json(route, 200, { mode: 'local', sharing: false }));
   await page.route('**/api/status', (route) => json(route, 200, { state: 'idle', progress: 0, message: '' }));
-  const clone = `${origin}/git/notshared/losos-config.git`;
+  const clone = `${origin}/repos/notshared/losos-config.git`;
   await page.route('**/api/config', (route) =>
     json(route, 200, {
       enabled: true,

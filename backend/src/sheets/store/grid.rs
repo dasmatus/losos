@@ -1,16 +1,24 @@
 //! The grid view of a sheet: its rows read, its formulas computed, its
 //! styles and merges laid on.
 
-use super::{field_letter, json_value, table, Field, FieldKind, Store, QUERY_LIMIT};
+use super::{field_letter, json_value, table, Field, Store};
 use crate::cloud::convert::Unsigned;
+use formulas::Formulas;
 use rusqlite::types::Value as Sql;
 use serde_json::{json, Value};
 use std::collections::BTreeMap;
 
+mod formulas;
 mod layout;
+mod reads;
 
 /// A row as read: its number and each column's `raw` and `value`.
 type RawRow = (u64, BTreeMap<String, Value>);
+
+/// How much of a sheet the grid shows.
+enum GridLimit {
+    Rows = 10_000,
+}
 
 impl Store {
     /// The grid view: one object per row, with both the stored source and
@@ -23,7 +31,7 @@ impl Store {
         let fields = self.fields(sheet)?;
         let read = self.read_rows(&t, &fields)?;
         let (mut out, all) = Self::grid_of(&fields, read);
-        Self::compute(&fields, &mut out, &all);
+        Formulas::new(all).fill(&fields, &mut out);
         self.lay_styles(sheet, &fields, &mut out)?;
         self.lay_merges(sheet, &fields, &mut out)?;
         Ok(out)
@@ -38,7 +46,7 @@ impl Store {
         let sql = format!(
             "SELECT {} FROM \"{table}\" ORDER BY \"_row\" LIMIT {}",
             select.join(", "),
-            QUERY_LIMIT * 20
+            GridLimit::Rows as usize
         );
         let mut stmt = self.conn.prepare(&sql).map_err(|e| e.to_string())?;
         let columns: Vec<String> = stmt.column_names().map(str::to_string).collect();
@@ -61,7 +69,7 @@ impl Store {
             })
             .map_err(|e| e.to_string())?;
         mapped
-            .take(QUERY_LIMIT * 20)
+            .take(GridLimit::Rows as usize)
             .collect::<Result<_, _>>()
             .map_err(|e| e.to_string())
     }
@@ -114,49 +122,5 @@ impl Store {
             all.push(Value::Object(values));
         }
         (out, all)
-    }
-
-    /// Values are computed here with the same engine the WASM page uses,
-    /// so a formula can differ row by row and a cross-row reference sees
-    /// the committed table, not a snapshot of the first row.
-    fn compute(fields: &[Field], out: &mut [Value], all: &[Value]) {
-        let table = Value::Array(all.to_vec());
-        for (index, row) in out.iter_mut().enumerate() {
-            let Some(number) = row.get("_row").and_then(Value::as_u64) else {
-                continue;
-            };
-            let Some(cells) = row.get_mut("cells").and_then(Value::as_object_mut) else {
-                continue;
-            };
-            for field in fields.iter().filter(|f| f.kind == FieldKind::Formula) {
-                let Some(source) = cells
-                    .get(&field.column)
-                    .and_then(|c| c.get("raw"))
-                    .and_then(Value::as_str)
-                else {
-                    continue;
-                };
-                let current = &all[index];
-                match losos_sheets_core::Formula::evaluate(
-                    source,
-                    &current.to_string(),
-                    &table.to_string(),
-                ) {
-                    Ok(text) => {
-                        if let Ok(value) = serde_json::from_str::<Value>(&text) {
-                            if let Some(Value::Object(cell)) = cells.get_mut(&field.column) {
-                                cell.insert("value".to_string(), value);
-                            }
-                        }
-                    }
-                    Err(e) => {
-                        if let Some(Value::Object(cell)) = cells.get_mut(&field.column) {
-                            cell.insert("error".to_string(), json!(e));
-                        }
-                        let _ = number;
-                    }
-                }
-            }
-        }
     }
 }

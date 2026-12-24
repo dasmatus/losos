@@ -137,7 +137,8 @@ typing.
 
 Attach pictures, videos and files with the paper clip, by pasting or by
 dragging them in. In an encrypted room they are encrypted before they leave
-your browser. The microphone records a voice message.
+your browser. The microphone records a voice message. A video or sound over
+4 MB loads when you press play.
 
 With LosOS Cloud on the box, the cloud button next to the paper clip sends
 files straight from your Cloud. A file someone sends you has a cloud button

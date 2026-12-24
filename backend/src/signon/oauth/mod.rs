@@ -28,6 +28,7 @@ use crate::people::{People, Person, LOCKED};
 use crate::signon::rules::Level;
 use clients::Clients;
 use store::Grants;
+use token_rows::TokenRow;
 
 /// What the token endpoint hands out.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -74,6 +75,16 @@ impl Oauth {
             None
         })?;
         (!person.groups.iter().any(|group| group == LOCKED)).then_some(person)
+    }
+
+    /// Whether whoever `row` was issued to may still hold it: also not when
+    /// their account was disabled or removed since, and is back.
+    pub(crate) fn still_held(&self, row: &TokenRow) -> bool {
+        self.holder(&row.name).is_some()
+            && self
+                .people
+                .holding(&row.name, row.issued)
+                .is_ok_and(|person| person.is_some())
     }
 
     /// The display name of client `id`, for the approval page.

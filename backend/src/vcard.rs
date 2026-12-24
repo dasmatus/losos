@@ -19,7 +19,9 @@
 //! cannot grow one contact without end.
 
 use base64::Engine;
+use labels::Labels;
 use serde::{Deserialize, Serialize};
+use unfold::Unfold;
 
 /// The longest text a field keeps, in characters.
 pub const MAX_FIELD: usize = 500;
@@ -251,7 +253,7 @@ pub(crate) fn parse(bytes: &[u8]) -> Parsed {
     let mut out = Parsed::default();
     let mut lines: Vec<Line> = Vec::new();
     let mut depth = 0usize;
-    for raw in unfold(&text) {
+    for raw in Unfold::lines(&text) {
         let Some(line) = Line::read(&raw) else {
             continue;
         };
@@ -391,42 +393,6 @@ impl Line {
     }
 }
 
-/// Lines with folding undone: a line that starts with a space or a tab
-/// continues the one before, and a quoted-printable line that ends in `=`
-/// continues on the next.
-fn unfold(text: &str) -> Vec<String> {
-    let mut out: Vec<String> = Vec::new();
-    let mut soft = false;
-    for line in text.split('\n') {
-        let line = line.strip_suffix('\r').unwrap_or(line);
-        match out.last_mut() {
-            Some(last) if soft => last.push_str(line),
-            Some(last) if line.starts_with(' ') || line.starts_with('\t') => {
-                last.push_str(&line[1..]);
-            }
-            _ if line.trim().is_empty() => {
-                soft = false;
-                continue;
-            }
-            _ => out.push(line.to_string()),
-        }
-        soft = false;
-        if let Some(last) = out.last_mut() {
-            if last.ends_with('=') && qp_line(last) {
-                last.pop();
-                soft = true;
-            }
-        }
-    }
-    out
-}
-
-/// Whether a line's parameters say quoted-printable.
-fn qp_line(line: &str) -> bool {
-    let head = line.split(':').next().unwrap_or("").to_ascii_uppercase();
-    head.contains("QUOTED-PRINTABLE")
-}
-
 fn quoted_printable(s: &str) -> Vec<u8> {
     let b = s.as_bytes();
     let mut out = Vec::with_capacity(b.len());
@@ -561,36 +527,8 @@ fn label_word(s: &str) -> String {
     }
 }
 
-/// The label of a line: its group's `X-ABLabel` if it has one, else the
-/// first TYPE that names a kind rather than a format.
-fn label_of(line: &Line, labels: &[(String, String)]) -> String {
-    const KINDS: [&str; 7] = ["cell", "mobile", "work", "home", "fax", "pager", "main"];
-    if !line.group.is_empty() {
-        if let Some((_, l)) = labels
-            .iter()
-            .find(|(g, _)| g.eq_ignore_ascii_case(&line.group))
-        {
-            return label_word(l);
-        }
-    }
-    let types = line.types();
-    for k in KINDS {
-        if types.iter().any(|t| t == k) {
-            return label_word(k);
-        }
-    }
-    if types.iter().any(|t| t == "other") {
-        return "other".into();
-    }
-    String::new()
-}
-
 fn card(lines: &[Line]) -> Option<Card> {
-    let labels: Vec<(String, String)> = lines
-        .iter()
-        .filter(|l| l.name == "X-ABLABEL" && !l.group.is_empty())
-        .map(|l| (l.group.clone(), l.text()))
-        .collect();
+    let labels = Labels::of(lines);
     let mut contact = Contact::default();
     let mut photo = None;
     for line in lines {
@@ -798,7 +736,7 @@ fn is_read(l: &Line) -> bool {
 pub(crate) fn rewrite(original: &str, o: &Out<'_>, v: Version, keep_photo: bool) -> String {
     let mut lines: Vec<(String, Line)> = Vec::new();
     let mut depth = 0usize;
-    for raw in unfold(original.strip_prefix('\u{feff}').unwrap_or(original)) {
+    for raw in Unfold::lines(original.strip_prefix('\u{feff}').unwrap_or(original)) {
         let Some(line) = Line::read(&raw) else {
             continue;
         };
@@ -843,7 +781,7 @@ pub(crate) fn rewrite(original: &str, o: &Out<'_>, v: Version, keep_photo: bool)
 /// The version a stored card is written in: 4.0 when it says so, 3.0
 /// for everything else (2.1 is not kept as it was).
 pub(crate) fn version_of(text: &str) -> Version {
-    let four = unfold(text).iter().any(|l| {
+    let four = Unfold::lines(text).iter().any(|l| {
         let l = l.trim().to_ascii_uppercase();
         l == "VERSION:4.0"
     });
@@ -854,7 +792,9 @@ pub(crate) fn version_of(text: &str) -> Version {
     }
 }
 
+mod labels;
 mod read;
+mod unfold;
 mod write;
 
 #[cfg(test)]

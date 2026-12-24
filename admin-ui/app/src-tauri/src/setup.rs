@@ -4,7 +4,7 @@
 use std::path::PathBuf;
 
 use losos::app::Program;
-use losos::self_update::release::Release;
+use losos::self_update::release::{Machine, Release};
 use serde::Deserialize;
 use serde_json::{json, Value};
 use tauri::ipc::{Invoke, InvokeBody, InvokeMessage};
@@ -61,8 +61,7 @@ impl Ask {
                 Ok(json!({ "published": published, "found": found }))
             }
             Ask::LososGet => {
-                let (os, arch) = (std::env::consts::OS, std::env::consts::ARCH);
-                Program::download(&Setup::releases(), &Setup::home(window)?, os, arch)?;
+                Program::download(&Setup::releases(), &Setup::home(window)?, &Machine::this()?)?;
                 Ok(Value::Null)
             }
             Ask::SignIn { url, accepted } => {

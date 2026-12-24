@@ -136,7 +136,7 @@ export function useProblems(enabled: boolean): ProblemsData {
       setReport({ ...report, sending: { state: "starting" } });
       void (async () => {
         try {
-          await postProblemSend(id, note);
+          await postProblemSend(id, { note, digest: report.report.digest });
         } catch (error) {
           if (isUnauthorized(error)) return;
           setReport((now) =>
