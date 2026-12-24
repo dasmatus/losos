@@ -42,8 +42,9 @@ pub(crate) struct Loopback {
 
 /// How long a field's route may take to answer.
 enum Patience {
-    /// As long as any other call to this daemon from itself.
-    Usual = 120,
+    /// As long as nginx gives any route: growing a disk or the first start
+    /// of Docker takes minutes, and the box carries on after a call is cut.
+    Usual = 600,
     /// A model split across boxes thinks for minutes; nginx gives its route
     /// as long (modules/containers.nix).
     Model = 1200,

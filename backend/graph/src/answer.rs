@@ -19,11 +19,20 @@ impl Answer {
         Err(self.error())
     }
 
+    /// Whether a plain text refusal is a line to show, not a page.
+    fn sentence(text: &str) -> bool {
+        text.len() <= 1000 && !text.trim_start().starts_with('<')
+    }
+
     /// The refusal as an error: the route's own sentence as the message,
     /// the status and whatever else the body says as its extensions.
     fn error(self) -> Error {
         let mut details = match self.body {
             Value::Object(details) => details,
+            // An extractor refuses in plain text: which value, and why.
+            Value::String(text) if Self::sentence(&text) => {
+                serde_json::Map::from_iter([("error".to_string(), Value::String(text))])
+            }
             _ => serde_json::Map::new(),
         };
         let message = match details.remove("error") {
