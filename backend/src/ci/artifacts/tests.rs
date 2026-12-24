@@ -1,14 +1,4 @@
-use super::{Artifact, Store};
-
-#[test]
-fn names_that_leave_the_job_directory_are_refused() {
-    for name in [
-        "", ".", "..", "../x", "a/b", "a\\b", ".hidden", "a\0b", "/etc",
-    ] {
-        assert!(!Artifact::valid_name(name), "{name:?} passed");
-    }
-    assert!(Artifact::valid_name("build-out_1.2"));
-}
+use super::Store;
 
 #[test]
 fn put_and_path_keep_inside_the_store() {

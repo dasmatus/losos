@@ -17,6 +17,7 @@ mod keep;
 use super::db::{self, Job, NewRun, Run, Store};
 use super::net::{Claimed, EdgeSpec, Forge, Mesh, Report};
 use super::workflow::{self, Event, RunInfo, Workflow};
+use losos_states::State;
 use serde_json::{json, Value};
 use std::collections::{HashMap, HashSet};
 use std::io::Write;
@@ -431,7 +432,7 @@ impl Ci {
                     // A broken workflow is a run that never started, the way
                     // GitHub shows one.
                     let name = file.rsplit('/').next().unwrap_or(&file).to_string();
-                    runs.push(self.store.create_run(&new(&name), "error", &why)?);
+                    runs.push(self.store.create_run(&new(&name), State::Error, &why)?);
                     continue;
                 }
             };
@@ -442,7 +443,7 @@ impl Ci {
             if !wanted {
                 continue;
             }
-            let run = self.store.create_run(&new(&wf.name), "queued", "")?;
+            let run = self.store.create_run(&new(&wf.name), State::Queued, "")?;
             let _ = std::fs::create_dir_all(self.dir.join("archives"));
             if let Some(r) = self.store.run(run)? {
                 std::fs::write(self.archive_path(&r), archive)?;
@@ -512,7 +513,7 @@ impl Ci {
                 title: &title,
             }
             .run(inc),
-            "queued",
+            State::Queued,
             "",
         )?;
         let _ = std::fs::create_dir_all(self.dir.join("archives"));
@@ -528,22 +529,22 @@ impl Ci {
         let Some(run) = self.store.run(id)? else {
             anyhow::bail!("there is no run {id}");
         };
-        if db::finished(&run.state) {
+        if run.state.is_over() {
             return Ok(());
         }
         for job in self.store.jobs(id)? {
-            if db::finished(&job.state) {
+            if job.state.is_over() {
                 continue;
             }
-            match (job.placement.as_str(), job.state.as_str()) {
-                ("box", "running") => {
+            match (job.placement.as_str(), job.state) {
+                ("box", State::Running) => {
                     self.cancel
                         .lock()
                         .unwrap_or_else(std::sync::PoisonError::into_inner)
                         .insert(job.id);
                 }
                 // The computer hears it on its next report and stops.
-                (p, "running") if desktop_of(p).is_some() => {
+                (p, State::Running) if desktop_of(p).is_some() => {
                     self.cancel
                         .lock()
                         .unwrap_or_else(std::sync::PoisonError::into_inner)
@@ -556,16 +557,16 @@ impl Ci {
                         }
                     }
                     self.store
-                        .set_job_state(job.id, "cancelled", None, None, None)?;
+                        .set_job_state(job.id, State::Cancelled, None, None, None)?;
                 }
                 _ => self
                     .store
-                    .set_job_state(job.id, "cancelled", None, None, None)?,
+                    .set_job_state(job.id, State::Cancelled, None, None, None)?,
             }
             self.append_log(job.id, &format!("\nCancelled by {by}.\n"));
         }
         self.store
-            .set_run_state(id, "cancelled", &format!("Cancelled by {by}."))?;
+            .set_run_state(id, State::Cancelled, &format!("Cancelled by {by}."))?;
         Ok(())
     }
 
@@ -602,7 +603,7 @@ impl Ci {
         let Some(run) = self.store.run(run_id)? else {
             return Ok(());
         };
-        if db::finished(&run.state) {
+        if run.state.is_over() {
             return Ok(());
         }
         let wf = workflow::parse(&run.workflow_file, &run.workflow_text)
@@ -621,18 +622,16 @@ impl Ci {
         self.fail_fast(&wf, &jobs)?;
         let jobs = self.store.jobs(run_id)?;
         let all_planned = wf.jobs.iter().all(|k| jobs.iter().any(|j| &j.job_key == k));
-        let all_done = jobs.iter().all(|j| db::finished(&j.state));
+        let all_done = jobs.iter().all(|j| j.state.is_over());
         if all_planned && all_done {
-            let failed = jobs
-                .iter()
-                .any(|j| !j.continue_on_error && matches!(j.state.as_str(), "failure" | "error"));
-            let cancelled = jobs.iter().any(|j| j.state == "cancelled");
+            let failed = jobs.iter().any(Job::broke);
+            let cancelled = jobs.iter().any(|j| j.state == State::Cancelled);
             let state = if failed {
-                "failure"
+                State::Failure
             } else if cancelled {
-                "cancelled"
+                State::Cancelled
             } else {
-                "success"
+                State::Success
             };
             self.store.set_run_state(run_id, state, "")?;
             let _ = std::fs::remove_file(self.archive_path(&run));
@@ -640,9 +639,9 @@ impl Ci {
             // Nothing runs and nothing more can be planned: a cycle the
             // parser would have refused, or a need that names nothing.
             self.store
-                .set_run_state(run_id, "error", "Some jobs could not be planned.")?;
-        } else if jobs.iter().any(|j| j.state == "running") && run.state == "queued" {
-            self.store.set_run_state(run_id, "running", "")?;
+                .set_run_state(run_id, State::Error, "Some jobs could not be planned.")?;
+        } else if jobs.iter().any(|j| j.state == State::Running) && run.state == State::Queued {
+            self.store.set_run_state(run_id, State::Running, "")?;
         }
         Ok(())
     }
@@ -659,15 +658,13 @@ impl Ci {
                 .payload
                 .pointer("/contexts/strategy/fail-fast")
                 .is_none_or(super::expr::truthy);
-            let tripped = rows
-                .iter()
-                .any(|j| !j.continue_on_error && matches!(j.state.as_str(), "failure" | "error"));
+            let tripped = rows.iter().any(|j| j.broke());
             if !(fail_fast && tripped) {
                 continue;
             }
-            for j in rows.iter().filter(|j| !db::finished(&j.state)) {
-                match (j.placement.as_str(), j.state.as_str(), &j.edge_id) {
-                    (p, "running", _) if p == "box" || desktop_of(p).is_some() => {
+            for j in rows.iter().filter(|j| !j.state.is_over()) {
+                match (j.placement.as_str(), j.state, &j.edge_id) {
+                    (p, State::Running, _) if p == "box" || desktop_of(p).is_some() => {
                         self.cancel
                             .lock()
                             .unwrap_or_else(std::sync::PoisonError::into_inner)
@@ -676,11 +673,11 @@ impl Ci {
                     ("mesh", _, Some(edge)) => {
                         let _ = self.mesh.cancel(edge);
                         self.store
-                            .set_job_state(j.id, "cancelled", None, None, None)?;
+                            .set_job_state(j.id, State::Cancelled, None, None, None)?;
                     }
                     _ => self
                         .store
-                        .set_job_state(j.id, "cancelled", None, None, None)?,
+                        .set_job_state(j.id, State::Cancelled, None, None, None)?,
                 }
                 self.append_log(
                     j.id,
@@ -697,7 +694,9 @@ impl Ci {
         let archive = match std::fs::read(self.archive_path(run)) {
             Ok(a) => a,
             Err(e) => {
-                let _ = self.store.set_job_state(job, "error", None, None, None);
+                let _ = self
+                    .store
+                    .set_job_state(job, State::Error, None, None, None);
                 self.append_log(job, &format!("The commit's files are gone: {e}\n"));
                 return;
             }
@@ -760,7 +759,7 @@ impl Ci {
             if let Err(e) = self.advance(run.id) {
                 tracing::warn!(target: "ci", "run {}: {e:#}", run.id);
                 self.store
-                    .set_run_state(run.id, "error", &format!("{e:#}"))?;
+                    .set_run_state(run.id, State::Error, &format!("{e:#}"))?;
             }
         }
         Ok(())
@@ -773,15 +772,20 @@ impl Ci {
         if v.log_len > job.log_len {
             self.store.set_log_len(job.id, v.log_len)?;
         }
-        let state = match v.state.as_str() {
-            "lost" => {
+        let state = match v.state {
+            State::Lost => {
                 self.append_log(job.id, "\nThe edge no longer knows this job.\n");
-                "error"
+                State::Error
             }
-            s @ ("queued" | "running" | "success" | "failure" | "error" | "cancelled") => s,
+            s @ (State::Queued
+            | State::Running
+            | State::Success
+            | State::Failure
+            | State::Error
+            | State::Cancelled) => s,
             _ => return Ok(()),
         };
-        if db::finished(state) && !db::finished(&job.state) {
+        if state.is_over() && !job.state.is_over() {
             self.collect_artifacts(job);
         }
         if state != job.state || v.runner.as_deref().is_some_and(|r| r != job.runner) {
@@ -879,11 +883,7 @@ impl Ci {
                 // The stored job's id: the log's path comes from the
                 // database, never from the request.
                 self.append_log(job.id, &report.log);
-                if let Some(state) = &report.state {
-                    let state = match state.as_str() {
-                        s @ ("success" | "failure" | "cancelled" | "error") => s,
-                        _ => "error",
-                    };
+                if let Some(state) = report.ended() {
                     self.store.set_job_state(
                         id_num,
                         state,
@@ -900,7 +900,7 @@ impl Ci {
                     }
                     return Ok(false);
                 }
-                Ok(job.state == "cancelled"
+                Ok(job.state == State::Cancelled
                     || self
                         .cancel
                         .lock()
@@ -972,7 +972,7 @@ impl Ci {
         if job.placement != desktop_placement(computer) {
             anyhow::bail!("job {id} is not {computer}'s");
         }
-        if job.state != "running" {
+        if job.state != State::Running {
             return Ok(true);
         }
         self.heard
@@ -980,11 +980,7 @@ impl Ci {
             .unwrap_or_else(std::sync::PoisonError::into_inner)
             .insert(id, std::time::Instant::now());
         self.append_log(job.id, &report.log);
-        if let Some(state) = &report.state {
-            let state = match state.as_str() {
-                s @ ("success" | "failure" | "cancelled" | "error") => s,
-                _ => "error",
-            };
+        if let Some(state) = report.ended() {
             self.store
                 .set_job_state(id, state, None, report.exit_code, report.outputs.as_ref())?;
             self.heard
@@ -1017,11 +1013,11 @@ impl Ci {
                 let Some(computer) = desktop_of(&job.placement) else {
                     continue;
                 };
-                let why = match job.state.as_str() {
-                    "queued" if now - job.created > DESKTOP_WAIT_SECS => {
+                let why = match job.state {
+                    State::Queued if now - job.created > DESKTOP_WAIT_SECS => {
                         format!("{computer} did not ask for this job in a day.")
                     }
-                    "running" => {
+                    State::Running => {
                         let mut heard = self
                             .heard
                             .lock()
@@ -1037,7 +1033,7 @@ impl Ci {
                 };
                 self.append_log(job.id, &format!("\n{why}\n"));
                 self.store
-                    .set_job_state(job.id, "error", None, None, None)?;
+                    .set_job_state(job.id, State::Error, None, None, None)?;
             }
         }
         Ok(())
@@ -1049,11 +1045,11 @@ impl Ci {
         for run in self.store.active_runs()? {
             for job in self.store.jobs(run.id)? {
                 if (job.placement == "box" || desktop_of(&job.placement).is_some())
-                    && job.state == "running"
+                    && job.state == State::Running
                 {
                     self.append_log(job.id, "\nThis box restarted while the job ran.\n");
                     self.store
-                        .set_job_state(job.id, "error", None, None, None)?;
+                        .set_job_state(job.id, State::Error, None, None, None)?;
                 }
             }
         }
@@ -1071,18 +1067,15 @@ impl Ci {
 }
 
 /// `needs.<id>.result` over the rows of one job (one per combination).
-fn need_result(rows: &[&Job]) -> &'static str {
-    if rows
-        .iter()
-        .any(|j| !j.continue_on_error && matches!(j.state.as_str(), "failure" | "error"))
-    {
-        "failure"
-    } else if rows.iter().any(|j| j.state == "cancelled") {
-        "cancelled"
-    } else if rows.iter().all(|j| j.state == "skipped") {
-        "skipped"
+fn need_result(rows: &[&Job]) -> State {
+    if rows.iter().any(|j| j.broke()) {
+        State::Failure
+    } else if rows.iter().any(|j| j.state == State::Cancelled) {
+        State::Cancelled
+    } else if rows.iter().all(|j| j.state == State::Skipped) {
+        State::Skipped
     } else {
-        "success"
+        State::Success
     }
 }
 
@@ -1204,7 +1197,7 @@ jobs:
         assert!(placed.contains(&"desktop:reception"));
         assert!(placed.contains(&"desktop:laptop-7"));
         let shell = jobs.iter().find(|j| j.job_key == "shell").unwrap();
-        assert_eq!(shell.state, "error");
+        assert_eq!(shell.state, State::Error);
         assert!(ci.read_log(shell.id, 0).contains("not run"));
 
         // This box's own runner never takes them, nor another computer.
@@ -1238,11 +1231,11 @@ jobs:
             "told to stop"
         );
         let done = Report {
-            state: Some("cancelled".into()),
+            state: Some(State::Cancelled),
             ..Report::default()
         };
         assert!(!ci.report_desktop("reception", id, &done).unwrap());
-        assert_eq!(ci.store.job(id).unwrap().unwrap().state, "cancelled");
+        assert_eq!(ci.store.job(id).unwrap().unwrap().state, State::Cancelled);
         // Over is over: a late report changes nothing.
         assert!(ci.report_desktop("reception", id, &log).unwrap());
         let _ = std::fs::remove_dir_all(dir);
@@ -1262,7 +1255,7 @@ jobs:
         let mut outs = Map::new();
         outs.insert("version".into(), json!("1.2"));
         ci.store
-            .set_job_state(build.id, "success", None, Some(0), Some(&outs))
+            .set_job_state(build.id, State::Success, None, Some(0), Some(&outs))
             .unwrap();
         std::thread::scope(|s| {
             for _ in 0..8 {

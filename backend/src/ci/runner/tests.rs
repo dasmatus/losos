@@ -3,49 +3,6 @@
 use super::*;
 
 #[test]
-fn chunks_and_images() {
-    let buf = Mutex::new("é".repeat(MAX_CHUNK));
-    let first = take_chunk(&buf);
-    assert!(first.len() <= MAX_CHUNK);
-    assert_eq!(first.len() + take_chunk(&buf).len(), MAX_CHUNK * 2);
-    let cfg = Config {
-        socket: PathBuf::new(),
-        work: PathBuf::new(),
-        name: "b".into(),
-        sandbox: "host".into(),
-        default_image: "losos-ci-base".into(),
-        pm: None,
-        images: [(
-            "ubuntu-latest".to_string(),
-            "docker.io/library/ubuntu:24.04".to_string(),
-        )]
-        .into_iter()
-        .collect(),
-        limits: Limits {
-            memory: "2g".into(),
-            cpus: "1".into(),
-        },
-        node: None,
-    };
-    assert_eq!(
-        image_for(&cfg, &json!({ "runsOn": ["ubuntu-latest"] })),
-        "docker.io/library/ubuntu:24.04"
-    );
-    assert_eq!(
-        image_for(&cfg, &json!({ "runsOn": ["self-hosted"] })),
-        "losos-ci-base"
-    );
-    assert_eq!(
-        image_for(&cfg, &json!({ "container": "node:20", "runsOn": [] })),
-        "node:20"
-    );
-    assert_eq!(
-        image_for(&cfg, &json!({ "container": { "image": "x:1" } })),
-        "x:1"
-    );
-}
-
-#[test]
 fn unpacking_refuses_escapes() {
     let mut raw = Vec::new();
     {

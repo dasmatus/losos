@@ -1,8 +1,9 @@
 //! Planning a run's jobs as their `needs` finish.
 
-use super::super::db::{self, Job, NewJob, Run};
+use super::super::db::{Job, NewJob, Run};
 use super::super::workflow::{self, Planned, Workflow};
 use super::{desktop_placement, need_result, Ci};
+use losos_states::State;
 use serde_json::{json, Map, Value};
 
 impl Ci {
@@ -26,7 +27,7 @@ impl Ci {
             };
             let ready = needs.iter().all(|need| {
                 let rows = rows_of(need);
-                !rows.is_empty() && rows.iter().all(|job| db::finished(&job.state))
+                !rows.is_empty() && rows.iter().all(|job| job.state.is_over())
             });
             if !ready {
                 continue;
@@ -36,7 +37,7 @@ impl Ci {
             for need in &needs {
                 let rows = rows_of(need);
                 let result = need_result(&rows);
-                needs_failed |= result != "success";
+                needs_failed |= result != State::Success;
                 let mut outputs = Map::new();
                 for row in &rows {
                     for (name, value) in &row.outputs {
@@ -53,12 +54,12 @@ impl Ci {
             match workflow::plan_job(wf, key, github, &ctx, needs_failed, false) {
                 Ok(None) => {
                     self.store
-                        .add_job(run.id, &NewJob::bare(key, "skipped", &none))?;
+                        .add_job(run.id, &NewJob::bare(key, State::Skipped, &none))?;
                 }
                 Err(why) => {
                     let job = self
                         .store
-                        .add_job(run.id, &NewJob::bare(key, "error", &none))?;
+                        .add_job(run.id, &NewJob::bare(key, State::Error, &none))?;
                     self.append_log(job, &format!("{why}\n"));
                 }
                 Ok(Some(list)) => self.place(run, key, &list)?,
@@ -81,7 +82,7 @@ impl Ci {
                     key,
                     name: &planned.name,
                     matrix: &planned.matrix,
-                    state: "queued",
+                    state: State::Queued,
                     placement: &placement,
                     payload: &planned.payload,
                     continue_on_error: planned.continue_on_error,

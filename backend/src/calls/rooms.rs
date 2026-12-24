@@ -8,7 +8,7 @@
 
 use std::collections::BTreeSet;
 
-use serde_json::Value;
+use losos_calls_core::rooms::Answer;
 
 use super::admit::{Refusal, UserId};
 use super::rings::Sign;
@@ -37,12 +37,17 @@ pub struct Synapse {
 }
 
 impl Synapse {
+    fn read(reply: &Reply) -> Answer<'_> {
+        Answer {
+            status: reply.status,
+            body: &reply.body,
+        }
+    }
+
     /// One GET with the person's token; a homeserver that does not answer
     /// refuses the call rather than letting anyone in.
     fn get(&self, path: &str, token: &str) -> Result<Reply, Refusal> {
-        let safe =
-            !token.is_empty() && token.len() <= 512 && token.bytes().all(|b| b.is_ascii_graphic());
-        if !safe {
+        if !Answer::token_ok(token) {
             return Err(Refusal::Unauthenticated);
         }
         self.homeserver
@@ -57,32 +62,10 @@ impl Synapse {
 impl Rooms for Synapse {
     fn joined(&self, room: &str, user: &UserId, token: &str) -> Result<BTreeSet<UserId>, Refusal> {
         let me = self.get("/_matrix/client/v3/account/whoami", token)?;
-        let whose = me.body.get("user_id").and_then(Value::as_str);
-        if me.status != 200 || whose != Some(user.as_str()) {
-            return Err(Refusal::Unauthenticated);
-        }
+        Self::read(&me).is_from(user)?;
         let path = format!("/_matrix/client/v3/rooms/{}/joined_members", encode(room));
         let answer = self.get(&path, token)?;
-        match answer.status {
-            200 => {}
-            403 | 404 => return Err(Refusal::NotInRoom),
-            _ => return Err(Refusal::HomeserverDown),
-        }
-        let members: BTreeSet<UserId> = answer
-            .body
-            .get("joined")
-            .and_then(Value::as_object)
-            .map_or_default(|joined| {
-                joined
-                    .keys()
-                    .filter_map(|u| UserId::parse(u).ok())
-                    .collect()
-            });
-        if members.contains(user) {
-            Ok(members)
-        } else {
-            Err(Refusal::NotInRoom)
-        }
+        Self::read(&answer).members(user)
     }
 
     fn sign(&self, room: &str, user: &UserId, token: &str) -> Result<Option<Sign>, Refusal> {
@@ -93,7 +76,7 @@ impl Rooms for Synapse {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use serde_json::json;
+    use serde_json::{json, Value};
 
     /// A homeserver with one room, `!r:b`, that Eva and Jan joined.
     struct Home;

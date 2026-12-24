@@ -1,9 +1,12 @@
 //! A `uses:` step: a `docker://` image, one of GitHub's own services
 //! answered here, or an action found, read and given its inputs.
 
-use super::super::sandbox::words;
-use super::{input_var, text, Engine, StepResult};
-use crate::ci::expr::{self, Scope};
+use super::{Engine, StepResult};
+use losos_ci_core::expr::{Loose, Scope};
+use losos_ci_core::runner::action::{Inputs, Manifest, Using};
+use losos_ci_core::runner::builtin::Builtin;
+use losos_ci_core::runner::options::Words;
+use losos_states::State;
 use serde_json::{json, Map, Value};
 use std::collections::BTreeMap;
 use std::path::PathBuf;
@@ -23,15 +26,6 @@ pub(super) struct Action<'a> {
     pub(super) timeout: Duration,
 }
 
-impl StepResult {
-    pub(super) fn of(outcome: &'static str) -> StepResult {
-        StepResult {
-            outcome,
-            outputs: Map::new(),
-        }
-    }
-}
-
 impl Engine<'_, '_> {
     pub(super) fn uses(
         &mut self,
@@ -49,14 +43,19 @@ impl Engine<'_, '_> {
             return done;
         }
         let Some((host_dir, inside_dir)) = self.locate(uses) else {
-            return StepResult::of("failure");
+            return StepResult::of(State::Failure);
         };
         let Some(manifest) = self.manifest(&host_dir, uses) else {
-            return StepResult::of("failure");
+            return StepResult::of(State::Failure);
         };
-        let inputs = self.inputs(&manifest, with, ctx);
-        let env = Self::action_env(uses, &inside_dir, &inputs, env);
-        let using = text(manifest.get("runs").and_then(|runs| runs.get("using")));
+        let (inputs, missing) = Inputs::collect(&manifest, with, &Scope::new(ctx));
+        for name in missing {
+            self.log(&format!(
+                "##[warning]Input required and not supplied: {name}"
+            ));
+        }
+        let env = Inputs::env(uses, &inside_dir, &inputs, env);
+        let using = Manifest(&manifest).using();
         let action = Action {
             uses,
             host_dir,
@@ -68,15 +67,12 @@ impl Engine<'_, '_> {
             cwd,
             timeout,
         };
-        match using.to_ascii_lowercase().as_str() {
-            node if node.starts_with("node") => self.node_action(action),
-            "composite" => self.composite_action(action),
-            "docker" => self.docker_action(action),
-            other => {
-                self.log(&format!(
-                    "##[error]{uses}: runs.using {other} is not supported."
-                ));
-                StepResult::of("failure")
+        match using {
+            Ok(Using::Node) => self.node_action(action),
+            Ok(Using::Composite) => self.composite_action(action),
+            Ok(Using::Docker) => self.docker_action(action),
+            Err(other) => {
+                self.or_failure(Err(format!("{uses}: runs.using {other} is not supported.")))
             }
         }
     }
@@ -89,14 +85,9 @@ impl Engine<'_, '_> {
         env: &BTreeMap<String, String>,
         timeout: Duration,
     ) -> StepResult {
-        let args = words(&text(with.get("args")));
-        let entry = with.get("entrypoint").map(expr::to_text);
-        let mut env = env.clone();
-        for (name, value) in with {
-            if name != "args" && name != "entrypoint" {
-                env.insert(input_var(name), expr::to_text(value));
-            }
-        }
+        let args = Words::split(&with.get("args").map_or_default(Loose::to_text));
+        let entry = with.get("entrypoint").map(Loose::to_text);
+        let env = Inputs::docker_env(with, env);
         let workspace = self.job.sandbox.inside().workspace.clone();
         let image = Some((image, entry.as_deref()));
         self.exec_finish(&args, &env, &workspace, timeout, image, &mut Map::new())
@@ -111,90 +102,21 @@ impl Engine<'_, '_> {
         cwd: &str,
         timeout: Duration,
     ) -> Option<StepResult> {
-        let name = uses.split('@').next().unwrap_or("").to_ascii_lowercase();
-        match name.as_str() {
-            "actions/checkout" => {
-                if with
-                    .get("repository")
-                    .is_some_and(|repo| !expr::to_text(repo).is_empty())
-                {
-                    self.log("##[warning]actions/checkout of another repository is not supported here; the job's own commit is in the workspace.");
-                } else {
-                    self.log("The commit's files are already in the workspace.");
-                }
-                Some(StepResult::of("success"))
+        Some(match Builtin::of(uses)? {
+            Builtin::Checkout => {
+                self.log(Builtin::checkout(with));
+                StepResult::of(State::Success)
             }
-            "actions/cache" | "actions/cache/restore" | "actions/cache/save" => {
+            Builtin::Cache => {
                 self.log("There is no cache store on the mesh, so nothing is restored or saved.");
-                let mut done = StepResult::of("success");
+                let mut done = StepResult::of(State::Success);
                 done.outputs.insert("cache-hit".into(), json!("false"));
-                Some(done)
+                done
             }
-            "actions/upload-artifact" => Some(self.upload_artifact(with)),
-            "actions/download-artifact" => Some(self.download_artifact(with)),
-            "losos-project/pm" => Some(self.pm_recipe(with, timeout)),
-            "losos/nix-build" => Some(self.nix_build(with, env, cwd, timeout)),
-            _ => None,
-        }
-    }
-
-    /// Inputs: what `with` says, else the action's defaults.
-    fn inputs(
-        &mut self,
-        manifest: &Value,
-        with: &Map<String, Value>,
-        ctx: &Map<String, Value>,
-    ) -> Map<String, Value> {
-        let mut inputs = Map::new();
-        let scope = Scope::new(ctx);
-        if let Some(declared) = manifest.get("inputs").and_then(Value::as_object) {
-            for (name, spec) in declared {
-                let value = match (with.get(name), spec.get("default")) {
-                    (Some(given), _) => expr::to_text(given),
-                    (None, Some(default)) => {
-                        expr::interpolate(&expr::to_text(default), &scope).unwrap_or_default()
-                    }
-                    (None, None) => {
-                        if spec.get("required").is_some_and(expr::truthy) {
-                            self.log(&format!(
-                                "##[warning]Input required and not supplied: {name}"
-                            ));
-                        }
-                        String::new()
-                    }
-                };
-                inputs.insert(name.clone(), json!(value));
-            }
-        }
-        for (name, value) in with {
-            inputs
-                .entry(name.clone())
-                .or_insert_with(|| json!(expr::to_text(value)));
-        }
-        inputs
-    }
-
-    /// The step's environment with the inputs and `GITHUB_ACTION_*`.
-    fn action_env(
-        uses: &str,
-        inside_dir: &str,
-        inputs: &Map<String, Value>,
-        env: &BTreeMap<String, String>,
-    ) -> BTreeMap<String, String> {
-        let mut env = env.clone();
-        for (name, value) in inputs {
-            env.insert(input_var(name), expr::to_text(value));
-        }
-        env.insert("GITHUB_ACTION_PATH".into(), inside_dir.to_string());
-        let mut parts = uses.split('@');
-        env.insert(
-            "GITHUB_ACTION_REPOSITORY".into(),
-            parts.next().unwrap_or("").into(),
-        );
-        env.insert(
-            "GITHUB_ACTION_REF".into(),
-            parts.next().unwrap_or("").into(),
-        );
-        env
+            Builtin::UploadArtifact => self.upload_artifact(with),
+            Builtin::DownloadArtifact => self.download_artifact(with),
+            Builtin::PmRecipe => self.pm_recipe(with, timeout),
+            Builtin::NixBuild => self.nix_build(with, env, cwd, timeout),
+        })
     }
 }

@@ -9,21 +9,12 @@
 //! must fail on them.
 
 use super::admit::ParticipantId;
+use losos_calls_core::tap::Caps;
+pub use losos_calls_core::tap::Kind;
 use std::collections::HashMap;
 use std::fs::File;
 use std::io::{BufWriter, Write};
 use std::path::PathBuf;
-
-/// Frames kept per stream; a test needs seconds, not the whole call.
-pub const FRAMES_PER_STREAM: u32 = 900;
-/// Streams kept in all, so a long test cannot fill the disk.
-pub const MAX_STREAMS: usize = 32;
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-pub enum Kind {
-    Audio,
-    Video,
-}
 
 struct Stream {
     out: BufWriter<File>,
@@ -50,7 +41,7 @@ impl Tap {
     pub fn record(&mut self, pid: ParticipantId, mid: &str, kind: Kind, pts: u64, frame: &[u8]) {
         let key = (pid, mid.to_owned());
         if !self.streams.contains_key(&key) {
-            if self.streams.len() >= MAX_STREAMS {
+            if self.streams.len() >= Caps::streams() {
                 return;
             }
             match self.open(pid, mid, kind) {
@@ -66,16 +57,13 @@ impl Tap {
         let Some(s) = self.streams.get_mut(&key) else {
             return;
         };
-        if s.frames >= FRAMES_PER_STREAM {
+        if s.frames >= Caps::frames_per_stream() {
             return;
         }
-        let res = match kind {
-            Kind::Video => write_ivf_frame(&mut s.out, pts, frame),
-            Kind::Audio => s
-                .out
-                .write_all(&u32::try_from(frame.len()).unwrap_or(u32::MAX).to_le_bytes())
-                .and_then(|()| s.out.write_all(frame)),
-        };
+        let res = s
+            .out
+            .write_all(&kind.before(pts, frame))
+            .and_then(|()| s.out.write_all(frame));
         s.frames += 1;
         if let Err(e) = res.and_then(|()| s.out.flush()) {
             tracing::warn!("tap: write failed: {e}");
@@ -83,40 +71,11 @@ impl Tap {
     }
 
     fn open(&self, pid: ParticipantId, mid: &str, kind: Kind) -> std::io::Result<Stream> {
-        let safe: String = mid.chars().filter(char::is_ascii_alphanumeric).collect();
-        let name = match kind {
-            Kind::Video => format!("video-p{pid}-{safe}.ivf"),
-            Kind::Audio => format!("audio-p{pid}-{safe}.bin"),
-        };
-        let mut out = BufWriter::new(File::create(self.dir.join(name))?);
-        if kind == Kind::Video {
-            write_ivf_header(&mut out)?;
-        }
+        let file = File::create(self.dir.join(kind.file_name(pid, mid)))?;
+        let mut out = BufWriter::new(file);
+        out.write_all(&kind.header())?;
         Ok(Stream { out, frames: 0 })
     }
-}
-
-/// The 32-byte IVF file header: VP8, a 90 kHz clock to match RTP video.
-/// The size is a guess; decoders read it from the frames.
-fn write_ivf_header(w: &mut impl Write) -> std::io::Result<()> {
-    let mut h = Vec::with_capacity(32);
-    h.extend_from_slice(b"DKIF");
-    h.extend_from_slice(&0u16.to_le_bytes()); // version
-    h.extend_from_slice(&32u16.to_le_bytes()); // header size
-    h.extend_from_slice(b"VP80");
-    h.extend_from_slice(&640u16.to_le_bytes());
-    h.extend_from_slice(&480u16.to_le_bytes());
-    h.extend_from_slice(&90_000u32.to_le_bytes()); // time base denominator
-    h.extend_from_slice(&1u32.to_le_bytes()); // numerator
-    h.extend_from_slice(&0u32.to_le_bytes()); // frame count, unknown
-    h.extend_from_slice(&0u32.to_le_bytes()); // unused
-    w.write_all(&h)
-}
-
-fn write_ivf_frame(w: &mut impl Write, pts: u64, frame: &[u8]) -> std::io::Result<()> {
-    w.write_all(&u32::try_from(frame.len()).unwrap_or(u32::MAX).to_le_bytes())?;
-    w.write_all(&pts.to_le_bytes())?;
-    w.write_all(frame)
 }
 
 #[cfg(test)]
@@ -150,11 +109,14 @@ mod tests {
         let dir = std::env::temp_dir().join(format!("losos-tap-cap-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         let mut tap = Tap::new(dir.clone()).unwrap();
-        for i in 0..FRAMES_PER_STREAM + 10 {
+        for i in 0..Caps::frames_per_stream() + 10 {
             tap.record(1, "../x", Kind::Audio, u64::from(i), b"a");
         }
         let a = std::fs::read(dir.join("audio-p1-x.bin")).unwrap();
-        assert_eq!(u32::try_from(a.len()).unwrap(), FRAMES_PER_STREAM * 5);
+        assert_eq!(
+            u32::try_from(a.len()).unwrap(),
+            Caps::frames_per_stream() * 5
+        );
         std::fs::remove_dir_all(&dir).unwrap();
     }
 }

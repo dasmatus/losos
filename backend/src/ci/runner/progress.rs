@@ -3,6 +3,7 @@
 
 use super::{report, take_chunk, Work};
 use crate::ci::net::Report;
+use losos_states::State;
 use serde_json::{Map, Value};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -10,19 +11,26 @@ use std::sync::{Arc, Mutex};
 use std::thread::JoinHandle;
 use std::time::Duration;
 
-impl Work {
+/// The reports about one job.
+#[derive(Clone, Copy)]
+pub(super) struct Progress<'a> {
+    pub(super) work: &'a Work,
+    /// The daemon's.
+    pub(super) socket: &'a Path,
+}
+
+impl Progress<'_> {
     /// Send the log every two seconds until `done`; set `stop` when the
     /// daemon says the run was cancelled.
     pub(super) fn flusher(
-        &self,
-        socket: &Path,
+        self,
         buf: &Arc<Mutex<String>>,
         stop: &Arc<AtomicBool>,
         done: &Arc<AtomicBool>,
     ) -> JoinHandle<()> {
         let (buf, stop, done) = (buf.clone(), stop.clone(), done.clone());
-        let socket: PathBuf = socket.to_path_buf();
-        let (kind, id) = (self.kind.clone(), self.id.clone());
+        let socket: PathBuf = self.socket.to_path_buf();
+        let (kind, id) = (self.work.kind.clone(), self.work.id.clone());
         std::thread::spawn(move || {
             while !done.load(Ordering::Relaxed) {
                 std::thread::sleep(Duration::from_secs(2));
@@ -40,24 +48,18 @@ impl Work {
     }
 
     /// What is left of the log, then the end, each report tried ten times.
-    pub(super) fn report_end(
-        &self,
-        socket: &Path,
-        buf: &Mutex<String>,
-        state: &str,
-        outputs: &Map<String, Value>,
-    ) {
+    pub(super) fn end(self, buf: &Mutex<String>, state: State, outputs: &Map<String, Value>) {
         loop {
             let chunk = take_chunk(buf);
             let last = buf.lock().map_or(true, |left| left.is_empty());
             let end = Report {
                 log: chunk,
-                state: last.then(|| state.to_string()),
-                exit_code: last.then_some(i64::from(state != "success")),
+                state: last.then_some(state),
+                exit_code: last.then_some(i64::from(state != State::Success)),
                 outputs: last.then(|| outputs.clone()),
             };
             let mut tries = 0;
-            while let Err(err) = report(socket, &self.kind, &self.id, &end) {
+            while let Err(err) = report(self.socket, &self.work.kind, &self.work.id, &end) {
                 tries += 1;
                 tracing::warn!("reporting the end: {err:#}");
                 if tries >= 10 {

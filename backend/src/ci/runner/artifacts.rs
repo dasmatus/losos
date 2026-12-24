@@ -6,28 +6,9 @@
 
 use super::beneath::{Kind, Packing};
 use super::sandbox::Dirs;
-use crate::ci::artifacts::{Artifact, Limit};
-use crate::ci::glob;
-use std::path::{Component, Path, PathBuf};
-
-/// `if-no-files-found`.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Missing {
-    Warn,
-    Error,
-    Ignore,
-}
-
-impl Missing {
-    #[must_use]
-    pub fn parse(word: &str) -> Missing {
-        match word {
-            "error" => Missing::Error,
-            "ignore" => Missing::Ignore,
-            _ => Missing::Warn,
-        }
-    }
-}
+use losos_ci_core::artifact::{Artifact, Limit, Missing};
+use losos_ci_core::runner::transfer::{Download, StepPath, Upload};
+use std::path::{Path, PathBuf};
 
 /// The job's files as the artifact steps reach them.
 pub struct Transfer<'a> {
@@ -39,16 +20,8 @@ pub struct Transfer<'a> {
 impl Transfer<'_> {
     /// `p` on the host: relative to the workspace, or absolute inside it.
     fn resolve(&self, path: &str) -> Option<PathBuf> {
-        let path = path.trim();
-        let rel = match path.strip_prefix(self.inside_workspace) {
-            Some(rest) => rest.trim_start_matches('/'),
-            None if path.starts_with('/') => return None,
-            None => path,
-        };
-        let rel = Path::new(rel);
-        rel.components()
-            .all(|c| matches!(c, Component::Normal(_) | Component::CurDir))
-            .then(|| self.dirs.workspace.join(rel))
+        let rel = StepPath::relative(path, self.inside_workspace)?;
+        Some(self.dirs.workspace.join(rel))
     }
 
     /// The files one line of `path` names: a file, a folder, or a `*`
@@ -60,11 +33,11 @@ impl Transfer<'_> {
         let jail = self.dirs.beneath();
         let name = host.file_name().map(|n| n.to_string_lossy().into_owned());
         match (name, host.parent()) {
-            (Some(pattern), Some(parent)) if pattern.contains('*') => jail
+            (Some(pattern), Some(parent)) if StepPath::is_pattern(&pattern) => jail
                 .names(parent)
                 .unwrap_or_default()
                 .into_iter()
-                .filter(|n| glob::matches(&pattern, &n.to_string_lossy()))
+                .filter(|n| StepPath::matches(&pattern, &n.to_string_lossy()))
                 .map(|n| parent.join(n))
                 .collect(),
             _ if jail.kind(&host).is_some() => vec![host],
@@ -110,13 +83,7 @@ impl Transfer<'_> {
             }
         }
         let data = tar.into_inner()?.finish()?;
-        if data.len() > Limit::Bytes.get() {
-            anyhow::bail!(
-                "the artifact is {} MiB gzipped; one keeps at most {} MiB",
-                data.len() >> 20,
-                Limit::Bytes.get() >> 20
-            );
-        }
+        Upload::fits(data.len()).map_err(anyhow::Error::msg)?;
         Ok(Some(data))
     }
 
@@ -131,23 +98,16 @@ impl Transfer<'_> {
                 .resolve(d)
                 .ok_or_else(|| anyhow::anyhow!("{d} is outside the workspace"))?,
         };
-        let mut names: Vec<String> = std::fs::read_dir(&self.dirs.artifacts)
+        let kept = std::fs::read_dir(&self.dirs.artifacts)
             .into_iter()
             .flatten()
             .flatten()
             .filter_map(|e| {
                 let file = e.file_name().to_string_lossy().into_owned();
-                file.strip_suffix(".tar.gz").map(str::to_string)
+                Artifact::of_file(&file).map(str::to_string)
             })
-            .filter(|n| Artifact::valid_name(n))
             .collect();
-        names.sort();
-        if !name.is_empty() {
-            if !names.iter().any(|n| n == name) {
-                anyhow::bail!("the run has no artifact named {name}");
-            }
-            names = vec![name.to_string()];
-        }
+        let names = Download::pick(name, kept).map_err(anyhow::Error::msg)?;
         for n in &names {
             let to = if name.is_empty() {
                 dest.join(n)
@@ -156,7 +116,7 @@ impl Transfer<'_> {
             };
             let jail = self.dirs.beneath();
             jail.create_dir_all(&to)?;
-            let data = jail.read(&self.dirs.artifacts.join(format!("{n}.tar.gz")))?;
+            let data = jail.read(&self.dirs.artifacts.join(Artifact::file(n)))?;
             jail.unpack(&data, &to, false)?;
         }
         Ok(names)
