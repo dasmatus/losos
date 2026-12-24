@@ -24,9 +24,6 @@ pkgs.writeShellApplication {
     db=/var/lib/losos-cloud/cloud.db
     out=${stateDir}/boards
     [ -f "$db" ] || exit 0
-    if grep -qs '"complete": true' "$out/import.json"; then
-      exit 0
-    fi
     install -d -m 0700 -o losos-repos -g losos-repos ${stateDir}
     # Root touches no path either account chose: each half works as its
     # own account, and the copy goes from one to the other by a pipe.
@@ -35,6 +32,9 @@ pkgs.writeShellApplication {
         --clear-groups --no-new-privs -- "$@"
     }
     as_repos() { runuser -u losos-repos -- "$@"; }
+    if as_repos grep -qs '"complete": true' "$out/import.json"; then
+      exit 0
+    fi
     work=$(as_owner mktemp -d /var/tmp/losos-boards.XXXXXX)
     trap 'as_owner rm -rf -- "$work"; as_repos rm -f -- "$out/cloud.db"' EXIT
     # SQLite's own copy, as LosOS Cloud may be writing with SQLite.

@@ -13,6 +13,7 @@ use std::fmt::Write as _;
 use std::path::Path;
 use std::sync::{Mutex, PoisonError};
 
+mod accounts;
 mod tokens;
 
 /// Each entry runs once, in order, inside one transaction with the version
@@ -567,40 +568,6 @@ impl Store {
                 user_row,
             )
             .optional()?)
-    }
-
-    /// The account `login`, made if it is not there. A name or address
-    /// given replaces the one on record; an empty one leaves it.
-    pub(crate) fn ensure_user(
-        &self,
-        login: &str,
-        full_name: &str,
-        email: &str,
-    ) -> anyhow::Result<User> {
-        crate::forge::names::owner(login).map_err(|e| anyhow::anyhow!(e))?;
-        {
-            let conn = self.conn();
-            conn.execute(
-                "INSERT INTO users (login, lower_login, full_name, email, created)
-                 VALUES (?1, ?2, ?3, ?4, ?5)
-                 ON CONFLICT (lower_login) DO NOTHING",
-                params![login, login.to_lowercase(), full_name, email, super::now()],
-            )?;
-            if !full_name.is_empty() {
-                conn.execute(
-                    "UPDATE users SET full_name = ?2 WHERE lower_login = ?1",
-                    params![login.to_lowercase(), full_name],
-                )?;
-            }
-            if !email.is_empty() {
-                conn.execute(
-                    "UPDATE users SET email = ?2 WHERE lower_login = ?1",
-                    params![login.to_lowercase(), email],
-                )?;
-            }
-        }
-        self.user(login)?
-            .ok_or_else(|| anyhow::anyhow!("the account {login} vanished"))
     }
 
     /// The account of a person from another box, by their chat address,

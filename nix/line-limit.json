@@ -427,7 +427,7 @@
     "backend/src/forge/api.rs": 1181,
     "backend/src/forge/auth.rs": 273,
     "backend/src/forge/code.rs": 262,
-    "backend/src/forge/db.rs": 1662,
+    "backend/src/forge/db.rs": 1629,
     "backend/src/forge/events.rs": 429,
     "backend/src/forge/gitcmd.rs": 1115,
     "backend/src/forge/matrix.rs": 632,

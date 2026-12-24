@@ -232,8 +232,7 @@ let
         cp "/var/lib/losos/$f" "$stage/look/$f"
       fi
     done
-    # The people who sign in (modules/identity.nix): names, groups and
-    # password hashes.
+    # The people who sign in (modules/identity.nix), with password hashes.
     if [ -f /var/lib/losos-identity/users.yml ]; then
       cp /var/lib/losos-identity/users.yml "$stage/identity/users.yml"
     fi
@@ -287,6 +286,7 @@ in
         "${cloudDb}-wal"
         "${cloudDb}-shm"
         "${gitDb}-*"
+        "${gitDb}.turso"
         "/var/lib/losos-cloud/.previews"
         "/var/lib/losos-cloud/*/uploads"
         "/var/lib/losos-sheets/*.db"
