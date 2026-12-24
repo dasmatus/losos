@@ -50,7 +50,17 @@ function useLive(stream: MediaStream | undefined): boolean {
 
 /* One member's tile. While a call is still going out, the tile shows the
  * pulsing avatar stage with the room title and "Calling…" underneath. */
-export function CallTile({ tile, pulsing, title }: { tile: Tile; pulsing?: boolean; title?: string }) {
+export function CallTile({
+  tile,
+  pulsing,
+  title,
+  titleAvatar,
+}: {
+  tile: Tile;
+  pulsing?: boolean;
+  title?: string;
+  titleAvatar?: React.ReactNode;
+}) {
   const t = useT();
   const live = useLive(tile.self ? undefined : tile.stream);
   const picture = tile.stream !== undefined && !tile.dark && (tile.self || live);
@@ -62,7 +72,7 @@ export function CallTile({ tile, pulsing, title }: { tile: Tile; pulsing?: boole
       ) : ringing ? (
         <div className="flex flex-col items-center gap-4 px-4 text-center">
           <RingAvatar pulsing tone="accent">
-            {tile.avatar ?? <Initials name={tile.name} />}
+            {titleAvatar ?? tile.avatar ?? <Initials name={tile.name} />}
           </RingAvatar>
           {title !== undefined ? (
             <p className="max-w-full truncate text-xl font-semibold tracking-tight text-ink">{title}</p>

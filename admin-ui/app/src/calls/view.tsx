@@ -25,6 +25,8 @@ function grid(n: number): string {
 
 export interface CallViewProps {
   title: string;
+  /* Drawn in the pulsing stage while an outgoing call rings. */
+  titleAvatar?: React.ReactNode;
   tiles: Tile[];
   /* Everyone's screen tracks; the one coming in is drawn in the middle. */
   screens: Screen[];
@@ -130,7 +132,7 @@ export function CallView(p: CallViewProps) {
       {share === null ? (
         <div className={cn("grid min-h-0 flex-1 auto-rows-fr gap-3", grid(p.tiles.length))}>
           {p.tiles.map((tile) => (
-            <CallTile key={tile.pid} tile={tile} pulsing={pulsing} title={p.title} />
+            <CallTile key={tile.pid} tile={tile} pulsing={pulsing} title={p.title} titleAvatar={p.titleAvatar} />
           ))}
         </div>
       ) : (
@@ -144,7 +146,7 @@ export function CallView(p: CallViewProps) {
           >
             {p.tiles.map((tile) => (
               <div key={tile.pid} className="grid aspect-video shrink-0 max-lg:h-full lg:w-full">
-                <CallTile tile={tile} pulsing={pulsing} title={p.title} />
+                <CallTile tile={tile} pulsing={pulsing} title={p.title} titleAvatar={p.titleAvatar} />
               </div>
             ))}
           </aside>

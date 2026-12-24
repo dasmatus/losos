@@ -35,7 +35,7 @@ export function RingingCard(p: RingingProps) {
   const hidden = isPresenting();
   useDesktopRing(p.call, hidden ? t("calls.answerFrame") : title, hidden ? undefined : where);
   return (
-    <div className="fixed inset-0 z-50 grid place-items-center bg-ground/65 p-4 pb-[calc(1rem+var(--bottom-nav))] backdrop-blur-sm">
+    <div className="fixed inset-0 z-50 grid place-items-center bg-[rgb(10_14_18_/_0.45)] p-4 pb-[calc(1rem+var(--bottom-nav))] backdrop-blur-[2px]">
       <Card
         role="alertdialog"
         aria-live="assertive"
