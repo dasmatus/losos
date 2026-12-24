@@ -80,6 +80,7 @@ impl Hive {
             peers: names().filter(|name| *name != host.name).collect(),
             shares: true,
             free: 1,
+            used: 0,
         };
         let wire = Wire::new("box0", &host);
         loop {

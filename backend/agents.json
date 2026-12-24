@@ -128,6 +128,7 @@
     "storage_grow": { "route": "POST /api/grow", "kind": "destructive", "does": "Grow the encrypted storage into the reserve, online." },
     "hidden_addresses": { "route": "GET /api/hidden", "kind": "read", "does": "This box's Tor and I2P addresses." },
     "hive_status": { "route": "GET /api/hive", "kind": "read", "does": "The boxes paired through hivemind and which of them stands in for this one." },
+    "hive_storage": { "route": "GET /api/hive/storage", "kind": "read", "does": "The storage the paired boxes have together: what each box adds, how much more fits, and every volume with its copies and state." },
     "lab_order_catalogue": { "route": "GET /api/lab/order", "kind": "read", "does": "Whether hardware can be ordered from LosOS Diagrams, and the official edge's catalogue." },
     "lab_order": { "route": "POST /api/lab/order", "kind": "destructive", "does": "Order hardware from the official edge's catalogue." },
     "lab_order_pay": { "route": "POST /api/lab/order/pay", "kind": "destructive", "does": "Count a mined USDC transfer against a hardware order." },

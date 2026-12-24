@@ -648,8 +648,7 @@
             # Settings › Logs: the journal for the admin pages, apart from
             # lososd (backend/src/logs/).
             ./modules/log-reader.nix
-            # hivemind: people's files kept ready on paired boxes
-            # (backend/hivemind-server).
+            # hivemind: people's files on paired boxes (backend/hivemind-server).
             ./modules/hivemind.nix
             ./modules/defaults.nix
             ./modules/proxy.nix
@@ -1001,6 +1000,7 @@
         losos-swarm-lock = import ./nix/tests/swarm-lock.nix { inherit pkgs; };
         losos-swarm-move = import ./nix/tests/swarm-move.nix { inherit pkgs; };
         losos-swarm-volumes = import ./nix/tests/swarm-volumes.nix { inherit pkgs; };
+        losos-combined-storage = import ./nix/tests/combined-storage.nix { inherit pkgs; };
         losos-edge-swarm-join = import ./nix/tests/edge-swarm-join.nix { inherit pkgs; };
         losos-erase = import ./nix/tests/erase.nix { inherit pkgs common; };
         # Backups on storage bought on the mesh, ciphertext only on the edge.

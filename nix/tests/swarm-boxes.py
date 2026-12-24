@@ -32,7 +32,10 @@ def address(node):
 def serving(node, ip):
     return node.execute(f"curl -fsS --max-time 5 http://{ip}:18080/")
 
-start_all()
+# Only the boxes: a laptop starts once it is asked for something, and four
+# machines at once are too slow to boot on a computer without KVM.
+for node in boxes:
+    node.start()
 for node in boxes:
     node.wait_for_unit("losos-hivemind.service")
     node.wait_for_unit("losos-docker-mesh.service")
@@ -41,6 +44,8 @@ for node in boxes:
 with subtest("the boxes pair over hivemind and trust each other's mesh keys"):
     keys = {}
     for node in boxes:
+        # lososd answers once it has loaded its plugins, a while after its start.
+        node.wait_until_succeeds("losos-ctl config")
         keys[node.name] = until(
             f"{node.name}'s mesh key",
             lambda: json.loads(node.succeed("losos-ctl config"))["mesh"].get("key"),
@@ -69,7 +74,7 @@ with subtest("they form one Swarm by themselves, with three managers"):
             print(node.name, node.execute("journalctl -u losos-hivemind -o cat | tail -15")[1])
             print(node.name, node.execute(f"{docker} node ls")[1])
     try:
-        until("lososd's first Swarm pass", lambda: alpha.execute("journalctl -u lososd | grep -q 'swarm:'")[0] == 0, 180)
+        until("lososd's first Swarm pass", lambda: alpha.execute("journalctl -u lososd | grep -q 'swarm:'")[0] == 0)
         seen = until("three managers in one Swarm", formed, 600)
     except AssertionError:
         told()

@@ -49,6 +49,7 @@
     "POST /api/edge/cluster": "admin",
     "POST /api/edge/path": "admin",
     "GET /api/hive": "admin",
+    "GET /api/hive/storage": "admin",
     "POST /api/hive/code": "admin",
     "POST /api/hive/pair": "admin",
     "GET /api/jobs": "admin",

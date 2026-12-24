@@ -1,6 +1,6 @@
 //! The hive plugin's reading and checking, without a running service.
 
-use losos_plugin_hive::{Service, Typed, View};
+use losos_plugin_hive::{Service, Storage, Typed, View};
 use serde_json::json;
 
 struct Keys;
@@ -115,4 +115,17 @@ fn a_pairing_code_goes_to_the_program_on_stdin_alone() {
     assert!(!shown.contains(code), "{shown}");
     let line = format!("pair-type\tws://b.local:2334\t{code}\n").into_bytes();
     assert!(shown.contains(&format!("stdin: Some({line:?})")), "{shown}");
+}
+
+#[test]
+fn only_a_whole_survey_is_passed_on() {
+    let survey = json!({ "on": true, "total": 9, "boxes": [] });
+    assert_eq!(Storage::told(0, &format!("{survey}\n")), survey);
+    for (status, line) in [
+        (1, survey.to_string()),
+        (0, "{\"on\":".into()),
+        (0, "[]".into()),
+    ] {
+        assert_eq!(Storage::told(status, &line), json!({ "on": false }));
+    }
 }

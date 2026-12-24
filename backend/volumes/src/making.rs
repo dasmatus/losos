@@ -56,9 +56,7 @@ impl Places {
         let mut others: Vec<&About> = self.others.iter().filter(|about| about.shares).collect();
         others.sort_by_key(|about| (std::cmp::Reverse(about.free), &about.name));
         for about in others {
-            let known = chosen
-                .iter()
-                .all(|one| one.peers.contains(&about.name) && about.peers.contains(&one.name));
+            let known = chosen.iter().all(|one| one.paired_with(about));
             if known && chosen.len() < copies {
                 chosen.push(about);
             }

@@ -85,6 +85,7 @@ impl Service {
             peers: peers.into_iter().map(|peer| peer.name).collect(),
             shares: self.standby && copies.is_some(),
             free: copies.map_or(0, Shelf::free),
+            used: copies.map_or(0, Shelf::used),
         })
     }
 
