@@ -240,7 +240,7 @@
     "job_logs": { "route": "GET /api/jobs/{id}/logs", "kind": "read", "does": "A job's state and the end of what it wrote." },
     "job_stop": { "route": "POST /api/jobs/{id}/stop", "kind": "destructive", "does": "Stop a job and keep what it wrote." },
     "swarm_status": { "route": "GET /api/swarm", "kind": "read", "does": "The box's Docker Swarm state, manager addresses, join tokens for admins and nodes." },
-    "swarm_networks": { "route": "GET /api/swarm/net", "kind": "read", "does": "The box's Swarm overlay networks: the tasks behind each service address, and the boxes the encrypted data path reaches." },
+    "swarm_networks": { "route": "GET /api/swarm/net", "kind": "read", "does": "The box's Swarm overlay networks, the boxes on each, and the boxes the encrypted data path reaches." },
     "swarm_join": { "route": "POST /api/swarm/join", "kind": "destructive", "does": "Join this box to another Docker Swarm with its manager address and token.", "body": "{\"manager\": \"host:2377\", \"token\": \"SWMTKN-...\", \"advertiseAddr\"?}" },
     "swarm_leave": { "route": "POST /api/swarm/leave", "kind": "destructive", "does": "Take this box out of its Docker Swarm." },
     "swarm_start": { "route": "POST /api/swarm/init", "kind": "destructive", "does": "Start a Docker Swarm on this box as its first manager.", "body": "{\"advertiseAddr\"?}" },
