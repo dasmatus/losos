@@ -7,6 +7,8 @@
 use crate::fail::Fail;
 use crate::model::{Edge, Kind, Node};
 use crate::style::{Color, End, Limit, Side};
+use alloc::string::{String, ToString};
+use alloc::vec::Vec;
 use serde_json::{Map, Value};
 
 /// A parsed document: its cards and arrows as JSON, before any is checked.

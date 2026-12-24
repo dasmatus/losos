@@ -6,7 +6,12 @@
 //! repository what that person may see and do, from LosOS Repos's own
 //! answer. While the box does not share or is in no mesh there is no
 //! `losos-ci` and every route answers 404.
+#![no_std]
 
+extern crate alloc;
+
+use alloc::string::{String, ToString};
+use alloc::{format, vec::Vec};
 use losos_plugin::{http, Config, Plugin, Request, Response};
 
 /// The bounds of a relayed answer.

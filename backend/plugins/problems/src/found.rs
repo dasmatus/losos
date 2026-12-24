@@ -5,6 +5,7 @@
 use crate::model::{event_of, Event};
 use crate::sender::Sender;
 use crate::stall::Stall;
+use alloc::vec::Vec;
 use losos_report::problem::{Kind, Problem};
 use serde_json::Value;
 

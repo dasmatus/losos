@@ -4,6 +4,7 @@
 
 use super::parts::Parts;
 use super::progress::{Progress, Signed, Step};
+use alloc::format;
 use losos_page::html::{el, Html};
 use losos_page::i18n::Messages;
 use losos_page::icons;

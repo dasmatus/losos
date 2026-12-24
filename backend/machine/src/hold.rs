@@ -6,9 +6,8 @@ use std::path::{Path, PathBuf};
 use std::time::Duration;
 
 use anyhow::{bail, Context as _};
+use losos_machine_core::{Paths, Room};
 use rustix::fs::{fallocate, statvfs, FallocateFlags};
-
-use crate::paths::Paths;
 
 /// The bytes a machine still has to write, taken as one file on its volume.
 /// Machines that start together would each count the same free bytes as their
@@ -16,27 +15,27 @@ use crate::paths::Paths;
 pub(crate) struct Hold {
     folder: PathBuf,
     file: PathBuf,
-    whole: u64,
+    room: Room,
 }
 
 impl Hold {
-    /// Take `whole` bytes, less what an earlier start has written, and see
-    /// that the box keeps `spare` bytes beside them.
+    /// Take the whole room, less what an earlier start has written, and see
+    /// that the box keeps the spare bytes beside it.
     ///
     /// # Errors
     /// The box has no room for that. Nothing stays taken then.
-    pub(crate) fn take(paths: &Paths, whole: u64, spare: u64) -> anyhow::Result<Self> {
+    pub(crate) fn take(paths: &Paths, room: Room) -> anyhow::Result<Self> {
         let hold = Self {
             folder: paths.volume().into(),
-            file: paths.held(),
-            whole,
+            file: paths.held().into(),
+            room,
         };
         let open = File::create(&hold.file).context("holding the box's room")?;
         let ahead = hold.ahead()?;
         // Asked first, so the box is not filled to the brim to find out.
-        let fits = ahead.saturating_add(spare) <= Self::free(&hold.folder)?
+        let fits = room.fits(ahead, Self::free(&hold.folder)?)
             && (ahead == 0 || fallocate(&open, FallocateFlags::empty(), 0, ahead).is_ok())
-            && Self::free(&hold.folder)? >= spare;
+            && room.fits(0, Self::free(&hold.folder)?);
         if !fits {
             bail!("the box has no room for this machine's disk");
         }
@@ -72,7 +71,7 @@ impl Hold {
 
     /// What is still to be written.
     fn ahead(&self) -> anyhow::Result<u64> {
-        Ok(self.whole.saturating_sub(self.written(&self.folder)?))
+        Ok(self.room.ahead(self.written(&self.folder)?))
     }
 
     fn written(&self, folder: &Path) -> anyhow::Result<u64> {
@@ -107,17 +106,18 @@ impl Drop for Hold {
 #[cfg(test)]
 mod tests {
     use super::Hold;
-    use crate::paths::Paths;
+    use losos_machine_core::{Paths, Room};
 
     #[tokio::test]
     async fn what_is_held_goes_down_as_the_work_writes() {
         let folder = std::env::temp_dir().join(format!("losos-hold-{}", std::process::id()));
         std::fs::create_dir_all(folder.join("layers")).expect("a folder");
-        let paths = Paths::on(&folder);
+        let paths = Paths::on(&folder.display().to_string());
+        let room = |spare| Room { whole: 5000, spare };
         let held = || std::fs::metadata(paths.held()).map(|file| file.len()).ok();
 
         std::fs::write(paths.fetching(), [0; 100]).expect("an earlier start's part");
-        let taken = Hold::take(&paths, 5000, 0).expect("room");
+        let taken = Hold::take(&paths, room(0)).expect("room");
         assert_eq!(held(), Some(4900));
         let work = async {
             std::fs::write(folder.join("layers/one"), [0; 900])?;
@@ -128,7 +128,7 @@ mod tests {
         drop(taken);
         assert_eq!(held(), None);
 
-        assert!(Hold::take(&paths, 5000, u64::MAX).is_err());
+        assert!(Hold::take(&paths, room(u64::MAX)).is_err());
         assert_eq!(held(), None);
         let _ = std::fs::remove_dir_all(&folder);
     }

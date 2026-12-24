@@ -28,6 +28,12 @@
       "why": "The terminal envelope (OpenPGP, tokens) that backend, edge/registrar and admin-ui/tui all depend on by path, and LosOS Desktop reads by git."
     },
     {
+      "path": "backend/access-core",
+      "fmt": true,
+      "test": true,
+      "why": "The rules under backend/access, no_std + alloc: tokens, the sealed call's shape and freshness, and a gateway's TPM, certificate, boot log and fee checks. backend/access re-exports them, so nothing else depends on it."
+    },
+    {
       "path": "backend/db",
       "fmt": true,
       "test": true,
@@ -68,6 +74,12 @@
       "fmt": true,
       "test": true,
       "why": "losos-machine, the one process of a rented virtual machine's container: fetches its disk, writes its cloud-init seed, runs QEMU and shuts it down cleanly."
+    },
+    {
+      "path": "backend/machine-core",
+      "fmt": true,
+      "test": true,
+      "why": "What losos-machine decides: the spec it is given, its programs' command lines, QEMU's messages, and when a disk may be made. Pure and no_std; the files, sockets and processes stay in backend/machine."
     },
     {
       "path": "backend/volumes",

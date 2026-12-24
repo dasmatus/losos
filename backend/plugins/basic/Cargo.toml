@@ -22,5 +22,8 @@ serde_json.workspace = true
 # The checks draw a changed page from the HTML the pages plugin makes of it.
 losos-mdx.workspace = true
 
+[package.metadata.losos]
+std-dependency = "losos-plugin, the SDK, links std"
+
 [lints]
 workspace = true
