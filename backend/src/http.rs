@@ -7366,7 +7366,7 @@ pub fn serve(backend: IoLosos, plugins: crate::plugin::Runtime) -> anyhow::Resul
 
     actix_web::rt::System::new().block_on(async move {
         let people = crate::people::People::from_env();
-        let mail_domain = crate::people::MailDomain::from_env();
+        let mail_domain = crate::people::People::mail_domain();
         if let Err(e) = people.give_addresses(&mail_domain) {
             tracing::warn!(error = ?e, "people's addresses could not be written");
         }

@@ -5,24 +5,23 @@
 //! in as before. Clients come from a file ([`clients`]).
 
 pub mod answer;
-pub mod client_entry;
 pub mod clients;
-pub mod codes;
 pub mod device;
 pub mod device_rows;
-pub mod digest;
 pub mod endpoints;
 pub mod exchange;
 pub mod handoff;
 pub mod http;
 pub mod inspect;
 pub mod page;
-pub mod policy;
-pub mod problem;
 pub mod refresh;
-pub mod screen;
 pub mod store;
 pub mod token_rows;
+
+#[cfg(test)]
+mod digest_tests;
+
+pub use losos_sign_in_core::oauth::{codes, digest, policy, problem, screen};
 
 use crate::people::{People, Person, LOCKED};
 use crate::signon::rules::Level;

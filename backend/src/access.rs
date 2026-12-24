@@ -21,11 +21,12 @@
 //! and none of `/api/access` (a token cannot mint, list or revoke tokens)
 //! or `/api/setup`.
 
-use std::fmt::Write as _;
-use std::io::{BufRead, BufReader, Read, Write};
-use std::net::TcpStream;
 use std::path::PathBuf;
-use std::time::Duration;
+
+mod hop;
+mod hop_answer;
+pub(crate) use hop::{Hop, RawCall};
+pub(crate) use hop_answer::RawAnswer;
 
 use losos_access::{HostKey, Keyring, Opened, Refusal, Replay, Tokens};
 
@@ -39,11 +40,6 @@ pub const MAX_ENVELOPE_BYTES: usize = 1 << 20;
 /// The paths a token reaches, and the ones it never does.
 const ALLOWED: [&str; 1] = ["/api/"];
 const FORBIDDEN: [&str; 2] = ["/api/access", "/api/setup"];
-/// How long an inner call may take. App search reaches out to the internet;
-/// everything else answers at once, a rebuild included (it answers a job).
-const INNER_TIMEOUT: Duration = Duration::from_secs(120);
-/// The largest inner answer passed back.
-const MAX_INNER_BYTES: u64 = 8 << 20;
 
 /// The box's terminal-access state, or why there is none.
 pub enum Access {
@@ -158,6 +154,8 @@ pub(crate) fn forward(
         admin_token: Some(admin_token),
         remote,
         person,
+        passed: &[],
+        terminal: true,
     };
     let call = RawCall {
         method,
@@ -168,181 +166,7 @@ pub(crate) fn forward(
     let raw = hop.send(&call)?;
     Ok(Inner {
         status: raw.status,
-        body: json_or_text(&raw.body),
-    })
-}
-
-/// What [`Hop::send`] got back: the status, the content type and the
-/// body as bytes.
-pub struct RawAnswer {
-    pub status: u16,
-    pub content_type: Option<String>,
-    pub body: Vec<u8>,
-}
-
-/// Who a [`Hop::send`] call reaches and goes as: the daemon's port, the
-/// admin token (none for a public route), the caller's address and the
-/// person it acts for.
-pub(crate) struct Hop<'a> {
-    pub(crate) port: u16,
-    pub(crate) admin_token: Option<&'a str>,
-    pub(crate) remote: &'a str,
-    pub(crate) person: Option<&'a str>,
-}
-
-/// The request a [`Hop::send`] call makes.
-pub(crate) struct RawCall<'a> {
-    pub(crate) method: &'a str,
-    pub(crate) path: &'a str,
-    pub(crate) content_type: Option<&'a str>,
-    pub(crate) payload: &'a [u8],
-}
-
-impl Hop<'_> {
-    /// [`forward`] with the body as bytes, and with no token at all for a
-    /// caller who has none (a public route). A plugin's `dispatch.call` to one
-    /// of this daemon's own routes goes this way (`crate::plugin`), so it is
-    /// held to the same sign-in and section checks as a call from the page.
-    pub(crate) fn send(&self, call: &RawCall<'_>) -> std::io::Result<RawAnswer> {
-        let Hop {
-            port,
-            admin_token,
-            remote,
-            person,
-        } = *self;
-        let RawCall {
-            method,
-            path,
-            content_type,
-            payload,
-        } = *call;
-        // The request line and every header below are written by hand: refuse
-        // anything that could end a line.
-        let clean = |v: &str| !v.bytes().any(|b| b == b'\r' || b == b'\n');
-        if ![method, path, remote, content_type.unwrap_or("")]
-            .iter()
-            .all(|v| clean(v))
-            || !path.starts_with('/')
-            || path.contains(' ')
-        {
-            return Err(invalid("a request line or header with a line break"));
-        }
-        let mut stream = TcpStream::connect(("127.0.0.1", port))?;
-        stream.set_read_timeout(Some(INNER_TIMEOUT))?;
-        stream.set_write_timeout(Some(INNER_TIMEOUT))?;
-        let mut head = format!(
-            "{method} {path} HTTP/1.1\r\nHost: 127.0.0.1:{port}\r\n\
-             X-Real-IP: {remote}\r\nConnection: close\r\nContent-Length: {}\r\n",
-            payload.len()
-        );
-        if let Some(token) = admin_token {
-            let _ = write!(head, "Authorization: Bearer {token}\r\n");
-        }
-        if let Some(content_type) = content_type {
-            let _ = write!(head, "Content-Type: {content_type}\r\n");
-        }
-        if let Some(person) = person {
-            // A sign-in name is lower-case letters, digits and `.-_`
-            // (`crate::people::validate_name`), so it cannot break the header.
-            if crate::people::validate_name(person).is_err() {
-                return Err(invalid("a token's owner is not a sign-in name"));
-            }
-            let _ = write!(head, "X-Losos-As: {person}\r\n");
-        }
-        head.push_str("\r\n");
-        stream.write_all(head.as_bytes())?;
-        stream.write_all(payload)?;
-        stream.flush()?;
-        read_raw(BufReader::new(stream))
-    }
-}
-
-fn invalid(what: &str) -> std::io::Error {
-    std::io::Error::new(std::io::ErrorKind::InvalidData, what.to_string())
-}
-
-/// Parse an HTTP/1.1 answer: status, headers, then a body by length, by
-/// chunks, or to the end of the stream.
-pub(crate) fn read_response(r: impl BufRead) -> std::io::Result<Inner> {
-    let raw = read_raw(r)?;
-    Ok(Inner {
-        status: raw.status,
-        body: json_or_text(&raw.body),
-    })
-}
-
-/// A body as JSON, else as a string of its text, else null when empty.
-fn json_or_text(bytes: &[u8]) -> serde_json::Value {
-    if bytes.is_empty() {
-        serde_json::Value::Null
-    } else {
-        serde_json::from_slice(bytes).unwrap_or_else(|_| {
-            serde_json::Value::String(String::from_utf8_lossy(bytes).into_owned())
-        })
-    }
-}
-
-/// [`read_response`] without reading the body as JSON.
-fn read_raw(mut r: impl BufRead) -> std::io::Result<RawAnswer> {
-    let mut line = String::new();
-    r.read_line(&mut line)?;
-    let status: u16 = line
-        .split_whitespace()
-        .nth(1)
-        .and_then(|s| s.parse().ok())
-        .ok_or_else(|| invalid("no status line"))?;
-    let mut length: Option<u64> = None;
-    let mut content_type: Option<String> = None;
-    let mut chunked = false;
-    loop {
-        line.clear();
-        if r.read_line(&mut line)? == 0 {
-            return Err(invalid("the headers ended early"));
-        }
-        let header = line.trim_end();
-        if header.is_empty() {
-            break;
-        }
-        if let Some((name, value)) = header.split_once(':') {
-            let value = value.trim();
-            if name.eq_ignore_ascii_case("content-type") {
-                content_type = Some(value.to_string());
-            } else if name.eq_ignore_ascii_case("content-length") {
-                length = value.parse().ok();
-            } else if name.eq_ignore_ascii_case("transfer-encoding")
-                && value.eq_ignore_ascii_case("chunked")
-            {
-                chunked = true;
-            }
-        }
-    }
-    let mut bytes = Vec::new();
-    if chunked {
-        loop {
-            line.clear();
-            r.read_line(&mut line)?;
-            let size = u64::from_str_radix(line.trim().split(';').next().unwrap_or(""), 16)
-                .map_err(|_| invalid("a chunk size"))?;
-            if size == 0 {
-                break;
-            }
-            if bytes.len() as u64 + size > MAX_INNER_BYTES {
-                return Err(invalid("the answer is too large"));
-            }
-            let mut chunk = vec![0u8; usize::try_from(size).map_err(|_| invalid("size"))?];
-            r.read_exact(&mut chunk)?;
-            bytes.extend_from_slice(&chunk);
-            line.clear();
-            r.read_line(&mut line)?;
-        }
-    } else {
-        let limit = length.unwrap_or(MAX_INNER_BYTES).min(MAX_INNER_BYTES);
-        r.take(limit).read_to_end(&mut bytes)?;
-    }
-    Ok(RawAnswer {
-        status,
-        content_type,
-        body: bytes,
+        body: raw.json_or_text(),
     })
 }
 
@@ -369,5 +193,7 @@ pub fn overview(ready: &Ready) -> anyhow::Result<serde_json::Value> {
     }))
 }
 
+#[cfg(test)]
+mod hop_tests;
 #[cfg(test)]
 mod tests;

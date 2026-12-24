@@ -1,0 +1,22 @@
+# Who may do what on a box: the people file's rules, passwords, groups,
+# roles and the section table. no_std: the files, the clock and the random
+# bytes are the caller's (backend/src/people.rs and its neighbours).
+[package]
+name = "losos-people-core"
+version = "0.1.0"
+edition = "2021"
+publish = false
+authors.workspace = true
+description = "The people of a LosOS box: accounts, passwords, groups, roles and sections, as rules without I/O"
+license = "AGPL-3.0-or-later"
+
+[dependencies]
+anyhow = { version = "1", default-features = false }
+argon2 = { version = "0.6", default-features = false, features = ["alloc", "password-hash"] }
+serde = { version = "1", default-features = false, features = ["alloc", "derive"] }
+serde_json = { version = "1", default-features = false, features = ["alloc", "preserve_order"] }
+sha2 = { version = "0.11", default-features = false }
+thiserror = { version = "2", default-features = false }
+
+[lints]
+workspace = true

@@ -1,0 +1,135 @@
+extend type Query {
+  "Whether the box runs LosOS Chat and whether it answers."
+  chatStatus: ChatStatus! @route(is: "GET /api/chat")
+  "Everyone on the box who can use LosOS Chat, with their chat addresses."
+  chatPeople: ChatPeople! @route(is: "GET /api/chat/people")
+  """
+  The chat rooms the person shares with someone else on the box, and when that someone last
+  wrote in each. No message text.
+  """
+  chatSharedRooms(
+    "The other person's sign-in name."
+    with: String!
+  ): ChatSharedRooms! @route(is: "GET /api/chat/rooms")
+}
+
+extend type Mutation {
+  "Signs a chat device in."
+  chatSession(input: AskSessionInput!): Session! @route(is: "POST /api/chat/session")
+  "Makes a Matrix OpenID token."
+  chatOpenid: OpenidToken! @route(is: "POST /api/chat/openid")
+  "Give a LosOS Repos repository its chat room, or get the one it has."
+  chatRepoRoom(input: ChatRepoRoomInput!): ChatRoom! @route(is: "POST /api/chat/git-room")
+  "The chat room of a LosOS Office document, made if it has none yet."
+  chatOfficeRoom(input: OfficeRoomInput!): OfficeRoom! @route(is: "POST /api/chat/office-room")
+  "Bring every document room's members in step with who may open the document."
+  chatOfficeRoomsSync: OfficeSync! @route(is: "POST /api/chat/office-room/sync")
+  "Comment on a marked sentence of a LosOS Office document, in the document's room."
+  chatOfficeComment(input: OfficeCommentInput!): OfficeCommentPosted! @route(is: "POST /api/chat/office-comment")
+}
+
+type ChatStatus {
+  "Whether the homeserver answers."
+  available: Boolean!
+  "up, starting or off."
+  reason: String!
+  serverName: String
+  "Whether people here can write to other servers."
+  federation: Boolean
+  gifs: ChatGifs!
+}
+
+"What the chat page may offer: GIPHY search, Tenor embeds, both or none."
+type ChatGifs {
+  giphy: Giphy
+  tenor: Boolean!
+}
+
+type Giphy {
+  "The key the page searches with."
+  key: String!
+  "g, pg, pg-13 or r."
+  rating: String!
+}
+
+type Session {
+  userId: String!
+  accessToken: String!
+  deviceId: String!
+  homeserver: String!
+}
+
+input AskSessionInput {
+  deviceName: String
+  "The device to sign in again; left out, a new one."
+  device: String
+}
+
+type ChatPeople {
+  people: [BoxPerson!]!
+}
+
+type BoxPerson {
+  userId: String!
+  displayName: String!
+}
+
+type ChatSharedRooms {
+  rooms: [SharedRoom!]!
+}
+
+type SharedRoom {
+  id: String!
+  name: String
+  direct: Boolean!
+  "When the other person last wrote, in milliseconds; null for never."
+  at: Float
+}
+
+type OpenidToken {
+  access_token: String!
+  token_type: String!
+  matrix_server_name: String!
+  expires_in: Int!
+  user_id: String!
+  display_name: String!
+}
+
+type ChatRoom {
+  room: String!
+}
+
+input ChatRepoRoomInput {
+  owner: String!
+  repo: String!
+}
+
+type OfficeRoom {
+  room: String!
+  name: String!
+}
+
+input OfficeRoomInput {
+  fileId: Int!
+}
+
+type OfficeSync {
+  "How many rooms the pass brought in step."
+  synced: Int!
+}
+
+type OfficeCommentPosted {
+  room: String!
+  eventId: String!
+  permalink: String!
+}
+
+input OfficeCommentInput {
+  fileId: Int!
+  "The mark's id."
+  anchor: String!
+  quote: String!
+  text: String!
+  "The name it is signed with; left out, the person's own."
+  author: String
+}

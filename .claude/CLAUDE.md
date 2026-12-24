@@ -44,9 +44,13 @@ losos-ctl), `backend/jobs` (run-once jobs on the Swarm, pure, shared by lososd a
 registrar), `backend/states` (every state and status word as one enum,
 `no_std`, shared by lososd, its plugins and the registrar), `backend/access` (the terminal envelope, a path dependency of
 lososd, the registrar and the client) over `backend/access-core` (its
-`no_std` rules), `backend/machine` over `backend/machine-core`, `backend/edge-path` (lososd's edge
+`no_std` rules), `backend/machine` over `backend/machine-core`,
+`backend/graph` (`losos-graph`, GraphQL over a service's routes),
+`backend/edge-path` (lososd's edge
 path rule, also read by LosOS Desktop's network machine), `backend/hivemind`
-and `backend/hivemind-server`, `backend/volumes`, `backend/db` (the tables of the box's services on Turso's
+and `backend/hivemind-server`, `backend/people-core` and `backend/sign-in-core`
+(the people, group, section and LosOS Login rules, `no_std`; `backend/src`
+adds the files, the clock and ring), `backend/volumes`, `backend/db` (the tables of the box's services on Turso's
 embedded engine, `docs/decisions/0004-turso-and-rqlite.md`), `backend/plugins/*`
 (lososd's WebAssembly plugins, their SDK and WIT, linted for the host and
 wasm32), `backend/tear`, `edge/registrar/`, `edge/vercel/` (outside the
@@ -181,6 +185,16 @@ one hash, `installFor "<package>"`, the `nodeModules` passthru); `nix/tests/admi
   plugins so far;
   `nix/tests/plugins.nix` boots them with a browser that takes the PR's screenshots
   (`nix/tests/screens/`, reusable by any VM test).
+- `backend/graph` (`losos-graph`) + `backend/graphql/` + `backend/src/graph.rs`:
+  lososd's JSON API as GraphQL at `GET` and `POST /api/graphql`
+  (`docs/graphql.md`, `docs/decisions/0005-graphql-over-the-routes.md`). The
+  schema is hand-written SDL; each root field names its route with
+  `@route(is: "GET /api/state")` and calls it over loopback with the caller's
+  own headers, so sections, guests, mutes, AI-tool grants and the audit log
+  are decided on the route alone: never check in a field. A new route needs a
+  field, or a reason in `kept.json`, beside its `sections.json` and
+  `agents.json` lines; `backend/src/graph/tests.rs` fails otherwise. Limits
+  (32 calls, 4 at once, 4,000 fields, depth 16) are in `schema.rs`.
 - `admin-ui/app`: React 19 + Tailwind SPA on real paths, bundled by Bun. Its `dist/`
   is the front nginx vhost's root (`try_files … /index.html`), `/api/*` is
   proxied to lososd. Palette in `src/styles/tokens.css`.
@@ -246,7 +260,7 @@ one hash, `installFor "<package>"`, the `nodeModules` passthru); `nix/tests/admi
   Matrix id `@<name>:<server>`. Calls are a MatrixRTC application of
   their own, `org.losos.call`, one slot per room (`org.losos.call#room`,
   `src/chat/rtc.ts`): `m.call` is LiveKit-only, and this one is str0m.
-  A membership is a sticky `org.matrix.msc4143.rtc.member` event (MSC4354)
+  A membership is a sticky `m.rtc.member` event (MSC4354)
   with a delayed leave (MSC4140), both of which only Synapse has; each
   publishes an `org.losos.sfu` transport, and the page always dials its own
   `/calls/api/ws`. The SFU also tells every page of a person's what rings
