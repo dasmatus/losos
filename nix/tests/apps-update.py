@@ -109,6 +109,7 @@ with subtest("a service that keeps ending does not count as running"):
 
 with subtest("a service that may end counts as done"):
     install("once", "running", release="once")
+    assert box.succeed("wc -l < /home/notshared/data/apps/once/tries/tries").strip() == "3"
 
 with subtest("one of the box's own apps that is no longer listed goes"):
     # Marked as one, on a box that lists none.

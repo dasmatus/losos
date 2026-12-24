@@ -11,11 +11,13 @@ always() {
   [[ "$(docker service inspect --format '{{.Spec.TaskTemplate.RestartPolicy.Condition}}' "$1")" == any ]]
 }
 
-# Whether every copy the service wants is running now.
+# Whether every copy the service wants is running now, or its work is done: it
+# may end, and its last copy ended well.
 complete() {
   local running wanted
   IFS=/ read -r running wanted < <(docker service ls --filter "id=$1" --format '{{.Replicas}}')
-  [[ "$running" == "${wanted%% *}" ]]
+  [[ "$running" == "${wanted%% *}" ]] && return 0
+  ! always "$1" && [[ "$(docker service ps --format '{{.CurrentState}}' "$1" | head -n 1)" == Complete* ]]
 }
 
 # One word for the whole stack: ok, wait or failed.
@@ -29,12 +31,7 @@ state() {
       rollback* | paused) echo failed; return ;;
       updating) word='wait' ;;
     esac
-    if ! complete "$id"; then
-      # A service that runs once and ends has done its work.
-      if always "$id" || [[ "$(docker service ps --format '{{.CurrentState}}' "$id" | head -n 1)" != Complete* ]]; then
-        word='wait'
-      fi
-    fi
+    complete "$id" || word='wait'
   done
   echo "$word"
 }
