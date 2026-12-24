@@ -676,9 +676,9 @@ const options = (overrides: Record<string, string | null> = {}) => ({
   stray: [],
   excluded: DOC.excluded,
 });
-/* GET /api/site: Cloud, Git, and the AI switches an edge may set. */
+/* GET /api/site: Cloud, Repos, and the AI switches an edge may set. */
 const SITE_OPTION =
-  /^(cloud\.trashDays|git\.site\..+|ai\..+|assistant\.enable|builder\.enable|tag\.enable|inference\.lend\.enable|calls\.agent\.enable|cloud\.photos\.faces)$/;
+  /^(cloud\.trashDays|repos\.site\..+|ai\.(disable|thinking|(office|review|issues)\.enable)|assistant\.enable|builder\.enable|tag\.enable|calls\.agent\.enable|cloud\.photos\.faces)$/;
 const site = (overrides: Record<string, string | null> = {}) => {
   const doc = options(overrides);
   return {

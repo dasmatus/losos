@@ -1,9 +1,10 @@
-//! The settings of LosOS Cloud and LosOS Repos, on a route of their own.
+//! The settings of LosOS Cloud, LosOS Repos and the AI switches, on a route
+//! of their own.
 //!
 //! `GET /api/site` and `POST /api/site` are the apps section's way to change
-//! what LosOS Cloud keeps (`losos.cloud.trashDays`) and LosOS Repos's site
-//! settings would otherwise hold, without `POST /api/apply`, which writes any option
-//! and is admin only. A company edge the owner lets manage the box
+//! what LosOS Cloud keeps (`losos.cloud.trashDays`), LosOS Repos's site
+//! settings and the switches of the AI pane, without `POST /api/apply`,
+//! which writes any option and is admin only. A company edge the owner lets manage the box
 //! (`crate::edge::manageable`) reaches these two routes and nothing that
 //! writes the rest of `overrides.nix`.
 //!
@@ -17,15 +18,20 @@ use crate::options::{fits, join, OptionsDoc, Rejected};
 use crate::overrides::parse_line;
 
 /// The options this route may read and write, by name or by prefix (a name
-/// ending in `.`), without the `losos.` prefix.
+/// ending in `.`), without the `losos.` prefix. The AI ones are the rows of
+/// `pane-ai.tsx`, named one by one so a new `ai.*` option stays with the
+/// owner. So does lending memory, which sells the box's memory.
 pub const OPTIONS: &[&str] = &[
     "cloud.trashDays",
     "repos.site.",
-    "ai.",
+    "ai.disable",
+    "ai.office.enable",
+    "ai.thinking",
+    "ai.review.enable",
+    "ai.issues.enable",
     "assistant.enable",
     "builder.enable",
     "tag.enable",
-    "inference.lend.enable",
     "calls.agent.enable",
     "cloud.photos.faces",
 ];
@@ -71,7 +77,7 @@ pub(crate) fn check(doc: &OptionsDoc, name: &str, raw: Option<&str>) -> Result<(
     let name = &owned;
     if !is_site(name) {
         return Err(Rejected(format!(
-            "losos.{name} is not a setting of LosOS Cloud, LosOS Repos or AI"
+            "losos.{name} is not a setting of LosOS Cloud or LosOS Repos, or an AI switch"
         )));
     }
     let Some(opt) = doc.find(name) else {
