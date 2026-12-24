@@ -142,6 +142,11 @@ Beim ersten Start lädt der Dienst das Image in sein Volume, prüft es, erstellt
 daraus die Festplatte der Maschine und startet sie. Eine Maschine, die anhält,
 wird wieder gestartet.
 
+Die Maschine belegt ihre ganze Festplatte auf der Box sofort, sodass sie
+später nicht mehr Platz braucht, wenn der Gast sie füllt. Vorher prüft sie, ob
+neben Image und Festplatte 8 GiB auf der Box frei bleiben. Wenn nicht, startet
+die Maschine nie, und wer sie gekauft hat, bekommt das Geld zurück.
+
 Ist `losos.edgeGateway.vms.domain` gesetzt, stellt Traefik auf dem Edge Port 80
 der Maschinen unter `https://vm-<order>.<domain>` bereit, verteilt auf die
 Replikate, mit einem Zertifikat von Let's Encrypt. Die Anfragen laufen durch
@@ -168,6 +173,10 @@ Image, in dem die Maschinen laufen, aus ihrem eigenen Store, und die
 Festplatten der Replikate sind Volumes des eigenen Docker-Daemons des Mesh
 (`docker-mesh`, unter `/var/lib/losos-docker/mesh`), auf der verschlüsselten
 Datenpartition und außerhalb der Dateien aller Konten.
+
+Wird einer der beiden Schalter ausgeschaltet, endet nur die Vermietung neuer
+Maschinen. Bereits gemietete Maschinen laufen weiter und bleiben erreichbar,
+bis ihre Miete endet.
 
 :::warning[Maschinen ignorieren das Rechenfenster]
 Maschinen laufen rund um die Uhr. Ihre Dienste verlangen das Node-Label des

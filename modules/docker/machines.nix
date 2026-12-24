@@ -11,12 +11,16 @@
 }:
 let
   image = config.lososInternal.machineImage;
-  on = config.losos.cluster.enable && config.lososInternal.vmHost && image != null;
+  inMesh = config.losos.cluster.enable && image != null;
+  # New rentals ask for sharing. Turning it off ends none that is paid for.
+  on = inMesh && config.lososInternal.vmHost;
   daemon = "losos-docker-mesh.service";
 
   # A box has sixteen places for machines, each a port and a
   # service of its tunnel (edge/registrar/src/machines/place.rs). All are
-  # offered from the start; the edge takes the ones it has rented out.
+  # offered from the start; the edge takes the ones it has rented out. So
+  # they stay while the box is in the mesh: with sharing off its rented
+  # machines run on, and lososd turns it off by itself when no edge answers.
   tunnel =
     slot:
     ", ${builtins.toJSON "${config.losos.edgeGateway.applianceId}:vm-${toString slot}"}: "
@@ -32,7 +36,7 @@ in
 
   options.lososInternal.machineTunnels = lib.mkOption {
     type = lib.types.lines;
-    default = lib.optionalString on (lib.concatMapStringsSep "\n" tunnel (lib.range 0 15));
+    default = lib.optionalString inMesh (lib.concatMapStringsSep "\n" tunnel (lib.range 0 15));
     internal = true;
     description = "The machines' entries in the tunnel's services (modules/proxy.nix), as jq.";
   };
@@ -46,7 +50,9 @@ in
 
     systemd.services.losos-machine-image = {
       description = "Load the image rented virtual machines run in";
-      wantedBy = [ "multi-user.target" ];
+      # With the daemon each time, also after a first start that failed: a
+      # slow box's does, and the binding below then ends this unit too.
+      wantedBy = [ daemon ];
       after = [ daemon ];
       bindsTo = [ daemon ];
       environment.DOCKER_HOST = "unix:///run/losos-docker/mesh/docker.sock";

@@ -2462,9 +2462,8 @@ impl Market {
             .cloned()
     }
 
-    /// Forget one of `owner`'s uploads. Refused while an order that has not
-    /// imported it yet still names it; the caller deletes the file.
-    ///
+    /// Forget one of `owner`'s uploads. Refused while an order whose
+    /// machines have not run yet names it; the caller deletes the file.
     /// # Errors
     /// Not the owner's, or still needed.
     pub async fn remove_upload(&self, owner: &str, id: &str) -> Result<(), MarketError> {
@@ -2473,9 +2472,9 @@ impl Market {
         if state.uploads.get(id).is_none_or(|u| u.owner != owner) {
             return Err(MarketError::NotFound);
         }
+        let copying = |vm: &VmOrder| vm.image == id && !vm.delivered();
         let needed = state.orders.values().any(|o| {
-            o.vm.as_ref().is_some_and(|vm| vm.image == id && !vm.made())
-                && (pending_live(o, now) || paid_live(o, now))
+            o.vm.as_ref().is_some_and(copying) && (pending_live(o, now) || paid_live(o, now))
         });
         if needed {
             return Err(MarketError::Conflict(

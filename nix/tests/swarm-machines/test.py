@@ -32,10 +32,10 @@ def boots(count):
     # QEMU emulates inside an emulated box here, so a boot takes minutes.
     box.wait_until_succeeds(
         f"{docker} service logs --raw {name} 2>&1 | grep 'guest: boot {count} is up'",
-        timeout=1800,
+        timeout=3600,
     )
     box.wait_until_succeeds(
-        f"curl -s -m 20 http://127.0.0.1:{port}/ | grep -qx 'boot {count}'", timeout=180
+        f"curl -s -m 20 http://127.0.0.1:{port}/ | grep -qx 'boot {count}'", timeout=600
     )
 
 
@@ -52,6 +52,19 @@ with subtest("the runner's image is loaded, behind the firewall"):
     inside = f"nsenter -t {pid} -U -n"
     rules = box.succeed(f"{inside} nft list table inet losos_guests")
     assert "skuid 8006" in rules and "10.0.2.3" in rules, rules
+
+with subtest("a Docker that fails and starts again brings the image's loader back"):
+    loader = "losos-machine-image.service"
+    first = box.succeed(f"systemctl show -P InvocationID {loader}").strip()
+    box.succeed("systemctl kill --kill-whom=main -s KILL losos-docker-mesh.service")
+    box.wait_until_succeeds(
+        f"systemctl is-active -q {loader} && "
+        f'[ "$(systemctl show -P InvocationID {loader})" != "{first}" ]',
+        timeout=900,
+    )
+    box.succeed(f"{docker} image inspect losos.local/machine:1 >/dev/null")
+    pid = box.succeed("pgrep -u docker-mesh -x dockerd").split()[0]
+    inside = f"nsenter -t {pid} -U -n"
 
 with subtest("a machine boots with its renter's cloud-init"):
     box.succeed(
@@ -72,7 +85,7 @@ with subtest("a machine boots with its renter's cloud-init"):
     port = told["port"]
     told.update(
         source={"http": "https://edge.test/guest.qcow2"},
-        memory_mib=384,
+        memory_mib=256,
         disk_gib=1,
         efi=False,
         emulate=True,
@@ -84,7 +97,7 @@ with subtest("a machine boots with its renter's cloud-init"):
         {"Type": "bind", "Source": "/var/lib/test/ca.pem", "Target": "/ca.pem", "ReadOnly": True}
     )
     task["Resources"]["Limits"]["MemoryBytes"] = 1 << 30
-    task["Resources"]["Reservations"]["MemoryBytes"] = 384 << 20
+    task["Resources"]["Reservations"]["MemoryBytes"] = 256 << 20
     api("/services/create", spec)
     name = spec["Name"]
     boots(1)
@@ -106,6 +119,8 @@ with subtest("the guest reaches the internet and nothing nearer"):
         "192.168.1.1:2377",
         "10.0.2.2:2377",
         f"10.0.2.2:{port}",
+        "10.0.3.2:2377",
+        f"10.0.3.2:{port}",
     ):
         assert machine(f"/cgi-bin/reach?{near}") == "closed", near
 

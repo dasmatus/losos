@@ -132,6 +132,11 @@ Pri prvom štarte služba stiahne obraz do svojho zväzku, skontroluje ho,
 vytvorí z neho disk stroja a stroj spustí. Stroj, ktorý sa zastaví, sa spustí
 znova.
 
+Stroj si na zariadení hneď zaberie celý svoj disk, takže keď ho hosť neskôr
+zaplní, nezaberie viac. Predtým skontroluje, či po obraze a disku zostane na
+zariadení voľných 8 GiB. Ak nie, stroj sa nespustí a kupujúci dostane peniaze
+späť.
+
 Ak je nastavené `losos.edgeGateway.vms.domain`, Traefik na okrajovom serveri
 sprístupní port 80 strojov na `https://vm-<order>.<domain>`, rozložený medzi
 repliky, s certifikátom od Let's Encrypt. Požiadavky idú vlastným tunelom
@@ -157,6 +162,9 @@ zariadenie si obraz, v ktorom stroje bežia, načíta z vlastného úložiska
 a disky replík sú zväzky vlastného démona Dockeru siete mesh (`docker-mesh`,
 v `/var/lib/losos-docker/mesh`), na šifrovanom dátovom oddiele a mimo súborov
 všetkých účtov.
+
+Vypnutie ktoréhokoľvek z týchto nastavení zastaví iba nové prenájmy. Už
+prenajaté stroje bežia ďalej a zostanú dostupné, kým sa ich prenájom neskončí.
 
 :::warning[Stroje ignorujú výpočtové okno]
 Stroje bežia nepretržite. Ich služby nežiadajú štítok uzla pre výpočtové okno,

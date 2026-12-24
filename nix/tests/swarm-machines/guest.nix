@@ -98,7 +98,7 @@ let
     LABEL guest
       LINUX /linux
       INITRD /initrd
-      APPEND console=ttyS0 panic=5
+      APPEND console=ttyS0 panic=5 mitigations=off init_on_alloc=0 quiet loglevel=4
   '';
 in
 pkgs.runCommand "machine-guest.qcow2"

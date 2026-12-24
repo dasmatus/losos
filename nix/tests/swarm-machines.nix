@@ -109,7 +109,7 @@ pkgs.testers.runNixOSTest {
     virtualisation = {
       memorySize = 3072;
       cores = 2;
-      diskSize = 4096;
+      diskSize = 20480; # a machine must leave the box 8 GiB
     };
   };
 

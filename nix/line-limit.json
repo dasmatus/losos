@@ -563,7 +563,7 @@
     "edge/registrar/src/hidden.rs": 254,
     "edge/registrar/src/inference.rs": 1040,
     "edge/registrar/src/join.rs": 245,
-    "edge/registrar/src/market.rs": 4928,
+    "edge/registrar/src/market.rs": 4927,
     "edge/registrar/src/market/taps.rs": 1990,
     "edge/registrar/src/meter.rs": 1229,
     "edge/registrar/src/monero.rs": 710,

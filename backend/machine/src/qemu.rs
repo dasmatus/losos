@@ -59,7 +59,8 @@ impl Qemu<'_> {
         }
         let root = self.paths.root_disk();
         let root = root.display();
-        let drive = format!("if=virtio,format=qcow2,discard=unmap,file={root}");
+        // Room the guest frees stays taken: it was reserved for this machine.
+        let drive = format!("if=virtio,format=qcow2,discard=ignore,file={root}");
         add(["-drive".into(), drive]);
         let seed = self.paths.seed();
         let seed = seed.display();
@@ -68,8 +69,10 @@ impl Qemu<'_> {
         // On every address of docker-mesh's namespace: pasta cannot reach a
         // port bound to loopback there. The box's firewall drops it from the
         // LAN, so only the box's own tunnel gets through.
+        // The guest's network is not QEMU's usual 10.0.2.0/24: that is pasta's,
+        // and a guest would look for whoever calls from there beside itself.
         let port = self.spec.port;
-        let net = format!("user,id=net,ipv6=off,hostfwd=tcp:0.0.0.0:{port}-:80");
+        let net = format!("user,id=net,ipv6=off,net=10.0.3.0/24,hostfwd=tcp:0.0.0.0:{port}-:80");
         add(["-netdev".into(), net]);
         add(["-device".into(), "virtio-net-pci,netdev=net".into()]);
         let monitor = self.paths.monitor();
@@ -106,9 +109,9 @@ mod tests {
         let line = line(false, Engine::Kvm);
         for part in [
             "-machine q35,accel=kvm -cpu host -smp 2 -m 2048M",
-            "format=qcow2,discard=unmap,file=/disk/root.qcow2",
+            "format=qcow2,discard=ignore,file=/disk/root.qcow2",
             "readonly=on,file=/run/machine/seed.img",
-            "user,id=net,ipv6=off,hostfwd=tcp:0.0.0.0:22201-:80",
+            "user,id=net,ipv6=off,net=10.0.3.0/24,hostfwd=tcp:0.0.0.0:22201-:80",
             "spawn=deny",
         ] {
             assert!(line.contains(part), "{part} in {line}");

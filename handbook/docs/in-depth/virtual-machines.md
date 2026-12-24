@@ -130,6 +130,11 @@ On its first start the service downloads the image into its volume, checks
 it, makes the machine's disk from it and starts the guest. A machine that
 stops is started again.
 
+The machine takes its whole disk on the box right away, so a guest that fills
+it later never takes more. It first checks that the image and the disk leave
+8 GiB of the box free. If they do not, the machine never starts and the buyer
+is paid back.
+
 With `losos.edgeGateway.vms.domain` set, the edge's Traefik serves port 80 of the
 machines at `https://vm-<order>.<domain>`, spread over the replicas, with a
 certificate from Let's Encrypt. The requests travel through the hosting box's
@@ -154,6 +159,9 @@ and the edge lets it list machines. Such a box loads the image that runs
 machines from its own store, and the replicas' disks are volumes of the
 mesh's own Docker daemon (`docker-mesh`, under `/var/lib/losos-docker/mesh`),
 on the encrypted data partition and outside every account's files.
+
+Turning either switch off stops new rentals only. Machines that are already
+rented keep running and stay reachable until their rental ends.
 
 :::warning[Machines ignore the compute window]
 Machines run around the clock. Their services do not ask for the compute

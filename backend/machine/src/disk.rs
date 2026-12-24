@@ -8,6 +8,7 @@ use serde_json::Value;
 use crate::fetch::Fetch;
 use crate::paths::Paths;
 use crate::program::Program;
+use crate::room::Room;
 use crate::spec::Spec;
 use crate::unpack::Packing;
 
@@ -31,6 +32,16 @@ impl Disk<'_> {
 
     async fn make(&self) -> anyhow::Result<()> {
         let fetched = self.paths.fetched();
+        Room {
+            disk: self.room(),
+            free: Room::left(self.paths.volume())?,
+            fetched: [fetched.clone(), self.paths.fetching()]
+                .iter()
+                .filter_map(|file| std::fs::metadata(file).ok())
+                .map(|file| file.len())
+                .sum(),
+        }
+        .fits()?;
         println!("fetching the machine's image");
         Fetch {
             source: &self.spec.source,
@@ -50,7 +61,8 @@ impl Disk<'_> {
     }
 
     /// Copy the image into a QCOW2 of its own, as the guest's user, and
-    /// grow it to the size that was sold.
+    /// grow it to the size that was sold. All of it is taken on the box now,
+    /// so a guest that fills its disk later takes no more.
     async fn convert(&self, image: &Path) -> anyhow::Result<()> {
         let info = Program::new("qemu-img", &["info", "--output=json"]).path(image);
         let told = Program::output(info.as_guest()).await?;
@@ -58,10 +70,15 @@ impl Disk<'_> {
         let draft = self.paths.draft();
         std::fs::File::create(&draft).context("starting the disk")?;
         Program::give(&draft)?;
-        let words = ["convert", "-f", format, "-O", "qcow2"];
+        let whole = "preallocation=falloc";
+        let words = ["convert", "-f", format, "-O", "qcow2", "-o", whole];
         let copy = Program::new("qemu-img", &words).path(image).path(&draft);
         Program::output(copy.as_guest()).await?;
-        let mut grow = Program::new("qemu-img", &["resize", "-f", "qcow2"]).path(&draft);
+        let mut grow = Program::new(
+            "qemu-img",
+            &["resize", "-f", "qcow2", "--preallocation=falloc"],
+        );
+        grow = grow.path(&draft);
         grow.words.push(self.bytes().to_string());
         Program::output(grow.as_guest()).await?;
         std::fs::rename(&draft, self.paths.root_disk()).context("keeping the disk")

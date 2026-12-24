@@ -47,7 +47,8 @@ impl<'a> Keeper<'a> {
         let pending = market.pending_vms().await;
         let lapsed = market.lapsed_vms().await;
         let unproven = market.unproven_vms().await;
-        if !(pending.is_empty() && lapsed.is_empty() && unproven.is_empty()) {
+        let rented = market.machine_places().await; // their boxes may join again
+        if !(rented.is_empty() && pending.is_empty() && lapsed.is_empty()) {
             match Keeper::of(st, market, opts) {
                 Ok(keeper) => {
                     let windows = st.reg.compute_windows().await;

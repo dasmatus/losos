@@ -10,6 +10,7 @@ mod paths;
 mod program;
 mod qemu;
 mod qmp;
+mod room;
 mod seed;
 mod spec;
 mod supervise;
