@@ -49,6 +49,7 @@ in
       path = [
         pkgs.coreutils
         pkgs.jq
+        pkgs.procps
         config.systemd.package
       ];
       script = ''
@@ -89,9 +90,16 @@ in
           rm -f "$lan"
         elif [ -s "$to/docker-state.json" ] && ! [ -e "$lan" ]; then
           systemctl stop losos-docker-mesh.path losos-docker-mesh.service || true
-          rm -rf "$to.old"
-          mv -T "$to" "$to.old"
-          echo "docker-mesh has left the mesh's Swarm"
+          # docker-mesh owns $mesh/data: nothing of its may run while root
+          # moves the folder, and no link may lead root out of it.
+          pkill -KILL -u docker-mesh || true
+          if [ "$(realpath -e "$to")" = "$to" ]; then
+            rm -rf "$to.old"
+            mv -T "$to" "$to.old"
+            echo "docker-mesh has left the mesh's Swarm"
+          else
+            echo "docker-mesh's Swarm is behind a link; left where it is" >&2
+          fi
           systemctl start --no-block losos-docker-mesh.path || true
         fi
       '';

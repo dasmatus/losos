@@ -102,3 +102,11 @@ with subtest("off the mesh, a Swarm the LAN's buttons made comes back at boot, a
     box.sleep(10)
     box.fail("systemctl is-active losos-docker-mesh")
     box.fail("test -e /var/lib/losos-docker/mesh/data/swarm/docker-state.json")
+    # A link that docker-mesh could plant does not lead root elsewhere.
+    box.succeed("mkdir -p /root/elsewhere/swarm && echo {} > /root/elsewhere/swarm/docker-state.json")
+    box.succeed("mv /var/lib/losos-docker/mesh/data /var/lib/losos-docker/mesh/data.real")
+    box.succeed("ln -s /root/elsewhere /var/lib/losos-docker/mesh/data")
+    box.succeed("systemctl restart losos-swarm-move")
+    box.succeed("test -e /root/elsewhere/swarm/docker-state.json")
+    box.fail("test -e /root/elsewhere/swarm.old")
+    box.succeed("rm /var/lib/losos-docker/mesh/data && mv /var/lib/losos-docker/mesh/data.real /var/lib/losos-docker/mesh/data")
