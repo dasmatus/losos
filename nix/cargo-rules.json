@@ -575,10 +575,9 @@
       "long-doc-comment": 1
     },
     "backend/src/access.rs": {
-      "constant": 7,
-      "free-function": 7,
-      "long-doc-comment": 1,
-      "short-name": 2
+      "constant": 5,
+      "free-function": 3,
+      "long-doc-comment": 1
     },
     "backend/src/add_disk.rs": {
       "constant": 2,
@@ -1348,7 +1347,7 @@
     },
     "backend/src/http.rs": {
       "constant": 28,
-      "free-function": 297,
+      "free-function": 296,
       "long-doc-comment": 17,
       "short-name": 18
     },

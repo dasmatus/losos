@@ -22,6 +22,8 @@ type Vms {
   listings: [MarketShelfListing!]
   account: MarketAccount
   machines: [VmMachine!]
+  "Schizo mode is on, so the market is off for this box. Absent otherwise."
+  schizo: Boolean
 }
 
 type VmCatalogue {
@@ -77,11 +79,14 @@ input VmOrderInput {
   quantity: Int!
   image: String!
   name: String!
+  "Cloud-init: a #cloud-config document or a script, at most 16 KiB."
   user_data: String
 }
 
 input VmListingCreateInput {
+  "Minor units of the currency for one replica for a month."
   unit_price: Int!
+  "How many replicas to offer."
   capacity: Int!
 }
 
