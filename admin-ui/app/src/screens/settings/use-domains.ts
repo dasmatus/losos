@@ -30,7 +30,7 @@ export const DOMAINS_RECHECK_MS = 30000;
 
 export type DomainsState =
   | { kind: "loading" }
-  | { kind: "unavailable"; reason?: "noOfficialEdge" }
+  | { kind: "unavailable"; reason?: "noOfficialEdge" | null }
   | { kind: "failed"; message: string }
   | {
       kind: "ready";

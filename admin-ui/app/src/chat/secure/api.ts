@@ -2,12 +2,8 @@
  * SimpleX profile (backend/src/http/super_duper_secure.rs). */
 
 import * as React from "react";
-
-
-/** Where lososd serves the mode. */
-export enum SecureApi {
-  Base = "/api/chat/super-duper-secure",
-}
+import { sdsmmChats, sdsmmConnect, sdsmmGroup, sdsmmInvite, sdsmmMessages, sdsmmSend, sdsmmStatus } from "@/graph/box/secure-chat";
+import { ApiError } from "@/lib/api";
 
 export type SuperDuperKind = "contact" | "group";
 
@@ -51,54 +47,38 @@ export class SuperDuperError extends Error {
   }
 }
 
-async function superDuperRequest<T>(path: string, init: RequestInit = {}): Promise<T> {
-  const headers = new Headers(init.headers);
-  if (init.body !== undefined && !headers.has("Content-Type")) headers.set("Content-Type", "application/json");
-  const response = await fetch(`${SecureApi.Base}${path}`, {
-    cache: "no-store",
-    credentials: "same-origin",
-    ...init,
-    headers,
-  });
-  if (!response.ok) {
-    let message = `${response.status}`;
-    try {
-      const body = (await response.json()) as { error?: unknown };
-      if (typeof body.error === "string") message = body.error;
-    } catch {
-    }
-    throw new SuperDuperError(response.status, message);
+/** What the box answers, as the person signed in through LosOS Login. */
+async function asked<T>(answer: Promise<T>): Promise<T> {
+  try {
+    return await answer;
+  } catch (error) {
+    throw error instanceof ApiError ? new SuperDuperError(error.status, error.message) : error;
   }
-  return (await response.json()) as T;
-}
-
-function superDuperPost<T>(path: string, body: Record<string, unknown>): Promise<T> {
-  return superDuperRequest<T>(path, { method: "POST", body: JSON.stringify(body) });
 }
 
 export const superDuperSecureApi = {
-  status(): Promise<{ on?: boolean; off?: boolean; suggestions?: boolean; model?: boolean }> {
-    return superDuperRequest<{ on?: boolean; off?: boolean; suggestions?: boolean; model?: boolean }>("");
+  status(): Promise<{ on?: boolean | null; off?: boolean | null; suggestions?: boolean | null; model?: boolean | null }> {
+    return asked(sdsmmStatus({ anonymous: true }));
   },
-  chats(): Promise<SuperDuperChat[]> {
-    return superDuperRequest<{ chats: SuperDuperChat[] }>("/chats").then((answer) => answer.chats ?? []);
+  async chats(): Promise<SuperDuperChat[]> {
+    return (await asked(sdsmmChats<{ chats?: SuperDuperChat[] }>({ anonymous: true }))).chats ?? [];
   },
-  invite(): Promise<{ link: string; id?: number }> {
-    return superDuperPost<{ link: string; id?: number }>("/invite", {});
+  invite(): Promise<{ link: string; id?: number | null }> {
+    return asked(sdsmmInvite({ anonymous: true }));
   },
   connect(link: string): Promise<{ ok: true }> {
-    return superDuperPost<{ ok: true }>("/connect", { link });
+    return asked(sdsmmConnect({ input: { link } }, { anonymous: true }));
   },
   group(name: string): Promise<{ id: number; link: string }> {
-    return superDuperPost<{ id: number; link: string }>("/group", { name });
+    return asked(sdsmmGroup({ input: { name } }, { anonymous: true }));
   },
-  messages(kind: SuperDuperKind, id: number, after: number | null = null): Promise<SuperDuperMessage[]> {
-    const params = new URLSearchParams({ kind, id: String(id) });
-    if (after !== null) params.set("after", String(after));
-    return superDuperRequest<{ messages: SuperDuperMessage[] }>(`/messages?${params.toString()}`).then((answer) => answer.messages ?? []);
+  async messages(kind: SuperDuperKind, id: number, after: number | null = null): Promise<SuperDuperMessage[]> {
+    const answer = await asked(sdsmmMessages<{ messages?: SuperDuperMessage[] }>({ kind, id, after }, { anonymous: true }));
+    return answer.messages ?? [];
   },
-  send(kind: SuperDuperKind, id: number, text: string): Promise<SuperDuperMessage | null> {
-    return superDuperPost<{ message?: SuperDuperMessage }>("/send", { kind, id, text }).then((answer) => answer.message ?? null);
+  async send(kind: SuperDuperKind, id: number, text: string): Promise<SuperDuperMessage | null> {
+    const input = { kind, id, text };
+    return (await asked(sdsmmSend<{ message?: SuperDuperMessage | null }>({ input }, { anonymous: true }))).message ?? null;
   },
 };
 
