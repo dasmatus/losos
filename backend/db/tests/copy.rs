@@ -71,3 +71,20 @@ fn an_older_builds_file_is_copied_and_left_alone() {
         assert!(!folder.path().join("left-tshm").exists(), "{journal}");
     }
 }
+
+#[test]
+fn a_file_its_service_keeps_for_itself_is_refused() {
+    let folder = tempfile::tempdir().unwrap();
+    let (live, copy) = (folder.path().join("live.db"), folder.path().join("copy.db"));
+    let service = Connection::open(&live).unwrap();
+    service
+        .execute_batch("CREATE TABLE note (body TEXT); INSERT INTO note VALUES ('one');")
+        .unwrap();
+    assert!(!Copy::take(&live, &copy));
+    assert!(!copy.exists());
+    // Asking did not take the file away from its service.
+    assert!(!Copy::take(&live, &copy));
+    drop(service);
+    assert!(Copy::take(&live, &copy));
+    assert_eq!(Copy::count(&copy), 1);
+}

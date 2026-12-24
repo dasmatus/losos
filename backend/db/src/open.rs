@@ -45,6 +45,23 @@ impl Open {
     /// The engine's, a path that is not UTF-8, or a file that shrinks by
     /// itself (`auto_vacuum`) opened for writing: the engine damages one.
     pub fn at(&self, path: &Path) -> Result<Connection> {
+        let start = Instant::now();
+        loop {
+            match self.once(path) {
+                // Another process emptied the log while it was being read.
+                Err(Error::Engine(why))
+                    if self.shared
+                        && why.to_string().contains("short read on WAL")
+                        && start.elapsed() < self.wait =>
+                {
+                    std::thread::sleep(Duration::from_millis(20));
+                }
+                done => return done,
+            }
+        }
+    }
+
+    fn once(&self, path: &Path) -> Result<Connection> {
         let name = path
             .to_str()
             .ok_or_else(|| Error::file(path, "the path is not UTF-8"))?;

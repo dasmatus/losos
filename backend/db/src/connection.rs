@@ -138,11 +138,12 @@ impl Connection {
         Ok(self.inner.busy_timeout(wait)?)
     }
 
-    /// Write everything as it stands now to a new file at `to`.
+    /// Write everything to a new file at `to`. Only for a file nobody
+    /// writes to: [`crate::Open::copy`] is for the others.
     ///
     /// # Errors
     /// The engine's, or a file that is there already.
-    pub fn copy_to(&self, to: &Path) -> Result<()> {
+    pub(crate) fn copy_to(&self, to: &Path) -> Result<()> {
         if to.exists() {
             return Err(Error::file(to, "there already"));
         }
