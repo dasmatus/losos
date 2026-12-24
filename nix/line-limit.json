@@ -344,7 +344,7 @@
     "backend/plugins/basic/src/pages.rs": 1316,
     "backend/plugins/basic/src/problems.rs": 289,
     "backend/plugins/basic/src/settings.rs": 238,
-    "backend/plugins/basic/src/signin.rs": 316,
+    "backend/plugins/basic/src/signin.rs": 314,
     "backend/plugins/basic/src/tests.rs": 615,
     "backend/plugins/basic/src/view.rs": 345,
     "backend/plugins/look/src/model.rs": 620,

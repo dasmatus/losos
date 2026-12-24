@@ -68,6 +68,11 @@ async fn a_passkey_is_named() {
 }
 
 #[actix_web::test]
+async fn both_are_named() {
+    assert_eq!(info(true, true).await, json!([true, true]));
+}
+
+#[actix_web::test]
 async fn neither_is_named_for_a_person_without_one() {
     assert_eq!(info(false, false).await, json!([false, false]));
 }
