@@ -1,6 +1,6 @@
 import { defineMessages } from "./define";
 
-/* Settings › Mesh › Combined storage (screens/settings/mesh-storage.tsx):
+/* Storage › Combined storage (screens/settings/mesh-storage.tsx):
  * the storage the paired boxes have together, and the volumes on it. */
 
 export default defineMessages({

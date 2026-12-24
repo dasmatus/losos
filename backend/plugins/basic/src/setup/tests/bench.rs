@@ -3,6 +3,8 @@
 use crate::handle_with;
 use crate::host::{Answer, LoginAnswer};
 use crate::tests::fake::Fake;
+use alloc::string::{String, ToString};
+use alloc::{format, vec, vec::Vec};
 use losos_plugin::{Caller, Principal, Request, Response};
 use serde_json::{json, Value};
 

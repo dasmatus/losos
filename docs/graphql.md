@@ -1,7 +1,7 @@
 # GraphQL and adding a route
 
 lososd serves its JSON routes as GraphQL at `/api/graphql`. Each root field
-calls one route. [Decision 0004](decisions/0004-graphql-over-the-routes.md)
+calls one route. [Decision 0005](decisions/0005-graphql-over-the-routes.md)
 says why, and [the handbook](../handbook/docs/reference/api.md) shows how to
 call it.
 

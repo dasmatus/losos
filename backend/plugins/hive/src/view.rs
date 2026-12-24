@@ -1,6 +1,7 @@
 //! `GET /api/hive`: what the Hive section draws, from the service's
 //! `peers` answer and the two files it shares with the edge's heartbeat.
 
+use alloc::{string::String, vec::Vec};
 use losos_plugin::{Config, Fs};
 use serde_json::{json, Value};
 

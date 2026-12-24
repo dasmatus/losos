@@ -3,6 +3,7 @@
 //! the page.
 
 use crate::html::{el, El, Html};
+use alloc::vec::Vec;
 
 /// A table being drawn: its columns first, then its rows.
 pub struct Table {

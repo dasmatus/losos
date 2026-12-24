@@ -4,9 +4,11 @@ use std::path::{Path, PathBuf};
 
 use anyhow::{bail, Context, Result};
 
+use crate::bare::BareBuild;
 use crate::baseline::Baseline;
 use crate::docs::DocCommentCheck;
 use crate::manifest::ManifestCheck;
+use crate::no_std::{CrateRoot, NoStdCheck};
 use crate::report::Report;
 use crate::syntax::SyntaxCheck;
 use crate::test_code::TestCode;
@@ -17,6 +19,7 @@ use crate::workspace::Workspace;
 pub(crate) struct Args {
     pub(crate) update: bool,
     pub(crate) init: bool,
+    pub(crate) bare: bool,
     pub(crate) files: Vec<PathBuf>,
 }
 
@@ -30,14 +33,15 @@ impl Args {
                 "losos-rules" if index == 0 => {}
                 "--update" => parsed.update = true,
                 "--init" => parsed.init = true,
+                "--bare" => parsed.bare = true,
                 flag if flag.starts_with("--") => bail!(
-                    "unknown flag {flag}\nusage: cargo losos-rules [--update | --init] [FILE...]"
+                    "unknown flag {flag}\nusage: cargo losos-rules [--update | --init | --bare] [FILE...]"
                 ),
                 file => parsed.files.push(PathBuf::from(file)),
             }
         }
-        if (parsed.update || parsed.init) && !parsed.files.is_empty() {
-            bail!("--update and --init read the whole workspace; give them no files");
+        if (parsed.update || parsed.init || parsed.bare) && !parsed.files.is_empty() {
+            bail!("--update, --init and --bare read the whole workspace; give them no files");
         }
         Ok(parsed)
     }
@@ -53,6 +57,9 @@ pub(crate) struct Gate {
 impl Gate {
     pub(crate) fn run(args: &Args) -> Result<()> {
         let workspace = Workspace::load()?;
+        if args.bare {
+            return BareBuild::of(&workspace).run();
+        }
         let baseline = if args.init {
             Baseline::fresh()
         } else {
@@ -130,6 +137,22 @@ impl Gate {
             let file = self.workspace.relative(&manifest);
             self.report
                 .add(&file, &ManifestCheck::check(&text), &self.baseline);
+        }
+        self.check_no_std()
+    }
+
+    /// Rule 8 over every member, whatever was named: it reads only the roots.
+    fn check_no_std(&mut self) -> Result<()> {
+        for member in &self.workspace.packages {
+            let mut roots = Vec::new();
+            for target in member.shipped() {
+                let text = std::fs::read_to_string(&target.src_path)
+                    .with_context(|| format!("cannot read {}", target.src_path.display()))?;
+                roots.push(CrateRoot(&text).is_no_std());
+            }
+            let file = self.workspace.relative(&member.manifest_path);
+            let findings = NoStdCheck::check(member, &roots);
+            self.report.add(&file, &findings, &self.baseline);
         }
         Ok(())
     }

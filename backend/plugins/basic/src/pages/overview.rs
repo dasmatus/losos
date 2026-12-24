@@ -3,6 +3,7 @@
 
 use super::{bytes, stagger, Overview, Tile};
 use crate::format::ToFloat;
+use alloc::{format, vec::Vec};
 use losos_page::html::{el, Html};
 use losos_page::i18n::Messages;
 use losos_page::{icons, ui};

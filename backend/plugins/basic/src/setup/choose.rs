@@ -3,6 +3,8 @@
 //! does as the owner types, basic-setup.css does from the fields' own state:
 //! the button wakes and the rules tick.
 
+use alloc::string::String;
+
 mod panel;
 
 use super::parts::Parts;

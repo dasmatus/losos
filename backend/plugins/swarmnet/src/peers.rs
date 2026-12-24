@@ -1,8 +1,9 @@
 //! The boxes the encrypted data path reaches.
 
 use crate::key::Key;
-use std::fmt::Write;
-use std::net::{IpAddr, Ipv6Addr, SocketAddr};
+use alloc::{string::String, vec::Vec};
+use core::fmt::Write;
+use core::net::{IpAddr, Ipv6Addr, SocketAddr};
 
 /// A box of the Swarm: its key and where it is on the LAN.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
