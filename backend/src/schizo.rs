@@ -143,9 +143,10 @@ impl Schizo {
     /// `id` reports that `code` was typed at its login
     /// ([`Document::report`]).
     pub(crate) fn report(&self, id: &str, code: &Secret, now: u64) -> anyhow::Result<Reported> {
-        let nonce = crate::io_backend::hex(&crate::io_backend::random_bytes::<8>()?);
+        let nonce =
+            || crate::io_backend::random_bytes::<8>().map(|raw| crate::io_backend::hex(&raw));
         let matches = |hash: &str| crate::people::verify_password(hash, code);
-        self.change(|doc| doc.report(id, matches, &nonce, now))
+        self.change(|doc| doc.report(id, matches, nonce, now))?
     }
 
     /// Computers that have checked in and not confirmed the order yet, by

@@ -71,6 +71,15 @@ fn the_keys_are_the_secrets_own_and_differ_by_family() {
     assert!(Keys::from_hex("07").is_err());
 }
 
+#[test]
+fn the_evm_address_of_a_secret_never_changes() {
+    // Worked out apart from this crate: money already sits at such addresses.
+    assert_eq!(
+        keys().evm_address(),
+        "0x757144330a5a55620b9ee4cdfe373f020a8d7151"
+    );
+}
+
 fn decision(refund: u64, order: Option<&str>) -> Value {
     let mut d = json!({
         "network": "base-sepolia",

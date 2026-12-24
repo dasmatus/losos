@@ -539,7 +539,7 @@ fn resolve_instance(
 
 /// One connection to systemd-resolved's Varlink socket
 /// ([`crate::edge::Lan::ResolveSocket`] outside the tests). The framing and the
-/// meaning of a reply are in `edge.rs`, where they are tested; this is only
+/// meaning of a reply are in edge-core's `varlink.rs`, with their tests; this is only
 /// the socket.
 struct VarlinkConn {
     reader: std::io::BufReader<std::os::unix::net::UnixStream>,

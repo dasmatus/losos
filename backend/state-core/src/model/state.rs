@@ -41,12 +41,12 @@ pub struct State {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub owner: Option<String>,
     /// The registrar URL of the company edge the owner let manage this box's
-    /// LosOS Cloud, LosOS Repos and app settings (lososd's `edge::manager_active`).
+    /// LosOS Cloud, LosOS Repos and app settings (lososd's `edge::Manager::active`).
     /// `None`, the default, is nobody.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub managed_by: Option<String>,
     /// When (Unix seconds) the box turned sharing off by itself because no
-    /// edge answered (lososd's `edge::sharing_step`). `None` when it did not,
+    /// edge answered (lososd's `edge::OutageClock::step`). `None` when it did not,
     /// or once it turned sharing back on or the owner switched it.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub sharing_paused_at: Option<u64>,

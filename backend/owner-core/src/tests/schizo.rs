@@ -21,7 +21,21 @@ fn check_in(doc: &mut Document, id: &str, now: u64) -> Policy {
 }
 
 fn report(doc: &mut Document, id: &str, code: &str, now: u64) -> Reported {
-    doc.report(id, |kept| kept == hash(code), "0a1b", now)
+    let nonce = || Ok::<_, ()>("0a1b".to_string());
+    doc.report(id, |kept| kept == hash(code), nonce, now)
+        .unwrap()
+}
+
+#[test]
+fn only_the_first_right_code_asks_for_a_nonce() {
+    let mut doc = armed(5);
+    let none = || Err::<String, _>("no random bytes");
+    let mut typed = |code: &str| doc.report("a", |kept| kept == hash(code), none, 6);
+    assert_eq!(typed("000000"), Ok(Reported::Wrong));
+    assert_eq!(typed("482916"), Err("no random bytes"));
+    assert_eq!(report(&mut doc, "a", "482916", 6), Reported::Wipe);
+    let again = doc.report("b", |kept| kept == hash("482916"), none, 7);
+    assert_eq!(again, Ok(Reported::Already));
 }
 
 #[test]

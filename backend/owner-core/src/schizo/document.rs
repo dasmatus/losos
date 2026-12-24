@@ -138,24 +138,25 @@ impl Document {
         true
     }
 
-    /// `id` reports a code typed at its login; `matches` checks it against
-    /// the hash. A match starts the wipe order, named with the random
-    /// `nonce`, whichever computer it came from, and that computer counts as
-    /// having confirmed it: it is already wiping itself.
-    pub fn report(
+    /// `id` reports a code typed at its login. The first that `matches` the
+    /// hash starts the wipe order, named with the random `nonce`, and `id`
+    /// counts as having confirmed it: it is already wiping itself.
+    /// # Errors
+    /// When `nonce` fails; then nothing is ordered.
+    pub fn report<Fault>(
         &mut self,
         id: &str,
         matches: impl FnOnce(&str) -> bool,
-        nonce: &str,
+        nonce: impl FnOnce() -> Result<String, Fault>,
         now: u64,
-    ) -> Reported {
+    ) -> Result<Reported, Fault> {
         if !(self.full && self.duress.as_deref().is_some_and(matches)) {
-            return Reported::Wrong;
+            return Ok(Reported::Wrong);
         }
         let first = self.wipe.is_none();
         if first {
             self.wipe = Some(Wipe {
-                id: format!("wipe_{nonce}"),
+                id: format!("wipe_{}", nonce()?),
                 at: now,
                 from: id.to_string(),
             });
@@ -165,11 +166,11 @@ impl Document {
         }
         let device = self.devices.entry(id.to_string()).or_default();
         device.wiped.get_or_insert(now);
-        if first {
+        Ok(if first {
             Reported::Wipe
         } else {
             Reported::Already
-        }
+        })
     }
 
     /// Computers that have checked in and not confirmed the order yet, by

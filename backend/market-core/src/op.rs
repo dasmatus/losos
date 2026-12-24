@@ -64,7 +64,7 @@ pub enum Op {
         network: Option<String>,
     },
     /// Set the key of the backup door of storage this box bought
-    /// (lososd's `backup::door_key`). The secret it hashes never leaves.
+    /// (`backup::Door::key` in state-core). The secret it hashes never leaves.
     StorageDoor {
         order_id: String,
         door: String,

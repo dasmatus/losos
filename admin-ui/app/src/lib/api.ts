@@ -758,7 +758,7 @@ export function getStorage(options: RequestOptions = {}): Promise<StorageRespons
 export type EdgeSource = "lan" | "configured";
 
 /** What the box's edge gateway checks concluded about one edge
- *  (backend/src/edge.rs, "gateways"). */
+ *  (backend/src/edge/vetter.rs). */
 export type EdgeGateway =
   | { state: "trusted"; owner: string; fingerprint: string; image: string }
   | { state: "refused"; code: string; reason: string }
@@ -896,7 +896,7 @@ export interface PublicTls {
 }
 
 /** The switch that lets a company edge on this LAN manage LosOS Cloud,
- *  LosOS Repos and the apps (backend/src/edge.rs, "management"). */
+ *  LosOS Repos and the apps (backend/edge-core/src/manage.rs). */
 export interface EdgeManage {
   /** The edge in use that could manage the box, or null. */
   candidate: { name: string; url: string } | null;

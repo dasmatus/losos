@@ -52,6 +52,7 @@ let
   proxyTokenValue = "test-proxy-token-0123456789abcdef";
   proxyToken = "/var/secrets/losos-proxy-token";
   openGateway = import ./open-gateway.nix { inherit pkgs lososPkgs; };
+  front = import ./edge-lan/front.nix { inherit pkgs; };
   # The second, plain edge: a directory with a `health` file, served by
   # Python's http.server on 8444. GET /health is 200; /passport is 404.
   plainEdgeRoot = pkgs.runCommand "plain-edge-root" { } ''
@@ -77,7 +78,8 @@ pkgs.testers.nixosTest {
           ../../modules/options.nix
           ../../modules/edge.nix
           # Step 7: an open gateway, its passport naming the advertised URL.
-          (openGateway.edge "http://edge.local:8443")
+          (openGateway.edge front.url)
+          front.edge
           secretFiles
         ];
         _module.args.self = {
@@ -94,11 +96,8 @@ pkgs.testers.nixosTest {
             hostname = "mattbox.losos.cfd";
             tokenFile = proxyToken;
           };
-          # The feature under test. The url defaults to the edge's own
-          # mDNS name; the box resolves it through resolved.
-          lan.advertise = true;
+          lan.advertise = true; # under test; `front.edge` sets the url
         };
-        # The plain second edge (see the header).
         systemd.services.losos-plain-edge = {
           description = "a bare /health responder standing in for an edge with no passport";
           wantedBy = [ "multi-user.target" ];
@@ -123,6 +122,7 @@ pkgs.testers.nixosTest {
           ../../modules/daemon.nix
           ../../modules/mdns.nix
           openGateway.box
+          front.box
         ];
         networking.hostName = "mattbox";
         losos.backend.package = lososPkgs.losos-ctl;
@@ -179,7 +179,7 @@ pkgs.testers.nixosTest {
       "resolvectl service 'losos edge on edge' _losos-edge._tcp local"
     )
     print("browse:", browse)
-    assert "url=http://edge.local:8443" in browse, f"advert without the url record: {browse!r}"
+    assert "url=${front.url}" in browse, f"advert without the url record: {browse!r}"
 
     # 2. lososd's scan finds the edge over the LAN road.
     def edge_doc():
@@ -208,7 +208,7 @@ pkgs.testers.nixosTest {
     print("edge:", doc)
     assert doc["lanSearched"] is True, doc
     # Both edges, LAN first; only the registrar is official.
-    assert [e["url"] for e in doc["edges"]] == ["http://edge.local:8443", "http://edge.local:8444"], doc
+    assert [e["url"] for e in doc["edges"]] == ["${front.url}", "http://edge.local:8444"], doc
     assert doc["edges"][0]["source"] == "lan", doc
     assert doc["edges"][0]["name"].startswith("losos edge on"), doc
     assert doc["edges"][0]["official"] is True, doc
@@ -223,13 +223,13 @@ pkgs.testers.nixosTest {
     #     is open (the market itself is not configured here, so "unavailable"
     #     with no reason is the answer).
     answer = json.loads(box.succeed(
-      "curl -fsS 'http://edge.local:8443/passport?nonce=" + "ab" * 32 + "'"
+      "curl -fsS '${front.url}/passport?nonce=" + "ab" * 32 + "'"
     ))
     settings = json.loads(answer["settings"])
-    assert "url: http://edge.local:8443\n" in settings["passport"]["statement"], settings
+    assert "url: ${front.url}\n" in settings["passport"]["statement"], settings
     assert settings["fees"]["losos"] == json.loads(${builtins.toJSON (builtins.toJSON openGateway.losos)}), settings
     assert answer["tpm"]["ek_cert"], answer
-    box.fail("curl -fsS 'http://edge.local:8443/passport?nonce=zz'")
+    box.fail("curl -fsS '${front.url}/passport?nonce=zz'")
     box.fail("curl -fsS 'http://edge.local:8444/passport?nonce=" + "ab" * 32 + "'")
     code, body = api("GET", "/api/market")
     assert code == "200", f"/api/market answered {code}: {body!r}"
@@ -341,7 +341,7 @@ pkgs.testers.nixosTest {
     edge.wait_until_succeeds("curl -fsS http://localhost:8444/health")
     wait_edge(True, official=True)
     # The official one can come back a scan before the plain one does.
-    wait_edges(["http://edge.local:8443", "http://edge.local:8444"])
+    wait_edges(["${front.url}", "http://edge.local:8444"])
     code, body = api("POST", "/api/change", {"mode": "mesh"})
     assert code == "200", f"change to mesh after the edge returned answered {code}: {body!r}"
 

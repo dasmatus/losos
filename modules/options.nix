@@ -1010,7 +1010,7 @@ in
         description = ''
           The TPM makers' certificates (PEM; self-signed ones are roots, the
           rest intermediates) a box checks an edge's TPM against before it
-          trusts the edge with trading (backend/src/edge.rs, "gateways").
+          trusts the edge with trading (backend/src/edge/vetter.rs).
           The default is Microsoft's TrustedTpm bundle.
         '';
       };

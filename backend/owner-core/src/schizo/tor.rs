@@ -13,7 +13,7 @@ impl TorSetting {
 
     /// `overrides` with Tor on, or `None` when it says so already. Replaces
     /// an assignment in place, otherwise goes in before the closing brace,
-    /// as lososd's `overrides::inject_line` does.
+    /// as lososd's `overrides::Patch` does.
     #[must_use]
     pub fn added_to(overrides: &str) -> Option<String> {
         let line = Self::line();
