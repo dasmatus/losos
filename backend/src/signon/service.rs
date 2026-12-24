@@ -81,7 +81,7 @@ impl Service {
             return verify_password(hash, password);
         }
         let decoy = self.decoy.get_or_init(|| {
-            Token::fresh()
+            Token::fresh(&crate::ring_crypto::RingCrypto)
                 .and_then(|random| hash_password(&crate::setup::Secret::new(random.expose())))
                 .unwrap_or_default()
         });

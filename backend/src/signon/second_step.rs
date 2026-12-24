@@ -13,6 +13,7 @@ use super::service::{Refusal, Service};
 use super::throttle::Key;
 use super::token::Token;
 use crate::people::TWO_FACTOR;
+use crate::ring_crypto::RingCrypto;
 use serde_json::Value;
 
 /// Whose session waits at the second step, and what they can answer with.
@@ -174,7 +175,7 @@ impl Service {
         });
         let count = stored
             .as_ref()
-            .and_then(|key| asserted.verify(&party, &key.cose, key.sign_count, false));
+            .and_then(|key| asserted.verify(&RingCrypto, &party, &key.cose, key.sign_count, false));
         let Some((key, count)) = stored.zip(count) else {
             return Err(self.wrong(&name, address, now));
         };

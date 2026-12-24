@@ -105,7 +105,7 @@ impl Service {
                     .knows_browser(browser, name, now)
                     .unwrap_or(false)
             })
-            .map_or_else(Token::fresh, Ok)
+            .map_or_else(|| Token::fresh(&crate::ring_crypto::RingCrypto), Ok)
             .and_then(|browser| {
                 self.store.know_browser(&browser, name, now)?;
                 Ok(browser)

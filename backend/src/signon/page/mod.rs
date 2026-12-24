@@ -6,10 +6,9 @@
 pub mod assets;
 pub mod form_proof;
 pub mod guard;
-pub mod leave_markup;
-pub mod markup;
 pub mod second;
-pub mod second_markup;
+
+pub use losos_sign_in_core::page::{leave_markup, markup, second_markup};
 
 use super::cookie::Cookie;
 use super::http::Asked;

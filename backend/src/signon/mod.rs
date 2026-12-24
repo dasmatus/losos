@@ -18,13 +18,10 @@
 #![forbid(unsafe_code)]
 #![deny(clippy::all, clippy::pedantic, clippy::perf, clippy::too_many_lines)]
 
-pub mod audit;
-pub mod cookie;
 pub mod factor;
 pub mod http;
 pub mod import;
 pub mod known_browsers;
-pub mod lifetime;
 pub mod live_session;
 pub mod manage;
 pub mod oauth;
@@ -32,9 +29,6 @@ pub mod page;
 pub mod passkey;
 pub mod passkey_sign_in;
 pub mod password_sign_in;
-pub mod redirect;
-pub mod request_path;
-pub mod rules;
 pub mod second_step;
 pub mod serve;
 pub mod service;
@@ -42,7 +36,8 @@ pub mod sql;
 pub mod store;
 pub mod store_rows;
 pub mod throttle;
-pub mod token;
+
+pub use losos_sign_in_core::{audit, cookie, lifetime, redirect, request_path, rules, token};
 
 #[cfg(test)]
 mod service_tests;
@@ -50,5 +45,3 @@ mod service_tests;
 mod session_end_tests;
 #[cfg(test)]
 mod store_tests;
-#[cfg(test)]
-mod throttle_tests;

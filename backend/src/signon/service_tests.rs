@@ -9,7 +9,10 @@ use crate::setup::Secret;
 
 /// A password made fresh on every run, so none is written in the source.
 fn password() -> String {
-    Token::fresh().expect("random").expose().to_owned()
+    Token::fresh(&crate::ring_crypto::RingCrypto)
+        .expect("random")
+        .expose()
+        .to_owned()
 }
 
 fn service(dir: &tempfile::TempDir, groups: &[&str], password: &str) -> Service {

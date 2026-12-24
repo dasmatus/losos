@@ -3,7 +3,11 @@ use crate::signon::token::Token;
 
 /// A password made here: one written in would read as a real secret.
 fn password() -> Secret {
-    Secret::new(Token::fresh().unwrap().expose())
+    Secret::new(
+        Token::fresh(&crate::ring_crypto::RingCrypto)
+            .unwrap()
+            .expose(),
+    )
 }
 
 /// A box whose `smbcontrol` writes down what it was told.

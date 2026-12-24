@@ -95,7 +95,7 @@ impl Store {
         remember: bool,
         now: u64,
     ) -> anyhow::Result<Token> {
-        let token = Token::fresh()?;
+        let token = Token::fresh(&crate::ring_crypto::RingCrypto)?;
         self.db.execute(
             "INSERT INTO sessions (digest, name, level, remember, created, seen)
              VALUES (?1, ?2, ?3, ?4, ?5, ?5)",
