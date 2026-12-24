@@ -464,7 +464,7 @@ export function CallsProvider({
         <RingingCard
           call={ringing.call}
           caller={callerName}
-          avatar={<Avatar client={client} id={ringing.sender} name={callerName} mxc={caller?.getMxcAvatarUrl()} size={40} />}
+          avatar={<Avatar client={client} id={ringing.sender} name={callerName} mxc={caller?.getMxcAvatarUrl()} size={80} className="size-20 text-2xl" />}
           {...(ringingRoom !== null && ringingRoom.getJoinedMemberCount() > 2 ? { room: ringingRoom.name } : {})}
           video={ringing.video}
           onAccept={(video) => join(ringing.roomId, ringing.call, video)}

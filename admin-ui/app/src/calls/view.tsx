@@ -9,115 +9,18 @@ import { KeylineIcon } from "@/lib/icon";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { useT } from "@/lib/i18n-react";
 import { cn } from "@/lib/utils";
+import { CallDock } from "./call-dock";
+import { CallTile, LiveProbe, Stage, type Screen, type Tile } from "./call-stage";
 import type { WorkerStats } from "./e2ee-protocol";
-import { CallControl, Initials } from "./parts";
-import { CameraOff, KeyRound, Mic, MicOff, MonitorOff, MonitorSpeaker, PaintBucket, PhoneOff, Video as VideoIcon } from "@keyline-icons/react";
+import { KeyRound } from "@keyline-icons/react";
 
-export interface Tile {
-  pid: number;
-  name: string;
-  /* Undefined until the first track arrives. */
-  stream?: MediaStream;
-  self?: boolean;
-  /* This browser's own camera is off. A remote tile goes dark by itself
-   * while no picture comes in. */
-  dark?: boolean;
-  /* Drawn while there is no picture; initials otherwise. */
-  avatar?: React.ReactNode;
-}
-
-function Video({ stream, muted, mirrored }: { stream: MediaStream; muted: boolean; mirrored?: boolean }) {
-  const ref = React.useRef<HTMLVideoElement>(null);
-  React.useEffect(() => {
-    if (ref.current && ref.current.srcObject !== stream) ref.current.srcObject = stream;
-  }, [stream]);
-  return <video ref={ref} autoPlay playsInline muted={muted} className={cn("size-full object-cover", mirrored && "-scale-x-100")} />;
-}
-
-/* Whether a received picture is coming in. A sender whose camera is off
- * sends nothing, and the track goes quiet. */
-function useLive(stream: MediaStream | undefined): boolean {
-  const [live, setLive] = React.useState(false);
-  React.useEffect(() => {
-    const track = stream?.getVideoTracks()[0];
-    if (track === undefined) {
-      setLive(false);
-      return;
-    }
-    const read = (): void => setLive(!track.muted && track.readyState === "live");
-    read();
-    for (const name of ["mute", "unmute", "ended"]) track.addEventListener(name, read);
-    return () => {
-      for (const name of ["mute", "unmute", "ended"]) track.removeEventListener(name, read);
-    };
-  }, [stream]);
-  return live;
-}
-
-function CallTile({ tile }: { tile: Tile }) {
-  const t = useT();
-  const live = useLive(tile.self ? undefined : tile.stream);
-  const picture = tile.stream !== undefined && !tile.dark && (tile.self || live);
-  return (
-    <div data-pid={tile.pid} className="relative grid min-h-0 place-items-center overflow-hidden rounded-card border border-line bg-sunk">
-      {picture && tile.stream ? (
-        <Video stream={tile.stream} muted={!!tile.self} mirrored={tile.self} />
-      ) : (
-        (tile.avatar ?? <Initials name={tile.name} />)
-      )}
-      {/* Remote audio plays even while the picture is off. */}
-      {tile.stream && !picture && !tile.self ? (
-        <div className="hidden">
-          <Video stream={tile.stream} muted={false} />
-        </div>
-      ) : null}
-      <span className="absolute bottom-2 left-2 rounded-control bg-surface/85 px-2 py-0.5 text-[13px] text-ink">
-        {tile.self ? t("calls.you") : tile.name}
-      </span>
-    </div>
-  );
-}
+export type { Screen, Tile } from "./call-stage";
 
 function grid(n: number): string {
   if (n <= 1) return "grid-cols-1";
   if (n === 2) return "grid-cols-1 sm:grid-cols-2";
   if (n <= 4) return "grid-cols-2";
   return "grid-cols-2 lg:grid-cols-3";
-}
-
-/* A member's screen, as the call carries it. */
-export interface Screen {
-  pid: number;
-  name: string;
-  stream: MediaStream;
-  self?: boolean;
-}
-
-/* Tells its parent when a screen's picture starts and stops coming in. */
-function LiveProbe({ screen, onChange }: { screen: Screen; onChange(pid: number, live: boolean): void }) {
-  const live = useLive(screen.stream);
-  React.useEffect(() => onChange(screen.pid, live), [screen.pid, live, onChange]);
-  return null;
-}
-
-function Stage({ screen }: { screen: Screen }) {
-  const t = useT();
-  return (
-    <div data-share={screen.pid} className="relative grid min-h-0 min-w-0 flex-1 place-items-center overflow-hidden rounded-card border border-line bg-sunk">
-      <video
-        ref={(el) => {
-          if (el && el.srcObject !== screen.stream) el.srcObject = screen.stream;
-        }}
-        autoPlay
-        playsInline
-        muted
-        className="size-full object-contain"
-      />
-      <span className="absolute bottom-2 left-2 rounded-control bg-surface/85 px-2 py-0.5 text-[13px] text-ink">
-        {screen.self ? t("calls.yourScreen") : t("calls.theirScreen", { name: screen.name })}
-      </span>
-    </div>
-  );
 }
 
 export interface CallViewProps {
@@ -158,6 +61,9 @@ export function CallView(p: CallViewProps) {
     });
   }, []);
   const share = p.screens.find((s) => (s.self ? p.sharing : live.has(s.pid))) ?? null;
+  const status =
+    p.status === "connecting" ? t("calls.connecting") : p.status === "waiting" ? t("calls.calling") : t("calls.ongoing");
+  const pulsing = p.status !== "live";
 
   return (
     <div
@@ -173,14 +79,19 @@ export function CallView(p: CallViewProps) {
         .map((s) => (
           <LiveProbe key={s.pid} screen={s} onChange={onLive} />
         ))}
-      <header className="flex items-center justify-between gap-3">
-        <div className="min-w-0">
-          <h2 className="truncate text-base font-medium text-ink">{p.title}</h2>
-          <p className="text-[13px] text-muted">
-            {p.status === "connecting" ? t("calls.connecting") : p.status === "waiting" ? t("calls.waiting") : t("calls.ongoing")}
-          </p>
+      <div className="flex items-start justify-between gap-2">
+        <div className="flex min-w-0 items-center gap-2 rounded-full border border-line bg-surface/90 px-3.5 py-1.5 shadow-card backdrop-blur-md">
+          <span
+            aria-hidden
+            className={cn(
+              "size-2 shrink-0 rounded-full",
+              p.status === "live" ? "bg-ok" : "bg-accent animate-pulse",
+            )}
+          />
+          <span className="truncate font-medium text-ink">{p.title}</span>
+          <span className="shrink-0 text-[13px] text-muted">{status}</span>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex shrink-0 items-center gap-2">
           {p.badges}
           <TooltipProvider>
             <Tooltip>
@@ -193,7 +104,7 @@ export function CallView(p: CallViewProps) {
                     data-opened={p.stats?.opened ?? 0}
                     data-refused={p.stats?.refused ?? 0}
                     data-without-key={p.stats?.withoutKey ?? 0}
-                    className="inline-flex items-center gap-1.5 rounded-control border border-line bg-surface px-2.5 py-1 text-[13px] text-ink"
+                    className="inline-flex items-center gap-1.5 rounded-full border border-line bg-surface/90 px-2.5 py-1 text-[13px] text-ink shadow-card backdrop-blur-md"
                   />
                 }
               >
@@ -214,12 +125,12 @@ export function CallView(p: CallViewProps) {
             </Tooltip>
           </TooltipProvider>
         </div>
-      </header>
+      </div>
 
       {share === null ? (
         <div className={cn("grid min-h-0 flex-1 auto-rows-fr gap-3", grid(p.tiles.length))}>
           {p.tiles.map((tile) => (
-            <CallTile key={tile.pid} tile={tile} />
+            <CallTile key={tile.pid} tile={tile} pulsing={pulsing} title={p.title} />
           ))}
         </div>
       ) : (
@@ -233,41 +144,25 @@ export function CallView(p: CallViewProps) {
           >
             {p.tiles.map((tile) => (
               <div key={tile.pid} className="grid aspect-video shrink-0 max-lg:h-full lg:w-full">
-                <CallTile tile={tile} />
+                <CallTile tile={tile} pulsing={pulsing} title={p.title} />
               </div>
             ))}
           </aside>
         </div>
       )}
 
-      <footer className="flex flex-wrap items-center justify-center gap-3 pb-1">
-        <CallControl
-          label={p.micOff ? t("calls.unmute") : t("calls.mute")}
-          pressed={p.micOff}
-          icon={p.micOff ? MicOff : Mic}
-          onClick={p.onMic}
-        />
-        <CallControl
-          label={p.cameraOff ? t("calls.cameraOn") : t("calls.cameraOff")}
-          pressed={p.cameraOff}
-          icon={p.cameraOff ? CameraOff : VideoIcon}
-          onClick={p.onCamera}
-        />
-        <CallControl
-          label={p.background === "black" ? t("calls.backgroundShow") : t("calls.backgroundHide")}
-          pressed={p.background === "black"}
-          icon={PaintBucket}
-          onClick={p.onBackground}
-        />
-        <CallControl
-          label={p.sharing ? t("calls.shareStop") : t("calls.share")}
-          pressed={p.sharing}
-          icon={p.sharing ? MonitorOff : MonitorSpeaker}
-          onClick={p.onShare}
-        />
-        {p.actions}
-        <CallControl label={t("calls.hangUp")} icon={PhoneOff} onClick={p.onLeave} variant="destructive" />
-      </footer>
+      <CallDock
+        micOff={p.micOff}
+        cameraOff={p.cameraOff}
+        sharing={p.sharing}
+        background={p.background}
+        onMic={p.onMic}
+        onCamera={p.onCamera}
+        onShare={p.onShare}
+        onBackground={p.onBackground}
+        onLeave={p.onLeave}
+        actions={p.actions}
+      />
       {p.children}
     </div>
   );
