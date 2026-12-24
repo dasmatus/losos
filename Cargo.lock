@@ -6700,6 +6700,7 @@ name = "losos-db"
 version = "0.1.0"
 dependencies = [
  "anyhow",
+ "nix 0.32.0",
  "rusqlite",
  "rustix 1.1.6",
  "tempfile",
