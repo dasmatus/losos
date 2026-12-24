@@ -1,0 +1,126 @@
+extend type Query {
+  "Virtual machines on the mesh: the catalogue, listings, this box's account and its machines."
+  vms: Vms! @route(is: "GET /api/vms")
+  "How far the copy of a disk image out of LosOS Cloud is: the running one, or the last."
+  vmImageCopy: VmImageCopies! @route(is: "GET /api/vms/images/cloud")
+}
+
+extend type Mutation {
+  "Order machine replicas from a listing."
+  vmOrder(input: VmOrderInput!): MarketCheckout! @route(is: "POST /api/vms/orders")
+  "Offer replicas of machines on this box, priced per replica-month."
+  vmListingCreate(input: VmListingCreateInput!): MarketListed! @route(is: "POST /api/vms/listings")
+  "Stop offering machines; running ones keep their month."
+  vmListingClose(input: VmListingCloseInput!): MarketAction! @route(is: "POST /api/vms/listings/close")
+  "Remove an uploaded machine image."
+  vmImageRemove(input: VmImageRemoveInput!): MarketAction! @route(is: "POST /api/vms/images/remove")
+  "Copy a disk image of your own from LosOS Cloud to the edge. Answers once the copy has started."
+  vmImageCopyStart(input: VmImageCopyStartInput!): VmImageCopies! @route(is: "POST /api/vms/images/cloud")
+  "Stop the copy, or put away one that has ended."
+  vmImageCopyStop: VmImageCopies! @route(is: "DELETE /api/vms/images/cloud")
+}
+
+type Vms {
+  available: Boolean!
+  reason: String
+  catalogue: VmCatalogue
+  "Machine listings only."
+  listings: [MarketShelfListing!]
+  account: MarketAccount
+  machines: [VmMachine!]
+}
+
+type VmCatalogue {
+  images: [VmImage!]!
+  "Systems that ship installer ISOs only, so are not offered yet."
+  installer_only: [String!]!
+  not_offered: [VmNotOffered!]!
+  shape: VmCatalogueShape!
+  "The platform's share of a machine sale: half."
+  fee_bps: Int!
+  max_replicas: Int!
+  max_upload_bytes: Float!
+  "Whether a machine gets an https address on the edge."
+  published: Boolean!
+}
+
+type VmImage {
+  id: String!
+  name: String!
+  "Quickemu's name for the system (`quickget <family>`), or `losos`."
+  family: String!
+  "Whether the image reads cloud-init."
+  cloud_init: Boolean!
+  efi: Boolean!
+  "What one replica gets: the edge's size or the image's minimum."
+  disk_gib: Int!
+  memory_mib: Int!
+}
+
+type VmNotOffered {
+  family: String!
+  why: String!
+}
+
+type VmCatalogueShape {
+  cpu: Int!
+  memory_mib: Int!
+  disk_gib: Int!
+}
+
+type VmImageCopies {
+  "Null when none is running and the last one was put away."
+  copy: VmImageCopy
+}
+
+type VmImageCopy {
+  name: String!
+  "Bytes in the file."
+  size: Float!
+  "Bytes the edge has taken so far."
+  sent: Float!
+  "`copying`, `stored` or `failed`."
+  state: String!
+  "The image's id on the edge, once stored."
+  upload_id: String
+  error: String
+}
+
+type VmMachine {
+  order_id: String!
+  replicas: [VmMachineReplica!]!
+}
+
+type VmMachineReplica {
+  name: String!
+  status: String!
+}
+
+input VmOrderInput {
+  listing_id: String!
+  quantity: Int!
+  image: String!
+  name: String!
+  user_data: String
+}
+
+input VmListingCreateInput {
+  unit_price: Int!
+  capacity: Int!
+}
+
+input VmListingCloseInput {
+  listing_id: String!
+}
+
+input VmImageRemoveInput {
+  upload_id: String!
+}
+
+input VmImageCopyStartInput {
+  "The file, among your own in LosOS Cloud."
+  path: String!
+  "What the image is called on the Machines page."
+  name: String!
+  efi: Boolean
+}

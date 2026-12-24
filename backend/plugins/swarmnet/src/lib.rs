@@ -3,6 +3,11 @@
 //! What Swarm sends between boxes goes through a `WireGuard` device. The plugin
 //! asks each Docker every few seconds which boxes its overlays reach, fetches
 //! their keys and writes the peers for `losos-swarm-net@<account>`.
+#![no_std]
+
+extern crate alloc;
+
+use alloc::{string::String, vec::Vec};
 
 mod account;
 mod engine;

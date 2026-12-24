@@ -2,6 +2,9 @@
 //! requests and [`Rules`] what the operator allows; [`Place`] makes the
 //! service, [`Seen`] and [`Logs`] read it back, and [`Record`] says what to
 //! do next. Nothing here does I/O.
+#![no_std]
+
+extern crate alloc;
 
 mod ask;
 mod logs;

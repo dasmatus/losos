@@ -1,8 +1,8 @@
-//! Factors carried over from another sign-in service. A passkey made
-//! there keeps the name it was made for (`rp_id`) and the handle it names
-//! its person by (`handle`), which may differ per name. Both columns are
-//! empty for a passkey made here: it belongs to the name the box was
-//! opened by, and its person's handle is the one in `passkey_people`.
+//! Factors carried over from another sign-in service or an older store. A
+//! passkey made there keeps the name it was made for (`rp_id`) and the
+//! handle it names its person by (`handle`), which may differ per name.
+//! Both columns are empty for a passkey made here: it belongs to the name
+//! the box was opened by, and its person's handle is in `passkey_people`.
 
 use super::rows::{PasskeyRow, Rows};
 use crate::signon::sql::SqlValue;
@@ -27,17 +27,18 @@ impl Rows<'_> {
         Ok(())
     }
 
-    /// Keep `key`, made for the name `rp_id`, naming its person by
-    /// `handle`; false when a passkey with its id is kept already.
+    /// Keep `key`, made for the name `rp_id` (for any name when empty),
+    /// naming its person by `handle`; false when its id is kept already.
     ///
     /// # Errors
     /// When the database fails.
     pub fn carry_passkey(
         &self,
         key: &PasskeyRow,
-        rp_id: &str,
+        rp_id: Option<&str>,
         handle: Option<&[u8]>,
     ) -> anyhow::Result<bool> {
+        let rp_id = rp_id.map_or(SqlValue::Null, SqlValue::text);
         let handle = handle.map_or(SqlValue::Null, SqlValue::blob);
         let added = self.db.execute(
             "INSERT OR IGNORE INTO passkeys
@@ -52,7 +53,7 @@ impl Rows<'_> {
                 SqlValue::Int(Self::stamp(key.created)),
                 key.used
                     .map_or(SqlValue::Null, |used| SqlValue::Int(Self::stamp(used))),
-                SqlValue::text(rp_id),
+                rp_id,
                 handle,
             ],
         )?;

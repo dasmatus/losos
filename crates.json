@@ -28,10 +28,22 @@
       "why": "The terminal envelope (OpenPGP, tokens) that backend, edge/registrar and admin-ui/tui all depend on by path, and LosOS Desktop reads by git."
     },
     {
+      "path": "backend/access-core",
+      "fmt": true,
+      "test": true,
+      "why": "The rules under backend/access, no_std + alloc: tokens, the sealed call's shape and freshness, and a gateway's TPM, certificate, boot log and fee checks. backend/access re-exports them, so nothing else depends on it."
+    },
+    {
       "path": "backend/edge-path",
       "fmt": true,
       "test": true,
       "why": "lososd's edge path rule, which LosOS Desktop's network machine reads by git too."
+    },
+    {
+      "path": "backend/graph",
+      "fmt": true,
+      "test": true,
+      "why": "GraphQL over a service's routes: the schema files, the fields bound to routes and the request's limits. Its own crate so that every LosOS service serves GraphQL the same way."
     },
     {
       "path": "backend/hivemind",
@@ -56,6 +68,24 @@
       "fmt": true,
       "test": true,
       "why": "losos-machine, the one process of a rented virtual machine's container: fetches its disk, writes its cloud-init seed, runs QEMU and shuts it down cleanly."
+    },
+    {
+      "path": "backend/machine-core",
+      "fmt": true,
+      "test": true,
+      "why": "What losos-machine decides: the spec it is given, its programs' command lines, QEMU's messages, and when a disk may be made. Pure and no_std; the files, sockets and processes stay in backend/machine."
+    },
+    {
+      "path": "backend/people-core",
+      "fmt": true,
+      "test": true,
+      "why": "The people file's rules, password hashes, groups, roles and the section table. no_std + alloc; lososd does the files and the clock around it."
+    },
+    {
+      "path": "backend/sign-in-core",
+      "fmt": true,
+      "test": true,
+      "why": "LosOS Login's rules: cookies, tokens, throttling, passkeys, authenticator codes, OAuth clients and page markup. no_std + alloc; losos-login serves them."
     },
     {
       "path": "backend/volumes",
