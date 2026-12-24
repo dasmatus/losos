@@ -1647,7 +1647,7 @@
       }
     },
     "recovery": {
-      "description": "`losos-ctl recovery` — print the appliance recovery code, minting one on first use. Idempotent: every later call returns the same code and writes nothing. There is deliberately no rotate subcommand. NOTE: nothing consumes this code. It was conceived as proof that a re-imaged box is the same box, but that lockout is already prevented by /cluster/join in edge/registrar, which deletes the caller's stale Node object and node-password Secret before handing back a mesh token and proves identity with the proxy token the box already has. There is no `recovery` map in registry.json and no /recover route, and building one would be a different feature — self-service re-issue of the proxy token over an unauthenticated route — which has not been agreed. See the second section of backend/src/recovery.rs. Clients must not imply the code recovers anything. Non-zero exit + stderr when the code file exists but cannot be read — minting over an unreadable file would destroy a code the owner still holds, so that case fails loudly instead.",
+      "description": "`losos-ctl recovery` — print the appliance recovery code, minting one on first use. Idempotent: every later call returns the same code and writes nothing. There is deliberately no rotate subcommand. NOTE: nothing consumes this code. It was conceived as proof that a re-imaged box is the same box, but that lockout is already prevented by /cluster/join in edge/registrar, which deletes the caller's stale Node object and node-password Secret before handing back a mesh token and proves identity with the proxy token the box already has. There is no `recovery` map in registry.json and no /recover route, and building one would be a different feature — self-service re-issue of the proxy token over an unauthenticated route — which has not been agreed. See the top of backend/src/recovery.rs. Clients must not imply the code recovers anything. Non-zero exit + stderr when the code file exists but cannot be read — minting over an unreadable file would destroy a code the owner still holds, so that case fails loudly instead.",
       "stdout": {
         "$ref": "#/$defs/recoveryResponse"
       }
@@ -1713,7 +1713,7 @@
         "auth": true,
         "in": "raw UTF-8 overrides.nix body",
         "out": "changeResponse",
-        "note": "Two gates, in order: validate_apply (backend/src/overrides.rs: a module body naming losos.* options, a hostName that will not brick the box, HH:MM windows), then — on a box carrying /etc/losos/options.json — check_body (backend/src/options.rs): every `losos.<key> = <literal>;` line must name a declared, writable option and fit its editor kind, and no value may carry `${`. A refusal is 400 with a sentence naming the key. The body then replaces overrides.nix, is committed to /etc/nixos with a message naming the changed settings, and a rebuild is queued."
+        "note": "Two gates, in order: check_apply (backend/state-core/src/overrides/apply.rs: a module body naming losos.* options, a hostName that will not brick the box, HH:MM windows), then — on a box carrying /etc/losos/options.json — check_body (backend/state-core/src/options/gate.rs): every `losos.<key> = <literal>;` line must name a declared, writable option and fit its editor kind, and no value may carry `${`. A refusal is 400 with a sentence naming the key. The body then replaces overrides.nix, is committed to /etc/nixos with a message naming the changed settings, and a rebuild is queued."
       },
       "POST /api/factory-reset": {
         "auth": true,
@@ -1731,7 +1731,7 @@
       "GET /api/storage/disks": {
         "auth": true,
         "out": "{\"disks\":[{\"path\",\"name\",\"sizeBytes\",\"model\",\"serial\",\"blank\",\"refusal\":{\"code\"}|null,\"reason\":\"sentence\"|null}]}",
-        "note": "Read-only: every whole disk lsblk sees, and whether Add disk may use it (backend/src/add_disk.rs). Blank means a fixed, writable disk of at least 1 GiB on the same transport as a system disk, with no partitions, partition table, filesystem/RAID/LUKS/LVM signature (lsblk and wipefs --no-act) and nothing mounted, and not one the system lives on. HTTP-only: it backs a settings screen."
+        "note": "Read-only: every whole disk lsblk sees, and whether Add disk may use it (backend/state-core/src/add_disk.rs). Blank means a fixed, writable disk of at least 1 GiB on the same transport as a system disk, with no partitions, partition table, filesystem/RAID/LUKS/LVM signature (lsblk and wipefs --no-act) and nothing mounted, and not one the system lives on. HTTP-only: it backs a settings screen."
       },
       "POST /api/storage/disks": {
         "auth": true,

@@ -228,7 +228,7 @@ pub enum Op {
         network: Option<String>,
     },
     /// Set the key of the backup door of storage this box bought
-    /// (`crate::backup::door_key`). The secret it hashes never leaves.
+    /// (`crate::backup::Door::key`). The secret it hashes never leaves.
     StorageDoor {
         order_id: String,
         door: String,

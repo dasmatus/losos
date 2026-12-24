@@ -28,7 +28,7 @@ use crate::losos::{
     cmd_options, cmd_recovery, cmd_set_password, cmd_settings, cmd_state, cmd_status, cmd_storage,
 };
 use crate::model::Mode;
-use crate::overrides::validate_apply;
+use crate::overrides::Overrides;
 use actix_web::http::StatusCode;
 use actix_web::{web, App, HttpRequest, HttpResponse, HttpServer};
 use anyhow::Context;
@@ -2894,7 +2894,7 @@ fn git_room(
     owner: &str,
     repo: &str,
 ) -> Result<String, (StatusCode, String)> {
-    use crate::config_repo::{classify, Answer, GitOp};
+    use crate::config_repo::{Answer, GitOp};
     use crate::losos::Losos;
     let login = if person.groups.iter().any(|g| g == crate::people::OWNER) {
         crate::app_names::OWNER_ACCOUNT.to_string()
@@ -2916,7 +2916,7 @@ fn git_room(
             name: repo.to_string(),
         })
         .map_err(not_up)?;
-    let doc = match classify(status, &body) {
+    let doc = match Answer::read(status, &body) {
         Answer::Ok(doc) => doc,
         Answer::Missing => {
             return Err((StatusCode::NOT_FOUND, "No such repository.".to_string()));
@@ -2973,7 +2973,7 @@ fn git_room(
             room: room.clone(),
         })
         .map_err(not_up)?;
-    match classify(status, &body) {
+    match Answer::read(status, &body) {
         Answer::Ok(_) => Ok(room),
         _ => Err((
             StatusCode::BAD_GATEWAY,
@@ -3797,7 +3797,7 @@ fn post_apply_inner(api: &Api, body: &[u8]) -> HttpResponse {
     let Ok(text) = String::from_utf8(body.to_vec()) else {
         return err(StatusCode::BAD_REQUEST, "body must be UTF-8 Nix code");
     };
-    match validate_apply(&text) {
+    match Overrides(&text).check_apply() {
         Err(e) => err(StatusCode::BAD_REQUEST, e),
         Ok(code) => {
             let code = code.to_string();

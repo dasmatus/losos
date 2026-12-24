@@ -26,7 +26,7 @@
 //! document, D-Bus method and HTTP route here.
 
 pub mod access;
-pub mod add_disk;
+pub use losos_state_core::add_disk;
 pub mod agents;
 pub mod ai;
 pub mod app_names;
@@ -70,7 +70,6 @@ pub mod install_console;
 pub mod install_edge;
 pub mod install_report;
 pub mod install_screen;
-pub mod install_unlock;
 pub mod install_watch;
 pub mod installer;
 pub mod installer_io;
@@ -86,13 +85,11 @@ pub mod mail_setup;
 pub mod market;
 pub mod mesh_folder;
 pub mod mesh_sign;
-pub mod model;
+pub use losos_state_core::{model, options, overrides};
 pub mod moderation;
 pub mod monero_key;
 pub mod office;
 pub mod office_rooms;
-pub mod options;
-pub mod overrides;
 pub mod password_rules;
 pub mod people;
 pub mod percent;
@@ -124,3 +121,5 @@ pub mod vm_upload;
 pub mod vouched;
 pub mod windows;
 pub mod zcash_key;
+
+pub use losos_installer_core::unlock as install_unlock;

@@ -271,7 +271,7 @@ riadok pre zoznam.
   nasleduje.
 - Riadok v `overrides.nix`, pre ktorý zariadenie nemá voľbu (preklep,
   nastavenie z inej verzie), sa zobrazí vo vlastnej skupine a blokuje Použiť,
-  kým sa neodstráni. Takéto telo odmietne aj lososd (`backend/src/options.rs`,
+  kým sa neodstráni. Takéto telo odmietne aj lososd (`backend/state-core/src/options.rs`,
   `check_body`). Kontroluje každý riadok apply voči dokumentu: deklarovaný,
   nie len na čítanie, hodnota správneho druhu, žiadne `${`.
 

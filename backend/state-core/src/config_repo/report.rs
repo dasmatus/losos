@@ -1,0 +1,55 @@
+//! What the History pane reads.
+
+use alloc::string::{String, ToString};
+use serde::{Deserialize, Serialize};
+
+/// The branch head of the configuration repository.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Head {
+    /// The commit.
+    pub sha: String,
+    /// The branch it is the head of.
+    pub branch: String,
+}
+
+/// One line of `git log`.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct LogEntry {
+    /// The commit.
+    pub sha: String,
+    /// RFC 3339, the committer date.
+    pub when: String,
+    /// The commit message's first line.
+    pub subject: String,
+}
+
+/// The outcome of the last sync, kept beside `state.json` so the pane can
+/// show it between runs and after a daemon restart.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Default)]
+#[serde(rename_all = "camelCase")]
+pub struct SyncReport {
+    /// `ok`, `off`, `unavailable`, `refused`, `diverged`, `waiting`,
+    /// `holding`, `kept` or `error`.
+    pub state: String,
+    /// One sentence for the owner.
+    pub detail: String,
+    /// When the sync ran, RFC 3339.
+    #[serde(default)]
+    pub synced_at: Option<String>,
+    /// The remote branch head the last sync saw, when it saw one.
+    #[serde(default)]
+    pub remote_head: Option<String>,
+}
+
+impl SyncReport {
+    /// A report of a sync that ran at `when`, RFC 3339, and saw no remote
+    /// head.
+    pub fn new(state: &str, detail: impl Into<String>, when: impl Into<String>) -> Self {
+        SyncReport {
+            state: state.to_string(),
+            detail: detail.into(),
+            synced_at: Some(when.into()),
+            remote_head: None,
+        }
+    }
+}

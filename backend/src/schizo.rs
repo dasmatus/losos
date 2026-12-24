@@ -445,7 +445,7 @@ pub fn box_onion(addresses: &Path) -> Option<String> {
 
 /// `overrides.nix` with `losos.hidden.tor.enable = true;`, or `None` when it
 /// says so already. Replaces an assignment in place, otherwise goes in
-/// before the closing brace, as `crate::overrides::inject_line` does.
+/// before the closing brace, as `crate::overrides::Patch` does.
 pub fn with_tor(overrides: &str) -> Option<String> {
     const LINE: &str = "  losos.hidden.tor.enable = true;";
     let mut lines: Vec<String> = overrides.lines().map(str::to_string).collect();

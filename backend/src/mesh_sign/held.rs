@@ -96,7 +96,8 @@ impl Held {
     /// The first held option whose value differs between this box's
     /// `overrides.nix` and the mirror's, or `None` when a take keeps them all.
     pub(crate) fn first_change(local: &str, remote: &str) -> Option<String> {
-        crate::overrides::describe_changes(local, remote)
+        crate::overrides::Overrides(local)
+            .changes_to(remote)
             .into_iter()
             .map(|c| c.key)
             .find(|key| Self::all().iter().any(|h| h.covers(key)))

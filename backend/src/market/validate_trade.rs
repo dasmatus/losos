@@ -72,7 +72,7 @@ impl Op {
             }
             | Op::CoinKey {
                 box_uuid: Some(u), ..
-            } if !crate::recovery::is_well_formed(u) => Err("box_uuid is not a UUID"),
+            } if !crate::recovery::Code::is_well_formed(u) => Err("box_uuid is not a UUID"),
             Op::List {
                 kind,
                 unit_price,

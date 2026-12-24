@@ -52,10 +52,10 @@ const tuiReads = [
 ];
 
 const installer = [
-  "backend/src/installer*",
+  "backend/src/install*",
   "backend/src/autoprovision.rs",
-  "backend/src/install_screen.rs",
-  "backend/src/install_report.rs",
+  "backend/state-core/src/autoprovision*",
+  "backend/installer-core/*",
   "backend/plugins/report/*",
   "backend/src/bin/losos-ctl.rs",
   "backend/Cargo.toml",

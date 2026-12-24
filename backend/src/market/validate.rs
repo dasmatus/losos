@@ -26,7 +26,7 @@ impl Op {
                 }
             }
             Op::StorageDoor { order_id, door } => {
-                if !crate::backup::order_ok(order_id) {
+                if !crate::backup::Door::is_order(order_id) {
                     Err("order_id is not valid")
                 } else if door.len() != 64
                     || !door

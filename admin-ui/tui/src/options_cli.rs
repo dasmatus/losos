@@ -5,7 +5,7 @@
 //! GET /api/settings (the eleven settings the box always writes); a change
 //! is a POST /api/apply with the WHOLE new `modules/overrides.nix`, built
 //! by `tui::form::build_overrides_nix`. The client check here is a
-//! courtesy: lososd validates every line itself (`backend/src/options.rs`
+//! courtesy: lososd validates every line itself (`backend/state-core/src/options.rs`
 //! `check_body`).
 //!
 //! Everything that decides anything is a pure function; `commands.rs` only

@@ -40,7 +40,11 @@ Every Rust crate is a member of one Cargo workspace (`Cargo.toml` at the
 root, one `Cargo.lock`, one vendored copy in `nix/rust-workspace.nix`;
 `docs/decisions/0003-one-cargo-workspace.md`), and `[workspace.lints]`
 forbids `unsafe_code`: `backend/` (lososd +
-losos-ctl), `backend/jobs` (run-once jobs on the Swarm, pure, shared by lososd and the
+losos-ctl), `backend/state-core` and `backend/installer-core` (both `no_std`:
+the rules behind the state, settings, options, disks, backups, recovery code,
+mesh and configuration repository, and the installer's screens, unlock rules
+and target file; `backend/src` re-exports them and does the I/O),
+`backend/jobs` (run-once jobs on the Swarm, pure, shared by lososd and the
 registrar), `backend/access` (the terminal envelope, a path dependency of
 lososd, the registrar and the client), `backend/edge-path` (lososd's edge
 path rule, also read by LosOS Desktop's network machine), `backend/hivemind`
@@ -102,7 +106,7 @@ one hash, `installFor "<package>"`, the `nodeModules` passthru); `nix/tests/admi
   and `docs/` (developer notes, `docs/provisioning/` runbooks, the quickemu
   file in `docs/vm/`). Put new things inside one of them. `modules/` stays
   at the root: every box keeps its own `modules/install-target.nix` and
-  `modules/overrides.nix` there (`config_repo::BOX_FILES`).
+  `modules/overrides.nix` there (`config_repo::BoxFile`).
 - `modules/autoprovision.nix` (`backend/src/autoprovision.rs`): the mesh's
   configuration — `losos.autoprovision.enable` keeps every local-mesh
   box's `modules/overrides.nix` in step through lososd's reconciler over a
@@ -646,7 +650,7 @@ one hash, `installFor "<package>"`, the `nodeModules` passthru); `nix/tests/admi
   `hotfix/<channel>/<n>`, CI is dispatched there, and the channel
   fast-forwards when it passes. All through the API, never a force push.
   Each channel commit carries `Channel-Base: <sha> <unix>`, and
-  `config_repo::plan_follow` holds a box that moved to a slower channel
+  `FollowPlan::decide` holds a box that moved to a slower channel
   until the channel passes it. The installer clones the channel.
 - `logs.nix` (install and edge) caps every log: the journal at
   `losos.logs.journalMaxUse` and a month, container logs by the
@@ -1063,7 +1067,7 @@ contract: `backend/schema.json`. Set `losos.backend.package = null` to run
 without it.
 
 **Every option on one pane, and the configuration in LosOS Repos**
-(`nix/options-doc.nix` + `modules/config-repo.nix` + `backend/src/options.rs`
+(`nix/options-doc.nix` + `modules/config-repo.nix` + `backend/state-core/src/options.rs`
 + `backend/src/config_repo.rs` + `admin-ui/app/src/screens/settings/pane-advanced.tsx`
 + `pane-history.tsx`): the `losos.*` declarations are walked at build time
 into `/etc/losos/options.json` (name, editor kind, default, description, the
@@ -1091,7 +1095,7 @@ from the Advanced pane, not edited twice; `OWNED` in
 `admin-ui/app/src/lib/option-value.ts` and `OWNED_NAMES` in `lib/api.ts`
 are that list, and `buildOverridesNix` filters extras against it so the
 file never carries a key twice. Two parser facts matter here:
-`overrides.rs`'s `parse_line` cuts a value at the first `#` *outside*
+`Line::assignment` in state-core's `overrides/line.rs` cuts a value at the first `#` *outside*
 quotes (it used to cut inside them, which mangled the default
 `upgradeFlakeUri`), and a list is one `[ "a" "b" ]` line, strings only.
 
@@ -1226,7 +1230,7 @@ rebuilds from `losos.upgradeFlakeUri` at 03:00. The default,
 `git+file:///etc/nixos#install`, only advances the system consistently and
 does not pull new nixpkgs; set a `github:` URI to actually upgrade. **Both
 rebuild paths are `--impure` on purpose** (`system.autoUpgrade.flags` and
-lososd's `rebuild_command`): the published tree carries neither this box's
+lososd's `RebuildUnit::command`): the published tree carries neither this box's
 `modules/install-target.nix` nor its `modules/overrides.nix`, so `flake.nix`
 imports the live copies from `/etc/nixos` when it can read them, and only an
 impure evaluation can. Drop the flag and a `github:` upgrade flips a keyfile

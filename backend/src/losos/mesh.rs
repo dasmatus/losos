@@ -9,8 +9,8 @@
 
 use super::heal::Commit;
 use super::{gate_overrides, queue_rebuild, Losos, MSG_STARTED};
-use crate::autoprovision::{mesh_take_message, plan_mesh, Mark, Mesh, MeshPlan};
-use crate::config_repo::{NotUp, SyncReport};
+use crate::autoprovision::{Mark, Mesh, MeshPlan, SignedCopy};
+use crate::config_repo::{NotUp, Stamped, SyncReport};
 use crate::host_name::HostName;
 use crate::model::RebuildState;
 use serde_json::{json, Value};
@@ -42,7 +42,7 @@ pub(crate) fn cmd_mesh_sync<L: Losos>(l: &mut L) -> anyhow::Result<Value> {
 
 fn mesh_once<L: Losos>(l: &mut L) -> SyncReport {
     let Some(mesh) = l.mesh_mirror() else {
-        return SyncReport::new(
+        return Stamped::report(
             "off",
             "This box does not keep the mesh's configuration in step.",
         );
@@ -51,17 +51,17 @@ fn mesh_once<L: Losos>(l: &mut L) -> SyncReport {
         Ok(report) => report,
         Err(e) if e.downcast_ref::<NotUp>().is_some() => {
             tracing::info!(reason = %e, "mesh sync: hivemind does not answer");
-            SyncReport::new("unavailable", e.to_string())
+            Stamped::report("unavailable", e.to_string())
         }
         Err(e) => {
             tracing::warn!(error = ?e, "mesh sync failed");
-            SyncReport::new("error", format!("{e:#}"))
+            Stamped::report("error", format!("{e:#}"))
         }
     }
 }
 
 /// One mesh sync, in order: gather the folder and check every copy,
-/// decide ([`plan_mesh`]), then take the newest signed copy (checked,
+/// decide ([`MeshPlan::decide`]), then take the newest signed copy (checked,
 /// gated, written, committed, rebuilt) or write this box's own, signed.
 fn try_mesh<L: Losos>(l: &mut L, mesh: &Mesh) -> anyhow::Result<SyncReport> {
     // The mesh shares every setting but the name: each box keeps its own
@@ -70,14 +70,12 @@ fn try_mesh<L: Losos>(l: &mut L, mesh: &Mesh) -> anyhow::Result<SyncReport> {
     let local = HostName::shared_view(&own);
     let head = Head::gather(l, mesh, &local)?;
     let mark = l.mesh_mark()?;
-    let view = head
-        .remote()
-        .map(|(text, _, _)| HostName::shared_view(text));
+    let view = head.remote().map(|copy| HostName::shared_view(copy.text));
     let remote = head
         .remote()
         .zip(view.as_deref())
-        .map(|((_, sha, at), text)| (text, sha, at));
-    match plan_mesh(&local, remote, mark.as_ref()) {
+        .map(|(copy, text)| SignedCopy { text, ..copy });
+    match MeshPlan::decide(&local, remote, mark.as_ref()) {
         MeshPlan::Nothing => {
             let mut short = None;
             if let Some((_, sha, signed)) = &head.best {
@@ -93,12 +91,12 @@ fn try_mesh<L: Losos>(l: &mut L, mesh: &Mesh) -> anyhow::Result<SyncReport> {
             }
             if let Some(why) = head.refusal() {
                 tracing::warn!(reason = %why, "mesh sync: refused a copy in the folder");
-                return Ok(SyncReport::new(
+                return Ok(Stamped::report(
                     "refused",
                     format!("A copy in the mesh's folder was not taken: {why}."),
                 ));
             }
-            Ok(SyncReport::new(
+            Ok(Stamped::report(
                 "ok",
                 match short {
                     Some(short) => format!("The mesh has this box's configuration at {short}."),
@@ -107,7 +105,7 @@ fn try_mesh<L: Losos>(l: &mut L, mesh: &Mesh) -> anyhow::Result<SyncReport> {
             ))
         }
         MeshPlan::Take => take(l, (&local, &own), &head, mark),
-        MeshPlan::Push => mesh.push(l, &local),
+        MeshPlan::Push => push::Push(mesh).send(l, &local),
     }
 }
 
@@ -125,13 +123,13 @@ fn take<L: Losos>(
             .is_some_and(|rb| rb.state == RebuildState::Building)
     });
     if building {
-        return Ok(SyncReport::new(
+        return Ok(Stamped::report(
             "waiting",
             "A rebuild is running; the mesh's configuration is taken at the next sync.",
         ));
     }
     let now = i64::try_from(l.now()).unwrap_or(i64::MAX);
-    let text = HostName::keep_in(head.remote().map_or("", |(text, _, _)| text), own);
+    let text = HostName::keep_in(head.remote().map_or("", |copy| copy.text), own);
     let checked = head
         .check_take(local, now, mark.as_ref())
         .and_then(|signed| gate_overrides(l, &text).map(|()| signed));
@@ -142,19 +140,16 @@ fn take<L: Losos>(
             let also = head
                 .refusal()
                 .map_or_default(|r| format!(" Also left alone: {r}."));
-            return Ok(SyncReport::new(
+            return Ok(Stamped::report(
                 "refused",
                 format!("The mesh's newest configuration was not taken: {why}.{also}"),
             ));
         }
     };
     let sha = head.best.as_ref().map_or_default(|(_, sha, _)| sha.clone());
-    let (subject, body) = mesh_take_message();
+    let (subject, body) = MeshPlan::take_message();
     l.write_overrides(&text)?;
-    let commit = Commit {
-        subject: &subject,
-        body: &body,
-    };
+    let commit = Commit { subject, body };
     let rebuilt = commit.make_for_a_build(l)?.is_some();
     l.save_mesh_mark(&Mark {
         sha,
@@ -164,7 +159,7 @@ fn take<L: Losos>(
     })?;
     if rebuilt {
         queue_rebuild(l, MSG_STARTED)?;
-        return Ok(SyncReport::new(
+        return Ok(Stamped::report(
             "ok",
             format!(
                 "Took the mesh's configuration, signed by {}; rebuilding.",
@@ -172,7 +167,7 @@ fn take<L: Losos>(
             ),
         ));
     }
-    Ok(SyncReport::new(
+    Ok(Stamped::report(
         "ok",
         "The mesh's configuration matches this box's.",
     ))

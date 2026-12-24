@@ -12,7 +12,7 @@
 
 use crate::losos::Losos;
 use crate::model::State;
-use crate::overrides::DEFAULT_OVERRIDES_NIX;
+use crate::overrides::Overrides;
 
 mod fresh;
 mod history;
@@ -290,11 +290,11 @@ impl Losos for FakeLosos {
 
     /// The real decision, run against the in-memory store.
     ///
-    /// Deliberately [`crate::recovery::ensure_code`] rather than a hand-written
+    /// Deliberately [`crate::recovery::Recovery::ensure`] rather than a hand-written
     /// stub: the mint-once behaviour is the thing under test, and a fake that
     /// reimplemented it would prove only that the fake agrees with itself.
     fn recovery_code(&mut self) -> anyhow::Result<crate::recovery::Recovery> {
-        crate::recovery::ensure_code(&mut self.recovery)
+        crate::recovery::Recovery::ensure(&mut self.recovery)
     }
 
     fn apps_config(&mut self) -> Option<crate::apps::Config> {

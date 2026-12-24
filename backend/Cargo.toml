@@ -62,10 +62,10 @@ futures-core = { version = "0.3", default-features = false }
 
 # Access tokens and the terminal client's envelope (docs/terminal-access.md).
 losos-access = { path = "access" }
-# Run-once jobs on the Swarm (src/jobs/), the same rules the edge runs.
+# The rules of the box's own state, then of run-once jobs, which the edge runs too.
+losos-state-core = { path = "state-core" }
 losos-jobs = { path = "jobs" }
-# The path rule, which edge to use (src/edge.rs re-exports it): its own crate
-# so that LosOS Desktop's network machine picks an edge the same way.
+# The path rule, which edge to use; LosOS Desktop's network machine shares it.
 losos-edge-path = { path = "edge-path" }
 # losos-project/common's generic parts, shared with LosOS Desktop:
 losos-trace = { git = "https://github.com/losos-project/common", rev = "3f38aa1b1040a428c37cf07f2204f33283270a61" }
@@ -77,9 +77,9 @@ losos-backup = { git = "https://github.com/losos-project/common", rev = "3f38aa1
 losos-logs = { git = "https://github.com/losos-project/common", rev = "3f38aa1b1040a428c37cf07f2204f33283270a61" }
 losos-mdx = { git = "https://github.com/losos-project/common", rev = "3f38aa1b1040a428c37cf07f2204f33283270a61" }
 losos-sheets-core = { git = "https://github.com/losos-project/common", rev = "3f38aa1b1040a428c37cf07f2204f33283270a61" }
-# Problem reports (src/install_report.rs): the installer writes and sends
-# them with the same crate the box's problems plugin uses, so the two read
-# alike and the same failure is one GitHub issue.
+# The installer's rules with no I/O, and its problem reports, which the box's
+# problems plugin writes too: the same failure is one GitHub issue.
+losos-installer-core = { path = "installer-core" }
 losos-report = { path = "plugins/report" }
 # The secret of a gateway check's TPM credential (crate::edge::Vetter) and
 # keys for the mail key store's tests; the version losos-access and rPGP use.

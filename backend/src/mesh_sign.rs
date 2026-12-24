@@ -164,7 +164,7 @@ impl Seal {
                 .ok_or(Fault::Malformed(line.word()))
         };
         let box_name = field(Line::Box)?;
-        crate::autoprovision::check_box_name(box_name)
+        crate::autoprovision::BoxName::check(box_name)
             .map_err(|_| Fault::Malformed(Line::Box.word()))?;
         let at = field(Line::At)?
             .parse::<i64>()

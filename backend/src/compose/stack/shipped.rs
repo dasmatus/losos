@@ -71,9 +71,9 @@ impl Shipped {
         for file in self.under(mounted).map_err(unread)? {
             let path = self.root.as_deref().unwrap_or(Path::new("")).join(&file);
             let runs = Self::is_program(&path).map_err(unread)?;
-            let hash = crate::backup::sha256_hex(&self.read(&file)?);
+            let hash = crate::cloud::util::sha256_hex(&self.read(&file)?);
             all.extend(format!("{hash} {runs} {file}\0").into_bytes());
         }
-        Ok(Some(crate::backup::sha256_hex(&all)[..16].to_string()))
+        Ok(Some(crate::cloud::util::sha256_hex(&all)[..16].to_string()))
     }
 }

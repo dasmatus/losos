@@ -3,7 +3,7 @@
 //! fast-forwarded and a rebuild queued.
 
 use super::{gate_overrides, note_chosen_name, queue_rebuild, Losos, MSG_STARTED};
-use crate::config_repo::SyncReport;
+use crate::config_repo::{Stamped, SyncReport};
 use crate::model::RebuildState;
 
 /// One fast-forward from the box's `head` to the pushed `remote`.
@@ -23,7 +23,7 @@ impl<L: Losos> Pull<'_, L> {
             .is_some_and(|rebuild| rebuild.state == RebuildState::Building);
         let short = self.short();
         if building {
-            return Ok(SyncReport::new(
+            return Ok(Stamped::report(
                 "waiting",
                 "LosOS Repos has a newer configuration; it is picked up when the running rebuild finishes.",
             ));
@@ -33,7 +33,7 @@ impl<L: Losos> Pull<'_, L> {
             .config_changed_paths(self.head, self.remote)?
             .refusal()
         {
-            return Ok(SyncReport::new(
+            return Ok(Stamped::report(
                 "refused",
                 format!(
                     "The pushed configuration {short} was not taken: {why}. Change only that file and push again."
@@ -44,7 +44,7 @@ impl<L: Losos> Pull<'_, L> {
             .appliance
             .config_show(self.remote, "modules/overrides.nix")?
         else {
-            return Ok(SyncReport::new(
+            return Ok(Stamped::report(
                 "refused",
                 format!(
                     "The pushed commit {short} has no modules/overrides.nix, so it was not taken."
@@ -52,7 +52,7 @@ impl<L: Losos> Pull<'_, L> {
             ));
         };
         if let Err(why) = gate_overrides(self.appliance, &body) {
-            return Ok(SyncReport::new(
+            return Ok(Stamped::report(
                 "refused",
                 format!(
                     "The pushed configuration {short} was not taken: {why}. Fix it and push again."
@@ -63,7 +63,7 @@ impl<L: Losos> Pull<'_, L> {
         self.appliance.config_fast_forward(self.remote)?;
         note_chosen_name(self.appliance, &before, &body)?;
         queue_rebuild(self.appliance, MSG_STARTED)?;
-        Ok(SyncReport::new(
+        Ok(Stamped::report(
             "ok",
             format!("Took {short} from LosOS Repos; rebuilding."),
         ))

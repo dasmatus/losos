@@ -2278,7 +2278,7 @@ in
         This is the one option the Local/Mesh toggle in the
         admin UI drives: lososd patches the assignment on disk and starts a
         rebuild, so this option and the API's `mode = mesh` always mean the
-        same thing (backend/schema.json, backend/src/model.rs).
+        same thing (backend/schema.json, backend/state-core/src/model.rs).
 
         It does double duty, and the second job is the load-bearing one: it
         gates the fscrypt unlock of the shared data domain
@@ -2519,7 +2519,7 @@ in
     # passed, and puts every merged pull request labelled `hotfix` on top of
     # each one the same day. The box only picks the branch; lososd never
     # takes a channel that is older than what the box already runs
-    # (crate::config_repo::plan_follow).
+    # (crate::config_repo::FollowPlan::decide).
     updates.channel = lib.mkOption {
       type = lib.types.enum [
         "daily"
@@ -2589,7 +2589,7 @@ in
     # main. These take whatever such a file says and ignore it, so the 03:00
     # rebuild does not stop on "option does not exist"; lososd leaves the
     # lines out the next time it writes the file (RETIRED in
-    # backend/src/overrides.rs).
+    # backend/state-core/src/overrides/retired.rs).
     keyring = lib.mkOption {
       type = lib.types.attrsOf lib.types.anything;
       default = { };

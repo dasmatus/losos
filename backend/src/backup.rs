@@ -59,8 +59,8 @@
 //! people's boxes, so it gets nothing restic did not already encrypt: the
 //! edge runs restic's REST server on it and the box talks restic to it
 //! through the edge (`edge/registrar/src/server/storage.rs`). The door is
-//! opened by [`door_secret`], derived from the recovery code and the order,
-//! of which the edge keeps only a hash ([`door_key`]). A new box that knows
+//! opened by [`Door::secret`], derived from the recovery code and the order,
+//! of which the edge keeps only a hash ([`Door::key`]). A new box that knows
 //! the recovery code can therefore restore from it, as from a bucket, with
 //! nothing else from the old box.
 //!
@@ -78,7 +78,8 @@ use losos_backup::{Bucket, Failure, Variable};
 use serde::{Deserialize, Serialize};
 use std::fmt;
 
-pub use losos_backup::{BucketInput as TargetInput, Kind, Report, StorageClass};
+pub use losos_backup::{BucketInput as TargetInput, Report, StorageClass};
+pub use losos_state_core::backup::{Busy, Door, Job, JobState, Kind};
 
 /// The credential the bucket's keys are sealed under, in the lines
 /// [`Target::env_file`] writes. `modules/credentials.nix` declares it.
@@ -95,38 +96,6 @@ pub struct BoughtStorage {
     pub order: String,
     /// The edge that sold it, `https://register.<domain>`, no trailing slash.
     pub edge: String,
-}
-
-/// Whether `id` is the shape of a market order id: `ord_` and lowercase hex.
-#[must_use]
-pub fn order_ok(id: &str) -> bool {
-    id.strip_prefix("ord_").is_some_and(|hex| {
-        !hex.is_empty()
-            && hex.len() <= 48
-            && hex
-                .bytes()
-                .all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b))
-    })
-}
-
-pub(crate) fn sha256_hex(bytes: &[u8]) -> String {
-    crate::io_backend::hex(ring::digest::digest(&ring::digest::SHA256, bytes).as_ref())
-}
-
-/// The password of the backup door of `order`: SHA-256, in hex, of
-/// `losos-backup-door`, the order id and the recovery code, a line each (no
-/// newline after the code). `modules/backup.nix` makes the same one in the
-/// shell from the code file a job is given, so the code typed for a restore
-/// opens the door of the box that made the backup.
-#[must_use]
-pub fn door_secret(order: &str, code: &str) -> String {
-    sha256_hex(format!("losos-backup-door\n{order}\n{}", code.trim()).as_bytes())
-}
-
-/// What the edge keeps of a door's password: its SHA-256 in hex.
-#[must_use]
-pub fn door_key(secret: &str) -> String {
-    sha256_hex(secret.as_bytes())
 }
 
 /// Where backups go: a bucket (losos-project/common's [`Bucket`], checked
@@ -165,12 +134,6 @@ pub enum Invalid {
     Said(&'static str),
 }
 
-/// Something that cannot happen *now*: a job already running, an erase under
-/// way. Answered as a 409 with the sentence.
-#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
-#[error("{0}")]
-pub struct Busy(pub &'static str);
-
 impl Target {
     /// Check every field and merge in the stored secret when none was sent.
     ///
@@ -192,7 +155,7 @@ impl Target {
     /// [`Invalid`] for an order id or an edge address of the wrong shape.
     pub fn bought(order: &str, edge: &str) -> Result<Self, Invalid> {
         let order = order.trim();
-        if !order_ok(order) {
+        if !Door::is_order(order) {
             return Err(Invalid::Said("that is not a storage order of this box"));
         }
         let edge = edge.trim().trim_end_matches('/');
@@ -265,61 +228,6 @@ impl Target {
     pub fn secret_from_env(text: &str) -> Option<String> {
         Variable::SecretAccessKey.read(text)
     }
-}
-
-/// Where a job is.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "lowercase")]
-pub enum JobState {
-    Running,
-    Done,
-    Failed,
-    Cancelled,
-}
-
-/// The last or current backup or restore. Persisted in `state.json`.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct Job {
-    pub kind: Kind,
-    pub job: String,
-    pub state: JobState,
-    pub started_at: u64,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub finished_at: Option<u64>,
-    /// The last line of the script's log on a failure, for the owner.
-    #[serde(default)]
-    pub message: String,
-    /// Polls in a row that could not read the unit (`crate::supervisor`'s
-    /// grace, counted here so a restart of lososd does not reset it).
-    #[serde(default, skip_serializing_if = "is_zero")]
-    pub unknown_polls: u32,
-}
-
-fn is_zero<T: Default + PartialEq>(n: &T) -> bool {
-    *n == T::default()
-}
-
-impl Job {
-    #[must_use]
-    pub fn running(&self) -> bool {
-        self.state == JobState::Running
-    }
-
-    /// The transient unit a job runs as: `losos-backup-<job>` or
-    /// `losos-restore-<job>`, one per job ([`Kind::unit`]).
-    #[must_use]
-    pub fn unit(kind: Kind, job: &str) -> String {
-        kind.unit("losos", job)
-    }
-}
-
-/// The recovery code the owner typed, normalised, or `None` when it is not
-/// one. The restore unit reads it from a file as the repository password.
-#[must_use]
-pub fn normalise_code(code: &str) -> Option<String> {
-    let code = code.trim().to_ascii_lowercase();
-    crate::recovery::is_well_formed(&code).then_some(code)
 }
 
 /// Turn a script's last log line into the sentence the owner sees: restic's
@@ -397,22 +305,6 @@ mod tests {
             ),
             "the edge does not open this storage to this recovery code"
         );
-    }
-
-    #[test]
-    fn the_door_secret_is_fixed_by_the_order_and_the_code() {
-        let code = "0f8fad5b-d9cb-469f-a165-70867728950e";
-        let secret = door_secret("ord_ab12", code);
-        // `printf 'losos-backup-door\nord_ab12\n%s' CODE | sha256sum`, what
-        // modules/backup.nix runs.
-        assert_eq!(
-            secret,
-            "1cb11c44bb92be179a4d77ef9e9a12d4b891e46b9cad95ba2b2d7e35f28b95f2"
-        );
-        assert_eq!(secret, door_secret("ord_ab12", &format!("{code}\n")));
-        assert_ne!(secret, door_secret("ord_ab13", code));
-        assert_eq!(secret.len(), 64);
-        assert_eq!(door_key(&secret), sha256_hex(secret.as_bytes()));
     }
 
     #[test]
@@ -600,12 +492,6 @@ mod tests {
     }
 
     #[test]
-    fn each_job_has_its_own_unit() {
-        assert_eq!(Job::unit(Kind::Backup, "job-3"), "losos-backup-job-3");
-        assert_eq!(Job::unit(Kind::Restore, "job-4"), "losos-restore-job-4");
-    }
-
-    #[test]
     fn a_report_needs_a_snapshot_id() {
         let r =
             Report::parse(r#"{"time":1700000000,"snapshot":"4f2a9c1e","files":12,"bytes":3400}"#)
@@ -614,15 +500,6 @@ mod tests {
         assert!(Report::parse(r#"{"time":1,"snapshot":""}"#).is_none());
         assert!(Report::parse(r#"{"time":1,"snapshot":"../x"}"#).is_none());
         assert!(Report::parse("not json").is_none());
-    }
-
-    #[test]
-    fn a_typed_code_is_normalised() {
-        assert_eq!(
-            normalise_code(" 0F8FAD5B-D9CB-469F-A165-70867728950E \n").as_deref(),
-            Some("0f8fad5b-d9cb-469f-a165-70867728950e")
-        );
-        assert!(normalise_code("not a code").is_none());
     }
 
     #[test]

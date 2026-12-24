@@ -13,7 +13,7 @@
 
 use crate::config_repo::RepoConfig;
 use crate::model::{Mode, Rebuild, RebuildState, State};
-use crate::overrides::{parse_settings, DEFAULT_OVERRIDES_NIX};
+use crate::overrides::{Commit, Overrides, Patch};
 use serde_json::{json, Value};
 
 pub mod device_backups;
@@ -85,7 +85,7 @@ pub trait Losos {
     fn system_disks(&mut self) -> anyhow::Result<crate::add_disk::System> {
         anyhow::bail!("this box cannot tell which disks it runs from")
     }
-    /// Run one command of [`crate::add_disk::plan`].
+    /// Run one command of [`crate::add_disk::System::plan`].
     /// # Errors
     /// When the command fails, or on a box that cannot add a disk.
     fn run_add_disk(&mut self, _argv: &[String]) -> anyhow::Result<()> {
@@ -111,7 +111,7 @@ pub trait Losos {
     ///
     /// One method rather than the look/plan/do split above because there is no
     /// destructive ordering to assert: the whole of the decision is
-    /// [`crate::recovery::plan_ensure`], which is pure and tested on its own.
+    /// [`crate::recovery::Ensure::plan`], which is pure and tested on its own.
     /// What this method carries is the *idempotence* — every call after the
     /// first must return the same code and write nothing.
     /// # Errors
@@ -394,18 +394,18 @@ pub trait Losos {
     /// When the mark exists but cannot be read.
     fn upstream_mark(&mut self) -> anyhow::Result<Option<crate::config_repo::FollowMark>>;
     /// When the main a fetched or marked published commit was cut from was
-    /// made ([`crate::config_repo::base_of`]), `None` when the repository
+    /// made ([`crate::config_repo::ChannelBase::of`]), `None` when the repository
     /// does not hold that commit.
     /// # Errors
     /// When git cannot read the commit.
     fn upstream_base(&mut self, sha: &str) -> anyhow::Result<Option<i64>>;
     /// Whether the head's tree differs from `base`'s outside
-    /// [`crate::config_repo::BOX_FILES`]. `None` compares with the first
+    /// [`crate::config_repo::BoxFile`]. `None` compares with the first
     /// commit, the tree the installer laid down.
     /// # Errors
     /// When git cannot compare the trees.
     fn config_edited_outside(&mut self, base: Option<&str>) -> anyhow::Result<bool>;
-    /// Commit `upstream`'s tree with the box's own [`crate::config_repo::BOX_FILES`]
+    /// Commit `upstream`'s tree with the box's own [`crate::config_repo::BoxFile`]
     /// on the head, fast-forward to it and record the mark (always). `None`
     /// when the tree came out the same.
     /// # Errors
@@ -594,7 +594,7 @@ pub(crate) fn cmd_state<L: Losos>(l: &mut L) -> anyhow::Result<Value> {
 /// The user-tunable `losos.*` options, parsed out of `overrides.nix`.
 pub(crate) fn cmd_settings<L: Losos>(l: &mut L) -> anyhow::Result<Value> {
     let content = l.read_overrides()?;
-    Ok(parse_settings(&content).to_json())
+    Ok(Overrides(&content).settings().to_json())
 }
 
 /// Switch sharing posture and rebuild.
@@ -650,7 +650,9 @@ fn set_sharing<L: Losos>(
 ) -> anyhow::Result<(String, Value)> {
     let before = l.read_overrides()?;
     let lines: Vec<String> = before.lines().map(str::to_string).collect();
-    let mut body = crate::overrides::inject_line(sharing, &lines).join("\n");
+    let mut body = Patch::sharing_my_storage(sharing)
+        .into_lines(&lines)
+        .join("\n");
     body.push('\n');
     l.write_overrides(&body)?;
     let commit = commit_settings(l, title, &before, &body);
@@ -687,8 +689,9 @@ pub fn sharing_tick<L: Losos>(
     if s.erase.is_some() || !s.claimed {
         return Ok(SharingStep::Nothing);
     }
+    let settings = Overrides(&l.read_overrides()?).settings();
     let sharing = crate::edge::SharingNow {
-        on: parse_settings(&l.read_overrides()?).sharing_my_storage.on(),
+        on: settings.sharing_my_storage.on(),
         paused: s.sharing_paused_at.is_some(),
         edge_seen: s.edge_seen.sharing,
         rebuild: if s
@@ -748,8 +751,9 @@ pub fn local_sharing_tick<L: Losos>(
     if s.erase.is_some() || !s.claimed {
         return Ok(SharingStep::Nothing);
     }
+    let settings = Overrides(&l.read_overrides()?).settings();
     let sharing = crate::edge::SharingNow {
-        on: parse_settings(&l.read_overrides()?).sharing_locally.on(),
+        on: settings.sharing_locally.on(),
         paused: s.local_sharing_paused_at.is_some(),
         edge_seen: s.edge_seen.local,
         rebuild: if s
@@ -811,7 +815,9 @@ fn set_local_sharing<L: Losos>(
 ) -> anyhow::Result<(String, Value)> {
     let before = l.read_overrides()?;
     let lines: Vec<String> = before.lines().map(str::to_string).collect();
-    let mut body = crate::overrides::inject_bool("sharingLocally", on, &lines).join("\n");
+    let mut body = Patch::new("sharingLocally", on)
+        .into_lines(&lines)
+        .join("\n");
     body.push('\n');
     l.write_overrides(&body)?;
     let commit = commit_settings(l, title, &before, &body);
@@ -839,8 +845,8 @@ pub(crate) fn commit_settings<L: Losos>(
     before: &str,
     after: &str,
 ) -> Value {
-    let changes = crate::overrides::describe_changes(before, after);
-    let (subject, body) = crate::overrides::commit_message(title, &changes);
+    let changes = Overrides(before).changes_to(after);
+    let Commit { subject, body } = Commit::of(title, &changes);
     let commit = heal::Commit {
         subject: &subject,
         body: &body,
@@ -896,7 +902,7 @@ pub(crate) fn cmd_schizo_tor<L: Losos>(l: &mut L) -> anyhow::Result<Option<Strin
 /// Mode and sharing are left exactly as they were: applying settings is not a
 /// posture change.
 ///
-/// "Already validated" means [`crate::overrides::validate_apply`], which every
+/// "Already validated" means [`Overrides::check_apply`], which every
 /// transport runs first. The second gate is here, so it travels with the
 /// command: when the box carries its option document
 /// (`crate::options`), every `losos.<key>` line is checked against the
@@ -908,21 +914,21 @@ pub(crate) fn cmd_schizo_tor<L: Losos>(l: &mut L) -> anyhow::Result<Option<Strin
 /// The body it replaces is read first, so the commit can say what changed.
 pub(crate) fn cmd_apply<L: Losos>(l: &mut L, nix_code: &str) -> anyhow::Result<Value> {
     if let Some(doc) = l.read_options_doc()? {
-        crate::options::check_body(&doc, nix_code)?;
+        doc.check_body(nix_code)?;
     }
     let before = l.read_overrides()?;
     // The gate (`crate::edge`): an apply that turns storage sharing or the
     // mesh join on needs an edge in reach. Settings already on, and anything
     // that is not sharing, pass whatever the network looks like.
-    let now = parse_settings(&before);
-    let want = parse_settings(nix_code);
+    let now = Overrides(&before).settings();
+    let want = Overrides(nix_code).settings();
     crate::edge::check_edgeless(&now, &want, l.edgeless())?;
     let edge = l.edge_status()?;
     crate::edge::check_gate(&now, &want, &edge)?;
     // Sharing as `kindashared` needs more than any edge: a local edge gateway.
     crate::edge::check_local_gate(&now, &want, &edge)?;
     crate::edge::check_mesh(nix_code)?;
-    let body = crate::overrides::drop_retired(nix_code);
+    let body = Overrides(nix_code).without_retired();
     l.write_overrides(&body)?;
     let commit = commit_settings(l, "Change", &before, &body);
     if now.sharing_my_storage != want.sharing_my_storage {
@@ -949,7 +955,7 @@ pub(crate) fn cmd_apply<L: Losos>(l: &mut L, nix_code: &str) -> anyhow::Result<V
 /// An admin who changes `losos.hostName` names the box: that name is never
 /// drawn again (`crate::host_name::clash`).
 fn note_chosen_name<L: Losos>(l: &mut L, before: &str, after: &str) -> anyhow::Result<()> {
-    if parse_settings(before).host_name != parse_settings(after).host_name {
+    if Overrides(before).settings().host_name != Overrides(after).settings().host_name {
         let mut s = l.load_state()?;
         s.host_name_chosen = true;
         l.save_state(&s)?;
@@ -976,7 +982,7 @@ pub(crate) fn cmd_factory_reset<L: Losos>(l: &mut L) -> anyhow::Result<Value> {
     let before = l.read_overrides()?;
     // The name is the box's address on the LAN and its edge, not a setting:
     // a reset keeps it, and keeps whether an admin chose it.
-    let defaults = crate::host_name::HostName::keep_in(DEFAULT_OVERRIDES_NIX, &before);
+    let defaults = crate::host_name::HostName::keep_in(Overrides::shipped(), &before);
     l.write_overrides(&defaults)?;
     let commit = commit_settings(l, "Reset", &before, &defaults);
     let job = l.next_job_id()?;
@@ -1043,19 +1049,18 @@ pub(crate) fn cmd_disks<L: Losos>(l: &mut L) -> anyhow::Result<Value> {
     Ok(json!({ "disks": rows }))
 }
 
-/// [`crate::add_disk::assess`], asking wipefs only about a disk that passed
-/// everything lsblk can tell (wipefs on a disk with partitions says nothing
-/// new).
+/// [`crate::add_disk::System::refusal`], asking wipefs only about a disk that
+/// passed everything lsblk can tell.
 fn assess_now<L: Losos>(
     l: &mut L,
     disk: &crate::add_disk::Probe,
     system: &crate::add_disk::System,
 ) -> anyhow::Result<Option<crate::add_disk::Refusal>> {
-    if let Some(refusal) = crate::add_disk::assess(disk, &[], system) {
+    if let Some(refusal) = system.refusal(disk, &[]) {
         return Ok(Some(refusal));
     }
     let signatures = l.disk_signatures(&disk.path)?;
-    Ok(crate::add_disk::assess(disk, &signatures, system))
+    Ok(system.refusal(disk, &signatures))
 }
 
 /// Add one blank disk to `persist-vg` and grow `/persist` into it
@@ -1067,11 +1072,11 @@ pub(crate) fn cmd_add_disk<L: Losos>(
     path: &str,
     confirm: &str,
 ) -> anyhow::Result<Value> {
-    use crate::add_disk::{confirmed, valid_path, Invalid};
-    if !valid_path(path) {
+    use crate::add_disk::{DiskPath, Invalid};
+    if !DiskPath::is_valid(path) {
         return Err(Invalid("that is not a disk's device path".into()).into());
     }
-    if !confirmed(path, confirm) {
+    if !DiskPath::is_confirmed(path, confirm) {
         return Err(Invalid("type the disk's name exactly as shown to add it".into()).into());
     }
     let s = l.load_state()?;
@@ -1087,7 +1092,7 @@ pub(crate) fn cmd_add_disk<L: Losos>(
     if let Some(refusal) = assess_now(l, &disk, &system)? {
         return Err(Invalid(refusal.sentence()).into());
     }
-    for argv in system.plan(path) {
+    for argv in system.plan(crate::grow::VG, path) {
         l.run_add_disk(&argv)?;
     }
     let grown = cmd_grow(l)?;
@@ -1469,7 +1474,7 @@ pub(crate) fn cmd_market_op<L: Losos>(l: &mut L, op: &crate::market::Op) -> anyh
     // room or time on the market to offer. Buying stays the owner's own
     // business and is not touched.
     if matches!(op, Op::List { .. }) {
-        let settings = parse_settings(&l.read_overrides()?);
+        let settings = Overrides(&l.read_overrides()?).settings();
         if settings.sharing_locally.on() && !settings.sharing_my_storage.on() {
             return Err(Refused {
                 status: 409,
@@ -1952,7 +1957,7 @@ pub(crate) fn cmd_options<L: Losos>(l: &mut L) -> anyhow::Result<Value> {
         })),
         Some(doc) => {
             let content = l.read_overrides()?;
-            Ok(crate::options::join(&doc, &content))
+            Ok(doc.join(&content))
         }
     }
 }
@@ -2074,17 +2079,17 @@ pub(crate) fn cmd_config<L: Losos>(l: &mut L) -> anyhow::Result<Value> {
 /// commit that turns sharing on with no edge in reach is refused the same
 /// way the Apply button is.
 fn gate_overrides<L: Losos>(l: &mut L, body: &str) -> Result<(), String> {
-    crate::overrides::validate_apply(body).map_err(str::to_string)?;
+    Overrides(body).check_apply().map_err(str::to_string)?;
     match l.read_options_doc() {
-        Ok(Some(doc)) => crate::options::check_body(&doc, body).map_err(|e| e.0)?,
+        Ok(Some(doc)) => doc.check_body(body).map_err(|e| e.0)?,
         Ok(None) => {}
         Err(e) => return Err(format!("the option document could not be read ({e})")),
     }
-    let now = parse_settings(&l.read_overrides().map_err(|e| e.to_string())?);
-    crate::edge::check_edgeless(&now, &parse_settings(body), l.edgeless())
+    let now = Overrides(&l.read_overrides().map_err(|e| e.to_string())?).settings();
+    crate::edge::check_edgeless(&now, &Overrides(body).settings(), l.edgeless())
         .map_err(|e| e.to_string())?;
     let edge = l.edge_status().map_err(|e| e.to_string())?;
-    crate::edge::check_gate(&now, &parse_settings(body), &edge).map_err(|e| e.to_string())?;
+    crate::edge::check_gate(&now, &Overrides(body).settings(), &edge).map_err(|e| e.to_string())?;
     crate::edge::check_mesh(body).map_err(|e| e.to_string())
 }
 
@@ -2138,10 +2143,10 @@ pub(crate) fn cmd_config_update_now<L: Losos>(l: &mut L) -> anyhow::Result<Value
 
 /// One follow and its report, with whether it took a newer tree.
 fn follow_once<L: Losos>(l: &mut L) -> (crate::config_repo::SyncReport, bool) {
-    use crate::config_repo::{NotUp, SyncReport};
+    use crate::config_repo::{NotUp, Stamped};
     let Some(up) = l.upstream() else {
         return (
-            SyncReport::new(
+            Stamped::report(
                 "off",
                 "This box does not follow a published branch; it rebuilds only from its own configuration.",
             ),
@@ -2152,23 +2157,23 @@ fn follow_once<L: Losos>(l: &mut L) -> (crate::config_repo::SyncReport, bool) {
         Ok(followed) => followed,
         Err(e) if e.downcast_ref::<NotUp>().is_some() => {
             tracing::info!(reason = %e, "update check: the published branch is not reachable");
-            (SyncReport::new("unavailable", e.to_string()), false)
+            (Stamped::report("unavailable", e.to_string()), false)
         }
         Err(e) => {
             tracing::warn!(error = ?e, "update check failed");
-            (SyncReport::new("error", format!("{e:#}")), false)
+            (Stamped::report("error", format!("{e:#}")), false)
         }
     }
 }
 
 /// One follow, in order: wait out a running rebuild (it is reading the
 /// tree), commit anything uncommitted so the comparison below sees it, fetch,
-/// decide ([`crate::config_repo::plan_follow`]), and take the tree.
+/// decide ([`crate::config_repo::FollowPlan::decide`]), and take the tree.
 fn try_follow<L: Losos>(
     l: &mut L,
     up: &crate::config_repo::Upstream,
 ) -> anyhow::Result<(crate::config_repo::SyncReport, bool)> {
-    use crate::config_repo::{plan_follow, FollowPlan, SyncReport};
+    use crate::config_repo::{FollowPlan, Stamped};
 
     let building = l
         .load_state()?
@@ -2176,7 +2181,7 @@ fn try_follow<L: Losos>(
         .is_some_and(|rb| rb.state == RebuildState::Building);
     if building {
         return Ok((
-            SyncReport::new(
+            Stamped::report(
                 "waiting",
                 "A rebuild is running; the published branch is checked again at the next update.",
             ),
@@ -2186,7 +2191,7 @@ fn try_follow<L: Losos>(
     heal::Commit::of_loose_changes(l)?.make_for_a_build(l)?;
     if l.config_head()?.is_none() {
         return Ok((
-            SyncReport::new(
+            Stamped::report(
                 "error",
                 "the configuration directory is not a git repository",
             ),
@@ -2209,15 +2214,15 @@ fn try_follow<L: Losos>(
     let short: String = fetched.chars().take(10).collect();
     let label = up.label();
     let mut took = false;
-    let mut report = match plan_follow(&fetched, mark.as_ref(), edited, older) {
-        FollowPlan::UpToDate => SyncReport::new("ok", format!("This box has {label} at {short}.")),
+    let mut report = match FollowPlan::decide(&fetched, mark.as_ref(), edited, older) {
+        FollowPlan::UpToDate => Stamped::report("ok", format!("This box has {label} at {short}.")),
         FollowPlan::Holding => {
             let made = |secs: i64| {
                 chrono::DateTime::from_timestamp(secs, 0)
                     .map_or_default(|t| t.format("%Y-%m-%d").to_string())
             };
             let (new, taken) = bases.unwrap_or_default();
-            SyncReport::new(
+            Stamped::report(
                 "holding",
                 format!(
                     "{label} is at a version from {}, older than the one from {} this box runs, \
@@ -2227,7 +2232,7 @@ fn try_follow<L: Losos>(
                 ),
             )
         }
-        FollowPlan::Kept => SyncReport::new(
+        FollowPlan::Kept => Stamped::report(
             "kept",
             format!(
                 "Files other than overrides.nix and install-target.nix were changed in this box's \
@@ -2241,12 +2246,12 @@ fn try_follow<L: Losos>(
             match l.config_follow(&fetched, &subject, &body)? {
                 Some(_) => {
                     took = true;
-                    SyncReport::new(
+                    Stamped::report(
                         "ok",
                         format!("Took {label} at {short}; the box builds it at the next update."),
                     )
                 }
-                None => SyncReport::new("ok", format!("This box has {label} at {short}.")),
+                None => Stamped::report("ok", format!("This box has {label} at {short}.")),
             }
         }
     };
@@ -2259,7 +2264,7 @@ fn ask<L: Losos>(
     op: &crate::config_repo::GitOp,
 ) -> anyhow::Result<crate::config_repo::Answer> {
     let (status, body) = l.git_request(op)?;
-    Ok(crate::config_repo::classify(status, &body))
+    Ok(crate::config_repo::Answer::read(status, &body))
 }
 
 /// The owner's account on LosOS Repos, made if missing, and an administrator.
@@ -2343,29 +2348,18 @@ pub fn cmd_status<L: Losos>(l: &mut L) -> anyhow::Result<Value> {
     }))
 }
 
-/// Map a finished unit's exit code to the state the UI should show.
-///
-/// On failure the reason from the log is appended, because "exit 1" alone tells the
-/// user nothing about which Nix expression blew up.
-pub(crate) fn unit_outcome(code: i32, log_tail: &str) -> (RebuildState, i64, String) {
-    if code == 0 {
-        return (RebuildState::Done, 100, "rebuild complete".to_string());
-    }
-    let mut msg = format!("rebuild failed (exit {code})");
-    if !log_tail.is_empty() {
-        msg.push_str(": ");
-        msg.push_str(log_tail);
-    }
-    (RebuildState::Failed, 0, msg)
-}
-
 #[cfg(test)]
 mod tests {
     use super::sync::tests::cmd_config_sync;
     use super::*;
     use crate::fake::FakeLosos;
+    use site::Doc;
     #[cfg(test)]
     mod grow_inert;
+    #[cfg(test)]
+    mod site;
+    #[cfg(test)]
+    mod unfinished_disk;
     #[cfg(test)]
     mod update_channel;
     #[cfg(test)]
@@ -2455,13 +2449,13 @@ mod tests {
 
         // And after it settles, so a client polling late still learns which
         // rebuild the terminal state belongs to.
-        let (state, progress, message) = unit_outcome(0, "");
+        let end = losos_state_core::rebuild::Outcome::exited(0, "");
         let mut s = f.load_state().unwrap();
         s.rebuild = Some(Rebuild {
             job: job.to_string(),
-            state,
-            progress,
-            message,
+            state: end.state,
+            progress: end.progress,
+            message: end.message,
         });
         f.save_state(&s).unwrap();
         assert_eq!(cmd_status(&mut f).unwrap()["job"], job);
@@ -2472,20 +2466,6 @@ mod tests {
         let mut f = FakeLosos::new();
         cmd_change(&mut f, Mode::Mesh).unwrap();
         assert_eq!(cmd_status(&mut f).unwrap()["message"], MSG_STARTED);
-    }
-
-    #[test]
-    fn unit_outcome_maps_success_and_failure() {
-        assert_eq!(
-            unit_outcome(0, ""),
-            (RebuildState::Done, 100, "rebuild complete".to_string())
-        );
-        let (st, pct, msg) = unit_outcome(1, "error: evaluation failed");
-        assert_eq!(st, RebuildState::Failed);
-        assert_eq!(pct, 0);
-        assert!(msg.contains("evaluation failed"));
-        // no log tail => no trailing colon
-        assert_eq!(unit_outcome(2, "").2, "rebuild failed (exit 2)");
     }
 
     #[test]
@@ -2559,7 +2539,7 @@ mod tests {
         assert_eq!(crate::host_name::HostName::read_from(&file).0, "box2");
         assert_eq!(
             crate::host_name::HostName::shared_view(&file).trim(),
-            DEFAULT_OVERRIDES_NIX.trim()
+            Overrides::shipped().trim()
         );
         assert!(f.state.host_name_chosen);
         assert_eq!(f.state.mode, Mode::Local);
@@ -2761,7 +2741,7 @@ mod tests {
     }
 
     fn sharing_line(fake: &FakeLosos) -> bool {
-        let s = parse_settings(&fake.config.join("\n"));
+        let s = Overrides(&fake.config.join("\n")).settings();
         s.sharing_my_storage.on()
     }
 
@@ -2864,7 +2844,7 @@ mod tests {
         // the shared side's VM tests boot.
         let mut fake = FakeLosos::new().without_edge();
         fake.state.claimed = true;
-        fake.config = crate::overrides::inject_line(true, &fake.config);
+        fake.config = Patch::sharing_my_storage(true).into_lines(&fake.config);
         let mut clock = OutageClock::default();
         clock.observe(false, 0);
         clock.observe(false, 10_000);
@@ -2883,7 +2863,7 @@ mod tests {
         // claimed, so writing one here would shut the claim route on its
         // owner.
         let mut fake = FakeLosos::new();
-        fake.config = crate::overrides::inject_bool("sharingMyStorage", true, &fake.config);
+        fake.config = Patch::new("sharingMyStorage", true).into_lines(&fake.config);
         assert!(!fake.state.claimed && sharing_line(&fake));
         let mut clock = OutageClock::default();
         clock.observe(true, 100);
@@ -2897,11 +2877,16 @@ mod tests {
     // ── Sharing with the local edge gateways (kindashared) ───────────────────
 
     fn locally_body(fake: &FakeLosos, on: bool) -> String {
-        crate::overrides::inject_bool("sharingLocally", on, &fake.config).join("\n")
+        Patch::new("sharingLocally", on)
+            .into_lines(&fake.config)
+            .join("\n")
     }
 
     fn local_line(fake: &FakeLosos) -> bool {
-        parse_settings(&fake.config.join("\n")).sharing_locally.on()
+        Overrides(&fake.config.join("\n"))
+            .settings()
+            .sharing_locally
+            .on()
     }
 
     #[test]
@@ -3019,7 +3004,7 @@ mod tests {
     #[test]
     fn an_apply_that_joins_the_mesh_needs_no_edge() {
         let mut fake = FakeLosos::new().without_edge();
-        let body = DEFAULT_OVERRIDES_NIX
+        let body = Overrides::shipped()
             .replace(
                 "losos.cluster.enable = false;",
                 "losos.cluster.enable = true;",
@@ -3044,7 +3029,7 @@ mod tests {
     #[test]
     fn joining_the_mesh_needs_a_name_of_its_own_before_the_rebuild() {
         let mut fake = FakeLosos::new();
-        let join = DEFAULT_OVERRIDES_NIX.replace(
+        let join = Overrides::shipped().replace(
             "losos.cluster.enable = false;",
             "losos.cluster.enable = true;",
         );
@@ -3067,7 +3052,7 @@ mod tests {
         // The default body has sharingMyStorage = false already: a hostname
         // change during an edge outage is not a sharing decision.
         let mut fake = FakeLosos::new().without_edge();
-        let body = DEFAULT_OVERRIDES_NIX.replace(
+        let body = Overrides::shipped().replace(
             "losos.hostName = \"losos\";",
             "losos.hostName = \"salmon\";",
         );
@@ -3932,8 +3917,8 @@ mod tests {
             capacity: 4,
         };
         let mut f = market_fake();
-        f.config = crate::overrides::inject_bool("sharingMyStorage", false, &f.config);
-        f.config = crate::overrides::inject_bool("sharingLocally", true, &f.config);
+        f.config = Patch::new("sharingMyStorage", false).into_lines(&f.config);
+        f.config = Patch::new("sharingLocally", true).into_lines(&f.config);
         let e = cmd_market_op(&mut f, &list()).unwrap_err();
         let r = e.downcast_ref::<Refused>().unwrap();
         assert_eq!(r.status, 409);
@@ -3953,7 +3938,7 @@ mod tests {
         )
         .unwrap();
         // With the mesh shared too, the mesh's room is for sale again.
-        f.config = crate::overrides::inject_bool("sharingMyStorage", true, &f.config);
+        f.config = Patch::new("sharingMyStorage", true).into_lines(&f.config);
         f.market_routes.insert(
             "POST /market/listings".to_string(),
             (200, r#"{"id":"lst_2"}"#.to_string()),
@@ -4120,96 +4105,6 @@ mod tests {
 
     // ── The option document and the configuration repository ───────────
 
-    fn with_doc(f: FakeLosos) -> FakeLosos {
-        FakeLosos {
-            options_doc: Some(crate::options::tests::sample()),
-            ..f
-        }
-    }
-
-    /// A document declaring every line of the committed overrides, plus two
-    /// settings of the apps, so an apply of the default file passes the gate.
-    fn site_doc() -> crate::options::OptionsDoc {
-        let mut options: Vec<Value> = crate::overrides::assignments(DEFAULT_OVERRIDES_NIX)
-            .into_iter()
-            .map(|(k, v)| {
-                let editor = match v.as_str() {
-                    "true" | "false" => json!({ "kind": "bool" }),
-                    _ if v.parse::<i64>().is_ok() => json!({ "kind": "int" }),
-                    _ => json!({ "kind": "str" }),
-                };
-                json!({ "name": k, "group": "general", "editor": editor, "nixType": "x" })
-            })
-            .collect();
-        options.push(json!({ "name": "cloud.trashDays", "group": "cloud",
-            "editor": { "kind": "int", "min": 1 }, "nixType": "int" }));
-        options.push(
-            json!({ "name": "repos.site.defaultPrivate", "group": "repos",
-            "editor": { "kind": "enum", "values": ["last", "public"] }, "nixType": "enum" }),
-        );
-        serde_json::from_value(json!({ "version": 1, "options": options })).unwrap()
-    }
-
-    #[test]
-    fn the_apps_settings_change_alone_and_rebuild() {
-        let mut f = FakeLosos {
-            options_doc: Some(site_doc()),
-            ..FakeLosos::new()
-        };
-        let view = cmd_site(&mut f).unwrap();
-        let names: Vec<&str> = view["options"]
-            .as_array()
-            .unwrap()
-            .iter()
-            .map(|o| o["name"].as_str().unwrap())
-            .collect();
-        assert_eq!(names, ["cloud.trashDays", "repos.site.defaultPrivate"]);
-
-        let out = cmd_site_set(
-            &mut f,
-            &[
-                ("cloud.trashDays".into(), Some("30".into())),
-                (
-                    "repos.site.defaultPrivate".into(),
-                    Some("\"public\"".into()),
-                ),
-            ],
-        )
-        .unwrap();
-        assert!(out["job"].is_string());
-        let body = f.read_overrides().unwrap();
-        assert_eq!(
-            crate::overrides::lookup_nix("cloud.trashDays", &body).as_deref(),
-            Some("30")
-        );
-        assert_eq!(
-            crate::overrides::lookup_nix("hostName", &body).as_deref(),
-            Some("\"losos\"")
-        );
-        assert!(f.commits.last().unwrap().subject.contains("trashDays"));
-
-        // Anything else is refused by name, and nothing is written.
-        for (name, raw) in [
-            ("hostName", Some("\"evil\"")),
-            ("sharingMyStorage", Some("false")),
-            ("cloud.trashDays", Some("0")),
-            ("cloud.trashDays", Some("30;\n  losos.hostName = \"x\"")),
-        ] {
-            let e = cmd_site_set(&mut f, &[(name.into(), raw.map(str::to_string))]).unwrap_err();
-            assert!(
-                e.downcast_ref::<crate::options::Rejected>().is_some(),
-                "{name}: {e}"
-            );
-            assert_eq!(f.read_overrides().unwrap(), body);
-        }
-
-        cmd_site_set(&mut f, &[("cloud.trashDays".into(), None)]).unwrap();
-        assert_eq!(
-            crate::overrides::lookup_nix("cloud.trashDays", &f.read_overrides().unwrap()),
-            None
-        );
-    }
-
     #[test]
     fn apply_commits_with_a_message_naming_the_setting() {
         let mut f = FakeLosos::new();
@@ -4263,7 +4158,7 @@ mod tests {
 
     #[test]
     fn apply_is_gated_by_the_option_document() {
-        let mut f = with_doc(FakeLosos::new());
+        let mut f = Doc::sampled(FakeLosos::new());
         let err = cmd_apply(&mut f, "{ losos.repos.enable = \"yes\"; }").unwrap_err();
         let rejected = err
             .downcast_ref::<crate::options::Rejected>()
@@ -4291,7 +4186,7 @@ mod tests {
 
     #[test]
     fn options_joins_what_overrides_sets() {
-        let mut f = with_doc(FakeLosos::new());
+        let mut f = Doc::sampled(FakeLosos::new());
         cmd_apply(&mut f, "{ losos.repos.enable = false; }").unwrap();
         let out = cmd_options(&mut f).unwrap();
         assert_eq!(out["available"], true);
@@ -4325,7 +4220,7 @@ mod tests {
     /// it takes it through the Apply gates and rebuilds.
     #[test]
     fn mesh_takes_the_mirror_through_the_gates_and_rebuilds() {
-        let mut f = with_doc(FakeLosos::new().with_mesh());
+        let mut f = Doc::sampled(FakeLosos::new().with_mesh());
         let at = i64::try_from(f.clock).unwrap() - 7;
         // A box whose file sets only what the sample document declares, so
         // the take's held settings (none here) match.
@@ -4355,7 +4250,7 @@ mod tests {
         let settings = |sharing: bool, name: &str| {
             format!("{{ ... }}:\n{{\n  losos.sharingMyStorage = {sharing};\n  losos.hostName = \"{name}\";\n}}\n")
         };
-        let mut f = with_doc(FakeLosos::new().with_mesh());
+        let mut f = Doc::sampled(FakeLosos::new().with_mesh());
         f.config = settings(false, "calm-losos")
             .lines()
             .map(str::to_string)
@@ -4379,7 +4274,7 @@ mod tests {
     /// the box keeping its own; the next cycle tries the folder again.
     #[test]
     fn mesh_refuses_a_configuration_the_gates_reject() {
-        let mut f = with_doc(FakeLosos::new().with_mesh());
+        let mut f = Doc::sampled(FakeLosos::new().with_mesh());
         cmd_mesh_sync(&mut f).unwrap();
         let at = i64::try_from(f.clock).unwrap();
         f.mesh_signed("this is not nix at all", at);
@@ -4471,7 +4366,7 @@ mod tests {
     /// taken, and the box rebuilds from it.
     #[test]
     fn sync_takes_a_pushed_commit_through_the_gates_and_rebuilds() {
-        let mut f = with_doc(FakeLosos::new().with_config_repo());
+        let mut f = Doc::sampled(FakeLosos::new().with_config_repo());
         cmd_config_sync(&mut f).unwrap();
         let pushed = "f".repeat(40);
         f.remote_commits.push(pushed.clone());
@@ -4505,7 +4400,7 @@ mod tests {
 
     #[test]
     fn sync_refuses_a_pushed_overrides_that_fails_the_gates() {
-        let mut f = with_doc(FakeLosos::new().with_config_repo());
+        let mut f = Doc::sampled(FakeLosos::new().with_config_repo());
         cmd_config_sync(&mut f).unwrap();
         let before = f.commits.last().unwrap().sha.clone();
         f.remote_commits.push("e".repeat(40));
@@ -4536,7 +4431,7 @@ mod tests {
     /// other file of `/etc/nixos` (the flake, a module) is not taken at all.
     #[test]
     fn sync_refuses_a_pushed_commit_that_changes_another_file() {
-        let mut f = with_doc(FakeLosos::new().with_config_repo());
+        let mut f = Doc::sampled(FakeLosos::new().with_config_repo());
         cmd_config_sync(&mut f).unwrap();
         f.remote_commits.push("c".repeat(40));
         f.remote_overrides = Some("{ losos.repos.enable = false; }".to_string());
@@ -4556,7 +4451,7 @@ mod tests {
 
     #[test]
     fn sync_waits_for_a_running_rebuild_before_taking_a_push() {
-        let mut f = with_doc(FakeLosos::new().with_config_repo());
+        let mut f = Doc::sampled(FakeLosos::new().with_config_repo());
         cmd_config_sync(&mut f).unwrap();
         f.remote_commits.push("d".repeat(40));
         f.remote_overrides = Some("{ losos.repos.enable = false; }".to_string());

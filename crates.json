@@ -46,6 +46,12 @@
       "why": "The losos-hivemind service: sealed object files, the embedded Turso index, pairing and the hybrid-signed link between boxes. Its own crate so lososd's build carries none of Turso."
     },
     {
+      "path": "backend/installer-core",
+      "fmt": true,
+      "test": true,
+      "why": "The installer's rules with no I/O: the boot screen's rows, the ways to unlock the disk, install-target.nix and what a browser watching is told. Pure and no_std; losos-ctl reads, runs and draws."
+    },
+    {
       "path": "backend/jobs",
       "fmt": true,
       "test": true,
@@ -56,6 +62,12 @@
       "fmt": true,
       "test": true,
       "why": "losos-machine, the one process of a rented virtual machine's container: fetches its disk, writes its cloud-init seed, runs QEMU and shuts it down cleanly."
+    },
+    {
+      "path": "backend/state-core",
+      "fmt": true,
+      "test": true,
+      "why": "The rules behind a box's state, settings, options, disks, backups, erase, recovery code, mesh configuration and configuration repository. Pure and no_std; backend does the I/O."
     },
     {
       "path": "backend/volumes",

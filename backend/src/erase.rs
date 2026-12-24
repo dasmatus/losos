@@ -46,13 +46,14 @@
 //! of `state.json`. A rebuild restarts lososd halfway through step 4; the
 //! new process picks the erase up where the file says it is.
 
-use crate::backup::{Busy, Invalid, Job, JobState, Kind};
+use crate::backup::{Busy, Door, Invalid, Job, JobState, Kind};
 use crate::losos::Losos;
 use crate::market::{Op, Outcome};
 use crate::model::RebuildState;
 use crate::supervisor::{Poll, MAX_UNKNOWN_POLLS};
-use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
+
+pub use losos_state_core::erase::{Erase, Outside, Phase};
 
 /// How often lososd drives [`tick`].
 pub const TICK_EVERY: std::time::Duration = std::time::Duration::from_secs(2);
@@ -61,71 +62,6 @@ pub const TICK_EVERY: std::time::Duration = std::time::Duration::from_secs(2);
 const MSG_ERASE_RESET: &str = "erase: resetting settings";
 /// Rebuild message for applying the settings a restore brought back.
 const MSG_RESTORED: &str = "restore: applying the restored settings";
-
-/// Where an erase is. See the module docs for the order.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub enum Phase {
-    BackingUp,
-    Waiting,
-    Leaving,
-    Resetting,
-    Restarting,
-    Failed,
-}
-
-impl Phase {
-    /// Whether cancelling is still possible: nothing outside the box, and
-    /// nothing on it, has changed yet.
-    #[must_use]
-    pub fn cancellable(self) -> bool {
-        matches!(self, Phase::BackingUp | Phase::Waiting | Phase::Failed)
-    }
-}
-
-/// What the box gave up outside itself, as counts. Kept past the wipe
-/// (`/var/lib/losos-erase`) so the next owner of the box, or the same one,
-/// can see it went; counts only, because the domain names belonged to the
-/// previous owner.
-#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct Outside {
-    /// Whether an edge was configured at all. When false the counts are 0
-    /// because there was nothing to do, not because something failed.
-    pub had_edge: bool,
-    pub domains_removed: u32,
-    pub listings_closed: u32,
-    /// Taken off the edge's registry.
-    pub left_edge: bool,
-    /// Steps the edge did not confirm, by name (`domains`, `wallet`,
-    /// `listings`, `registry`). The erase goes on regardless: the box is going away, and
-    /// the owner sees what is left to tidy by hand.
-    #[serde(default)]
-    pub problems: Vec<String>,
-    /// Unix seconds, set when the erase reached the wipe.
-    #[serde(default)]
-    pub erased_at: u64,
-}
-
-/// One erase, persisted in `state.json`.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct Erase {
-    pub phase: Phase,
-    /// Whether a backup was asked for.
-    pub backup: bool,
-    pub started_at: u64,
-    /// End of the countdown, set when it starts.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub deadline: Option<u64>,
-    /// The backup job in `backingUp`, the rebuild job in `resetting`.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub job: Option<String>,
-    #[serde(default)]
-    pub message: String,
-    #[serde(default)]
-    pub outside: Outside,
-}
 
 // ── Backups and restores ────────────────────────────────────────────────
 
@@ -186,7 +122,7 @@ pub(crate) fn cmd_backup<L: Losos>(l: &mut L) -> anyhow::Result<Value> {
         "target": target.as_ref().map(crate::backup::Target::public),
         "last": last,
         "job": s.backup_job,
-        "erase": s.erase.as_ref().map(|e| erase_view(e, now)),
+        "erase": s.erase.as_ref().map(|e| e.view(now)),
         "lastErase": l.read_erase_report()?,
         "graceSeconds": l.erase_grace_secs(),
     }))
@@ -236,7 +172,7 @@ pub(crate) fn cmd_backup_target_bought<L: Losos>(l: &mut L, order: &str) -> anyh
     };
     let target = crate::backup::Target::bought(order, &config.registrar_url)?;
     let code = l.recovery_code()?;
-    let door = crate::backup::door_key(&crate::backup::door_secret(order, &code.code));
+    let door = Door::key(&Door { order }.secret(&code.code));
     let op = crate::market::Op::StorageDoor {
         order_id: order.to_string(),
         door,
@@ -288,7 +224,7 @@ pub(crate) fn cmd_backup_run<L: Losos>(l: &mut L) -> anyhow::Result<Value> {
 /// `POST /api/backup/restore`: pull the latest backup back, opened with the
 /// recovery code of the box that made it.
 pub(crate) fn cmd_restore<L: Losos>(l: &mut L, code: &str) -> anyhow::Result<Value> {
-    let Some(code) = crate::backup::normalise_code(code) else {
+    let Some(code) = crate::recovery::Code::typed(code) else {
         return Err(Invalid::Said(
             "a recovery code looks like 0f8fad5b-d9cb-469f-a165-70867728950e",
         )
@@ -396,30 +332,15 @@ fn apply_restored_settings<L: Losos>(l: &mut L) -> anyhow::Result<()> {
 
 /// The gates an Apply passes, for a body that came out of a backup.
 fn check_restored<L: Losos>(l: &mut L, body: &str) -> anyhow::Result<String> {
-    let code = crate::overrides::validate_apply(body)
-        .map_err(|e| anyhow::anyhow!(e))?
-        .to_string();
+    let code = crate::overrides::Overrides(body).check_apply();
+    let code = code.map_err(|e| anyhow::anyhow!(e))?.to_string();
     if let Some(doc) = l.read_options_doc()? {
-        crate::options::check_body(&doc, &code)?;
+        doc.check_body(&code)?;
     }
     Ok(code)
 }
 
 // ── The erase ───────────────────────────────────────────────────────────
-
-fn erase_view(e: &Erase, now: u64) -> Value {
-    let mut v = serde_json::to_value(e).unwrap_or(Value::Null);
-    if let (Some(obj), Some(deadline)) = (v.as_object_mut(), e.deadline) {
-        obj.insert(
-            "secondsLeft".to_string(),
-            json!(deadline.saturating_sub(now)),
-        );
-    }
-    if let Some(obj) = v.as_object_mut() {
-        obj.insert("cancellable".to_string(), json!(e.phase.cancellable()));
-    }
-    v
-}
 
 /// `POST /api/erase`: start an erase, with or without a backup first.
 pub(crate) fn cmd_erase<L: Losos>(l: &mut L, backup: bool) -> anyhow::Result<Value> {
@@ -455,7 +376,7 @@ pub(crate) fn cmd_erase<L: Losos>(l: &mut L, backup: bool) -> anyhow::Result<Val
     s.erase = Some(erase.clone());
     l.save_state(&s)?;
     tracing::warn!(backup, "erase started");
-    Ok(json!({ "erase": erase_view(&erase, now) }))
+    Ok(json!({ "erase": erase.view(now) }))
 }
 
 /// `POST /api/erase/cancel`: stop an erase that has not reached the edge
@@ -676,7 +597,7 @@ fn leave_and_reset<L: Losos>(l: &mut L, mut e: Erase) -> anyhow::Result<()> {
     let before = l.read_overrides()?;
     // The next owner gets a box with a name of its own, drawn afresh.
     let defaults = crate::host_name::HostName::pick(&mut rand::rng())
-        .write_into(crate::overrides::DEFAULT_OVERRIDES_NIX);
+        .write_into(crate::overrides::Overrides::shipped());
     l.write_overrides(&defaults)?;
     crate::losos::commit_settings(l, "Erase", &before, &defaults);
     let job = crate::losos::queue_rebuild(l, MSG_ERASE_RESET)?;
@@ -798,7 +719,7 @@ mod tests {
         assert_eq!(out["keyed"], true);
         assert_eq!(out["target"]["bought"]["order"], "ord_ab12");
         let code = f.recovery_code().unwrap().code;
-        let door = crate::backup::door_key(&crate::backup::door_secret("ord_ab12", &code));
+        let door = Door::key(&Door { order: "ord_ab12" }.secret(&code));
         assert!(f.market_ops.iter().any(|op| matches!(
             op,
             crate::market::Op::StorageDoor { order_id, door: d } if order_id == "ord_ab12" && *d == door
@@ -854,7 +775,7 @@ mod tests {
         cmd_restore(&mut f, &CODE.to_uppercase()).unwrap();
         assert_eq!(f.restore_code.as_deref(), Some(CODE));
         assert_eq!(f.units_started, vec!["losos-restore-job-0".to_string()]);
-        f.restored_overrides = Some(crate::overrides::DEFAULT_OVERRIDES_NIX.replace(
+        f.restored_overrides = Some(crate::overrides::Overrides::shipped().replace(
             "losos.hostName = \"losos\";",
             "losos.hostName = \"kitchen\";",
         ));
@@ -1033,7 +954,7 @@ mod tests {
         assert!(name.is_picked(), "{name:?}");
         assert_eq!(
             crate::host_name::HostName::shared_view(&written).trim(),
-            crate::overrides::DEFAULT_OVERRIDES_NIX.trim()
+            crate::overrides::Overrides::shipped().trim()
         );
         assert!(f.spawned);
         assert!(!f.rebooted, "not before the rebuild has finished");

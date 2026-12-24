@@ -427,15 +427,15 @@ pub const STOCK_NAME: &str = "losos";
 pub const LEGACY_STOCK_NAME: &str = "mattbox";
 
 /// The name this box joins the mesh under, as `modules/options.nix` derives
-/// it: `losos.cluster.nodeName`, else `losos.edgeGateway.applianceId`
-/// (or the retired `losos.edgeGateway.applianceId`), else `losos.hostName`.
+/// it: `cluster.nodeName`, `edgeGateway.applianceId` or `hostName`.
 #[must_use]
 pub fn mesh_node_name(overrides: &str) -> String {
     let unquote = |v: String| v.trim().trim_matches('"').to_string();
-    crate::overrides::lookup_nix("cluster.nodeName", overrides)
-        .or_else(|| crate::overrides::lookup_nix("edgeGateway.applianceId", overrides))
-        .or_else(|| crate::overrides::lookup_nix("proxy.applianceId", overrides))
-        .or_else(|| crate::overrides::lookup_nix("hostName", overrides))
+    let set = crate::overrides::Overrides(overrides);
+    set.lookup("cluster.nodeName")
+        .or_else(|| set.lookup("edgeGateway.applianceId"))
+        .or_else(|| set.lookup("proxy.applianceId"))
+        .or_else(|| set.lookup("hostName"))
         .map_or_else(|| STOCK_NAME.to_string(), unquote)
 }
 
@@ -446,7 +446,7 @@ pub fn mesh_node_name(overrides: &str) -> String {
 /// # Errors
 /// [`MeshNotReady::StockName`].
 pub fn check_mesh(overrides: &str) -> Result<(), MeshNotReady> {
-    let desired = crate::overrides::parse_settings(overrides);
+    let desired = crate::overrides::Overrides(overrides).settings();
     if !desired.cluster_enable.on() {
         return Ok(());
     }

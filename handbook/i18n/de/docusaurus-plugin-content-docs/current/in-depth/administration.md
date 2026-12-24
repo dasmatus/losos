@@ -300,7 +300,7 @@ Liste.
 - Eine Zeile in `overrides.nix`, für die die Box keine Option hat (ein
   Tippfehler, eine Einstellung aus einer anderen Version), wird in einer
   eigenen Gruppe angezeigt und blockiert Anwenden, bis sie entfernt ist. lososd
-  lehnt einen solchen Body ebenfalls ab (`backend/src/options.rs`,
+  lehnt einen solchen Body ebenfalls ab (`backend/state-core/src/options.rs`,
   `check_body`). Es prüft jede Zeile eines Apply gegen das Dokument:
   deklariert, nicht schreibgeschützt, ein Wert der richtigen Art, kein `${`.
 

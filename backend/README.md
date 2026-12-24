@@ -15,9 +15,7 @@ it and this README disagree, `schema.json` and the code are right.
 ```
 src/
   lib.rs          crate docs and module wiring
-  model.rs        Mode, RebuildState, Rebuild, State, Settings
   losos.rs        the Losos effect trait + generic command handlers
-  overrides.rs    parsing and rendering the two Nix files (pure)
   fake.rs         in-memory Losos, for tests
   io_backend.rs   the real Losos: files, environment, paths
   supervisor.rs   rebuild spawning, polling and outcome recording
@@ -28,6 +26,8 @@ src/
   installer_io.rs the installer's effects, and its entry point
   plugin/         where the plugins load from; the host is common's losos-plugin-host
   bin/            the two binaries
+state-core/       the state, settings, storage and configuration rules (no_std)
+installer-core/   the installer's rules with no I/O: screens, unlock, target file (no_std)
 plugins/          lososd's plugins (their SDK and the WIT contract are common's)
 ```
 

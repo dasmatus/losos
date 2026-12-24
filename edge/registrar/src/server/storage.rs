@@ -22,7 +22,7 @@
 //!
 //! A request carries HTTP Basic credentials: the order id and a secret the
 //! box derives from its recovery code and the order id
-//! (`backend/src/backup.rs`, `door_secret`). The edge keeps only the
+//! (`backend/src/backup.rs`, `Door::secret`). The edge keeps only the
 //! secret's SHA-256 (`Door::key`), set by the buyer through
 //! `POST /market/storage-door` with its appliance token. Not the token
 //! itself, on purpose: the day the backup is needed the box that bought the

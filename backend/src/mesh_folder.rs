@@ -12,7 +12,7 @@ use std::time::Duration;
 
 use anyhow::Context as _;
 
-use crate::autoprovision::OVERRIDES_PATH;
+use crate::autoprovision::MirrorPath;
 use crate::mesh_sign::Seal;
 
 /// One box's copy in the folder: its name, its text and its signature file.
@@ -97,7 +97,8 @@ impl MeshFolder {
         let mut copies = Vec::new();
         for box_name in self.boxes()? {
             let box_name = box_name.as_str();
-            let Some(text) = self.read(&Self::path(box_name, OVERRIDES_PATH))? else {
+            let Some(text) = self.read(&Self::path(box_name, MirrorPath::Overrides.as_str()))?
+            else {
                 continue;
             };
             copies.push(MeshCopy {
@@ -114,7 +115,10 @@ impl MeshFolder {
     /// When hivemind refuses a write or does not answer.
     pub fn publish(&self, copy: &MeshCopy) -> anyhow::Result<()> {
         let seal = copy.seal.as_deref().unwrap_or_default();
-        for (file, body) in [(OVERRIDES_PATH, copy.text.as_str()), (Seal::path(), seal)] {
+        for (file, body) in [
+            (MirrorPath::Overrides.as_str(), copy.text.as_str()),
+            (Seal::path(), seal),
+        ] {
             self.write(&Self::path(&copy.box_name, file), body)?;
         }
         Ok(())

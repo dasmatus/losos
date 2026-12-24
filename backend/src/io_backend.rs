@@ -15,7 +15,7 @@ mod turns;
 
 use crate::losos::Losos;
 use crate::model::State;
-use crate::overrides::DEFAULT_OVERRIDES_NIX;
+use crate::overrides::Overrides;
 use crate::supervisor;
 use anyhow::Context;
 use config_health::ConfigHealth;
@@ -77,12 +77,9 @@ impl Paths {
             flake_ref: env_or("LOSOS_FLAKE", "/etc/nixos#install"),
             config_dir: PathBuf::from(env_or(
                 "LOSOS_CONFIG_DIR",
-                crate::config_repo::DEFAULT_CONFIG_DIR,
+                crate::config_repo::RepoDefault::ConfigDir.as_str(),
             )),
-            options_file: PathBuf::from(env_or(
-                "LOSOS_OPTIONS_FILE",
-                crate::options::DEFAULT_OPTIONS_FILE,
-            )),
+            options_file: PathBuf::from(env_or("LOSOS_OPTIONS_FILE", "/etc/losos/options.json")),
         }
     }
 
@@ -1363,7 +1360,7 @@ fn first_line(stderr: &[u8]) -> String {
 ///
 /// A curl that could not connect is [`crate::config_repo::NotUp`], the
 /// normal state of a box whose LosOS Repos is still starting. A reply, any
-/// reply, is handed back with its status for [`crate::config_repo::classify`].
+/// reply, is handed back with its status for [`crate::config_repo::Answer::read`].
 fn curl_git(
     paths: &Paths,
     repo: &crate::config_repo::RepoConfig,
@@ -1462,14 +1459,7 @@ fn git(paths: &Paths, with_auth: bool, args: &[&str]) -> anyhow::Result<std::pro
     let mut cmd = std::process::Command::new("git");
     cmd.arg("-C")
         .arg(&paths.config_dir)
-        .args([
-            "-c",
-            &format!("user.name={}", crate::config_repo::COMMITTER_NAME),
-        ])
-        .args([
-            "-c",
-            &format!("user.email={}", crate::config_repo::COMMITTER_EMAIL),
-        ])
+        .args(crate::config_repo::Identity::git_options())
         .env("HOME", &paths.state_dir)
         .env("GIT_TERMINAL_PROMPT", "0")
         .env_remove("GIT_ASKPASS")
@@ -1487,8 +1477,8 @@ fn git(paths: &Paths, with_auth: bool, args: &[&str]) -> anyhow::Result<std::pro
 /// LosOS Repos with the bot token, writing the store it names. Nothing when
 /// the configuration repository is not on LosOS Repos.
 fn credential_args(paths: &Paths) -> anyhow::Result<Vec<String>> {
-    let Some(repo) = crate::config_repo::RepoConfig::from_env()
-        .filter(super::config_repo::RepoConfig::via_server)
+    let Some(repo) =
+        crate::config_repo::ConfigEnv::repo().filter(super::config_repo::RepoConfig::via_server)
     else {
         return Ok(Vec::new());
     };
@@ -1504,7 +1494,7 @@ fn credential_args(paths: &Paths) -> anyhow::Result<Vec<String>> {
         .map_or("http", |(scheme, _)| scheme);
     let line = format!(
         "{scheme}://{}:{token}@{host}\n",
-        crate::config_repo::BOT_USER
+        crate::config_repo::Identity::PushUser.as_str()
     );
     let store = paths.git_credentials_file();
     atomic_write_secret(&store, line.as_bytes())
@@ -1527,14 +1517,7 @@ fn app_git(
     let mut cmd = std::process::Command::new("git");
     cmd.arg("--git-dir")
         .arg(paths.app_repo_dir(id))
-        .args([
-            "-c",
-            &format!("user.name={}", crate::config_repo::COMMITTER_NAME),
-        ])
-        .args([
-            "-c",
-            &format!("user.email={}", crate::config_repo::COMMITTER_EMAIL),
-        ])
+        .args(crate::config_repo::Identity::git_options())
         .env("HOME", &paths.state_dir)
         .env("GIT_TERMINAL_PROMPT", "0")
         .env_remove("GIT_ASKPASS")
@@ -1631,10 +1614,7 @@ impl crate::recovery::CodeStore for FileCodeStore {
         match std::fs::read_to_string(&self.path) {
             Ok(s) => Ok(Some(s)),
             Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(None),
-            // Must be an error rather than `None`: `ensure_code` mints over a
-            // `None`, so reporting an EIO or an EACCES that way would destroy a
-            // code the owner is still holding on paper. `tests/recovery.rs`
-            // asserts the propagation.
+            // Never `None`: that would be minted over, and the owner's code lost.
             Err(e) => Err(anyhow::Error::new(e).context(format!(
                 "reading the recovery code at {}",
                 self.path.display()
@@ -1644,7 +1624,7 @@ impl crate::recovery::CodeStore for FileCodeStore {
 
     fn write_code(&mut self, code: &str) -> anyhow::Result<()> {
         // Trailing newline so `cat` of the file in a rescue shell prints
-        // cleanly; `is_well_formed` trims, so the round trip is exact.
+        // cleanly; `Ensure::plan` trims, so the round trip is exact.
         atomic_write_secret(&self.path, format!("{code}\n").as_bytes())
             .with_context(|| format!("writing the recovery code to {}", self.path.display()))
     }
@@ -2277,7 +2257,7 @@ impl Losos for IoLosos {
             // defaults would have the settings page paint values the box is not
             // running, and the next Apply would write them over the real config.
             Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
-                Ok(DEFAULT_OVERRIDES_NIX.to_string())
+                Ok(Overrides::shipped().to_string())
             }
             Err(e) => Err(anyhow::Error::new(e)
                 .context(format!("reading {}", self.paths.overrides_file.display()))),
@@ -2641,14 +2621,17 @@ impl Losos for IoLosos {
 
     // ── Adding a disk (crate::add_disk) ─────────────────────────────────
     fn block_devices(&mut self) -> anyhow::Result<Vec<crate::add_disk::Probe>> {
-        let out = command_out("lsblk", crate::add_disk::LSBLK_ARGS)?;
-        crate::add_disk::parse_lsblk(&out).context("reading lsblk's answer")
+        let out = command_out("lsblk", crate::add_disk::Probe::lsblk_args())?;
+        crate::add_disk::Probe::parse_all(&out).context("reading lsblk's answer")
     }
 
     fn disk_signatures(&mut self, path: &str) -> anyhow::Result<Vec<String>> {
-        anyhow::ensure!(crate::add_disk::valid_path(path), "not a disk path: {path}");
+        anyhow::ensure!(
+            crate::add_disk::DiskPath::is_valid(path),
+            "not a disk path: {path}"
+        );
         let out = command_out("wipefs", &["--no-act", "--json", path])?;
-        crate::add_disk::parse_wipefs(&out).context("reading wipefs's answer")
+        crate::add_disk::Signatures::parse(&out).context("reading wipefs's answer")
     }
 
     fn system_disks(&mut self) -> anyhow::Result<crate::add_disk::System> {
@@ -2759,7 +2742,7 @@ impl Losos for IoLosos {
     }
 
     fn recovery_code(&mut self) -> anyhow::Result<crate::recovery::Recovery> {
-        crate::recovery::ensure_code(&mut FileCodeStore::from_env())
+        crate::recovery::Recovery::ensure(&mut FileCodeStore::from_env())
     }
 
     fn apps_config(&mut self) -> Option<crate::apps::Config> {
@@ -2912,7 +2895,7 @@ impl Losos for IoLosos {
 
     fn read_options_doc(&mut self) -> anyhow::Result<Option<crate::options::OptionsDoc>> {
         match std::fs::read_to_string(&self.paths.options_file) {
-            Ok(text) => crate::options::parse(&text)
+            Ok(text) => crate::options::OptionsDoc::parse(&text)
                 .map(Some)
                 .with_context(|| format!("reading {}", self.paths.options_file.display())),
             Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(None),
@@ -2922,7 +2905,7 @@ impl Losos for IoLosos {
     }
 
     fn config_repo(&mut self) -> Option<crate::config_repo::RepoConfig> {
-        crate::config_repo::RepoConfig::from_env()
+        crate::config_repo::ConfigEnv::repo()
     }
 
     fn config_head(&mut self) -> anyhow::Result<Option<crate::config_repo::Head>> {
@@ -3079,7 +3062,7 @@ impl Losos for IoLosos {
     }
 
     fn git_request(&mut self, op: &crate::config_repo::GitOp) -> anyhow::Result<(u16, String)> {
-        let repo = crate::config_repo::RepoConfig::from_env()
+        let repo = crate::config_repo::ConfigEnv::repo()
             .context("LOSOS_CONFIG_REPO is not set; see modules/config-repo.nix")?;
         curl_git(&self.paths, &repo, op)
     }
@@ -3097,7 +3080,7 @@ impl Losos for IoLosos {
     }
 
     fn upstream(&mut self) -> Option<crate::config_repo::Upstream> {
-        crate::config_repo::Upstream::from_env()
+        crate::config_repo::ConfigEnv::upstream()
     }
 
     fn upstream_fetch(&mut self, up: &crate::config_repo::Upstream) -> anyhow::Result<String> {
@@ -3162,7 +3145,7 @@ impl Losos for IoLosos {
             .trim()
             .parse()
             .ok()
-            .map(|t| crate::config_repo::base_of(t, message)))
+            .map(|t| crate::config_repo::ChannelBase::of(t, message)))
     }
 
     fn config_edited_outside(&mut self, base: Option<&str>) -> anyhow::Result<bool> {
@@ -3176,10 +3159,9 @@ impl Losos for IoLosos {
                 .unwrap_or_default()
                 .to_string(),
         };
-        let excludes: Vec<String> = crate::config_repo::BOX_FILES
-            .iter()
-            .map(|f| format!(":(exclude){f}"))
-            .collect();
+        let excludes: Vec<String> = crate::config_repo::BoxFile::all()
+            .map(|file| format!(":(exclude){}", file.path()))
+            .to_vec();
         let mut args = vec!["diff", "--quiet", base.as_str(), "HEAD", "--", "."];
         args.extend(excludes.iter().map(String::as_str));
         let out = git(&self.paths, false, &args)?;
@@ -3203,7 +3185,7 @@ impl Losos for IoLosos {
         let _ = std::fs::remove_file(&index);
         let tree = (|| -> anyhow::Result<String> {
             git_scratch(&self.paths, &index, &["read-tree", upstream])?;
-            for file in crate::config_repo::BOX_FILES {
+            for file in crate::config_repo::BoxFile::all().map(crate::config_repo::BoxFile::path) {
                 // `<mode> blob <sha>\t<path>`, or nothing when the box has
                 // no such file, in which case the published copy stays.
                 let entry = git_ok(&self.paths, false, &["ls-tree", "HEAD", "--", file])?;
@@ -3264,7 +3246,7 @@ impl Losos for IoLosos {
     }
 
     fn mesh_mirror(&mut self) -> Option<crate::autoprovision::Mesh> {
-        crate::autoprovision::Mesh::from_env()
+        crate::autoprovision::MeshEnv::read()
     }
 
     fn mesh_copies(
