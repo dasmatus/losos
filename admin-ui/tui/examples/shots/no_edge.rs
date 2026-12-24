@@ -17,7 +17,9 @@ impl NoEdge {
           "edges": [],
           "lanSearched": true,
           "configuredUrl": null,
-          "checkedAt": 1_791_960_000
+          "checkedAt": 1_791_960_000,
+          "discovery": { "state": "none", "lastLookedAt": 1_791_960_000 },
+          "edgeless": false
         })
     }
 
