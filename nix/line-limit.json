@@ -363,7 +363,6 @@
     "backend/plugins/problems/src/model.rs": 344,
     "backend/plugins/report/src/problem.rs": 235,
     "backend/plugins/statistics/src/model.rs": 338,
-    "backend/src/access.rs": 373,
     "backend/src/add_disk.rs": 460,
     "backend/src/app_repo.rs": 320,
     "backend/src/autoprovision.rs": 353,
