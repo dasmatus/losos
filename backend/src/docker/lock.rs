@@ -170,10 +170,13 @@ impl SwarmLock {
     /// how a promoted worker gets in later, after a longer wait each time.
     ///
     /// # Errors
-    /// The try cannot be counted, or systemctl refuses.
+    /// systemctl refuses.
     pub fn settle(&self, state: LockState) -> anyhow::Result<LockState> {
         if state == LockState::Stopped {
-            self.retry.count()?;
+            // Without a count it waits less; without a restart it stays out.
+            if let Err(error) = self.retry.count() {
+                tracing::warn!("swarm: the restart could not be counted: {error}");
+            }
             self.engine.restart_mesh()?;
         }
         Ok(state)

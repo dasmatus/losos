@@ -30,9 +30,10 @@ impl Said {
         (200, body)
     }
 
-    /// A count of restarts of its own in `dir`.
+    /// A count of restarts of its own, in a folder of `dir` that is not
+    /// there yet: a fresh box has no `/run/losos`.
     fn tries(dir: &Path) -> Retry {
-        Retry::at(dir.join("retries"))
+        Retry::at(dir.join("losos/retries"))
     }
 
     fn key() -> (u16, &'static str) {
@@ -179,9 +180,9 @@ fn a_box_the_others_do_not_reach_waits_longer_each_time() {
     // Half a minute later it tries again, and one that works ends the count.
     let file = std::fs::File::options()
         .write(true)
-        .open(kept.path().join("retries"));
+        .open(kept.path().join("losos/retries"));
     let before = std::time::SystemTime::now() - std::time::Duration::from_secs(31);
     file.unwrap().set_modified(before).unwrap();
     assert_eq!(lock.pass().unwrap(), LockState::Opened);
-    assert!(!kept.path().join("retries").exists());
+    assert!(!kept.path().join("losos/retries").exists());
 }

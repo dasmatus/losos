@@ -40,11 +40,15 @@ impl Retry {
         self.age().is_none_or(|age| age >= Self::wait(self.tries()))
     }
 
-    /// Count one more restart.
+    /// Count one more restart. A box that needed `/run/losos` for nothing
+    /// yet does not have it.
     ///
     /// # Errors
     /// The file cannot be written.
     pub fn count(&self) -> std::io::Result<()> {
+        if let Some(dir) = self.file.parent() {
+            std::fs::create_dir_all(dir)?;
+        }
         std::fs::write(&self.file, (self.tries().saturating_add(1)).to_string())
     }
 
