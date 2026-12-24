@@ -61,9 +61,9 @@
       body {
         overflow: hidden;
       }
-      a {
-        color: var(--accent, #0e6e7d);
-      }
+      a { color: var(--accent, #0e6e7d); }
+      /* No red line in print, as src/styles/type.css has it. */
+      @media print { *, ::before, ::after { font-variant-ligatures: no-contextual !important; } }
     </style>
   </head>
   <body>

@@ -87,17 +87,19 @@ for (const weight of ['400', '500', '600']) {
   });
 }
 
-await check('a printed page has no red line', async () => {
-  const page = await open('/');
-  await weights(page);
-  await page.emulateMedia({ media: 'print' });
-  const ligatures = await page.evaluate(() => {
-    document.body.style.font = '16px "Slop Sans"';
-    return getComputedStyle(document.body).fontVariantLigatures;
+for (const path of ['/', '/widget-frame/', '/app-frame/']) {
+  await check(`${path} prints without the red line`, async () => {
+    const page = await open(path);
+    await weights(page);
+    await page.emulateMedia({ media: 'print' });
+    const ligatures = await page.evaluate(() => {
+      document.body.style.font = '16px "Slop Sans"';
+      return getComputedStyle(document.body).fontVariantLigatures;
+    });
+    assert.equal(ligatures, 'no-contextual');
+    await page.close();
   });
-  assert.equal(ligatures, 'no-contextual');
-  await page.close();
-});
+}
 
 await browser.close();
 await close();
