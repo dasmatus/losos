@@ -70,6 +70,12 @@
       "why": "What the box keeps for its owner: schizo mode with its wipe orders, and the claim's receipt. no_std + alloc; lososd does the files, hashing and clock."
     },
     {
+      "path": "backend/graph",
+      "fmt": true,
+      "test": true,
+      "why": "GraphQL over a service's routes: the schema files, the fields bound to routes and the request's limits. Its own crate so that every LosOS service serves GraphQL the same way."
+    },
+    {
       "path": "backend/hivemind",
       "fmt": true,
       "test": true,

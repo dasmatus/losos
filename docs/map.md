@@ -38,6 +38,7 @@ devenv, the git hooks and CI take their crate lists from it.
 | `backend/mesh-core` | what boxes sign for each other, `no_std`: the mesh's configuration, vouched people | `backend` |
 | `backend/agents-core` | the API as MCP tools, `no_std`: the catalogue and the grants | `backend` |
 | `backend/owner-core` | schizo mode's wipe orders and the claim's receipt, `no_std` | `backend` |
+| `backend/graph` | the GraphQL engine: a schema whose fields each call a route | `backend` |
 | `backend/plugins` | the plugin SDK and one crate per area (virtual workspace) | lososd loads them as wasm components |
 | `edge/registrar` | the master-proxy registrar: orders, the market, passports | the edge |
 | `edge/vercel` | the registrar's Vercel demo host | Vercel builds it; linted and tested here |
@@ -60,7 +61,7 @@ SQLite rather than a Turso client are recorded in
 | You are changing | It lives in | Its gate |
 |---|---|---|
 | an appliance service or option | `modules/*.nix` | the VM test that boots it (`nix/tests/`), `check-eval` |
-| a lososd route | `backend/src/`, permissions in `backend/sections.json` | `backend`'s tests, the `discovery` and admin VM tests |
+| a lososd route ([steps](graphql.md#add-a-lososd-route)) | `backend/src/`, permissions in `backend/sections.json`, its GraphQL field in `backend/graphql/` | `backend`'s tests, the `discovery` and admin VM tests |
 | an admin page or pane | `admin-ui/app/src/` | Playwright (`bun run test:browser`), the `ui` lane |
 | a `losos-ctl` command | `backend/src/bin/losos-ctl.rs` | `backend`'s tests, the `ctl` lane |
 | the installer or boot path | `backend/src/installer*`, `modules/installer.nix`, `modules/disko.nix` | `nix/tests/iso-install.nix` (the real install), the `install` lane |

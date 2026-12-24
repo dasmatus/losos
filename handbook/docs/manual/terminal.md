@@ -199,4 +199,5 @@ access token for another program, renewed first if it is about to run out.
 `losos logout`. With `--json`, a command writes one JSON object per line,
 such as `{"event":"approve","link":"…","code":"…"}` while it waits for you at
 LosOS Login. Anyone with the token can act as you for up to an hour, so do
-not write it down anywhere.
+not write it down anywhere. [The box's API](../reference/api.md) shows how to
+use it with `curl`.

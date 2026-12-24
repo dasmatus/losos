@@ -8,8 +8,7 @@ description = "losos appliance control plane: the lososd daemon (D-Bus + admin H
 license = "AGPL-3.0-or-later"
 
 [build-dependencies]
-# build.rs parses sections.json and schema.json with serde_json, the same
-# reader at the same version the run time links.
+# build.rs parses the tree's sections.json and schema.json with it.
 serde_json = "1"
 
 [dependencies]
@@ -53,8 +52,9 @@ futures-core = { version = "0.3", default-features = false }
 
 # Access tokens and the terminal client's envelope (docs/terminal-access.md).
 losos-access = { path = "access" }
-# The rules of the box's own state, then of run-once jobs, which the edge runs too.
 losos-state-core = { path = "state-core" }
+# The GraphQL API over lososd's own routes (src/graph.rs, graphql/).
+losos-graph = { path = "graph" }
 losos-jobs = { path = "jobs" }
 losos-states = { path = "states" }
 # The path rule, which edge to use; LosOS Desktop's network machine shares it.
