@@ -1387,20 +1387,14 @@ fn reconcile_login(api: &Api) {
             return;
         }
     };
-    let rules = api.login.rules();
-    let now = crate::login::now();
-    let mut marks = std::collections::BTreeMap::new();
-    for person in people {
-        let (factors, _, reasons) = login_standing(api, &person.name, rules, now);
-        let mut want = Vec::new();
-        if factors.any() {
-            want.push(crate::people::TWO_FACTOR);
+    let marks = match api.login.marks(&people, crate::login::now()) {
+        Ok(marks) => marks,
+        Err(e) => {
+            // The marks stay: without them a password alone would do.
+            tracing::warn!(error = ?e, "LosOS Login's second factors could not be read");
+            return;
         }
-        if !reasons.is_empty() {
-            want.push(crate::people::LOCKED);
-        }
-        marks.insert(person.name, want);
-    }
+    };
     if let Err(e) = api.people.set_marks(&marks) {
         tracing::warn!(error = ?e, "LosOS Login's marks could not be written");
     }
