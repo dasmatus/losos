@@ -137,11 +137,12 @@ list from the box every few minutes, while it is on the office network, and
 locks the accounts of people you remove or disable here. It reads names,
 e-mail addresses, groups and who is disabled, never a password.
 
-To take a computer out, remove it from the box with `DELETE
-/api/devices/directory/<id>`; `GET /api/devices/directory` lists them. The
-accounts already on the computer stay and keep logging in offline.
-[Company accounts](https://losos-project.github.io/desktop/company) in the
-LosOS Desktop documentation describes the computer's side.
+To take a computer out, remove it from the box with the mutation
+`joinedComputerRemove(id: "…")` of [the box's API](../reference/api.md). The
+query `joinedComputers` lists the computers with their ids. The accounts already
+on the computer stay and keep logging in offline. [Company
+accounts](https://losos-project.github.io/desktop/company) in the LosOS Desktop
+documentation describes the computer's side.
 
 ## Who this is for
 

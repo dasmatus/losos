@@ -41,11 +41,10 @@ own services offline. Keep them separate.
 :::
 
 A box can start or join a Swarm on its LAN without an edge gateway, from
-**Settings → Mesh → Docker Swarm** or lososd's `/api/swarm` routes
-(`GET /api/swarm`, `POST /api/swarm/init`, `/api/swarm/join` and
-`/api/swarm/leave`). An edge-connected box instead fetches its worker join
-token from the edge registrar and joins the manager at
-`losos.cluster.serverAddr` through `losos-mesh-join`.
+**Settings → Mesh → Docker Swarm** or [the box's API](../reference/api.md)
+(`swarmStatus`, `swarmStart`, `swarmJoin` and `swarmLeave`). An edge-connected
+box instead fetches its worker join token from the edge registrar and joins the
+manager at `losos.cluster.serverAddr` through `losos-mesh-join`.
 
 ## Sharing compute
 

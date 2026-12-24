@@ -180,14 +180,16 @@ and deletes none.
 
 ## In a script
 
-`losos call` sends one request and prints the answer:
+`losos call` sends one request to [the box's API](../reference/api.md) and
+prints the answer:
 
 ```sh
-losos call GET /api/state
+losos call POST /api/graphql '{"query": "{ boxState { mode } }"}'
 ```
 
-It exits 1 when the box answers with an error, so a script can check it.
-`losos --help` lists every command.
+It exits 1 when the box refuses the request. When only a field in it fails, it
+exits 0 and the answer lists the field under `errors`, so a script has to look
+there too. `losos --help` lists every command.
 
 `login` in a script prints the same link and waits. When the certificate is
 the box's own, pass its SHA-256 as `--fingerprint`, the one your browser

@@ -7,9 +7,9 @@ slug: /reference/api
 # API zariadenia
 
 Skript môže čítať a meniť to, čo ukazujú admin stránky. Zariadenie má na to
-jednu adresu, `/api/graphql`, a hovorí jazykom
+jednu adresu, `/api/graphql`, a používa jazyk
 [GraphQL](https://graphql.org/learn/): vymenujete hodnoty, ktoré chcete, a práve
-tie dostanete ako JSON. Tak ako admin stránky odpovedá iba v lokálnej sieti.
+tie dostanete ako JSON. Rovnako ako admin stránky odpovedá iba v lokálnej sieti.
 
 ## Prihlásenie \{#sign-in}
 
@@ -22,8 +22,8 @@ Token posielajte v hlavičke `Authorization`. Fungujú dva druhy:
 - **Náhradný správcovský kľúč.** Nevyprší a môže na zariadení zmeniť čokoľvek,
   preto ho nedávajte do skriptov, ktoré môže čítať niekto iný.
 
-Token z panela Prístupové tokeny tu nefunguje. Patrí k staršiemu spôsobu,
-akým sa prihlasoval terminálový klient.
+Token z panela Prístupové tokeny tu nefunguje. Zariadenie ho prijme iba vo
+volaní podpísanom kľúčom GPG, ku ktorému token patrí.
 
 Príklady používajú certifikát zariadenia, aby `curl` spoznal, že hovorí s vaším
 zariadením. Raz ho stiahnite a skontrolujte jeho odtlačok podľa stránky
@@ -140,10 +140,12 @@ Odpoveď má stav HTTP 200, aj keď niektoré pole zlyhalo, preto musí skript h
 | 401 | Token chýba, je nesprávny alebo vypršal |
 | 403 | Nie ste v lokálnej sieti |
 | 405 | Mutácia prišla cez `GET` |
+| 413 | Telo má viac než približne 28 MiB |
 | 415 | `POST` nebol poslaný ako `application/json` |
 | 429 | Priveľa nesprávnych tokenov. `Retry-After` hovorí, koľko sekúnd počkať |
 
-Jedna požiadavka môže mať na najvyššej úrovni najviac 32 polí. Väčšiu rozdeľte.
+Jedna požiadavka môže mať na najvyššej úrovni najviac 32 polí, spolu najviac
+4 000 a najviac 16 vnorených úrovní. Väčšiu rozdeľte.
 
 ## Čo všetko ponúka \{#see-what-there-is}
 
@@ -174,6 +176,7 @@ alebo zmeniť.
 
 ## Čo v ňom nie je \{#what-is-not-in-it}
 
-Súbory a obrázky majú vlastné adresy, rovnako aj priebežné správy o zmenách.
+Súbory a obrázky majú vlastné adresy, rovnako aj priebežné správy o zmenách
+a [záznamy](../manual/logs.md).
 LosOS Cloud odpovedá cez WebDAV a CalDAV a LosOS Repos cez Git. Pozrite si
 [Adresy a porty](addresses-and-ports.md).

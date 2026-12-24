@@ -187,8 +187,8 @@ Box.
 
 Eine Box kann ohne Edge-Gateway einen Swarm in ihrem LAN starten oder ihm
 beitreten, über **Einstellungen → Mesh → Docker Swarm** oder die
-`/api/swarm`-Routen von lososd: `GET /api/swarm` meldet Zustand und Knoten,
-und `POST /api/swarm/init`, `/api/swarm/join` und `/api/swarm/leave` starten
+[API der Box](../reference/api.md): Die Abfrage `swarmStatus` meldet Zustand und
+Knoten, und die Mutationen `swarmStart`, `swarmJoin` und `swarmLeave` starten
 einen Swarm, treten ihm bei oder verlassen ihn. Eine edge-verbundene Box holt
 stattdessen ihr Worker-Join-Token vom Registrar des Edge und tritt dem unter
 `losos.cluster.serverAddr` genannten Manager über `losos-mesh-join` bei.
@@ -227,9 +227,9 @@ Namen brauchen nichts weiter: `web` ist die Adresse eines Dienstes, und
 `tasks.web` sind die Adressen seiner Tasks, auf jeder Box mit einem Container
 in diesem Netz.
 
-`GET /api/swarm/net` zeigt, was das Plugin sieht: die Overlay-Netze jedes
-Daemons, die Boxen in jedem davon, die Boxen, die der verschlüsselte Weg
-erreicht, und die, auf die er noch wartet.
+Die Abfrage `swarmNetworks` der API zeigt, was das Plugin sieht: die
+Overlay-Netze jedes Daemons, die Boxen in jedem davon, die Boxen, die der
+verschlüsselte Weg erreicht, und die, auf die er noch wartet.
 
 `nix/tests/swarm-net.nix` startet drei Boxen und prüft das alles von einer Box
 aus, auf der kein Task des Dienstes läuft: die Namen, beide Tasks auf

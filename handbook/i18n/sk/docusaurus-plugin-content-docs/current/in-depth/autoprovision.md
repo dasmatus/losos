@@ -79,9 +79,9 @@ Zariadenie prevezme konfiguráciu meshe, len keď platí všetko toto:
 Všetko ostatné ostane odmietnuté, s dôvodom (a pri neznámom kľúči so
 zariadením a kľúčom, ktoré podpísali) na mesh riadku v paneli História.
 
-Ak chcete zariadenia zaregistrovať, prečítajte kľúč každého z nich
-(`mesh.key` v `GET /api/config`) a pridajte všetky na jednom zariadení,
-ktorému ostatné už dôverujú:
+Ak chcete zariadenia zaregistrovať, vypýtajte si kľúč každého z nich z jeho
+[API](../reference/api.md) dopytom `{ configHistory { mesh { key } } }` a
+pridajte všetky kľúče na jednom zariadení, ktorému ostatné už dôverujú:
 
 ```sh
 losos options set autoprovision.trustedKeys '[ "ed25519:…alpha…" "ed25519:…beta…" ]'

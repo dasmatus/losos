@@ -96,7 +96,8 @@ Box, ktorý nie je spárovaný so všetkými ostatnými, miesto nepridáva, lebo
 jeden zväzok nemôže byť na oboch stranách.
 
 Zväzok ukazuje, koľko jeho kópií má všetko, čo bolo uložené. Správca si tie
-isté čísla prečíta ako JSON z `GET /api/hive/storage`. Každý box počíta
+isté čísla prečíta z poľa `hiveStorage` v
+[API zariadenia](../reference/api.md). Každý box počíta
 boxy, s ktorými je spárovaný, takže všetky odpovedia rovnako, keď je každý
 spárovaný so všetkými ostatnými.
 

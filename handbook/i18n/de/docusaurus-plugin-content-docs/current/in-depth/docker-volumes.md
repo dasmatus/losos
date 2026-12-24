@@ -104,9 +104,9 @@ Eine Box, die nicht mit allen anderen gekoppelt ist, bringt keinen Platz
 dazu, weil ein Volume nicht auf beiden Seiten liegen kann.
 
 Ein Volume zeigt, wie viele seiner Kopien alles haben, was gespeichert wurde.
-Wer die Box verwaltet, liest dieselben Zahlen als JSON von
-`GET /api/hive/storage`. Jede Box zählt die Boxen, mit denen sie gekoppelt
-ist. Alle antworten also gleich, wenn jede mit allen anderen gekoppelt ist.
+Wer die Box verwaltet, liest dieselben Zahlen im Feld `hiveStorage` der
+[API der Box](../reference/api.md). Jede Box zählt die Boxen, mit denen sie
+gekoppelt ist. Alle antworten also gleich, wenn jede mit allen anderen gekoppelt ist.
 
 ## Einen Dienst aktualisieren
 

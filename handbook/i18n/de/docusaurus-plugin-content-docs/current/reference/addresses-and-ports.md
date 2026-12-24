@@ -13,7 +13,8 @@ sidebar_position: 1
 | ----------------------------- | --------------------------------------------------- | ----------------------------------- |
 | `/`                           | Die Admin-Seiten                                    | nur das lokale Netzwerk             |
 | `/handbook/`                  | Dieses Handbuch                                     | nur das lokale Netzwerk             |
-| `/api/…`                      | Die Steuer-API der Box (JSON, braucht den Admin-Schlüssel) | nur das lokale Netzwerk      |
+| `/api/graphql`                | [Die API der Box](api.md), mit Anmeldung oder Ersatzschlüssel | nur das lokale Netzwerk   |
+| `/api/…`                      | Was die Admin-Seiten aufrufen, mit derselben Anmeldung | nur das lokale Netzwerk          |
 | `/api/health`                 | `{"ok":true}`, wenn der Steuerdienst läuft          | nur das lokale Netzwerk, ohne Schlüssel |
 | `/setup/state.json`           | Name, Adresse, HTTPS, Fingerabdruck des Zertifikats | nur das lokale Netzwerk             |
 | `/setup/losos-ca.crt`         | Das Zertifikat der Box                              | nur das lokale Netzwerk             |

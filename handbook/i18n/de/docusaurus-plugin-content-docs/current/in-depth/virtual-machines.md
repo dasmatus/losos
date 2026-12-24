@@ -224,16 +224,18 @@ nicht abbricht.
 
 ## API {#api}
 
-Auf der Box (mit Bearer-Token, hinter der Sperre nur für das LAN):
+Auf der Box sind das Felder [ihrer API](../reference/api.md):
 
-| Route                              | Macht                                          |
+| Feld                               | Macht                                          |
 | ---------------------------------- | ---------------------------------------------- |
-| `GET /api/vms`                     | Katalog, Angebote, Konto, Zustand der Maschinen |
-| `POST /api/vms/orders`             | `{listing_id, quantity, image, name, user_data?}` |
-| `POST /api/vms/listings`           | `{unit_price, capacity}`, pro Replikat-Monat   |
-| `POST /api/vms/listings/close`     | `{listing_id}`                                 |
-| `PUT /api/vms/images?name=&efi=1`  | Lädt ein QCOW2 hoch (der Body ist die Datei)   |
-| `POST /api/vms/images/remove`      | `{upload_id}`                                  |
+| `vms`                              | Katalog, Angebote, Konto, Zustand der Maschinen |
+| `vmOrder(input: …)`                | `{listing_id, quantity, image, name, user_data?}` |
+| `vmListingCreate(input: …)`        | `{unit_price, capacity}`, pro Replikat-Monat   |
+| `vmListingClose(input: …)`         | `{listing_id}`                                 |
+| `vmImageRemove(input: …)`          | `{upload_id}`                                  |
+
+Ein QCOW2 lädst du mit `PUT /api/vms/images?name=&efi=1` hoch, der Body ist die
+Datei. Es gilt dasselbe Token wie für die API.
 
 Auf dem Edge, neben dem übrigen `/market/*`: `GET /market/vm-images`
 (öffentlich, wie das Regal), `POST /market/vms/status`,

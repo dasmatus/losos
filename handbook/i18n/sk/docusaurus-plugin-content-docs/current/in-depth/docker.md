@@ -174,9 +174,10 @@ pripojí. O tom, ktoré publikované porty sú
 dostupné z LAN, naďalej rozhoduje firewall zariadenia.
 
 Zariadenie môže spustiť alebo sa pripojiť k Swarmu v LAN bez edge brány, cez
-**Nastavenia → Mesh → Docker Swarm** alebo trasy `/api/swarm` v lososd:
-`GET /api/swarm` hlási stav a uzly a `POST /api/swarm/init`, `/api/swarm/join`
-a `/api/swarm/leave` Swarm spustia, pripoja alebo opustia. Zariadenie
+**Nastavenia → Mesh → Docker Swarm** alebo cez
+[API zariadenia](../reference/api.md): dopyt `swarmStatus` ukáže stav a uzly
+a mutácie `swarmStart`, `swarmJoin` a `swarmLeave` Swarm spustia, pripoja k nemu
+zariadenie alebo ho z neho odpoja. Zariadenie
 pripojené k edge bráne si namiesto toho stiahne join token pracovníka z
 registra edge brány a pripojí sa k správcovi uvedenému v
 `losos.cluster.serverAddr` cez `losos-mesh-join`.
@@ -211,7 +212,8 @@ toto rozhranie, Docker naďalej zahodí.
 Mená nepotrebujú nič navyše: `web` je adresa služby a `tasks.web` sú adresy
 jej úloh, na každom zariadení s kontajnerom v danej sieti.
 
-`GET /api/swarm/net` ukáže, čo plugin vidí: prekryvné siete každého démona,
+Dopyt `swarmNetworks` v API ukáže, čo plugin vidí: prekryvné
+siete každého démona,
 zariadenia v každej z nich, zariadenia, na ktoré šifrovaná cesta dosiahne, a
 tie, na ktoré ešte čaká.
 

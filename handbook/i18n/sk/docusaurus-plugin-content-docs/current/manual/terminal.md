@@ -179,14 +179,16 @@ všetky súbory a žiadny nezmaže.
 
 ## V skripte
 
-`losos call` pošle jednu požiadavku a vypíše odpoveď:
+`losos call` pošle jednu požiadavku na [API zariadenia](../reference/api.md)
+a vypíše odpoveď:
 
 ```sh
-losos call GET /api/state
+losos call POST /api/graphql '{"query": "{ boxState { mode } }"}'
 ```
 
-Skončí s 1, keď zariadenie odpovie chybou, takže to skript vie skontrolovať.
-`losos --help` vypíše každý príkaz.
+Keď zariadenie požiadavku odmietne, skončí s kódom 1. Keď zlyhá iba niektoré
+pole, skončí s kódom 0 a pole je v odpovedi uvedené v `errors`, preto sa tam musí
+skript pozrieť tiež. `losos --help` vypíše každý príkaz.
 
 `login` v skripte vypíše ten istý odkaz a čaká. Keď je certifikát vlastný
 certifikát zariadenia, odovzdajte jeho SHA-256 ako `--fingerprint`, ten,

@@ -13,7 +13,8 @@ sidebar_position: 1
 | ----------------------------- | -------------------------------------------------- | ----------------------------------- |
 | `/`                           | The admin pages                                     | the local network only              |
 | `/handbook/`                  | This handbook                                       | the local network only              |
-| `/api/…`                      | The box's control API (JSON, needs the admin key)   | the local network only              |
+| `/api/graphql`                | [The box's API](api.md), with a sign-in or the spare admin key | the local network only   |
+| `/api/…`                      | What the admin pages call, with the same sign-in    | the local network only              |
 | `/api/health`                 | `{"ok":true}` when the control daemon is up         | the local network only, no key      |
 | `/setup/state.json`           | Name, address, HTTPS, certificate fingerprint       | the local network only              |
 | `/setup/losos-ca.crt`         | The box's certificate                               | the local network only              |

@@ -16,7 +16,7 @@ Es meldet sich mit LosOS Login an, der eigenen Anmeldung der Box, so wie die
 Admin-Seiten, LosOS Cloud und LosOS Repos. Du gibst es im Browser frei. Danach
 handelt das Terminal als du: deine Rolle und die Teile der Box, die dir
 gegeben wurden. Es gibt kein eigenes Terminal-Passwort und kein Zugangstoken
-zum Abschreiben aus dem Bereich Zugangstokens.
+zum Abschreiben aus dem Bereich Zugriffstokens.
 
 Es läuft auf 64-Bit-x86-Linux.
 
@@ -110,7 +110,7 @@ Rest und `q` beendet. Eine Änderung bleibt ein Entwurf, bis du `a` für
 Admin-Seiten.
 
 :::note[Was auf den Admin-Seiten bleibt]
-Zugangstokens, der Markt, Diagramme und alles, was Daten löscht, bleiben auf
+Zugriffstokens, der Markt, Diagramme und alles, was Daten löscht, bleiben auf
 den Admin-Seiten.
 :::
 
@@ -186,14 +186,16 @@ neu und löscht keine.
 
 ## In einem Skript
 
-`losos call` sendet eine Anfrage und druckt die Antwort:
+`losos call` sendet eine Anfrage an [die API der Box](../reference/api.md) und
+gibt die Antwort aus:
 
 ```sh
-losos call GET /api/state
+losos call POST /api/graphql '{"query": "{ boxState { mode } }"}'
 ```
 
-Es endet mit 1, wenn die Box mit einem Fehler antwortet, sodass ein Skript
-das prüfen kann. `losos --help` listet jeden Befehl.
+Lehnt die Box die Anfrage ab, endet es mit 1. Schlägt nur ein Feld darin fehl,
+endet es mit 0, und das Feld steht in der Antwort unter `errors`. Ein Skript muss
+also auch dort nachsehen. `losos --help` listet jeden Befehl.
 
 `login` in einem Skript druckt denselben Link und wartet. Ist das Zertifikat
 das eigene der Box, gib seinen SHA-256 als `--fingerprint` an, den dein
