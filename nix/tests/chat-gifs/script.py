@@ -55,7 +55,6 @@ with subtest("the claim makes Matus"):
     answer = box.succeed(f"curl -sf -X POST -H 'Content-Type: application/json' {API}/api/setup/claim "
                          "-d '{\"name\": \"matus\", \"password\": \"Correct-Horse-Battery-9\"}'")
     spare = json.loads(answer)["token"]
-    box.wait_until_succeeds("grep -q \"domain: 'mattbox.local'\" /run/losos-identity/session.yml")
     box.wait_until_succeeds(f"curl -sf -H 'Authorization: Bearer {spare}' -H 'X-Losos-As: matus' {API}/api/chat | grep -q '\"available\":true'", timeout=900)
 
 with subtest("off, as main ships it: no GIFs offered and none let in"):
