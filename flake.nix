@@ -572,7 +572,6 @@
             ./modules/tag.nix
             ./modules/services.nix
             ./modules/containers.nix
-            # The compute mesh: joining a Docker Swarm.
             ./modules/cluster.nix
             # The fscrypt policy on the shared data domain, locked and unlocked
             # off losos.sharingMyStorage.
@@ -874,11 +873,11 @@
         # The cursor's explanations, before and after (nix/tests/hints.nix).
         losos-hints = import ./nix/tests/hints.nix { inherit pkgs; };
         losos-agents = import ./nix/tests/agents.nix { inherit pkgs; };
-        # The off-mesh banner, both states and the dismissal (nix/tests/mesh-notice.nix).
         losos-mesh-notice = import ./nix/tests/mesh-notice.nix { inherit pkgs; };
-        # The phone's bottom bar and its sheet on a real box, with the pull
-        # request's pictures (nix/tests/bottom-nav.nix).
+        # The phone's bottom bar and its sheet on a real box (nix/tests/bottom-nav.nix).
         losos-bottom-nav = import ./nix/tests/bottom-nav.nix { inherit pkgs; };
+        # The typeface on the admin pages, the sign-in page and in a note.
+        losos-slop-sans = import ./nix/tests/slop-sans.nix { inherit pkgs; };
         # Presentation mode: Alt+Shift+H paints Your account's secrets as
         # bars; the output holds the pull request's pictures.
         losos-presenting = import ./nix/tests/presenting.nix { inherit pkgs; };
@@ -998,6 +997,7 @@
         losos-swarm-hivemind = import ./nix/tests/swarm-hivemind.nix { inherit pkgs; };
         losos-swarm-net = import ./nix/tests/swarm-net.nix { inherit pkgs; };
         losos-swarm-jobs = import ./nix/tests/swarm-jobs.nix { inherit pkgs; };
+        losos-swarm-machines = import ./nix/tests/swarm-machines.nix { inherit pkgs; };
         losos-swarm-lock = import ./nix/tests/swarm-lock.nix { inherit pkgs; };
         losos-swarm-move = import ./nix/tests/swarm-move.nix { inherit pkgs; };
         losos-swarm-volumes = import ./nix/tests/swarm-volumes.nix { inherit pkgs; };

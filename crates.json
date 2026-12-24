@@ -52,6 +52,12 @@
       "why": "Run-once jobs on a Docker Swarm: the request, the service, the state and the logs. Pure, so that backend and edge/registrar run jobs the same way."
     },
     {
+      "path": "backend/machine",
+      "fmt": true,
+      "test": true,
+      "why": "losos-machine, the one process of a rented virtual machine's container: fetches its disk, writes its cloud-init seed, runs QEMU and shuts it down cleanly."
+    },
+    {
       "path": "backend/volumes",
       "fmt": true,
       "test": true,

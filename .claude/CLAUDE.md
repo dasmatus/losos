@@ -734,15 +734,21 @@ one hash, `installFor "<package>"`, the `nodeModules` passthru); `nix/tests/admi
   the start, the rest given back at the end). `idle/owner.rs` leaves
   `docker-mesh`'s CPU out of the owner's load, or a rented job would close the
   window it runs in. `nix/tests/swarm-jobs.nix` boots two boxes.
-- `edge/registrar/src/{vms,server/vm}.rs` + `modules/edge-vms.nix`:
-  virtual machines on the mesh, sold per replica-month through the market
-  with a fixed 50/50 fee the escrow invoice carries. Nothing runs them yet:
-  `market/machines.rs` refuses new listings and orders
-  (`Kind::sellable`), and at start the edge forgets machines an older
-  build placed, so their held payments are refunded.
+- `edge/registrar/src/{machines,vms,server/vm}` + `backend/machine/` +
+  `modules/docker/{machines,fence}.nix` + `modules/edge-vms.nix`: virtual
+  machines on the mesh, sold per replica-month through the market with a
+  fixed 50/50 fee the escrow invoice carries. Each replica is one Swarm
+  service, held to its box by the `losos.node` engine label, running
+  `losos-machine` (QEMU as uid 8006 in `nix/machine-image.nix`, no
+  capabilities) with its disk in a Docker volume there; a lapse scales it to
+  0 and keeps the disk. An nft table in docker-mesh's own network namespace
+  keeps uid 8006 off the box and the LAN, and dockerd does not start without
+  it. A box has 16 places: slot `n` is `127.0.0.1:22200+n` and the tunnel
+  service `<box>:vm-<n>`, which the edge opens on its own loopback.
   Offered only to a box with `sharingMyStorage` (lososd's `/api/vms`, the
   SPA's `/machines`); uploads stream through lososd to the edge's merged
   transfer router, outside the guard's body limit.
+  `nix/tests/swarm-machines.nix` boots one and tries to get out of it.
 - `nix/fast-build.nix`: every Rust binary links with lld and compiles
   through ccache and sccache, in shells and in `nix build` alike.
 - CI is `.github/workflows/ci.yml`, kept in step with `devenv.nix` by hand.

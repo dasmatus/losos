@@ -38,6 +38,15 @@ soon as you save it, with no rebuild.
   shown to the people who may change the look of the box. You can edit or
   delete each one.
 
+## The red line under stock phrases
+
+The web UI is set in Slop Sans. The font knows English stock phrases, such as
+"let that sink in", and draws a red line under them wherever they appear: in
+what you type, in messages and mail from other people, and on the wiki and
+forum pages you publish. The font does this by itself, so no text is sent
+anywhere. The line is a hint about style, not a spelling mistake or proof of
+who wrote the text. Printed pages leave it out.
+
 ## Writing a widget
 
 **Write one**, in the gallery or on the Look pane, opens an editor with the

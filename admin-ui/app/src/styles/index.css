@@ -14,6 +14,7 @@
 
 @import "tailwindcss";
 @import "./tokens.css";
+@import "./type.css";
 @import "./theme.css";
 @import "./hint-cursor.css";
 @import "./basic.css";
@@ -39,8 +40,7 @@
 
 /* ── Palette ──────────────────────────────────────────────────────────────
  * Lives in tokens.css, as plain custom properties, because LosOS Login's
- * page (modules/login.nix) ships the same file and cannot run Tailwind. Everything below reads it through var(); see that file's header
- * for the three-state Auto/Light/Dark rules. */
+ * page ships the same file. That file's header has the Auto/Light/Dark rules. */
 
 /* ── Tailwind theme ─────────────────────────────────────────────────────
  * In theme.css, imported at the top, so the handbook can share it. */

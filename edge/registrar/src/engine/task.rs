@@ -20,6 +20,16 @@ pub struct Task {
 }
 
 impl Task {
+    /// Whether its container has ended, or never came to be. One on a box
+    /// that is out of reach may still run, so Docker's word stands.
+    #[must_use]
+    pub fn is_over(&self) -> bool {
+        matches!(
+            self.state.as_str(),
+            "complete" | "shutdown" | "failed" | "rejected" | "remove"
+        )
+    }
+
     /// Read one entry of the list; `None` without an id.
     #[must_use]
     pub fn read(entry: &Value) -> Option<Self> {

@@ -29,19 +29,16 @@
 //!    registrar's `GET /tunnel-pin` the first time and keeps from then on.
 //! 2. The client opens one bidirectional stream and writes a [`Hello`]: the
 //!    services it serves, each with its token. The edge answers a
-//!    [`Welcome`] naming which it took, and from then on is the holder of
-//!    each; a later connection that proves the same token takes a service
-//!    over. A connection that took none is closed.
+//!    [`Welcome`] naming which it took, holds each, and takes the rest once
+//!    the edge knows them ([`late`]). A later connection that proves the
+//!    token takes a service over; one that took none is closed.
 //! 3. For each TCP connection on a service's port the edge opens a
 //!    bidirectional stream, writes the service's name (one length byte, then
 //!    the name) and then the bytes both ways until either side closes.
 //!
-//! Where UDP does not get through, the client reaches the same port over
-//! TCP: TLS 1.3 with the same certificate, the same hello, and HTTP/2
-//! streams in place of QUIC's (see "TCP fallback" below). It keeps trying
-//! QUIC and moves back when that works. A link another one took over keeps
-//! its open streams for half a minute before the edge closes it, so a box
-//! that reconnects drops no download in flight.
+//! Without UDP the client reaches the same port over TCP: TLS 1.3 with the
+//! same certificate and hello, and HTTP/2 streams for QUIC's. It keeps trying
+//! QUIC. A link another took over keeps its open streams for half a minute.
 
 use bytes::Bytes;
 use miette::{miette, IntoDiagnostic, Result, WrapErr};
@@ -64,6 +61,8 @@ use tokio::net::{TcpListener, TcpStream};
 use tokio::sync::watch;
 use tokio_rustls::client::TlsStream as TlsClientStream;
 use tokio_rustls::{TlsAcceptor, TlsConnector};
+
+mod late;
 
 /// The ALPN both sides insist on.
 pub const ALPN: &[u8] = b"losos-tunnel/1";
@@ -923,7 +922,7 @@ async fn serve_quic(services: &Services, conn: quinn::Connection) -> Result<()> 
     };
     let welcome = verify(services, &hello);
     let link = Link::Quic(conn.clone());
-    take(services, &link, &welcome.accepted);
+    take(services, &link, &hello);
     send.write_all(&serde_json::to_vec(&welcome).into_diagnostic()?)
         .await
         .into_diagnostic()?;
@@ -933,7 +932,7 @@ async fn serve_quic(services: &Services, conn: quinn::Connection) -> Result<()> 
         conn.close(1u32.into(), b"unauthorized");
         return Err(miette!("refused {:?}", welcome.refused));
     }
-    hold(services, link, &welcome).await;
+    hold(services, link, &hello, &welcome).await;
     Ok(())
 }
 
@@ -997,8 +996,8 @@ async fn serve_tcp(
         driver,
         done,
     }));
-    take(services, &link, &welcome.accepted);
-    hold(services, link, &welcome).await;
+    take(services, &link, &hello);
+    hold(services, link, &hello, &welcome).await;
     Ok(())
 }
 
@@ -1015,10 +1014,7 @@ fn verify(services: &Services, hello: &Hello) -> Welcome {
     let map = services.lock().expect("services");
     let mut welcome = Welcome::default();
     for c in &hello.services {
-        let ok = map.get(&c.name).is_some_and(|s| {
-            subtle::ConstantTimeEq::ct_eq(s.token.as_bytes(), c.token.as_bytes()).into()
-        });
-        if ok {
+        if map.get(&c.name).is_some_and(|s| s.is_proven_by(c)) {
             welcome.accepted.push(c.name.clone());
         } else {
             welcome.refused.push(c.name.clone());
@@ -1027,15 +1023,15 @@ fn verify(services: &Services, hello: &Hello) -> Welcome {
     welcome
 }
 
-/// Make `link` the holder of `names`. A link that loses its last service to
+/// Make `link` the holder of what `hello` proves now. A link that loses its last service to
 /// a newer one is the same box's old link, and the box has moved on; it
 /// keeps the streams it carries for [`GRACE`] and is then closed.
-fn take(services: &Services, link: &Link, names: &[String]) {
+fn take(services: &Services, link: &Link, hello: &Hello) {
     let mut displaced: Vec<Link> = Vec::new();
     {
         let mut map = services.lock().expect("services");
-        for name in names {
-            let Some(s) = map.get_mut(name) else {
+        for claim in &hello.services {
+            let Some(s) = map.get_mut(&claim.name).filter(|s| s.is_proven_by(claim)) else {
                 continue;
             };
             if let Some(old) = s.holder.send_replace(Some(link.clone())) {
@@ -1062,13 +1058,13 @@ fn take(services: &Services, link: &Link, names: &[String]) {
 }
 
 /// Hold `link`'s services until it goes, then let go of them.
-async fn hold(services: &Services, link: Link, welcome: &Welcome) {
+async fn hold(services: &Services, link: Link, hello: &Hello, welcome: &Welcome) {
     tracing::info!(
         "tunnel: {} holds {}",
         link.peer(),
         welcome.accepted.join(", ")
     );
-    link.closed().await;
+    late::Held(services, &link, hello).until_closed().await;
     let mut map = services.lock().expect("services");
     for s in map.values_mut() {
         s.holder.send_if_modified(|h| {
