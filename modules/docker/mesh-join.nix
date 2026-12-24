@@ -4,6 +4,7 @@
 # the node id, or what the box has to say, has changed.
 {
   lib,
+  pkgs,
   registrar,
   # `losos-registrar join` and its flags, and the same in a file.
   args,
@@ -20,7 +21,7 @@ in
   set -eu
   umask 077
   install -d -m 0700 ${lib.escapeShellArg (builtins.dirOf token)}
-  ${import ./wait.nix}
+  ${import ./wait.nix pkgs}
 
   enrol() {
     node=$(docker info --format '{{.Swarm.NodeID}}')

@@ -48,6 +48,39 @@ Swarm das anfügbare Overlay-Netz `losos-mesh` für den Verkehr zwischen den
 Boxen hinzu, und ein Swarm kann daneben weitere Overlays haben. Wie sie ohne
 root funktionieren, steht unter [Swarm](#swarm-netze-ohne-root).
 
+## Veröffentlichte Ports
+
+Die Firewall der Box öffnet einen Port für das LAN, solange ein Container oder
+ein Swarm-Dienst ihn veröffentlicht (`docker run -p 8080:80`, `docker service
+create --publish 8080:80`), und schließt ihn, wenn er wegfällt. Für einen Port
+muss nichts eingestellt werden. Drei Arten bleiben geschlossen:
+
+- ein Port, der auf `127.0.0.1` veröffentlicht ist und nur für die Box gedacht
+  ist;
+- ein Port, auf dem ein Container im Netz des Hosts lauscht, ohne ihn zu
+  veröffentlichen;
+- jeder Port eines Swarms, dem die Box über einen Edge beigetreten ist, denn
+  dort entscheidet der Betreiber des Edge, was veröffentlicht wird.
+
+Docker ohne root darf die Firewall der Box nicht ändern, darum teilen sich zwei
+Teile die Arbeit. In jedem Daemon läuft ein
+[verwaltetes Docker-Plugin](https://docs.docker.com/engine/extend/),
+`losos/ports`. Es liest die Liste der veröffentlichten Ports des Daemons und
+meldet sie alle zwei Sekunden. Es hat keine Capabilities und ein eigenes
+AppArmor-Profil. Auf der Box nimmt der Dienst `losos-docker-ports` die Meldung
+an und öffnet einen Port nur, wenn der Daemon dieses Kontos und kein anderes
+Programm darauf lauscht. Ein Container kann deshalb nie einen Port der Box
+selbst öffnen, auch wenn er den Daemon übernommen hätte. Endet das Plugin oder
+sein Daemon, schließen sich seine Ports.
+
+Durch kommen nur private Adressen (`10.0.0.0/8`, `172.16.0.0/12` und
+`192.168.0.0/16`) und nur über IPv4. Der Router bleibt unverändert, aus dem
+Internet wird also nichts neu erreichbar. `losos.docker.openPorts = false`
+schaltet das ab. `docker plugin ls` zeigt das Plugin, und **Einstellungen →
+Protokolle** zeigt jeden Port, wenn er sich öffnet und schließt.
+
+`nix/tests/docker-ports.nix` prüft das von einem Laptop im LAN zweier Boxen aus.
+
 ## Dienste aus dem Store
 
 Ein Dienst aus dem Bereich Store läuft auf dem Docker des Kontos, unter dem
@@ -181,9 +214,9 @@ Swarm verwendet die Ports 2377/tcp (Manager) sowie 7946/tcp und 7946/udp
 (Gossip). Der Overlay-Verkehr zwischen den Boxen läuft über 4790/udp, und auf
 4790/tcp zeigen sich die Boxen gegenseitig ihren öffentlichen Schlüssel. Eine
 Box außerhalb des Mesh startet `docker-mesh` und öffnet diese Ports erst, wenn
-sie einen Swarm startet oder einem beitritt. Welche
-veröffentlichten Ports das LAN erreicht, entscheidet weiter die Firewall der
-Box.
+sie einen Swarm startet oder einem beitritt. Die Ports, die
+ein Dienst veröffentlicht, öffnet die Firewall der Box selbst
+([Veröffentlichte Ports](#veröffentlichte-ports)).
 
 Eine Box kann ohne Edge-Gateway einen Swarm in ihrem LAN starten oder ihm
 beitreten, über **Einstellungen → Mesh → Docker Swarm** oder die

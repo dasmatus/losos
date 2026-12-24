@@ -46,6 +46,36 @@ Swarmu, Swarm pridá pripojiteľnú prekryvnú sieť `losos-mesh` na komunikáci
 medzi zariadeniami a Swarm môže mať vedľa nej ďalšie. Ako fungujú bez roota,
 je v časti [Swarm](#siete-swarmu-bez-roota).
 
+## Zverejnené porty
+
+Firewall zariadenia otvorí port pre LAN, kým ho kontajner alebo služba Swarmu
+zverejňuje (`docker run -p 8080:80`, `docker service create --publish
+8080:80`), a zavrie ho, keď port zmizne. Pre port netreba nič nastavovať.
+Zatvorené ostávajú tri druhy portov:
+
+- port zverejnený na `127.0.0.1`, ktorý je len pre zariadenie samotné;
+- port, na ktorom kontajner v sieti hostiteľa počúva, ale nezverejňuje ho;
+- každý port Swarmu, ku ktorému sa zariadenie pripojilo cez edge, lebo o tom,
+  čo sa tam zverejní, rozhoduje prevádzkovateľ edge.
+
+Docker bez roota nesmie meniť firewall zariadenia, preto sa o prácu delia dve
+časti. V každom démonovi beží
+[spravovaný plugin Dockera](https://docs.docker.com/engine/extend/)
+`losos/ports`. Číta zoznam zverejnených portov démona a každé dve sekundy ho
+ohlási. Nemá žiadne oprávnenia (capabilities) a má vlastný profil AppArmor. Na
+zariadení hlásenie prijíma služba `losos-docker-ports` a port otvorí, len ak na
+ňom počúva démon daného účtu a žiadny iný program. Kontajner preto nikdy
+neotvorí port samotného zariadenia, ani keby démona ovládol. Keď sa plugin alebo
+jeho démon zastaví, jeho porty sa zavrú.
+
+Dostanú sa cez ne len súkromné adresy (`10.0.0.0/8`, `172.16.0.0/12` a
+`192.168.0.0/16`) a len cez IPv4. Router sa nemení, takže z internetu nebude
+dostupné nič nové. Vypína sa to voľbou `losos.docker.openPorts = false`. Plugin
+ukáže `docker plugin ls` a **Nastavenia → Záznamy** ukazujú každý port, keď sa
+otvorí a zavrie.
+
+`nix/tests/docker-ports.nix` to overuje z notebooku v LAN dvoch zariadení.
+
 ## Služby z obchodu
 
 Služba z panela Obchod beží na Dockeri účtu, pod ktorým beží. Synchronizácia
@@ -170,8 +200,8 @@ Swarm používa porty 2377/tcp (správca) a 7946/tcp a 7946/udp (gossip).
 Prekryvné siete medzi zariadeniami idú cez 4790/udp a na 4790/tcp si
 zariadenia navzájom ukazujú verejný kľúč. Zariadenie mimo siete mesh spustí
 `docker-mesh` a otvorí tieto porty, až keď založí Swarm alebo sa k nejakému
-pripojí. O tom, ktoré publikované porty sú
-dostupné z LAN, naďalej rozhoduje firewall zariadenia.
+pripojí. Porty, ktoré služba
+zverejní, otvorí firewall zariadenia sám ([Zverejnené porty](#zverejnené-porty)).
 
 Zariadenie môže spustiť alebo sa pripojiť k Swarmu v LAN bez edge brány, cez
 **Nastavenia → Mesh → Docker Swarm** alebo trasy `/api/swarm` v lososd:

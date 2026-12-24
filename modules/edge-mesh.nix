@@ -110,7 +110,7 @@ in
       script = ''
         set -eu
         set -o pipefail
-        ${import ./docker/wait.nix}
+        ${import ./docker/wait.nix pkgs}
         ${atRest.unlock}
         state=$(docker info --format '{{.Swarm.LocalNodeState}}')
         if [ "$state" != "active" ]; then

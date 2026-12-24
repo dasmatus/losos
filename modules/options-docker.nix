@@ -11,6 +11,7 @@
     ./docker/machines.nix
     ./docker/lock.nix
     ./docker/swarm-net.nix
+    ./docker/ports.nix
   ];
 
   options.losos.docker = {

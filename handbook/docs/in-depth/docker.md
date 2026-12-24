@@ -44,6 +44,36 @@ daemon joins a Swarm, Swarm adds the attachable overlay network `losos-mesh`
 for traffic between boxes, and a Swarm can have more overlays beside it. How
 those work without root is under [Swarm](#swarm-networking-without-root).
 
+## Published ports
+
+The box's firewall opens a port for the LAN while a container or a Swarm
+service publishes it (`docker run -p 8080:80`, `docker service create
+--publish 8080:80`), and closes it when the port is gone. Nothing has to be
+set for a port. Three kinds stay shut:
+
+- a port published on `127.0.0.1`, which is meant for the box alone;
+- a port a container on the host network listens on without publishing it;
+- every port of a Swarm the box joined through an edge, since whoever runs the
+  edge decides what is published there.
+
+Rootless Docker may not change the box's firewall, so two parts share the work.
+Each daemon runs a
+[managed Docker plugin](https://docs.docker.com/engine/extend/),
+`losos/ports`. It reads the daemon's list of published ports and reports it
+every two seconds. It has no capabilities and an AppArmor profile of its own.
+On the box, the service `losos-docker-ports` takes the report and opens a port
+only if that account's daemon, and no other program, listens on it. A container
+can therefore never open a port of the box itself, even if it took over the
+daemon. When the plugin or its daemon stops, its ports close.
+
+Only private addresses get through (`10.0.0.0/8`, `172.16.0.0/12` and
+`192.168.0.0/16`), and only over IPv4. Your router is not touched, so nothing
+becomes reachable from the internet. `losos.docker.openPorts = false` turns this
+off. `docker plugin ls` shows the plugin, and **Settings → Logs** shows each
+port as it opens and closes.
+
+`nix/tests/docker-ports.nix` checks this from a laptop on the LAN of two boxes.
+
 ## Store services
 
 A service from the Store runs on the Docker of the account it runs as.
@@ -167,8 +197,8 @@ Swarm brings its own plumbing:
 Swarm uses ports 2377/tcp (manager) and 7946/tcp and 7946/udp (gossip).
 Overlay traffic between boxes uses 4790/udp, and boxes show each other their
 public key on 4790/tcp. A box outside the mesh starts `docker-mesh`, and opens
-these ports, only once it starts or joins a Swarm. The box's firewall still
-decides which published ports the LAN reaches.
+these ports, only once it starts or joins a Swarm. The box's firewall
+opens the ports a service publishes ([Published ports](#published-ports)).
 
 A box can start or join a Swarm on its LAN without an edge gateway, from
 **Settings → Mesh → Docker Swarm** or lososd's `/api/swarm` routes:
