@@ -2,6 +2,7 @@
 
 use super::bench::{Bench, Browser};
 use crate::host::Answer;
+use alloc::vec;
 use serde_json::{json, Value};
 
 #[test]

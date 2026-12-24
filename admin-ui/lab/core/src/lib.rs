@@ -2,8 +2,13 @@
 //! undo history. `Diagram` is the plain Rust (what the tests drive);
 //! `DiagramCore` is its wasm-bindgen face, strings in and JSON text out.
 //! README.md is the contract.
-
+#![no_std]
 #![forbid(unsafe_code)]
+
+extern crate alloc;
+
+use alloc::string::{String, ToString};
+use alloc::vec::Vec;
 
 mod align;
 mod arrange;

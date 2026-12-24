@@ -3,6 +3,8 @@
 //! sent from this box's own pages.
 
 use crate::host::Forwarded;
+use alloc::string::{String, ToString};
+use alloc::{format, vec::Vec};
 use losos_page::html::Html;
 use losos_plugin::{Request, Response};
 

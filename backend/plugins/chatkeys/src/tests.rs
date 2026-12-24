@@ -3,11 +3,13 @@
 
 use crate::book::{Book, Limit, Store};
 use crate::Keys;
+use alloc::collections::BTreeMap;
+use alloc::string::{String, ToString};
+use alloc::{format, vec, vec::Vec};
+use core::hash::BuildHasher;
 use losos_plugin::{Caller, Person, Principal, Request};
 use serde_json::{json, Value};
 use std::collections::hash_map::RandomState;
-use std::collections::BTreeMap;
-use std::hash::BuildHasher;
 use std::time::{SystemTime, UNIX_EPOCH};
 
 #[derive(Default)]

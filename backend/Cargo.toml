@@ -16,12 +16,11 @@ serde_json = "1"
 # installer ISO), so it earns real --help and parse-time validation.
 clap = { version = "4", features = ["derive"] }
 
-# Wire formats. Every response is JSON with a field order fixed by schema.json.
+# Wire formats: JSON in schema.json's field order.
 serde = { version = "1", features = ["derive"] }
 serde_json = { version = "1", features = ["preserve_order"] }
 
-# Errors: thiserror for typed library errors, anyhow for context chains at the
-# binary edge (the CLI book's split).
+# thiserror for typed library errors, anyhow for context at the binary edge.
 thiserror = "2"
 anyhow = "1"
 
@@ -39,8 +38,7 @@ chrono = { version = "0.4", default-features = false, features = ["clock", "std"
 tracing = "0.1"
 
 # poll(2) on stdin, so the installer ISO's firmware menu can time out without
-# leaving a reader thread on the terminal. A safe wrapper, because the crate
-# forbids unsafe code; already in the lock file through tempfile.
+# leaving a reader thread on the terminal, through a safe wrapper.
 rustix = { version = "1", features = ["event", "fs", "process", "rand"] }
 
 # Ed25519 verification of an edge's identity (`edge.rs`): is the edge the box
@@ -54,8 +52,7 @@ k256 = { version = "0.14", default-features = false, features = ["ecdsa", "std"]
 sha3 = "0.12"
 tracing-subscriber = { version = "0.3", features = ["env-filter"] }
 # The `Stream` trait, to read an uploaded disk image off the request a chunk
-# at a time (`vm_upload.rs`) rather than holding gigabytes in memory. Already
-# in the lock file through actix-web.
+# at a time (`vm_upload.rs`). Already in the lock file through actix-web.
 futures-core = { version = "0.3", default-features = false }
 
 # Access tokens and the terminal client's envelope (docs/terminal-access.md).
@@ -225,6 +222,9 @@ wit-component = "0.264"
 tokio = { version = "1", features = ["test-util"] }
 
 # Crate-wide lint policy, matching edge/registrar/Cargo.toml.
+[package.metadata.losos]
+std = "lososd and its sibling programs: actix-web, tokio, D-Bus, databases, files and processes; their rules move out into no_std crates"
+
 [lints]
 workspace = true
 
