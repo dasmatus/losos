@@ -153,3 +153,28 @@ with subtest("an account that gets a Docker later is answered without a restart"
     back.succeed(f"ln -sfn {kept} {listed}")
     wait("the owner's account", lambda: "the Docker of notshared" in back.execute(said)[1], 60)
     assert run == back.succeed("systemctl show -P InvocationID losos-volumes.service").strip()
+
+with subtest("an account that is switched off loses a volume still in use"):
+    at = "/var/lib/losos-volumes/mesh/kept"
+    use = "--mount type=volume,src=kept,dst=/data,volume-driver=losos,volume-opt=size=64M,volume-opt=copies=1"
+    back.succeed(f"{docker} run -d --name holds --network none {use} count:1 sleep 3600", timeout=300)
+    beat = "while sleep 1; do date > beat && sync beat && echo wrote || echo refused; done"
+    back.succeed(
+        "systemd-run --unit=holder --uid=docker-mesh --setenv=PATH=/run/current-system/sw/bin"
+        f" --working-directory={at}/data /run/current-system/sw/bin/sh -c '{beat}'"
+    )
+    holder = "journalctl -u holder -o cat -n 3"
+    wait("the leftover process writing", lambda: "wrote" in back.execute(holder)[1], 60)
+    disk = back.succeed(f"findmnt -no SOURCE {at}").strip()
+    back.succeed(f"grep -v mesh {kept} > /root/fewer; ln -sfn /root/fewer {listed}")
+    wait("its disk gone", lambda: back.execute(f"findmnt {at}")[0] != 0, 120)
+    wait("its writes refused", lambda: "wrote" not in back.succeed(holder), 60)
+    print(back.succeed("journalctl -u losos-volumes -o cat | grep 'taken away in use'"))
+    back.succeed(f"ln -sfn {kept} {listed}")
+    wait("the volume again", lambda: back.execute(f"{docker} rm -f holds; {docker} volume inspect kept")[0] == 0, 120)
+    back.succeed(f"{docker} run -d --name again --network none {use} count:1 sleep 3600", timeout=300)
+    back.succeed(f"{docker} exec again test -s /data/beat")
+    fresh = back.succeed(f"findmnt -no SOURCE {at}").strip()
+    print(f"the leftover process still has {disk}; the volume is on {fresh}")
+    assert fresh != disk, "a disk still in use was given out"
+    assert "wrote" not in back.succeed(holder)
