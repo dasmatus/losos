@@ -13,5 +13,8 @@ crate-type = ["cdylib", "rlib"]
 [dependencies]
 losos-pm-ci-wit = { path = "../pm-ci-wit" }
 
+[package.metadata.losos]
+std-dependency = "losos-pm-ci-wit links std"
+
 [lints]
 workspace = true

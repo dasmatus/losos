@@ -1,7 +1,8 @@
 use crate::diagram::Diagram;
 use crate::style::Limit;
+use alloc::rc::Rc;
+use alloc::{string::ToString, vec};
 use serde_json::json;
-use std::rc::Rc;
 
 /// A diagram with document keys of its own and two cards, the first with
 /// `text` in it.

@@ -2,6 +2,7 @@
 //! loops (the mind map and the board).
 
 use crate::templates::Template;
+use alloc::{format, vec, vec::Vec};
 use serde_json::{json, Value};
 
 /// The words for one language out of an (en, sk, de) triple.

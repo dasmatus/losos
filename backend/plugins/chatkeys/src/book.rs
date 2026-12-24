@@ -2,6 +2,7 @@
 //! files are behind [`Store`], so the rules are tested without a host.
 
 use crate::seal::{Invalid, Seal};
+use alloc::vec::Vec;
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 

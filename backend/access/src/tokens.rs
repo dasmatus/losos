@@ -1,104 +1,30 @@
-//! Personal access tokens: `losos_pat_<id>_<secret>`, made in the web UI,
-//! each bound to one seeded key. Only the SHA-256 of a token is kept.
+//! The token file, `tokens.json`, its lock and its random numbers around
+//! the rules in `losos-access-core`. Only the SHA-256 of a token is kept.
 
 use std::path::{Path, PathBuf};
-use std::sync::Mutex;
+use std::sync::{Mutex, MutexGuard, PoisonError};
 
-use rand::Rng;
-use serde::{Deserialize, Serialize};
-use sha2::{Digest, Sha256};
-use subtle::ConstantTimeEq;
+use losos_access_core::path::CallPath;
+use losos_access_core::tokens::{BackupsRoute, Client, Limit, Presented, TokenBook, TokenRefusal};
+pub use losos_access_core::tokens::{NewToken, Scope, TokenRecord, TokenView};
 
 use crate::envelope::Refusal;
 use crate::keys::{write_private, Keyring};
 
-pub const MAX_TOKENS: usize = 32;
-pub const MAX_NAME_CHARS: usize = 64;
-const PREFIX: &str = "losos_pat_";
-const ID_HEX: usize = 8;
-const SECRET_HEX: usize = 40;
-/// `last_used` is written back at most this often, so a busy terminal does
-/// not rewrite the file on every call.
-const TOUCH_SECS: i64 = 60;
+pub const MAX_TOKENS: usize = Limit::Tokens.count();
+pub const MAX_NAME_CHARS: usize = Limit::NameChars.count();
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "lowercase")]
-pub enum Scope {
-    /// GET only.
-    Read,
-    /// Everything a token may reach.
-    Full,
-}
-
-impl Scope {
-    #[must_use]
-    pub fn allows(self, method: &str) -> bool {
-        match self {
-            Scope::Full => true,
-            Scope::Read => method.eq_ignore_ascii_case("GET"),
-        }
-    }
-}
-
-/// One token as stored.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct TokenRecord {
-    pub id: String,
-    pub name: String,
-    pub fingerprint: String,
-    pub scope: Scope,
-    pub created: i64,
-    pub expires: Option<i64>,
-    pub last_used: Option<i64>,
-    pub sha256: String,
-    /// Who made it: the person signed in to the web UI when it was minted.
-    /// A call with it runs as that person, with their groups. `None` for a
-    /// token made with the spare key, which runs as the spare key does.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub owner: Option<String>,
-}
-
-/// One token as the web UI sees it: everything but the hash.
-#[derive(Debug, Clone, PartialEq, Serialize)]
-#[serde(rename_all = "camelCase")]
-pub struct TokenView {
-    pub id: String,
-    pub name: String,
-    pub fingerprint: String,
-    pub scope: Scope,
-    pub created: i64,
-    pub expires: Option<i64>,
-    pub last_used: Option<i64>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub owner: Option<String>,
-}
-
-impl From<&TokenRecord> for TokenView {
-    fn from(r: &TokenRecord) -> TokenView {
-        TokenView {
-            id: r.id.clone(),
-            name: r.name.clone(),
-            fingerprint: r.fingerprint.clone(),
-            scope: r.scope,
-            created: r.created,
-            expires: r.expires,
-            last_used: r.last_used,
-            owner: r.owner.clone(),
-        }
-    }
-}
-
+/// Why a token was refused, or why the file failed.
 #[derive(Debug, thiserror::Error)]
 pub enum TokenError {
     /// The request is wrong: the web UI shows the sentence (400).
     #[error("{0}")]
     Invalid(String),
     /// [`MAX_TOKENS`] already (409).
-    #[error("there are already {MAX_TOKENS} tokens; revoke one first")]
+    #[error("{}", TokenRefusal::Full)]
     Full,
     /// No token with that id (404).
-    #[error("no token has that id")]
+    #[error("{}", TokenRefusal::NotFound)]
     NotFound,
     #[error("{what}: {source}")]
     Io {
@@ -108,27 +34,14 @@ pub enum TokenError {
     },
 }
 
-fn sha256_hex(s: &str) -> String {
-    hex::encode(Sha256::digest(s.as_bytes()))
-}
-
-/// The id part of a well-formed token.
-fn token_id(token: &str) -> Option<&str> {
-    let rest = token.strip_prefix(PREFIX)?;
-    let (id, secret) = rest.split_once('_')?;
-    let hex = |s: &str, n: usize| s.len() == n && s.bytes().all(|b| b.is_ascii_hexdigit());
-    (hex(id, ID_HEX) && hex(secret, SECRET_HEX)).then_some(id)
-}
-
-/// What [`Tokens::create`] is asked to make: a token called `name` for the
-/// seeded key `fingerprint`, acting as `owner` when it is set.
-#[derive(Debug, Clone, Copy)]
-pub struct NewToken<'a> {
-    pub name: &'a str,
-    pub fingerprint: &'a str,
-    pub scope: Scope,
-    pub expires_in_days: Option<u32>,
-    pub owner: Option<&'a str>,
+impl From<TokenRefusal> for TokenError {
+    fn from(refusal: TokenRefusal) -> TokenError {
+        match refusal {
+            TokenRefusal::Invalid(sentence) => TokenError::Invalid(sentence),
+            TokenRefusal::Full => TokenError::Full,
+            TokenRefusal::NotFound => TokenError::NotFound,
+        }
+    }
 }
 
 /// The token file, `tokens.json`. One lock around every read-modify-write.
@@ -149,13 +62,20 @@ impl Tokens {
         &self.path
     }
 
-    fn read(&self) -> Result<Vec<TokenRecord>, TokenError> {
+    /// The lock, whether or not a panic poisoned it.
+    fn held(&self) -> MutexGuard<'_, ()> {
+        self.lock.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    fn read(&self) -> Result<TokenBook, TokenError> {
         match std::fs::read(&self.path) {
-            Ok(bytes) => serde_json::from_slice(&bytes).map_err(|e| TokenError::Io {
-                what: format!("reading {}", self.path.display()),
-                source: std::io::Error::new(std::io::ErrorKind::InvalidData, e),
-            }),
-            Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(Vec::new()),
+            Ok(bytes) => serde_json::from_slice::<Vec<TokenRecord>>(&bytes)
+                .map(TokenBook::from)
+                .map_err(|e| TokenError::Io {
+                    what: format!("reading {}", self.path.display()),
+                    source: std::io::Error::new(std::io::ErrorKind::InvalidData, e),
+                }),
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(TokenBook::default()),
             Err(source) => Err(TokenError::Io {
                 what: format!("reading {}", self.path.display()),
                 source,
@@ -163,8 +83,8 @@ impl Tokens {
         }
     }
 
-    fn write(&self, records: &[TokenRecord]) -> Result<(), TokenError> {
-        let bytes = serde_json::to_vec_pretty(records).expect("records serialise");
+    fn write(&self, book: &TokenBook) -> Result<(), TokenError> {
+        let bytes = serde_json::to_vec_pretty(book.records()).expect("records serialise");
         write_private(&self.path, &bytes).map_err(|source| TokenError::Io {
             what: format!("writing {}", self.path.display()),
             source,
@@ -176,11 +96,8 @@ impl Tokens {
     /// # Errors
     /// Why the token was refused, or why the store failed.
     pub fn list(&self) -> Result<Vec<TokenView>, TokenError> {
-        let _g = self
-            .lock
-            .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner);
-        Ok(self.read()?.iter().map(TokenView::from).collect())
+        let _held = self.held();
+        Ok(self.read()?.views())
     }
 
     /// Make a token bound to `fingerprint`, which must be in `ring`. Answers
@@ -194,70 +111,15 @@ impl Tokens {
         new: &NewToken<'_>,
         now: i64,
     ) -> Result<(String, TokenView), TokenError> {
-        let NewToken {
-            name,
-            fingerprint,
-            scope,
-            expires_in_days,
-            owner,
-        } = *new;
-        let name = name.trim();
-        if name.is_empty() || name.chars().count() > MAX_NAME_CHARS {
-            return Err(TokenError::Invalid(format!(
-                "a token's name is 1 to {MAX_NAME_CHARS} characters"
-            )));
-        }
-        if name.chars().any(char::is_control) {
-            return Err(TokenError::Invalid(
-                "a token's name cannot hold control characters".into(),
-            ));
-        }
-        let key = ring
-            .get(fingerprint)
-            .ok_or_else(|| TokenError::Invalid("that GPG key was not seeded here".into()))?;
-        if let Some(days) = expires_in_days {
-            if days == 0 || days > 3660 {
-                return Err(TokenError::Invalid(
-                    "a token expires after 1 to 3660 days, or never".into(),
-                ));
-            }
-        }
-
-        let _g = self
-            .lock
-            .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner);
-        let mut records = self.read()?;
-        if records.len() >= MAX_TOKENS {
-            return Err(TokenError::Full);
-        }
-        let mut random = rand::rng();
-        let id = loop {
-            let mut bytes = [0u8; ID_HEX / 2];
-            random.fill_bytes(&mut bytes);
-            let id = hex::encode(bytes);
-            if !records.iter().any(|r| r.id == id) {
-                break id;
-            }
-        };
-        let mut secret = [0u8; SECRET_HEX / 2];
-        random.fill_bytes(&mut secret);
-        let token = format!("{PREFIX}{id}_{}", hex::encode(secret));
-        let record = TokenRecord {
-            id,
-            name: name.to_string(),
-            fingerprint: key.fingerprint.clone(),
-            scope,
-            created: now,
-            expires: expires_in_days.map(|d| now + i64::from(d) * 86_400),
-            last_used: None,
-            sha256: sha256_hex(&token),
-            owner: owner.map(str::to_string),
-        };
-        let view = TokenView::from(&record);
-        records.push(record);
-        self.write(&records)?;
-        Ok((token, view))
+        let seeded = ring
+            .get(new.fingerprint)
+            .map(|key| key.fingerprint.as_str());
+        let wanted = new.check(seeded)?;
+        let _held = self.held();
+        let mut book = self.read()?;
+        let made = book.mint(&wanted, now, &mut rand::rng())?;
+        self.write(&book)?;
+        Ok(made)
     }
 
     /// Remove the token `id`.
@@ -265,17 +127,10 @@ impl Tokens {
     /// # Errors
     /// Why the token was refused, or why the store failed.
     pub fn revoke(&self, id: &str) -> Result<(), TokenError> {
-        let _g = self
-            .lock
-            .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner);
-        let mut records = self.read()?;
-        let before = records.len();
-        records.retain(|r| r.id != id);
-        if records.len() == before {
-            return Err(TokenError::NotFound);
-        }
-        self.write(&records)
+        let _held = self.held();
+        let mut book = self.read()?;
+        book.revoke(id)?;
+        self.write(&book)
     }
 
     /// The token's record when it is known, live, bound to `signer` and its
@@ -290,113 +145,41 @@ impl Tokens {
         method: &str,
         now: i64,
     ) -> Result<TokenView, Refusal> {
-        let id = token_id(token).ok_or(Refusal::Token)?;
-        let _g = self
-            .lock
-            .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner);
-        let mut records = self.read().map_err(|_| Refusal::Token)?;
-        let hash = sha256_hex(token);
-        let record = records
-            .iter_mut()
-            .find(|r| r.id == id)
-            .ok_or(Refusal::Token)?;
-        if !bool::from(record.sha256.as_bytes().ct_eq(hash.as_bytes())) {
-            return Err(Refusal::Token);
-        }
-        if record.expires.is_some_and(|e| now >= e) {
-            return Err(Refusal::Token);
-        }
-        if !record.fingerprint.eq_ignore_ascii_case(signer) {
-            return Err(Refusal::Token);
-        }
-        if !record.scope.allows(method) {
-            return Err(Refusal::Scope);
-        }
-        let view = TokenView::from(&*record);
-        if record.last_used.is_none_or(|t| now - t >= TOUCH_SECS) {
-            record.last_used = Some(now);
+        let presented = Presented::read(token).ok_or(Refusal::Token)?;
+        let _held = self.held();
+        let mut book = self.read().map_err(|_| Refusal::Token)?;
+        let admitted = book.authenticate(&presented, signer, method, now)?;
+        if admitted.touched {
             // A failed write costs a stale "last used", not the call.
-            let _ = self.write(&records);
+            let _ = self.write(&book);
         }
-        Ok(view)
+        Ok(admitted.view)
     }
 }
 
-/// Is `path` one a token may reach? It must be under one of `allowed`
-/// (`/api/` on a box), carry no `..`, no fragment and no whitespace, and not
-/// be under one of `forbidden` (`/api/access`, the token routes themselves).
-/// The route is judged as the router sees it, percent-decoded once.
+/// Is `path` one a token may reach, under one of `allowed` and none of
+/// `forbidden` ([`CallPath::allowed`])?
 #[must_use]
 pub fn path_allowed(path: &str, allowed: &[&str], forbidden: &[&str]) -> bool {
-    let raw = path.split('?').next().unwrap_or(path);
-    if path.contains('#') || path.chars().any(|c| c.is_whitespace() || c.is_control()) {
-        return false;
-    }
-    let Some(route) = RawRoute(raw).decoded() else {
-        return false;
-    };
-    if [path, route.as_str()]
-        .iter()
-        .any(|p| p.contains("..") || p.contains('\\'))
-        || route.contains("//")
-    {
-        return false;
-    }
-    let under = |prefix: &str| {
-        let p = prefix.trim_end_matches('/');
-        route == p || route.starts_with(&format!("{p}/")) || route.starts_with(&format!("{p}?"))
-    };
-    allowed.iter().any(|a| under(a)) && !forbidden.iter().any(|f| under(f))
+    CallPath(path).allowed(allowed, forbidden)
 }
 
-/// A route as a token sent it, before the router decodes it.
-struct RawRoute<'a>(&'a str);
+/// The OAuth client the LosOS companion signs in as.
+pub const COMPANION_CLIENT_ID: &str = Client::Companion.id();
 
-impl RawRoute<'_> {
-    /// The route with each `%XX` decoded once, as actix decodes it before
-    /// routing. `None` for a broken escape, for text that is not UTF-8, and
-    /// for a `%` left after decoding, which a second decoder would act on.
-    fn decoded(&self) -> Option<String> {
-        let (bytes, mut out) = (self.0.as_bytes(), Vec::with_capacity(self.0.len()));
-        let mut at = 0;
-        while let Some(&b) = bytes.get(at) {
-            if b == b'%' {
-                let hex = std::str::from_utf8(bytes.get(at + 1..at + 3)?).ok()?;
-                out.push(u8::from_str_radix(hex, 16).ok()?);
-                at += 3;
-            } else {
-                out.push(b);
-                at += 1;
-            }
-        }
-        String::from_utf8(out).ok().filter(|s| !s.contains('%'))
-    }
-}
+/// The OAuth client LosOS Desktop's backups sign in as.
+pub const BACKUPS_CLIENT_ID: &str = Client::Backups.id();
 
-/// The OAuth client the LosOS companion signs in as (`losos agents
-/// install`), registered with LosOS Login in `modules/identity.nix`.
-pub const COMPANION_CLIENT_ID: &str = "losos-companion";
+/// The OAuth client the terminal signs in as.
+pub const TUI_CLIENT_ID: &str = Client::Terminal.id();
 
-/// The OAuth client LosOS Desktop's backups sign in as, registered with
-/// LosOS Login in `modules/identity.nix`. Its token reaches
-/// [`BACKUPS_ROUTE`] and nothing else.
-pub const BACKUPS_CLIENT_ID: &str = "losos-backups";
-
-/// The OAuth client the terminal signs in as (`losos login` on a box),
-/// registered with LosOS Login in `modules/identity.nix`. Its token is the
-/// person who approved it, with that person's role, not a separate scope.
-pub const TUI_CLIENT_ID: &str = "losos-tui";
-
-/// The one route a backups token reaches: `POST`, which hands the computer
-/// its LosOS Cloud app password and LosOS Repos token
-/// (`backend/src/losos.rs`, `cmd_device_backups`).
-pub const BACKUPS_ROUTE: &str = "/api/devices/backups";
+/// The one route a backups token reaches.
+pub const BACKUPS_ROUTE: &str = BackupsRoute::path();
 
 /// May a backups token make this call? Only the one `POST`.
 #[must_use]
 pub fn backups_route(method: &str, path: &str) -> bool {
-    method.eq_ignore_ascii_case("POST") && path == BACKUPS_ROUTE
+    BackupsRoute::allows(method, path)
 }
 
 #[cfg(test)]

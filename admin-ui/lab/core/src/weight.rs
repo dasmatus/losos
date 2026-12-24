@@ -1,15 +1,16 @@
 //! About how much memory a canvas holds, for the undo history's limit.
 
 use crate::model::{Canvas, Edge, Node};
+use alloc::collections::BTreeSet;
+use alloc::rc::Rc;
+use alloc::string::String;
 use serde_json::{Map, Value};
-use std::collections::HashSet;
-use std::rc::Rc;
 
 impl Canvas {
     /// The bytes this canvas holds that `other` does not share with it.
     pub(crate) fn bytes_beside(&self, other: &Canvas) -> usize {
-        let cards: HashSet<*const Node> = other.nodes.iter().map(Rc::as_ptr).collect();
-        let arrows: HashSet<*const Edge> = other.edges.iter().map(Rc::as_ptr).collect();
+        let cards: BTreeSet<*const Node> = other.nodes.iter().map(Rc::as_ptr).collect();
+        let arrows: BTreeSet<*const Edge> = other.edges.iter().map(Rc::as_ptr).collect();
         let own_cards = self
             .nodes
             .iter()
