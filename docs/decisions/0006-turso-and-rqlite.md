@@ -24,14 +24,18 @@ link.
 
 - An existing file is taken over where it lies: the format is the same.
   `Open::carry` keeps the old file as `<file>.before-turso` first and has
-  the engine check the original before anything is written.
+  the engine check the original before anything is written. A file taken
+  over again, after a restore, is kept beside the first under a number.
 - The engine damages a file made with `auto_vacuum` when it writes to it,
   so `losos-db` opens one for reading only. Its rows go into a new file.
 - The engine has no FTS3, FTS4 or FTS5. A file with such a table cannot be
   used, and text search needs Turso's own index (the feature `search`).
 - One process owns a file unless all of them open it with `Open::shared`.
   SQLite and Turso must not have one file open together, so a backup is
-  taken with `losos-db copy` and not with `sqlite3`.
+  taken with `losos-db copy` and not with `sqlite3`. SQLite would delete
+  the log, new rows and all, when it closes. So `Open::shared` holds a lock
+  SQLite waits for, and neither it nor `Open::carry` starts while another
+  process has the file open with SQLite (`backend/db/tests/sqlite_at_work.rs`).
 - `VACUUM INTO` beside another process that writes can mix two moments:
   one table without a change, a later one with it. `Open::copy` reads the
   bytes under the write lock instead and runs the command on those. A 1 GB
@@ -44,8 +48,7 @@ link.
 - Tables are opened by the account that owns them, never by root. The
   backup starts as root, so it copies through `losos-copy-db`
   (`nix/copy-db.nix`), which reads the file as its owner.
-- A transaction that will write starts with
-  `TransactionBehavior::Immediate`. One that reads first and writes later
+- A transaction that will write starts with `Connection::write`. One that reads first and writes later
   fails at once if another process wrote in between, however long the wait.
 - The engine is before 1.0, and sharing a file is experimental in it. Its
   version is pinned exactly, and `backend/db/tests/killed.rs` kills

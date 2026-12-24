@@ -4,13 +4,13 @@
 //! while nobody may write, and the engine's command runs on them.
 
 use crate::beside::Beside;
+use crate::idle::Idle;
 use crate::{Error, Open, Result};
-use rustix::fs::{fcntl_lock, FlockOperation};
-use rustix::io::Errno;
 use std::fs::{self, File};
 use std::io;
 use std::os::unix::fs::OpenOptionsExt as _;
 use std::path::{Path, PathBuf};
+use std::time::Duration;
 
 impl Open {
     /// Copy the file at `from`, as it stands now, to a new file at `to`, and
@@ -37,7 +37,8 @@ impl Open {
         turn.lock()?;
         if !Beside::of(from).named("-tshm").exists() {
             // Nobody shares the file, and nobody can start to.
-            return bytes.read(&Self::alone(from)?, from);
+            let wait = self.patience().min(Duration::from_secs(5));
+            return bytes.read(&Idle(from).hold(wait)?, from);
         }
         drop(turn);
         let tables = File::open(from)?;
@@ -46,20 +47,6 @@ impl Open {
         let taken = bytes.read(&tables, from);
         writer.execute_batch("ROLLBACK")?;
         taken
-    }
-
-    /// The file opened with the engine's own lock, which a service that
-    /// keeps the file for itself holds: its bytes could change meanwhile.
-    fn alone(path: &Path) -> Result<File> {
-        let tables = File::open(path)?;
-        match fcntl_lock(&tables, FlockOperation::NonBlockingLockShared) {
-            Ok(()) => Ok(tables),
-            Err(Errno::ACCESS | Errno::AGAIN) => {
-                let why = "a service keeps it for itself; Open::shared there lets it be copied";
-                Err(Error::file(path, why))
-            }
-            Err(other) => Err(io::Error::from(other).into()),
-        }
     }
 }
 
