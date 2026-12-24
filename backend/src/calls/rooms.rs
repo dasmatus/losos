@@ -12,7 +12,7 @@ use serde_json::Value;
 
 use super::admit::{Refusal, UserId};
 use super::rings::Sign;
-use crate::chat::{encode, ChatError, Homeserver, Reply};
+use crate::chat::{ChatError, Encoded as _, Homeserver, Reply};
 
 mod sign;
 
@@ -61,7 +61,7 @@ impl Rooms for Synapse {
         if me.status != 200 || whose != Some(user.as_str()) {
             return Err(Refusal::Unauthenticated);
         }
-        let path = format!("/_matrix/client/v3/rooms/{}/joined_members", encode(room));
+        let path = format!("/_matrix/client/v3/rooms/{}/joined_members", room.encoded());
         let answer = self.get(&path, token)?;
         match answer.status {
             200 => {}

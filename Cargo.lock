@@ -6543,6 +6543,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "losos-ai-core"
+version = "0.1.0"
+dependencies = [
+ "losos-states",
+ "losos-visibility",
+ "losos-widget",
+ "serde",
+ "serde_json",
+ "url",
+]
+
+[[package]]
 name = "losos-ai-guard"
 version = "0.1.0"
 dependencies = [
@@ -6579,6 +6591,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "losos-chat-core"
+version = "0.1.0"
+dependencies = [
+ "base64 0.23.1",
+ "serde",
+ "serde_json",
+ "thiserror 2.0.21",
+ "url",
+]
+
+[[package]]
 name = "losos-credentials"
 version = "0.1.0"
 source = "git+https://github.com/losos-project/common?rev=3f38aa1b1040a428c37cf07f2204f33283270a61#3f38aa1b1040a428c37cf07f2204f33283270a61"
@@ -6611,8 +6634,10 @@ dependencies = [
  "k256 0.14.0",
  "kamadak-exif",
  "losos-access",
+ "losos-ai-core",
  "losos-ai-guard",
  "losos-backup",
+ "losos-chat-core",
  "losos-credentials",
  "losos-edge-path",
  "losos-gate",
@@ -6621,6 +6646,7 @@ dependencies = [
  "losos-install-core",
  "losos-jobs",
  "losos-logs",
+ "losos-mail-core",
  "losos-mdx",
  "losos-names",
  "losos-page",
@@ -6629,9 +6655,10 @@ dependencies = [
  "losos-report",
  "losos-sheets-core",
  "losos-sign-in-core",
+ "losos-states",
  "losos-trace",
  "losos-unit-watch",
- "losos-widget",
+ "losos-visibility",
  "mime",
  "oxc",
  "percent-encoding",
@@ -6829,6 +6856,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "losos-mail-core"
+version = "0.1.0"
+dependencies = [
+ "base64 0.23.1",
+ "serde",
+ "serde_json",
+ "sha1",
+ "tracing",
+]
+
+[[package]]
 name = "losos-mdx"
 version = "0.1.0"
 source = "git+https://github.com/losos-project/common?rev=3f38aa1b1040a428c37cf07f2204f33283270a61#3f38aa1b1040a428c37cf07f2204f33283270a61"
@@ -6894,6 +6932,7 @@ version = "0.1.0"
 dependencies = [
  "losos-ai-guard",
  "losos-plugin",
+ "losos-states",
  "serde",
  "serde_json",
 ]
@@ -6906,6 +6945,7 @@ dependencies = [
  "losos-page",
  "losos-plugin",
  "losos-report",
+ "losos-states",
  "serde",
  "serde_json",
 ]
@@ -7144,6 +7184,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "losos-states"
+version = "0.1.0"
+dependencies = [
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "losos-tear-suites"
 version = "0.1.0"
 dependencies = [
@@ -7166,6 +7214,14 @@ dependencies = [
 name = "losos-unit-watch"
 version = "0.1.0"
 source = "git+https://github.com/losos-project/common?rev=3f38aa1b1040a428c37cf07f2204f33283270a61#3f38aa1b1040a428c37cf07f2204f33283270a61"
+
+[[package]]
+name = "losos-visibility"
+version = "0.1.0"
+dependencies = [
+ "serde",
+ "serde_json",
+]
 
 [[package]]
 name = "losos-volumes"

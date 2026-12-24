@@ -4139,7 +4139,7 @@ export interface MailFile {
   data: string;
 }
 
-/** What lososd takes in all (backend/src/mail.rs MAX_ATTACHMENT_BYTES). */
+/** What lososd takes in all (backend/mail-core/src/limit.rs). */
 export const MAIL_ATTACHMENT_BYTES = 20 * 1024 * 1024;
 
 /** A file as POST /api/mail/send carries it. */
@@ -4880,7 +4880,7 @@ export function postReport(
 /* ── LosOS Tag (backend/src/tag.rs) ───────────────────────────────────── */
 
 /** Bot accent colours and mascots, in the order the dialog shows them.
- *  Mirrors `BOT_COLORS` and `BOT_ICONS` in backend/src/tag.rs; empty on the
+ *  Mirrors backend/ai-core/src/tag/assistant.rs; empty on the
  *  wire means the default (purple / star). */
 export const TAG_BOT_COLORS = ["black", "brown", "red", "orange", "amber", "green", "teal", "blue", "purple", "pink", "grey"] as const;
 export type TagBotColor = (typeof TAG_BOT_COLORS)[number];

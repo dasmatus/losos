@@ -41,13 +41,17 @@ root, one `Cargo.lock`, one vendored copy in `nix/rust-workspace.nix`;
 `docs/decisions/0003-one-cargo-workspace.md`), and `[workspace.lints]`
 forbids `unsafe_code`: `backend/` (lososd +
 losos-ctl), `backend/jobs` (run-once jobs on the Swarm, pure, shared by lososd and the
-registrar), `backend/access` (the terminal envelope, a path dependency of
+registrar), `backend/states` (every state and status word as one enum,
+`no_std`, shared by lososd, its plugins and the registrar), `backend/access` (the terminal envelope, a path dependency of
 lososd, the registrar and the client) over `backend/access-core` (its
 `no_std` rules), `backend/machine` over `backend/machine-core`,
 `backend/graph` (`losos-graph`, GraphQL over a service's routes),
 `backend/edge-path` (lososd's edge
 path rule, also read by LosOS Desktop's network machine), `backend/hivemind`
-and `backend/hivemind-server`, `backend/people-core` and `backend/sign-in-core`
+and `backend/hivemind-server`, `backend/{chat,mail,ai}-core` (the no_std rules of
+Chat, Mail, and the AI switches, Build with AI and LosOS Tag; `backend/src/` keeps
+their sockets, files and clocks), `backend/visibility` (private, internal or public),
+`backend/people-core` and `backend/sign-in-core`
 (the people, group, section and LosOS Login rules, `no_std`; `backend/src`
 adds the files, the clock and ring), `backend/volumes`, `backend/plugins/*`
 (lososd's WebAssembly plugins, their SDK and WIT, linted for the host and
@@ -610,8 +614,8 @@ one hash, `installFor "<package>"`, the `nodeModules` passthru); `nix/tests/admi
   either tree), played on
   every ALSA output once `losos-console` is up. A reboot leaves a marker so
   the nightly reboots stay quiet.
-- `builder.nix` + `backend/src/builder.rs` (install only,
-  `losos.builder.enable`): Build with AI, for widgets and for the owner's
+- `builder.nix` + `backend/src/builder.rs` + `backend/ai-core/src/builder/`
+  (the rules, `no_std`) (install only, `losos.builder.enable`): Build with AI, for widgets and for the owner's
   own apps. Ollama on `127.0.0.1:11434` serves `losos.builder.model`
   (qwen2.5-coder:1.5b, sized for a 4 GiB two-core box, pulled once by
   `ollama-model-loader` into `/var/lib`); lososd streams one build at a
@@ -624,8 +628,8 @@ one hash, `installFor "<package>"`, the `nodeModules` passthru); `nix/tests/admi
   kept to `/api/builder/builds/{id}/tried`; with no page within
   `LOSOS_BUILDER_TRY_SECS` the step is skipped. The box drives the loop on
   purpose: the 1.5B model cannot call tools. The prompts are chat turns with
-  examples: `backend/src/builder-{widget,app}-prompt.md`. No edge, no key,
-  no charge.
+  examples: `backend/ai-core/src/builder/{widget,app}-prompt.md`. No edge,
+  no key, no charge.
 - Your apps (`backend/src/{user_apps,jsx}.rs`, `admin-ui/app/src/apps/`,
   `src/app-frame/`): an app is one React component in JSX that lososd
   parses, checks for names that do not exist and compiles with oxc, then

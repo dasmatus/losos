@@ -61,9 +61,15 @@ losos-access = { path = "access" }
 losos-graph = { path = "graph" }
 # Run-once jobs on the Swarm (src/jobs/), the same rules the edge runs.
 losos-jobs = { path = "jobs" }
-# The path rule, which edge to use (src/edge.rs re-exports it): its own crate
-# so that LosOS Desktop's network machine picks an edge the same way.
+losos-states = { path = "states" }
+# Which edge to use (src/edge.rs), shared with LosOS Desktop's network machine.
 losos-edge-path = { path = "edge-path" }
+# The rules of Chat, Mail and the AI features, no_std; src/{chat,mail,ai,
+# builder,tag}* does their I/O and re-exports them.
+losos-chat-core = { path = "chat-core" }
+losos-mail-core = { path = "mail-core" }
+losos-ai-core = { path = "ai-core" }
+losos-visibility = { path = "visibility" }
 # The people, group and sign-in rules (src/people.rs, src/signon/), no_std.
 losos-people-core = { path = "people-core" }
 losos-sign-in-core = { path = "sign-in-core" }
@@ -88,9 +94,6 @@ rand = "0.10"
 # private-key operations leak timing (RUSTSEC-2023-0071).
 rsa = "0.10"
 
-# What a hand-written widget may hold, shared with the look plugin so the
-# builder and the store refuse the same things in the same words.
-losos-widget = { path = "plugins/widget" }
 # The names the pins plugin takes as well (release, Git owner and repository,
 # LosOS Cloud path), so the two cannot drift apart.
 losos-names = { path = "plugins/names" }
@@ -124,11 +127,6 @@ walkdir = "3"
 # on the box.
 oxc = { version = "0.163", default-features = false, features = ["transformer", "codegen", "semantic"] }
 
-# Profile pictures and banners (src/profiles.rs): decoded, turned upright,
-# cropped, scaled and encoded again, so no camera tag (a photo's position
-# among them) is ever stored. PNG, JPEG, GIF and WebP in; PNG and JPEG out.
-# The `image` dependency itself is declared once, below with LosOS Cloud's
-# thumbnails, whose decoders are a superset of these.
 # Live editing in LosOS Cloud (src/cloud/collab/): yrs is the Rust port of
 # Yjs, the CRDT the editor runs in the browser, and speaks its binary
 # format and sync protocol. similar diffs a file written outside the editor

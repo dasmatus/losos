@@ -157,7 +157,7 @@ pub enum CloudRequest<'a> {
     /// `user`'s address books, one level under their `CardDAV` home.
     AddressBooks { user: &'a str },
     /// Every card in the address book at `href`, with its vCard, for the
-    /// keys LosOS Mail looks for (`crate::mail_pgp::vcard_keys`).
+    /// keys LosOS Mail looks for (`crate::mail_pgp::Vcard`).
     Cards { user: &'a str, href: &'a str },
     /// `user`'s contacts that match `query`, for a people picker
     /// (`crate::contacts`): `want` is `any`, `email`, `matrix` or `mesh`.

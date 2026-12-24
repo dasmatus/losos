@@ -22,7 +22,7 @@ pub(in crate::http) struct GraphRoute;
 
 impl GraphRoute {
     pub(in crate::http) fn routes(cfg: &mut web::ServiceConfig) {
-        let most = crate::mail::MAX_SEND_BYTES + Room::Bytes as usize;
+        let most = crate::mail::Limit::SendBytes.value() + Room::Bytes as usize;
         cfg.service(
             web::resource("/api/graphql")
                 .app_data(web::Data::new(Graph::schema()))

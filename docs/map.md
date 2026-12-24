@@ -32,6 +32,11 @@ devenv, the git hooks and CI take their crate lists from it.
 | `backend/access` | the terminal envelope: OpenPGP, signed calls, tokens | `backend`, `edge/registrar`, `edge/vercel`, `admin-ui/tui`, LosOS Desktop (by git) |
 | `backend/access-core` | the rules under it, `no_std`: tokens, the sealed call, a gateway's checks | `backend/access`, which re-exports them |
 | `backend/edge-path` | the edge path rule lososd ships to the edge | `backend`, LosOS Desktop (by git) |
+| `backend/chat-core` | the rules of Chat, moderation and app sign-in, `no_std` | `backend` |
+| `backend/mail-core` | the rules of Mail: JMAP, drafts, setup, key discovery, `no_std` | `backend` |
+| `backend/ai-core` | the rules of the AI switches, Build with AI and LosOS Tag, `no_std` | `backend` |
+| `backend/states` | every state and status word as one enum, `no_std` | `backend`, `backend/ai-core` |
+| `backend/visibility` | private, internal or public, `no_std` | `backend`, `backend/ai-core` |
 | `backend/graph` | the GraphQL engine: a schema whose fields each call a route | `backend` |
 | `backend/plugins` | the plugin SDK and one crate per area (virtual workspace) | lososd loads them as wasm components |
 | `edge/registrar` | the master-proxy registrar: orders, the market, passports | the edge |

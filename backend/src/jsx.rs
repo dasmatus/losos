@@ -1,8 +1,8 @@
 //! An app the owner keeps on the box, as code: one React component in JSX,
 //! checked and compiled here.
 //!
-//! The builder's model writes an app as JSX (`builder-app-prompt.md`), and an
-//! owner may edit that by hand. Either way the text has to become a script
+//! The builder's model writes an app as JSX (`app-prompt.md` in ai-core), and
+//! an owner may edit that by hand. Either way the text has to become a script
 //! the app frame can run (`admin-ui/app/public/app-frame/`), and the frame
 //! has no compiler: its policy allows the app's own script and nothing that
 //! evaluates more. So the box compiles it, once, when the app is written,

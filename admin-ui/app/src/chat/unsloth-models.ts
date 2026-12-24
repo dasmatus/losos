@@ -13,8 +13,8 @@
  *
  * The names were Unsloth GGUF repositories before the assistants moved
  * to Ollama; `ollamaModelId` reads an assistant saved with one of those
- * as the matching tag, the same table as `ollama_model` in
- * backend/src/tag/unsloth.rs. `id` empty = box default.
+ * as the matching tag, the same table as
+ * backend/ai-core/src/tag/model/name.rs. `id` empty = box default.
  */
 
 export interface UnslothModelChoice {

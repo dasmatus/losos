@@ -11,6 +11,8 @@ members = [
   "backend",
   "backend/access",
   "backend/access-core",
+  "backend/ai-core",
+  "backend/chat-core",
   "backend/edge-path",
   "backend/graph",
   "backend/hivemind",
@@ -18,6 +20,7 @@ members = [
   "backend/jobs",
   "backend/machine",
   "backend/machine-core",
+  "backend/mail-core",
   "backend/people-core",
   "backend/sign-in-core",
   "backend/plugins/ai-guard",
@@ -43,7 +46,9 @@ members = [
   "backend/plugins/statistics",
   "backend/plugins/swarmnet",
   "backend/plugins/widget",
+  "backend/states",
   "backend/tear",
+  "backend/visibility",
   "backend/volumes",
   "edge/contracts/solana",
   "edge/registrar",
@@ -63,6 +68,8 @@ default-members = [
   "backend",
   "backend/access",
   "backend/access-core",
+  "backend/ai-core",
+  "backend/chat-core",
   "backend/edge-path",
   "backend/graph",
   "backend/hivemind",
@@ -70,9 +77,12 @@ default-members = [
   "backend/jobs",
   "backend/machine",
   "backend/machine-core",
+  "backend/mail-core",
   "backend/people-core",
   "backend/sign-in-core",
+  "backend/states",
   "backend/tear",
+  "backend/visibility",
   "backend/volumes",
   "edge/registrar",
   "edge/vercel",
@@ -103,6 +113,8 @@ losos-report = { path = "backend/plugins/report" }
 # redaction and GitHub's device flow, with no I/O.
 losos-report-core = { git = "https://github.com/losos-project/common", rev = "3f38aa1b1040a428c37cf07f2204f33283270a61" }
 losos-gate = { path = "backend/plugins/gate" }
+# Every state and status word, as one enum.
+losos-states = { path = "backend/states" }
 # MDX and Markdown to sanitized HTML, common's, for the page plugins.
 losos-mdx = { git = "https://github.com/losos-project/common", rev = "3f38aa1b1040a428c37cf07f2204f33283270a61" }
 # Without std, so a no_std crate can take them as they are; a std crate adds

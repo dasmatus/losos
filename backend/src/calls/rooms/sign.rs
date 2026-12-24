@@ -9,7 +9,7 @@ use serde_json::Value;
 use super::super::admit::{Refusal, UserId};
 use super::super::rings::Sign;
 use super::Synapse;
-use crate::chat::encode;
+use crate::chat::Encoded as _;
 
 impl Synapse {
     /// The caller's name and the room's; none when the call does not ring.
@@ -19,7 +19,7 @@ impl Synapse {
         caller: &UserId,
         token: &str,
     ) -> Result<Option<Sign>, Refusal> {
-        let base = format!("/_matrix/client/v3/rooms/{}", encode(room));
+        let base = format!("/_matrix/client/v3/rooms/{}", room.encoded());
         let members = self.get(&format!("{base}/joined_members"), token)?;
         let joined = members.body.get("joined").and_then(Value::as_object);
         let group = joined.is_some_and(|people| people.len() > 2);
