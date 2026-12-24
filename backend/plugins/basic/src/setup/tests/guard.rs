@@ -1,7 +1,8 @@
 //! Who may set a box up, and what stays on https.
 
 use super::bench::{Bench, Browser};
-use serde_json::json;
+use crate::host::Answer;
+use serde_json::{json, Value};
 
 #[test]
 fn a_claimed_box_is_not_set_up_twice() {
@@ -58,4 +59,46 @@ fn back_from_the_desktop_offers_no_password_it_cannot_set() {
     let set = browser.get(&mut fake, "/basic/setup?step=password");
     assert!(set.contains("wizard.signin.done.title"));
     assert!(!set.contains("set-password") && !set.contains("new-password"));
+}
+
+#[test]
+fn a_claim_without_an_answer_can_be_sent_again() {
+    let mut fake = Bench::fresh();
+    let claim = "POST /api/setup/claim";
+    let answer = fake.direct.get(claim).cloned().expect("a claim");
+    let silent = Answer {
+        status: 502,
+        json: Value::Null,
+    };
+    fake.direct.insert(claim.into(), silent);
+    let mut browser = Browser::on("https");
+    let resp = browser.send(&mut fake, "POST", "/basic/setup", Bench::form());
+    assert_eq!(resp.status, 502);
+    // The box went on alone and has an owner, whose key nobody has seen.
+    Bench::put(&mut fake, "GET /api/setup/claim", json!({"claimed": true}));
+    let page = browser.get(&mut fake, "/basic/setup");
+    assert!(page.contains("wizard.signin.err.lost") && page.contains("new-password"));
+    let other = Browser::on("https").sent(&mut fake, "GET", "/basic/setup", "");
+    assert_eq!(other, "/basic/", "only the browser that sent it");
+    fake.direct.insert(claim.into(), answer);
+    let to = browser.sent(&mut fake, "POST", "/basic/setup", Bench::form());
+    assert_eq!(to, "/basic/setup?step=key");
+    assert_eq!(browser.cookie("losos_spare"), Some(Bench::key().as_str()));
+}
+
+#[test]
+fn a_box_someone_else_took_lets_go_of_a_lost_claim() {
+    let mut fake = Bench::fresh();
+    Bench::put(&mut fake, "GET /api/setup/claim", json!({"claimed": true}));
+    let taken = Answer {
+        status: 409,
+        json: json!({"error": "This box has an owner."}),
+    };
+    fake.direct.insert("POST /api/setup/claim".into(), taken);
+    let mut browser = Browser::on("https");
+    browser.cookies = vec![("losos_basic_setup".into(), "password:::::lost".into())];
+    let resp = browser.send(&mut fake, "POST", "/basic/setup", Bench::form());
+    assert_eq!(resp.status, 409);
+    let to = browser.sent(&mut fake, "GET", "/basic/setup", "");
+    assert_eq!(to, "/basic/");
 }

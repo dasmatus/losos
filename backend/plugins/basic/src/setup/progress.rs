@@ -83,6 +83,9 @@ pub(crate) struct Progress {
     pub(crate) signed: Option<Signed>,
     /// When the wait for the box to take a password began, in seconds.
     pub(crate) since: Option<u64>,
+    /// The claim was sent and its answer never came: the box may have an
+    /// owner by now, and tells this browser so for the same password.
+    pub(crate) lost: bool,
 }
 
 impl Progress {
@@ -93,12 +96,15 @@ impl Progress {
             login: None,
             signed: None,
             since: None,
+            lost: false,
         }
     }
 
-    /// `step:account:login:signed:since`, each empty when there is none.
+    /// `step:account:login:signed:since`, each empty when there is none, and
+    /// `:lost` after a claim without an answer.
     pub(crate) fn parse(value: &str) -> Option<Progress> {
-        let fields: Vec<&str> = value.split(':').collect();
+        let kept = value.strip_suffix(":lost");
+        let fields: Vec<&str> = kept.unwrap_or(value).split(':').collect();
         let [step, account, login, signed, since] = fields.as_slice() else {
             return None;
         };
@@ -113,17 +119,19 @@ impl Progress {
             login: name(login),
             signed: Signed::from_code(signed),
             since: since.parse().ok(),
+            lost: kept.is_some(),
         })
     }
 
     fn encode(&self) -> String {
         format!(
-            "{}:{}:{}:{}:{}",
+            "{}:{}:{}:{}:{}{}",
             self.step.code(),
             self.account.as_deref().unwrap_or_default(),
             self.login.as_deref().unwrap_or_default(),
             self.signed.map_or("", Signed::code),
             self.since.map_or_default(|since| since.to_string()),
+            if self.lost { ":lost" } else { "" },
         )
     }
 
@@ -160,6 +168,7 @@ mod tests {
             login: Some("ma.tus-1_x".into()),
             signed: Some(Signed::PlainHttp),
             since: Some(12),
+            lost: true,
         };
         assert_eq!(Progress::parse(&progress.encode()), Some(progress));
         let fresh = Progress::new(Step::Trust);

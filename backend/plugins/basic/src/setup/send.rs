@@ -62,6 +62,7 @@ impl Setup<'_> {
             let body = json!({ "password": password });
             self.ask(host, "POST", "/api/set-password", Some(&body))
         };
+        self.progress.lost = first && Self::lost(&answer);
         if !answer.ok() {
             return self.not_set(host, &answer, &name);
         }
@@ -99,6 +100,11 @@ impl Setup<'_> {
         resp
     }
 
+    /// Nobody answered: lososd may still have done what it was asked.
+    fn lost(answer: &Answer) -> bool {
+        matches!(answer.status, 408 | 502 | 504)
+    }
+
     /// Take the box, and once more when no answer came back.
     fn claim(&self, host: &mut dyn Host, body: &Value) -> Answer {
         let ask = Direct {
@@ -109,7 +115,7 @@ impl Setup<'_> {
             body: Some(body),
         };
         let answer = host.direct(&ask);
-        if !matches!(answer.status, 408 | 502 | 504) {
+        if !Self::lost(&answer) {
             return answer;
         }
         host.pause(Patience::LostMs as u32);
@@ -134,6 +140,10 @@ impl Setup<'_> {
                 unreachable: false,
             };
             return self.draw(host, 503, Some(waiting), None, name);
+        }
+        if self.progress.lost {
+            self.unanswered();
+            return self.draw(host, answer.status, None, None, name);
         }
         let body = match answer.status {
             503 => words("wizard.signin.err.notReady"),

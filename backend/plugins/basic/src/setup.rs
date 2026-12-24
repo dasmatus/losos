@@ -127,10 +127,14 @@ impl<'r> Setup<'r> {
         let mut waiting = None;
         if self.progress.account.is_none() {
             let state = Self::claim_state(host);
-            if state.as_ref().is_some_and(|state| state["claimed"] == true) {
+            if state.as_ref().is_none_or(|state| state["claimed"] != true) {
+                waiting = self.waiting(state.as_ref());
+            } else if self.progress.lost {
+                self.unanswered();
+                self.progress.step = Step::Password;
+            } else {
                 return self.leave();
             }
-            waiting = self.waiting(state.as_ref());
         } else if self.http() && self.cookies.spare.is_none() {
             // Nothing signs this page in: only https has LosOS Login.
             return self.leave();
@@ -167,6 +171,15 @@ impl<'r> Setup<'r> {
             seconds: self.now.saturating_sub(since),
             unreachable: state.is_none(),
         })
+    }
+
+    /// A claim was sent and no answer came back.
+    fn unanswered(&mut self) {
+        self.toasts.push(Toast {
+            tone: "error",
+            title: self.messages.t("wizard.noAnswer"),
+            body: self.messages.t("wizard.signin.err.lost"),
+        });
     }
 
     /// The word a set password leaves for the next step.
