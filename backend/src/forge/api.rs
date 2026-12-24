@@ -1166,13 +1166,7 @@ async fn create_status(
     }
     let who = c.user().map_or_else(|| "admin".into(), |u| u.login.clone());
     super::statuses::set(&state.store, repo.id, &path.2, &body, &who)?;
-    super::events::status(
-        &repo,
-        &path.2,
-        &body.context,
-        &body.state,
-        &body.description,
-    );
+    super::events::status(&repo, &path.2, &body.context, body.state, &body.description);
     let list = super::statuses::list(&state.store, repo.id, &path.2)?;
     Ok(HttpResponse::Created().json(json!({
         "state": super::statuses::Status::combined(&list),

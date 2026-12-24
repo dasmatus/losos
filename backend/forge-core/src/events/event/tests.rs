@@ -57,10 +57,10 @@ fn a_push_is_an_event_and_a_deletion_is_not() {
 
 #[test]
 fn only_a_finished_check_is_an_event() {
-    let status = |state: &str| Event::status(&repo(), "abc", "CI / build", state, "Done");
-    assert_eq!(status("pending"), None);
-    assert_eq!(status("running"), None);
-    let done = status("failure").unwrap().to_json();
+    let status = |state: State| Event::status(&repo(), "abc", "CI / build", state, "Done");
+    assert_eq!(status(State::Pending), None);
+    assert_eq!(status(State::Running), None);
+    let done = status(State::Failure).unwrap().to_json();
     assert_eq!(done["kind"], "status");
     assert_eq!(done["context"], "CI / build");
 }

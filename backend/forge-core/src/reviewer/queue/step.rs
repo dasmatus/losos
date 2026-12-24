@@ -4,6 +4,7 @@
 use alloc::format;
 use alloc::string::{String, ToString};
 use core::time::Duration;
+use losos_states::State;
 
 /// A step of one review, as the Checks box shows it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -37,12 +38,12 @@ impl Step {
 
     /// The commit status's state.
     #[must_use]
-    pub fn state(self) -> &'static str {
+    pub fn state(self) -> State {
         match self {
-            Step::NoModel | Step::Reading | Step::NoMemory => "pending",
-            Step::Reviewing { .. } => "running",
-            Step::Posted(_) => "success",
-            Step::Failed => "error",
+            Step::NoModel | Step::Reading | Step::NoMemory => State::Pending,
+            Step::Reviewing { .. } => State::Running,
+            Step::Posted(_) => State::Success,
+            Step::Failed => State::Error,
         }
     }
 

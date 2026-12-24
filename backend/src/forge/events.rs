@@ -3,13 +3,13 @@
 //! Two kinds of consumer. Code inside `losos-repos` (the AI reviewer)
 //! registers a callback with [`subscribe`]. Services outside it get the
 //! event as JSON on a Unix socket: Mesh CI's `/run/losos-ci/events.sock`
-//! (`--events-socket`, backend/src/ci/). Delivery to a socket is fire and
-//! forget, on a thread of its own, with a two-second budget: a missing
-//! socket (CI is off on this box) or a slow one is a line in the debug log
-//! and never holds a push up.
+//! (`--events-socket`, backend/src/ci/). Delivery is fire and forget, on a
+//! thread of its own, with a two-second budget: a missing socket (CI is off
+//! here) or a slow one is a debug line and never holds a push up.
 
 use super::db::Repo;
 use losos_forge_core::events::Delivery;
+use losos_states::State;
 use std::io::{Read, Write};
 use std::path::PathBuf;
 use std::sync::{Mutex, OnceLock, PoisonError};
@@ -105,7 +105,7 @@ pub fn issue(action: &str, repo: &Repo, number: i64, key: Option<&str>, title: &
 }
 
 /// A check on `sha` reached `state`, which is an event once it finished.
-pub fn status(repo: &Repo, sha: &str, context: &str, state: &str, description: &str) {
+pub fn status(repo: &Repo, sha: &str, context: &str, state: State, description: &str) {
     if let Some(event) = Event::status(repo, sha, context, state, description) {
         emit(&event);
     }

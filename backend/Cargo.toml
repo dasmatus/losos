@@ -63,8 +63,8 @@ losos-access = { path = "access" }
 losos-jobs = { path = "jobs" }
 losos-forge-core = { path = "forge-core" }
 losos-forum-core = { path = "forum-core" }
-# The path rule, which edge to use (src/edge.rs re-exports it): its own crate
-# so that LosOS Desktop's network machine picks an edge the same way.
+losos-states = { path = "states" }
+# Which edge to use (src/edge.rs), shared with LosOS Desktop's network machine.
 losos-edge-path = { path = "edge-path" }
 # losos-project/common's generic parts, shared with LosOS Desktop:
 losos-trace = { git = "https://github.com/losos-project/common", rev = "3f38aa1b1040a428c37cf07f2204f33283270a61" }

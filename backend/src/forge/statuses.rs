@@ -8,6 +8,7 @@
 //! context replaces the old one.
 
 use super::db::Store;
+use losos_states::State;
 use rusqlite::params;
 
 pub use losos_forge_core::status::{NewStatus, Status};
@@ -51,7 +52,7 @@ pub(crate) fn set(
             repo_id,
             sha.to_ascii_lowercase(),
             status.kept_context(),
-            status.state,
+            status.state.as_str(),
             status.description,
             status.target_url,
             creator,
@@ -71,7 +72,7 @@ pub(crate) fn list(store: &Store, repo_id: i64, sha: &str) -> anyhow::Result<Vec
     let rows = stmt.query_map(params![repo_id, sha.to_ascii_lowercase()], |r| {
         Ok(Status {
             context: r.get(0)?,
-            state: r.get(1)?,
+            state: State::read(&r.get::<_, String>(1)?),
             description: r.get(2)?,
             target_url: r.get(3)?,
             creator: r.get(4)?,
@@ -102,18 +103,18 @@ mod tests {
             .unwrap();
         let sha = "A".repeat(40);
         let mut s = NewStatus {
-            state: "pending".into(),
+            state: State::Pending,
             context: "CI / build (push)".into(),
             description: "Waiting for a box".into(),
             target_url: "/ci/runs/1".into(),
         };
         assert!(s.fault().is_none());
         set(&store, repo.id, &sha, &s, "losos-ci").unwrap();
-        s.state = "success".into();
+        s.state = State::Success;
         set(&store, repo.id, &sha, &s, "losos-ci").unwrap();
         let all = list(&store, repo.id, &sha.to_lowercase()).unwrap();
         assert_eq!(all.len(), 1);
-        assert_eq!(all[0].state, "success");
+        assert_eq!(all[0].state, State::Success);
         assert_eq!(Status::combined(&all), "success");
     }
 }

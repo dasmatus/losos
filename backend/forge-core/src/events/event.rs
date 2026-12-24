@@ -3,6 +3,7 @@
 use crate::paths::CommitId;
 use crate::records::Repo;
 use alloc::string::{String, ToString};
+use losos_states::State;
 
 /// One event.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -50,7 +51,7 @@ pub enum Event {
         private: bool,
         sha: String,
         context: String,
-        state: String,
+        state: State,
         description: String,
         chat_room: Option<String>,
     },
@@ -132,16 +133,16 @@ impl Event {
         repo: &Repo,
         sha: &str,
         context: &str,
-        state: &str,
+        state: State,
         description: &str,
     ) -> Option<Event> {
-        matches!(state, "success" | "failure" | "error").then(|| Event::Status {
+        matches!(state, State::Success | State::Failure | State::Error).then(|| Event::Status {
             owner: repo.owner.clone(),
             repo: repo.name.clone(),
             private: repo.private,
             sha: sha.to_string(),
             context: context.to_string(),
-            state: state.to_string(),
+            state,
             description: description.to_string(),
             chat_room: repo.chat_room.clone(),
         })

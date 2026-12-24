@@ -3,13 +3,14 @@
 //! same context replaces the old one.
 
 use alloc::string::String;
+use losos_states::State;
 use serde::{Deserialize, Serialize};
 
 /// A status as it is written.
 #[derive(Debug, Clone, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct NewStatus {
-    pub state: String,
+    pub state: State,
     #[serde(default)]
     pub context: String,
     #[serde(default)]
@@ -22,22 +23,22 @@ impl NewStatus {
     /// The states a status may be in. `running` and `cancelled` are LosOS's
     /// own; `warning` is Gitea's.
     #[must_use]
-    pub fn states() -> [&'static str; 7] {
+    pub fn states() -> [State; 7] {
         [
-            "pending",
-            "running",
-            "success",
-            "failure",
-            "error",
-            "cancelled",
-            "warning",
+            State::Pending,
+            State::Running,
+            State::Success,
+            State::Failure,
+            State::Error,
+            State::Cancelled,
+            State::Warning,
         ]
     }
 
     /// Why this status is refused, or `None`.
     #[must_use]
     pub fn fault(&self) -> Option<&'static str> {
-        if !Self::states().contains(&self.state.as_str()) {
+        if !Self::states().contains(&self.state) {
             Some("The state is pending, running, success, failure, error, cancelled or warning.")
         } else if self.context.len() > 255 || self.context.contains('\n') {
             Some("The context is one line of at most 255 characters.")
@@ -70,7 +71,7 @@ impl NewStatus {
 #[serde(rename_all = "camelCase")]
 pub struct Status {
     pub context: String,
-    pub state: String,
+    pub state: State,
     pub description: String,
     pub target_url: String,
     pub creator: String,
@@ -83,16 +84,12 @@ impl Status {
     /// success when all passed, `none` with nothing to say.
     #[must_use]
     pub fn combined(statuses: &[Status]) -> &'static str {
-        let any = |states: &[&str]| {
-            statuses
-                .iter()
-                .any(|status| states.contains(&status.state.as_str()))
-        };
+        let any = |states: &[State]| statuses.iter().any(|status| states.contains(&status.state));
         if statuses.is_empty() {
             "none"
-        } else if any(&["failure", "error", "cancelled"]) {
+        } else if any(&[State::Failure, State::Error, State::Cancelled]) {
             "failure"
-        } else if any(&["pending", "running"]) {
+        } else if any(&[State::Pending, State::Running]) {
             "pending"
         } else {
             "success"
@@ -107,7 +104,7 @@ mod tests {
     fn st(state: &str) -> Status {
         Status {
             context: "c".into(),
-            state: state.into(),
+            state: State::read(state),
             description: String::new(),
             target_url: String::new(),
             creator: String::new(),
@@ -127,7 +124,7 @@ mod tests {
     #[test]
     fn odd_statuses_are_refused() {
         let s = |state: &str, url: &str| NewStatus {
-            state: state.into(),
+            state: State::read(state),
             context: "x".into(),
             description: String::new(),
             target_url: url.into(),

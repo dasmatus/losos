@@ -196,7 +196,7 @@ fn work(state: &State, job: &Job) -> Option<Duration> {
     };
     let status = |step: Step| {
         let status = NewStatus {
-            state: step.state().to_string(),
+            state: step.state(),
             context: Bot::status_context().to_string(),
             description: step.description(),
             target_url: target_url.clone(),

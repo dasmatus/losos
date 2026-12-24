@@ -44,7 +44,7 @@ fn events_that_change_the_code_are_reviewed() {
 
 #[test]
 fn the_checks_box_says_how_far_a_review_is() {
-    let said = |step: Step| (step.state(), step.description());
+    let said = |step: Step| (step.state().as_str(), step.description());
     let one = Step::Reviewing { done: 0, total: 1 };
     assert_eq!(said(one), ("running", "Reviewing: 0 of 1 file done".into()));
     let two = Step::Reviewing { done: 1, total: 2 };
