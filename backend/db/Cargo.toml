@@ -1,0 +1,38 @@
+# losos-db: how LosOS's services keep their tables. One box's own data is
+# a file on Turso's engine (SQLite's format, in Rust, never Turso Cloud).
+[package]
+name = "losos-db"
+version = "0.1.0"
+edition = "2021"
+publish = false
+authors = ["Matus Mastena <shadiness9530+ou1rlygj@pm.me>"]
+description = "Tables for LosOS's services: a blocking API over Turso's embedded engine"
+license = "AGPL-3.0-or-later"
+
+[package.metadata.losos]
+std = "opens files through the turso engine, which needs std"
+
+[[bin]]
+name = "losos-db"
+path = "src/main.rs"
+
+[lib]
+name = "losos_db"
+path = "src/lib.rs"
+
+[features]
+# Turso's full-text index (Tantivy), for the one service that searches text.
+search = ["turso/fts"]
+
+[dependencies]
+# The same pin as losos-hivemind-server, so the workspace holds one engine.
+turso = { version = "=0.9.0-pre.10", default-features = false, features = ["simd"] }
+thiserror = "2"
+anyhow = { workspace = true }
+
+[dev-dependencies]
+rusqlite = { version = "0.44", features = ["bundled"] }
+tempfile = "3"
+
+[lints]
+workspace = true
