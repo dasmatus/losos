@@ -16,7 +16,9 @@
 #   5. then the second box loses power too, and the service goes on where it
 #      was on the box that had been off;
 #   6. deleting the volume deletes the copies on all three;
-#   7. an account that gets a Docker later is answered without a restart.
+#   7. an account that gets a Docker later is answered without a restart;
+#   8. an account that loses its Docker loses its volumes too, one that is in
+#      use included, and the disk is free for others only once it is let go.
 { pkgs }:
 
 let

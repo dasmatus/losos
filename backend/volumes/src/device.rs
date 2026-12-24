@@ -35,7 +35,8 @@ impl Account {
     /// # Errors
     /// `name` cannot name a volume.
     pub fn volume(&self, name: &str) -> anyhow::Result<String> {
-        ensure!(Record::valid_name(name), "{name:?} cannot name a volume");
+        let fits = Record::valid_name(name) && name.len() <= 128;
+        ensure!(fits, "{name:?} cannot name a volume");
         Ok(format!("{}.{name}", self.name))
     }
 
@@ -65,33 +66,13 @@ impl Device {
         format!("losos-{}", record.id)
     }
 
-    fn all() -> std::io::Result<Vec<PathBuf>> {
-        let mut found = Vec::new();
-        for entry in std::fs::read_dir("/sys/block")? {
-            let path = entry?.path();
-            let name = path.file_name().unwrap_or_default().to_string_lossy();
-            if name.starts_with("nbd") {
-                found.push(path.clone());
-            }
-        }
-        found.sort();
-        Ok(found)
-    }
-
-    fn node(sys: &Path) -> PathBuf {
-        Path::new("/dev").join(sys.file_name().unwrap_or_default())
-    }
-
     /// Connect a free device to the disk served on `socket`. Not to be
     /// called twice at once: both would find the same one free.
     ///
     /// # Errors
     /// No device is free, or the kernel refuses.
     pub async fn connect(socket: &Path, record: &Record) -> anyhow::Result<Self> {
-        let free = Self::all()?
-            .into_iter()
-            .find(|sys| !sys.join("pid").exists());
-        let node = Self::node(&free.context("no NBD device is free")?);
+        let node = Self::spare()?;
         let (socket, name) = (socket.to_string_lossy(), node.to_string_lossy());
         let label = Self::label(record);
         let args = [
@@ -168,6 +149,17 @@ impl Device {
         if let Err(error) = Self::run("umount", &["-l", &at.to_string_lossy()]).await {
             tracing::warn!("{error:#}");
         }
+    }
+
+    /// Have the kernel write out what it holds for `at`.
+    ///
+    /// # Errors
+    /// The disk does not take it, or not within half a minute.
+    pub async fn sync(at: &Path) -> anyhow::Result<()> {
+        let folder = std::fs::File::open(at)?;
+        let syncing = tokio::task::spawn_blocking(move || rustix::fs::syncfs(folder));
+        let done = tokio::time::timeout(Duration::from_secs(30), syncing).await;
+        Ok(done.context("the disk is too slow")???)
     }
 
     /// Clear what an earlier run of this service left: its mounts under

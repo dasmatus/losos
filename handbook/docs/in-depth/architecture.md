@@ -379,7 +379,7 @@ layer that costs nothing: kernel parameters, sysctls, a module blacklist,
 `lososd`. mDNS is systemd-resolved under its own upstream sandbox
 (`modules/mdns.nix`). The blacklist also blocks explicit `modprobe`.
 Plain `boot.blacklistedKernelModules` does **not**; it only stops alias
-autoloading. `apparmor` confines the containers and is on. Three
+autoloading. AppArmor confines the containers and is always on. Three
 opt-in flags carry what can break something: `malloc`, `nosmt`, `usbguard`. The `iso` system does not import the module,
 because the live medium needs squashfs. `nix/tests/hardening.nix` asserts both
 halves, including that nothing blocks the kernel features rootless Docker,

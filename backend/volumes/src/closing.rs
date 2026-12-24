@@ -60,6 +60,22 @@ impl Mounts {
         Ok(())
     }
 
+    /// Take the volume of an account that was switched off from whoever
+    /// still uses it. Their last writes are kept, and then the disk goes.
+    async fn expel(&self, slot: &mut MutexGuard<'_, Option<Active>>) {
+        let Err(busy) = self.close(slot).await else {
+            return;
+        };
+        let Some(active) = slot.as_ref() else {
+            return;
+        };
+        tracing::warn!("{}: taken away in use: {busy:#}", active.record.name);
+        if let Err(error) = Device::sync(&self.mounted_at(active)).await {
+            tracing::error!("{}: writes are lost: {error:#}", active.record.name);
+        }
+        self.drop_lost(slot).await;
+    }
+
     /// Drop a volume another box writes now: its mount only errs.
     pub(crate) async fn drop_lost(&self, slot: &mut MutexGuard<'_, Option<Active>>) {
         if let Some(active) = slot.take() {
@@ -82,7 +98,8 @@ impl Mounts {
         }
     }
 
-    /// Close what nobody uses any more and drop what was lost.
+    /// Close what nobody uses any more, or an account that was switched
+    /// off, and drop what was lost.
     pub async fn sweep(&self) {
         for slot in self.all().await {
             // One being mounted or closed right now is not for the sweep.
@@ -94,6 +111,8 @@ impl Mounts {
             };
             if active.writer.is_over() {
                 self.drop_lost(&mut slot).await;
+            } else if !self.admitted(&active.account) {
+                self.expel(&mut slot).await;
             } else if active.users.is_empty() {
                 if let Err(error) = self.close(&mut slot).await {
                     tracing::warn!("{error:#}");

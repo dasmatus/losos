@@ -39,7 +39,7 @@ const DOC: {
 assert.equal(DOC.version, 1, 'the option document is version 1');
 assert.ok(DOC.options.length > 40, `the document carries ${DOC.options.length} options; expected the whole losos.* tree`);
 
-/* The thirteen names lib/api.ts's buildOverridesNix always writes, and the
+/* The twelve names lib/api.ts's buildOverridesNix always writes, and the
  * pane links to another pane for. Kept as a list here so the test does not
  * import the bundle it is testing. */
 const OWNED: Record<string, string> = {
@@ -52,7 +52,6 @@ const OWNED: Record<string, string> = {
   'cluster.shareCompute': 'mesh',
   'cluster.computeWindow.start': 'mesh',
   'cluster.computeWindow.end': 'mesh',
-  'hardening.apparmor': 'security',
   'hardening.malloc': 'security',
   'hardening.nosmt': 'security',
   'hardening.usbguard': 'security',
@@ -118,7 +117,6 @@ const SETTINGS = {
   shareCompute: false,
   computeWindowStart: '23:00',
   computeWindowEnd: '07:00',
-  hardeningApparmor: false,
   hardeningMalloc: false,
   hardeningNosmt: false,
   hardeningUsbguard: false,
@@ -284,7 +282,7 @@ await check('every option in the document is drawn, with an editor kind the pane
   await page.close();
 });
 
-await check('a plain switch writes one more line after the thirteen, and Apply sends it', async () => {
+await check('a plain switch writes one more line after the twelve, and Apply sends it', async () => {
   // vms.host is the plain switch: it needs the box to share, which the
   // stub says it does.
   const { page, applies } = await open({ settings: { ...SETTINGS, sharingMyStorage: true } });
@@ -296,9 +294,9 @@ await check('a plain switch writes one more line after the thirteen, and Apply s
   await page.waitForTimeout(200);
   assert.equal(applies.length, 1);
   const lines = nixLines(applies[0]!);
-  assert.equal(lines.length, 14, `expected the thirteen lines plus one, got:\n${lines.join('\n')}`);
+  assert.equal(lines.length, 13, `expected the twelve lines plus one, got:\n${lines.join('\n')}`);
   assert.ok(lines.includes('  losos.vms.host = false;'), lines.join('\n'));
-  assert.ok(lines[0]!.startsWith('  losos.sharingMyStorage'), 'the thirteen come first');
+  assert.ok(lines[0]!.startsWith('  losos.sharingMyStorage'), 'the twelve come first');
   await page.close();
 });
 
@@ -428,12 +426,12 @@ await check('search narrows the rows and says when nothing matches', async () =>
   await page.close();
 });
 
-await check('a box without the options route still applies its thirteen lines', async () => {
+await check('a box without the options route still applies its twelve lines', async () => {
   const { page, applies, errors } = await open({ path: '/settings/network', optionsStatus: 404 });
   await main(page).getByText('Reachable from outside your home', { exact: true }).click();
   await applyButton(page).click();
   await page.waitForTimeout(200);
-  assert.equal(nixLines(applies[0]!).length, 13);
+  assert.equal(nixLines(applies[0]!).length, 12);
   await page.goto(origin + '/settings/advanced', { waitUntil: 'networkidle' });
   await main(page).getByText('does not serve its option document yet').waitFor();
   assert.deepEqual(errors, []);
@@ -611,7 +609,7 @@ await check('the Apps pane draws every box-wide setting of both apps, and Apply 
   }
   assert.ok(!lines.some((line) => line.includes('trashDays')), 'clearing a field back to the default kept its line');
   assert.ok(!lines.some((line) => line.includes('defaultPrivate')), 'a default the box had unset was written');
-  assert.equal(lines.length, 13 + 2);
+  assert.equal(lines.length, 12 + 2);
   await noViolations(page, atLoad);
   assert.deepEqual(errors, []);
   await page.close();

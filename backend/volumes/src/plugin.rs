@@ -59,6 +59,8 @@ impl Plugin {
     }
 
     async fn act(&self, call: &str, given: Call) -> anyhow::Result<Value> {
+        let account = &self.account.name;
+        ensure!(self.mounts.admitted(account), "{account} is switched off");
         let name = given.name.as_str();
         match call {
             "Plugin.Activate" => {
@@ -112,33 +114,7 @@ impl Plugin {
         let slot = self.mounts.slot(&full).await;
         let _still = slot.lock().await;
         let places = self.mounts.places().await?;
-        let (found, silent) = places.find(&full).await?;
-        if let Some(there) = found {
-            ensure!(
-                options.blocks.is_none_or(|blocks| blocks == there.blocks),
-                "{name} exists with another size"
-            );
-            ensure!(
-                options
-                    .copies
-                    .is_none_or(|copies| copies == there.boxes.len()),
-                "{name} exists with {} copies",
-                there.boxes.len()
-            );
-            return Ok(());
-        }
-        // Made before with as many copies, one would be on a box that did
-        // answer. An empty volume must never stand in for that one.
-        ensure!(
-            silent.len() < options.copies.unwrap_or(1),
-            "{name} may be on a box that does not answer: {}. Switch it on, unpair it, or ask \
-             for more copies than there are such boxes",
-            silent.join(", ")
-        );
-        let made = places.create(&full, options.new_blocks(), options.new_copies());
-        let made = made.await?;
-        tracing::info!("{full}: made, with copies on {}", made.boxes.join(", "));
-        Ok(())
+        places.ensure_volume(name, &full, &options).await
     }
 
     /// Delete the volume. Its place here is held to the end, so nothing
