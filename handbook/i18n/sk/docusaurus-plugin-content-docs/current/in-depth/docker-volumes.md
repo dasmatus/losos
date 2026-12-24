@@ -145,6 +145,13 @@ počíta. Box, na ktorom beží, stratí napájanie a služba pokračuje od toho
 istého čísla na inom boxe. Prvý box sa vráti a doplní si, čo mu chýba, potom
 stratí napájanie druhý a prvý pokračuje.
 
+Naživo to ukáže `nix run github:dasmatus/losos#losos-demo` na počítači s Linuxom
+a Nixom. Spustí tri boxy, cez jeden z nich uloží súbory a boxu, ktorý ich
+poskytuje, vypne napájanie. Stránka v prehliadači pritom ukazuje, čo ešte
+dostane späť notebook v tej istej sieti. [README
+dema](https://github.com/dasmatus/losos/tree/main/nix/demo/shared-storage)
+opisuje, ako ho spustiť bez siete.
+
 ## Obmedzenia
 
 - Boxy a veľkosť sa vyberú pri vytvorení zväzku. Keď box odíde natrvalo,

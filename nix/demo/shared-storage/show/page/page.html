@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>LosOS shared storage</title>
+<style>/* page.css */</style>
+</head>
+<body>
+<header>
+  <h1 id="now">Starting three boxes and a laptop</h1>
+  <button id="next" hidden>Next step</button>
+  <button id="play" hidden>Play the run</button>
+</header>
+<main>
+  <section id="boxes" aria-label="Boxes"></section>
+  <section id="storage" aria-label="Combined storage" hidden></section>
+  <section id="laptop">
+    <h2>The laptop asks every box for the files, once a second</h2>
+    <div id="lanes"></div>
+  </section>
+  <ol id="steps" aria-label="Steps"></ol>
+</main>
+<script type="application/json" id="told">[]</script>
+<script>/* page.ts */</script>
+</body>
+</html>

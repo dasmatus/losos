@@ -68,17 +68,16 @@ in the project's `nix/demo/edge-lan/` folder and are linked from Markdown.
 
 ## Pooling storage with no internet
 
-This is the answer to "can storage be expanded on the local network with no
-edge gateway reachable": a box's **own** disk grows without any edge
-(`losos-ctl grow`, a bigger drive, Local mode are never gated), but
-**pooling** storage across boxes is the mesh, and the mesh's control plane
-(rke2 server, Longhorn, the registrar) runs on the edge machine, so there is
-nothing to pool into without one. For a site with no internet, the edge is
+A box's **own** disk grows without any edge (`losos-ctl grow`, a bigger drive,
+Local mode are never gated). **Pooled** storage lives on the boxes themselves:
+paired boxes keep copies of a volume and talk to each other directly, with no
+edge in between ([shared-storage](../shared-storage/README.md) shows it). But a
+box lets its owner turn sharing on only with an edge in reach, and pauses
+sharing when that edge stays away. For a site with no internet, the edge is
 one always-on PC on the LAN running `nixosModules.edge` with
 `losos.edgeGateway.lan.advertise = true` (the release gateway image enables
 it): the boxes find it over mDNS and pooling works with the WAN cable
-unplugged. That is the intended shape; a box acting as its own LAN's edge is
-not planned.
+unplugged. A box acting as its own LAN's edge is not planned.
 
 ## What the pieces are
 
@@ -125,6 +124,5 @@ booted here with a second NIC on the multicast LAN; the edge-side option it turn
   public name to get one for. [../box-edge-box/](../box-edge-box/README.md)
   runs `up`, `walk` and `publish` from one curl line.
 - The walk stops at the gate. `run.ts join N` performs a box's real join
-  (the rebuild into mesh mode); the pooled-storage steps of the checklist
-  (B3, B4) need the mesh wiring listed at its end, and cannot be shown
-  before it lands.
+  (the rebuild into mesh mode); [shared-storage](../shared-storage/README.md)
+  shows the pooled-storage steps of the checklist (B3, B4).
