@@ -612,13 +612,9 @@ let
             args += f" -H 'Content-Type: application/json' -d '{json.dumps(body)}'"
         return json.loads(b.succeed(f"curl {args} 127.0.0.1:8082{path}"))
 
-    def forge(b, method, path, body=None, token=None):
-        token = token or b.succeed("cat /var/lib/losos-repos/admin-token").strip()
-        args = f"-fsS -X {method} -H 'Authorization: token {token}'"
-        if body is not None:
-            args += f" -H 'Content-Type: application/json' -d '{json.dumps(body)}'"
-        out = b.succeed(f"curl {args} http://127.0.0.1:3000/api/v1{path}")
-        return json.loads(out) if out.strip() else None
+    def forge(b, field, given=None):
+        token = b.succeed("cat /var/lib/losos-repos/admin-token").strip()
+        return repos_ok(b, field, given, token=token)
 
     def diagnose():
         for name, m in [("boxa", boxa), ("boxb", boxb)]:
@@ -676,11 +672,11 @@ let
         )
 
     # Juraj and two repositories on boxa, a public one and a private one.
-    forge(boxa, "PUT", "/admin/users/juraj", {"full_name": "Juraj Sedliačik"})
-    forge(boxa, "PUT", "/admin/users/juraj/repos/salmon-linux", {"private": False})
-    forge(boxa, "PUT", "/admin/users/juraj/repos/price-offers", {"private": True})
-    token = forge(boxa, "POST", "/admin/users/juraj/tokens",
-                  {"name": "edge", "scopes": ["write:repository"], "replace": True})["token"]
+    forge(boxa, "adminAccountEnsure", {"login": "juraj", "input": {"full_name": "Juraj Sedliačik"}})
+    forge(boxa, "adminRepoEnsure", {"login": "juraj", "repo": "salmon-linux", "input": {"private": False}})
+    forge(boxa, "adminRepoEnsure", {"login": "juraj", "repo": "price-offers", "input": {"private": True}})
+    token = forge(boxa, "adminTokenCreate",
+                  {"login": "juraj", "input": {"name": "edge", "scopes": ["write:repository"], "replace": True}})["token"]
     key = "${recipe}/key"
     edge.succeed(
         "mkdir -p /tmp/salmon-linux/.github/workflows /tmp/price-offers/.github/workflows",
@@ -730,7 +726,7 @@ let
     ${builtins.readFile ./mesh-ci/artifacts.py}
 
     with subtest("a build is no check: the commit carries no Mesh CI status"):
-        statuses = forge(boxa, "GET", f"/repos/juraj/salmon-linux/commits/{sha}/statuses")
+        statuses = forge(boxa, "checks", repos_at("juraj/salmon-linux", sha=sha))
         assert statuses["statuses"] == [], statuses
 
     with subtest("a private repository's job stays on its own box"):
@@ -836,7 +832,7 @@ pkgs.testers.nixosTest {
 
   # The pictures alone name re and subprocess; the test's own lint refuses
   # an import nothing uses.
-  testScript = ''
+  testScript = import ./repos/graph.nix + ''
     import json
   ''
   + lib.optionalString (screens && after) ''

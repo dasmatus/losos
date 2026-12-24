@@ -32,8 +32,12 @@
 use serde::{Deserialize, Serialize};
 
 mod changed;
+mod git_op;
+mod git_reply;
 pub use changed::{ChangedPath, Changes, Taken};
-use serde_json::{json, Value};
+pub use git_op::GitOp;
+pub(crate) use git_reply::GitReply;
+use serde_json::Value;
 
 /// Where the flake the box rebuilds from lives.
 pub const DEFAULT_CONFIG_DIR: &str = "/etc/nixos";
@@ -115,144 +119,6 @@ impl RepoConfig {
 }
 
 // ── LosOS Repos's API ─────────────────────────────────────────────────────────
-
-/// One request to LosOS Repos's API, made with the admin token
-/// (`backend/src/forge/api.rs`, the `/api/v1/admin/` routes).
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub enum GitOp {
-    /// Make sure an account exists, with this name and address when they
-    /// are given (an empty one leaves what is there), and an administrator
-    /// or not when `admin` says.
-    EnsureUser {
-        login: String,
-        full_name: String,
-        email: String,
-        admin: Option<bool>,
-    },
-    /// Make sure a private repository exists under `owner`.
-    EnsureRepo {
-        owner: String,
-        name: String,
-        branch: String,
-    },
-    /// Make sure an app's private repository exists under `owner`
-    /// ([`crate::app_repo`]). An existing one is left as it is, visibility
-    /// included.
-    EnsureAppRepo { owner: String, name: String },
-    /// The repositories an account owns, private ones included. The
-    /// sidebar's pin picker reads it.
-    ListRepos { login: String },
-    /// The repositories `login` may read whose owner, name or description
-    /// holds `query`, newest first, at most `limit`. Asked as that person
-    /// (`X-Losos-As`), so LosOS Repos applies their permissions, not the
-    /// administrator's.
-    SearchRepos {
-        login: String,
-        query: String,
-        limit: u32,
-    },
-    /// A token for one of `login`'s computers, replacing one of the same
-    /// name: clone and push, and read who it belongs to.
-    CreateToken { login: String, name: String },
-    /// One repository as `login` sees it, with their permissions on it.
-    RepoAs {
-        login: String,
-        owner: String,
-        name: String,
-    },
-    /// Link a repository to a chat room (`crate::repos_rooms`), as `login`,
-    /// who must be its administrator. An empty `room` unlinks it.
-    SetChatRoom {
-        login: String,
-        owner: String,
-        name: String,
-        room: String,
-    },
-}
-
-impl GitOp {
-    /// Method and path under LosOS Repos's origin.
-    pub(crate) fn route(&self) -> (&'static str, String) {
-        match self {
-            GitOp::EnsureUser { login, .. } => ("PUT", format!("/api/v1/admin/users/{login}")),
-            GitOp::EnsureRepo { owner, name, .. } | GitOp::EnsureAppRepo { owner, name } => {
-                ("PUT", format!("/api/v1/admin/users/{owner}/repos/{name}"))
-            }
-            GitOp::ListRepos { login } => ("GET", format!("/api/v1/users/{login}/repos")),
-            GitOp::SearchRepos { query, limit, .. } => (
-                "GET",
-                format!(
-                    "/api/v1/repos/search?q={}&limit={limit}",
-                    crate::percent::PercentEncode::percent_encoded(query.as_str())
-                ),
-            ),
-            GitOp::CreateToken { login, .. } => {
-                ("POST", format!("/api/v1/admin/users/{login}/tokens"))
-            }
-            GitOp::RepoAs { owner, name, .. } => ("GET", format!("/api/v1/repos/{owner}/{name}")),
-            GitOp::SetChatRoom { owner, name, .. } => {
-                ("PATCH", format!("/api/v1/repos/{owner}/{name}"))
-            }
-        }
-    }
-
-    /// The person LosOS Repos should answer as, when not the administrator.
-    /// `None` also for a login that could not travel in a header.
-    pub(crate) fn acting_as(&self) -> Option<&str> {
-        match self {
-            GitOp::SearchRepos { login, .. }
-            | GitOp::RepoAs { login, .. }
-            | GitOp::SetChatRoom { login, .. }
-                if !login.is_empty()
-                    && login
-                        .bytes()
-                        .all(|b| b.is_ascii_alphanumeric() || b"-_.".contains(&b)) =>
-            {
-                Some(login)
-            }
-            _ => None,
-        }
-    }
-
-    /// The JSON body, or `None` for a read.
-    #[must_use]
-    pub fn body(&self) -> Option<String> {
-        let doc = match self {
-            GitOp::ListRepos { .. } | GitOp::SearchRepos { .. } | GitOp::RepoAs { .. } => {
-                return None
-            }
-            GitOp::SetChatRoom { room, .. } => json!({ "chat_room": room }),
-            GitOp::EnsureUser {
-                full_name,
-                email,
-                admin,
-                ..
-            } => {
-                let mut doc = json!({ "full_name": full_name, "email": email });
-                if let Some(a) = admin {
-                    doc["admin"] = json!(a);
-                }
-                doc
-            }
-            GitOp::EnsureRepo { branch, .. } => json!({
-                "private": true,
-                "default_branch": branch,
-                "description": REPO_DESCRIPTION,
-            }),
-            GitOp::EnsureAppRepo { .. } => json!({
-                "private": true,
-                "default_branch": crate::app_repo::BRANCH,
-                "description": crate::app_repo::REPO_DESCRIPTION,
-            }),
-            GitOp::CreateToken { name, .. } => json!({
-                "name": name,
-                "scopes": crate::devices::GIT_SCOPES,
-                "replace": true,
-            }),
-        };
-        Some(doc.to_string())
-    }
-}
 
 /// How LosOS Repos answered.
 #[derive(Debug, Clone, PartialEq)]
@@ -600,6 +466,7 @@ pub fn start_reconciler(backend: &crate::io_backend::IoLosos) {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use serde_json::json;
     #[cfg(test)]
     mod answers;
 
@@ -711,79 +578,5 @@ mod tests {
             "acme/losos main"
         );
         assert_eq!(up("/srv/losos.git").label(), "srv/losos main");
-    }
-
-    #[test]
-    fn requests_are_the_admin_routes() {
-        let op = GitOp::EnsureUser {
-            login: "notshared".into(),
-            full_name: "Jana Novak".into(),
-            email: String::new(),
-            admin: Some(true),
-        };
-        assert_eq!(
-            op.route(),
-            ("PUT", "/api/v1/admin/users/notshared".to_string())
-        );
-        let body: Value = serde_json::from_str(&op.body().unwrap()).unwrap();
-        assert_eq!(body["admin"], true);
-        assert_eq!(body["full_name"], "Jana Novak");
-        let op = GitOp::EnsureUser {
-            login: "jana".into(),
-            full_name: String::new(),
-            email: String::new(),
-            admin: None,
-        };
-        let body: Value = serde_json::from_str(&op.body().unwrap()).unwrap();
-        assert!(
-            body.get("admin").is_none(),
-            "an unsaid admin flag is left as it is"
-        );
-
-        let op = GitOp::EnsureRepo {
-            owner: "notshared".into(),
-            name: "losos-config".into(),
-            branch: "main".into(),
-        };
-        assert_eq!(
-            op.route(),
-            (
-                "PUT",
-                "/api/v1/admin/users/notshared/repos/losos-config".to_string()
-            )
-        );
-        let body: Value = serde_json::from_str(&op.body().unwrap()).unwrap();
-        assert_eq!(body["private"], true, "the tunnel publishes /git/");
-        assert_eq!(body["default_branch"], "main");
-
-        let op = GitOp::CreateToken {
-            login: "notshared".into(),
-            name: "LosOS on laptop".into(),
-        };
-        let body: Value = serde_json::from_str(&op.body().unwrap()).unwrap();
-        assert_eq!(body["replace"], true);
-        assert_eq!(body["scopes"], json!(crate::devices::GIT_SCOPES));
-        assert!(GitOp::ListRepos { login: "x".into() }.body().is_none());
-        let search = GitOp::SearchRepos {
-            login: "eva".into(),
-            query: "notes & todo".into(),
-            limit: 8,
-        };
-        assert_eq!(
-            search.route(),
-            (
-                "GET",
-                "/api/v1/repos/search?q=notes%20%26%20todo&limit=8".to_string()
-            )
-        );
-        assert!(search.body().is_none());
-        assert_eq!(search.acting_as(), Some("eva"));
-        let smuggled = GitOp::SearchRepos {
-            login: "eva\r\nX-Evil: 1".into(),
-            query: String::new(),
-            limit: 8,
-        };
-        assert_eq!(smuggled.acting_as(), None, "a header break never travels");
-        assert_eq!(GitOp::ListRepos { login: "x".into() }.acting_as(), None);
     }
 }

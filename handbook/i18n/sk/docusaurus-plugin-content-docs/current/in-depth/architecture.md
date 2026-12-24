@@ -295,7 +295,10 @@ miesto, kde verí človeku, ktorého LosOS Login pomenuje v hlavičkách
 `X-Losos-Cloud-*`, a na `127.0.0.1:3000` iba pre tokeny, kde lososd drží
 repozitár konfigurácie a vyrába tokeny počítačov. Token je uložený ako
 jeho SHA-256 a nesie rozsahy. Issues, pull requesty, komentáre, štítky a
-prílohy sú v tom istom súbore a číta ich `/api/v1/repos/…`.
+prílohy sú v tom istom súbore. Stránky a programy to všetko čítajú a menia
+cez GraphQL, požiadavkou POST na `/repos/api/graphql`. Pod `/repos/api/v1/`
+ostáva niekoľko obyčajných adries: verzia, prílohy, obrázky wiki, kalendáre
+a prihlásenie účtom Matrix.
 
 `admin-ui/design-system/` (`tokens.css` a `losos.css`, plus obalový balík
 `react/` pre claude.ai/design) je iba pre vývojársky stroj a už sa vôbec

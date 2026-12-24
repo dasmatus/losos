@@ -810,12 +810,12 @@ mod tests {
         let mut l = FakeLosos::default().with_config_repo();
         let repos: Vec<Value> = existing.iter().map(|n| json!({ "name": n })).collect();
         l.git_routes.insert(
-            "GET /api/v1/users/notshared/repos".to_string(),
+            "accountRepos notshared".to_string(),
             (200, Value::Array(repos).to_string()),
         );
         for name in ["app-notes", "app-notes-2", "app-chores"] {
             l.git_routes.insert(
-                format!("PUT /api/v1/admin/users/notshared/repos/{name}"),
+                format!("adminRepoEnsure notshared/{name}"),
                 (201, format!(r#"{{"name": "{name}"}}"#)),
             );
         }
@@ -876,7 +876,7 @@ mod tests {
         );
         assert!(l
             .git_calls
-            .contains(&"PUT /api/v1/admin/users/notshared/repos/app-notes-2".to_string()));
+            .contains(&"adminRepoEnsure notshared/app-notes-2".to_string()));
         assert_eq!(l.app_remotes[URL], l.app_heads["u1"]);
         // Kept: the next sync neither lists nor makes anything, nor pushes.
         let calls = l.git_calls.len();
@@ -1006,7 +1006,7 @@ mod tests {
         assert_eq!(
             l.git_calls
                 .iter()
-                .filter(|c| c.starts_with("PUT /api/v1/admin/users/notshared/repos/app-"))
+                .filter(|c| c.starts_with("adminRepoEnsure notshared/app-"))
                 .count(),
             1,
             "the repository is made once"

@@ -372,7 +372,7 @@ pub(crate) fn github_context(r: &RunInfo<'_>) -> Value {
         "workflow_ref": format!("{full}/{}@{git_ref}", r.workflow.file),
         "server_url": r.server_url,
         "api_url": format!("{}/api/v1", r.server_url),
-        "graphql_url": "",
+        "graphql_url": format!("{}/api/graphql", r.server_url),
         "workspace": "/github/workspace",
         "action": "",
         "token": "",

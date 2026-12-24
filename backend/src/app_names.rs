@@ -118,20 +118,17 @@ mod tests {
     fn the_name_goes_to_losos_repos() {
         let mut l = crate::fake::FakeLosos::new();
         l.git_routes
-            .insert("PUT /api/v1/admin/users/eva".into(), (200, "{}".into()));
+            .insert("adminAccountEnsure eva".into(), (200, "{}".into()));
         let who = profile(&listed("eva", "--help", &[]));
         assert!(sync(&mut l, &who));
-        assert!(l
-            .git_calls
-            .iter()
-            .any(|k| k == "PUT /api/v1/admin/users/eva"));
+        assert!(l.git_calls.iter().any(|k| k == "adminAccountEnsure eva"));
     }
 
     #[test]
     fn an_account_is_made_with_the_name_and_a_down_app_is_retried() {
         let mut l = crate::fake::FakeLosos::new();
         l.git_routes
-            .insert("PUT /api/v1/admin/users/eva".into(), (200, "{}".into()));
+            .insert("adminAccountEnsure eva".into(), (200, "{}".into()));
         let who = profile(&listed("eva", "Eva", &[]));
         assert_eq!(git(&mut l, &who).unwrap(), Outcome::Set);
         assert!(sync(&mut l, &who));
@@ -148,12 +145,11 @@ mod tests {
             email: email.into(),
             admin: None,
         };
-        let body: serde_json::Value =
-            serde_json::from_str(&op("eva@example.org").body().unwrap()).unwrap();
+        let body = op("eva@example.org").variables()["input"].clone();
         assert_eq!(body["full_name"], "Eva N");
         assert_eq!(body["email"], "eva@example.org");
         // An empty address is sent empty, and LosOS Repos keeps what it had.
-        let body: serde_json::Value = serde_json::from_str(&op("").body().unwrap()).unwrap();
+        let body = op("").variables()["input"].clone();
         assert_eq!(body["email"], "");
     }
 }

@@ -252,7 +252,7 @@ pub(crate) fn clear_hooks(repo: &std::path::Path) -> std::io::Result<()> {
 
 /// Every route, for one listener.
 pub fn routes(cfg: &mut web::ServiceConfig) {
-    super::api::routes(cfg);
+    super::graph::Graph::routes(cfg);
     super::transport::routes(cfg);
 }
 

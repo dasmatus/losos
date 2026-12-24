@@ -310,7 +310,10 @@ Ort ist, an dem es der Person glaubt, die LosOS Login in den
 wo lososd das Konfigurations-Repository führt und die Tokens der Rechner
 erstellt. Ein Token wird als sein SHA-256 gespeichert und trägt Scopes.
 Issues, Pull Requests, Kommentare, Labels und Anhänge liegen in derselben
-Datei und werden unter `/api/v1/repos/…` gelesen.
+Datei. Seiten und Programme lesen und ändern das alles über GraphQL, mit
+einem POST an `/repos/api/graphql`. Unter `/repos/api/v1/` bleiben einige
+einfache Adressen: die Version, Anhänge, die Bilder eines Wikis, die
+Kalender und die Anmeldung mit einem Matrix-Konto.
 
 `admin-ui/design-system/` (`tokens.css` und `losos.css`, dazu ein
 Wrapper-Paket `react/` für claude.ai/design) ist nur für den

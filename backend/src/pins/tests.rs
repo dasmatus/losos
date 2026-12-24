@@ -127,7 +127,7 @@ fn repositories_come_from_the_owners_account_on_losos_repos() {
     let mut f = FakeLosos::new().with_config_repo();
     assert_eq!(cmd_git_repos(&mut f, None).unwrap()["reason"], "notUp");
     f.git_routes.insert(
-        "GET /api/v1/users/notshared/repos".to_string(),
+        "accountRepos notshared".to_string(),
         (
             200,
             r#"[{"name":"site","owner":{"login":"notshared"},"private":false,"description":"web"},
