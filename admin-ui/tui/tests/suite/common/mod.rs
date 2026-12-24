@@ -1,11 +1,11 @@
 //! A box or an edge on loopback that answers the envelope the way lososd and
 //! losos-registrar do, with losos-access's own server half, and an `Io` that
 //! captures what a command prints. A box also plays `LosOS` Login's device
-//! sign-in for the companion ([`Login`]) and takes its Bearer tokens on the
-//! companion's routes, as lososd does.
+//! sign-in for the companion ([`Login`]) and takes its Bearer tokens.
 
 #[cfg(not(target_arch = "wasm32"))]
 pub(crate) mod fixtures;
+pub(crate) mod graph;
 mod login;
 #[cfg(not(target_arch = "wasm32"))]
 mod recorded;

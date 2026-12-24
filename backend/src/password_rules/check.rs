@@ -25,7 +25,7 @@ impl Class {
             Class::Lower => letter.is_lowercase(),
             Class::Upper => letter.is_uppercase(),
             Class::Digit => letter.is_numeric(),
-            Class::Symbol => crate::setup::is_symbol(letter),
+            Class::Symbol => crate::setup::Secret::is_symbol(letter),
         }
     }
 

@@ -179,13 +179,21 @@ všetky súbory a žiadny nezmaže.
 
 ## V skripte
 
-`losos call` pošle jednu požiadavku a vypíše odpoveď:
+`losos graph` položí zariadeniu otázku v GraphQL a vypíše odpoveď v JSON:
 
 ```sh
-losos call GET /api/state
+losos graph '{ boxState { mode } }'
 ```
 
 Skončí s 1, keď zariadenie odpovie chybou, takže to skript vie skontrolovať.
+Premenné dokumentu idú za ním ako objekt JSON a `-` na jeho mieste ho prečíta
+zo stdin:
+
+```sh
+losos graph - < question.graphql
+```
+
+`losos call` pošle jednu požiadavku na edge a vypíše odpoveď.
 `losos --help` vypíše každý príkaz.
 
 `login` v skripte vypíše ten istý odkaz a čaká. Keď je certifikát vlastný
@@ -198,4 +206,5 @@ prístupový token pre iný program; ak čoskoro vyprší, najprv ho obnoví.
 a `losos logout`. S `--json` príkaz vypisuje jeden objekt JSON na riadok,
 napríklad `{"event":"approve","link":"…","code":"…"}`, kým na vás čaká
 v LosOS Login. Kto má token, môže až hodinu konať za vás, preto si ho nikam
-nezapisujte.
+nezapisujte. Ako ho použiť s `curl`, ukazuje
+[API zariadenia](../reference/api.md).
