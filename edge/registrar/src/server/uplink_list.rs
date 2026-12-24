@@ -9,6 +9,7 @@ use miette::{miette, Context, IntoDiagnostic, Result};
 
 use super::{record_hub_routes, write_main_cluster, AppState, Secondary, TenantEntry};
 use crate::action::Action;
+use crate::bounded::{AnswerLimit, BoundedBody};
 use crate::config::UplinkService;
 use crate::relay::{self, RelayReq, RelayResp, RelayTenant};
 use crate::secondary::ClusterFile;
@@ -78,7 +79,11 @@ impl AppState {
     ) -> Result<HashSet<String>> {
         match client.post(url).json(body).send().await {
             Ok(r) if r.status().is_success() => {
-                let resp: RelayResp = r.json().await.into_diagnostic().context("parse /relay")?;
+                let resp: RelayResp = r
+                    .json_within(AnswerLimit::Relay)
+                    .await
+                    .into_diagnostic()
+                    .context("read /relay")?;
                 for refused in &resp.refused {
                     tracing::warn!(
                         target: Action::Uplink.target(),

@@ -2,9 +2,9 @@
 
 use super::{
     add_field, clear_merge, create_sheet, create_workbook, delete_field, delete_sheet, export,
-    export_csv, export_ods, export_xlsx, formula_sql, import_excel, import_sheets, list_charts,
-    list_sheets, list_workbooks, query, remove_chart, render_mdx, rows, set_cell, set_chart,
-    set_merge, set_styles, shift_row, update_field, update_sheet,
+    export_csv, export_ods, export_xlsx, import_excel, import_sheets, list_charts, list_sheets,
+    list_workbooks, remove_chart, render_mdx, rows, set_cell, set_chart, set_merge, set_styles,
+    shift_row, update_field, update_sheet,
 };
 use actix_web::web;
 
@@ -96,17 +96,9 @@ impl Routes {
         );
     }
 
-    /// Formulas, queries, exports and imports.
+    /// MDX previews, exports and imports.
     pub(super) fn workbook(cfg: &mut web::ServiceConfig, prefix: &str) {
         cfg.route(
-            &format!("{prefix}/workbooks/{{id}}/formula/sql"),
-            web::post().to(formula_sql),
-        )
-        .route(
-            &format!("{prefix}/workbooks/{{id}}/query"),
-            web::post().to(query),
-        )
-        .route(
             &format!("{prefix}/workbooks/{{id}}/mdx/render"),
             web::post().to(render_mdx),
         )

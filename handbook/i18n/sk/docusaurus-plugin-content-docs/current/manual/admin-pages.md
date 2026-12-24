@@ -259,7 +259,8 @@ v tom, kto sa môže prihlásiť, napríklad odhlásené zariadenie. Vaše vlast
 drobné zmeny, ako uložený profil, sa ukážu len na chvíľu. Čo sa dá
 s upozornením robiť, ukazuje ikona na ňom, vpravo hore aj pod zvončekom:
 odpovedať, zavolať, otvoriť alebo stránka príručky k chybe. Názov ikony
-ukáže kurzor, keď na nej postojí.
+ukáže kurzor, keď na nej postojí. Na spoločnom počítači vidí každý len
+svoje upozornenia.
 
 ![Panel nastavení so zmenou, ktorá ešte nie je použitá: lišta dole s tlačidlami Zahodiť a Použiť.](@site/docs/img/settings-apply-bar-sk.png)
 

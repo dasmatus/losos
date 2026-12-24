@@ -30,9 +30,8 @@ adresou, cez ktorú ste sa k zariadeniu dostali. Ak zariadenie nie je na kód, v
 
 ## LosOS Sheets
 
-Tabuľka, ktorá je zároveň databázou, na `https://<adresa>/sheets`. Tabuľka a
-čítací SQL pohľad čerpajú ten istý zošit; stĺpec `mdx` sa vykresľuje so
-sanitizérom zariadenia. Excel súbory sa dajú importovať a zošit sa prenáša
+Tabuľka, ktorá je zároveň databázou, na `https://<adresa>/sheets`. Stĺpec
+`mdx` sa vykresľuje so sanitizérom zariadenia. Excel súbory sa dajú importovať a zošit sa prenáša
 ako súbor `.sheets` (tar.xz). Viac v časti [LosOS Sheets](sheets).
 
 ## Panel Obchod \{#the-apps-pane}

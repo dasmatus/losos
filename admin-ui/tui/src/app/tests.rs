@@ -7,11 +7,20 @@ use sha2::{Digest, Sha256};
 
 use super::Program;
 use crate::commands::Event;
+use crate::self_update::release::Machine;
 
 /// Scripts and releases that stand in for `losos`.
 struct Fake;
 
 impl Fake {
+    fn machine() -> Machine {
+        Machine {
+            os: "linux".into(),
+            arch: "x86_64".into(),
+            key: None,
+        }
+    }
+
     /// A `losos` that knows `auth` and answers with two events and a stray line.
     fn current() -> &'static str {
         "#!/bin/sh\n\
@@ -82,7 +91,7 @@ fn an_old_losos_on_the_path_is_passed_over() {
 fn the_published_losos_is_downloaded_and_runs() {
     let home = tempfile::tempdir().unwrap();
     let api = Fake::release(Fake::current(), Fake::current());
-    let program = Program::download(&api, home.path(), "linux", "x86_64").unwrap();
+    let program = Program::download(&api, home.path(), &Fake::machine()).unwrap();
     assert_eq!(program.path(), home.path().join(".local/bin/losos"));
     let events: Vec<Event> = program.run(&["repos", "setup"]).unwrap().collect();
     assert!(matches!(&events[..], [
@@ -95,7 +104,7 @@ fn the_published_losos_is_downloaded_and_runs() {
 fn a_download_that_is_not_the_published_file_is_not_kept() {
     let home = tempfile::tempdir().unwrap();
     let api = Fake::release(Fake::current(), "something else");
-    let problem = Program::download(&api, home.path(), "linux", "x86_64").unwrap_err();
+    let problem = Program::download(&api, home.path(), &Fake::machine()).unwrap_err();
     assert_eq!(problem.code, "losos::self_update::sha256");
     assert!(!Program::home(home.path()).exists());
 }
@@ -104,7 +113,7 @@ fn a_download_that_is_not_the_published_file_is_not_kept() {
 fn a_release_without_auth_says_so() {
     let home = tempfile::tempdir().unwrap();
     let api = Fake::release(Fake::old(), Fake::old());
-    let problem = Program::download(&api, home.path(), "linux", "x86_64").unwrap_err();
+    let problem = Program::download(&api, home.path(), &Fake::machine()).unwrap_err();
     assert_eq!(problem.code, "losos::app::too_old");
     assert!(problem.message.contains("v9.9.9"));
 }

@@ -73,7 +73,8 @@ In short:
    the same network find the edge gateway over mDNS with nothing configured. If the
    edge is *not* on the same network, enter its address under Settings →
    Advanced, in `losos.edgeGateway.registrarUrl`. mDNS announcements do not cross
-   routers.
+   routers. An address on the internet must start with `https://`; `http://`
+   works only on a private network.
 
 ## Managing the boxes from the edge
 

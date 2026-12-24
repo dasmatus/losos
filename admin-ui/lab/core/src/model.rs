@@ -4,6 +4,7 @@
 //! its plugins wrote survives a round trip.
 
 use serde_json::{Map, Value};
+use std::rc::Rc;
 
 /// The four kinds of card JSON Canvas 1.0 has.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -84,12 +85,14 @@ pub(crate) struct Edge {
     pub extra: Map<String, Value>,
 }
 
+/// A clone shares every card, every arrow and `extra` until one of them is
+/// changed, so the undo history does not copy what an edit left alone.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub(crate) struct Canvas {
-    pub nodes: Vec<Node>,
-    pub edges: Vec<Edge>,
+    pub nodes: Vec<Rc<Node>>,
+    pub edges: Vec<Rc<Edge>>,
     /// Top-level keys besides `nodes` and `edges`.
-    pub extra: Map<String, Value>,
+    pub extra: Rc<Map<String, Value>>,
 }
 
 impl Node {
@@ -154,23 +157,27 @@ impl Edge {
 
 impl Canvas {
     pub(crate) fn node(&self, id: &str) -> Option<&Node> {
-        self.nodes.iter().find(|n| n.id == id)
+        self.nodes.iter().find(|n| n.id == id).map(Rc::as_ref)
     }
     pub(crate) fn node_mut(&mut self, id: &str) -> Option<&mut Node> {
-        self.nodes.iter_mut().find(|n| n.id == id)
+        self.nodes.iter_mut().find(|n| n.id == id).map(Rc::make_mut)
     }
     pub(crate) fn edge(&self, id: &str) -> Option<&Edge> {
-        self.edges.iter().find(|e| e.id == id)
+        self.edges.iter().find(|e| e.id == id).map(Rc::as_ref)
     }
     pub(crate) fn edge_mut(&mut self, id: &str) -> Option<&mut Edge> {
-        self.edges.iter_mut().find(|e| e.id == id)
+        self.edges.iter_mut().find(|e| e.id == id).map(Rc::make_mut)
     }
     pub(crate) fn has_id(&self, id: &str) -> bool {
         self.nodes.iter().any(|n| n.id == id) || self.edges.iter().any(|e| e.id == id)
     }
     /// The nodes whose ids are in `ids`, in drawing order.
     pub(crate) fn picked(&self, ids: &[String]) -> Vec<&Node> {
-        self.nodes.iter().filter(|n| ids.contains(&n.id)).collect()
+        self.nodes
+            .iter()
+            .filter(|n| ids.contains(&n.id))
+            .map(Rc::as_ref)
+            .collect()
     }
     /// Drops every arrow whose card at either end is gone.
     pub(crate) fn drop_loose_edges(&mut self) {

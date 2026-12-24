@@ -18,6 +18,14 @@ impl<'a> PathRule<'a> {
         })
     }
 
+    /// Whether the box leaves the edge `held` names, which is banned or one
+    /// it disabled for tampering. An edge that is only out of reach is kept.
+    pub(crate) fn leaves_hold(held: &EdgePath, edges: &[Edge], bans: &Bans) -> bool {
+        let same = |edge: &Edge| edge.url.trim_end_matches('/') == held.url.trim_end_matches('/');
+        bans.banned(&held.url, held.official_cluster.as_deref())
+            || edges.iter().any(|edge| edge.disabled() && same(edge))
+    }
+
     /// The edge among `candidates` the box is on now, so it stays there.
     pub(crate) fn stay(candidates: &[&Edge], current: Option<&str>) -> Option<EdgePath> {
         candidates

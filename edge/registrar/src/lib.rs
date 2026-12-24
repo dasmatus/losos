@@ -41,6 +41,7 @@
 pub mod action;
 pub mod announce;
 pub mod bitcoin;
+mod bounded;
 pub mod calls_relay;
 pub mod ci;
 pub mod coins;

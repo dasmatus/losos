@@ -4,7 +4,8 @@
 
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
-use super::cache::CacheEvent;
+use super::cache::{CacheEvent, Speakers};
+use super::prompts::MadeFrom;
 use super::queue::{Job, Origin, HANDOFFS_PER_ROOM_PER_MINUTE};
 use super::{matrix_localpart, State, Tag, Visibility, MAX_HANDOFFS, TAG_PREFIX};
 
@@ -15,20 +16,22 @@ impl Tag {
         &self,
         room: Option<&str>,
         clearance: Visibility,
+        speakers: Speakers,
         found: String,
     ) -> String {
         let state = self.state();
         let talk = room
             .filter(|room| State::allowed(clearance, state.area_of("chat", room)))
-            .map_or_default(|room| self.events().talk(room));
+            .map_or_default(|room| self.events().talk(room, speakers));
         if talk.is_empty() {
             return found;
         }
         format!("The room's last messages, oldest first:\n{talk}\n\n{found}")
     }
 
-    /// Keep an answer among the room's messages, then hand the turn on.
-    pub(crate) fn answered(&self, job: &Job, answer: &str) {
+    /// Keep an answer among the room's messages, then hand the turn on, with
+    /// what the answer was made from.
+    pub(crate) fn answered(&self, job: &Job, answer: &str, made_from: MadeFrom) {
         let Some(room) = job.room.as_deref() else {
             return;
         };
@@ -59,6 +62,7 @@ impl Tag {
             follow.room = Some(room.to_string());
             follow.rooms.clone_from(&job.rooms);
             follow.handoffs = job.handoffs + 1;
+            follow.question_from = Some(made_from);
             let _ = self.enqueue(follow);
         }
     }

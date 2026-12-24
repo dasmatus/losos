@@ -14,13 +14,13 @@ fn deeper_blocks_for_bigger_orders() {
 
 #[test]
 fn nothing_seen_is_waiting() {
-    assert_eq!(settle(&quote(600), &[], None), Settlement::Waiting);
+    assert_eq!(Settlement::of(&quote(600), &[], None), Settlement::Waiting);
 }
 
 #[test]
 fn a_payment_in_the_mempool_is_seen_and_does_not_lapse() {
     let q = quote(600);
-    let s = settle(&q, &[got(10_000, 0, 1_100)], None);
+    let s = Settlement::of(&q, &[got(10_000, 0, 1_100)], None);
     assert_eq!(s, Settlement::Seen { paid: 10_000 });
 }
 
@@ -28,7 +28,7 @@ fn a_payment_in_the_mempool_is_seen_and_does_not_lapse() {
 fn short_payments_add_up() {
     let q = quote(600);
     assert_eq!(
-        settle(&q, &[got(4_000, 1, 1_100)], None),
+        Settlement::of(&q, &[got(4_000, 1, 1_100)], None),
         Settlement::Underpaid {
             paid: 4_000,
             due: 10_000
@@ -36,7 +36,7 @@ fn short_payments_add_up() {
     );
     // An exchange that pays in pieces: counted together.
     assert_eq!(
-        settle(&q, &[got(4_000, 2, 1_100), got(6_000, 1, 1_200)], None),
+        Settlement::of(&q, &[got(4_000, 2, 1_100), got(6_000, 1, 1_200)], None),
         Settlement::Paid {
             paid: 10_000,
             extra: 0
@@ -47,7 +47,7 @@ fn short_payments_add_up() {
 #[test]
 fn a_big_order_waits_for_its_blocks() {
     let q = quote(100_000); // $1,000 → three blocks
-    let s = settle(&q, &[got(q.amount, 2, 1_100)], None);
+    let s = Settlement::of(&q, &[got(q.amount, 2, 1_100)], None);
     assert_eq!(
         s,
         Settlement::Confirming {
@@ -56,13 +56,13 @@ fn a_big_order_waits_for_its_blocks() {
             required: 3
         }
     );
-    assert!(settle(&q, &[got(q.amount, 3, 1_100)], None).is_paid());
+    assert!(Settlement::of(&q, &[got(q.amount, 3, 1_100)], None).is_paid());
 }
 
 #[test]
 fn a_fresh_top_up_does_not_hold_back_a_covered_order() {
     let q = quote(600);
-    let s = settle(&q, &[got(10_000, 1, 1_100), got(500, 0, 1_300)], None);
+    let s = Settlement::of(&q, &[got(10_000, 1, 1_100), got(500, 0, 1_300)], None);
     assert_eq!(
         s,
         Settlement::Paid {
@@ -76,7 +76,7 @@ fn a_fresh_top_up_does_not_hold_back_a_covered_order() {
 fn overpaid_is_recorded() {
     let q = quote(600);
     assert_eq!(
-        settle(&q, &[got(12_000, 1, 1_100)], None),
+        Settlement::of(&q, &[got(12_000, 1, 1_100)], None),
         Settlement::Paid {
             paid: 12_000,
             extra: 2_000
@@ -90,7 +90,7 @@ fn late_payment_within_one_percent_of_a_fresh_quote_completes() {
     let late = q.pay_before + 60;
     // The price rose 0.5%: the same amount is 0.5% short now.
     let fresh = Quote::new(Coin::Btc, 600, btc_price() * 1000 / 1005, late).expect("fresh");
-    assert!(settle(&q, &[got(10_000, 1, late)], Some(&fresh)).is_paid());
+    assert!(Settlement::of(&q, &[got(10_000, 1, late)], Some(&fresh)).is_paid());
 }
 
 #[test]
@@ -100,7 +100,7 @@ fn late_payment_far_off_a_fresh_quote_is_offered_the_new_price() {
     // The coin fell 10%: the buyer now owes more.
     let fresh = Quote::new(Coin::Btc, 600, btc_price() * 9 / 10, late).expect("fresh");
     assert_eq!(
-        settle(&q, &[got(10_000, 1, late)], Some(&fresh)),
+        Settlement::of(&q, &[got(10_000, 1, late)], Some(&fresh)),
         Settlement::Late {
             paid: 10_000,
             due_now: fresh.amount
@@ -108,7 +108,7 @@ fn late_payment_far_off_a_fresh_quote_is_offered_the_new_price() {
     );
     // Without a fresh price it waits rather than guessing.
     assert_eq!(
-        settle(&q, &[got(10_000, 1, late)], None),
+        Settlement::of(&q, &[got(10_000, 1, late)], None),
         Settlement::Repricing { paid: 10_000 }
     );
 }
@@ -118,7 +118,7 @@ fn a_late_top_up_is_measured_against_the_fresh_quote() {
     let q = quote(600);
     let late = q.pay_before + 60;
     let fresh = Quote::new(Coin::Btc, 600, btc_price(), late).expect("fresh");
-    let s = settle(
+    let s = Settlement::of(
         &q,
         &[got(6_000, 2, 1_100), got(4_000, 1, late)],
         Some(&fresh),

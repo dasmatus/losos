@@ -52,7 +52,7 @@ async fn main() -> ExitCode {
     let control = Config::var("LOSOS_HIVEMIND_CONTROL", "/run/losos-hivemind/control.sock");
     let args: Vec<String> = std::env::args().collect();
     if let Some(ask) = Ask::from_args(&args) {
-        return ask.run(&control);
+        return ask.or_from(std::io::stdin().lock()).run(&control);
     }
     let state = PathBuf::from(Config::var(
         "LOSOS_HIVEMIND_STATE",
