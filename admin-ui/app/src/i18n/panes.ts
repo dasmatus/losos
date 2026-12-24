@@ -2669,7 +2669,7 @@ export default defineMessages({
     de: "Kaufen",
   },
   "panes.market.onramp.notice": {
-    en: "Binance sells the USDC, not LosOS. You sign in to Binance, Binance checks who you are, and it shows its rate and fee before you pay. LosOS sends Binance only this wallet's address and the amount, and never sees your identity or payment details.",
+    en: "Binance sells the USDC, not LosOS. You sign in to Binance, Binance checks who you are and shows its rate and fee before you pay. LosOS sends Binance only this wallet's address and the amount, and never sees your identity or payment details.",
     sk: "USDC predáva Binance, nie LosOS. Prihlásite sa do Binance, Binance overí vašu totožnosť a pred platbou ukáže kurz a poplatok. LosOS pošle Binance len adresu tejto peňaženky a sumu a vašu totožnosť ani platobné údaje nikdy nevidí.",
     de: "Die USDC verkauft Binance, nicht LosOS. Du meldest dich bei Binance an, Binance prüft deine Identität und zeigt Kurs und Gebühr, bevor du zahlst. LosOS schickt Binance nur die Adresse dieser Wallet und den Betrag und sieht deine Identität und Zahlungsdaten nie.",
   },

@@ -308,6 +308,13 @@ components and `tokens.css`. `tokens.css` stays plain CSS so LosOS
 Login's theme ships it byte for byte as `losos-tokens.css` and maps its own
 variables onto it, so a colour changed there moves all of them.
 
+The web UI's typeface is Slop Sans, an Inter under the SIL Open Font License
+that underlines stock English phrases by itself. `nix/slop-sans/` takes the
+pinned release, adds the medium and semibold weights it lacks and leaves out
+the tables that score a whole passage. `src/styles/type.css` loads the three
+files from `/assets/` and leaves the red line out of printed pages. The sign-in
+page reads the same files under `/auth/fonts/` (`modules/slop-sans.nix`).
+
 Owners see the two apps as **LosOS Cloud** and **LosOS Repos**. Both get logos
 drawn from `admin-ui/themes/brand/`. `marks.py` wraps
 `salmon.png`, a live coho salmon cut out of a NOAA Fisheries photo that

@@ -330,6 +330,14 @@ ist absichtlich reines CSS: Das Theme von LosOS Login liefert es Byte für
 Byte als `losos-tokens.css` aus und bildet seine eigenen Variablen darauf ab,
 sodass eine dort geänderte Farbe alle mitzieht.
 
+Die Schrift der Weboberfläche ist Slop Sans, eine Inter unter der SIL Open
+Font License, die abgedroschene englische Wendungen von selbst unterstreicht.
+`nix/slop-sans/` nimmt die festgelegte Version, ergänzt die fehlenden Schnitte
+Medium und Semibold und lässt die Tabellen weg, die einen ganzen Absatz
+bewerten. `src/styles/type.css` lädt die drei Dateien aus `/assets/` und
+lässt die rote Linie beim Drucken weg. Die Anmeldeseite
+liest dieselben Dateien unter `/auth/fonts/` (`modules/slop-sans.nix`).
+
 Besitzer sehen die beiden Apps als **LosOS Cloud** und **LosOS Repos**.
 Beide bekommen Logos, die aus `admin-ui/themes/brand/`
 gezeichnet sind. `marks.py` verpackt `salmon.png`, einen lebenden

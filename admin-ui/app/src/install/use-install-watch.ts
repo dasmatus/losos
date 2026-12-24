@@ -113,7 +113,10 @@ export function useInstallWatch(): InstallWatch {
         });
         if (!response.ok) throw new Error(`status ${response.status}`);
         const data = (await response.json()) as WatchSnapshot;
-        if (!stopped) applySnapshot(data, false);
+        // The stream may have answered first, and what it says is newer.
+        if (stopped) return;
+        if (latest.current === null) applySnapshot(data, false);
+        else setLogs((prev) => mergeLogs(prev, data.logs));
       } catch {
         if (!stopped && latest.current === null) setConnection(ConnectionState.Reconnecting);
       }
