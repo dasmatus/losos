@@ -386,13 +386,13 @@ pkgs.testers.nixosTest {
         print(got["calls"][0])
 
     with subtest("the box holds the companion's token to its read-only routes"):
-        for path in ["/api/me", "/api/status", "/api/repos/repos"]:
-            code, said = me(f"losos agents call GET {path} 2>&1", check=False)
-            assert "403" not in said.splitlines()[0], (path, said)
-        for path in ["/api/state", "/api/settings", "/api/access", "/api/people"]:
-            code, said = me(f"losos agents call GET {path} 2>&1", check=False)
-            assert code != 0 and said.splitlines()[0].strip() == "403", (path, said)
-        code, said = me("losos agents call POST /api/cloud/files 2>&1", check=False)
+        def ask(document):
+            return me(f"losos agents call {shlex.quote(document)} 2>&1", check=False)
+        refused = ["boxState", "settings", "accessTokens", "peopleList"]
+        for field in ["whoami", "boxStatus", "reposList", *refused]:
+            _, said = ask(f"{{ {field} {{ __typename }} }}")
+            assert (said.splitlines()[0].strip() == "403") == (field in refused), (field, said)
+        code, said = ask("mutation { configSync { __typename } }")
         assert code != 0 and "only reads" in said, said
         # The box itself, asked with the token and no companion in between:
         # the owner is an administrator, the companion is not.

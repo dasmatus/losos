@@ -100,8 +100,8 @@
       "free-function": 5
     },
     "admin-ui/tui/src/commands.rs": {
-      "free-function": 58,
-      "short-name": 5
+      "free-function": 54,
+      "short-name": 4
     },
     "admin-ui/tui/src/computer.rs": {
       "constant": 6,
@@ -589,10 +589,9 @@
       "long-doc-comment": 1
     },
     "backend/src/access.rs": {
-      "constant": 7,
-      "free-function": 7,
-      "long-doc-comment": 1,
-      "short-name": 2
+      "constant": 5,
+      "free-function": 3,
+      "long-doc-comment": 1
     },
     "backend/src/add_disk.rs": {
       "constant": 2,
@@ -667,8 +666,6 @@
       "long-doc-comment": 1
     },
     "backend/src/bin/losos-mcp.rs": {
-      "constant": 2,
-      "free-function": 16,
       "long-doc-comment": 1
     },
     "backend/src/bin/losos-office.rs": {

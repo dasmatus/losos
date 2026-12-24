@@ -92,6 +92,8 @@ rustls-pki-types = { version = "1", default-features = false, features = ["web",
 png = "0.18"
 
 [dev-dependencies]
+# The box's own GraphQL schema, so a test's box answers as lososd does.
+losos-graph = { path = "../../backend/graph" }
 # The screenshots example crops what Chromium shoots.
 png = "0.18"
 tiny_http = { version = "0.12", features = ["ssl-rustls"] }
