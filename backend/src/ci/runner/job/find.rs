@@ -1,8 +1,9 @@
 //! Finding a `uses:` action: in the workspace, or downloaded from GitHub
 //! once per job, and reading its `action.yml`.
 
-use super::{split_uses, Engine};
+use super::Engine;
 use crate::ci::workflow::yaml_to_json;
+use losos_ci_core::runner::reference::Reference;
 use serde_json::Value;
 use std::path::{Path, PathBuf};
 
@@ -10,26 +11,25 @@ impl Engine<'_, '_> {
     /// The action's directory on the host and inside, downloaded first
     /// when it comes from GitHub.
     pub(super) fn locate(&mut self, uses: &str) -> Option<(PathBuf, String)> {
-        let inside = self.job.sandbox.inside().clone();
-        if let Some(rel) = uses.strip_prefix("./") {
-            if rel.split('/').any(|part| part == "..") {
-                self.log("##[error]A local action stays inside the workspace.");
+        let reference = match Reference::parse(uses) {
+            Ok(reference) => reference,
+            Err(why) => {
+                self.log(&format!("##[error]{why}"));
                 return None;
             }
-            // Relative to the workspace, inside a composite action too.
-            return Some((
-                self.job.dirs.workspace.join(rel),
-                format!("{}/{}", inside.workspace, rel.trim_end_matches('/')),
-            ));
-        }
-        let Some((repo, git_ref, sub)) = split_uses(uses) else {
-            self.log(&format!(
-                "##[error]{uses} is not owner/repo@ref, ./path or docker://image."
-            ));
-            return None;
         };
-        let dir = format!("{repo}/{git_ref}");
-        let host = self.job.dirs.actions.join(&dir);
+        let inside = reference.inside(self.job.sandbox.inside());
+        let (repo, git_ref, path) = match reference {
+            Reference::Local(path) => {
+                return Some((self.job.dirs.workspace.join(path), inside));
+            }
+            Reference::Remote {
+                repo,
+                git_ref,
+                path,
+            } => (repo, git_ref, path),
+        };
+        let host = self.job.dirs.actions.join(&repo).join(&git_ref);
         if !host.exists() {
             self.log(&format!("Downloading {repo}@{git_ref} from GitHub"));
             let jail = self.job.dirs.beneath();
@@ -43,11 +43,12 @@ impl Engine<'_, '_> {
                 return None;
             }
         }
-        Some(if sub.is_empty() {
-            (host, format!("{}/{dir}", inside.actions))
+        let host = if path.is_empty() {
+            host
         } else {
-            (host.join(&sub), format!("{}/{dir}/{sub}", inside.actions))
-        })
+            host.join(path)
+        };
+        Some((host, inside))
     }
 
     /// The action's `action.yml` (or `.yaml`), read as JSON.
