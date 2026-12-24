@@ -6,7 +6,8 @@
 # certificate either box knows. It checks that a sign-in on one box holds on
 # the other, that a program without the password and a node without a known
 # certificate are turned away, that the secrets stay out of reach, and that
-# rqlite does not start without them.
+# rqlite does not start without them. A last box updates from a system whose
+# rqlite had no password (login-rqlite-older.nix).
 #
 # A cluster needs one password and certificates known in advance, so the
 # test seals its own values before the box would make them.
@@ -30,7 +31,8 @@ let
       mkdir credentials $out
       printf %s ${password} > credentials/rqlite-password
       printf %s ${keys.${name}} > credentials/rqlite-tls-key
-      CREDENTIALS_DIRECTORY=$PWD/credentials RUNTIME_DIRECTORY=$out PEER_CERTIFICATES= \
+      NODE_ID=${name} STATE_DIRECTORY=$PWD CREDENTIALS_DIRECTORY=$PWD/credentials \
+        RUNTIME_DIRECTORY=$out PEER_CERTIFICATES= \
         CERTIFICATE_CONFIG=${../../modules/login-rqlite.cnf} \
         bash -euo pipefail ${../../modules/login-rqlite.sh}
       grep -v -e ----- $out/cert.pem | tr -d '\n' > $out/line
@@ -115,6 +117,7 @@ pkgs.testers.nixosTest {
       address = "192.168.1.3";
       join = [ "192.168.1.1:4002" ];
     };
+    updated = import ./login-rqlite-older.nix { inherit pkgs lososPkgs; };
   };
 
   testScript = ''

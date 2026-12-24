@@ -11,6 +11,8 @@ mod tls;
 mod value;
 
 #[cfg(test)]
+mod access_tests;
+#[cfg(test)]
 mod mock;
 #[cfg(test)]
 mod mock_sql;

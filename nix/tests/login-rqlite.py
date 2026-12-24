@@ -114,3 +114,43 @@ with subtest("rqlite does not start without its secrets"):
     two.fail("ss -tln | grep -E ':(4001|4002) '")
     two.succeed("mv /root/rqlite-password /etc/credstore.encrypted/")
     two.succeed("systemctl start losos-login.service")
+
+with subtest("an update puts the password on an older box's rqlite"):
+    one.shutdown()
+    two.shutdown()
+    updated.start()
+    updated.wait_for_unit("multi-user.target", timeout=900)
+    switch = "/bin/switch-to-configuration test >&2"
+    updated.succeed(f"/run/booted-system/specialisation/older{switch}")
+    updated.succeed("rm -f /etc/credstore.encrypted/rqlite-*")
+    claim(updated, "192.168.1.4")
+    kept = "http://127.0.0.1:4001/db/execute"
+    updated.wait_until_succeeds(
+        f"curl -sf {kept} -H 'Content-Type: application/json'"
+        " -d '[\"CREATE TABLE kept (word TEXT)\"]' | grep -v error",
+        timeout=60,
+    )
+    updated.succeed(f"/run/booted-system{switch}")
+
+    updated.wait_until_succeeds(
+        f"systemctl is-active {UNIT} losos-login.service lososd.service", timeout=120
+    )
+    command = "tr '\\0' ' ' < /proc/$(systemctl show -P MainPID {})/cmdline"
+    ran = updated.succeed(command.format(UNIT))
+    assert "-auth " in ran and "-node-verify-client" in ran, ran
+    ran = updated.succeed(command.format("losos-login.service"))
+    assert "--rqlite https://" in ran, ran
+    assert status(updated, "http://127.0.0.1:4001/status") == "400"
+    assert status(updated, f"{CA} {API}/status") == "401"
+    given = "$(systemd-creds decrypt --name=rqlite-password /etc/credstore.encrypted/rqlite-password -)"
+    names = updated.succeed(
+        f"curl -sf {CA} -u losos:{given} '{API}/db/query?q=SELECT+name+FROM+sqlite_master'"
+    )
+    assert "kept" in names, names
+
+with subtest("a renamed box still opens its database"):
+    updated.succeed(f"/run/booted-system/specialisation/renamed{switch}")
+    environment = updated.succeed(f"systemctl show -P Environment {UNIT}")
+    assert "NODE_ID=renamed" in environment, environment
+    updated.wait_until_succeeds(f"systemctl is-active {UNIT} losos-login.service", timeout=120)
+    assert status(updated, f"{CA} -u losos:{given} {API}/readyz") == "200"

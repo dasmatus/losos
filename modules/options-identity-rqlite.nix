@@ -24,7 +24,7 @@
     nodeId = lib.mkOption {
       type = lib.types.str;
       default = config.networking.hostName;
-      description = "Raft node identifier in the rqlite cluster.";
+      description = "Name of this node in the rqlite cluster. It is kept from the first start, so renaming the box leaves it as it was.";
     };
 
     join = lib.mkOption {

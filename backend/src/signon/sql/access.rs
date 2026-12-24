@@ -10,13 +10,31 @@ use std::path::PathBuf;
 #[derive(Debug, Clone, clap::Args)]
 pub struct RqliteAt {
     /// The `https://` URL of an rqlite node to keep everything in instead.
-    #[arg(long = "rqlite", id = "rqlite", value_name = "URL")]
+    // Clap would ask for the three on every start, given or not, so each
+    // asks only for the others.
+    #[arg(
+        long = "rqlite",
+        id = "rqlite",
+        value_name = "URL",
+        required = false,
+        requires_all = ["password_file", "certificate"]
+    )]
     pub url: String,
     /// The file holding rqlite's password.
-    #[arg(long = "rqlite-password-file", value_name = "FILE")]
+    #[arg(
+        long = "rqlite-password-file",
+        value_name = "FILE",
+        required = false,
+        requires = "rqlite"
+    )]
     pub password_file: PathBuf,
     /// The one certificate (PEM) rqlite may answer with.
-    #[arg(long = "rqlite-cert", value_name = "FILE")]
+    #[arg(
+        long = "rqlite-cert",
+        value_name = "FILE",
+        required = false,
+        requires = "rqlite"
+    )]
     pub certificate: PathBuf,
 }
 

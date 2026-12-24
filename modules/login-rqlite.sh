@@ -21,6 +21,12 @@ key=$(secret rqlite-tls-key)
 cd "$RUNTIME_DIRECTORY"
 umask 077
 
+# A node is a member of its own cluster under the name of its first start.
+# Under another, such as after the box was renamed, it would never lead again.
+name=$STATE_DIRECTORY/node-id
+[[ -s $name ]] || printf '%s' "$NODE_ID" >"$name"
+printf 'NODE_ID=%s\n' "$(<"$name")" >node.env
+
 # The hex is an Ed25519 key. The bytes before it make it the PKCS#8 file
 # OpenSSL reads.
 printf '%s' "302e020100300506032b657004220420$key" | tr a-f A-F | basenc -d --base16 \

@@ -24,6 +24,7 @@ import secureChatLawElsewhere from "./secure-chat-law-elsewhere";
 import ci from "./ci";
 import cloud from "./cloud-all";
 import credentials from "./credentials";
+import credentialsRqlite from "./credentials-rqlite";
 import swarm from "./swarm-all";
 import logs from "./logs";
 import details from "./details";
@@ -134,6 +135,7 @@ export const MESSAGES = {
   ...advanced,
   ...access,
   ...credentials,
+  ...credentialsRqlite,
   ...swarm,
   ...logs,
   ...problems,

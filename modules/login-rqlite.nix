@@ -76,10 +76,14 @@ in
     systemd.services.losos-login-rqlite = {
       description = "rqlite Raft-replicated SQLite store for LosOS Login";
       after = [ "network.target" ];
+      # Restarted in one step. Stopped first, losos-login.path would start it
+      # again from the old unit, and an update would leave that one running.
+      stopIfChanged = false;
       # Not before the claim: there is nobody to sign in yet.
       unitConfig.ConditionPathExists = peopleFile;
       environment = {
         CERTIFICATE_CONFIG = "${./login-rqlite.cnf}";
+        NODE_ID = rqlite.nodeId;
         PEER_CERTIFICATES = lib.concatStringsSep " " rqlite.peerCertificates;
       };
       serviceConfig = {
@@ -91,10 +95,12 @@ in
         RuntimeDirectory = "losos-login-rqlite";
         RuntimeDirectoryMode = "0755";
         ExecStartPre = "${secrets}/bin/losos-login-rqlite-secrets";
+        # The NODE_ID of the first start, written by the line above.
+        EnvironmentFile = "-${runtimeDir}/node.env";
         ExecStart = lib.concatStringsSep " " (
           [
             "${pkgs.rqlite}/bin/rqlited"
-            "-node-id ${rqlite.nodeId}"
+            "-node-id \${NODE_ID}"
             "-http-addr 127.0.0.1:${toString rqlite.httpPort}"
             "-raft-addr ${raftBind}:${toString rqlite.raftPort}"
             "-auth ${runtimeDir}/auth.json"

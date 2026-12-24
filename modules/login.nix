@@ -51,6 +51,8 @@ in
         ++ lib.optional cfg.rqlite.enable "losos-login-rqlite.service";
       wants = [ "losos-identity-setup.service" ];
       requires = lib.optional cfg.rqlite.enable "losos-login-rqlite.service";
+      # Restarted in one step, or losos-login.path starts the old unit again.
+      stopIfChanged = false;
       # Not before the claim: there is nobody to sign in yet.
       unitConfig.ConditionPathExists = peopleFile;
       serviceConfig = {
