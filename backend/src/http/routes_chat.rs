@@ -6,8 +6,8 @@ use super::{
     get_search, get_tag, get_tag_ask, get_tag_suggest, post_access_call, post_access_revoke,
     post_access_token, post_chat_git_room, post_chat_office_comment, post_chat_office_room,
     post_chat_office_room_sync, post_chat_openid, post_chat_session, post_claim, post_tag_area,
-    post_tag_ask, post_tag_assistant, post_tag_clearance, post_tag_skill, super_duper_secure,
-    together::Together, Api, Routes,
+    post_tag_ask, post_tag_clearance, post_tag_skill, super_duper_secure, together::Together, Api,
+    Routes,
 };
 use actix_web::web;
 use actix_web::HttpRequest;
@@ -70,7 +70,7 @@ impl Routes {
             )
             .route("/api/tag", web::get().to(get_tag))
             .route("/api/tag/areas", web::post().to(post_tag_area))
-            .route("/api/tag/assistants", web::post().to(post_tag_assistant))
+            .configure(super::tag_assistant::Saving::routes)
             .route("/api/tag/skills", web::post().to(post_tag_skill))
             .route("/api/tag/skills/{slug}", web::delete().to(delete_tag_skill))
             .route("/api/tag/clearance", web::post().to(post_tag_clearance))

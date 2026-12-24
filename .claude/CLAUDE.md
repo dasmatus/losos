@@ -142,18 +142,18 @@ one hash, `installFor "<package>"`, the `nodeModules` passthru); `nix/tests/admi
   every box as `notshared` (`lososInternal.chatUser`).
 - Swarm networking (`docker/swarm-{net,link,unit}.nix`,
   `backend/plugins/swarmnet`): overlays, the routing mesh and service VIPs on
-  rootless Docker. IPVS's netlink wants the box's own CAP_NET_ADMIN, so the
-  plugin reads each daemon's `/networks/<id>?verbose=true` and writes an
-  nftables table per sandbox (`ingress_sbox` by Docker's mark, `lb_<id>` by
-  VIP) into `/run/losos-swarm-net/plan/<account>`; `losos-swarm-net@<account>`
-  applies them as `docker-<account>` inside the daemon's namespaces. Keep
-  `ip_vs` and `xt_ipvs` loaded though nothing uses them: Docker stops before
-  it marks a port without them. ESP does not cross pasta, so the data path is
+  rootless Docker. The daemons run `--firewall-backend=nftables`: Docker's
+  default load balancer, IPVS, wants the box's own CAP_NET_ADMIN, and Docker
+  publishes no port until it works. ESP does not cross pasta, so the data path is
   WireGuard (4790/udp), a device made on the host and moved into the mesh
   daemon's namespace; its address is `fd` + the SHA-256 of the public key, so
-  a key fetched from 4790/tcp is checked against what Swarm gossips.
+  a key fetched from 4790/tcp is checked against what Swarm gossips. The
+  plugin finds the peers and `losos-swarm-net@mesh` sets them.
   `/var/lib/docker` is bind-mounted per daemon because libnetwork hard-codes
-  it. `nix/tests/swarm-net.nix` boots three boxes.
+  it. `nix/tests/swarm-net.nix` boots three boxes. The mesh Swarm locks at
+  rest: lososd (`docker/lock.rs`) turns autolock on, seals Docker's key as
+  `swarm-unlock-key` and unlocks a restarted daemon; an edge does it in
+  `modules/docker/edge-lock.nix`. `nix/tests/swarm-lock.nix` boots it.
 - `daemon.nix` + `backend/`: `lososd` is a root daemon owning
   `/var/lib/losos/state.json`, exporting one D-Bus method per subcommand
   (`org.losos1`, `/org/losos1`, `org.losos.Control1`) and a Bearer-authed
@@ -734,15 +734,21 @@ one hash, `installFor "<package>"`, the `nodeModules` passthru); `nix/tests/admi
   the start, the rest given back at the end). `idle/owner.rs` leaves
   `docker-mesh`'s CPU out of the owner's load, or a rented job would close the
   window it runs in. `nix/tests/swarm-jobs.nix` boots two boxes.
-- `edge/registrar/src/{vms,server/vm}.rs` + `modules/edge-vms.nix`:
-  virtual machines on the mesh, sold per replica-month through the market
-  with a fixed 50/50 fee the escrow invoice carries. Nothing runs them yet:
-  `market/machines.rs` refuses new listings and orders
-  (`Kind::sellable`), and at start the edge forgets machines an older
-  build placed, so their held payments are refunded.
+- `edge/registrar/src/{machines,vms,server/vm}` + `backend/machine/` +
+  `modules/docker/{machines,fence}.nix` + `modules/edge-vms.nix`: virtual
+  machines on the mesh, sold per replica-month through the market with a
+  fixed 50/50 fee the escrow invoice carries. Each replica is one Swarm
+  service, held to its box by the `losos.node` engine label, running
+  `losos-machine` (QEMU as uid 8006 in `nix/machine-image.nix`, no
+  capabilities) with its disk in a Docker volume there; a lapse scales it to
+  0 and keeps the disk. An nft table in docker-mesh's own network namespace
+  keeps uid 8006 off the box and the LAN, and dockerd does not start without
+  it. A box has 16 places: slot `n` is `127.0.0.1:22200+n` and the tunnel
+  service `<box>:vm-<n>`, which the edge opens on its own loopback.
   Offered only to a box with `sharingMyStorage` (lososd's `/api/vms`, the
   SPA's `/machines`); uploads stream through lososd to the edge's merged
   transfer router, outside the guard's body limit.
+  `nix/tests/swarm-machines.nix` boots one and tries to get out of it.
 - `nix/fast-build.nix`: every Rust binary links with lld and compiles
   through ccache and sccache, in shells and in `nix build` alike.
 - CI is `.github/workflows/ci.yml`, kept in step with `devenv.nix` by hand.

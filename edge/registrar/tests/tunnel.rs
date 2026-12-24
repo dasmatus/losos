@@ -9,6 +9,9 @@ use std::time::Duration;
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::{TcpListener, TcpStream};
 
+#[path = "tunnel/late.rs"]
+mod late;
+
 struct Dir(PathBuf);
 
 impl Dir {
@@ -27,11 +30,8 @@ impl Drop for Dir {
 }
 
 async fn free_port() -> SocketAddr {
-    TcpListener::bind("127.0.0.1:0")
-        .await
-        .unwrap()
-        .local_addr()
-        .unwrap()
+    let l = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    l.local_addr().unwrap()
 }
 
 /// A TCP service that answers each connection with `tag`, then everything

@@ -222,7 +222,6 @@ in
       (rename [ "edge" "vms" "cpu" ] [ "edgeGateway" "vms" "cpu" ])
       (rename [ "edge" "vms" "memoryMiB" ] [ "edgeGateway" "vms" "memoryMiB" ])
       (rename [ "edge" "vms" "diskGiB" ] [ "edgeGateway" "vms" "diskGiB" ])
-      (rename [ "edge" "vms" "hostPath" ] [ "edgeGateway" "vms" "hostPath" ])
       (rename [ "edge" "vms" "domain" ] [ "edgeGateway" "vms" "domain" ])
       (rename [ "edge" "vms" "uploadMaxGiB" ] [ "edgeGateway" "vms" "uploadMaxGiB" ])
       (rename [ "edge" "inference" "enable" ] [ "edgeGateway" "inference" "enable" ])
@@ -1212,9 +1211,9 @@ in
       default = true;
       description = ''
         Let the mesh market rent out virtual machines that run on this box.
-        Takes effect only while losos.sharingMyStorage is on: the machines'
-        disks live in the shared user's home, the storage the box already
-        lends the mesh. Half of what each machine earns goes to this box's
+        Takes effect only while losos.sharingMyStorage is on. A machine has
+        its disk on this box and reaches the internet, but not this box or
+        the home network. Half of what each machine earns goes to this box's
         owner. Turn it off to share storage without hosting machines.
       '';
     };
@@ -4182,17 +4181,16 @@ in
     };
 
     # ── Virtual machines on the mesh (edge side) ────────────────────────────
-    # Sold through the market by the replica (edge/registrar/src/vms.rs,
-    # handbook/docs/in-depth/virtual-machines.md). Boxes host them only while
-    # they share their storage.
+    # Swarm services on the boxes that host them, sold through the market by
+    # the replica (edge/registrar/src/machines,
+    # handbook/docs/in-depth/virtual-machines.md).
     edgeGateway.vms.enable = lib.mkOption {
       type = lib.types.bool;
       default = false;
       description = ''
-        Run virtual machines on the mesh and sell them on the market. Deploys
-        the VM runtime on the edge's mesh, a local
-        storage class that keeps each machine's disk on the box that runs it,
-        and the registrar's machine routes. A box hosts machines only while
+        Sell virtual machines on the market. Each replica is a Docker Swarm
+        service on the box that hosts it, which keeps its disk; this edge
+        runs none itself. A box hosts machines only while
         it shares its storage (losos.sharingMyStorage). Each sale is split
         evenly between the hosting box's owner and the platform. Needs
         losos.edgeGateway.market.enable.
@@ -4228,15 +4226,6 @@ in
       description = "Disk of every replica, in GiB. An image that needs more gets what it needs.";
     };
 
-    edgeGateway.vms.hostPath = lib.mkOption {
-      type = lib.types.strMatching "/[-_./a-zA-Z0-9]+";
-      default = "/home/shared/vms";
-      description = ''
-        Where on a hosting box the replicas' disks live. The default is inside
-        the shared user's home, the storage the box already lends the mesh.
-      '';
-    };
-
     edgeGateway.vms.domain = lib.mkOption {
       type = lib.types.nullOr lib.types.str;
       default = null;
@@ -4245,7 +4234,7 @@ in
         Publish each machine order at `https://<order>.<domain>`, port 80 of
         its replicas behind the edge's Traefik. Needs a wildcard DNS record
         for `*.<domain>` pointing at this edge. Null publishes nothing; the
-        machines are then reachable only inside the mesh.
+        machines then have no address.
       '';
     };
 

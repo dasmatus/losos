@@ -2,6 +2,7 @@
 //! the box says, read once for the change ([`Visit::change`]) or the page
 //! drawn ([`Visit::show`]).
 
+mod arrival;
 mod change;
 mod context;
 mod settings_change;
@@ -29,6 +30,8 @@ pub(crate) struct Visit<'r> {
     settings: Option<Value>,
     toasts: Vec<Toast>,
     extra_cookies: Vec<String>,
+    /// The first run ends on this page.
+    arrival: Option<arrival::Arrival>,
     /// This browser's rebuild, on the pages that watch it.
     rebuild: Option<pages::Rebuild>,
 }
@@ -58,6 +61,7 @@ impl<'r> Visit<'r> {
             settings: None,
             toasts: Vec::new(),
             extra_cookies: Vec::new(),
+            arrival: None,
             rebuild: None,
         };
         visit.flash_toasts();
@@ -133,7 +137,10 @@ impl<'r> Visit<'r> {
     /// `main` in the page's frame, with the cookies this visit sets.
     fn finish(&self, status: u16, title: &str, main: Html) -> Response {
         let notice = pages::mesh_notice(&self.ctx, self.settings.as_ref());
-        let html = pages::frame(&self.ctx, title, notice, &self.toasts, main);
+        let html = match &self.arrival {
+            Some(arrival) => arrival.page(&self.ctx, title, notice.with(main)),
+            None => pages::frame(&self.ctx, title, notice, &self.toasts, main),
+        };
         let mut resp = web::page(status, html);
         for c in &self.extra_cookies {
             resp = resp.header("set-cookie", c);

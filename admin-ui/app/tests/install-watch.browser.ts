@@ -40,6 +40,15 @@ await check('a running install shows what it is doing, how far it is, the log an
   await page.close();
 });
 
+await check('a first status read that answers late does not undo what the stream said', async () => {
+  const running = baseSnapshot();
+  const measure = { unit: MeasureUnit.Bytes, done: 314_572_800, total: 419_430_400 } satisfies Measure;
+  const events: FakeEvent[] = [{ event: 'status', data: running }, { event: 'measure', data: measure }];
+  const { page } = await open({ snapshot: running, events, statusDelayMs: 400 });
+  assert.equal(await page.getByRole('progressbar').getAttribute('aria-valuenow'), '75');
+  await page.close();
+});
+
 await check('a step that cannot say how far it is shows no bar, and a clone its percent', async () => {
   const finished = { unit: MeasureUnit.Bytes, done: 419_430_400, total: 419_430_400 };
   for (const measure of [null, finished]) {

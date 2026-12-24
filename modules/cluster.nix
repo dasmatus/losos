@@ -6,7 +6,7 @@
 # unconditionally at 00:07. They are host units, and the owner's apps are
 # rootless containers of this box alone (modules/apps/, modules/quadlets.nix).
 #
-# The mesh talks over Docker's own ports (modules/docker.nix opens them):
+# The mesh talks over Docker's own ports (docker/swarm-link.nix opens them):
 # 2377/TCP for managers and 7946/TCP+UDP for gossip. An edge-connected box
 # runs losos-mesh-join.service to fetch its worker token from the edge
 # registrar and join at losos.cluster.serverAddr; a LAN-only Swarm uses
@@ -181,29 +181,14 @@ in
           # WHY THERE IS NO ConditionX ON THIS UNIT: the arguments are part of
           # the unit file, so a changed window restarts it. The decision lives
           # in the script, where both outcomes end in active (exited).
-          script = ''
-            set -eu
-
-            install -d -m 0700 ${lib.escapeShellArg meshTokenDir}
-
-            # -s, not -e: a zero-byte token must re-join rather than lock the
-            # box out of the mesh forever.
-            if [ -s ${lib.escapeShellArg (toString cfg.tokenFile)} ] \
-              && cmp -s ${joinArgsFile} ${lib.escapeShellArg joinStamp}; then
-              echo "mesh join: token held and enrolment unchanged; not re-joining"
-            else
-              ${registrar}/bin/losos-registrar ${joinArgs}
-              install -m 0600 ${joinArgsFile} ${lib.escapeShellArg joinStamp}
-            fi
-
-            # Join the manager, unless this daemon is already in a Swarm.
-            ${import ./docker/wait.nix}
-            if docker info --format '{{.Swarm.LocalNodeState}}' 2>/dev/null | grep -qx active; then
-              echo "mesh join: already in a Swarm; not re-joining"
-              exit 0
-            fi
-            docker swarm join --data-path-addr "$(cat /run/losos-swarm-net/address)" --token "$(cat ${lib.escapeShellArg (toString cfg.tokenFile)})" ${lib.escapeShellArg swarmManager}
-          '';
+          script = import ./docker/mesh-join.nix {
+            inherit lib registrar;
+            args = joinArgs;
+            argsFile = joinArgsFile;
+            token = toString cfg.tokenFile;
+            stamp = joinStamp;
+            manager = swarmManager;
+          };
 
           serviceConfig = {
             Type = "oneshot";
@@ -218,18 +203,5 @@ in
         };
       })
     ]))
-
-    # ── Virtual machines for the mesh market ──────────────────────────────
-    # Host virtualisation needs KVM, tap devices and vhost-net on a box that
-    # joins the mesh and has its VM host role on. Loaded only while that
-    # condition holds, never on a box that does not host machines.
-    (lib.mkIf (meshEnabled && config.lososInternal.vmHost) {
-      boot.kernelModules = [
-        "kvm-intel"
-        "kvm-amd"
-        "tun"
-        "vhost_net"
-      ];
-    })
   ];
 }

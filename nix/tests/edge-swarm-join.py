@@ -25,12 +25,19 @@ start_all()
 
 with subtest("the edge runs a Swarm and holds its worker token"):
     edge.wait_for_unit("losos-registrar.service")
-    edge.wait_for_unit("losos-mesh-swarm.service")
+    # Not wait_for_unit: Docker can miss its first start on a slow machine, and
+    # its restart then takes this unit through "failed" before it runs again.
+    edge.wait_until_succeeds("systemctl is-active losos-mesh-swarm.service", 600)
     edge.succeed(f"{docker} info --format '{{{{.Swarm.LocalNodeState}}}}' | grep -qx active")
 
 with subtest("the box joins by itself, as a worker"):
     retry(joined, timeout_seconds=600)
     box.wait_for_unit("losos-mesh-join.service")
+
+with subtest("the edge knows which node the box is, from the box itself"):
+    node = ready_workers()[0]["ID"]
+    windows = "/var/lib/losos-registrar/registry.json"
+    edge.wait_until_succeeds(f"grep -q {node} {windows} || {{ ls {windows}; false; }}", 60)
 
 with subtest("a service on the workers runs on the box and answers"):
     box.succeed(f"{docker} load -i {image}")
@@ -39,6 +46,25 @@ with subtest("a service on the workers runs on the box and answers"):
         " --constraint node.role==worker --network host tiny:1"
     )
     box.wait_until_succeeds("curl -fsS http://127.0.0.1:18080/ | grep -qx from-the-box", 300)
+
+with subtest("the edge's Swarm locks at rest and is opened after a restart"):
+    edge.succeed(f"{docker} info --format '{{{{json .Swarm.Cluster.Spec}}}}' | grep -q '\"AutoLockManagers\":true'")
+    edge.succeed("systemctl kill -s KILL losos-docker-mesh")
+    edge.wait_until_succeeds("journalctl -o cat | grep -qx 'unlocked the Swarm after a restart'", 400)
+    edge.wait_until_succeeds(f"{docker} service ls --format '{{{{.Name}}}}' | grep -qx tiny", 300)
+    retry(joined, timeout_seconds=600)
+
+with subtest("an edge that could not seal the key tries again"):
+    edge.succeed("systemctl stop losos-mesh-window.timer")
+    sealed = "/var/lib/losos-mesh/swarm-unlock-key.cred"
+    lock = f"{docker} info --format '{{{{.Swarm.Cluster.Spec.EncryptionConfig.AutoLockManagers}}}}'"
+    # A folder where the sealed key is written first: nothing can be saved.
+    edge.succeed(f"{docker} swarm update --autolock=false", f"rm {sealed}", f"mkdir {sealed}.new")
+    edge.succeed("systemctl start losos-mesh-window")
+    assert edge.succeed(lock).strip() == "false"
+    edge.succeed(f"rmdir {sealed}.new", "systemctl start losos-mesh-window")
+    assert edge.succeed(lock).strip() == "true"
+    edge.succeed(f"test -s {sealed}", "systemctl start losos-mesh-window.timer")
 
 with subtest("a box is open only while the edge's file says so"):
     # The registrar writes the file; here the test does.

@@ -74,23 +74,4 @@ impl Store {
         let _ = Fs::create_dir(&self.plan(), Some(0o755));
         Self::write(&format!("{}/peers", self.plan()), &peers.render());
     }
-
-    /// One rule file for each sandbox, and none for a sandbox that is gone.
-    pub fn write_balancers(&self, rules: &[(String, String)]) {
-        let plan = self.plan();
-        if !rules.is_empty() {
-            let _ = Fs::create_dir(&plan, Some(0o755));
-        }
-        for (sandbox, text) in rules {
-            Self::write(&format!("{plan}/{sandbox}.nft"), text);
-        }
-        for entry in Fs::list(&plan).unwrap_or_default() {
-            let Some(sandbox) = entry.name.strip_suffix(".nft") else {
-                continue;
-            };
-            if !rules.iter().any(|(kept, _)| kept == sandbox) {
-                let _ = Fs::remove_if_present(&format!("{plan}/{}", entry.name));
-            }
-        }
-    }
 }

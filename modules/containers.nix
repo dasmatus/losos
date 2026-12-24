@@ -65,7 +65,7 @@ let
   signInMaybe = passSignIn "/internal/losos-app-authz";
   adminUi = config.losos.admin.ui;
   adminApiPort = config.losos.admin.apiPort;
-  # Only nginx's `losos-manage.invalid` server (modules/proxy.nix) may
+  # Only nginx's `losos-manage.invalid` server (modules/proxy/manage.nix) may
   # tell lososd a call came from the edge that manages the box; on the front
   # door the headers are cleared, whatever the client sent.
   notTheEdge = ''
@@ -88,13 +88,7 @@ let
     "prefs"
     "counts.css"
   ];
-  basicToLososd = ''
-    proxy_set_header X-Real-IP $remote_addr;
-    ${notTheEdge}
-    proxy_set_header X-Losos-Basic-Prefs $cookie_losos_basic;
-    proxy_set_header X-Losos-Basic-Flash $cookie_losos_basic_flash;
-    proxy_set_header X-Losos-Basic-Job $cookie_losos_basic_job;
-  '';
+  basicToLososd = import ./basic-to-lososd.nix;
   # The owner's handbook (handbook/, built as losos-handbook with its base at
   # /handbook/). Served under the admin guard: it is part of the admin
   # surface, not a public page, and a box reached through the tunnel must not
@@ -463,6 +457,8 @@ let
       variable = "$losos_referrer_policy";
       value = "no-referrer";
       frameValue = "no-referrer";
+      # Their forms say where they were sent from (page/src/document.rs).
+      basicValue = "same-origin";
     }
   ];
 
@@ -510,7 +506,7 @@ let
   ) adminHeaders;
 in
 {
-  imports = [ ./api-uploads.nix ./app-window.nix ];
+  imports = [ ./api-uploads.nix ./app-window.nix ./basic-setup.nix ./slop-sans.nix ];
 
   assertions = [
     {

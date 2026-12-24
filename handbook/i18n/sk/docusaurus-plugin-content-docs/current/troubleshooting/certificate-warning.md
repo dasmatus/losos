@@ -25,43 +25,34 @@ prechádzalo sieťou nešifrované.
 
 ## Riešenie: certifikát nainštalujte raz na každý počítač \{#the-fix-install-the-certificate-once-per-computer}
 
-Prvý krok sprievodcu ukazuje jednoriadkový inštalátor. Po nastavení
-zariadenie tie isté súbory poskytuje ďalej, iba do LAN:
+Prvý krok sprievodcu vydá certifikát. Po nastavení ho zariadenie poskytuje
+ďalej, iba do LAN:
 
-<img src={require("@site/docs/img/wizard-step1-trust-sk.png").default} alt="Krok sprievodcu s certifikátom, kde sú jednoriadkové inštalátory a odtlačok." width="520" />
+<img src={require("@site/docs/img/wizard-step1-trust-sk.png").default} alt="Krok sprievodcu s certifikátom: výber prístroja, stiahnutie a postup kontroly súboru." width="520" />
 
-```bash title="macOS a Linux"
-curl -fsSL http://<address>/setup/trust.ts | node
-```
-
-```powershell title="Windows (PowerShell)"
-irm http://<address>/setup/trust.ps1 | iex
-```
-
-Skript pridá jeden certifikát do úložísk prehliadačov vášho používateľa a
-vypíše jeho odtlačok. Porovnajte ho s `http://<address>/setup/state.json`.
-Potom **reštartujte prehliadač** a otvorte `https://<name>.local`.
-
-:::note[Ručné pridanie certifikátu]
-Ak to chcete urobiť ručne, stiahnite `http://<address>/setup/losos-ca.crt`
-a pridajte ho ako dôveryhodnú certifikačnú autoritu. Na macOS na to slúži
-Prístup ku kľúčenkám (Keychain Access). Vo Windows je to `certmgr.msc` →
-Dôveryhodné koreňové certifikačné autority. Firefox má vlastné nastavenia
-certifikátov a telefón ich má v nastaveniach zabezpečenia.
-:::
+1. Stiahnite `http://<address>/setup/losos-ca.crt`.
+2. Porovnajte odtlačok súboru s tým na **obrazovke samotného zariadenia**.
+   Nepoužívajte odtlačok prečítaný cez obyčajné `http://`: čo by vedelo
+   vymeniť súbor, vymenilo by aj ten.
+3. Ak sa zhodujú, pridajte súbor ako dôveryhodnú certifikačnú autoritu. Na
+   macOS na to slúži Kľúčenka (Keychain Access). Vo Windows súbor otvorte a
+   nainštalujte ho medzi Dôveryhodné koreňové certifikačné autority. Firefox
+   má vlastné nastavenia certifikátov, Chrome na Linuxe tiež a telefón ich má
+   v nastaveniach zabezpečenia.
+4. **Reštartujte prehliadač** a otvorte `https://<name>.local`.
 
 ## Varuje aj po inštalácii \{#still-warning-after-installing}
 
 - **Otvorili ste `https://<address>`.** Certifikát platí iba pre
   `<name>.local`, takže IP adresa varuje vždy. Použite meno alebo obyčajné
   `http://` s adresou.
-- **Firefox na Linuxe** má vlastné úložisko pre každý profil. Skript pokryje
-  každý profil, ktorý nájde, no pre profil vytvorený neskôr ho treba
-  spustiť znova.
+- **Firefox na Linuxe** má vlastné úložisko pre každý profil. Do
+  profilu vytvoreného neskôr certifikát importujte znova.
 - **Zariadenie bolo preinštalované** alebo sa zmenilo jeho meno, takže má
-  nový certifikát. Spustite skript znova. Starý záznam neuškodí.
+  nový certifikát. Nainštalujte ho rovnakým postupom. Starý
+  záznam neuškodí.
 - **Platnosť certifikátu vypršala.** Platí dva roky od inštalácie.
-  Zariadenie si po vypršaní vytvorí nový a skript nainštaluje ten nový.
+  Zariadenie si po vypršaní vytvorí nový. Nainštalujte ho rovnako.
 - **Chrome hlási, že certifikát „nie je platný pre tento názov“** po
   premenovaní: rovnaká príčina, rovnaké riešenie.
 
@@ -80,4 +71,4 @@ Vo vašej vlastnej LAN, pri zariadení, ktoré ste si sami nainštalovali, nie
 je jedno preklikanie nebezpečné. Keď však prehliadaču poviete, aby varovanie
 ignoroval, bude ignorovať aj skutočného útočníka na tej istej Wi-Fi a
 prístupové kľúče (passkeys) neponúkne. Radšej nainštalujte certifikát.
-Stačí na to jeden riadok.
+Stačí na to pár kliknutí, a to raz.

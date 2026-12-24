@@ -21,15 +21,19 @@ impl super::Routes {
         Daemon::of(Account::Mesh)
     }
 
-    /// Start docker-mesh first when this box runs it on demand, for a caller
-    /// the route lets in. The wait runs on the blocking pool, so a slow start
-    /// holds no request worker. A refusal or a failed start is audited here,
-    /// since the handler then never reaches `guarded`.
+    /// Where this box runs docker-mesh on demand: for a caller the route lets
+    /// in, mark the Swarm as the LAN's and start docker-mesh. The wait runs
+    /// on the blocking pool, so a slow start holds no request worker. A
+    /// refusal or a failed start is audited here: `guarded` never runs then.
     async fn woken(api: &Api, req: &HttpRequest, route: &str) -> Result<(), Box<HttpResponse>> {
-        if !Daemon::on_demand() || Self::daemon().is_up() {
+        if !Daemon::on_demand() {
             return Ok(());
         }
         let who = super::gate_at(api, req, route, None, true)?;
+        Daemon::mark_lan();
+        if Self::daemon().is_up() {
+            return Ok(());
+        }
         let limit = std::time::Duration::from_secs(300);
         let failed = match web::block(move || Self::daemon().wake(limit)).await {
             Ok(Ok(())) => return Ok(()),

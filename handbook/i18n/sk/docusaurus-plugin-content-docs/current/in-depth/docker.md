@@ -168,7 +168,9 @@ Swarm prináša vlastnú infraštruktúru:
 
 Swarm používa porty 2377/tcp (správca) a 7946/tcp a 7946/udp (gossip).
 Prekryvné siete medzi zariadeniami idú cez 4790/udp a na 4790/tcp si
-zariadenia navzájom ukazujú verejný kľúč. O tom, ktoré publikované porty sú
+zariadenia navzájom ukazujú verejný kľúč. Zariadenie mimo siete mesh spustí
+`docker-mesh` a otvorí tieto porty, až keď založí Swarm alebo sa k nejakému
+pripojí. O tom, ktoré publikované porty sú
 dostupné z LAN, naďalej rozhoduje firewall zariadenia.
 
 Zariadenie môže spustiť alebo sa pripojiť k Swarmu v LAN bez edge brány, cez
@@ -185,42 +187,42 @@ bežia, komu patria a kto môže otvoriť ich sockety. Potom spojí dvoch démon
 
 ### Siete Swarmu bez roota
 
-Dve veci, ktoré Swarm potrebuje, jadro Dockeru bez roota odmietne. Namiesto
-neho ich robí plugin `swarmnet` v lososd a dve malé jednotky na zariadení.
+Jadro dovolí Dockeru bez roota menej, než Swarm potrebuje. Pomôžu mu dve veci.
 
-**Rozdeľovanie záťaže.** Docker rozdeľuje požiadavky cez IPVS, ktoré smie
-nastaviť iba root zariadenia. Plugin sa každé tri sekundy opýta každého
-démona, ktoré úlohy stoja za ktorou službou, a zapíše rovnaké pravidlá pre
-nftables. Použije ich `losos-swarm-net@<účet>`. Beží ako `docker-<účet>` v
-menných priestoroch démona, takže je rootom tam a nikým na zariadení.
-Požiadavka na adresu služby alebo na jej publikovaný port na ktoromkoľvek
-zariadení Swarmu ide postupne na jednotlivé úlohy. Keď úlohy pribudnú alebo
-zmiznú, pravidlá sa prispôsobia asi do piatich sekúnd.
+**Rozdeľovanie záťaže.** Docker zvyčajne rozdeľuje požiadavky cez IPVS, ktoré
+smie nastaviť iba root zariadenia. Tunajší démoni namiesto toho používajú
+nftables (`--firewall-backend=nftables`), ktoré fungujú aj v ich vlastných
+menných priestoroch. Požiadavka na adresu služby alebo na jej publikovaný port
+na ktoromkoľvek zariadení Swarmu ide na náhodne vybranú úlohu služby. Keď úlohy
+pribudnú alebo zmiznú, Docker pravidlá hneď zmení.
 
 **Cesta medzi zariadeniami.** Každé zariadenie si vytvorí kľúč WireGuard a
 drží ho pri svojich ostatných [prístupových údajoch](../reference/credentials.md).
 `losos-swarm-link` vytvorí sieťové rozhranie na zariadení a presunie ho do
 menného priestoru démona, ktorý je v sieti mesh. Prevádzka všetkých
-prekryvných sietí ide cez neho šifrovaná. Adresa zariadenia je tam začiatok
+prekryvných sietí ide cez neho šifrovaná. Kľúče ostatných zariadení nájde
+plugin `swarmnet` v lososd a `losos-swarm-net@mesh` ich rozhraniu odovzdá
+zvnútra menných priestorov démona. Adresa zariadenia je tam začiatok
 SHA-256 jeho verejného kľúča. Swarm svojim členom oznamuje adresy ostatných,
 takže cudzí kľúč k žiadnej nepasuje a je odmietnutý. Sieť s `--opt encrypted`
-funguje tiež a šifruje ju WireGuard.
+funguje tiež a šifruje ju WireGuard. Paket pre takúto sieť, ktorý neprišiel cez
+toto rozhranie, Docker naďalej zahodí.
 
 Mená nepotrebujú nič navyše: `web` je adresa služby a `tasks.web` sú adresy
 jej úloh, na každom zariadení s kontajnerom v danej sieti.
 
 `GET /api/swarm/net` ukáže, čo plugin vidí: prekryvné siete každého démona,
-úlohy za každou službou, zariadenia, na ktoré šifrovaná cesta dosiahne, a tie,
-na ktoré ešte čaká.
+zariadenia v každej z nich, zariadenia, na ktoré šifrovaná cesta dosiahne, a
+tie, na ktoré ešte čaká.
 
 `nix/tests/swarm-net.nix` spustí tri zariadenia a toto všetko overí zo
-zariadenia, na ktorom nebeží žiadna úloha služby: mená, obe úlohy postupne na
+zariadenia, na ktorom nebeží žiadna úloha služby: mená, obe úlohy na
 publikovanom porte každého zariadenia, nič čitateľné na sieti, reštartovaného
 démona a vypnuté zariadenie.
 
 [Edge brána](../types/official-edge.md), ktorá spravuje Swarm, nemá lososd,
-takže prekryvné siete a publikované porty fungujú na zariadeniach, nie na
-samotnej bráne.
+a teda ani šifrovanú cestu: prekryvné siete siahajú od zariadenia k zariadeniu,
+nie na samotnú bránu.
 
 ### Pripojenie cez hivemind
 
@@ -260,7 +262,9 @@ meno), `losos.kvm` (či jeho kontajnery štartujú v hosťovi KVM) a
 `losos.sharing` (či zdieľa svoje úložisko). Uzol môže meniť len správca,
 takže každý správca nastaví štítky každého boxu podľa jeho ponuky a stack
 môže umiestniť službu podmienkou ako `node.labels.losos.sharing == true`.
-Štítky, ktoré nezačínajú na `losos.`, zostávajú, ako sú.
+Ponuka boxu platí len pre uzol, ktorého vlastný Docker nesie meno toho boxu,
+takže žiadny box nemôže vyprázdniť ani preznačiť iný. Všetky ostatné štítky
+zostávajú, ako sú.
 
 Skôr než box pôjde dolu, pri nočnom reštarte alebo vymazaní, sa vyprázdni.
 Jednotka `losos-swarm-drain` pri vypínaní čaká: požiada lososd, aby označil
@@ -279,10 +283,49 @@ napríklad prenajatý stroj, takú podmienku nemá a beží ďalej. Okno sa čí
 časovom pásme boxu a okno, ktoré sa nedá prečítať, znamená `closed`. Brána
 nájde uzol boxu podľa štítku démona `losos.node`, ktorý `docker-mesh` nesie
 s menom uzla boxu v sieti mesh. lososd ponechá každý štítok, ktorý sám
-nenastavuje, takže box štítok od brány nikdy nezruší.
+nenastavuje, takže box štítok od brány nikdy nezruší. Box v Swarme brány sa
+nevyprázdňuje: môže to urobiť len správca, a tým je brána.
 
 `nix/tests/swarm-hivemind.nix` overuje štítky a vyprázdnenie na svojich
 troch boxoch.
+
+### Zamknutý na disku
+
+Manager Swarmu má na disku celý Swarm: každú službu, každé tajomstvo aj
+autoritu, ktorá podpisuje certifikáty uzlov. Swarm siete mesh používa autolock
+Dockera, takže táto kópia je zašifrovaná a démon, ktorý sa znova spustí,
+ostane `locked`, kým nedostane kľúč.
+
+Kľúč vytvorí Docker. lososd zapne autolock v každom Swarme, ktorý tento box
+spravuje, a kľúč zapečatí ako prihlasovací údaj `swarm-unlock-key`
+([Prihlasovacie údaje](../reference/credentials.md)), do TPM, ak ho box má. Po
+reštarte, páde alebo aktualizácii ho démonovi dá do niekoľkých sekúnd. Ak sa
+kľúč nedá zapečatiť, autolock sa zase vypne, takže Swarm nikdy nie je
+zamknutý kľúčom, ktorý nikde nie je. Všetci manageri Swarmu majú jeden
+spoločný kľúč a každý si zapečatí svoju kópiu. Worker kópiu Swarmu nemá, takže
+nemá čo zamykať. Brána, ktorá spravuje Swarm, robí to isté bez lososd, v
+`losos-mesh-swarm`.
+
+Povýšený worker sa stane managerom, až keď sa ostatní dostanú na jeho port 2377.
+Ak sa nedostanú, Docker svoj Swarm zastaví a zamknutý sa sám znova nespustí.
+lososd preto démona reštartuje, kým sa box nepripojí.
+
+Ak sa kľúč stratí, napríklad preto, že niekto vymazal TPM, kópiu tohto boxu už
+nič neotvorí. To isté platí, ak pri prvom zamknutí Swarmu vypadne prúd v
+chvíli, keď Docker kľúč už vytvoril a lososd ho ešte nezapečatil. Keď
+spárovaný box ponúka Swarm, box sa svojej zamknutej kópie
+vzdá a pripojí sa znova ako nový uzol. Box, ktorý je sám, ostane zamknutý.
+**Nastavenia → Mesh → Docker Swarm** to ukáže a môžete tam Swarm opustiť a
+vytvoriť nový; služby toho starého sú preč. Aj pri bráne v tomto stave musí
+nový Swarm vytvoriť jej prevádzkovateľ.
+
+Swarmy z jedného boxu, v ktorých bežia aplikácie a služby z obchodu
+([Stacky](#stacky)), takto zamknuté nie sú. Sú na zašifrovanom zväzku boxu ako
+všetko ostatné.
+
+`nix/tests/swarm-lock.nix` overuje, že kľúč nie je v žiadnom súbore na disku,
+že démon bez lososd ostane zamknutý a že Swarm aj jeho služba sa vrátia po
+reštarte démona, po páde aj po reštarte boxu.
 
 ## Obmedzenia
 

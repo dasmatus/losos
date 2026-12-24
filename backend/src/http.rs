@@ -52,6 +52,7 @@ mod routes_store;
 mod routes_swarm;
 mod store_catalogue;
 mod super_duper_secure;
+mod tag_assistant;
 mod tag_hear;
 mod tag_listen;
 mod tag_mention;
@@ -4885,49 +4886,6 @@ async fn post_tag_area(
     })
 }
 
-/// `POST /api/tag/assistants` — one assistant's persona, by its maker
-/// (or any assistant's, by an administrator).
-async fn post_tag_assistant(
-    api: web::Data<Api>,
-    req: HttpRequest,
-    body: web::Json<serde_json::Value>,
-) -> HttpResponse {
-    guarded_as(&api, &req, "/api/tag/assistants", true, |who| {
-        let (person, admin) = tag_who(who);
-        let mut value = body.into_inner();
-        // An admin-left owner is the box's own (`everyone`); a person
-        // always makes their own.
-        if value
-            .get("owner")
-            .is_none_or(|v| v.as_str().unwrap_or("").is_empty())
-        {
-            value["owner"] = serde_json::Value::from(if admin {
-                crate::tag::EVERYONE.to_string()
-            } else {
-                person.clone()
-            });
-        }
-        let next: crate::tag::Assistant = match serde_json::from_value(value) {
-            Ok(next) => next,
-            Err(e) => return err(StatusCode::BAD_REQUEST, &format!("an assistant: {e}")),
-        };
-        match api.tag.put_assistant(&person, admin, next.clone()) {
-            Ok(()) => {
-                let localpart = crate::tag::matrix_localpart(&next.slug);
-                if let Err(e) = api.chat.ensure_agent(&localpart, &next.display) {
-                    tracing::warn!(
-                        error = %e,
-                        slug = %next.slug,
-                        "could not mint the assistant's Matrix user"
-                    );
-                }
-                HttpResponse::Ok().json(serde_json::json!({ "ok": true }))
-            }
-            Err(e) => err(StatusCode::BAD_REQUEST, &e),
-        }
-    })
-}
-
 /// `POST /api/tag/skills` — a skill, beside the seeded LosOS ones.
 async fn post_tag_skill(
     api: web::Data<Api>,
@@ -6824,8 +6782,8 @@ async fn get_options(api: web::Data<Api>, req: HttpRequest) -> HttpResponse {
     guarded(&api, &req, "/api/options", false, || run(&api, cmd_options))
 }
 
-/// `GET /api/site` — the settings of LosOS Cloud and LosOS Repos only
-/// (`crate::site`), for the apps section and a managing edge, which may not
+/// `GET /api/site` — the settings of LosOS Cloud and LosOS Repos and the AI
+/// switches (`crate::site`), for the apps section and a managing edge, which may not
 /// read every option.
 async fn get_site(api: web::Data<Api>, req: HttpRequest) -> HttpResponse {
     guarded(&api, &req, "/api/site", false, || {

@@ -15,7 +15,6 @@ import install from "./install/index.html";
 import cloud from "./cloud/index.html";
 import kb from "./kb/index.html";
 import wiki from "./wiki/index.html";
-import diagrams from "./diagrams/index.html";
 import guest from "./guest.html";
 import { basicClasses } from "./scripts/basic-classes.ts";
 import { appFrame, classicScripts, copiedFiles, themeBoot } from "./build";
@@ -52,12 +51,14 @@ function proxy(origin: string, opts: { keepHost?: boolean; headers?: Record<stri
 }
 
 const js = { "Content-Type": "text/javascript", "Cache-Control": "no-store" };
+// A sandboxed frame has no origin of its own, so it asks for the font across origins.
+const font = { "Access-Control-Allow-Origin": "*" };
 const css = { "Content-Type": "text/css", "Cache-Control": "no-store" };
 
 /* Each page's own route, under /_page/, is Bun's bundled HTML; the paths
  * a browser asks for answer with that HTML, its placeholder made into the
  * classic tag (build.ts's classicScripts). */
-const PAGES = { index, chat, answer, manage, install, cloud, kb, wiki, diagrams, guest };
+const PAGES = { index, chat, answer, manage, install, cloud, kb, wiki, guest };
 type Page = keyof typeof PAGES;
 const pageRoutes = Object.fromEntries(Object.entries(PAGES).map(([name, html]) => [`/_page/${name}`, html]));
 
@@ -89,7 +90,7 @@ const server = Bun.serve({
     "/theme-boot.js": async () => new Response(await themeBoot(false), { headers: js }),
     "/app-frame/runtime.js": async () => new Response((await appFrame(false)).js, { headers: js }),
     "/app-frame/runtime.css": async () => new Response((await appFrame(false)).css, { headers: css }),
-    ...Object.fromEntries(copiedFiles().map(([path, src]) => [`/${path}`, () => new Response(Bun.file(src))])),
+    ...Object.fromEntries(copiedFiles().map(([path, src]) => [`/${path}`, () => new Response(Bun.file(src), { headers: path.includes("/slop-sans-") ? font : {} })])),
     ...Object.fromEntries([...built.files].map(([path, blob]) => [path, () => new Response(blob, { headers: js })])),
     "/api/*": proxy(api),
     // The first-run wizard's step 1 reads /setup/state.json, the box's name
