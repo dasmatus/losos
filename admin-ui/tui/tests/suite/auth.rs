@@ -21,7 +21,10 @@ impl Desk {
             false,
             owner().key.armored_public(),
             Box::new(|method, path, _| match (method, path) {
-                ("GET", "/api/me") => (200, json!({ "name": "matus", "role": "owner" })),
+                ("GET", "/api/me") => (
+                    200,
+                    json!({ "name": "matus", "role": "owner", "admin": true, "sections": [] }),
+                ),
                 _ => (404, json!({ "error": "no such route" })),
             }),
         );

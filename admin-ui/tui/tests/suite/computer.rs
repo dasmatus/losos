@@ -12,12 +12,12 @@ use losos::keychain::{Keychain, MemoryKeychain};
 use serde_json::{json, Value};
 
 /// The box's session route; every body it was sent is kept. A computer
-/// called "old box" stands for a box from before the route, which has none.
+/// called "refused" gets nothing.
 fn device_handler(seen: Arc<Mutex<Vec<Value>>>) -> Box<crate::common::Handler> {
     Box::new(move |method, path, body| {
         seen.lock().unwrap().push(body.clone());
-        if body["device"] == "old box" {
-            return (404, json!({ "error": "no such route" }));
+        if body["device"] == "refused" {
+            return (503, json!({ "error": "It may still be starting." }));
         }
         match (method, path, body["only"].as_str()) {
             ("POST", "/api/devices/backups", Some("cloud")) => (
@@ -156,13 +156,13 @@ fn cloud_setup_puts_the_files_in_the_file_manager_with_no_password_to_type() {
 }
 
 #[test]
-fn a_box_without_the_route_sets_up_nothing_and_asks_no_password() {
+fn a_refused_computer_sets_up_nothing_and_asks_no_password() {
     let s = logged_in();
     let before = s.keychain.len();
     for service in ["cloud", "git"] {
-        let r = s.client.run(&[service, "setup", "--device", "old box"], "");
+        let r = s.client.run(&[service, "setup", "--device", "refused"], "");
         assert_eq!(r.code, 1);
-        assert!(r.err.contains("after an update"), "{}", r.err);
+        assert!(r.err.contains("still be starting"), "{}", r.err);
         assert!(!r.out.contains("password"), "{}", r.out);
     }
     assert_eq!(s.keychain.len(), before, "nothing was stored");

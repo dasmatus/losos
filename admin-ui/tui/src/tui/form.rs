@@ -1,11 +1,11 @@
 //! The settings form, the web UI's `use-settings-form.ts` in a terminal.
 //!
-//! `/api/apply` takes the WHOLE of `modules/overrides.nix`, so the draft is
+//! `settingsApply` takes the WHOLE of `modules/overrides.nix`, so the draft is
 //! a complete settings document and every pane edits a slice of it; Apply
 //! writes all eleven lines plus every other line the file already carries,
 //! the way the web UI's `buildOverridesNix` does. Nothing takes effect until
 //! Apply, and Apply asks before it starts a rebuild. The shell polls
-//! `/api/status` while one runs.
+//! `boxStatus` while one runs.
 
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -15,7 +15,7 @@ use serde_json::Value;
 use super::toggle::Toggle;
 use crate::i18n::t;
 
-/// GET /api/settings, the eleven settings the panes own.
+/// What `settings` answers: the eleven settings the panes own.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Settings {
@@ -301,7 +301,7 @@ pub struct Rebuild {
 pub struct Form {
     pub saved: Option<Settings>,
     pub draft: Option<Settings>,
-    /// GET /api/options, or `{available: false}` when the box has none.
+    /// What `optionsList` answers, or `{available: false}` when the box has none.
     pub options: Option<Value>,
     /// The other `losos.*` lines, as the web UI's `form.extra`: a live
     /// draft Apply writes, not a reread of the option document.
@@ -406,7 +406,7 @@ impl Form {
         self.extra = self.saved_extra.clone();
     }
 
-    /// The body for POST /api/apply.
+    /// The text for `settingsApply`.
     #[must_use]
     pub fn apply_body(&self) -> Option<String> {
         let draft = self.draft.as_ref().filter(|_| self.valid())?;

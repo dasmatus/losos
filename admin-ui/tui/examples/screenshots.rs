@@ -17,6 +17,8 @@
 
 #[path = "../tests/suite/common/fixtures.rs"]
 mod fixtures;
+#[path = "../tests/suite/common/graph.rs"]
+mod graph;
 #[path = "shots/no_edge.rs"]
 mod no_edge;
 #[path = "shots/page.rs"]
@@ -35,6 +37,7 @@ use losos::tui::draw::draw;
 use losos::tui::login::SignIn;
 use losos::tui::panes::PaneId;
 use losos::vault::{HostKind, HostRecord};
+use page::Page;
 use ratatui::buffer::Buffer;
 use ratatui::layout::Rect;
 
@@ -191,21 +194,6 @@ impl Shots {
         ]
     }
 
-    /// Write `frame` as `<dir>/<stem>.html` and shoot it; whether it was shot.
-    fn write_shot(chromium: &str, dir: &Path, stem: &str, frame: &Buffer, theme: Theme) -> bool {
-        let html = dir.join(format!("{stem}.html"));
-        std::fs::write(&html, page::Page::page(frame, theme)).unwrap();
-        let png = dir.join(format!("{stem}.png"));
-        if page::Page::shoot(chromium, &html, &png) {
-            std::fs::remove_file(&html).unwrap();
-            println!("screenshots: {}", png.display());
-            true
-        } else {
-            println!("screenshots: {} (no Chromium to shoot it)", html.display());
-            false
-        }
-    }
-
     /// The panes, dark and light, the mesh ones in every language.
     fn pane_shots(chromium: &str, out: &Path) -> bool {
         let filter = std::env::var("LOSOS_SHOT_FILTER").unwrap_or_default();
@@ -229,7 +217,7 @@ impl Shots {
                     } else {
                         format!("{name}-{lang}-{word}")
                     };
-                    shot_any |= Shots::write_shot(chromium, out, &stem, &frame(theme), theme);
+                    shot_any |= Page::write(chromium, out, &stem, &frame(theme), theme);
                 }
             }
             set_locale(Locale::En);
@@ -251,7 +239,7 @@ impl Shots {
                 set_locale(locale);
                 let frame = Shots::app_frame_route(route, PaneId::Mesh, theme);
                 let stem = format!("{name}-{}", locale.code());
-                shot_any |= Shots::write_shot(chromium, mdns, &stem, &frame, theme);
+                shot_any |= Page::write(chromium, mdns, &stem, &frame, theme);
             }
         }
         set_locale(Locale::En);

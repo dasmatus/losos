@@ -1,0 +1,14 @@
+query {
+  appsList {
+    available
+    apps {
+      release
+      title
+      runAs
+      frontPort
+      appPort
+      phase
+      message
+    }
+  }
+}

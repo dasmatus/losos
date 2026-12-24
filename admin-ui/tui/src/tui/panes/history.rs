@@ -1,7 +1,9 @@
 //! The History pane: the configuration's commits and where they went.
 
 use super::super::model::{Control, Job, PaneModel, Row, Section, Tone};
+use super::super::resources::Read;
 use super::{join_nonempty, loading_section, settings_base, short, Ctx, PaneId};
+use crate::graph::Ask;
 use crate::i18n::{format_iso, t};
 use crate::tr;
 use serde_json::Value;
@@ -9,7 +11,7 @@ use serde_json::Value;
 impl Ctx<'_> {
     pub(super) fn history(&self) -> PaneModel {
         let base = settings_base(PaneId::History);
-        let config = self.res.get("/api/config");
+        let config = self.res.get(Read::Box(Ask::ConfigHistory));
         if let Some(waiting) = loading_section("config", config) {
             return base.with(vec![waiting]);
         }

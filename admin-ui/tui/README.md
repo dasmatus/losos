@@ -91,7 +91,8 @@ The commands:
 | `losos key import <file.asc>` | keep a secret key that can sign and has an encryption subkey |
 | `losos key import --gpg <id>` | the same, exported from gpg |
 | `losos key list`, `losos key remove <fpr>` | the keys you keep |
-| `losos call <METHOD> <path> [json]` | one request; prints the inner status and the JSON, exits 1 on 400 or more |
+| `losos graph <document> [variables]` | one GraphQL question to a box, `-` to read it from stdin; prints the data as JSON, exits 1 when the box refuses any of it |
+| `losos call <METHOD> <path> [json]` | one request, which is how an edge is called; prints the inner status and the JSON, exits 1 on 400 or more |
 | `losos edge secret list` | the edge's sealed credentials |
 | `losos edge secret set <name>` | seal a new value, typed without echo or piped on stdin |
 | `losos edge reconcile` | have the edge write its routing config again now |

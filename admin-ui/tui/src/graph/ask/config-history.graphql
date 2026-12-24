@@ -1,0 +1,34 @@
+query {
+  configHistory {
+    repository {
+      owner
+      name
+      url
+    }
+    head {
+      sha
+      branch
+    }
+    log {
+      sha
+      when
+      subject
+    }
+    sync {
+      state
+      detail
+      syncedAt
+      remoteHead
+    }
+    upstream {
+      url
+      branch
+      report {
+        state
+        detail
+        syncedAt
+        remoteHead
+      }
+    }
+  }
+}

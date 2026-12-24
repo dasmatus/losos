@@ -4,10 +4,13 @@
 
 use std::sync::Mutex;
 
+use super::graph::Graph;
 use losos::envelope::{Answer, Transport};
 use losos::problem::Result;
 use serde_json::{json, Value};
 
+#[path = "edges.rs"]
+mod edges;
 #[path = "options.rs"]
 mod options;
 
@@ -16,6 +19,7 @@ const GIB: f64 = 1024.0 * 1024.0 * 1024.0;
 pub(crate) fn settings() -> Value {
     json!({
       "sharingMyStorage": false,
+      "sharingLocally": false,
       "hostName": "mattbox",
       "gpuEnable": false,
       "proxyEnable": false,
@@ -162,99 +166,10 @@ pub(crate) fn apps() -> Value {
     })
 }
 
-pub(crate) fn edge() -> Value {
-    json!({
-      "reachable": true,
-      "official": true,
-      "edges": [
-        {
-          "name": "register.losos.dasmat.us",
-          "official": true,
-          "url": "https://register.losos.dasmat.us",
-          "source": "configured"
-        }
-      ],
-      "lanSearched": true,
-      "configuredUrl": "https://register.losos.dasmat.us",
-      "checkedAt": 1_791_960_000,
-      "discovery": { "state": "found", "lastLookedAt": 1_791_960_000 }
-    })
-}
-
-/// GET /api/edge on a box built with `losos.edgeless`.
-pub(crate) fn edge_edgeless() -> Value {
-    json!({
-      "reachable": false,
-      "official": false,
-      "edges": [],
-      "lanSearched": false,
-      "configuredUrl": null,
-      "checkedAt": 1_791_960_000,
-      "edgeless": true
-    })
-}
-
-/// A browse in flight, nothing answered, no host named.
-pub(crate) fn edge_searching() -> Value {
-    json!({
-      "reachable": false,
-      "official": false,
-      "edges": [],
-      "lanSearched": false,
-      "configuredUrl": null,
-      "checkedAt": null,
-      "discovery": { "state": "searching", "lastLookedAt": null }
-    })
-}
-
-/// A LAN edge gateway that answered. No baked-in public host.
-pub(crate) fn edge_found_lan() -> Value {
-    json!({
-      "reachable": true,
-      "official": false,
-      "edges": [
-        {
-          "name": "office-edge",
-          "member": "office-edge",
-          "official": false,
-          "url": "http://edge.local:8443",
-          "source": "lan",
-          "tier": "secondary",
-          "latencyMs": 12,
-          "version": "0.6.0",
-          "tunnel": "edge.local:2333"
-        },
-        {
-          "name": "garage",
-          "member": "garage",
-          "official": false,
-          "url": "http://garage.local:8443",
-          "source": "lan",
-          "tier": "secondary",
-          "latencyMs": 48,
-          "tunnel": "garage.local:2333"
-        }
-      ],
-      "path": {
-        "name": "office-edge",
-        "url": "http://edge.local:8443",
-        "source": "lan",
-        "tunnel": "edge.local:2333",
-        "tier": "secondary",
-        "member": "office-edge"
-      },
-      "preferredUrl": "http://edge.local:8443",
-      "lanSearched": true,
-      "configuredUrl": null,
-      "checkedAt": 1_791_960_000,
-      "discovery": { "state": "found", "lastLookedAt": 1_791_960_000 }
-    })
-}
-
 pub(crate) fn box_route_searching(method: &str, path: &str, body: &Value) -> (u16, Value) {
     let p = path.split('?').next().unwrap_or(path);
     if method == "GET" && p == "/api/edge" {
-        return (200, edge_searching());
+        return (200, edges::searching());
     }
     box_route(method, path, body)
 }
@@ -262,7 +177,7 @@ pub(crate) fn box_route_searching(method: &str, path: &str, body: &Value) -> (u1
 pub(crate) fn box_route_found_lan(method: &str, path: &str, body: &Value) -> (u16, Value) {
     let p = path.split('?').next().unwrap_or(path);
     if method == "GET" && p == "/api/edge" {
-        return (200, edge_found_lan());
+        return (200, edges::found_lan());
     }
     box_route(method, path, body)
 }
@@ -444,7 +359,7 @@ pub(crate) fn box_route(method: &str, path: &str, body: &Value) -> (u16, Value) 
         ("GET", "/api/storage") => (200, storage()),
         ("GET", "/api/options") => (200, options()),
         ("GET", "/api/apps") => (200, apps()),
-        ("GET", "/api/edge") => (200, edge()),
+        ("GET", "/api/edge") => (200, edges::official()),
         _ => box_route_rest(method, path, body),
     }
 }
@@ -454,7 +369,7 @@ pub(crate) fn box_route(method: &str, path: &str, body: &Value) -> (u16, Value) 
 pub(crate) fn box_route_edgeless(method: &str, path: &str, body: &Value) -> (u16, Value) {
     let p = path.split('?').next().unwrap_or(path);
     if method == "GET" && p == "/api/edge" {
-        return (200, edge_edgeless());
+        return (200, edges::edgeless());
     }
     if method == "GET" && p == "/api/settings" {
         let mut s = settings();
@@ -494,6 +409,10 @@ fn box_route_rest(method: &str, path: &str, body: &Value) -> (u16, Value) {
             app["phase"] = json!("removing");
             (200, app)
         }
+        ("POST", "/api/edge/path") => (
+            200,
+            json!({ "cluster": null, "path": edges::found_lan()["path"], "preferredUrl": body["url"] }),
+        ),
         ("POST", "/api/backup/run") => (200, json!({ "job": "backup-1" })),
         ("GET", "/api/config") | ("POST", "/api/config/sync") => (200, config()),
         ("POST", "/api/config/update") => {
@@ -552,6 +471,7 @@ pub(crate) fn edge_route(method: &str, path: &str, body: &Value) -> (u16, Value)
 pub(crate) struct Fixture {
     route: fn(&str, &str, &Value) -> (u16, Value),
     pub calls: Mutex<Vec<(String, String, Value)>>,
+    graph: Graph,
 }
 
 impl Fixture {
@@ -559,17 +479,22 @@ impl Fixture {
         Fixture {
             route,
             calls: Mutex::new(Vec::new()),
+            graph: Graph::default(),
         }
     }
 }
 
 impl Transport for Fixture {
     fn request(&self, method: &str, path: &str, body: Value) -> Result<Answer> {
-        self.calls
-            .lock()
-            .unwrap()
-            .push((method.to_string(), path.to_string(), body.clone()));
-        let (status, body) = (self.route)(method, path, &body);
+        let mut calls = self.calls.lock().unwrap();
+        let graph = self.graph.answer((method, path, &body), self.route);
+        let (status, body) = if let Some((status, body, made)) = graph {
+            calls.extend(made);
+            (status, body)
+        } else {
+            calls.push((method.to_string(), path.to_string(), body.clone()));
+            (self.route)(method, path, &body)
+        };
         Ok(Answer {
             status,
             body,

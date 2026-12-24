@@ -1,0 +1,5 @@
+mutation ($text: String!) {
+  settingsApply(text: $text) {
+    job
+  }
+}

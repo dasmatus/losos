@@ -1746,8 +1746,8 @@
       },
       "GET /api/agents/tools": {
         "auth": true,
-        "out": "{\"tools\": [<MCP tool: name, description, inputSchema, annotations, _meta: {\"losos/method\", \"losos/path\", \"losos/kind\": \"read|write|destructive\", \"losos/secure\": bool, \"losos/query\": [...], \"losos/rawBody\": bool}>]}",
-        "note": "The box's API as MCP tools for AI agents, from backend/agents.json (src/agents/): only the tools whose routes the caller's sections reach. A destructive tool's inputSchema requires `confirm`, the tool's own name. The list is advice: every call is still checked as any other request."
+        "out": "{\"tools\": [<MCP tool: name, description, inputSchema, annotations, _meta: {\"losos/document\": \"<the GraphQL document>\", \"losos/kind\": \"read|write|destructive\", \"losos/secure\": bool}>]}",
+        "note": "The box's API as MCP tools for AI agents, from backend/agents.json (src/agents/): only the tools whose routes the caller's sections reach. A tool is called by sending its document to POST /api/graphql with its arguments as the variables. A destructive tool's inputSchema requires `confirm`, the tool's own name, which goes in the header X-Losos-Confirm and not in the variables. The list is advice: every call is still checked as any other request."
       },
       "GET /api/agents/grants": {
         "auth": true,

@@ -136,6 +136,8 @@ impl Syncing {
 mod tests {
     use std::path::Path;
 
+    use serde_json::json;
+
     use super::*;
 
     fn syncing(at: &Path, url: &str) -> Syncing {
@@ -156,9 +158,10 @@ mod tests {
             request.as_reader().read_to_string(&mut body).unwrap();
             let cookie = request.headers().iter().find(|h| h.field.equiv("Cookie"));
             let seen = format!("{} {} {body}", request.url(), cookie.unwrap().value);
-            let made = r#"{"cloud":{"user":"eva","appPassword":"one-two","path":"/x"}}"#;
+            let cloud = json!({ "user": "eva", "appPassword": "one-two", "path": "/x" });
+            let made = json!({ "data": { "deviceBackups": { "cloud": cloud, "repos": null } } });
             request
-                .respond(tiny_http::Response::from_string(made))
+                .respond(tiny_http::Response::from_string(made.to_string()))
                 .unwrap();
             seen
         });
@@ -173,10 +176,7 @@ mod tests {
         };
         syncing.ask(&window, "Eva’s phone").unwrap();
         let seen = box_side.join().unwrap();
-        assert!(
-            seen.starts_with("/api/devices/backups losos_session=s1 "),
-            "{seen}"
-        );
+        assert!(seen.starts_with("/api/graphql losos_session=s1 "), "{seen}");
         assert!(seen.contains(r#""only":"cloud""#), "{seen}");
         let kept = syncing.kept().unwrap().unwrap();
         assert_eq!(

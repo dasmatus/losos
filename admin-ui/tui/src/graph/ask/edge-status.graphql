@@ -1,0 +1,27 @@
+query {
+  edgeStatus {
+    reachable
+    official
+    edgeless
+    lanSearched
+    configuredUrl
+    checkedAt
+    preferredUrl
+    discovery {
+      state
+      lastLookedAt
+    }
+    path {
+      url
+    }
+    edges {
+      name
+      member
+      official
+      url
+      source
+      latencyMs
+      version
+    }
+  }
+}

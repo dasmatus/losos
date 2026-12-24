@@ -12,7 +12,7 @@ use super::model::{
     Confirm, ConfirmSpec, Control, EditTarget, Job, PaneModel, Row, Section, Span, Tone,
 };
 use super::panes::{cell, str_of, Ctx};
-use super::resources::Resource;
+use super::resources::{Read, Resource};
 use crate::i18n::{format_ago, format_iso, format_unix, t};
 use crate::num::{Float, Whole};
 use crate::theme::C;
@@ -218,7 +218,7 @@ impl Ctx<'_> {
     #[must_use]
     pub fn edge_overview(&self, cols: usize) -> PaneModel {
         let base = PaneModel::new(t("shell.nav.overview"), t("tui.edge.overviewSummary"));
-        let doc = match EdgePane::waiting(base.clone(), self.res.get("/overview")) {
+        let doc = match EdgePane::waiting(base.clone(), self.res.get(Read::EdgeOverview)) {
             Ok(v) => v,
             Err(model) => return model,
         };
@@ -276,7 +276,7 @@ impl Ctx<'_> {
     #[must_use]
     pub fn edge_secrets(&self) -> PaneModel {
         let base = PaneModel::new(t("tui.edge.secrets"), t("tui.edge.secretsSummary"));
-        let doc = match EdgePane::waiting(base.clone(), self.res.get("/secrets")) {
+        let doc = match EdgePane::waiting(base.clone(), self.res.get(Read::EdgeSecrets)) {
             Ok(v) => v,
             Err(model) => return model,
         };

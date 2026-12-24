@@ -6476,6 +6476,7 @@ dependencies = [
  "hex",
  "keyring",
  "losos-access",
+ "losos-graph",
  "miette",
  "num-traits",
  "percent-encoding",

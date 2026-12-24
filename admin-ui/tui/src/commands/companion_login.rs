@@ -4,6 +4,7 @@
 use super::{link, Io, Target};
 use crate::agents::companion::{self, Companion};
 use crate::envelope::Transport;
+use crate::graph::Ask;
 use crate::oidc::Granted;
 use crate::problem::Result;
 use crate::tr;
@@ -13,7 +14,7 @@ impl Io {
     /// sign-in nor the terminal's own will do.
     pub(super) fn companion_for(&mut self, host: &Target) -> Result<Companion> {
         if let Some(kept) = companion::get(self.keychain.as_ref(), &host.url)? {
-            if kept.tls_pin == host.tls_pin && link(self, &host.url)?.get("/api/me").is_ok() {
+            if kept.tls_pin == host.tls_pin && self.companion_known(host)? {
                 self.line(tr!("tui.agents.reusing", url = &host.url));
                 return Ok(kept);
             }
@@ -25,6 +26,11 @@ impl Io {
         companion::put(self.keychain.as_ref(), &made)?;
         self.line(tr!("tui.agents.signedIn", url = &host.url));
         Ok(made)
+    }
+
+    /// Whether the box still knows the kept companion.
+    fn companion_known(&self, host: &Target) -> Result<bool> {
+        Ok(link(self, &host.url)?.query(Ask::Whoami).is_ok())
     }
 
     /// From the terminal's sign-in to the same box. `None` without one, or

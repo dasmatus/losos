@@ -5,10 +5,10 @@
 //! plural choice follow the web UI's `lib/i18n.ts`: the form comes from the
 //! `count` variable, `{name}` from the variables, numbers as the language writes them.
 //!
-//! The language comes from `--lang`, else `LC_ALL`, `LC_MESSAGES` and `LANG`,
-//! the way a terminal program reads it: Slovak, German, else English.
+//! The language comes from `--lang`, else `LC_ALL`, `LC_MESSAGES` or `LANG`: Slovak, German, else English.
 
 mod auth;
+mod graph;
 mod menu_bar;
 mod messages;
 mod self_update;
