@@ -53,9 +53,13 @@ impl Builder {
                 self.objects.insert(declared.name.node.to_string());
             }
         }
+        // A service whose routes only read has no Mutation.
+        let writes = types
+            .iter()
+            .any(|declared| declared.name.node == "Mutation");
         let mut seen = BTreeSet::new();
         let mut roots = BTreeMap::from([("Query", Vec::new()), ("Mutation", Vec::new())]);
-        let mut schema = dynamic::Schema::build("Query", Some("Mutation"), None)
+        let mut schema = dynamic::Schema::build("Query", writes.then_some("Mutation"), None)
             .register(Scalar::new("JSON").description("Any JSON value."));
         for declared in types {
             let name = declared.name.node.to_string();
@@ -74,6 +78,7 @@ impl Builder {
                 _ => return Err(BadSchema::Kind(name)),
             }
         }
+        roots.retain(|name, _| writes || *name == "Query");
         for (name, fields) in roots {
             schema = schema.register(self.root(name, &fields)?);
         }

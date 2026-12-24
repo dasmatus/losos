@@ -76,6 +76,7 @@ async fn a_refusal_keeps_its_sentence_its_status_and_its_flags() {
     assert_eq!(answer["data"], Value::Null);
     let error = &answer["errors"][0];
     assert_eq!(error["message"], "no edge");
+    assert_eq!(error["path"], json!(["boxState"]));
     assert_eq!(
         error["extensions"],
         json!({ "edgeRequired": true, "status": 409 })
@@ -87,6 +88,7 @@ async fn a_missing_value_the_schema_promises_is_named() {
     let recorder = Recorder::new(200, json!({}));
     let answer = recorder.ask("{ boxState { mode } }", json!({})).await;
     assert_eq!(answer["errors"][0]["message"], "the answer has no mode");
+    assert_eq!(answer["errors"][0]["path"], json!(["boxState", "mode"]));
 }
 
 #[tokio::test]
@@ -142,4 +144,10 @@ fn a_root_field_needs_a_route_of_its_kind() {
             "{refused:?}"
         );
     }
+}
+
+#[test]
+fn a_service_may_have_nothing_to_write() {
+    let text = "type Query { a: String @route(is: \"GET /a\") }";
+    assert_eq!(Schema::parse(text).unwrap().routes().len(), 1);
 }

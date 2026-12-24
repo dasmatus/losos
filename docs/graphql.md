@@ -1,0 +1,74 @@
+# GraphQL and adding a route
+
+lososd serves its JSON routes as GraphQL at `/api/graphql`. Each root field
+calls one route. [Decision 0004](decisions/0004-graphql-over-the-routes.md)
+says why, and [the handbook](../handbook/docs/reference/api.md) shows how to
+call it.
+
+| Where | What |
+| --- | --- |
+| `backend/graph/` | `losos-graph`: reads the schema, checks the request, runs it. Knows no box route |
+| `backend/graphql/*.graphql` | the box's schema, one file per area |
+| `backend/graphql/kept.json` | the routes that are not a field, each with its reason |
+| `backend/src/graph.rs` | carries a field's call to lososd's own port, as the same caller |
+| `backend/src/http/routes_store/graph.rs` | the two routes, `GET` and `POST /api/graphql` |
+
+## Add a lososd route
+
+1. Write the route. New ones go in a plugin under `backend/plugins/`.
+2. Give it a line in `backend/sections.json`, which says who may call it.
+   The key is the method and the path as it is registered,
+   `"GET /api/jobs/{id}/logs": "admin"`. A route with no line is admin only.
+   nginx reads the file too.
+3. Give it a line in `backend/agents.json`: a tool under `tools`, or under
+   `never` with the reason AI tools do not get it. `public` and `internal`
+   routes need none.
+4. Give it a field in `backend/graphql/`, or a line in `kept.json` with the
+   reason it has none.
+
+```sh
+cargo test --manifest-path backend/Cargo.toml --lib graph
+cargo test --manifest-path backend/Cargo.toml --lib agents
+```
+
+The first fails when a route is in neither place or in both, the second does
+the same for `agents.json`.
+
+## Write the field
+
+```graphql
+extend type Query {
+  "A job's state and the end of what it wrote."
+  jobLogs(id: String!): Job! @route(is: "GET /api/jobs/{id}/logs")
+}
+```
+
+- **Query or Mutation.** A `GET` goes in `Query`, anything else in
+  `Mutation`. A `POST` that only reads goes in `Query` with
+  `@route(is: "POST /api/…", reads: true)`.
+- **Name.** The name of the route's tool in `agents.json`, in camel case:
+  `job_logs` is `jobLogs`. A test holds the two together.
+- **Arguments.** One named in the path fills it. `{path:.*}` takes the rest
+  of the path, slashes included, from the argument `path`. In a mutation, or
+  a `POST` that reads, `input` is the JSON body and `text` is a body of plain
+  text. Every other argument goes into the query string. A null one outside
+  the path is left out.
+- **Types.** Spell the fields as the JSON does. Only object and input types
+  are allowed: no enums, interfaces or unions. Byte counts and Unix times are
+  `Float`, because `Int` stops at 32 bits. `JSON` is for a value whose shape
+  is not known.
+- **`!`.** Only for a value the route always sends. When a promised value is
+  missing, the caller gets an error in its place.
+- **Descriptions.** A sentence on every root field, and on any other field
+  whose name does not say enough. Introspection shows them.
+
+A type may be declared once across all the files, and a file has the same
+200 line limit as any other. lososd reads the schema when it starts, and a
+schema that does not hold together stops it there. The tests catch that
+first.
+
+A field needs no check of its own. Do not add one: the route refuses the call
+and the refusal reaches the caller.
+
+A change to a `.graphql` file runs CI's Rust, evaluation and web UI lanes. A
+change to `backend/graph` runs the Rust lane.

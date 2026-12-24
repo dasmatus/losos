@@ -1,0 +1,84 @@
+# 0004 · GraphQL over the routes
+
+Status: accepted
+
+## Context
+
+lososd answers about 240 JSON routes. The admin pages, `losos`, AI
+tools and people's scripts all call them, and each caller learns the shape
+of an answer from somewhere else: TypeScript types, a doc comment, the Rust.
+A page that needs four answers makes four requests.
+
+Who may call a route is decided in one place, around the route itself:
+`backend/sections.json`, the guest and mute lists, what a person lets their
+AI tools do, schizo mode, the throttle and the audit log. An API that went
+around the routes would need all of it again.
+
+## Decision
+
+lososd serves its JSON API as one GraphQL schema, at `GET` and
+`POST /api/graphql`. `backend/graph` (`losos-graph`) is the engine and knows
+nothing about the box, so other LosOS services can use it.
+`backend/graphql/` holds the box's schema and `backend/src/graph.rs`
+connects the two.
+
+- **The schema is written by hand.** It is SDL, one `.graphql` file per area,
+  and `backend/build.rs` joins the files. Each field of `Query` and
+  `Mutation` names its route, `@route(is: "GET /api/state")`. The files are
+  the contract, with a sentence for each field, and a client generator can
+  read them without building any Rust.
+- **A field calls its route, not the function behind it.** The call goes over
+  loopback with the caller's own sign-in headers. A route in a WebAssembly
+  plugin or a relay to the edge is called the same way as one in lososd.
+- **The checks stay on the route.** `/api/graphql` asks only whether the box
+  knows the caller. Everything else is decided when the field's route is
+  called, so a field can do what its route can do for that person and no
+  more. A refusal comes back as an error with the route's own sentence and
+  its HTTP status in `extensions.status`.
+- **The schema is built when lososd starts**, with async-graphql's dynamic
+  schema. Derives would need a Rust type for each answer, and many routes
+  have none: they build JSON by hand, come from a plugin or pass on what the
+  edge said. Derives would also generate code for every type in a crate that
+  has to build in little memory. async-graphql still does the parsing, the
+  validation, the introspection and the execution.
+
+### What stays outside
+
+`backend/graphql/kept.json` lists every route that is not a field, with its
+reason:
+
+- standard protocols, whose clients expect them as they are. CAS is one.
+  Git, WebDAV, CalDAV and Matrix have their own addresses outside `/api/`;
+- file and picture bytes, in either direction;
+- live streams;
+- pages without JavaScript and the forms they send;
+- what a caller needs before sign-in, such as the health check and the claim;
+- calls by a computer with a token of its own, and the envelope that a
+  terminal's calls travel in.
+
+### Limits
+
+One request may call 32 routes, 4 of them at once. It may select 4,000
+fields with fragments written out, 16 levels deep. The size is counted
+before validation, because a few hundred bytes of nested fragments can
+stand for millions of fields. `POST` takes `application/json` only, a type a
+form on another site cannot send along with the cookie. `GET` refuses a
+mutation.
+
+## Consequences
+
+- Each field costs one more HTTP call over loopback, and one more pass
+  through the sign-in and section checks. Two fields on the same route are
+  two calls.
+- A field gets the route's whole answer and drops what was not asked for.
+  GraphQL saves the caller bytes and requests. It saves the box no work.
+- The schema and the Rust can drift apart, since nothing generates one from
+  the other. lososd's tests fail when a route in `backend/sections.json` is
+  neither a field nor in `kept.json`, when it is both, when the schema names
+  an unknown route, and when a field's name differs from the AI tool's for
+  the same route. They also fail when the files make no schema.
+- No test compares the types with what a route answers. A missing value the
+  schema promises becomes an error that names the field when someone asks for
+  it. A key the schema leaves out is never offered, and nothing reports it.
+  Whoever changes an answer changes the `.graphql` file with it.
+- A new route needs one more line. [graphql.md](../graphql.md) says which.

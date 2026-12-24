@@ -6,6 +6,7 @@
 mod answer;
 mod builder;
 mod field;
+mod place;
 mod request;
 mod route;
 mod schema;

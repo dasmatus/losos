@@ -24,5 +24,8 @@ percent-encoding = "2"
 [dev-dependencies]
 tokio = { version = "1", features = ["macros", "rt"] }
 
+[package.metadata.losos]
+std = "async-graphql, the parser and executor, and tokio's Semaphore need std"
+
 [lints]
 workspace = true
