@@ -82,7 +82,12 @@ Takto pridáte komentár za prihlásenú osobu:
 
 ```graphql
 mutation {
-  comment(input: { ref: "blog:ana/hello", title: "Hello", url: "/blog/ana/hello", body: "Nice post." }) {
+  comment(input: {
+    ref: "blog:ana/hello"
+    title: "Hello"
+    url: "/blog/ana/hello"
+    body: "Nice post."
+  }) {
     post { id }
   }
 }

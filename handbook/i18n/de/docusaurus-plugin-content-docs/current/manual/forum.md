@@ -87,7 +87,12 @@ So schreibst du einen Kommentar als die angemeldete Person:
 
 ```graphql
 mutation {
-  comment(input: { ref: "blog:ana/hello", title: "Hello", url: "/blog/ana/hello", body: "Nice post." }) {
+  comment(input: {
+    ref: "blog:ana/hello"
+    title: "Hello"
+    url: "/blog/ana/hello"
+    body: "Nice post."
+  }) {
     post { id }
   }
 }
