@@ -3,6 +3,8 @@
 //! engine's reading of it is checked before anything is written.
 
 use crate::beside::Beside;
+use crate::idle::Idle;
+use crate::kept::Kept;
 use crate::{Open, Result};
 use std::fs::{self, File};
 use std::io::Write as _;
@@ -25,7 +27,7 @@ impl Open {
     /// calls this first; one does the work and the others wait.
     ///
     /// # Errors
-    /// No room to keep the old file, or one [`Open::at`] refuses, left as is.
+    /// No room for the copy, SQLite still at work, or a file refused.
     pub fn carry(&self, path: &Path) -> Result<Carried> {
         let name = Beside::of(path).named(".turso");
         if fs::metadata(&name).is_ok_and(|mark| mark.len() > 0) {
@@ -41,7 +43,10 @@ impl Open {
         let found = path.exists();
         if found {
             Beside::of(path).give_back()?;
-            Self::keep(path)?;
+            // Any file closed here gives the lock up, so it is asked twice.
+            drop(Idle(path).hold(self.patience())?);
+            Kept::keep(path)?;
+            drop(Idle(path).hold(self.patience())?);
             self.clone().read_only().at(path)?.check(path)?;
             Beside::of(path).give_back()?;
         }
@@ -49,22 +54,5 @@ impl Open {
         mark.sync_all()?;
         Beside::of(path).folder()?.sync_all()?;
         Ok(if found { Carried::Over } else { Carried::New })
-    }
-
-    /// Copy the file and its log beside it. Each copy takes its name only
-    /// once it is whole.
-    fn keep(path: &Path) -> Result<()> {
-        let beside = Beside::of(path);
-        for (from, to) in [("-wal", ".before-turso-wal"), ("", ".before-turso")] {
-            let (from, to) = (beside.named(from), beside.named(to));
-            if to.exists() || !from.exists() {
-                continue;
-            }
-            let part = Beside::of(&to).named(".part");
-            fs::copy(&from, &part)?;
-            File::open(&part)?.sync_all()?;
-            fs::rename(&part, &to)?;
-        }
-        Ok(beside.folder()?.sync_all()?)
     }
 }

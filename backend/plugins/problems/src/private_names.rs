@@ -3,6 +3,7 @@
 //! whose names to take out.
 
 use crate::model::people_names;
+use alloc::{borrow::ToOwned, string::String, vec, vec::Vec};
 use serde_json::Value;
 
 /// The names a report's text is cleaned of.

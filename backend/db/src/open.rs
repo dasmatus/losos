@@ -1,5 +1,6 @@
 //! How a file is opened.
 
+use crate::guard::Guard;
 use crate::wait::Wait;
 use crate::{beside::Beside, header::Header, Connection, Error, Result};
 use std::path::Path;
@@ -41,6 +42,10 @@ impl Open {
         self
     }
 
+    pub(crate) fn patience(&self) -> Duration {
+        self.wait
+    }
+
     /// # Errors
     /// The engine's, a path that is not UTF-8, or a file that shrinks by
     /// itself (`auto_vacuum`) opened for writing: the engine damages one.
@@ -54,6 +59,9 @@ impl Open {
                         && why.to_string().contains("short read on WAL")
                         && start.elapsed() < self.wait =>
                 {
+                    std::thread::sleep(Duration::from_millis(20));
+                }
+                Err(Error::Busy(_)) if start.elapsed() < self.wait => {
                     std::thread::sleep(Duration::from_millis(20));
                 }
                 done => return done,
@@ -75,10 +83,11 @@ impl Open {
         // half made and call the file damaged, so they come in one by one.
         let turn = Beside::of(path).folder()?;
         turn.lock()?;
+        let guard = Guard::take(path, self.read_only)?;
         if !self.read_only {
             self.first_page(name)?;
         }
-        let connection = self.connect(name)?;
+        let connection = self.connect(name)?.guarded(guard);
         connection.query_row("SELECT count(*) FROM sqlite_schema", [], |_| Ok(()))?;
         if !self.read_only {
             Beside::of(path).give_back()?;

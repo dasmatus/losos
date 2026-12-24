@@ -1,0 +1,55 @@
+extend type Query {
+  "The person's own picture settings: blur and the nudity check."
+  picturesSettings: PictureSettings! @route(is: "GET /api/pictures")
+  "Whether pictures from a chat ID or mail address show at once for the person."
+  picturesSender(
+    "A chat ID or mail address."
+    id: String!
+  ): PictureSender! @route(is: "GET /api/pictures/sender")
+}
+
+extend type Mutation {
+  "Change the person's picture settings."
+  picturesSettingsSet(input: PicturesSettingsSetInput!): PictureSettings! @route(is: "POST /api/pictures")
+  "Trust a sender, whose pictures are then never blurred, or stop."
+  picturesTrust(input: PicturesTrustInput!): PictureSettings! @route(is: "POST /api/pictures/trust")
+}
+
+type PictureSettings {
+  blur: String!
+  "Chat IDs and mail addresses, in lower case."
+  trusted: [String!]!
+  nudityCheck: Boolean!
+  "Private details blacked out and asked about (components/details.tsx)."
+  detailsCheck: Boolean!
+  age: AgeMark
+  "Marked as a child: the warning stays on and `nobody` is refused."
+  child: Boolean!
+  "Marked as an adult: `nobody` may be chosen."
+  mayShowAll: Boolean!
+}
+
+type AgeMark {
+  age: String!
+  "A finished Binance purchase, or an administrator in People."
+  by: String!
+  "Seconds since 1970."
+  since: Float!
+}
+
+input PicturesSettingsSetInput {
+  blur: String
+  nudityCheck: Boolean
+  detailsCheck: Boolean
+}
+
+input PicturesTrustInput {
+  id: String!
+  trusted: Boolean!
+}
+
+type PictureSender {
+  shown: Boolean!
+  because: String
+  nudityCheck: Boolean!
+}

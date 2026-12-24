@@ -34,8 +34,10 @@ writeShellApplication {
     work=$(mktemp -d /var/tmp/losos-copy-db.XXXXXX)
     trap 'rm -rf -- "$work"' EXIT
     chown "$owner:$group" "$work"
+    # The backup's keys are in the environment, which the owner's other
+    # programs could read: nothing of it goes along.
     as_owner() {
-      setpriv --reuid "$owner" --regid "$group" --clear-groups \
+      env -i PATH="$PATH" setpriv --reuid "$owner" --regid "$group" --clear-groups \
         --inh-caps=-all --bounding-set=-all --no-new-privs -- "$@"
     }
     cd /

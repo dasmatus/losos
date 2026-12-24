@@ -1,4 +1,5 @@
 use super::*;
+use alloc::string::ToString;
 
 #[test]
 fn nothing_changed_is_an_empty_list() {
@@ -48,9 +49,9 @@ fn a_page_with_a_problem_is_refused_and_nothing_is_written() {
     assert_eq!(
         s.commits,
         [] as [(
-            std::string::String,
-            std::string::String,
-            std::vec::Vec<std::string::String>
+            alloc::string::String,
+            alloc::string::String,
+            alloc::vec::Vec<alloc::string::String>
         ); 0]
     );
 }
@@ -69,9 +70,9 @@ fn only_pages_blocks_json_lists_are_taken() {
     assert_eq!(
         s.commits,
         [] as [(
-            std::string::String,
-            std::string::String,
-            std::vec::Vec<std::string::String>
+            alloc::string::String,
+            alloc::string::String,
+            alloc::vec::Vec<alloc::string::String>
         ); 0]
     );
 }

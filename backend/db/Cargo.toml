@@ -28,8 +28,10 @@ search = ["turso/fts"]
 # The same pin as losos-hivemind-server, so the workspace holds one engine.
 turso = { version = "=0.9.0-pre.10", default-features = false, features = ["simd"] }
 rustix = { version = "1", features = ["fs"] }
+# Locks that belong to an open file, not to the process, which rustix lacks.
+nix = { version = "0.32", default-features = false, features = ["fs"] }
 thiserror = "2"
-anyhow = { workspace = true }
+anyhow = { workspace = true, features = ["std"] }
 
 [dev-dependencies]
 rusqlite = { version = "0.44", features = ["bundled"] }

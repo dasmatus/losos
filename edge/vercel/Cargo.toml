@@ -41,6 +41,9 @@ tracing-subscriber = { version = "0.3", features = ["env-filter"] }
 http-body-util = "0.1"
 futures-util = { version = "0.3", default-features = false }
 
+[package.metadata.losos]
+std = "the registrar's router as a Vercel Function, on tokio and Postgres"
+
 [lints]
 workspace = true
 

@@ -6,6 +6,8 @@
 
 use crate::host::Host;
 use crate::view::Ctx;
+use alloc::string::{String, ToString};
+use alloc::{format, vec::Vec};
 use losos_page::html::{el, Html};
 use losos_page::i18n::Var;
 use losos_page::icons;

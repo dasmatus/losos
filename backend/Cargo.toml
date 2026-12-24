@@ -8,9 +8,7 @@ description = "losos appliance control plane: the lososd daemon (D-Bus + admin H
 license = "AGPL-3.0-or-later"
 
 [build-dependencies]
-# build.rs parses the tree's sections.json and schema.json with serde_json,
-# the same reader the run time uses, at the same version it already links
-# here — one dependency, no lock churn for the build script to cause.
+# build.rs parses the tree's sections.json and schema.json with it.
 serde_json = "1"
 
 [dependencies]
@@ -18,12 +16,11 @@ serde_json = "1"
 # installer ISO), so it earns real --help and parse-time validation.
 clap = { version = "4", features = ["derive"] }
 
-# Wire formats. Every response is JSON with a field order fixed by schema.json.
+# Wire formats: JSON in schema.json's field order.
 serde = { version = "1", features = ["derive"] }
 serde_json = { version = "1", features = ["preserve_order"] }
 
-# Errors: thiserror for typed library errors, anyhow for context chains at the
-# binary edge (the CLI book's split).
+# thiserror for typed library errors, anyhow for context at the binary edge.
 thiserror = "2"
 anyhow = "1"
 
@@ -41,8 +38,7 @@ chrono = { version = "0.4", default-features = false, features = ["clock", "std"
 tracing = "0.1"
 
 # poll(2) on stdin, so the installer ISO's firmware menu can time out without
-# leaving a reader thread on the terminal. A safe wrapper, because the crate
-# forbids unsafe code; already in the lock file through tempfile.
+# leaving a reader thread on the terminal, through a safe wrapper.
 rustix = { version = "1", features = ["event", "fs", "process", "rand"] }
 
 # Ed25519 verification of an edge's identity (`edge.rs`): is the edge the box
@@ -56,17 +52,21 @@ k256 = { version = "0.14", default-features = false, features = ["ecdsa", "std"]
 sha3 = "0.12"
 tracing-subscriber = { version = "0.3", features = ["env-filter"] }
 # The `Stream` trait, to read an uploaded disk image off the request a chunk
-# at a time (`vm_upload.rs`) rather than holding gigabytes in memory. Already
-# in the lock file through actix-web.
+# at a time (`vm_upload.rs`). Already in the lock file through actix-web.
 futures-core = { version = "0.3", default-features = false }
 
 # Access tokens and the terminal client's envelope (docs/terminal-access.md).
 losos-access = { path = "access" }
+# The GraphQL API over lososd's own routes (src/graph.rs, graphql/).
+losos-graph = { path = "graph" }
 # Run-once jobs on the Swarm (src/jobs/), the same rules the edge runs.
 losos-jobs = { path = "jobs" }
 # Which edge to use (src/edge.rs), shared with LosOS Desktop's network machine.
 losos-edge-path = { path = "edge-path" }
 losos-db = { path = "db" }
+# The people, group and sign-in rules (src/people.rs, src/signon/), no_std.
+losos-people-core = { path = "people-core" }
+losos-sign-in-core = { path = "sign-in-core" }
 # losos-project/common's generic parts, shared with LosOS Desktop:
 losos-trace = { git = "https://github.com/losos-project/common", rev = "3f38aa1b1040a428c37cf07f2204f33283270a61" }
 losos-grow = { git = "https://github.com/losos-project/common", rev = "3f38aa1b1040a428c37cf07f2204f33283270a61" }
@@ -119,10 +119,6 @@ rusqlite = { version = "0.44", features = ["bundled"] }
 zip = { version = "9", default-features = false, features = ["deflate-flate2-zlib-rs"] }
 # The walk over the owner's files. Already in the lock file.
 walkdir = "3"
-# Password hashes for the people file Authelia signs people in against
-# (src/people.rs): argon2id in PHC form, the format Authelia reads. Already
-# in the lock file through the access crate.
-argon2 = "0.6"
 # Apps the builder writes are JSX (src/jsx.rs): parsed for the mistakes a
 # small model makes, then compiled to a plain script for the app frame, once,
 # on the box.
@@ -225,6 +221,9 @@ wit-component = "0.264"
 tokio = { version = "1", features = ["test-util"] }
 
 # Crate-wide lint policy, matching edge/registrar/Cargo.toml.
+[package.metadata.losos]
+std = "lososd and its sibling programs: actix-web, tokio, D-Bus, databases, files and processes; their rules move out into no_std crates"
+
 [lints]
 workspace = true
 

@@ -1,0 +1,165 @@
+extend type Query {
+  "Everyone with an account on the box, and the sections they can be given."
+  peopleList: People! @route(is: "GET /api/people")
+}
+
+extend type Mutation {
+  "Adds a person with their first password."
+  personAdd(input: NewPersonInput!): PostPerson! @route(is: "POST /api/people")
+  "Applies an assertion another box signed about a person."
+  personVouch(input: VouchInput!): VouchedPerson! @route(is: "POST /api/people/vouch")
+  "Replace someone's groups. Nobody changes their own, and the owner's stays."
+  personAccess(input: PersonAccessInput!): PersonAccess! @route(is: "POST /api/people/access")
+  "Sets someone's password."
+  personPasswordSet(input: PostPersonPasswordInput!): PostPersonPassword! @route(is: "POST /api/people/password")
+  "Stop someone signing in. Their files in LosOS Cloud and LosOS Repos stay."
+  personRemove(input: PersonRemoveInput!): PersonRemove! @route(is: "POST /api/people/remove")
+  "Mark someone as an adult or a child, or clear the mark."
+  personAge(input: PersonAgeInput!): PersonAge! @route(is: "POST /api/people/age")
+  "Save a custom role, and move everyone who holds it to its new sections."
+  roleSave(input: RoleSaveInput!): RoleSave! @route(is: "POST /api/roles")
+  "Remove a custom role; its holders keep only their own account."
+  roleRemove(input: RoleRemoveInput!): RoleRemove! @route(is: "POST /api/roles/remove")
+}
+
+type People {
+  "False on a box whose sign-in runs elsewhere; `people` is empty then."
+  standalone: Boolean!
+  "The caller's own name, null for the spare key."
+  you: String
+  "The parts of the box a person can be given one by one."
+  sections: [String!]!
+  "LosOS Login's rules."
+  rules: LoginRules!
+  "Roles saved under a name."
+  roles: [CustomRole!]!
+  people: [PersonEntry!]!
+}
+
+type LoginRules {
+  twoFactor: Boolean!
+  "A password runs out this many days after it was set; 0 never."
+  passwordDays: Int!
+}
+
+type CustomRole {
+  id: String!
+  name: String!
+  "Section names, without the `losos-` prefix."
+  sections: [String!]!
+}
+
+type PersonEntry {
+  name: String!
+  displayName: String!
+  email: String!
+  "losos-admins, losos-viewers, losos-<section>, and losos-owner for the person who claimed the box."
+  groups: [String!]!
+  disabled: Boolean!
+  "Has an authenticator app or a passkey on LosOS Login."
+  twoFactor: Boolean
+  "When their password was last set, in seconds since 1970."
+  passwordSetAt: Float
+  "What the rules hold them to their own account for."
+  locked: [String!]
+  "Their profile picture, banner and colour (`GET /api/profiles` has the rest)."
+  picture: String
+  banner: String
+  accent: String
+  role: String
+  roleName: String
+  muted: Hold
+  suspended: Hold
+  "Marked as an adult or a child (`GET /api/pictures`), or null."
+  age: AgeMark
+}
+
+type Hold {
+  at: Float!
+  by: String!
+  "When it ends by itself, in seconds since 1970; null until lifted."
+  until: Float
+  reason: String!
+}
+
+type PostPerson {
+  name: String!
+}
+
+input NewPersonInput {
+  name: String!
+  displayName: String
+  password: String!
+  groups: [String!]!
+}
+
+type VouchedPerson {
+  name: String!
+  issuer: String!
+  groups: [String!]!
+  sequence: Float!
+}
+
+input VouchInput {
+  "The signed assertion, JSON in a string."
+  assertion: String!
+}
+
+type PersonAccess {
+  name: String!
+  groups: [String!]!
+}
+
+input PersonAccessInput {
+  name: String!
+  groups: [String!]!
+}
+
+type PostPersonPassword {
+  name: String!
+  changed: Boolean!
+}
+
+input PostPersonPasswordInput {
+  name: String!
+  password: String!
+}
+
+type PersonRemove {
+  name: String!
+  removed: Boolean!
+}
+
+input PersonRemoveInput {
+  name: String!
+}
+
+type PersonAge {
+  name: String!
+  age: AgeMark
+}
+
+input PersonAgeInput {
+  name: String!
+  "adult or child; send null to clear the mark, since leaving it out is refused."
+  age: String
+}
+
+type RoleSave {
+  id: String!
+  roles: [CustomRole!]!
+}
+
+input RoleSaveInput {
+  id: String
+  name: String!
+  sections: [String!]!
+}
+
+type RoleRemove {
+  roles: [CustomRole!]!
+}
+
+input RoleRemoveInput {
+  id: String!
+}
