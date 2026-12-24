@@ -25,6 +25,10 @@ let
   # lososd's client secret's digest, made by losos-identity-setup
   # (modules/identity.nix) and handed to the unit as a credential.
   digestName = "oidc-lososd-digest";
+  rqlite = import ./login-rqlite-client.nix {
+    inherit (cfg) rqlite;
+    credentials = "%d";
+  };
   clients = import ./login-clients.nix {
     inherit pkgs;
     digestFile = "/run/credentials/losos-login.service/${digestName}";
@@ -62,7 +66,7 @@ in
             "--people ${peopleFile}"
           ]
           ++ lib.optional cfg.rqlite.enable
-            "--rqlite http://127.0.0.1:${toString cfg.rqlite.httpPort}"
+            rqlite.flags
           ++ lib.optional (!cfg.rqlite.enable)
             "--sessions /var/lib/losos-login/sessions.sqlite3"
           ++ [

@@ -12,13 +12,13 @@
     httpPort = lib.mkOption {
       type = lib.types.port;
       default = 4001;
-      description = "HTTP API port for rqlite.";
+      description = "HTTP API port for rqlite, on loopback only and behind a password and TLS.";
     };
 
     raftPort = lib.mkOption {
       type = lib.types.port;
       default = 4002;
-      description = "Raft consensus port for rqlite peers.";
+      description = "Raft consensus port for rqlite peers. Opened to the network only with advertiseAddr, and then only to the certificates in peerCertificates.";
     };
 
     nodeId = lib.mkOption {
@@ -30,13 +30,19 @@
     join = lib.mkOption {
       type = lib.types.listOf lib.types.str;
       default = [ ];
-      description = "Raft addresses (host:raftPort) of rqlite peers to join across Swarm nodes. Needs advertiseAddr.";
+      description = "Raft addresses (host:raftPort) of rqlite peers to join across Swarm nodes. Needs advertiseAddr, and this box must hold the same rqlite-password credential as they do.";
     };
 
     advertiseAddr = lib.mkOption {
       type = lib.types.nullOr lib.types.str;
       default = null;
-      description = "Host or IP the other rqlite nodes reach this one at. Unset, the store listens on loopback only.";
+      description = "Host or IP the other rqlite nodes reach this one at. Unset, the store listens on loopback only. Needs peerCertificates.";
+    };
+
+    peerCertificates = lib.mkOption {
+      type = lib.types.listOf lib.types.str;
+      default = [ ];
+      description = "Certificates of the other rqlite nodes, the only ones let in on the node port. Each is the base64 between the BEGIN and END lines of that box's /run/losos-login-rqlite/cert.pem, as one line.";
     };
   };
 }

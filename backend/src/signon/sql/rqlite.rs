@@ -1,6 +1,8 @@
-//! rqlite's HTTP API: parameterised execute and query, transactions,
-//! leader redirects and startup retries.
+//! rqlite's HTTP API: parameterised execute and query, transactions and
+//! startup retries. A node that does not lead passes a request on by
+//! itself, so nothing here follows a redirect with the password.
 
+use super::access::RqliteAt;
 use super::http::{Http, Reply};
 use super::json::Wire;
 use super::{SqlRow, SqlValue};
@@ -30,22 +32,28 @@ impl Retry {
 
 pub struct RqliteClient {
     base: Url,
+    access: RqliteAt,
+    http: Http,
 }
 
 impl RqliteClient {
-    /// Build a client for an `http://` rqlite base URL.
+    /// Build a client for the node at `access`.
     ///
     /// # Errors
-    /// When the URL cannot be parsed or is not `http://`.
-    pub fn new(url: &str) -> anyhow::Result<Self> {
-        let base = Url::parse(url)?;
-        if base.scheme() != "http" {
-            bail!("rqlite URL must use http://");
+    /// When the URL cannot be parsed or is not `https://`.
+    pub fn new(access: &RqliteAt) -> anyhow::Result<Self> {
+        let base = Url::parse(&access.url)?;
+        if base.scheme() != "https" {
+            bail!("rqlite URL must use https://");
         }
         if base.host_str().is_none() {
             bail!("rqlite URL must name a host");
         }
-        Ok(Self { base })
+        Ok(Self {
+            base,
+            access: access.clone(),
+            http: Http::default(),
+        })
     }
 
     fn endpoint(&self, suffix: &str) -> Url {
@@ -58,18 +66,8 @@ impl RqliteClient {
     }
 
     fn send(&self, method: &str, suffix: &str, body: Option<&[u8]>) -> anyhow::Result<Reply> {
-        let mut url = self.endpoint(suffix);
-        for _ in 0..=3 {
-            let reply = Http::send(method, &url, body)?;
-            if matches!(reply.status, 301 | 302 | 307 | 308) {
-                if let Some(location) = &reply.location {
-                    url = url.join(location)?;
-                    continue;
-                }
-            }
-            return Ok(reply);
-        }
-        bail!("too many redirects from rqlite")
+        self.http
+            .send(&self.access, method, &self.endpoint(suffix), body)
     }
 
     fn retrying<T>(mut work: impl FnMut() -> anyhow::Result<T>) -> anyhow::Result<T> {

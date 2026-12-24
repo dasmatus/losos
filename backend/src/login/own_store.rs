@@ -7,7 +7,7 @@
 use super::sqlite_file::SqliteFile;
 use super::Factors;
 use crate::signon::factor::rows::Rows;
-use crate::signon::sql::SqlDb;
+use crate::signon::sql::{RqliteAt, SqlDb};
 
 /// `losos-login`'s factor store.
 pub(super) enum OwnStore {
@@ -21,8 +21,8 @@ impl OwnStore {
         OwnStore::File(file)
     }
 
-    pub(super) fn rqlite(url: &str) -> anyhow::Result<OwnStore> {
-        Ok(OwnStore::Rqlite(SqlDb::open_rqlite(url)?))
+    pub(super) fn rqlite(access: &RqliteAt) -> anyhow::Result<OwnStore> {
+        Ok(OwnStore::Rqlite(SqlDb::open_rqlite(access)?))
     }
 
     /// `name`'s factors; none before `losos-login` made its file.

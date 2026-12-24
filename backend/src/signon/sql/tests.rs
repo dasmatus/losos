@@ -1,7 +1,6 @@
 //! Store and Grants lifecycles against the mock rqlite node.
 
 use super::mock::Mock;
-use super::SqlDb;
 use crate::signon::factor::rows::PasskeyRow;
 use crate::signon::lifetime::Lifetime;
 use crate::signon::oauth::device_rows::{Answer, Pending};
@@ -13,7 +12,7 @@ use crate::signon::store::Store;
 #[test]
 fn store_lifecycle_over_rqlite() {
     let mock = Mock::start();
-    let store = Store::rqlite(&mock.url).expect("store");
+    let store = Store::rqlite(&mock.access).expect("store");
     let token = store
         .begin("eva", Level::OneFactor, false, 1000)
         .expect("begin");
@@ -80,13 +79,12 @@ fn store_lifecycle_over_rqlite() {
             Ok(())
         })
         .expect("rows");
-    assert!(SqlDb::open_rqlite("https://example.invalid").is_err());
 }
 
 #[test]
 fn grants_lifecycle_over_rqlite() {
     let mock = Mock::start();
-    let grants = Grants::rqlite(&mock.url).expect("grants");
+    let grants = Grants::rqlite(&mock.access).expect("grants");
     let pending = Pending {
         digest: "code-digest".into(),
         user_code: "ABCD-EFGH".into(),

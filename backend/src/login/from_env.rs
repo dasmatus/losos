@@ -4,6 +4,7 @@ use std::path::{Path, PathBuf};
 
 use super::own_store::OwnStore;
 use super::{sqlite_file, Login};
+use crate::signon::sql::RqliteAt;
 
 /// Where the login files live when nothing else is given.
 #[derive(Clone, Copy)]
@@ -22,14 +23,14 @@ impl Fallback {
 }
 
 impl Login {
-    /// The files in `dir` with factor storage at `url` in rqlite.
+    /// The files in `dir` with factor storage in the rqlite at `access`.
     ///
     /// # Errors
-    /// When `url` is not a usable `http://` rqlite URL.
-    pub fn with_rqlite(dir: impl Into<PathBuf>, url: &str) -> anyhow::Result<Login> {
+    /// When the URL is not an `https://` one.
+    pub fn with_rqlite(dir: impl Into<PathBuf>, access: &RqliteAt) -> anyhow::Result<Login> {
         Ok(Login {
             dir: dir.into(),
-            store: OwnStore::rqlite(url)?,
+            store: OwnStore::rqlite(access)?,
             lock: std::sync::Mutex::new(()),
         })
     }
@@ -41,15 +42,11 @@ impl Login {
         let dir = people
             .parent()
             .map_or_else(|| PathBuf::from(Fallback::Dir.path()), Path::to_path_buf);
-        let rqlite = std::env::var("LOSOS_LOGIN_RQLITE_URL")
-            .ok()
-            .filter(|url| !url.is_empty());
-        let store = rqlite.and_then(|url| match OwnStore::rqlite(&url) {
-            Ok(store) => Some(store),
-            Err(error) => {
-                tracing::error!(?error, "bad LOSOS_LOGIN_RQLITE_URL");
-                None
-            }
+        let rqlite = RqliteAt::from_env()
+            .and_then(|access| access.as_ref().map(OwnStore::rqlite).transpose());
+        let store = rqlite.unwrap_or_else(|error| {
+            tracing::error!(?error, "bad LOSOS_LOGIN_RQLITE_URL");
+            None
         });
         let store = store.unwrap_or_else(|| {
             OwnStore::new(sqlite_file::SqliteFile::from_env(

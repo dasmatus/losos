@@ -747,8 +747,7 @@
       };
 
       # Run one with `nix build .#checks.x86_64-linux.<name>`. Each file says
-      # at its top what it asserts. Most boot VMs, which CI (no KVM) never
-      # builds.
+      # at its top what it asserts. Most boot VMs, which CI never builds.
       # LosOS Office's VM tests are listed in nix/tests/office-checks.nix.
       checks.${system} = import ./nix/tests/office-checks.nix { inherit pkgs; } // {
         # The Bend law gate (nix/bend.nix): every law LAWS.bend states must
@@ -827,6 +826,7 @@
         losos-wait-game = import ./nix/tests/wait-game.nix { inherit pkgs; };
         losos-identity = import ./nix/tests/identity.nix { inherit pkgs; };
         losos-login = import ./nix/tests/login.nix { inherit pkgs; };
+        losos-login-rqlite = import ./nix/tests/login-rqlite.nix { inherit pkgs; };
         losos-chat = import ./nix/tests/chat.nix { inherit pkgs; };
         losos-chat-gifs = import ./nix/tests/chat-gifs.nix { inherit pkgs; };
         # LosOS Contacts: the book in LosOS Cloud, vCard in and out, and the
