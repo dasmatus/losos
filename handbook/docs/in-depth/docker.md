@@ -305,7 +305,8 @@ without lososd, in `losos-mesh-swarm`.
 
 A worker that is promoted becomes a manager only once the others reach its
 port 2377. When they do not, Docker stops its Swarm, and a locked one does not
-start again by itself, so lososd restarts the daemon until it gets in.
+start again by itself, so lososd restarts the daemon until it gets in. It
+tries again at once, then waits longer each time, up to ten minutes.
 
 If the key is lost, for instance because the TPM was cleared, nothing can
 open that box's copy again. The same goes for a power cut in the moment

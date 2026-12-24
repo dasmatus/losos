@@ -3,38 +3,10 @@
 //! that comes back locked (a reboot, a crash, a rebuild) is unlocked with
 //! it. Docker makes the key, so autolock is only left on once it is sealed.
 
-use super::{Account, Daemon, Engine as _, Swarm, Unlocking};
+use super::{Account, Daemon, Engine as _, LockState, Retry, Swarm, Unlocking};
 use crate::credentials::{Credentials, Status};
 use anyhow::Context as _;
 use std::time::Duration;
-
-/// Where a pass found the lock, or left it.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum LockState {
-    /// No manager here, so nothing to lock.
-    Nothing,
-    /// A manager whose Swarm locks, with the key sealed on this box.
-    Locked,
-    /// The daemon was locked and took the key.
-    Opened,
-    /// The daemon is locked and this box has no key that fits: its copy of
-    /// the Swarm cannot be read again.
-    Lost,
-    /// The key fits, but Docker gave up on its Swarm: it needs a restart.
-    Stopped,
-}
-
-impl LockState {
-    fn said(self) -> &'static str {
-        match self {
-            Self::Nothing => "no manager runs here",
-            Self::Locked => "the Swarm locks at rest and its key is sealed",
-            Self::Opened => "unlocked the Swarm after a restart",
-            Self::Lost => "the Swarm is locked and no key on this box opens it",
-            Self::Stopped => "the other managers did not reach this one; restarting docker-mesh",
-        }
-    }
-}
 
 /// The mesh daemon, the credential store, and the key sealed last.
 pub struct SwarmLock {
@@ -43,6 +15,7 @@ pub struct SwarmLock {
     sealed: Option<String>,
     /// The last pass had to turn autolock off again.
     refused: bool,
+    retry: Retry,
 }
 
 impl SwarmLock {
@@ -63,21 +36,23 @@ impl SwarmLock {
         Duration::from_secs(if self.refused { 60 } else { 5 })
     }
 
-    /// The lock of `engine`, its key kept in `store`.
+    /// The lock of `engine`, its key kept in `store`, its tries in `retry`.
     #[must_use]
-    pub fn new(engine: Daemon, store: Credentials) -> Self {
+    pub fn new(engine: Daemon, store: Credentials, retry: Retry) -> Self {
         Self {
             engine,
             store,
             sealed: None,
             refused: false,
+            retry,
         }
     }
 
     /// The mesh daemon's lock over the box's own store.
     #[must_use]
     pub fn of_mesh() -> Self {
-        Self::new(Daemon::of(Account::Mesh), crate::credentials::from_env())
+        let store = crate::credentials::from_env();
+        Self::new(Daemon::of(Account::Mesh), store, Retry::of_mesh())
     }
 
     /// Run passes on a thread of their own for the life of the daemon.
@@ -178,20 +153,30 @@ impl SwarmLock {
         let Some(key) = self.stored()? else {
             return Ok(LockState::Lost);
         };
+        if !self.retry.is_due() {
+            return Ok(LockState::Waiting);
+        }
         Ok(match self.engine.unlock(&key)? {
-            Unlocking::Opened => LockState::Opened,
+            Unlocking::Opened => {
+                self.retry.clear();
+                LockState::Opened
+            }
             Unlocking::WrongKey => LockState::Lost,
             Unlocking::Stopped => LockState::Stopped,
         })
     }
 
-    /// Restart a daemon that stopped its Swarm, so that it is locked and
-    /// unlocked anew: this is how a promoted worker gets in on a later try.
+    /// Restart a daemon that stopped its Swarm and count the try: this is
+    /// how a promoted worker gets in later, after a longer wait each time.
     ///
     /// # Errors
     /// systemctl refuses.
     pub fn settle(&self, state: LockState) -> anyhow::Result<LockState> {
         if state == LockState::Stopped {
+            // Without a count it waits less; without a restart it stays out.
+            if let Err(error) = self.retry.count() {
+                tracing::warn!("swarm: the restart could not be counted: {error}");
+            }
             self.engine.restart_mesh()?;
         }
         Ok(state)
