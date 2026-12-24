@@ -40,6 +40,18 @@ fn an_insertion_disturbs_only_nearby_chunks() {
     .check();
 }
 
+/// One long fixed input: a short one's chunk count varies too much from
+/// seed to seed to pin the average.
+#[test]
+fn chunks_average_between_four_and_five_kib() {
+    let data = noise(4 * 1024 * 1024, 99);
+    let average = data.len() / data.chunk_bounds().len();
+    assert!(
+        (4096..=5120).contains(&average),
+        "chunks average {average} bytes"
+    );
+}
+
 #[tear_pbt::test(runs = 60)]
 fn blobs_round_trip_their_bytes() {
     property(
