@@ -4,20 +4,19 @@
 # and asserts on the merged option values, so `nix flake check --no-build`
 # (CI's eval job) fails the moment one of them drifts, at zero build cost.
 #
-# Each entry here is a bug that was once true on main for weeks without a
-# test turning red. They are asserted
-# against the *published* flake — the one with no modules/install-target.nix
-# — because that is the shape in which the defaults are load-bearing: it is
-# what a `github:` upgrade URI evaluates on a box whose live files could not
-# be read. (With --impure, which the nightly upgrade and lososd pass, the
-# box's own install-target.nix and overrides.nix win; this check runs pure,
-# so it sees neither.) A developer's checkout that carries an
-# install-target.nix of its own would make the unlock-mode assertions read
-# that file instead; that file is written by the installer onto the box and
-# is not meant to be in a working tree. The keyfile half of the unlock story
-# (the secret is baked, the chip is not asked) is nix/tests/install.nix's; the
-# TPM half end to end (format, enrol, reboot, unlock from swtpm) is
-# nix/tests/tpm.nix's.
+# Each entry here is a bug that was once true on main for weeks without a test
+# turning red. They are asserted against the *published* flake — the one with
+# no modules/install-target.nix — because that is the shape in which the
+# defaults are load-bearing: it is what a `github:` upgrade URI evaluates on a
+# box whose live files could not be read. (With --impure, which the nightly
+# upgrade and lososd pass, the box's own install-target.nix and overrides.nix
+# win; this check runs pure, so it sees neither.) A developer's checkout that
+# carries an install-target.nix of its own would make the unlock-mode
+# assertions read that file instead; that file is written by the installer
+# onto the box and is not meant to be in a working tree. The keyfile half of
+# the unlock story (the secret is baked, the chip is not asked) is
+# nix/tests/install.nix's; the TPM half end to end (format, enrol, reboot,
+# unlock from swtpm) is nix/tests/tpm.nix's.
 {
   pkgs,
   self,
@@ -191,6 +190,7 @@ assert must
 assert import ./invariants/hardening.nix { inherit lib config must; };
 assert import ./invariants/flake-sources.nix { inherit lib config must self pkgs; };
 assert import ./invariants/machines.nix { inherit lib mesh must; };
+assert import ./invariants/udev-rules.nix { inherit lib config must; };
 # GRUB's limit is only set under `losos.bios`, which the published flake has
 # off; asserting it here would read the module's default. nix/tests/install.nix
 # boots the BIOS path and is where that half is exercised.
