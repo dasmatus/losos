@@ -2,6 +2,7 @@
 
 use super::Trust;
 use crate::setup::long_date::LongDate;
+use alloc::format;
 use losos_page::html::{el, El};
 use losos_page::icons;
 use losos_page::ui;

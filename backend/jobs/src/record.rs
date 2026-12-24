@@ -1,5 +1,6 @@
 //! What is remembered about a job, and what to do about it next.
 
+use alloc::string::String;
 use serde::{Deserialize, Serialize};
 
 use crate::{Ask, Seen, State};

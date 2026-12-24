@@ -48,7 +48,7 @@ in
     };
     # The branch's vendor hash before the merge:
     # "sha256-MIa0Y+5/IYXF9Sk3KLIAqsSlw/9S1Z4EIBT0ZKgXROE="
-    hash = "sha256-mLWWhtaaf9wdBvBg4uMtJ7vOv6HyXyDUAnA8dKvU7rI=";
+    hash = "sha256-KKmcEDZaZsIMR+lM8VSNpIll9Otjx9C4G8pSdkI+KpI=";
   };
 
   # The C libraries come from the crates Cargo.lock names, as in every

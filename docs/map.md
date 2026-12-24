@@ -30,8 +30,9 @@ devenv, the git hooks and CI take their crate lists from it.
 |---|---|---|
 | `backend` | `lososd`, the control plane; `losos-ctl`, its command half | the appliance |
 | `backend/access` | the terminal envelope: OpenPGP, signed calls, tokens | `backend`, `edge/registrar`, `edge/vercel`, `admin-ui/tui`, LosOS Desktop (by git) |
+| `backend/access-core` | the rules under it, `no_std`: tokens, the sealed call, a gateway's checks | `backend/access`, which re-exports them |
 | `backend/edge-path` | the edge path rule lososd ships to the edge | `backend`, LosOS Desktop (by git) |
-| `backend/graph` | GraphQL over a service's routes: schema files, fields bound to routes, limits | `edge/graph`, `edge/registrar` |
+| `backend/graph` | the GraphQL engine: a schema whose fields each call a route | `backend`, `edge/graph`, `edge/registrar` |
 | `backend/plugins` | the plugin SDK and one crate per area (virtual workspace) | lososd loads them as wasm components |
 | `edge/graph` | the edge's GraphQL schema and the requests boxes make with it | `backend`, `edge/registrar`, `edge/vercel` |
 | `edge/registrar` | the master-proxy registrar: orders, the market, passports | the edge |
@@ -55,7 +56,7 @@ SQLite rather than a Turso client are recorded in
 | You are changing | It lives in | Its gate |
 |---|---|---|
 | an appliance service or option | `modules/*.nix` | the VM test that boots it (`nix/tests/`), `check-eval` |
-| a lososd route | `backend/src/`, permissions in `backend/sections.json` | `backend`'s tests, the `discovery` and admin VM tests |
+| a lososd route ([steps](graphql.md#add-a-lososd-route)) | `backend/src/`, permissions in `backend/sections.json`, its GraphQL field in `backend/graphql/` | `backend`'s tests, the `discovery` and admin VM tests |
 | an admin page or pane | `admin-ui/app/src/` | Playwright (`bun run test:browser`), the `ui` lane |
 | a `losos-ctl` command | `backend/src/bin/losos-ctl.rs` | `backend`'s tests, the `ctl` lane |
 | the installer or boot path | `backend/src/installer*`, `modules/installer.nix`, `modules/disko.nix` | `nix/tests/iso-install.nix` (the real install), the `install` lane |

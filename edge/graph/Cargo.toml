@@ -21,5 +21,8 @@ serde_json = { version = "1", features = ["preserve_order"] }
 [dev-dependencies]
 tokio = { version = "1", features = ["macros", "rt"] }
 
+[package.metadata.losos]
+std = "losos-graph and async-graphql, the parser and executor, need std"
+
 [lints]
 workspace = true

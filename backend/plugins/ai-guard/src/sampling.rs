@@ -1,5 +1,6 @@
 //! What Ollama's `/api/chat` is asked with, per mode.
 
+use alloc::{vec, vec::Vec};
 use serde_json::{json, Value};
 
 /// Whether the model reasons before it answers.

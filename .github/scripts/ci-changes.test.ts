@@ -58,6 +58,25 @@ test("a backend source change: rust, narrowed without --pr only", async () => {
   expect(pr.ui).toBe("false");
 });
 
+test("the GraphQL schema: rust, eval and the web UI, with --pr too", async () => {
+  for (const args of [[], ["--pr"]]) {
+    const out = await runCiChanges(["backend/graphql/box.graphql"], args);
+    expect(out.full).toBe("false");
+    for (const lane of ["rust", "eval", "ui"]) expect(out[lane]).toBe("true");
+    const kept = await runCiChanges(["backend/graphql/kept.json"], args);
+    for (const lane of ["rust", "eval"]) expect(kept[lane]).toBe("true");
+  }
+});
+
+test("the GraphQL crate: rust for its source, eval too for its manifest", async () => {
+  const source = await runCiChanges(["backend/graph/src/schema.rs"], ["--pr"]);
+  expect(source.rust).toBe("true");
+  expect(source.eval).toBe("false");
+  expect(source.ui).toBe("false");
+  const manifest = await runCiChanges(["backend/graph/Cargo.toml"], ["--pr"]);
+  for (const lane of ["rust", "eval"]) expect(manifest[lane]).toBe("true");
+});
+
 test("a sheets-core bump (tear's manifest) turns tear on", async () => {
   const out = await runCiChanges(["backend/tear/Cargo.toml"]);
   expect(out.tear).toBe("true");

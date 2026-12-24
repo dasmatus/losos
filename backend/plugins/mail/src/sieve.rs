@@ -14,9 +14,13 @@
 //! message with the flags set before `fileinto` (Stalwart applies none set
 //! after it), and `keep` when it stays in the inbox.
 
-use serde::{Deserialize, Serialize};
+use alloc::string::{String, ToString};
+use alloc::{format, vec::Vec};
+use core::fmt::Write as _;
 use serde_json::Value;
-use std::fmt::Write as _;
+
+mod filter;
+pub use filter::{Condition, Field, Filter, Match};
 
 /// The script's name on the server.
 pub const SCRIPT_NAME: &str = "losos";
@@ -29,55 +33,6 @@ pub const MAX_CONDITIONS: usize = 10;
 /// The longest name or condition text, in characters.
 pub const MAX_TEXT: usize = 200;
 
-/// What a condition looks at.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "lowercase")]
-pub enum Field {
-    /// The sender's address or name.
-    From,
-    /// A recipient, in To or Cc.
-    To,
-    Subject,
-}
-
-/// `field` contains `value`, letter case aside.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(deny_unknown_fields)]
-pub struct Condition {
-    pub field: Field,
-    pub value: String,
-}
-
-/// Whether every condition must hold, or one is enough.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
-#[serde(rename_all = "lowercase")]
-pub enum Match {
-    #[default]
-    All,
-    Any,
-}
-
-/// One filter.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase", deny_unknown_fields)]
-pub struct Filter {
-    pub name: String,
-    #[serde(default = "yes")]
-    pub enabled: bool,
-    #[serde(default, rename = "match")]
-    pub match_: Match,
-    pub conditions: Vec<Condition>,
-    /// The folder the message goes to, by id; `None` leaves it in the
-    /// inbox. The bin is a folder like any other, which is how a filter
-    /// deletes.
-    #[serde(default)]
-    pub move_to: Option<String>,
-    #[serde(default)]
-    pub mark_read: bool,
-    #[serde(default)]
-    pub flag: bool,
-}
-
 fn yes() -> bool {
     true
 }
@@ -86,8 +41,8 @@ fn yes() -> bool {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Invalid(pub String);
 
-impl std::fmt::Display for Invalid {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+impl core::fmt::Display for Invalid {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
         f.write_str(&self.0)
     }
 }

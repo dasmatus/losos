@@ -1,8 +1,9 @@
-//! The first run without a script, at `/basic/setup`: the script page's
-//! five steps (admin-ui/app/src/screens/Wizard.tsx), each its own page.
-//! Two cookies hold what that page keeps in memory: how far it is
-//! ([`progress`]) and the spare key. The password is in neither: it signs in
-//! to LosOS Login while the form that carried it is answered.
+//! The first run without a script, at `/basic/setup`: the script page's five
+//! steps (admin-ui/app/src/screens/Wizard.tsx), each its own page. Two cookies
+//! hold how far it is ([`progress`]) and the spare key; the password is in
+//! neither, as it signs in while the form that carried it is answered.
+
+use alloc::{format, string::ToString, vec::Vec};
 
 mod cells;
 mod choose;
@@ -29,8 +30,7 @@ use crate::host::{Direct, Forwarded, Host, Named};
 use crate::{view, web};
 use choose::Waiting;
 use facts::Facts;
-use losos_page::i18n::Messages;
-use losos_page::ui::Toast;
+use losos_page::{i18n::Messages, ui::Toast};
 use losos_plugin::{Request, Response};
 use progress::Step;
 use serde_json::Value;

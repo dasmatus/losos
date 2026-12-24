@@ -61,6 +61,7 @@ pub mod fake;
 pub mod fleet;
 pub mod forge;
 pub mod forum;
+pub mod graph;
 pub mod grow;
 pub mod guard;
 pub mod hardware_order;

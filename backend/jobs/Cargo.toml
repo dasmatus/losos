@@ -12,9 +12,9 @@ description = "Run-once jobs on a Docker Swarm: the request, the service, the st
 license = "AGPL-3.0-or-later"
 
 [dependencies]
-serde = { version = "1", features = ["derive"] }
-serde_json = { version = "1", features = ["preserve_order"] }
-thiserror = "2"
+serde = { workspace = true }
+serde_json = { workspace = true }
+thiserror = { workspace = true }
 
 [lints]
 workspace = true

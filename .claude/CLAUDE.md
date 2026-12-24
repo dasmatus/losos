@@ -42,8 +42,10 @@ root, one `Cargo.lock`, one vendored copy in `nix/rust-workspace.nix`;
 forbids `unsafe_code`: `backend/` (lososd +
 losos-ctl), `backend/jobs` (run-once jobs on the Swarm, pure, shared by lososd and the
 registrar), `backend/access` (the terminal envelope, a path dependency of
-lososd, the registrar and the client), `backend/graph` (`losos-graph`, GraphQL over a
-service's routes), `backend/edge-path` (lososd's edge
+lososd, the registrar and the client) over `backend/access-core` (its
+`no_std` rules), `backend/machine` over `backend/machine-core`,
+`backend/graph` (`losos-graph`, GraphQL over a service's routes),
+`backend/edge-path` (lososd's edge
 path rule, also read by LosOS Desktop's network machine), `backend/hivemind`
 and `backend/hivemind-server`, `backend/volumes`, `backend/plugins/*`
 (lososd's WebAssembly plugins, their SDK and WIT, linted for the host and
@@ -179,6 +181,16 @@ one hash, `installFor "<package>"`, the `nodeModules` passthru); `nix/tests/admi
   plugins so far;
   `nix/tests/plugins.nix` boots them with a browser that takes the PR's screenshots
   (`nix/tests/screens/`, reusable by any VM test).
+- `backend/graph` (`losos-graph`) + `backend/graphql/` + `backend/src/graph.rs`:
+  lososd's JSON API as GraphQL at `GET` and `POST /api/graphql`
+  (`docs/graphql.md`, `docs/decisions/0005-graphql-over-the-routes.md`). The
+  schema is hand-written SDL; each root field names its route with
+  `@route(is: "GET /api/state")` and calls it over loopback with the caller's
+  own headers, so sections, guests, mutes, AI-tool grants and the audit log
+  are decided on the route alone: never check in a field. A new route needs a
+  field, or a reason in `kept.json`, beside its `sections.json` and
+  `agents.json` lines; `backend/src/graph/tests.rs` fails otherwise. Limits
+  (32 calls, 4 at once, 4,000 fields, depth 16) are in `schema.rs`.
 - `admin-ui/app`: React 19 + Tailwind SPA on real paths, bundled by Bun. Its `dist/`
   is the front nginx vhost's root (`try_files … /index.html`), `/api/*` is
   proxied to lososd. Palette in `src/styles/tokens.css`.
@@ -892,7 +904,10 @@ one hash, `installFor "<package>"`, the `nodeModules` passthru); `nix/tests/admi
     baseline at all no `allow`/`expect`, no `unsafe`, and `[lints]
     workspace = true` in every member. The old findings of the first four
     are counted in `nix/cargo-rules.json`, which only falls
-    (`cargo losos-rules --update`). Never add to it.
+    (`cargo losos-rules --update`). Never add to it. A crate is also
+    `#![no_std]` with `alloc`, or its `[package.metadata.losos]` says why not
+    (`std`, `std-dependency`; `docs/decisions/0004-no-std-by-default.md`);
+    `--bare` (`check-no-std`) builds the `no_std` ones for `wasm32v1-none`.
 28. Two of them hold for TypeScript too: doc comments of five lines at
     most, and enums instead of SCREAMING_CASE top-level constants.
     `nix/check-rules.ts` (pre-commit, `check-rules`, CI's `pins` job) fails

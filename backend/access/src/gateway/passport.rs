@@ -20,180 +20,32 @@
 //! not-after: 1798761600
 //! ```
 
-use std::collections::BTreeMap;
-use std::fmt::Write as _;
-
+use losos_access_core::gateway::passport::Payout;
+pub use losos_access_core::gateway::passport::{Owner, PassportError, Statement};
 use pgp::composed::{Deserializable, DetachedSignature, SignedPublicKey};
 use pgp::types::KeyDetails;
 
 use crate::fingerprint_hex;
 
-pub const PREFIX: &str = "losos-gateway-passport-v1";
-const MAX_STATEMENT: usize = 4096;
-const MAX_NETWORKS: usize = 16;
-
-#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
-pub enum PassportError {
-    #[error("the passport statement is malformed: {0}")]
-    Statement(String),
-    #[error("the owner's key is unusable: {0}")]
-    Key(String),
-    #[error("the owner's signature does not verify")]
-    Signature,
-    #[error("the passport expired")]
-    Expired,
-}
-
-/// What the owner signed.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Statement {
-    pub url: String,
-    /// The gateway's Ed25519 public key, 64 lower-case hex characters.
-    pub edge_key: String,
-    /// Network name to the owner's payout address there.
-    pub owner_payouts: BTreeMap<String, String>,
-    pub not_after: i64,
-}
-
-fn bad(why: impl Into<String>) -> PassportError {
-    PassportError::Statement(why.into())
-}
+pub const PREFIX: &str = Statement::heading();
 
 /// A network name: lower-case letters, digits and dashes.
 #[must_use]
 pub fn network_ok(name: &str) -> bool {
-    !name.is_empty()
-        && name.len() <= 32
-        && name
-            .bytes()
-            .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'-')
+    Payout::network_ok(name)
 }
 
 /// A payout address in the shape its network uses: `0x` and 40 hex digits
 /// on an EVM network, 32 to 44 base58 characters on Solana.
 #[must_use]
 pub fn address_ok(network: &str, address: &str) -> bool {
-    if network.starts_with("solana") {
-        (32..=44).contains(&address.len())
-            && address
-                .bytes()
-                .all(|b| b.is_ascii_alphanumeric() && !matches!(b, b'0' | b'O' | b'I' | b'l'))
-    } else {
-        address.len() == 42
-            && address.starts_with("0x")
-            && address[2..].bytes().all(|b| b.is_ascii_hexdigit())
-    }
+    Payout { network, address }.address_ok()
 }
 
 /// The address as compared: EVM hex in lower case, Solana as written.
 #[must_use]
 pub fn normalize_address(network: &str, address: &str) -> String {
-    if network.starts_with("solana") {
-        address.to_string()
-    } else {
-        address.to_ascii_lowercase()
-    }
-}
-
-impl Statement {
-    /// The text an owner signs.
-    #[must_use]
-    pub fn render(&self) -> String {
-        let mut out = format!("{PREFIX}\nurl: {}\nedge-key: {}\n", self.url, self.edge_key);
-        for (network, address) in &self.owner_payouts {
-            let _ = writeln!(out, "owner-payout {network}: {address}");
-        }
-        let _ = writeln!(out, "not-after: {}", self.not_after);
-        out
-    }
-
-    /// Parse the exact text that was signed: every line, in order, nothing
-    /// else, and just what [`Statement::render`] writes back, so two readers
-    /// never see two different statements in the same bytes.
-    /// # Errors
-    /// Why the passport does not hold.
-    pub fn parse(text: &str) -> Result<Statement, PassportError> {
-        if text.len() > MAX_STATEMENT {
-            return Err(bad("longer than a passport can be"));
-        }
-        let mut lines = text.lines();
-        if lines.next() != Some(PREFIX) {
-            return Err(bad(format!("the first line must be {PREFIX}")));
-        }
-        let field = |line: Option<&str>, key: &str| -> Result<String, PassportError> {
-            line.and_then(|l| l.strip_prefix(key))
-                .and_then(|l| l.strip_prefix(": "))
-                .map(str::to_string)
-                .ok_or_else(|| bad(format!("expected the {key} line")))
-        };
-        let url = field(lines.next(), "url")?;
-        if !(url.starts_with("http://") || url.starts_with("https://"))
-            || url.ends_with('/')
-            || url.contains(char::is_whitespace)
-        {
-            return Err(bad("the url must be http(s) with no trailing slash"));
-        }
-        let edge_key = field(lines.next(), "edge-key")?;
-        if edge_key.len() != 64
-            || !edge_key
-                .bytes()
-                .all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b))
-        {
-            return Err(bad("the edge key must be 64 lower-case hex characters"));
-        }
-        let mut owner_payouts = BTreeMap::new();
-        let mut not_after = None;
-        for line in lines {
-            if let Some(rest) = line.strip_prefix("owner-payout ") {
-                let (network, address) = rest
-                    .split_once(": ")
-                    .ok_or_else(|| bad("an owner-payout line needs a network and an address"))?;
-                if !network_ok(network) || !address_ok(network, address) {
-                    return Err(bad(format!("not a payout address on {network}: {address}")));
-                }
-                if owner_payouts
-                    .insert(network.to_string(), address.to_string())
-                    .is_some()
-                {
-                    return Err(bad(format!("{network} is named twice")));
-                }
-            } else if let Some(v) = line.strip_prefix("not-after: ") {
-                if not_after.is_some() {
-                    return Err(bad("not-after is named twice"));
-                }
-                not_after = Some(
-                    v.parse::<i64>()
-                        .map_err(|_| bad("not-after is not a number"))?,
-                );
-            } else {
-                return Err(bad(format!("an unknown line: {line}")));
-            }
-        }
-        if owner_payouts.is_empty() || owner_payouts.len() > MAX_NETWORKS {
-            return Err(bad("name between one and sixteen owner payout addresses"));
-        }
-        let statement = Statement {
-            url,
-            edge_key,
-            owner_payouts,
-            not_after: not_after.ok_or_else(|| bad("the not-after line is missing"))?,
-        };
-        if statement.render() != text {
-            return Err(bad(
-                "not in the canonical form (field order, one newline each)",
-            ));
-        }
-        Ok(statement)
-    }
-}
-
-/// The person behind a passport, as their key names them.
-#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
-pub struct Owner {
-    /// Upper-case hex, no spaces.
-    pub fingerprint: String,
-    /// The primary user id, `Name <email>` as the owner wrote it.
-    pub user_id: String,
+    Payout { network, address }.normalized()
 }
 
 fn key_err(e: impl std::fmt::Display) -> PassportError {
@@ -265,11 +117,7 @@ pub fn verify(
     if !signed_by(&key, signature, statement.as_bytes()) {
         return Err(PassportError::Signature);
     }
-    let parsed = Statement::parse(statement)?;
-    if now >= parsed.not_after {
-        return Err(PassportError::Expired);
-    }
-    Ok((parsed, owner))
+    Ok((Statement::in_force(statement, now)?, owner))
 }
 
 #[cfg(test)]
