@@ -96,12 +96,18 @@ in
           manager="user@$(id -u docker-mesh).service"
           systemctl stop losos-docker-mesh.path losos-docker-mesh.service "$manager" || true
           pkill -KILL -u docker-mesh || true
-          if [ "$(realpath -e "$to")" = "$to" ]; then
+          # A link there is docker-mesh's doing: remove the link itself,
+          # which leaves nothing for the path unit to start the daemon on.
+          for part in "$mesh" "$mesh/data" "$to"; do
+            if [ -L "$part" ]; then
+              rm -f "$part"
+              echo "removed a link docker-mesh left at $part" >&2
+            fi
+          done
+          if [ -d "$to" ] && [ "$(realpath -e "$to")" = "$to" ]; then
             rm -rf "$to.old"
             mv -T "$to" "$to.old"
             echo "docker-mesh has left the mesh's Swarm"
-          else
-            echo "docker-mesh's Swarm is behind a link; left where it is" >&2
           fi
           systemctl start --no-block "$manager" losos-docker-mesh.path || true
         fi
