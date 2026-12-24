@@ -31,6 +31,8 @@ assert must (!(has "/persist" [ "noexec" ]))
   "/persist is noexec: /nix is on it, so the box cannot run anything";
 assert must (has "/boot" [ "nosuid" "nodev" "noexec" ])
   "/boot is mounted without nosuid,nodev,noexec";
+assert must (lib.hasInfix "nosuid,nodev,noexec /var" (toString (config.systemd.services.losos-var-noexec.serviceConfig.ExecStart or "")))
+  "/var is not remounted nosuid,nodev,noexec: a file a service was made to write could be run";
 assert must (exposed == [ ])
   "these services see every process on the box (no ProtectProc): ${toString exposed}";
 assert must (config.security.apparmor.enable && config.security.apparmor.policies ? losos-container && config.security.apparmor.policies ? losos-container-vm)

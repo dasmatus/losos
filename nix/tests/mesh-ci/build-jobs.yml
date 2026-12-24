@@ -9,6 +9,7 @@ recipe:
           trust: KEY
       - run: test -f "${{ steps.pm.outputs.archive }}" && echo "archive ${{ steps.pm.outputs.archive }}"
       - run: mkdir -p out && cp "${{ steps.pm.outputs.archive }}" out/ && echo built > out/note.txt
+      - run: cp "$(readlink -f "$(command -v bash)")" made && ./made -c 'echo "a program ran from the checkout"' && rm made
       - uses: actions/upload-artifact@v4
         with:
           name: recipe
