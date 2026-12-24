@@ -1,0 +1,123 @@
+extend type Query {
+  "The Mesh CI jobs this box sent, their logs from the offsets given."
+  ciJobs(input: CiJobsInput!): CiJobs! @route(is: "POST /ci/jobs", reads: true)
+}
+
+extend type Mutation {
+  "Join the edge's mesh: the Swarm worker token and the manager's address."
+  clusterJoin(input: ClusterJoinInput!): ClusterJoined! @route(is: "POST /cluster/join")
+  "A local edge lists its boxes to the official edge it relays through."
+  relay(input: RelayInput!): Relay! @route(is: "POST /relay")
+  "What a runner says about a Mesh CI job it took. Answers whether to stop."
+  ciUpdate(input: CiUpdateInput!): CiUpdated! @route(is: "POST /ci/update")
+  "Stop a Mesh CI job this box sent."
+  ciCancel(input: CiCancelInput!): Boolean! @route(is: "POST /ci/cancel")
+}
+
+input ClusterJoinInput {
+  "The box's own id: an edge enrols no box under another name."
+  node_name: String!
+  share_compute: Boolean
+  "The hours other people's work may run, `HH:MM` in `window_tz`."
+  window_start: String
+  window_end: String
+  window_tz: String
+  host_vms: Boolean
+  node_id: String
+}
+
+type ClusterJoined {
+  server_addr: String!
+  token: String!
+  node_name: String!
+}
+
+input RelayInput {
+  tenants: [RelayTenantInput!]!
+  gateway: String
+  cluster: String
+}
+
+input RelayTenantInput {
+  id: String!
+  hostname: String!
+  pass: String
+  tls: [String!]
+}
+
+type Relay {
+  accepted: [RelayAccepted!]!
+  refused: [RelayRefused!]!
+  "The custom domains the official edge routes to these boxes."
+  routes: [RelayRoute!]!
+  "The other gateways of the same site."
+  members: [RelayMember!]!
+}
+
+type RelayAccepted {
+  id: String!
+  hostname: String!
+  tunnel_port: Float!
+}
+
+type RelayRefused {
+  id: String!
+  reason: String!
+}
+
+type RelayRoute {
+  id: String!
+  domain: String!
+}
+
+type RelayMember {
+  site: String!
+  gateway: String!
+  cluster: String @omitted
+  boxes: Float!
+  seen_ago_secs: Float!
+}
+
+input CiUpdateInput {
+  id: String!
+  "What the job wrote since the last report."
+  log: String
+  "queued, running, success, failure, error or cancelled."
+  state: String
+  exitCode: Int
+  outputs: JSON
+}
+
+type CiUpdated {
+  cancel: Boolean!
+}
+
+input CiJobsInput {
+  jobs: [CiJobInput!]!
+}
+
+input CiJobInput {
+  id: String!
+  logFrom: Float
+}
+
+type CiJobs {
+  jobs: [CiJob!]!
+}
+
+type CiJob {
+  id: String!
+  state: String!
+  runner: String @omitted
+  exitCode: Float @omitted
+  createdAt: Float!
+  startedAt: Float @omitted
+  finishedAt: Float @omitted
+  outputs: JSON @omitted
+  log: String!
+  logLen: Float!
+}
+
+input CiCancelInput {
+  id: String!
+}

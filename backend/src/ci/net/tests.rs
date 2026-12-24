@@ -25,3 +25,5 @@ fn a_job_goes_to_the_edge_in_the_registrar_s_names() {
     .unwrap();
     assert_eq!(claimed.job.timeout_secs, 600);
 }
+
+mod edge;

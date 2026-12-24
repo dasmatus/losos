@@ -27,12 +27,14 @@
 
 use std::time::{Duration, Instant};
 
+use losos_edge_graph::Who;
 use miette::{miette, Context, IntoDiagnostic, Result};
 use serde::{Deserialize, Serialize};
 use tracing::{info, warn};
 
 use crate::action::Action;
 use crate::announce::jitter;
+use crate::edge_client::{Answered, EdgeClient};
 use crate::opts::JoinOpts;
 
 /// First retry delay, and the value backoff resets to.
@@ -102,6 +104,7 @@ pub async fn run(opts: JoinOpts) -> Result<()> {
         .build()
         .into_diagnostic()
         .context("build HTTP client")?;
+    let client = EdgeClient::new(client);
 
     let token = tokio::fs::read_to_string(&opts.token_file)
         .await
@@ -118,7 +121,6 @@ pub async fn run(opts: JoinOpts) -> Result<()> {
         ));
     }
 
-    let url = format!("{base}/cluster/join");
     let deadline = Instant::now() + GIVE_UP_AFTER;
     let mut backoff = BACKOFF_MIN;
 
@@ -134,7 +136,7 @@ pub async fn run(opts: JoinOpts) -> Result<()> {
             host_vms: opts.host_vms,
             node_id: opts.node_id.as_deref(),
         };
-        match attempt(&client, &url, &request).await {
+        match attempt(&client, base, &request).await {
             Ok(response) => return finish(&opts, response).await,
             Err(Fault::Permanent(e)) => return Err(e),
             Err(Fault::Retryable(reason)) => {
@@ -164,30 +166,27 @@ enum Fault {
 /// not up yet, or its mesh credentials are not in place yet) and any transport
 /// failure are retryable; everything else is not.
 async fn attempt(
-    client: &reqwest::Client,
-    url: &str,
+    client: &EdgeClient,
+    base: &str,
     request: &ClusterJoinReq<'_>,
 ) -> Result<ClusterJoinResp, Fault> {
-    let response = match client.post(url).json(request).send().await {
-        Ok(r) => r,
-        Err(e) => return Err(Fault::Retryable(format!("{e}"))),
+    let who = Who {
+        appliance_id: request.appliance_id,
+        token: request.token,
     };
-    let status = response.status();
+    let answer = client.post(base, "/cluster/join", request, who).await;
+    let Answered { status, body } = answer.map_err(|e| Fault::Retryable(e.to_string()))?;
     if status.is_server_error() {
         // The edge's body is a fixed string per status, so it is safe to log
         // and is the only diagnostic an operator gets from the appliance side.
-        let body = response.text().await.unwrap_or_default();
         return Err(Fault::Retryable(format!("edge returned {status}: {body}")));
     }
     if !status.is_success() {
-        let body = response.text().await.unwrap_or_default();
         return Err(Fault::Permanent(miette!(
             "the edge refused this appliance's mesh enrolment with {status}: {body}"
         )));
     }
-    response
-        .json::<ClusterJoinResp>()
-        .await
+    serde_json::from_str(&body)
         .map_err(|e| Fault::Permanent(miette!("the edge's join response did not parse: {e}")))
 }
 

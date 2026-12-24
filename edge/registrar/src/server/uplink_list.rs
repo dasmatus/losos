@@ -5,11 +5,13 @@ use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 use std::time::Duration;
 
+use losos_edge_graph::Who;
 use miette::{miette, Context, IntoDiagnostic, Result};
 
 use super::{record_hub_routes, write_main_cluster, AppState, Secondary, TenantEntry};
 use crate::action::Action;
 use crate::config::UplinkService;
+use crate::edge_client::EdgeClient;
 use crate::relay::{self, RelayReq, RelayResp, RelayTenant};
 use crate::secondary::ClusterFile;
 
@@ -68,17 +70,23 @@ impl AppState {
         (listed, services)
     }
 
-    /// Ask the hub at `url` to relay `body`'s boxes, keep the routes and
+    /// Ask the hub at `hub` to relay `body`'s boxes, keep the routes and
     /// members it answers with, and return the ids it accepted.
     pub(super) async fn post_relay(
         &self,
-        client: &reqwest::Client,
-        url: &str,
+        client: &EdgeClient,
+        hub: &str,
         body: &RelayReq,
     ) -> Result<HashSet<String>> {
-        match client.post(url).json(body).send().await {
-            Ok(r) if r.status().is_success() => {
-                let resp: RelayResp = r.json().await.into_diagnostic().context("parse /relay")?;
+        let who = Who {
+            appliance_id: &body.appliance_id,
+            token: &body.token,
+        };
+        match client.post(hub, "/relay", body, who).await {
+            Ok(r) if r.status.is_success() => {
+                let resp: RelayResp = serde_json::from_str(&r.body)
+                    .into_diagnostic()
+                    .context("parse /relay")?;
                 for refused in &resp.refused {
                     tracing::warn!(
                         target: Action::Uplink.target(),
@@ -91,8 +99,8 @@ impl AppState {
                 write_main_cluster(self, &resp.members).await;
                 Ok(resp.accepted.into_iter().map(|a| a.id).collect())
             }
-            Ok(r) => Err(miette!("hub {url} answered {}", r.status())),
-            Err(e) => Err(miette!("hub {url}: {e}")),
+            Ok(r) => Err(miette!("hub {hub}/relay answered {}", r.status)),
+            Err(e) => Err(miette!("hub {hub}/relay: {e}")),
         }
     }
 }

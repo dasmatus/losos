@@ -33,6 +33,10 @@ starý prestane platiť.
 Stránka odpovedá na adrese edge v lokálnej sieti, na tej, podľa ktorej ho
 zariadenia nachádzajú, napríklad `http://<edge>.local:8443/manage/`.
 
+Skripty môžu tie isté údaje čítať a tie isté zmeny robiť cez GraphQL na
+`POST /manage/api/graphql`, s kľúčom na správu ako tokenom Bearer. Trasy s JSON,
+ktoré volá samotná stránka, zostávajú vedľa neho.
+
 ## Prihlásenie
 
 Stránka si vypýta kľúč na správu a overí ho na edge, až potom pokračuje.

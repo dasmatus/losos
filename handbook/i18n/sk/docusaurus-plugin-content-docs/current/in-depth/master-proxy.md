@@ -83,6 +83,40 @@ Nastavte `losos.edgeGateway.tunnel.enable = true` a voľby `losos.edgeGateway.*`
 cez mDNS. `registrarUrl` a `tunnelEndpoint` nastavte iba ako voliteľnú
 náhradu, keď edge nie je v tej istej LAN.
 
+## API edge {#the-edges-api}
+
+Zariadenie hovorí s registrarom na edge cez HTTP: registruje sa, posiela
+heartbeaty, pripája sa do mesh a obchoduje na trhu. Registrar odpovedá na
+GraphQL na `POST /graphql`, na tej istej adrese ako jeho staršie trasy s JSON.
+Schéma je v
+[`edge/graph/graphql/`](https://github.com/dasmatus/losos/tree/main/edge/graph/graphql)
+a každé pole v nej uvádza trasu, ktorú zastupuje.
+
+Zariadenie podpisuje požiadavku svojím id a tokenom v `extensions`, nikdy nie v
+samotnom dopyte. Tento príklad prečíta účet zariadenia `matt` na trhu. Token sa
+číta zo súboru a do curl ide cez štandardný vstup, takže nie je v žiadnom
+príkazovom riadku:
+
+```sh
+jq -n --rawfile token /run/secrets/tenant-matt '{
+  query: "{ marketAccount { mode sales { id } } }",
+  extensions: { appliance_id: "matt", token: ($token | rtrimstr("\n")) }
+}' | curl -sS -H 'Content-Type: application/json' --data-binary @- \
+  https://register.example.com/graphql
+```
+
+Výsledok je v odpovedi pod `data`. Odmietnutie je pod `errors`: v `message` je
+veta samotnej trasy a v `extensions.status` jej stavový kód HTTP.
+
+Niektoré trasy zostávajú, ako sú. Prenosy súborov nesú bajty, Tang a restic
+majú vlastné protokoly a na `/health`, `/tunnel-pin` a `/passport` sa
+zariadenie pýta skôr, než edge dôveruje. Všetky aj s dôvodom uvádza
+`kept.json` vedľa schémy.
+
+Staršie trasy s JSON odpovedajú ako doteraz, takže zariadenie so staršou verziou
+LosOS funguje ďalej. Novšie zariadenie ich volá vtedy, keď edge ešte GraphQL
+nemá.
+
 ## Tunel {#the-tunnel}
 
 Zariadenie udržiava s edge jedno spojenie QUIC na porte UDP 2333

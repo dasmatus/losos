@@ -33,6 +33,10 @@ working.
 The page answers at the edge's address on the local network, the one boxes
 find it by, for example `http://<edge>.local:8443/manage/`.
 
+Scripts can read the same data and make the same changes with GraphQL at
+`POST /manage/api/graphql`, with the manage key as a Bearer token. The JSON
+routes the page itself calls stay beside it.
+
 ## Signing in
 
 The page asks for the manage key and checks it with the edge before it goes

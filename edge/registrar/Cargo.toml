@@ -63,6 +63,12 @@ futures-util = { version = "0.3", default-features = false }
 losos-access = { path = "../../backend/access" }
 # Run-once jobs on the mesh's Swarm (src/server/jobs.rs), shared with lososd.
 losos-jobs = { path = "../../backend/jobs" }
+# The edge's GraphQL (`server/graph.rs`): its schema, which the boxes read
+# from the same files, and the crate every LosOS service serves GraphQL with.
+losos-edge-graph = { path = "../graph" }
+losos-graph = { path = "../../backend/graph" }
+# Calls the edge's own router in-process, one route per GraphQL field.
+tower = { version = "0.5", default-features = false, features = ["util"] }
 # The credential a box's check makes for a gateway's TPM (`passport check`);
 # the version losos-access uses, so no second copy.
 rand = "0.10"

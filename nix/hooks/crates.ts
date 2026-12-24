@@ -49,6 +49,12 @@ export function hookCratesFor(files: string): string[] {
       want.add("admin-ui/tui");
     }
     if (f.startsWith("backend/jobs/")) for (const c of ["backend", "edge/registrar", "edge/vercel"]) want.add(c);
+    // The edge's schema, which the registrar serves and lososd asks, and the
+    // crate it is served with.
+    if (f.startsWith("backend/graph/")) want.add("edge/graph");
+    if (f.startsWith("backend/graph/") || f.startsWith("edge/graph/")) {
+      for (const c of ["backend", "edge/registrar", "edge/vercel"]) want.add(c);
+    }
     if (f.startsWith("backend/plugins/")) want.add("backend");
     if (f === "Cargo.toml" || f === "Cargo.lock") for (const c of hookCrates()) want.add(c); // the workspace's
     if (f.startsWith("edge/registrar/")) want.add("edge/vercel");

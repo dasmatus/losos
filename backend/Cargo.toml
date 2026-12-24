@@ -62,6 +62,8 @@ futures-core = { version = "0.3", default-features = false }
 
 # Access tokens and the terminal client's envelope (docs/terminal-access.md).
 losos-access = { path = "access" }
+# The edge's GraphQL as a box asks it, from the files the edge serves.
+losos-edge-graph = { path = "../edge/graph" }
 # Run-once jobs on the Swarm (src/jobs/), the same rules the edge runs.
 losos-jobs = { path = "jobs" }
 # The path rule, which edge to use (src/edge.rs re-exports it): its own crate
@@ -128,11 +130,6 @@ argon2 = "0.6"
 # on the box.
 oxc = { version = "0.163", default-features = false, features = ["transformer", "codegen", "semantic"] }
 
-# Profile pictures and banners (src/profiles.rs): decoded, turned upright,
-# cropped, scaled and encoded again, so no camera tag (a photo's position
-# among them) is ever stored. PNG, JPEG, GIF and WebP in; PNG and JPEG out.
-# The `image` dependency itself is declared once, below with LosOS Cloud's
-# thumbnails, whose decoders are a superset of these.
 # Live editing in LosOS Cloud (src/cloud/collab/): yrs is the Rust port of
 # Yjs, the CRDT the editor runs in the browser, and speaks its binary
 # format and sync protocol. similar diffs a file written outside the editor
@@ -213,6 +210,8 @@ pgp = { version = "0.22", default-features = false }
 sha1 = "0.11"
 
 [dev-dependencies]
+# Runs the edge's schema against every call the box makes (src/edge_call/).
+losos-graph = { path = "graph" }
 # The CLI book's integration-testing trio: run the real binary, assert on its
 # output, and give it a throwaway filesystem.
 assert_cmd = "2"
