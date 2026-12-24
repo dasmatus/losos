@@ -3,6 +3,7 @@
 
 use serde::Deserialize;
 
+use super::key::ReleaseKey;
 use crate::problem::Problem;
 
 /// The parts of a GitHub release this client reads.
@@ -25,6 +26,30 @@ pub struct MatchedAssets {
     pub binary_name: String,
     pub binary_url: String,
     pub sha256_url: String,
+    /// The signature over the checksum file, which names the binary.
+    pub signature_url: Option<String>,
+}
+
+/// The computer a release is fetched for, and the key it must be signed with.
+#[derive(Debug, Clone)]
+pub struct Machine {
+    pub os: String,
+    pub arch: String,
+    pub key: Option<ReleaseKey>,
+}
+
+impl Machine {
+    /// This computer, with the key this build carries.
+    ///
+    /// # Errors
+    /// When that key cannot be read.
+    pub fn this() -> Result<Machine, Problem> {
+        Ok(Machine {
+            os: std::env::consts::OS.into(),
+            arch: std::env::consts::ARCH.into(),
+            key: ReleaseKey::built_in()?,
+        })
+    }
 }
 
 impl Release {
@@ -88,10 +113,13 @@ impl Release {
                 ),
             ));
         };
+        let signature_name = format!("{checksum_name}.sig");
+        let signature = self.assets.iter().find(|one| one.name == signature_name);
         Ok(MatchedAssets {
             binary_name: binary.name.clone(),
             binary_url: binary.browser_download_url.clone(),
             sha256_url: checksum.browser_download_url.clone(),
+            signature_url: signature.map(|one| one.browser_download_url.clone()),
         })
     }
 

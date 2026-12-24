@@ -4,9 +4,10 @@
 //! (`names`, `take`), and each goes from the edge as it is taken. They live in `artifacts/<job>/` beside the archives
 //! and are forgotten with the job.
 
+use std::collections::HashMap;
 use std::path::PathBuf;
 
-use super::{Ci, CiError, JobState};
+use super::{Ci, CiError, Job, JobState};
 
 /// The bounds the edge keeps artifacts to.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -71,13 +72,7 @@ impl Ci {
         name: &str,
         data: &[u8],
     ) -> Result<(), CiError> {
-        {
-            let jobs = self.jobs.lock().await;
-            let job = jobs.get(id).ok_or(CiError::NotFound)?;
-            if job.runner.as_deref() != Some(runner) || job.state != JobState::Running {
-                return Err(CiError::Forbidden);
-            }
-        }
+        Self::runs(&*self.jobs.lock().await, runner, id)?;
         if !Self::artifact_name_ok(name) {
             return Err(CiError::Invalid(
                 "an artifact's name is letters, digits, . _ and -",
@@ -86,6 +81,9 @@ impl Ci {
         if data.len() > ArtifactLimit::Bytes.get() {
             return Err(CiError::Invalid("an artifact is at most 24 MiB"));
         }
+        // One at a time: the room counted here is taken before the next
+        // artifact counts it.
+        let _admitted = self.admission.lock().await;
         let held = self.artifacts_held().await;
         let room = (ArtifactLimit::TotalMib.get() as u64) << 20;
         if held + data.len() as u64 > room {
@@ -96,6 +94,11 @@ impl Ci {
         let mut count = 0;
         let mut files = tokio::fs::read_dir(&dir).await?;
         while let Some(f) = files.next_entry().await? {
+            if f.file_name().to_string_lossy().starts_with('.') {
+                // An upload that broke off: nobody else is writing here.
+                let _ = tokio::fs::remove_file(f.path()).await;
+                continue;
+            }
             if f.file_name().to_string_lossy() == format!("{name}.tar.gz") {
                 return Err(CiError::Invalid(
                     "the job already has an artifact by that name",
@@ -107,9 +110,31 @@ impl Ci {
             return Err(CiError::Full("a job hands over at most 16 artifacts"));
         }
         let part = dir.join(format!(".{name}.part"));
-        tokio::fs::write(&part, data).await?;
-        tokio::fs::rename(&part, dir.join(format!("{name}.tar.gz"))).await?;
-        Ok(())
+        let published = match tokio::fs::write(&part, data).await {
+            Ok(()) => {
+                // The job may have ended while the disk was busy, and its
+                // folder goes with it.
+                let jobs = self.jobs.lock().await;
+                Self::runs(&jobs, runner, id).and_then(|()| {
+                    std::fs::rename(&part, dir.join(format!("{name}.tar.gz"))).map_err(Into::into)
+                })
+            }
+            Err(e) => Err(e.into()),
+        };
+        if published.is_err() {
+            let _ = tokio::fs::remove_file(&part).await;
+        }
+        published
+    }
+
+    /// Checks that `runner` runs job `id` now.
+    fn runs(jobs: &HashMap<String, Job>, runner: &str, id: &str) -> Result<(), CiError> {
+        let job = jobs.get(id).ok_or(CiError::NotFound)?;
+        if job.runner.as_deref() == Some(runner) && job.state == JobState::Running {
+            Ok(())
+        } else {
+            Err(CiError::Forbidden)
+        }
     }
 
     /// Checks that job `id` is `origin`'s and over.

@@ -29,6 +29,7 @@ fn header(r: &ServiceResponse, name: &str) -> String {
 
 fn form(uri: &str, cookie: &str, body: &str) -> TestRequest {
     on_box(TestRequest::post().uri(uri), cookie)
+        .insert_header(("origin", "https://box.local"))
         .insert_header(("content-type", "application/x-www-form-urlencoded"))
         .set_payload(body.to_owned())
 }

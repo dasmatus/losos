@@ -1,9 +1,8 @@
 //! install.ts, bundled and run the way its users run it: bun packs the
 //! TypeScript into install.mjs (the same step CI's tui job publishes;
-//! .github/workflows/ci.yml) and node executes the bundle from stdin-like
-//! environment, with a fake curl that serves files from a folder, a fake
-//! unzip that opens them, and a fake uname, so every branch runs without
-//! the network or a real download.
+//! .github/workflows/ci.yml) and node executes the bundle with a fake curl
+//! that serves files from a folder and a fake uname, so every branch runs
+//! without the network or a real download.
 
 use std::fs;
 #[cfg(unix)]
@@ -12,6 +11,8 @@ use std::path::{Path, PathBuf};
 use std::process::{Command, Output};
 
 use sha2::{Digest, Sha256};
+
+mod signed;
 
 /// The published program: its version, and for `agents hint` whatever
 /// `FAKE_HINT` says, as the real one names the AI tools it found.
@@ -33,31 +34,38 @@ fn write_exe(path: &Path, text: &str) {
 }
 
 impl Fake {
+    /// The program's file on the release.
+    fn name() -> &'static str {
+        "losos-linux-x86_64-v9.9.9"
+    }
+
     fn new() -> Fake {
-        // The bundle: the same `bun build --target=node` CI's tui job runs
-        // and SHA256SUMS sums below (^.github/workflows/ci.yml, publish-tool).
-        // Skipped when bun is missing so the rest of the suite still runs
-        // with a clear word about what it needs.
-        let install_mjs = Self::bundle();
+        Self::with_key("No key yet.")
+    }
+
+    fn with_key(key: &str) -> Fake {
         let dir = tempfile::tempdir().unwrap();
-        // The build's zip as nightly.link hands it out: a file at
-        // served/<branch>/losos-pages-updates.zip. The fake unzip below
-        // reads it as the name of the folder it stands for.
-        let build = dir.path().join("served/main/build");
-        fs::create_dir_all(&build).unwrap();
-        fs::write(
-            dir.path().join("served/main/losos-pages-updates.zip"),
-            build.to_str().unwrap(),
-        )
-        .unwrap();
-        let served = build;
+        let name = Self::name();
+        let install_mjs = Self::bundle(&dir.path().join("script"), key);
+        // The releases as GitHub lists and serves them. The newest carries no
+        // program, as a release does while its build still runs.
+        let served = dir.path().join("served");
+        fs::create_dir_all(&served).unwrap();
         let bin = dir.path().join("bin");
         fs::create_dir_all(&bin).unwrap();
-        fs::write(served.join("losos"), PROGRAM).unwrap();
         let sum = hex::encode(Sha256::digest(PROGRAM));
         fs::write(
-            served.join("SHA256SUMS"),
-            format!("{sum}  losos\n{}  other\n", "0".repeat(64)),
+            served.join("releases"),
+            format!(
+                "[{{\"tag_name\":\"v9.9.10\",\"assets\":[]}},\
+                 {{\"tag_name\":\"v9.9.9\",\"assets\":[{{\"name\":\"{name}\"}}]}}]"
+            ),
+        )
+        .unwrap();
+        fs::write(served.join(name), PROGRAM).unwrap();
+        fs::write(
+            served.join(format!("{name}.sha256")),
+            format!("{sum}  {name}\n"),
         )
         .unwrap();
         // curl -fsSL --proto '=https' --tlsv1.2 -o <file> <url>
@@ -66,17 +74,10 @@ impl Fake {
             "#!/bin/sh\n\
              for a; do last=$a; done\n\
              while [ $# -gt 0 ]; do [ \"$1\" = -o ] && out=$2; shift; done\n\
-             path=${last#https://nightly.link/dasmatus/losos/workflows/ci/}\n\
+             path=${last%%\\?*}; path=${path##*/}\n\
              echo \"$last\" >> \"$FAKE_SERVED/requests\"\n\
              [ -f \"$FAKE_SERVED/$path\" ] || exit 22\n\
              cp \"$FAKE_SERVED/$path\" \"$out\"\n",
-        );
-        // unzip -q -o <zip> -d <folder>
-        write_exe(
-            &bin.join("unzip"),
-            "#!/bin/sh\n\
-             while [ $# -gt 0 ]; do case \"$1\" in -d) out=$2; shift;; -*) ;; *) zip=$1;; esac; shift; done\n\
-             mkdir -p \"$out\" && cp \"$(cat \"$zip\")\"/* \"$out\"/\n",
         );
         write_exe(
             &bin.join("uname"),
@@ -91,47 +92,30 @@ impl Fake {
         Fake { dir, install_mjs }
     }
 
-    /// The bundled installer for one test run, straight from the .ts source
-    /// beside this test. Lives in the fake's own temp tree, so a failed
-    /// build is reported with bun's wording.
-    fn bundle() -> PathBuf {
-        let dir = tempfile::tempdir().unwrap();
-        let mjs = dir.path().join("install.mjs");
-        let src = Path::new(env!("CARGO_MANIFEST_DIR")).join("install.ts");
+    /// The bundle of the .ts beside this test, as CI's tui job builds it,
+    /// carrying `key` in place of the repository's release key.
+    fn bundle(dir: &Path, key: &str) -> PathBuf {
+        let source = Path::new(env!("CARGO_MANIFEST_DIR"));
+        fs::create_dir_all(dir).unwrap();
+        fs::copy(source.join("install.ts"), dir.join("install.ts")).unwrap();
+        fs::write(dir.join("release-key.pem"), key).unwrap();
+        let bundle = dir.join("losos-install.mjs");
         let out = Command::new("bun")
             .args(["build", "--target=node", "--outfile"])
-            .arg(&mjs)
-            .arg(&src)
+            .arg(&bundle)
+            .arg(dir.join("install.ts"))
             .output()
             .expect("bun is on the PATH: the installer tests bundle install.ts with it");
         assert!(
-            !(!out.status.success() || !mjs.exists()),
+            out.status.success() && bundle.exists(),
             "bun build --target=node failed for install.ts: {}",
-            String::from_utf8_lossy(&out.stderr)
+            text(&out.stderr)
         );
-        // Out of the temp dir the bundler owns only for the flag.
-        let kept = std::env::temp_dir().join(format!(
-            "losos-install-tests-{}-install.mjs",
-            std::process::id(),
-        ));
-        // rename(2) carries no copy inside /tmp's own mount the way the
-        // file test above does; if the two paths landed on different
-        // devices, fall back to a copy — its count is the one thing `()`
-        // is not, so map it off.
-        fs::rename(&mjs, &kept)
-            .or_else(|_| fs::copy(&mjs, &kept).map(|_| ()))
-            .unwrap();
-        let _ = fs::remove_file(&mjs);
-        // tempdir drops here; the bundle itself lives on.
-        kept
+        bundle
     }
 
     fn served(&self) -> PathBuf {
         self.dir.path().join("served")
-    }
-
-    fn build(&self) -> PathBuf {
-        self.served().join("main/build")
     }
 
     fn run(&self, env: &[(&str, &str)]) -> Output {
@@ -181,9 +165,14 @@ fn installs_into_local_bin_after_checking_the_checksum() {
     assert!(!out.contains("AI tools"), "{out}");
     assert!(!err.contains("sudo"));
     let requests = fs::read_to_string(fake.served().join("requests")).unwrap();
+    let name = Fake::name();
     assert_eq!(
         requests,
-        "https://nightly.link/dasmatus/losos/workflows/ci/main/losos-pages-updates.zip\n"
+        format!(
+            "https://api.github.com/repos/dasmatus/losos/releases?per_page=30\n\
+             https://github.com/dasmatus/losos/releases/download/v9.9.9/{name}.sha256\n\
+             https://github.com/dasmatus/losos/releases/download/v9.9.9/{name}\n"
+        )
     );
     let has_secret_tool = Command::new("sh")
         .args(["-c", "command -v secret-tool"])
@@ -231,7 +220,11 @@ fn refuses_another_architecture_or_system_with_a_sentence() {
 #[test]
 fn stops_on_a_checksum_that_does_not_match() {
     let fake = Fake::new();
-    fs::write(fake.build().join("losos"), format!("{PROGRAM}# tampered\n")).unwrap();
+    fs::write(
+        fake.served().join(Fake::name()),
+        format!("{PROGRAM}# tampered\n"),
+    )
+    .unwrap();
     let r = fake.run(&[]);
     assert_eq!(r.status.code(), Some(1));
     assert!(text(&r.stderr).contains("does not match its checksum"));
@@ -239,30 +232,33 @@ fn stops_on_a_checksum_that_does_not_match() {
 }
 
 #[test]
-fn takes_the_channel_from_losos_channel() {
+fn takes_the_release_from_losos_tag() {
     let fake = Fake::new();
-    let r = fake.run(&[("LOSOS_CHANNEL", "nightly")]);
-    assert_eq!(r.status.code(), Some(1));
-    assert!(text(&r.stderr).contains("workflows/ci/nightly/losos-pages-updates.zip"));
+    let missing = fake.run(&[("LOSOS_TAG", "v9.0.0")]);
+    assert_eq!(missing.status.code(), Some(1));
+    assert!(text(&missing.stderr).contains("download/v9.0.0/losos-linux-x86_64-v9.0.0.sha256"));
+    let odd = fake.run(&[("LOSOS_TAG", "../../x")]);
+    assert_eq!(odd.status.code(), Some(1));
+    assert!(text(&odd.stderr).contains("not a release tag"));
 }
 
 #[test]
-fn installs_from_beside_itself_out_of_the_unzipped_build() {
+fn installs_from_beside_itself_out_of_a_build() {
     let fake = Fake::new();
-    let unzipped = fake.dir.path().join("losos-pages-updates");
-    fs::create_dir_all(&unzipped).unwrap();
-    for name in ["losos", "SHA256SUMS"] {
-        fs::copy(fake.build().join(name), unzipped.join(name)).unwrap();
-    }
-    let script = unzipped.join("install.mjs");
+    let build = fake.dir.path().join("build");
+    fs::create_dir_all(&build).unwrap();
+    fs::write(build.join("losos"), PROGRAM).unwrap();
+    let sum = hex::encode(Sha256::digest(PROGRAM));
+    fs::write(build.join("SHA256SUMS"), format!("{sum}  losos\n")).unwrap();
+    let script = build.join("install.mjs");
     fs::copy(&fake.install_mjs, &script).unwrap();
     let r = fake.run_script(&script, &[]);
     assert!(r.status.success(), "{}", text(&r.stderr));
     let installed = fake.dir.path().join("home/.local/bin/losos");
     assert_eq!(fs::read_to_string(installed).unwrap(), PROGRAM);
     assert!(
-        unzipped.join("losos").exists(),
-        "the unzipped folder stays whole"
+        build.join("losos").exists(),
+        "the build's folder stays whole"
     );
     assert!(
         !fake.served().join("requests").exists(),

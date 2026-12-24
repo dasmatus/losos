@@ -3,13 +3,15 @@ name: CLI release
 # The terminal client `losos` on every version tag, attached to the tag's
 # GitHub release beside the ISO and the LosOS app (desktop-release.yml,
 # mobile-release.yml). ci.yml's `tui` and `publish-tool` jobs build the
-# same binary for the nightly.link zip and GHCR; this workflow only puts
+# same binary for the Pages copy and GHCR; this workflow only puts
 # it on the release page. Like the app workflows it never creates or
 # publishes the release: attach-release-asset.sh waits for it and attaches
 # to the draft or to a release published without immutability.
 #
 # What it attaches: losos-linux-x86_64-<tag>, the static musl build of
-# .#losos-static, and its .sha256.
+# .#losos-static, its .sha256, and, once admin-ui/tui/release-key.pem
+# holds a key, the .sha256.sig that `losos self-update` checks
+# (docs/provisioning/release-key/README.md).
 #
 # A workflow_dispatch with dry_run builds and uploads the artifact and
 # stops before any release interaction.
@@ -41,6 +43,11 @@ jobs:
   release:
     name: "losos for Linux"
     runs-on: ubuntu-latest
+    # LOSOS_RELEASE_KEY is a secret of this environment, which admits only
+    # main and `v*` tags, as ci.yml's signing jobs do.
+    environment: >-
+      ${{ (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v'))
+        && 'secure-boot' || '' }}
     # Waits up to four hours for the tag's release, like the app builds.
     timeout-minutes: 330
     env:
@@ -54,7 +61,9 @@ jobs:
       - uses: actions/checkout@v7
         with:
           path: .ci
-          sparse-checkout: .github/scripts
+          sparse-checkout: |
+            .github/scripts
+            admin-ui/tui
       - uses: ./.github/actions/setup-nix
       # `losos --version` names the tag, as the `tui` job's build does.
       - name: stamp the release tag
@@ -91,6 +100,37 @@ jobs:
             echo "file=$name"
             echo "sha=$(cut -d' ' -f1 < "$name.sha256")"
           } >> "$GITHUB_OUTPUT"
+      # Over the checksum file, which names the program with its tag. A
+      # release is never attached unsigned once the public half is in the
+      # tree: every client that carries it would refuse the update.
+      - name: sign the checksum with the release key
+        env:
+          LOSOS_RELEASE_KEY: ${{ secrets.LOSOS_RELEASE_KEY }}
+          FILE: ${{ steps.stage.outputs.file }}
+          DRY_RUN: ${{ inputs.dry_run }}
+        run: |
+          set -euo pipefail
+          public=.ci/admin-ui/tui/release-key.pem
+          if ! grep -q '^-----BEGIN PUBLIC KEY-----' "$public"; then
+            echo "::notice::$public carries no key yet: the release goes out with its checksum only"
+            exit 0
+          fi
+          if [ -z "$LOSOS_RELEASE_KEY" ]; then
+            if [ "$DRY_RUN" = true ]; then
+              echo "::notice::LOSOS_RELEASE_KEY is not available here: this dry run is unsigned"
+              exit 0
+            fi
+            echo "::error::$public carries a key and LOSOS_RELEASE_KEY is not available, so this release cannot be signed"
+            exit 1
+          fi
+          umask 077
+          key=$(mktemp)
+          trap 'rm -f "$key"' EXIT
+          printf '%s\n' "$LOSOS_RELEASE_KEY" > "$key"
+          sums="out/$FILE.sha256"
+          openssl pkeyutl -sign -inkey "$key" -rawin -in "$sums" -out "$sums.sig"
+          chmod 0644 "$sums.sig"
+          openssl pkeyutl -verify -pubin -inkey "$public" -rawin -in "$sums" -sigfile "$sums.sig"
       - uses: actions/upload-artifact@v7
         with:
           name: losos-cli-release
@@ -109,4 +149,4 @@ jobs:
           how="The terminal client for 64-bit x86 Linux, one static file. Save it as \`losos\` in \`~/.local/bin\` and make it executable (\`chmod +x\`)."
           export RELEASE_BODY="### losos, the terminal client"$'\n\n'"$link"$'\n\n'"$how"
           cd out
-          ../.ci/.github/scripts/attach-release-asset.sh cli-linux "$FILE" "$FILE.sha256"
+          ../.ci/.github/scripts/attach-release-asset.sh cli-linux "$FILE" "$FILE.sha256"*

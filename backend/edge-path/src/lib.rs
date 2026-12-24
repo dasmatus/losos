@@ -319,7 +319,7 @@ pub struct Chosen {
     pub path: Option<EdgePath>,
     /// The secondary cluster the box belongs to afterwards.
     pub cluster: Option<String>,
-    /// The banned edge the box left, when it was on one.
+    /// The banned edge the box left, or a held one it disabled.
     pub left_banned: Option<String>,
 }
 
@@ -426,8 +426,8 @@ pub fn clusters(edges: &[Edge]) -> Vec<ClusterView> {
 ///
 /// Above everything, a banned edge, or any edge of a banned official
 /// cluster, is never chosen ([`Bans`]). A box on one moves by itself under
-/// the rules above, a held box included: a ban outranks the hold. Nor is
-/// an edge this box disabled for tampering ([`Edge::disabled`]).
+/// the rules above, a held box included: a ban outranks the hold. So does
+/// this box having disabled the edge for tampering ([`Edge::disabled`]).
 ///
 /// The answer does not depend on the order of `edges`; edges that share a
 /// url are told apart by their other fields.
@@ -447,7 +447,7 @@ pub fn choose_path(edges: &[Edge], rule: &PathRule<'_>) -> Chosen {
     let current = rule.current.filter(|_| current_banned.is_none());
 
     if let Some(held) = rule.hold {
-        if bans.banned(&held.url, held.official_cluster.as_deref()) {
+        if PathRule::leaves_hold(held, edges, bans) {
             left_banned = Some(held.url.clone());
         } else {
             let path = open

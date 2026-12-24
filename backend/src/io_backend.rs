@@ -2068,7 +2068,7 @@ impl IoLosos {
         });
         let hold = self.edge_hold(current_env.as_deref());
         let seed = std::env::var("LOSOS_APPLIANCE_ID").unwrap_or_default();
-        let bans = edge_bans();
+        let bans = crate::edge::Ledger::bans(&gateways_file(), edge_bans(), hold.as_ref());
         status.route(&crate::edge::PathRule {
             member_of: member_of.as_deref(),
             current: current.as_deref(),

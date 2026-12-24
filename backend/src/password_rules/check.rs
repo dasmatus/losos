@@ -107,6 +107,11 @@ impl Check {
             .map_err(|why| format!("that pattern is not a regular expression: {why}"))
     }
 
+    /// Whether the answer depends on whose password it is.
+    pub(super) fn is_personal(&self) -> bool {
+        matches!(self, Check::AvoidsName {})
+    }
+
     pub(super) fn met(&self, password: &str, setting: Setting<'_>) -> bool {
         let tally = Tally(password);
         match self {

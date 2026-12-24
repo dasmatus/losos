@@ -65,7 +65,7 @@ pub fn post(host: &mut dyn Host, req: &Request, here: &str) -> String {
     }
     if let Some(id) = field("send") {
         let note = web::field(&form, "note").unwrap_or_default();
-        let body = serde_json::json!({ "note": note }).to_string();
+        let body = serde_json::json!({ "note": note, "digest": field("digest") }).to_string();
         host.call(
             "POST",
             &format!("/api/problems/{id}/send"),

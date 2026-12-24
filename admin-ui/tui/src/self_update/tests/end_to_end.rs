@@ -1,6 +1,6 @@
 use sha2::{Digest, Sha256};
 
-use super::common::io;
+use super::common::{io, machine};
 use crate::self_update::{Options, SelfUpdate};
 
 struct Serving {
@@ -66,16 +66,8 @@ fn case(
         force,
     };
     assert_eq!(
-        SelfUpdate::run_with_paths(
-            &mut io,
-            &opts,
-            &server.base,
-            current,
-            &exe,
-            "linux",
-            "x86_64"
-        )
-        .unwrap(),
+        SelfUpdate::run_with_paths(&mut io, &opts, &server.base, current, &exe, &machine(None))
+            .unwrap(),
         0
     );
     assert_eq!(std::fs::read(&exe).unwrap(), expected);

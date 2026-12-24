@@ -10,11 +10,9 @@ LosOS Sheets ist eine Tabelle, die zugleich eine Datenbank ist. Wählen Sie in
 LosOS Cloud unter `https://<Adresse>/cloud/files` im Menü **Neu** die
 Option **Neues Arbeitsbuch**; es öffnet sich unter `/sheets` mit dem neuen
 Arbeitsbuch ausgewählt. Die Suche der Box findet LosOS Sheets und Ihre
-Arbeitsbücher nach Namen. Das Raster, das Sie bearbeiten, und das SQL, das Sie
-abfragen, sind zwei Ansichten
-derselben Datei: eine Rasteränderung ist ein Datenbankschreibvorgang, und
-eine Änderung über SQL oder die Datei erscheint beim nächsten Laden im
-Raster.
+Arbeitsbücher nach Namen. Eine Änderung im Raster ist ein
+Datenbankschreibvorgang, und eine Änderung an der Datei erscheint beim
+nächsten Laden im Raster.
 
 ![LosOS Sheets mit geöffnetem Arbeitsbuch "Household budget" auf seinem Blatt "Costs"; die Registerkarten Datei, Start, Bearbeiten, Einfügen, Format, Daten, Ansicht und Hilfe stehen über einem Raster mit den Spalten Item (text), Qty (number), Price (number) und Subtotal (formula), sechs Kostenzeilen und einer Total-Zeile. Die Subtotal-Zelle der ersten Zeile ist ausgewählt und die Formelleiste zeigt =Qty*Price.](@site/docs/img/sheets-grid-de.png)
 
@@ -52,14 +50,6 @@ oder Importe und eine Erlaubnisliste für Tags, Attribute und URL-Schemas.
 `<script>`, Ereignisattribute und `javascript:` erreichen die Seite nicht.
 Mit **Edit MDX** ändern Sie den Quelltext.
 
-## SQL-Ansicht
-
-**SQL** oben im Blatt öffnet ein nur lesendes Abfragefeld. Es akzeptiert
-eine einzelne `SELECT`- oder `WITH`-Anweisung ohne Semikolon auf einer
-Verbindung mit `query_only`. Das Ergebnis stammt aus derselben Datenbank wie
-das Raster. Schreibvorgänge, `PRAGMA`, `ATTACH` und mehrere Anweisungen
-werden abgelehnt.
-
 ## Tabellen importieren
 
 Auf der Seite nimmt **Import Excel** eine `.xlsx`-, `.xlsm`- oder
@@ -68,7 +58,8 @@ Formeln werden übernommen; eine Formel, die die Grammatik nicht ausdrücken
 kann, bleibt als Text und erscheint unter **Import notes**. Eine `.xls`-
 Formel wird als zwischengespeicherter Wert importiert, weil dieses Format
 Formel-Tokens statt Quelltext speichert; speichern Sie als `.xlsx`, um sie
-zu übersetzen.
+zu übersetzen. Eine Datei mit mehr als 2.000.000 Zellen oder mehr als
+256 MB nach dem Entpacken wird abgelehnt.
 
 Derselbe Weg ist ein Befehl auf dem Gerät:
 
@@ -86,6 +77,9 @@ der Multifunktionsleiste laden die ganze Arbeitsmappe herunter, ein Blatt
 pro Registerkarte, mit Feldnamen in der ersten Zeile. Formeln werden als
 berechnete Werte exportiert; MDX-Zellen als ihr Quelltext. Diagramme,
 Zellverbindungen und Formatierungen werden nicht exportiert.
+
+Im CSV-Export beginnt Text, den ein anderes Programm als Formel ausführen
+könnte, etwa `=1+1`, mit einem Apostroph. Zahlen bleiben, wie sie sind.
 
 Auf dem Gerät:
 

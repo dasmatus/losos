@@ -105,3 +105,14 @@ fn ask_answers_are_read_by_exit_status_and_first_word() {
     let down = Service::words(3, "").expect_err("down");
     assert_eq!(down.status(), 503);
 }
+
+#[test]
+fn a_pairing_code_goes_to_the_program_on_stdin_alone() {
+    let code = "abcdefghijkmnpqrstuv";
+    let command = Service::command(&["pair-type", "ws://b.local:2334", code]);
+    let shown = format!("{command:?}");
+    assert!(shown.contains(r#"args: ["ask", "-"]"#), "{shown}");
+    assert!(!shown.contains(code), "{shown}");
+    let line = format!("pair-type\tws://b.local:2334\t{code}\n").into_bytes();
+    assert!(shown.contains(&format!("stdin: Some({line:?})")), "{shown}");
+}

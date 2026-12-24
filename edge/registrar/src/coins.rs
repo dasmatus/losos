@@ -6,7 +6,7 @@
 //! independent sources agree on, held for [`QUOTE_SECS`]. The edge watches the
 //! order's own address with its own node, adds up every payment to it, and
 //! hands the order out once the payments that cover it are deep enough for the
-//! order's value ([`confirmations_for`]). [`settle`] turns what the node saw
+//! order's value ([`confirmations_for`]). [`Settlement::of`] turns what the node saw
 //! into one of the states the buyer is shown.
 //!
 //! Money never goes through a float: USD is whole cents, a price is
@@ -18,6 +18,8 @@ use std::time::Duration;
 
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
+
+mod settling;
 
 /// How long a quote holds. A payment first seen inside the window counts at
 /// the quoted amount however long it then waits for its blocks.
@@ -490,80 +492,6 @@ pub enum Settlement {
 impl Settlement {
     pub(crate) fn is_paid(&self) -> bool {
         matches!(self, Settlement::Paid { .. })
-    }
-}
-
-/// The state of an order from the payments its address received.
-///
-/// Only payments first seen before the quote lapsed count at the quoted
-/// amount. When they fall short and later ones made up the difference, the
-/// whole sum is measured against `fresh`, a quote made now: within
-/// [`LATE_TOLERANCE_BPS`] of it the order completes, otherwise the buyer is
-/// asked to top up or take a refund. Without a fresh quote (the price sources
-/// are down) a late payment waits.
-pub(crate) fn settle(quote: &Quote, received: &[Received], fresh: Option<&Quote>) -> Settlement {
-    if received.is_empty() {
-        return Settlement::Waiting;
-    }
-    let required = confirmations_for(quote.coin, quote.usd_cents);
-    let paid: u128 = received.iter().map(|r| r.amount).sum();
-    let in_time: u128 = received
-        .iter()
-        .filter(|r| r.first_seen <= quote.pay_before)
-        .map(|r| r.amount)
-        .sum();
-    if in_time >= quote.amount {
-        return settled(paid, quote.amount, received, required);
-    }
-    if paid == in_time {
-        return Settlement::Underpaid {
-            paid,
-            due: quote.amount,
-        };
-    }
-    // Some of it came after the quote lapsed: measure the whole sum against
-    // the price now.
-    let Some(fresh) = fresh else {
-        return Settlement::Repricing { paid };
-    };
-    let floor = fresh.amount - fresh.amount * LATE_TOLERANCE_BPS / 10_000;
-    if paid < floor {
-        return Settlement::Late {
-            paid,
-            due_now: fresh.amount,
-        };
-    }
-    settled(paid, paid.min(fresh.amount), received, required)
-}
-
-/// Enough reached the address; how deep is it? The deepest payments are
-/// counted first, so a fresh top-up never holds back an order that older
-/// payments already cover.
-fn settled(paid: u128, due: u128, received: &[Received], required: u64) -> Settlement {
-    let mut by_depth: Vec<&Received> = received.iter().collect();
-    by_depth.sort_by_key(|r| std::cmp::Reverse(r.confirmations));
-    let mut covered = 0u128;
-    let mut shallowest = u64::MAX;
-    for r in by_depth {
-        covered += r.amount;
-        shallowest = shallowest.min(r.confirmations);
-        if covered >= due {
-            break;
-        }
-    }
-    if shallowest == 0 {
-        Settlement::Seen { paid }
-    } else if shallowest < required {
-        Settlement::Confirming {
-            paid,
-            confirmations: shallowest,
-            required,
-        }
-    } else {
-        Settlement::Paid {
-            paid,
-            extra: paid.saturating_sub(due),
-        }
     }
 }
 

@@ -60,7 +60,9 @@ impl Store {
             "CREATE INDEX IF NOT EXISTS sessions_name ON sessions (name)",
         ])?;
         super::factor::rows::Rows::new(&db).create()?;
-        Ok(Store { db })
+        let store = Store { db };
+        store.create_known_browsers()?;
+        Ok(store)
     }
 
     pub(crate) fn db(&self) -> &SqlDb {

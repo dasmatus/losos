@@ -67,6 +67,7 @@ use tokio::net::TcpListener;
 use tokio::sync::{Mutex, Notify, Semaphore};
 
 use crate::action::Action;
+use crate::bounded::{AnswerLimit, BoundedBody};
 use crate::config::{desired_config_with_hosts, uplink_config, Routes, TenantView, UplinkTarget};
 use crate::domains::{self, Doh, DomainError, Domains, DomainsView, Vouched};
 use crate::error::ApiError;
@@ -3268,7 +3269,7 @@ async fn secondary_once(st: &AppState, sec: &Secondary, client: &reqwest::Client
             .and_then(|v| v.to_str().ok())
             .unwrap_or_default()
             .to_string();
-        let Ok(bytes) = reply.bytes().await else {
+        let Ok(bytes) = reply.bytes_within(AnswerLimit::Cluster).await else {
             continue;
         };
         if !secondary::verify_mac(&file.secret, &bytes, &their_mac) {
@@ -3345,9 +3346,8 @@ async fn learn_hub(st: &AppState, client: &reqwest::Client, url: &str) {
         .send()
         .await;
     let Ok(resp) = answer else { return };
-    let Ok(info) = resp.json::<secondary::Info>().await else {
-        return;
-    };
+    let info = resp.json_within::<secondary::Info>(AnswerLimit::Cluster);
+    let Ok(info) = info.await else { return };
     let view = HubView {
         url: url.to_string(),
         cluster: info.official_cluster.filter(|c| crate::relay::dns_label(c)),
@@ -3589,7 +3589,7 @@ async fn pin_hub_tunnel(
     }
     let url = format!("{}/tunnel-pin", registrar_url.trim_end_matches('/'));
     let pin = match client.get(&url).send().await {
-        Ok(r) if r.status().is_success() => match r.text().await {
+        Ok(r) if r.status().is_success() => match r.text_within(AnswerLimit::Pin).await {
             Ok(t) => t.trim().to_string(),
             Err(e) => {
                 tracing::warn!(target: Action::Uplink.target(), "{url}: {e}");

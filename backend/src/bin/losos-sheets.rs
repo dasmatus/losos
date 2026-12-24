@@ -1,4 +1,4 @@
-//! LosOS Sheets: the SQL/spreadsheet service and the owner's file converter.
+//! LosOS Sheets: the spreadsheet service and the owner's file converter.
 //!
 //!   losos-sheets serve --root /var/lib/losos-sheets --socket /run/losos-sheets/http.sock
 //!   losos-sheets import-excel budget.xlsx --root /var/lib/losos-sheets --name Budget
@@ -24,7 +24,7 @@ struct Cli {
 
 #[derive(Subcommand)]
 enum Commands {
-    /// Serve the grid and SQL views on a Unix socket for nginx.
+    /// Serve the grid on a Unix socket for nginx.
     Serve {
         #[arg(long)]
         root: PathBuf,

@@ -10,6 +10,8 @@
 
 import type { MatrixClient } from "matrix-js-sdk";
 import { ofFile as blurHashOf } from "@/lib/blurhash";
+import { readAtMost } from "./limited-body";
+import { type HeldMedia, MediaCache } from "./media-cache";
 import { sendContent } from "./model";
 
 /** The spec's EncryptedFile. */
@@ -71,24 +73,19 @@ async function decryptAttachment(data: ArrayBuffer, file: EncryptedFile): Promis
   return crypto.subtle.decrypt({ name: "AES-CTR", counter: fromBase64(file.iv), length: 64 }, key, data);
 }
 
-const cache = new Map<string, Promise<string>>();
-
-/** A blob: URL for an event's media, fetched once per page load. `thumb`
- *  asks for a server-made thumbnail of that width (unencrypted only). */
-export function mediaUrl(client: MatrixClient, source: MediaSource, mime: string, thumb?: number): Promise<string> {
-  const mxc = source.file?.url ?? source.url ?? "";
-  const key = `${mxc}#${thumb ?? 0}`;
-  let found = cache.get(key);
-  if (found === undefined) {
-    found = fetchMedia(client, source, mime, thumb);
-    cache.set(key, found);
-    found.catch(() => cache.delete(key));
-  }
-  return found;
+export interface FetchOptions {
+  /** A server-made thumbnail of this width (unencrypted only). */
+  thumb?: number | undefined;
+  /** Give up with TooBig (chat/limited-body.ts) past this many bytes. */
+  atMost?: number | undefined;
 }
 
-async function fetchMedia(client: MatrixClient, source: MediaSource, mime: string, thumb?: number): Promise<string> {
-  return URL.createObjectURL(await fetchBlob(client, source, mime, thumb));
+const cache = new MediaCache();
+
+/** A blob: URL for an event's media, to be released when it is shown no more. */
+export function holdMedia(client: MatrixClient, source: MediaSource, mime: string, options: FetchOptions = {}): HeldMedia {
+  const key = [source.file?.url ?? source.url ?? "", options.thumb ?? 0, options.atMost ?? ""].join("#");
+  return cache.hold(key, () => fetchBlob(client, source, mime, options));
 }
 
 /** An event's file, decrypted, as `name`: what "Save to LosOS Cloud"
@@ -98,7 +95,7 @@ export async function mediaFile(client: MatrixClient, source: MediaSource, mime:
   return new File([blob], name, { type: blob.type });
 }
 
-async function fetchBlob(client: MatrixClient, source: MediaSource, mime: string, thumb?: number): Promise<Blob> {
+async function fetchBlob(client: MatrixClient, source: MediaSource, mime: string, { thumb, atMost }: FetchOptions = {}): Promise<Blob> {
   const mxc = source.file?.url ?? source.url;
   if (mxc === undefined || !mxc.startsWith("mxc://")) throw new Error("no media");
   const sized = source.file === undefined && thumb !== undefined;
@@ -114,7 +111,7 @@ async function fetchBlob(client: MatrixClient, source: MediaSource, mime: string
   if (http === null) throw new Error("no media");
   const response = await fetch(http, { headers: { Authorization: `Bearer ${client.getAccessToken() ?? ""}` } });
   if (!response.ok) throw new Error(`HTTP ${response.status}`);
-  let bytes = await response.arrayBuffer();
+  let bytes = atMost === undefined ? await response.arrayBuffer() : await readAtMost(response, atMost);
   if (source.file !== undefined) bytes = await decryptAttachment(bytes, source.file);
   return new Blob([bytes], { type: source.file !== undefined ? safeMime(mime) : (response.headers.get("Content-Type") ?? safeMime(mime)) });
 }
@@ -130,7 +127,8 @@ function safeMime(mime: string): string {
 
 /** Save a file to the person's computer. */
 export async function download(client: MatrixClient, source: MediaSource, mime: string, name: string): Promise<void> {
-  const url = await mediaUrl(client, source, mime);
+  const held = holdMedia(client, source, mime);
+  const url = await held.url;
   const link = document.createElement("a");
   link.href = url;
   link.download = name;
@@ -138,6 +136,8 @@ export async function download(client: MatrixClient, source: MediaSource, mime: 
   document.body.append(link);
   link.click();
   link.remove();
+  // The browser reads the URL after the click; a minute is plenty.
+  window.setTimeout(held.release, 60_000);
 }
 
 export type MsgKind = "m.image" | "m.video" | "m.audio" | "m.file";
