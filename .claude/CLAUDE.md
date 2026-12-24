@@ -912,7 +912,8 @@ one hash, `installFor "<package>"`, the `nodeModules` passthru); `nix/tests/admi
     (`cargo losos-rules --update`). Never add to it. A crate is also
     `#![no_std]` with `alloc`, or its `[package.metadata.losos]` says why not
     (`std`, `std-dependency`; `docs/decisions/0004-no-std-by-default.md`);
-    `--bare` (`check-no-std`) builds the `no_std` ones for `wasm32v1-none`.
+    `--bare` (`check-no-std`) builds the `no_std` ones that name no
+    `std-dependency` for `wasm32v1-none`.
 28. Two of them hold for TypeScript too: doc comments of five lines at
     most, and enums instead of SCREAMING_CASE top-level constants.
     `nix/check-rules.ts` (pre-commit, `check-rules`, CI's `pins` job) fails

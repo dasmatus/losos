@@ -89,6 +89,14 @@ export async function prePushGates(opts: {
     }
   }
 
+  // The code rules and the no_std build, over the whole workspace. A merge
+  // runs no pre-commit, and pre-commit's `cargo-rules` reads staged files only.
+  if (changed.some((l) => /\.rs$|(^|\/)Cargo\.(toml|lock)$|^nix\/cargo-rules\.json$/.test(l))) {
+    const rules = ["run", "-q", "-p", "cargo-losos-rules", "--", "losos-rules"];
+    await run("cargo-rules-all", () => hookCargo(rules));
+    await run("no-std", () => hookCargo([...rules, "--bare"]));
+  }
+
   // The tear property suites, CI's tear job. The rust lane runs them as
   // test:<crate> when it reaches those crates; the passed-on-this-tree mark
   // then makes these a no-op, so the lane adds coverage without a re-run.
