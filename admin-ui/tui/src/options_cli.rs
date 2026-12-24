@@ -1,9 +1,9 @@
 //! `losos options`, headless: read and change any `losos.*` option through
 //! lososd, without editing Nix files. The box says everything needed at
-//! GET /api/options (every declared `losos.*`, its editor kind, current
+//! `optionsList` (every declared `losos.*`, its editor kind, current
 //! value, `set` literal, `danger`, `fixed`, `readOnly`, `hidden`) and
-//! GET /api/settings (the eleven settings the box always writes); a change
-//! is a POST /api/apply with the WHOLE new `modules/overrides.nix`, built
+//! `settings` (the eleven settings the box always writes); a change
+//! is a `settingsApply` with the WHOLE new `modules/overrides.nix`, built
 //! by `tui::form::build_overrides_nix`. The client check here is a
 //! courtesy: lososd validates every line itself (`backend/src/options.rs`
 //! `check_body`).
@@ -35,7 +35,7 @@ pub fn normalize_name(name: &str) -> &str {
 
 // ── The editor kind ──────────────────────────────────────────────────────
 
-/// One option's editor, as `GET /api/options` describes it (`editor.kind`
+/// One option's editor, as `optionsList` describes it (`editor.kind`
 /// plus its fields); unknown shapes read as opaque.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Editor {
@@ -308,7 +308,7 @@ pub fn value_to_literal(editor: &Editor, value: &str) -> Result<String, ValueErr
 
 // ── The option document ──────────────────────────────────────────────────
 
-/// One declared option, from `GET /api/options`.
+/// One declared option, from `optionsList`.
 #[derive(Debug, Clone)]
 pub struct OptionDoc {
     pub name: String,
@@ -372,7 +372,7 @@ pub fn stray_of(options: &Value) -> Vec<(String, String)> {
         .collect()
 }
 
-/// `GET /api/options` says the document is available.
+/// The box says it has the document.
 pub fn available(options: &Value) -> bool {
     options
         .get("available")
