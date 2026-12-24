@@ -85,6 +85,31 @@ eingehängt hat, einen Zustand: `ready`, wenn jede Kopie alles hat,
 `degraded`, wenn die Mehrheit alles hat, `stalled`, wenn Schreibvorgänge
 warten.
 
+## Den Speicher ansehen {#combined-storage}
+
+**Einstellungen → Mesh** zeigt **Gemeinsamer Speicher**, sobald eine Box im
+Mesh mit einer anderen gekoppelt ist. Einzurichten gibt es nichts. Der
+Abschnitt zählt den Speicher dieser Box und ihrer gekoppelten Boxen
+zusammen, fragt sie alle paar Sekunden neu und listet auf, was jede Box
+beiträgt, und jedes Volume mit seinen Kopien.
+
+![Gemeinsamer Speicher auf der Mesh-Seite: die Summe von drei Boxen als ein Balken, Platz für neue Daten in 3 Kopien, eine Zeile je Box und ein Volume mit 3 von 3 Kopien.](@site/docs/img/mesh-storage-de.png)
+
+**Platz für neue Daten** ist kleiner als der freie Platz aller Boxen
+zusammen, weil alle Daten auf mehreren Boxen liegen. Bei drei Kopien auf drei
+Boxen entscheidet die Box mit dem wenigsten freien Platz. Antwortet eine der
+drei nicht, gibt es keinen Platz, bis sie zurück ist: Ein neues Volume bekäme
+seine drei Kopien nicht. Die vorhandenen Volumes arbeiten weiter.
+Eine Box, die nicht mit allen anderen gekoppelt ist, bringt keinen Platz
+dazu, weil ein Volume nicht auf beiden Seiten liegen kann.
+
+Ein Volume zeigt, wie viele seiner Kopien alles haben, was gespeichert wurde.
+Wer die Box verwaltet, liest dieselben Zahlen als JSON von
+`GET /api/hive/storage`. Jede Box zählt die Boxen, mit denen sie gekoppelt
+ist. Alle antworten also gleich, wenn jede mit allen anderen gekoppelt ist.
+
+## Einen Dienst aktualisieren
+
 Ein Update eines Dienstes mit einem solchen Volume muss die alte Aufgabe
 stoppen, bevor es die neue startet (`order: stop-first`, die Voreinstellung
 des Swarms).

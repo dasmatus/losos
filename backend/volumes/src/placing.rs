@@ -82,7 +82,7 @@ impl Places {
         all
     }
 
-    fn reached(&self) -> impl Iterator<Item = &About> {
+    pub(crate) fn reached(&self) -> impl Iterator<Item = &About> {
         std::iter::once(&self.me).chain(&self.others)
     }
 
