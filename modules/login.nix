@@ -31,7 +31,10 @@ let
   };
 in
 {
-  imports = [ ./login-rqlite.nix ];
+  imports = [
+    ./login-rqlite.nix
+    ./login-carry.nix
+  ];
   config = lib.mkIf enabled {
     users.users.${user} = {
       isSystemUser = true;
@@ -49,6 +52,9 @@ in
       requires = lib.optional cfg.rqlite.enable "losos-login-rqlite.service";
       # Not before the claim: there is nobody to sign in yet.
       unitConfig.ConditionPathExists = peopleFile;
+      # An update restarts it in one step. Stopped first, the path unit below
+      # would start it at once from the old unit, on the old store.
+      stopIfChanged = false;
       serviceConfig = {
         User = user;
         Group = user;

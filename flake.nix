@@ -827,6 +827,8 @@
         losos-wait-game = import ./nix/tests/wait-game.nix { inherit pkgs; };
         losos-identity = import ./nix/tests/identity.nix { inherit pkgs; };
         losos-login = import ./nix/tests/login.nix { inherit pkgs; };
+        # Second factors through the move to rqlite (nix/tests/login-carry.nix).
+        losos-login-carry = import ./nix/tests/login-carry.nix { inherit pkgs; };
         losos-chat = import ./nix/tests/chat.nix { inherit pkgs; };
         losos-chat-gifs = import ./nix/tests/chat-gifs.nix { inherit pkgs; };
         # LosOS Contacts: the book in LosOS Cloud, vCard in and out, and the
@@ -834,9 +836,7 @@
         losos-contacts = import ./nix/tests/contacts.nix { inherit pkgs; };
         # Super duper secure messaging mode: two people over a local SimpleX relay.
         losos-super-duper-secure = import ./nix/tests/super-duper-secure.nix { inherit pkgs; };
-        losos-super-duper-secure-screens = import ./nix/tests/super-duper-secure-screens.nix {
-          inherit pkgs;
-        };
+        losos-super-duper-secure-screens = import ./nix/tests/super-duper-secure-screens.nix { inherit pkgs; };
         # LosOS Calendar: WebCal subscriptions through the sandboxed fetcher,
         # .ics import, published feeds and an invitation answered in Mail
         # (nix/tests/calendar.nix).

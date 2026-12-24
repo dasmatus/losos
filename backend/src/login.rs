@@ -53,6 +53,7 @@ pub enum Reason {
 #[cfg(test)]
 mod factor_tests;
 mod from_env;
+mod marks;
 mod own_store;
 mod password_rules;
 pub mod service;
@@ -192,11 +193,6 @@ impl Login {
             self.write_json("passwords.json", &dates)?;
         }
         Ok(())
-    }
-
-    /// `name`'s second factors; none before `losos-login` made its file.
-    pub fn factors(&self, name: &str) -> Factors {
-        self.store.factors(name)
     }
 
     /// Remove every second factor `name` has, for someone who lost the
