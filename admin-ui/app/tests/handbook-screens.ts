@@ -1339,7 +1339,6 @@ async function open({
               (_, i) => ["4F", "9A", "C2", "17", "E8", "3B", "D0", "6C"][i % 8],
             ).join(":"),
             expires: "2028-10-06T00:00:00Z",
-            install: { node: "/setup/trust.ts", ps1: "/setup/trust.ps1" },
           }
         : null,
     }),
