@@ -6,6 +6,7 @@
 mod beside;
 mod carry;
 mod connection;
+mod copy;
 mod error;
 mod from_sql;
 mod header;

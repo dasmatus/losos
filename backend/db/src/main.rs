@@ -1,6 +1,6 @@
 //! `losos-db copy FROM TO`: a consistent copy of a file of tables, taken
 //! while its service runs, for the backup. The service opens the file with
-//! `Open::shared`; nothing beside the file is made or changed here.
+//! `Open::shared`; nothing in the file is changed here.
 
 use anyhow::{bail, Context, Result};
 use losos_db::Open;
@@ -19,14 +19,8 @@ fn main() -> Result<()> {
     if !from.exists() {
         bail!("{} is not there", from.display());
     }
-    let source = Open::new()
-        .shared()
-        .read_only()
+    Open::new()
         .wait(Duration::from_secs(60))
-        .at(&from)?;
-    source
-        .copy_to(&to)
-        .with_context(|| format!("copying {}", from.display()))?;
-    let copy = Open::new().read_only().at(&to)?;
-    Ok(copy.check(&to)?)
+        .copy(&from, &to)
+        .with_context(|| format!("copying {}", from.display()))
 }
