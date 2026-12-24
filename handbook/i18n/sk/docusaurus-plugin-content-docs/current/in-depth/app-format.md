@@ -7,11 +7,12 @@ mdx:
 
 # Formát aplikácií
 
-![Panel Aplikácie: LosOS Cloud, LosOS Repos a vaše vlastné aplikácie.](@site/docs/img/apps-sk.png)
+![Obchod: vaše aplikácie, aplikácie na boxe a stránky pod položkou Obchod v bočnom paneli.](@site/docs/img/apps-sk.png)
 
 Aplikácia pre zariadenie LosOS je jeden súbor Compose a súbory vedľa neho.
-Zariadenie ju spúšťa ako `notshared` na Podmane bez roota, jeden quadlet
-(jednotku systemd) na službu, a nepotrebuje na to žiadny klaster. Ten istý formát slúži dvom
+Zariadenie ju spúšťa ako stack na vlastnom [Dockeri](docker.md) účtu
+`notshared`, jedna služba Swarmu na každú službu v súbore, a nepotrebuje na
+to žiadne ďalšie zariadenie. Ten istý formát slúži dvom
 zdrojom:
 
 - aplikáciám, ktoré zariadeniu pošle vlastník alebo program, ktorý pre neho
@@ -58,18 +59,21 @@ Každá služba beží:
 
 - na vlastnej sieti zariadenia (`network_mode: host`), takže `ports` a
   `expose` zariadeniu iba hovoria, kde aplikácia počúva;
-- ako uid 1000 v kontajneri a ako `notshared` mimo neho
-  (`userns_mode: keep-id`), takže to, čo aplikácia zapíše, patrí `notshared`;
+- ako uid 1000 v kontajneri a mimo neho ako jedno z podriadených id
+  používateľa `docker-notshared`, nikdy ako samotný `notshared`. Priečinok
+  s dátami aplikácie môže `notshared` otvoriť a čítať v ňom každý súbor, ktorý
+  si aplikácia nenechá pre seba;
 - bez oprávnení (capabilities) a s `no-new-privileges`;
 - znova sa spustí, ak ju nik nezastavil, pokiaľ súbor nehovorí inak;
-- so štítkami (labels), ktoré aplikáciu otvoria na jej porte v lokálnej
-  sieti. Číta ich Traefik na zariadení:
-  `traefik.http.routers.app-<name>.entrypoints` určuje port,
-  `…services.app-<name>.loadbalancer.server.port` port, na ktorom aplikácia
-  počúva, a middleware `lan-only` pustí dnu iba lokálnu sieť. Štítky, ktoré
-  súbor nastaví pod `traefik.` alebo `losos.`, sa najprv zahodia, takže
-  aplikácia nemôže otvoriť port inej aplikácie. Ostatné štítky zostanú tak,
-  ako sú napísané.
+- so štítkami (labels) tak, ako sú napísané, okrem tých pod `traefik.` alebo
+  `losos.`, ktoré sa zahodia.
+
+Traefik na zariadení otvorí aplikáciu na jej porte v lokálnej sieti podľa
+súboru s cestou, ktorý zapíše zariadenie, a pustí dnu iba lokálnu sieť.
+
+Služby na seba nečakajú: Swarm ich spustí všetky naraz a tú, ktorá skončí,
+spustí znova, takže `depends_on` nemá žiadny účinok. `restart: "no"` je pre
+službu, ktorá raz prebehne a skončí.
 
 Služby sa navzájom nájdu menom: každý názov služby ukazuje na `127.0.0.1`.
 Keďže zdieľajú jednu sieť, musia počúvať na rôznych portoch, všetkých od
@@ -83,12 +87,15 @@ Zväzky:
 | V súbore | Na zariadení |
 |---|---|
 | `name:/path`, s `name` pod `volumes:` | `/home/notshared/data/apps/<app>/<name>`, zostáva aj po odstránení aplikácie |
-| `./path:/path` | súbor alebo priečinok, ktorý aplikácia prináša, z jej priečinka projektu |
-| samotné `/path` | anonymný zväzok v úložisku obrazov, zmizne s kontajnerom |
+| `./path:/path` | súbor alebo priečinok, ktorý aplikácia prináša, iba na čítanie |
+| samotné `/path` | anonymný zväzok v úložisku Dockeru, zmizne s kontajnerom |
 | `type: tmpfs` | pamäť |
 
-`secrets:` a `configs:` so súborom `file:`, ktorý aplikácia prináša, sa
-pripoja iba na čítanie na `/run/secrets/<name>` a `/<name>`. `env_file` musí
+Zo `secrets:` a `configs:` so súborom `file:`, ktorý aplikácia prináša, sa
+stanú tajomstvá (secrets) a konfigurácie (configs) Swarmu. Služba ich číta na
+`/run/secrets/<name>` a `/<name>`. Tajomstvo je zašifrované vo vlastnom
+úložisku Swarmu a nikdy neleží na disku ako súbor kontajnera. Môže mať 500 KB,
+konfigurácia 1000 KB a ani jedno nesmie byť prázdne. `env_file` musí
 pomenovať súbor, ktorý aplikácia prináša.
 
 Zariadenie odmietne, vetou, ktorá pomenuje službu a kľúč: `privileged`,
@@ -106,12 +113,36 @@ Dockeru, Podmanu alebo containerd (`docker.sock`, `/run/podman`,
 spustiť ďalší s pripojeným celým zariadením, preto to nesmie žiadna
 aplikácia, ani v štítku či príkaze.
 
-Odmietne aj text, ktorý by mohol siahnuť za svoju hodnotu v jednotke, ktorú
-zariadenie zapíše pre každú službu: zalomenie riadka alebo iný riadiaci znak
+Odmietne aj text, ktorý by mohol siahnuť za svoju hodnotu v zoznamoch, z
+ktorých zariadenie stack číta: zalomenie riadka alebo iný riadiaci znak
 kdekoľvek okrem slova v `command`, slova v `entrypoint` za prvým a hodnoty v
 `environment`, `image`, ktorý nie je odkazom na obraz, `platform`, ktorá nie
 je `os/arch`, a `depends_on`, ktorý nepomenúva službu aplikácie. Skript na
 viac riadkov v `command` je v poriadku.
+
+## Kontroly stavu a aktualizácie
+
+Služba s kľúčom `healthcheck` sa počíta za spustenú, až keď jej kontrola
+prejde. Bez neho sa použije kontrola z obrazu, a ak ju nemá ani ten, stačí,
+že kontajner beží. Aplikácia je `running`, keď bežia všetky jej služby a na
+jej porte niečo odpovedá.
+
+Nová verzia aplikácie vymení iba služby, ktoré sa zmenili. Tajomstvá,
+konfigurácie a priložené súbory sú pomenované podľa obsahu, takže zmenené
+heslo vymení aj služby, ktoré ho čítajú, a žiadne iné.
+
+| Služba | Ako sa vymení |
+|---|---|
+| nemá port a neukladá dáta | Najprv sa spustí nová kópia a stará sa zastaví, až keď nová funguje. |
+| počúva na porte alebo ukladá dáta | Najprv sa zastaví stará kópia. Na sieti zariadenia nemôžu obe držať jeden port a nesmú zapisovať do jedného priečinka. |
+
+Ak sa nová verzia nespustí alebo jej kontrola neprejde, zariadenie sa samo
+vráti k predchádzajúcej verzii vrátane súborov, tajomstiev a nastavení.
+Aplikácia je potom `failed` s týmto dôvodom a stará verzia beží ďalej.
+
+Aktualizácia použije obraz, ktorý už zariadenie má. S `pull_policy: always`
+ho najprv stiahne znova, pre značku ako `latest`, ktorá sa posúva. Návrat
+vždy spustí obraz, ktorý bežal predtým, aj keď sa jeho značka posunula.
 
 ## Inštalácia
 
@@ -179,16 +210,20 @@ formátu.
 |---|---|
 | Záznam aplikácie a súbory, ako prišli | `/var/lib/losos/apps/<app>/` (iba root) |
 | Repozitár aplikácií: súbor Compose a súbory každej aplikácie, jeden commit na inštaláciu, aktualizáciu a odstránenie | `/var/lib/losos-podman/notshared/apps/<app>/` (vlastný Git repozitár používateľa `notshared`) |
-| Upravený projekt, kópia roota | `/var/lib/losos-podman/held/<app>/compose.json` |
-| Jeho quadlety, jeden na službu | `/etc/containers/systemd/losos-apps/<app>/` |
-| Úložisko obrazov | `/var/lib/losos-podman/notshared/storage` |
+| Stack, ktorý práve beží, kópia roota | `/var/lib/losos-stacks/held/app-<app>/current/stack.json` |
+| Súbory, ktoré jej služby pripájajú, jeden priečinok na verziu | `/var/lib/losos-stacks/notshared/<app>/` |
+| Obrazy, tajomstvá a konfigurácie | `/var/lib/losos-docker/notshared` |
 | Dáta aplikácie | `/home/notshared/data/apps/<app>/` |
-| Jednotka, ktorá ju spúšťa | `losos-podman-app@<app>.service` (`up` pri štarte, `down` pri zastavení) |
+| Jednotka, ktorá ju spúšťa | `losos-docker-notshared.service`: Docker svoje stacky spustí znova sám |
 | Záznam poslednej inštalácie | `/var/lib/losos/apps/<app>/job.log` |
 
+Aplikácia zo zariadenia, ktoré ešte spúšťalo aplikácie na Podmane, sa pri
+prvom štarte novej verzie raz presunie aj s dátami a portom.
+
 Pravidlá sú v `backend/src/compose.rs`, jednotky v `modules/apps/` a
-`nix/tests/podman-apps.nix` spustí zariadenie bez klastra a pustí na ňom
-jednu aplikáciu každého druhu.
+`losos-stack` v `modules/stacks.nix` posiela stack Dockeru a sleduje ho.
+`nix/tests/apps.nix` spustí zariadenie a na ňom jednu aplikáciu každého druhu,
+`nix/tests/apps-update.nix` jednu aktualizuje, jednu pokazí a zmení heslo.
 
 Repozitár aplikácií je oddelený od konfigurácie zariadenia v `/etc/nixos` a
 patrí používateľovi `notshared`, takže história toho, čo vlastník spúšťal,

@@ -11,6 +11,7 @@
 
 mod config_health;
 mod edge_path;
+mod turns;
 
 use crate::losos::Losos;
 use crate::model::State;
@@ -23,7 +24,7 @@ use std::io::Write;
 use std::os::unix::fs::{DirBuilderExt, OpenOptionsExt};
 use std::path::{Component, Path, PathBuf};
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
-use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
+use std::sync::{Arc, Mutex, PoisonError};
 
 /// Where everything lives. Resolved once from the environment.
 #[derive(Debug, Clone)]
@@ -143,7 +144,7 @@ impl Paths {
     }
 
     /// The app store's aggregate (`/var/lib/losos/store/store.json` on a box).
-    /// The Nix/quadlet worker reads it and one file per installed item.
+    /// The sync worker reads it and one file per installed item.
     #[must_use]
     pub fn store_dir(&self) -> PathBuf {
         self.state_dir.join("store")
@@ -403,39 +404,6 @@ impl FileCodeStore {
             path: crate::recovery::code_file(),
         }
     }
-}
-
-/// Fetch an HTTPS URL with one `curl`, at most `max_bytes` of body within
-/// `timeout_secs`. Nothing goes through a shell, no `--insecure`, and a
-/// redirect may not leave HTTPS. `curl` must be on lososd's unit `path`.
-fn curl_get_bounded(url: &str, max_bytes: usize, timeout_secs: u32) -> anyhow::Result<String> {
-    let out = std::process::Command::new("curl")
-        .args(["--silent", "--show-error", "--fail", "--location"])
-        .args(["--proto", "=https", "--proto-redir", "=https"])
-        .args(["--max-time", &timeout_secs.to_string()])
-        .args(["--max-filesize", &max_bytes.to_string()])
-        .args(["--header", "Accept: application/json"])
-        .arg(url)
-        .output()
-        // `curl` comes from the unit's `path` in modules/daemon.nix, which
-        // *replaces* PATH. Name that here: the bare ENOENT names only
-        // "curl" and sends the reader looking in the wrong file.
-        .context("running curl (is it on lososd's unit path? see modules/daemon.nix)")?;
-
-    if !out.status.success() {
-        // curl's own diagnosis is the useful half and it goes to the
-        // journal. The caller turns this into "the search did not come
-        // back", because an HTTP client's stderr is not something to put
-        // in front of the owner.
-        let why = String::from_utf8_lossy(&out.stderr);
-        anyhow::bail!("the fetch failed: {}", why.trim());
-    }
-    if out.stdout.len() > max_bytes {
-        // --max-filesize only acts on a declared Content-Length, so a
-        // chunked response can still overrun it.
-        anyhow::bail!("the answer was more than {max_bytes} bytes");
-    }
-    String::from_utf8(out.stdout).context("the answer is not UTF-8")
 }
 
 /// Browse the LAN for `_losos-edge._tcp` once, through systemd-resolved.
@@ -1944,6 +1912,8 @@ fn remove_if_present(path: &Path) -> anyhow::Result<()> {
 pub struct IoLosos {
     pub paths: Paths,
     state_lock: Arc<Mutex<()>>,
+    /// Held while a push to LosOS Repos runs, outside the state lock.
+    push_lock: Arc<Mutex<()>>,
     /// The latest edge scan (`crate::edge`), shared by every clone. `None`
     /// until the scanner thread has run once; `GET /api/edge` then answers
     /// `discovery.state = searching` rather than blocking on a browse.
@@ -1954,6 +1924,8 @@ pub struct IoLosos {
     /// Bumped when the cached scan or the in-flight flag changes, so
     /// `GET /api/edge/watch` can push the Mesh pane a new list.
     edge_watch: tokio::sync::watch::Sender<u64>,
+    /// The store's catalogues, read in the background.
+    shelves: Arc<crate::store::Shelves>,
 }
 
 impl IoLosos {
@@ -1965,9 +1937,11 @@ impl IoLosos {
         IoLosos {
             paths,
             state_lock: Arc::new(Mutex::new(())),
+            push_lock: Arc::new(Mutex::new(())),
             edge: Arc::new(Mutex::new(None)),
             scanning: Arc::new(AtomicBool::new(false)),
             edge_watch,
+            shelves: Arc::default(),
         }
     }
 
@@ -2241,39 +2215,6 @@ impl IoLosos {
             .clone()
             .unwrap_or_else(crate::edge::EdgeStatus::unknown)
     }
-
-    /// Take the state lock.
-    ///
-    /// Poisoning is recovered from on purpose. The mutex guards no in-memory
-    /// invariant — the state is a file, and a corrupt one already reads as the
-    /// default — so honouring the poison would turn one panicked command into a
-    /// permanently dead admin surface on a box with no shell to repair it.
-    pub(crate) fn lock_state(&self) -> MutexGuard<'_, ()> {
-        self.state_lock.lock().unwrap_or_else(|poisoned| {
-            tracing::warn!("state lock was poisoned by a panicking command; recovering");
-            poisoned.into_inner()
-        })
-    }
-
-    /// Run one command with the state lock held from the first effect to the
-    /// last.
-    ///
-    /// Per-effect locking would not do: a command is a read-modify-write spread
-    /// over several trait calls (`load_state`, mutate, `save_state`,
-    /// `spawn_rebuild`), and two of them interleaving is exactly the race this
-    /// prevents.
-    ///
-    /// Not reentrant — never call it from inside `f`.
-    /// # Errors
-    /// When the command fails.
-    pub fn serialized<T>(
-        &self,
-        f: impl FnOnce(&mut IoLosos) -> anyhow::Result<T>,
-    ) -> anyhow::Result<T> {
-        let _guard = self.lock_state();
-        let mut backend = self.clone();
-        f(&mut backend)
-    }
 }
 
 impl Losos for IoLosos {
@@ -2443,17 +2384,16 @@ impl Losos for IoLosos {
         remove_if_present(&self.paths.store_installed_file(id))
     }
 
-    fn store_fetch(
+    fn store_shelf(
         &mut self,
-        url: &str,
-        max_bytes: usize,
-        timeout_secs: u32,
-    ) -> anyhow::Result<String> {
-        // Belt and braces: the pure layer builds only allowlisted URLs, and
-        // curl gets the same check here so a future caller cannot turn this
-        // effect into an SSRF primitive.
-        crate::store::validate_fetch_url(url).map_err(|e| anyhow::anyhow!("{e}"))?;
-        curl_get_bounded(url, max_bytes, timeout_secs)
+        wanted: &crate::store::Shelf,
+        look: crate::store::Look,
+    ) -> crate::store::Shown {
+        self.shelves.look(wanted, look, crate::store::Curl)
+    }
+
+    fn store_kept(&mut self, id: &str) -> Option<crate::store::StoreItem> {
+        self.shelves.find(id)
     }
 
     fn store_token(&mut self) -> anyhow::Result<String> {
@@ -3068,8 +3008,8 @@ impl Losos for IoLosos {
         Ok(())
     }
 
-    fn config_push(&mut self, url: &str, branch: &str) -> anyhow::Result<()> {
-        let refspec = format!("HEAD:refs/heads/{branch}");
+    fn config_push(&mut self, url: &str, branch: &str, sha: &str) -> anyhow::Result<()> {
+        let refspec = format!("{sha}:refs/heads/{branch}");
         git_ok(&self.paths, true, &["push", "-q", url, &refspec])?;
         Ok(())
     }

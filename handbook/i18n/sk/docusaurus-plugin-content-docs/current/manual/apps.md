@@ -37,16 +37,30 @@ ako súbor `.sheets` (tar.xz). Viac v časti [LosOS Sheets](sheets).
 
 ## Panel Obchod \{#the-apps-pane}
 
-Pri každej aplikácii panel ukazuje, či je zapnutá, a odkaz. Pod nimi majú
-LosOS Cloud aj LosOS Repos vlastnú rozbaľovaciu sekciu, zavretú, kým ju
-neotvoríte. Nové aplikácie prichádzajú z obchodu na tej istej stránke.
+**Obchod** v bočnom paneli sa otvorí na vašich vlastných aplikáciách,
+aplikáciách, ktoré na boxe bežia, niekoľkých veciach, ktoré môžete pridať, a
+nastaveniach LosOS Cloud a LosOS Repos. **Vytvoriť aplikáciu** je hore. Všetko
+ostatné má vlastnú stránku pod položkou Obchod v bočnom paneli:
 
-![Panel Aplikácie s LosOS Cloud a LosOS Repos, každý s vlastnou rozbaľovacou sekciou.](@site/docs/img/apps-sk.png)
+- **Nainštalované** uvádza všetko, čo prišlo z obchodu, kam a kedy.
+- **MCP / asistenti** obsahuje doplnky pre asistentov.
+- **Systémové služby**, **Automatizácia**, **Súbory** a **Médiá** obsahujú
+  služby, ktoré box dokáže spustiť.
+- **Zručnosti** a **Šablóny** obsahujú pokyny pre asistentov a dokumenty pre
+  LosOS Office.
+- **Zdieľanie** obsahuje zručnosti a nastavenia, ktoré zdieľali ľudia na boxe.
+
+Naprieč všetkým hľadáte cez vyhľadávanie boxu (`Ctrl` + `Shift` + `P`).
+Zoznamy pochádzajú z internetu a box si ich uchováva. Ak niektorý zdroj
+neodpovie, stránka hneď ukáže zvyšok a pomenuje zdroj, ktorý sa nepodarilo
+prečítať, s tlačidlom **Skúsiť znova**.
+
+![Obchod: vaše aplikácie, aplikácie na boxe, ďalšie na pridanie a stránky pod položkou Obchod v bočnom paneli.](@site/docs/img/apps-sk.png)
 
 ## Doplnky a služby \{#add-ons-and-services}
 
-Panel Aplikácie uvádza aj doplnky pre asistentov (servery MCP) a pre
-správcu aj služby z Docker Hubu. Uvádza sa len to, čo box dokáže spustiť
+Obchod má doplnky pre asistentov (servery MCP) a pre správcu aj služby z
+Docker Hubu. Uvádza sa len to, čo box dokáže spustiť
 sám: balík z npm, PyPI alebo crates.io, alebo obraz. Každý beží vo vlastnom
 kontajneri, predvolene ako účet `notshared`, bez ďalších oprávnení a s jedným vlastným
 priečinkom.
@@ -69,26 +83,10 @@ sa box priamo spojí s oficiálnym edge. Za lokálnou edge bránou alebo bez edg
 si zoznam môžete prezrieť, ale **Inštalovať** počká a asistenti už
 nainštalované doplnky nevolajú. Služby a zručnosti edge nepotrebujú.
 
-## Doplnky a služby \{#add-ons-and-services}
-
-Panel Aplikácie uvádza aj doplnky pre asistentov (servery MCP) a pre
-správcu aj služby z Docker Hubu. Uvádza sa len to, čo box dokáže spustiť
-sám: balík z npm, PyPI alebo crates.io, alebo obraz. Každý beží vo vlastnom
-kontajneri ako účet `notshared`, bez ďalších oprávnení a s jedným vlastným
-priečinkom.
-
-Doplnok nainštalovaný do jedného asistenta je nástrojom tohto asistenta.
-Doplnok nainštalovaný na celý box je nástrojom všetkých asistentov.
-
-Doplnky pochádzajú od komunity, preto sa inštalujú a spúšťajú iba vtedy, keď
-sa box priamo spojí s oficiálnym edge. Za lokálnou edge bránou alebo bez edge
-si zoznam môžete prezrieť, ale **Inštalovať** počká a asistenti už
-nainštalované doplnky nevolajú. Služby a zručnosti edge nepotrebujú.
-
 ## Nastavenia pre všetkých \{#settings-for-everyone}
 
-V sekciách LosOS Cloud a LosOS Repos má panel Obchod nastavenia, ktoré
-platia pre každý účet v danej aplikácii.
+Na konci prvej stránky obchodu majú LosOS Cloud aj LosOS Repos rozbaľovaciu
+sekciu s nastaveniami, ktoré platia pre každý účet v danej aplikácii.
 
 Pre LosOS Cloud: koľko dní kôš drží vymazaný súbor. Prázdne pole ho drží
 30 dní.
@@ -97,7 +95,7 @@ Pre LosOS Repos: či niečo vidia iba prihlásené účty, či nový repozitár
 začína ako súkromný, verejný alebo ako posledný repozitár účtu a či push
 do repozitára, ktorý ešte neexistuje, ho vytvorí.
 
-![Panel Aplikácie s nastaveniami pre všetkých v LosOS Cloud a LosOS Repos.](@site/docs/img/apps-site-settings-sk.png)
+![Obchod s nastaveniami pre všetkých v LosOS Cloud a LosOS Repos.](@site/docs/img/apps-site-settings-sk.png)
 
 Ako každé iné nastavenie ich použijete tlačidlom **Použiť**. Zariadenie ich
 nastaví znova pri každom štarte aplikácie, takže zmena urobená vnútri
@@ -105,9 +103,9 @@ aplikácie nevydrží. Vlastné nastavenia každého účtu zostávajú v aplik�
 
 ## Nainštalované aplikácie \{#installed-apps}
 
-Každá aplikácia na zariadení beží na rootless Podmane ako sada quadletov,
-jedna systemd jednotka na kontajner, ako používateľ, ktorému patrí, nikdy
-ako root. Aplikácia vo formáte aplikácií LosOS
+Každá aplikácia na zariadení beží ako stack na Dockeri účtu, ktorému patrí,
+nikdy ako root. Aktualizácia, ktorá nefunguje, sa sama vráti na
+predchádzajúcu verziu. Aplikácia vo formáte aplikácií LosOS
 ([Formát aplikácií](../in-depth/app-format)) beží ako `notshared`, na strane
 disku vlastníka.
 
@@ -117,7 +115,8 @@ disku vlastníka.
   30099, a dosiahne ho len vaša lokálna sieť. Port sa otvorí hneď, ako
   aplikácia beží, a zavrie sa, keď sa zastaví.
 
-**Nainštalované aplikácie** uvádza každú aplikáciu s jej stavom.
+**Nainštalované aplikácie** na prvej stránke obchodu uvádzajú každú aplikáciu
+s jej stavom a účtom, pod ktorým beží.
 **Otvoriť** prejde na port aplikácie na adrese, ktorú používate.
 **Odstrániť** sa najprv opýta a potom aplikáciu zo zariadenia odstráni. Jej
 priečinok s dátami zostane, takže inštalácia pod rovnakým názvom dáta opäť
@@ -177,6 +176,5 @@ verzie si drží zariadenie samo.
 Aplikácie môžu prísť aj ako súbor Compose vo
 [formáte aplikácií LosOS](../in-depth/app-format), ktorý napíšete vy alebo
 ktorý za vás pošle nejaký program. Bežia ako
-`notshared`, v **Nainštalovaných aplikáciách** majú riadok „vytvorená pre
-toto zariadenie“ a majú **Otvoriť** a **Odstrániť**, ale nie **Zmeniť**,
-pretože nemajú vlastnosti.
+`notshared`, zobrazia sa v **Nainštalovaných aplikáciách** a majú
+**Otvoriť** a **Odstrániť**, ale nie **Zmeniť**, pretože nemajú vlastnosti.

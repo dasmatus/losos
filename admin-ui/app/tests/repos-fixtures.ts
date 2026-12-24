@@ -27,6 +27,7 @@ export function fixtureRepo() {
     empty: false,
     fork: false,
     clone_url: 'https://mattbox.local/repos/notshared/notes.git',
+    chat_via: 'mattbox.local',
     created: '2026-10-20T10:00:00Z',
     updated: '2026-10-21T09:00:00Z',
     permissions: { admin: true, push: true, pull: true },
@@ -46,7 +47,7 @@ export function fixtureEva() {
 }
 
 export function fixtureRoom(): string {
-  return '!garden:mattbox.local';
+  return '!Nm-jCFJ2koH0EWUp1O-cQBdALxPqbJYVUnshdvZTtw0';
 }
 
 export function fixturePatch(): string {

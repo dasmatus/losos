@@ -1,4 +1,4 @@
-/* First-run wizard: the two things Tailwind utilities cannot express.
+/* First-run wizard: the things Tailwind utilities cannot express.
  *
  * A real stylesheet, imported from Wizard.tsx and bundled into the app's one
  * CSS asset. That is the only shape this may take: under the appliance CSP
@@ -7,7 +7,8 @@
  * class or a custom property set through the CSSOM.
  *
  * Nothing here repeats a token. The palette lives in src/styles/index.css and
- * this file only names motion and print behaviour.
+ * this file only names motion and print behaviour. The page itself is in
+ * wizard-page.css.
  *
  * No reduced-motion guard below, deliberately: index.css carries one
  * `@media (prefers-reduced-motion: reduce)` block that kills every animation
@@ -15,48 +16,9 @@
  * here would be a second place to forget.
  */
 
-/* ── Moving between steps ─────────────────────────────────────────────────
- *
- * Enter-only, and a step is keyed by its index so React remounts it and the
- * animation runs again. There is no exit half: only one step is mounted at a
- * time, so an exit would mean keeping the old one alive and measuring heights
- * to stop the card from jumping. The direction is what carries the meaning —
- * forward slides in from the right, Back from the left — and that survives on
- * the enter alone. */
-
-@keyframes wizard-in-from-right {
-  from {
-    opacity: 0;
-    transform: translateX(24px);
-  }
-  to {
-    opacity: 1;
-    transform: none;
-  }
-}
-
-@keyframes wizard-in-from-left {
-  from {
-    opacity: 0;
-    transform: translateX(-24px);
-  }
-  to {
-    opacity: 1;
-    transform: none;
-  }
-}
-
-.wizard-step-forward {
-  animation: wizard-in-from-right 260ms cubic-bezier(0.2, 0.7, 0.3, 1) both;
-}
-
-.wizard-step-back {
-  animation: wizard-in-from-left 260ms cubic-bezier(0.2, 0.7, 0.3, 1) both;
-}
-
 /* ── Printing the spare admin key ─────────────────────────────────────────
  *
- * The Print button on step 2 calls window.print(), which prints the document —
+ * The Print button on the key step calls window.print(), which prints the document —
  * the whole admin page, chrome and all. Narrowing that to one card is the job
  * of these rules.
  *
@@ -75,6 +37,14 @@
 @media print {
   body * {
     visibility: hidden;
+  }
+
+  /* Positioned ancestors would hold the sheet inside themselves. */
+  .wizard-page,
+  .wizard-step {
+    position: static;
+    display: block;
+    background: none;
   }
 
   .wizard-print-sheet,

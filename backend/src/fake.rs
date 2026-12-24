@@ -17,6 +17,7 @@ use crate::overrides::DEFAULT_OVERRIDES_NIX;
 mod fresh;
 mod history;
 mod quirk;
+mod store_wire;
 mod worlds;
 
 pub use quirk::Quirk;
@@ -706,8 +707,8 @@ impl Losos for FakeLosos {
         Ok(())
     }
 
-    fn config_push(&mut self, url: &str, _branch: &str) -> anyhow::Result<()> {
-        self.remote_commits = self.commits.iter().map(|c| c.sha.clone()).collect();
+    fn config_push(&mut self, url: &str, _branch: &str, sha: &str) -> anyhow::Result<()> {
+        self.remote_commits = self.history(sha);
         self.pushed.push(url.to_string());
         Ok(())
     }
@@ -975,17 +976,12 @@ impl Losos for FakeLosos {
         Ok(())
     }
 
-    fn store_fetch(
+    fn store_shelf(
         &mut self,
-        url: &str,
-        _max_bytes: usize,
-        _timeout_secs: u32,
-    ) -> anyhow::Result<String> {
-        self.store_fetches.push(url.to_string());
-        self.store_responses
-            .get(url)
-            .cloned()
-            .ok_or_else(|| anyhow::anyhow!("the store catalogue did not answer"))
+        wanted: &crate::store::Shelf,
+        _look: crate::store::Look,
+    ) -> crate::store::Shown {
+        store_wire::RecordedWire::read(self, wanted)
     }
 
     fn store_token(&mut self) -> anyhow::Result<String> {

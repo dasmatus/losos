@@ -7,11 +7,11 @@ mdx:
 
 # App format
 
-![The Apps pane: LosOS Cloud, LosOS Repos and your own apps.](../img/apps.png)
+![The Store: your apps, the apps on the box, and the pages under Store in the sidebar.](../img/apps.png)
 
 An app for a LosOS box is one Compose file and the files beside it. The box
-runs it as `notshared` on rootless Podman, one quadlet (a systemd unit) per
-service, and needs no cluster for it. The same format serves two sources:
+runs it as a stack on `notshared`'s own [Docker](docker.md), one Swarm
+service per service of the file, and needs no other box for it. The same format serves two sources:
 
 - apps an owner, or a program working for them, sends to the box,
 - the box's own apps, declared in Nix with `losos.apps.builtin`.
@@ -55,16 +55,20 @@ Every service runs:
 
 - on the box's own network (`network_mode: host`), so `ports` and `expose`
   only tell the box where the app listens;
-- as uid 1000 inside the container and as `notshared` outside it
-  (`userns_mode: keep-id`), so what the app writes belongs to `notshared`;
+- as uid 1000 inside the container and as one of `docker-notshared`'s own
+  sub-ids outside it, never as `notshared` itself. `notshared` can open
+  the app's data folder and read every file the app does not keep private;
 - with no capabilities and `no-new-privileges`;
 - restarted unless it was stopped, unless the file says otherwise;
-- with the labels that open the app on its LAN port. Traefik on the box
-  reads them: `traefik.http.routers.app-<name>.entrypoints` names the
-  port, `…services.app-<name>.loadbalancer.server.port` the port the app
-  listens on, and the `lan-only` middleware lets only the local network in.
-  Labels the file sets under `traefik.` or `losos.` are dropped first, so
-  an app cannot open another app's port. Other labels stay as written.
+- with its labels as written, except those under `traefik.` or `losos.`,
+  which are dropped.
+
+Traefik on the box opens the app on its LAN port from a route file the box
+writes, and lets only the local network in.
+
+Services do not wait for each other: Swarm starts them all at once and
+starts one again when it ends, so `depends_on` has no effect. `restart: "no"`
+is for a service that runs once and ends.
 
 Services find each other by name: each service name points at `127.0.0.1`.
 Because they share one network, they must listen on different ports, all
@@ -77,13 +81,15 @@ Volumes:
 | In the file | On the box |
 |---|---|
 | `name:/path`, with `name` under `volumes:` | `/home/notshared/data/apps/<app>/<name>`, kept when the app is removed |
-| `./path:/path` | a file or folder the app ships, from its project folder |
-| `/path` alone | an anonymous volume in the image store, gone with the container |
+| `./path:/path` | a file or folder the app ships, read-only |
+| `/path` alone | an anonymous volume in Docker's store, gone with the container |
 | `type: tmpfs` | memory |
 
-`secrets:` and `configs:` with a `file:` the app ships are mounted read-only
-at `/run/secrets/<name>` and `/<name>`. `env_file` must name a file the app
-ships.
+`secrets:` and `configs:` with a `file:` the app ships become Swarm secrets
+and configs. A service reads them at `/run/secrets/<name>` and `/<name>`. A
+secret is encrypted in Swarm's own store and never lies on the disk as a file
+of the container. It may be 500 KB, a config 1000 KB, and neither may be
+empty. `env_file` must name a file the app ships.
 
 The box refuses, with a sentence naming the service and the key:
 `privileged`, `cap_add`, `devices`, `pid` or `ipc`, any `network_mode` but
@@ -99,12 +105,36 @@ the daemon ports 2375 and 2376, or `DOCKER_HOST`, `CONTAINER_HOST` or
 `PODMAN_HOST`. A container that can reach one can start another with the
 whole box mounted, so no app may, not even in a label or a command.
 
-It also refuses text that could reach past its own value in the unit the
-box writes for each service: a line break or other control character
+It also refuses text that could reach past its own value in the lists the
+box reads a stack from: a line break or other control character
 anywhere but in a `command` word, an `entrypoint` word after the first or
 an `environment` value, an `image` that is not an image reference, a
 `platform` that is not `os/arch`, and a `depends_on` that names no service
 of the app. A script over several lines in `command` is fine.
+
+## Health checks and updates
+
+A service with a `healthcheck` counts as running only once its check passes.
+Without one, the image's own check is used, and without that the container
+only has to stay up. The app is `running` when every service is, and when
+something answers on its port.
+
+A new version of an app replaces only the services that changed. Secrets,
+configs and shipped files are named by what they hold, so a changed password
+also replaces the services that read it, and no other.
+
+| The service | How it is replaced |
+|---|---|
+| has no port and keeps no data | The new copy starts first, and the old one stops once the new one works. |
+| listens on a port or keeps data | The old copy stops first. On the box's own network the two could not hold one port, and must not write one folder. |
+
+If the new version does not start, or its check fails, the box goes back to
+the version before it by itself: files, secrets and settings included. The
+app is then `failed` with that reason, while the old version runs on.
+
+An update uses the image the box already has. With `pull_policy: always` it
+is fetched again first, for a tag such as `latest` that moves. Going back
+always starts the image that ran before, even when its tag has moved.
 
 ## Installing one
 
@@ -171,16 +201,20 @@ socket only nginx can open, outside this format.
 |---|---|
 | The app's record and the files as sent | `/var/lib/losos/apps/<app>/` (root only) |
 | The apps repo: each app's Compose file and files, one commit per install, update and removal | `/var/lib/losos-podman/notshared/apps/<app>/` (a Git repository of `notshared`'s own) |
-| The shaped project, root's copy | `/var/lib/losos-podman/held/<app>/compose.json` |
-| Its quadlets, one per service | `/etc/containers/systemd/losos-apps/<app>/` |
-| The image store | `/var/lib/losos-podman/notshared/storage` |
+| The stack that runs now, root's copy | `/var/lib/losos-stacks/held/app-<app>/current/stack.json` |
+| The files its services mount, one folder per version | `/var/lib/losos-stacks/notshared/<app>/` |
+| Images, secrets and configs | `/var/lib/losos-docker/notshared` |
 | The app's data | `/home/notshared/data/apps/<app>/` |
-| The unit that runs it | `losos-podman-app@<app>.service` (`up` on start, `down` on stop) |
+| The unit that runs it | `losos-docker-notshared.service`: Docker starts its stacks again by itself |
 | The job log of the last install | `/var/lib/losos/apps/<app>/job.log` |
 
+An app from a box that still ran apps on Podman is moved over once, at the
+first start of the new version, with its data and its port.
+
 The rules are `backend/src/compose.rs`; the units are `modules/apps/`;
-`nix/tests/podman-apps.nix` boots a box with no cluster and runs one app of
-each kind on it.
+`losos-stack` in `modules/stacks.nix` sends a stack to Docker and watches
+it. `nix/tests/apps.nix` boots a box and runs one app of each kind on it, and
+`nix/tests/apps-update.nix` updates one, breaks one and changes a password.
 
 The apps repo is apart from the box's configuration in `/etc/nixos`, and
 `notshared` owns it, so the history of what the owner ran stays on their own

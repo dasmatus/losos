@@ -6,7 +6,7 @@ sidebar_position: 3
 # Der erste Start
 
 Wenn du die Adresse der Box zum ersten Mal öffnest, zeigen die Admin-Seiten
-einen Assistenten mit drei Schritten. Geh ihn bald nach der Installation
+eine Einrichtung mit fünf Schritten, jeder auf einer eigenen Seite. Geh sie bald nach der Installation
 durch, von einem Rechner in deinem eigenen Netzwerk aus. Wer den Assistenten
 zuerst abschließt, dem gehört die Box.
 
@@ -61,7 +61,7 @@ Starte dann den Browser neu und öffne die Seite erneut unter
 auch überspringen und später darauf zurückkommen. Wenn etwas schiefgeht,
 siehe die Seite [Zertifikatswarnung](../troubleshooting/certificate-warning).
 
-## Schritt 2: Wähle, wie du dich anmeldest \{#step-2-choose-how-you-sign-in}
+## Schritt 2: Ein Passwort für alles \{#step-2-one-password-for-everything}
 
 Wähle einen **Anmeldenamen** und lege das **Passwort des Besitzers** fest.
 Der Name ist kleingeschrieben: Er beginnt mit einem Buchstaben, danach
@@ -82,8 +82,10 @@ selbst weiter.
 
 <img src={require("@site/docs/img/wizard-step2-waiting-de.png").default} alt="Schritt 2, während LosOS Cloud sich noch installiert: Die Seite sagt, worauf sie wartet, und macht von selbst weiter." width="520" />
 
+## Schritt 3: Heb den Ersatzschlüssel auf \{#step-3-keep-the-spare-key}
+
 :::warning[Der Ersatzschlüssel erscheint nur einmal]
-Sobald das Passwort gesetzt ist, zeigt die Seite einmal den
+Die Seite zeigt einmal den
 **Ersatz-Admin-Schlüssel**: 64 Zeichen, mit den Schaltflächen **Schlüssel
 kopieren** und **Drucken**. Druck ihn aus oder schreib ihn auf und bewahre
 ihn getrennt von der Box auf. Er öffnet die Admin-Seiten, wenn LosOS Login
@@ -91,21 +93,25 @@ nicht antwortet. Die Seite kann ihn nicht noch einmal anzeigen. Siehe
 [Anmeldung und der Ersatzschlüssel](../manual/sign-in-and-spare-key).
 :::
 
-Sobald das Passwort gesetzt ist, zeigt der Schritt außerdem zwei Zeilen, und
-beide nehmen das Passwort, das du gerade festgelegt hast:
+Unter dem Schlüssel steht **Dein Konto in LosOS Cloud**: das Konto, das du
+in den Apps für Computer und Handy eingibst, mit dem Passwort, das du gerade
+festgelegt hast.
 
-- **Dein Name bei LosOS Login**: dein neuer Anmeldename. Er öffnet die
-  Admin-Seiten.
-- **Dein Konto in LosOS Cloud**: das Konto, das du in den Apps für Computer
-  und Handy eingibst.
+<img src={require("@site/docs/img/wizard-step3-spare-key-de.png").default} alt="Schritt 3: der Ersatz-Admin-Schlüssel mit Schlüssel kopieren und Drucken, darunter dein Konto in LosOS Cloud." width="520" />
 
-<img src={require("@site/docs/img/wizard-step2-spare-key-de.png").default} alt="Schritt 2 nach dem Setzen des Passworts: dein Name bei LosOS Login, dein Konto in LosOS Cloud und der einmal angezeigte Ersatz-Admin-Schlüssel mit Schlüssel kopieren und Drucken." width="520" />
+## Schritt 4: Füge einen Passkey hinzu \{#step-4-add-a-passkey}
 
-Einen **Passkey** für LosOS Cloud, mit dem sich ein Handy oder Laptop bei
-deinen Dateien anmeldet, ohne das Passwort zu tippen, kannst du später in den
-Sicherheitseinstellungen von LosOS Cloud hinzufügen.
+Ein **Passkey** meldet dich auf diesem Gerät mit Gesicht, Fingerabdruck oder
+Bildschirmsperre an. **Passkey erstellen** legt einen an, **Jetzt nicht**
+lässt ihn weg. Du kannst ihn auch später in den Sicherheitseinstellungen
+hinzufügen. Die Apps auf Handy und Computer nutzen weiter das Passwort.
+Browser erstellen Passkeys nur auf verschlüsselten Seiten. Auf einer Seite,
+die über einfaches http geöffnet ist, sagt der Schritt deshalb, dass ein
+Passkey warten kann.
 
-## Schritt 3: Dein Desktop \{#step-3-your-desktop}
+<img src={require("@site/docs/img/wizard-step4-passkey-de.png").default} alt="Schritt 4: Zurück, Jetzt nicht und Passkey erstellen." width="520" />
+
+## Schritt 5: Fast geschafft \{#step-5-nearly-home}
 
 Der Assistent meldet dich mit dem Namen und dem Passwort aus Schritt 2 bei
 LosOS Login an, du tippst also nichts mehr. Auf einer neuen Box startet
@@ -115,7 +121,7 @@ angemeldet: die Übersicht der Admin-Seiten mit deinem Namen in der oberen
 Leiste. **Los geht's** vergrößert ihn auf das ganze Fenster. Ab hier geht
 es weiter unter [Die Admin-Seiten](../manual/admin-pages).
 
-![Schritt 3: der angemeldete Desktop hinter der Karte mit „Das ist dein Desktop, und du bist als matus angemeldet“ sowie Zurück und Los geht's.](@site/docs/img/wizard-step3-desktop-de.png)
+![Schritt 5: der angemeldete Desktop hinter der Karte mit „Willkommen zu Hause“ und „Du bist als matus angemeldet“ sowie Zurück und Los geht's.](@site/docs/img/wizard-step5-desktop-de.png)
 
 Lädst du die Seite in diesem Schritt neu, fragt sie noch einmal nach dem
 Passwort, weil sie es nirgends speichert. Auf einer Seite, die über

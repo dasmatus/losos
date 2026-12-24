@@ -11,10 +11,9 @@
 # This file used to *define* the services as well, as systemd-nspawn
 # containers on private veths (10.231.1.2 and 10.231.2.2) with NAT for egress.
 # All of that is gone: LosOS Cloud and LosOS Repos run on the host, and the
-# local cluster (modules/cluster.nix) runs only the `shared` apps.
+# owner's apps are rootless containers (modules/apps/, modules/quadlets.nix).
 #
-# The local cluster runs no CNI (--flannel-backend=none), so its pods share the
-# host's network namespace and bind 127.0.0.1. That is why the routes below
+# Those containers share the host's network namespace and bind 127.0.0.1. That is why the routes below
 # proxy to loopback and to sockets instead of container addresses — and why
 # `lanOnly` lost a layer of depth. That loss is spelled out where the guard is defined;
 # do not re-add a deny rule for a subnet that no longer exists.
@@ -511,7 +510,7 @@ let
   ) adminHeaders;
 in
 {
-  imports = [ ./api-uploads.nix ];
+  imports = [ ./api-uploads.nix ./app-window.nix ];
 
   assertions = [
     {
@@ -530,24 +529,23 @@ in
   # One default_server vhost on :80: the admin SPA at /, lososd's JSON API at
   # /api/*, and the two workload routes. losos.admin.ui is a built bundle
   # (index.html + hashed assets/ + theme-boot.js), so it is the vhost root
-  # outright — there is no page pair to alias alongside each other any more,
-  # and every asset the document loads is an absolute /assets/… path served
-  # from that same root.
+  # outright, and every asset the document loads is an absolute /assets/…
+  # path served from that same root.
   services.nginx = {
     enable = true;
     recommendedProxySettings = true;
 
     # Header value selectors — see `adminCsp` above for why they are maps.
     # Then the pages without JavaScript: the path the SPA document was asked
-    # for, for its <noscript> (letters, digits and `/_-`, anything else is
-    # the overview), the page a sign-in returns to, and the spare key as a
+    # for, for its <noscript> (letters, digits, `/_-` and a Store's `?view=`,
+    # anything else is the overview), the page a sign-in returns to, and the spare key as a
     # Bearer header.
     appendHttpConfig =
       adminHeaderMaps
       + isolationMaps
       + ''
         map $request_uri $losos_basic_here {
-            "~^(?<p>/[A-Za-z0-9/_-]*)(\?.*)?$" $p;
+            "~^(?<p>/[A-Za-z0-9/_-]*(\?view=[a-z]+)?)(\?.*)?$" $p;
             default "/";
         }
         map $uri $losos_basic_back {
@@ -608,7 +606,7 @@ in
             # With JavaScript off the document sends the browser to the same
             # page under /basic/ (admin-ui/app/index.html's <noscript>). The
             # path is the one the browser asked for, from $losos_basic_here,
-            # which lets letters, digits and `/_-` through and nothing else.
+            # which lets letters, digits, `/_-` and one `?view=` through.
             extraConfig = ''
               ${lanOnly}
               sub_filter_once on;
@@ -940,12 +938,12 @@ in
             # the API; with `git.site.requireSignIn` it is behind LosOS
             # Login like LosOS Cloud's (modules/cloud.nix). Not LAN-guarded
             # like `/`: a visitor through an edge reads public repositories.
-            # Without the admin UI there are no pages, and the socket
-            # answers the rest as before.
+            # `=404` makes /index.html a file served here, not an internal
+            # redirect into the LAN-only `/` that 403'd every visitor.
             "/repos/" =
               if gitPages then
                 {
-                  tryFiles = "$uri /index.html";
+                  tryFiles = "$uri /index.html =404";
                   extraConfig = lib.optionalString (signInRepos && config.losos.repos.site.requireSignIn) ''
                     auth_request /internal/losos-app-sign-in;
                     error_page 401 = @losos-app-sign-in;
@@ -997,9 +995,8 @@ in
   # ── Firewall ──────────────────────────────────────────────────────────────
   # Nginx owns :80 and nothing else on the box holds a public port: LosOS
   # Git binds a Unix socket and 127.0.0.1 (modules/repos.nix), LosOS Cloud a
-  # socket (modules/cloud.nix), the lososd API is loopback, and neither k3s
-  # instance adds to allowedTCPPorts, so 6443/9345/10250/10260 stay closed
-  # against NixOS' default-deny firewall. The port is opened whenever the front
+  # socket (modules/cloud.nix), the lososd API is loopback, and the
+  # Docker daemons listen on Unix sockets. The port is opened whenever the front
   # vhost has any route to serve — the admin SPA, LosOS Cloud or Git — because
   # gating it on the admin flag alone took the service routes down with the
   # dashboard.

@@ -9,7 +9,7 @@
     # package and command it resolved (backend/src/store.rs, launch_of).
     cat > "$state/installed/ins-0000000000000001.json" <<'JSON'
     { "id": "ins-0000000000000001", "itemId": "mcp:curated:sequential-thinking",
-      "kind": "mcp", "name": "sequential-thinking", "source": "MCPHub",
+      "kind": "mcp", "name": "sequential-thinking", "source": "LosOS",
       "publisher": "Model Context Protocol",
       "installRef": "npm:@modelcontextprotocol/server-sequential-thinking",
       "target": "assistant", "assistantSlug": "losos",
@@ -28,10 +28,10 @@
 
   checks = ''
     lmcp="$qdir/losos-store-mcp-ins-0000000000000001.container"
-    lsvc="$udir/losos-store-service-ins-0000000000000002.service"
+    lsvc="$stacks/store-ins-0000000000000002/next/stack.json"
     [[ -e "$lmcp" ]] || { echo "FAIL: lososd's MCP record got no unit"; exit 1; }
-    [[ -e "$lsvc" ]] || { echo "FAIL: lososd's service record got no unit"; exit 1; }
-    grep -Fq '"docker.io/bitnami/redis:latest"' "$lsvc" || { echo "FAIL: lososd's service image"; exit 1; }
+    [[ -e "$lsvc" ]] || { echo "FAIL: lososd's service record got no stack"; exit 1; }
+    jq -e '.services.service.image == "docker.io/bitnami/redis:latest"' "$lsvc" > /dev/null || { echo "FAIL: lososd's service image"; exit 1; }
     grep -Fq 'Image=${cfg.losos.store.mcpRuntimes.npm}' "$lmcp" || { echo "FAIL: lososd's MCP runtime image"; exit 1; }
     launcher="$state/launchers/ins-0000000000000001/entry.sh"
     grep -Fxq "exec npm exec --yes --package='@modelcontextprotocol/server-sequential-thinking' -- 'mcp-server-sequential-thinking'" "$launcher" \

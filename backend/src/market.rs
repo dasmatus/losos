@@ -31,6 +31,8 @@
 use serde_json::{json, Value};
 
 mod body;
+mod compute;
+pub use compute::Compute;
 mod validate;
 mod validate_payment;
 mod validate_trade;
@@ -355,20 +357,8 @@ pub enum Op {
     },
     /// One request to a running model, billed per token on `meter`.
     LlmChat(ChatAsk),
-    /// Rent raw compute: a fenced `SkyPilot` job submitted through the edge
-    /// (Phase 4). Resources in vCPU millicores-equivalent units and MiB;
-    /// `image` must be on the edge's allow-list.
-    RentCompute {
-        vcpu: u32,
-        memory_mib: u32,
-        image: String,
-        /// How long the job may run, seconds.
-        max_seconds: u32,
-        /// Optional command/args passed to the fenced job.
-        command: Option<Vec<String>>,
-        /// `evm` or `solana` family for billing, or `None` for owner-local free.
-        network: Option<String>,
-    },
+    /// Jobs rented from the mesh.
+    Compute(Compute),
 }
 
 /// A buyer's request to a model, as it leaves the box. The edge checks it
@@ -609,7 +599,7 @@ impl Op {
             | Op::TapConfirm { .. }
             | Op::TapStop { .. }
             | Op::LlmChat(..)
-            | Op::RentCompute { .. }
+            | Op::Compute(_)
             | Op::VmTicket { .. }
             | Op::VmRemove { .. }
             | Op::Onramp { .. } => self.validate_taps_and_compute(),
@@ -687,7 +677,7 @@ impl Op {
             Op::TapConfirm { .. } => ("POST", "/market/taps/confirm"),
             Op::TapStop { .. } => ("POST", "/market/taps/stop"),
             Op::LlmChat(_) => ("POST", "/market/llm/chat"),
-            Op::RentCompute { .. } => ("POST", "/market/compute/rent"),
+            Op::Compute(compute) => compute.route(),
         }
     }
 
@@ -785,7 +775,7 @@ impl Op {
             | Op::EscrowDecisions { .. }
             | Op::EscrowSign(..)
             | Op::Rpc { .. }
-            | Op::RentCompute { .. } => self.extra_of_trades(),
+            | Op::Compute(_) => self.extra_of_trades(),
         };
         if let (Some(fields), Some(more)) = (doc.as_object_mut(), extra.as_object()) {
             fields.extend(more.clone());

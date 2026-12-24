@@ -146,8 +146,7 @@ pkgs.testers.nixosTest {
     # Everything the appliance must not lose. The paths are the ones the
     # modules actually use: lososd's state file and the token it mints
     # (modules/daemon.nix), LosOS Cloud's state (modules/cloud.nix) and
-    # LosOS Repos's (modules/repos.nix), the k3s node identity under
-    # /etc/rancher (modules/cluster.nix), and the three data homes.
+    # LosOS Repos's (modules/repos.nix), and the three data homes.
     machine.succeed(
         "install -d -m 0755 /var/lib/losos",
         "echo '{\"mode\":\"local\"}' > /var/lib/losos/state.json",
@@ -169,13 +168,6 @@ pkgs.testers.nixosTest {
         "echo host-key > /etc/ssh/marker",
         "echo luks-keyfile > /etc/keys/marker",
         "echo flake-source > /etc/nixos/marker",
-        # Node identity under /etc/rancher. /var covers the local k3s state,
-        # but NOT this: the node password is written under /etc/rancher/node
-        # on the tmpfs root. Regenerating it makes the server refuse a rejoin,
-        # so /etc/rancher stays in the persistence list and this marker keeps
-        # it there.
-        "install -d -m 0700 /etc/rancher/node",
-        "echo node-password > /etc/rancher/node/marker",
     )
 
     # ... and files on the parts of the root that are *not* persisted. If these
@@ -208,8 +200,6 @@ pkgs.testers.nixosTest {
             "the credential store did not survive the reboot"
         assert machine.succeed("cat /etc/ssh/marker").strip() == "host-key"
         assert machine.succeed("cat /etc/keys/marker").strip() == "luks-keyfile"
-        assert machine.succeed("cat /etc/rancher/node/marker").strip() == "node-password", \
-            "/etc/rancher did not survive: this box would fall out of the mesh"
         assert machine.succeed("cat /etc/nixos/marker").strip() == "flake-source"
         assert machine.succeed("cat /etc/machine-id").strip() == machine_id, \
             "/etc/machine-id was regenerated — it is in the persisted `files` list"

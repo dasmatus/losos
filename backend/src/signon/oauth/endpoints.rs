@@ -56,19 +56,33 @@ impl OauthRoute {
         Self::json(200, &body)
     }
 
-    pub(super) async fn token(form: web::Form<Fields>, oauth: web::Data<Oauth>) -> HttpResponse {
+    pub(super) async fn token(
+        req: HttpRequest,
+        form: web::Form<Fields>,
+        oauth: web::Data<Oauth>,
+    ) -> HttpResponse {
+        let host = Self::host(&req).unwrap_or_default();
         let fields = form.into_inner();
         let client = fields.client_id.unwrap_or_default();
         let grant = fields.grant_type.as_deref().and_then(GrantType::parse);
-        let answer = match (grant, fields.device_code, fields.refresh_token) {
-            (Some(GrantType::DeviceCode), Some(code), _) => {
+        let shown = match grant {
+            Some(GrantType::DeviceCode) => fields.device_code,
+            Some(GrantType::RefreshToken) => fields.refresh_token,
+            Some(GrantType::Exchange) => fields.subject_token,
+            None => None,
+        };
+        let answer = match (grant, shown) {
+            (Some(GrantType::DeviceCode), Some(code)) => {
                 Self::run(move || oauth.poll(&client, &code, Asked::now())).await
             }
-            (Some(GrantType::RefreshToken), _, Some(token)) => {
+            (Some(GrantType::RefreshToken), Some(token)) => {
                 Self::run(move || oauth.refresh(&client, &token, Asked::now())).await
             }
-            (Some(_), _, _) => Err(Problem::InvalidRequest),
-            (None, _, _) => Err(Problem::UnsupportedGrantType),
+            (Some(GrantType::Exchange), Some(token)) => {
+                Self::run(move || oauth.exchange(&client, &token, &host, Asked::now())).await
+            }
+            (Some(_), None) => Err(Problem::InvalidRequest),
+            (None, _) => Err(Problem::UnsupportedGrantType),
         };
         answer.map_or_else(Self::problem, Self::issued)
     }

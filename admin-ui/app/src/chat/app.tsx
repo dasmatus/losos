@@ -17,12 +17,12 @@ import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty";
-import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/input-group";
+import { useSidebar } from "@/components/ui/sidebar";
+import { Hint } from "@/components/hint";
 import { Spinner } from "@/components/ui/spinner";
 import { useT } from "@/lib/i18n-react";
 import { recordNotification } from "@/lib/notification-center";
 import { cn } from "@/lib/utils";
-import { PaneHeader } from "@/screens/settings/rows";
 import { Avatar } from "./avatar";
 import { callable, useCalls } from "./calls";
 import { chatDocument } from "./document";
@@ -40,7 +40,11 @@ import { joinLinkedRoom, linkedCall, linkedRoom, withoutCall, withoutLink, withU
 import { useDetailsOn } from "@/components/details";
 import { isPresenting } from "@/lib/presenting";
 import { blackOut } from "@/lib/sensitive";
-import { directPartner, directRooms, isSpace, plainBody, ROOM_EVENTS, roomName, unread, useEmitted } from "./model";
+import { directPartner, directRooms, plainBody, ROOM_EVENTS, roomName, unread, useEmitted } from "./model";
+import { type OpenPlace, placeHash, useChatPlace } from "./route";
+import { useKeptConversations } from "./use-conversations";
+import { ListPlace } from "./list-place";
+import { ListTools } from "./list-tools";
 import { RoomList } from "./room-list";
 import { isStartNotice, liveCall } from "./rtc";
 import { SecurityDialog, useTrust, VerificationDialog } from "./security";
@@ -51,12 +55,14 @@ import { SuggestPill } from "./suggest";
 import { RoomTimeline, type RowActions } from "./timeline";
 import { ThreadPanel } from "./thread-panel";
 import { ChatPerson } from "./who";
-import { ArrowLeft, Bell, Home, Key, Lock, MessageSquare, Phone, Plus, Search, Settings, UserPlus, Video } from "@keyline-icons/react";
+import { ArrowLeft, Lock, MessageSquare, Phone, Settings, UserPlus, Video } from "@keyline-icons/react";
 
-/* LosOS Chat, a screen of the admin pages at /chat/ (App.tsx), in their top
- * bar and sidebar like Mail: a header, a row of spaces and a search, then
- * one card with the conversations beside the open one. On a phone the card
- * shows one column at a time.
+/* LosOS Chat, a screen of the admin pages at /chat/ (App.tsx), beside their
+ * sidebar, over the whole window as a document in LosOS Office is: one card
+ * with the open conversation. The list of them, with their threads, is
+ * under Chat in the sidebar; on a phone it is the page's first screen
+ * (list-place.tsx). They are found by name in the search at the top of the
+ * sidebar (palette/chats.ts).
  *
  * The document has to be loaded at /chat/: nginx serves it there under
  * chat's own policy (modules/containers.nix), which adds 'wasm-unsafe-eval'
@@ -65,27 +71,6 @@ import { ArrowLeft, Bell, Home, Key, Lock, MessageSquare, Phone, Plus, Search, S
  * inside the page instead loads it again (chatDocument). */
 
 type Boot = { state: "loading" } | { state: "ready"; signed: Signed } | { state: "refused"; why: Refusal; message: string };
-
-/* The room on screen lives in the address's hash (#/room/!id:server), so a
- * reload or a shared link opens it again. */
-function roomFromHash(): string | null {
-  const match = /^#\/room\/(.+)$/.exec(window.location.hash);
-  return match?.[1] !== undefined ? decodeURIComponent(match[1]) : null;
-}
-
-function useHashRoom(): [string | null, (id: string | null) => void] {
-  const [room, setRoom] = React.useState(roomFromHash);
-  React.useEffect(() => {
-    const onHash = (): void => setRoom(roomFromHash());
-    window.addEventListener("hashchange", onHash);
-    return () => window.removeEventListener("hashchange", onHash);
-  }, []);
-  const go = React.useCallback((id: string | null) => {
-    window.location.hash = id === null ? "" : `#/room/${encodeURIComponent(id)}`;
-    setRoom(id);
-  }, []);
-  return [room, go];
-}
 
 export default function ChatScreen() {
   const t = useT();
@@ -228,7 +213,7 @@ function useNotifications(client: MatrixClient, current: string | null): void {
       const note = new Notification(roomName(room), { body: `${ev.sender?.name ?? ""}: ${body}`, tag: room.roomId });
       note.onclick = () => {
         window.focus();
-        window.location.hash = `#/room/${encodeURIComponent(room.roomId)}`;
+        window.location.hash = placeHash(room.roomId);
       };
     };
     const onTimeline = (ev: MatrixEvent, room: Room | undefined, toStart: boolean | undefined, _removed: boolean, data: { liveEvent?: boolean }): void => {
@@ -263,63 +248,22 @@ function useTitle(client: MatrixClient): void {
   }, [client, tick, t]);
 }
 
-/** Spaces as one row of buttons, as Mail's folders are. */
-function SpaceRow({ client, space, onSpace, onNewSpace }: { client: MatrixClient; space: string | null; onSpace: (id: string | null) => void; onNewSpace: () => void }) {
-  const t = useT();
-  useEmitted(client, ROOM_EVENTS);
-  const spaces = client.getRooms().filter((room) => isSpace(room) && room.getMyMembership() === KnownMembership.Join);
-  const chip = (id: string | null, label: string, icon: React.ReactNode) => {
-    const current = space === id;
-    return (
-      <li key={id ?? "all"} className="shrink-0">
-        <Button
-          variant={current ? "secondary" : "ghost"}
-          size="sm"
-          aria-current={current ? "page" : undefined}
-          onClick={() => onSpace(id)}
-          className={cn("gap-1.5", current && "text-ink")}
-        >
-          {icon}
-          {label}
-        </Button>
-      </li>
-    );
-  };
-  return (
-    <nav aria-label={t("chat.spaces.label")} className="-mx-1 min-w-0 max-w-full overflow-x-auto px-1">
-      <ul className="flex gap-1">
-        {chip(null, t("chat.spaces.all"), <KeylineIcon icon={Home} size={16} strokeWidth={1.5} color="currentColor" aria-hidden="true" />)}
-        {spaces.map((room) =>
-          chip(room.roomId, roomName(room), <Avatar client={client} id={room.roomId} name={roomName(room)} mxc={room.getMxcAvatarUrl()} size={16} className="size-4 text-[8px]" />),
-        )}
-        <li className="shrink-0">
-          <Button variant="ghost" size="sm" className="gap-1.5 text-muted" onClick={onNewSpace}>
-            <KeylineIcon icon={Plus} size={16} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
-            {t("chat.spaces.new")}
-          </Button>
-        </li>
-      </ul>
-    </nav>
-  );
-}
-
 function ChatHome({ signed }: { signed: Signed }) {
   const t = useT();
   const { client } = signed;
+  const { isMobile } = useSidebar();
   const me = client.getSafeUserId();
-  const [current, setCurrent] = useHashRoom();
+  const [{ room: current, thread }, setCurrent] = useChatPlace();
   const superDuperRoute = useSuperDuperRoute();
-  const [space, setSpace] = React.useState<string | null>(null);
-  const [filter, setFilter] = React.useState("");
-  const [dialog, setDialog] = React.useState<"room" | "space" | "chat" | "join" | "invite" | "settings" | "security" | null>(null);
+  const [dialog, setDialog] = React.useState<"room" | "chat" | "join" | "invite" | "settings" | "security" | null>(null);
   const [verification, setVerification] = React.useState<VerificationRequest | null>(null);
   const [trust, recheck] = useTrust(client);
   const chatKeys = useChatKeys(signed, trust, recheck);
   const [syncState, setSyncState] = React.useState<SyncState | null>(client.getSyncState());
-  const [notify, setNotify] = React.useState(typeof Notification !== "undefined" ? Notification.permission : "denied");
   useEmitted(client, ROOM_EVENTS);
   useNotifications(client, current);
   useTitle(client);
+  useKeptConversations(signed);
 
   React.useEffect(() => {
     const onSync = (state: SyncState): void => setSyncState(state);
@@ -393,73 +337,35 @@ function ChatHome({ signed }: { signed: Signed }) {
   const room = current !== null ? (client.getRoom(current) ?? null) : null;
   const superDuperConversation: SuperDuperRef | null =
     superDuperRoute?.type === "conversation" ? { kind: superDuperRoute.kind, id: superDuperRoute.id } : null;
-  const spaceRoom = space !== null ? client.getRoom(space) : null;
   const anyConversation = room !== null || superDuperConversation !== null;
 
   return (
-    <div className="flex flex-col">
-      <div className="flex items-start gap-3">
-        <div className="min-w-0 flex-1">
-          <PaneHeader title={t("shell.nav.chat")} summary={t("chat.summary", { id: me })} />
+    <div className="flex min-h-0 flex-1 flex-col">
+      <Card className="flex min-h-0 flex-1 overflow-hidden" data-chat-frame="">
+        {!isMobile && <h1 className="sr-only">{t("chat.list.label")}</h1>}
+        <div className={cn("min-w-0 flex-1 flex-col", isMobile && !anyConversation ? "flex" : "hidden")}>
+          <ListPlace>
+            <section aria-label={t("chat.list.label")} className="flex min-h-0 flex-1 flex-col">
+              {isMobile && (
+                <h1 className="flex h-14 shrink-0 items-center border-b border-hair px-4 text-[15px] font-semibold tracking-tight">{t("chat.list.label")}</h1>
+              )}
+              <KeysButton state={chatKeys} trust={trust} onDialog={() => setDialog("security")} />
+              {syncState === SyncState.Error || syncState === SyncState.Reconnecting ? (
+                <p className="border-b border-hair bg-sunk px-4 py-1.5 text-[12.5px] text-warn">{t("chat.offline")}</p>
+              ) : null}
+              <RoomList
+                client={client}
+                current={current}
+                thread={thread}
+                onOpen={setCurrent}
+                onNewRoom={() => setDialog("room")}
+                onNewChat={() => setDialog("chat")}
+                onJoin={() => setDialog("join")}
+                tools={<ListTools trust={trust} onSecurity={() => setDialog("security")} />}
+              />
+            </section>
+          </ListPlace>
         </div>
-        <div className="flex shrink-0 items-center gap-2">
-          {notify === "default" && (
-            <Button
-              variant="ghost"
-              size="icon"
-              aria-label={t("chat.notify.ask")}
-              title={t("chat.notify.ask")}
-              onClick={() => void Notification.requestPermission().then(setNotify)}
-            >
-              <KeylineIcon icon={Bell} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
-            </Button>
-          )}
-          <Button onClick={() => setDialog("chat")}>
-            <KeylineIcon icon={UserPlus} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
-            {t("chat.list.newChat")}
-          </Button>
-        </div>
-      </div>
-
-      <div className="mb-3 flex flex-wrap items-center gap-2">
-        <SpaceRow client={client} space={space} onSpace={setSpace} onNewSpace={() => setDialog("space")} />
-        <form className="w-full sm:ml-auto sm:w-64" role="search" onSubmit={(event) => event.preventDefault()}>
-          <InputGroup>
-            <InputGroupAddon>
-              <KeylineIcon icon={Search} size={16} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
-            </InputGroupAddon>
-            <InputGroupInput type="search" value={filter} onChange={(event) => setFilter(event.target.value)} placeholder={t("chat.list.filter")} aria-label={t("chat.list.filter")} />
-          </InputGroup>
-        </form>
-      </div>
-
-      <KeysButton state={chatKeys} trust={trust} onDialog={() => setDialog("security")} />
-
-      <Card className="flex h-[min(46rem,calc(100dvh-15rem))] min-h-[26rem] overflow-hidden">
-        <section
-          aria-label={t("chat.list.label")}
-          className={cn("min-w-0 flex-1 flex-col md:flex md:w-72 md:flex-none md:border-r md:border-line lg:w-80", anyConversation ? "hidden" : "flex")}
-        >
-          <div className="flex items-center gap-2 border-b border-hair px-4 py-2.5">
-            <h2 className="min-w-0 flex-1 truncate text-[15px] font-semibold tracking-tight">{spaceRoom !== null ? roomName(spaceRoom) : t("chat.list.label")}</h2>
-            <Button variant="ghost" size="icon-sm" aria-label={t("chat.security.title")} title={t("chat.security.title")} data-trust={trust} onClick={() => setDialog("security")}>
-              <KeylineIcon icon={Key} strokeWidth={1.5} color="currentColor" aria-hidden="true" />
-            </Button>
-          </div>
-          {syncState === SyncState.Error || syncState === SyncState.Reconnecting ? (
-            <p className="border-b border-hair bg-sunk px-4 py-1.5 text-[12.5px] text-warn">{t("chat.offline")}</p>
-          ) : null}
-          <RoomList
-            client={client}
-            current={current}
-            space={space}
-            filter={filter}
-            onOpen={setCurrent}
-            onNewRoom={() => setDialog("room")}
-            onNewChat={() => setDialog("chat")}
-            onJoin={() => setDialog("join")}
-          />
-        </section>
         {superDuperConversation !== null ? (
           <SuperDuperConversation
             key={`${superDuperConversation.kind}-${superDuperConversation.id}`}
@@ -467,15 +373,17 @@ function ChatHome({ signed }: { signed: Signed }) {
             onBack={() => setCurrent(null)}
           />
         ) : room !== null ? (
-          <RoomView key={room.roomId} signed={signed} room={room} onBack={() => setCurrent(null)} onDialog={setDialog} />
+          <RoomView key={room.roomId} signed={signed} room={room} thread={thread} onOpen={setCurrent} onBack={() => setCurrent(null)} onDialog={setDialog} />
         ) : (
-          <section className="hidden min-w-0 flex-1 items-center justify-center p-6 md:flex">
+          <section className={cn("min-w-0 flex-1 items-center justify-center p-6", isMobile ? "hidden" : "flex")}>
             <Empty className="border-0">
               <EmptyHeader>
                 <EmptyMedia variant="icon">
                   <KeylineIcon icon={MessageSquare} strokeWidth={1.5} aria-hidden="true" />
                 </EmptyMedia>
-                <EmptyTitle>{t("chat.empty.title")}</EmptyTitle>
+                <Hint text={t("chat.summary", { id: me })}>
+                  <EmptyTitle>{t("chat.empty.title")}</EmptyTitle>
+                </Hint>
                 <EmptyDescription>{t("chat.empty.lead")}</EmptyDescription>
               </EmptyHeader>
             </Empty>
@@ -483,17 +391,7 @@ function ChatHome({ signed }: { signed: Signed }) {
         )}
       </Card>
 
-      <NewRoomDialog client={client} open={dialog === "room"} onOpenChange={(o) => setDialog(o ? "room" : null)} space={space} onCreated={setCurrent} />
-      <NewRoomDialog
-        client={client}
-        open={dialog === "space"}
-        asSpace
-        onOpenChange={(o) => setDialog(o ? "space" : null)}
-        space={null}
-        onCreated={(id) => {
-          setSpace(id);
-        }}
-      />
+      <NewRoomDialog client={client} open={dialog === "room"} onOpenChange={(o) => setDialog(o ? "room" : null)} onCreated={setCurrent} />
       <ShareDialog
         client={client}
         share={share}
@@ -504,7 +402,7 @@ function ChatHome({ signed }: { signed: Signed }) {
         }}
       />
       <StartChatDialog client={client} open={dialog === "chat"} onOpenChange={(o) => setDialog(o ? "chat" : null)} onCreated={setCurrent} />
-      <JoinDialog client={client} open={dialog === "join"} onOpenChange={(o) => setDialog(o ? "join" : null)} onJoined={setCurrent} space={space} />
+      <JoinDialog client={client} open={dialog === "join"} onOpenChange={(o) => setDialog(o ? "join" : null)} onJoined={setCurrent} />
       {room !== null && (
         <RoomDialogs client={client} room={room} open={dialog === "invite" || dialog === "settings" ? dialog : null} onOpen={setDialog} onLeft={() => setCurrent(null)} />
       )}
@@ -569,7 +467,7 @@ function InvitedView({ client, room }: { client: MatrixClient; room: Room }) {
   );
 }
 
-function RoomView({ signed, room, onBack, onDialog }: { signed: Signed; room: Room; onBack: () => void; onDialog: (d: "invite" | "settings") => void }) {
+function RoomView({ signed, room, thread: wanted, onOpen, onBack, onDialog }: { signed: Signed; room: Room; thread: string | null; onOpen: OpenPlace; onBack: () => void; onDialog: (d: "invite" | "settings") => void }) {
   const t = useT();
   const { client } = signed;
   const me = client.getSafeUserId();
@@ -577,7 +475,6 @@ function RoomView({ signed, room, onBack, onDialog }: { signed: Signed; room: Ro
   const calls = useCalls();
   const [replyTo, setReplyTo] = React.useState<MatrixEvent | null>(null);
   const [editing, setEditing] = React.useState<MatrixEvent | null>(null);
-  const [panel, setPanel] = React.useState<{ root: string | null } | null>(null);
   const [image, setImage] = React.useState<string | null>(null);
   const [seed, setSeed] = React.useState<{ text: string; nonce: number } | null>(null);
   const [composerDraft, setComposerDraft] = React.useState("");
@@ -585,6 +482,7 @@ function RoomView({ signed, room, onBack, onDialog }: { signed: Signed; room: Ro
   const topic = room.currentState.getStateEvents(EventType.RoomTopic, "")?.getContent()["topic"];
   const encrypted = room.hasEncryptionStateEvent();
   const membership = room.getMyMembership();
+  const thread = membership === KnownMembership.Join ? wanted : null;
 
   const actions: RowActions = {
     onReply: (ev) => {
@@ -595,13 +493,13 @@ function RoomView({ signed, room, onBack, onDialog }: { signed: Signed; room: Ro
       setReplyTo(null);
       setEditing(ev);
     },
-    onThread: (root) => setPanel({ root }),
+    onThread: (root) => onOpen(room.roomId, root),
     onOpenImage: setImage,
   };
 
   return (
     <>
-      <section className={cn("flex min-w-0 flex-1 flex-col", panel !== null && "hidden")} aria-label={roomName(room)}>
+      <section className={cn("flex min-w-0 flex-1 flex-col", thread !== null && "hidden")} aria-label={roomName(room)}>
         <header className="flex h-14 shrink-0 items-center gap-2 border-b border-hair px-2 sm:px-4">
           <Button variant="ghost" size="icon-sm" className="md:hidden" aria-label={t("chat.back")} onClick={onBack}>
             <KeylineIcon icon={ArrowLeft} className="size-4" />
@@ -630,17 +528,6 @@ function RoomView({ signed, room, onBack, onDialog }: { signed: Signed; room: Ro
                   </Button>
                 </>
               )}
-              <Button
-                variant="ghost"
-                size="icon-sm"
-                className={cn(panel !== null && "bg-accent-wash text-accent")}
-                aria-label={t("chat.thread.title")}
-                title={t("chat.thread.title")}
-                aria-pressed={panel !== null}
-                onClick={() => setPanel(panel === null ? { root: null } : null)}
-              >
-                <KeylineIcon icon={MessageSquare} className="size-4" />
-              </Button>
               <Button variant="ghost" size="icon-sm" className="max-sm:hidden" aria-label={t("chat.settings.invite")} title={t("chat.settings.invite")} onClick={() => onDialog("invite")}>
                 <KeylineIcon icon={UserPlus} className="size-4" />
               </Button>
@@ -674,8 +561,8 @@ function RoomView({ signed, room, onBack, onDialog }: { signed: Signed; room: Ro
           </>
         )}
       </section>
-      {panel !== null && (
-        <ThreadPanel client={client} room={room} root={panel.root} me={me} actions={actions} onOpen={(root) => setPanel({ root })} onClose={() => setPanel(null)} />
+      {thread !== null && (
+        <ThreadPanel client={client} room={room} root={thread} me={me} actions={actions} onClose={() => onOpen(room.roomId)} />
       )}
       <ImageViewer url={image} onClose={() => setImage(null)} />
     </>

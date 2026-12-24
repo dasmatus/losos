@@ -5,9 +5,21 @@
 
 use super::{Daemon, Engine, SwarmNode};
 use anyhow::Context as _;
-use serde_json::json;
+use serde_json::{json, Value};
 
 impl SwarmNode {
+    /// A node's role as the Swarm lives it. A box whose join failed half way
+    /// says `manager` in its spec for good, but Raft never took it in: it
+    /// counts towards no quorum, and Docker refuses to demote it.
+    pub(super) fn role_of(node: &Value) -> String {
+        let role = if node["ManagerStatus"].is_object() {
+            "manager"
+        } else {
+            "worker"
+        };
+        role.to_owned()
+    }
+
     /// The down nodes whose box also has a ready node in the Swarm.
     #[must_use]
     pub fn ghosts(nodes: &[SwarmNode]) -> Vec<SwarmNode> {

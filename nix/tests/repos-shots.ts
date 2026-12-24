@@ -290,13 +290,13 @@ async function before(s, base: string) {
 
 async function reviewer(s, base: string, reviewed: boolean) {
   const p = s.page;
+  await p.addInitScript(() => localStorage.setItem("losos-settings-folds", "open"));
   for (const scheme of ["dark", "light"]) {
     await p.emulateMedia({ colorScheme: scheme });
     const theme = scheme === "dark" ? "" : "-light";
     const state = reviewed ? "on" : "off";
     await p.goto(`${base}${REPO}/settings`);
     const setting = p.locator(`[data-ai-review-setting="${state}"]`);
-    await setting.waitFor();
     await setting.scrollIntoViewIfNeeded();
     await s.take(`ai-review-setting${theme}`, `the repository's AI review, ${state} (${scheme})`, { kind: "none" }, { setting });
 
@@ -434,9 +434,9 @@ const context = await browser.newContext({
   viewport: VIEW,
   deviceScaleFactor: 2,
   colorScheme: "dark",
-  locale: "en-US",
-  timezoneId: "Europe/Bratislava",
-  reducedMotion: "reduce",
+  // Through the offline worker Chromium downloads the old box's bare 404.
+  serviceWorkers: phase === "before" ? "block" : "allow",
+  locale: "en-US", timezoneId: "Europe/Bratislava", reducedMotion: "reduce",
 });
 const page = await context.newPage();
 // An emulated laptop at 2x renders slowly: Playwright's 30 s default is

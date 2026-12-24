@@ -75,16 +75,20 @@ function Label({ children }: { children: string }) {
 /** Where the bar goes instead of <body>, when a part of the page says so. */
 export const BottomNavHost = React.createContext<HTMLElement | null>(null);
 
-export function BottomNav({ label, tabs }: { label: string; tabs: readonly BottomNavTab[] }) {
+type BarProps = { label: string; tabs: readonly BottomNavTab[] };
+
+/** The bar as drawn, for a page that puts it somewhere itself: the handbook
+ *  has it in its HTML for a browser without JavaScript. With `covered`, no
+ *  tab is lit. */
+export function BottomBar({
+  label,
+  tabs,
+  covered = false,
+  more,
+}: BarProps & { covered?: boolean; more: React.ReactElement<{ className?: string; children?: React.ReactNode }> }) {
   const t = useT();
-  const host = React.useContext(BottomNavHost);
-  const { isMobile, openMobile, setOpenMobile } = useSidebar();
   const link = useSiteLink();
-  if (!isMobile) return null;
-  // More is lit while its sheet is up, and while the page is one the tabs
-  // do not name: it is where that page lives.
-  const moreActive = openMobile || !tabs.some((tab) => tab.active);
-  return createPortal(
+  return (
     <nav
       data-slot="bottom-nav"
       aria-label={label}
@@ -96,7 +100,7 @@ export function BottomNav({ label, tabs }: { label: string; tabs: readonly Botto
             {React.cloneElement(
               link(tab.to, {
                 "aria-current": tab.active ? "page" : undefined,
-                "data-active": tab.active && !openMobile ? "" : undefined,
+                "data-active": tab.active && !covered ? "" : undefined,
                 className: TAB,
               }),
               undefined,
@@ -106,20 +110,28 @@ export function BottomNav({ label, tabs }: { label: string; tabs: readonly Botto
           </li>
         ))}
         <li className="min-w-0">
-          <button
-            type="button"
-            aria-haspopup="dialog"
-            aria-expanded={openMobile}
-            data-active={moreActive ? "" : undefined}
-            onClick={() => setOpenMobile(!openMobile)}
-            className={TAB}
-          >
-            <Glyph icon={Menu} />
-            <Label>{t("ui.bottomNav.more")}</Label>
-          </button>
+          {React.cloneElement(more, { className: TAB }, <Glyph icon={Menu} />, <Label>{t("ui.bottomNav.more")}</Label>)}
         </li>
       </ul>
-    </nav>,
-    host ?? document.body,
+    </nav>
   );
+}
+
+export function BottomNav({ label, tabs }: BarProps) {
+  const host = React.useContext(BottomNavHost);
+  const { isMobile, openMobile, setOpenMobile } = useSidebar();
+  if (!isMobile) return null;
+  // More is lit while its sheet is up, and while the page is one the tabs
+  // do not name: it is where that page lives.
+  const moreActive = openMobile || !tabs.some((tab) => tab.active);
+  const more = (
+    <button
+      type="button"
+      aria-haspopup="dialog"
+      aria-expanded={openMobile}
+      data-active={moreActive ? "" : undefined}
+      onClick={() => setOpenMobile(!openMobile)}
+    />
+  );
+  return createPortal(<BottomBar label={label} tabs={tabs} covered={openMobile} more={more} />, host ?? document.body);
 }

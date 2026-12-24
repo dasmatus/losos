@@ -90,7 +90,7 @@ const card = (page: Page) => page.getByTestId('person-card');
 
 await check('a sender opens as their small profile with what the two share', async () => {
   const { page, box, errors } = await open('/mail?message=m1');
-  assert.equal(new URL(page.url()).search, '', 'the message stays in the address');
+  await page.waitForURL((url) => url.search === '', { waitUntil: 'commit' });
   await page.getByTestId('person-name').filter({ hasText: 'Eva' }).click();
   await card(page).getByTestId('profile-card-handle').getByText('@eva').waitFor();
   assert.equal(await card(page).getByTestId('profile-card-name').innerText(), 'Eva');

@@ -440,10 +440,10 @@ await check("the wizard's wait offers the game, and it gives way when the box is
   await page.route('**/api/setup/claim', (route) =>
     json(route, 200, { claimed: false, ready: installed, waitingFor: installed ? null : 'LosOS Repos is still starting.' }),
   );
-  // The Continue below is the trust step's, shown only with TLS on.
+  // The button below is the trust step's, shown only with TLS on.
   await page.route('**/setup/state.json', (route) => json(route, 200, trustedState()));
   await page.goto(origin + '/', { waitUntil: 'networkidle' });
-  await page.getByRole('button', { name: /^Continue$/ }).click();
+  await page.getByRole('button', { name: /^Stay unencrypted$/ }).click();
   await offer(page).click();
   await game(page).waitFor();
   assert.ok(await page.locator('input[name="new-password"]').isDisabled(), 'the form opened while the box was not ready');

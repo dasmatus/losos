@@ -34,6 +34,10 @@ beží sám. **Vymaže všetky pevné disky v počítači.**
 1. Stiahnite inštalačné ISO a jeho `.sha256` z
    [najnovšieho vydania](https://github.com/dasmatus/losos/releases)
    a zapíšte ho na USB kľúč pomocou balenaEtcher, Rufus v režime DD alebo `dd`.
+   Ak máte na USB kľúči [Ventoy](https://www.ventoy.net), ISO naň iba
+   skopírujte ako súbor, vyberte ho v menu Ventoy a zvoľte
+   **Boot in normal mode**. Použite Ventoy 1.1.19 alebo novší. Kľúč s Ventoy
+   inštalátor nevymaže.
 2. Vo firmvéri počítača buď **vypnite Secure Boot**, alebo pridajte
    certifikát LosOS vedľa certifikátov Microsoftu, aby firmvér mohol USB kľúč
    overiť. Certifikáty Microsoftu kvôli tomu nemažte.

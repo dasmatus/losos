@@ -100,11 +100,11 @@ Aplikácia medzitým:
 Potom príde **Nastaviť tento počítač** s prepínačom pre LosOS Repos, LosOS
 Cloud a nájdené nástroje AI. **Nastaviť** spustí `losos repos setup`,
 `losos cloud setup` a `losos agents install` pre tie, ktoré necháte zapnuté.
-Nástroje AI majú vlastné prihlásenie, preto sa LosOS Login kvôli nim opýta
-ešte raz.
+Všetky použijú prihlásenie, ktoré ste schválili, takže sa LosOS Login už
+nepýta.
 
-Stránka je vždy v ponuke **LosOS** aplikácie, vedľa položky **Použiť
-terminálového klienta**, ktorá otvorí `losos` vo vašom termináli.
+**Nastaviť tento počítač** zostáva v aplikácii na stránke Prehľad, vedľa položky
+**Použiť terminálového klienta**, ktorá otvorí `losos` vo vašom termináli.
 V aplikácii na ňu odkazuje aj váš účet, stránka zariadení v LosOS Cloud
 a prázdny repozitár v LosOS Repos.
 
@@ -114,6 +114,50 @@ Vo Windowse a na Macu otvára aplikácia zariadenie vždy takto, lebo `losos`
 pre ne zatiaľ nie je.
 
 ![Nastaviť tento počítač v aplikácii LosOS: LosOS Repos, LosOS Cloud a nástroje AI, každé s prepínačom.](@site/docs/img/app-set-up-sk.png)
+
+### Súbory v tomto zariadení \{#sync-with-the-app}
+
+**Synchronizovať súbory do tohto zariadenia** dole v bočnom paneli aplikácie
+udržiava priečinok `LosOS` vo vašom domovskom priečinku rovnaký ako vaše
+súbory v LosOS Cloud, oboma smermi. Funguje v Linuxe, vo Windowse aj na Macu,
+spustí sa znova po prihlásení do počítača a pokračuje aj so zatvorenou
+aplikáciou. Bočný panel ukazuje, ako na tom je, kliknutie naň otvorí
+priečinok a **Zastaviť synchronizáciu** ju ukončí a súbory nechá na mieste.
+
+Súbor zmenený na oboch stranách zostane dvakrát: ten zo zariadenia pod svojím
+názvom, váš pod názvom ako `notes (laptop 2026-12-22 16.30).md`. Súbor, ktorý
+v priečinku zmažete, pôjde do koša cloudu. Ak chýba celý priečinok, napríklad
+na nepripojenom disku, synchronizácia zastane a nič nezmaže.
+
+Iný účet na tom istom zariadení dostane vlastný priečinok, napríklad
+`LosOS (jana)`, takže súbory jedného sa nikdy nedostanú k druhému.
+
+Vo Windowse má priečinok v Prieskumníkovi vlastnú položku **LosOS** a pri
+každom súbore je vidno, či je na zariadení rovnaký. Kliknite naň pravým
+tlačidlom a voľbou **Uvoľniť miesto** ho nechajte iba na zariadení; otvorením sa
+vráti. **Zastaviť synchronizáciu** najprv vráti všetky takéto súbory.
+
+Každé zariadenie má v LosOS Cloud v časti **Zariadenia** jeden záznam a jeho
+zmazaním sa synchronizácia skončí. To isté urobí z terminálu
+[`losos sync`](terminal#keep-a-folder-in-sync).
+
+![Aplikácia LosOS: tlačidlá okna v pravom hornom rohu a stav synchronizácie dole v bočnom paneli.](@site/docs/img/app-sync.png)
+
+### Okno aplikácie \{#the-apps-window}
+
+Aplikácia sa riadi nastaveniami vášho počítača.
+
+- **Mac.** V lište s ponukami sú stránky bočného panela v ponuke **Prejsť**,
+  hľadanie v ponuke **Upraviť**, bočný panel a veľkosť v ponuke **Zobraziť** a
+  synchronizovaný priečinok v ponuke **Súbor**. Aplikácia ako LosOS Office má
+  počas otvorenia vlastnú ponuku. V systéme macOS 26 alebo novšom je bočný
+  panel z Liquid Glass a riadi sa posuvníkom v Nastaveniach systému.
+- **Windows a Linux.** Tlačidlá okna sú v pravom hornom rohu. V Linuxe sa
+  riadia pracovným prostredím: rozložením tlačidiel, motívom ikon, a kde
+  prostredie kreslí vlastné, tam nie sú žiadne.
+- **Veľkosť.** Aplikácia sa riadi veľkosťou textu nastavenou vo Windowse, v
+  linuxovom prostredí a v telefóne. **Ctrl** s **+**, **-** a **0** (na Macu
+  **Cmd**) stránku zväčší alebo zmenší.
 
 ## Aplikácia LosOS v telefóne \{#the-losos-app-on-a-phone}
 
@@ -134,3 +178,12 @@ na stránke vydania v časti **Assets**.
 Keď sa aplikácia prvýkrát pripojí k zariadeniu, ukáže odtlačok jeho
 certifikátu. Skôr než zvolíte **Zhodujú sa**, porovnajte ho s tým v časti
 **Prístup** vo webovom rozhraní zariadenia.
+
+**Synchronizovať súbory do tohto zariadenia** je v bočnom paneli aj v telefóne.
+
+- **Android.** Vaše súbory sú aj v aplikácii Súbory a vo výbere súborov každej
+  aplikácie, v časti **LosOS**. Dajú sa tam otvoriť, meniť, pridávať aj mazať.
+  Kým synchronizácia beží, Android ukazuje upozornenie.
+- **iPhone a iPad.** Vaše súbory sú v aplikácii Súbory v časti **Na mojom
+  iPhone**, **LosOS**. Keď je aplikácia zatvorená, o čase synchronizácie
+  rozhoduje iOS.

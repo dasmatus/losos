@@ -16,6 +16,7 @@ angelegt wird:
 | `notshared` | `docker-notshared` | immer |
 | `shared` | `docker-shared` | die Box ihren Speicher in einem Mesh teilt |
 | `kindashared` | `docker-kindashared` | die Box mit ihren lokalen Gateways teilt |
+| das Mesh | `docker-mesh` | die Box in einem Mesh ist |
 
 ## Warum ein eigener Benutzer
 
@@ -38,29 +39,51 @@ keinen verlangen.
 
 ## Netzwerk
 
-Für sich genommen hat rootless Docker auf einer Box keine Bridges und keine
-Overlay-Netze. Jeder Dienst läuft dann im Netz des Hosts, wie es das
-App-Format schon verlangt, und rootlesskit gibt dem Daemon über pasta einen
-eigenen Netzwerk-Namespace. Ein Port, den ein Container dort öffnet, wird auch
-auf der Box geöffnet. Sobald der Daemon einem Swarm beitritt, fügt Swarm das
-verschlüsselte, anfügbare Overlay-Netz `losos-mesh` für den Verkehr zwischen
-den Boxen hinzu.
+Ein Dienst läuft im Netz des Hosts, wie es das App-Format schon verlangt,
+oder in einem Overlay-Netz eines Swarms. rootlesskit gibt dem Daemon über
+pasta einen eigenen Netzwerk-Namespace, und ein Port, den ein Container dort
+öffnet, wird auch auf der Box geöffnet. Eine Standard-Bridge hat rootless
+Docker auf einer Box nicht. Sobald der Daemon einem Swarm beitritt, fügt
+Swarm das anfügbare Overlay-Netz `losos-mesh` für den Verkehr zwischen den
+Boxen hinzu, und ein Swarm kann daneben weitere Overlays haben. Wie sie ohne
+root funktionieren, steht unter [Swarm](#swarm-netze-ohne-root).
 
 ## Dienste aus dem Store
 
 Ein Dienst aus dem Bereich Store läuft auf dem Docker des Kontos, unter dem
-er läuft. Der Sync des Stores schreibt pro Dienst eine Unit,
-`losos-store-service-<id>`, die den Container als `docker-<Konto>` im
-Netzwerk des Hosts startet, ohne Capabilities und ohne neue Privilegien. Die
-Werte des Dienstes erreichen ihn als Credential der Unit, nie im Text der
-Unit. Sein `/data` ist sein eigener Ordner in der Datendomäne des Kontos.
+er läuft. Der Sync des Stores macht aus jedem einen eigenen Stack,
+`store-<id>`, der den Container unter `docker-<Konto>` im Netzwerk des Hosts
+startet, ohne Capabilities und ohne neue Privilegien. Sein `/data` ist sein eigener Ordner in der Datendomäne des Kontos.
 Das Home des Kontos bleibt für seine Gruppe und alle anderen zu: Eine
 Zugriffsliste lässt `docker-<Konto>` durch es hindurch bis zu diesem Ordner,
 ohne es auflisten zu dürfen, und lässt das, was der Container schreibt, für
 das Konto lesbar. Add-ons laufen weiter auf Podman als
-`notshared`. `nix/tests/store-docker.nix` startet einen Dienst so.
+`notshared`.
+
+PostgreSQL, Redis, MariaDB und MySQL von Docker Hub laufen als
+Datenbankbenutzer ihres eigenen Images. Die Box prüft, ob sie antworten,
+bevor sie als laufend gelten, und übergibt ihnen ihr Passwort als Secret von
+Swarm. Bei jedem anderen Image nutzt die Box die Zustandsprüfung, die das
+Image mitbringt, falls es eine hat, und die Werte, die du eingibst, sind
+Einstellungen des Dienstes. Ein Image, das als root mit zusätzlichen Rechten
+starten muss, etwa `nginx`, läuft hier nicht. `nix/tests/store-docker.nix`
+startet so einen Dienst und eine Datenbank.
 
 ![Store mit den Systemdiensten: installiertes Jellyfin neben Home Assistant, Paperless-ngx und Immich zum Installieren.](@site/docs/img/store-services-de.png)
+
+## Stacks
+
+Apps ([App-Format](app-format.md)) und Store-Dienste sind Stacks: Der Docker
+jedes Kontos ist ein Swarm aus einer Box, auf den Loopback-Ports 2471 bis
+2473, und `losos-stack` schickt ihm einen Stack pro App. Swarm startet ihn
+dann nach jedem Neustart, ersetzt einen Dienst, der ausfällt, und bewahrt
+seine Secrets und Configs auf. Ein Update, das nicht funktioniert, geht auf
+die vorherige Version zurück. `losos-stack` holt zuerst die Images und
+wartet, bis jeder Dienst stabil läuft, also sagt eine gescheiterte
+Installation, warum.
+
+`127.0.0.1` in einer App ist der Docker ihres Kontos, nicht die Box: Apps
+eines Kontos erreichen einander dort, die eigenen Dienste der Box nicht.
 
 ## KVM
 
@@ -91,14 +114,56 @@ als Geräte nur `/dev/kvm` und `/dev/net/tun`, hält `/usr`, `/boot` und
 `/etc` schreibgeschützt, sperrt Kernelmodule, das Kernel-Log und die Uhr
 und erlaubt nur Unix-, IP- und Netlink-Sockets.
 
+## AppArmor
+
+Jeder Container läuft unter einem AppArmor-Profil, das der Kernel durchsetzt,
+zusätzlich zu den Namespaces und dem seccomp-Filter von Docker. Ein Container
+kann es nicht abwählen, und für einen privilegierten gilt dasselbe Profil. Das
+Profil verweigert:
+
+- das Einhängen von Dateisystemen und eigene User-Namespaces;
+- das Schreiben auf die Schalter des Kernels in `/proc` und `/sys` und das
+  Lesen seiner Schlüssel und Symbole;
+- rohen Speicher und ganze Festplatten;
+- den Socket einer Container-Engine;
+- Paket-Sockets, damit ein Container das geteilte Netz nicht mithören kann;
+- jede Capability außerhalb von Dockers Standardsatz sowie Signale oder Tracing
+  gegenüber einem Prozess außerhalb eines Containers.
+
+Eigene Dateien und Programme des Containers, TCP, UDP und Unix-Sockets bleiben
+unberührt.
+
+Rootless Docker kann das nicht allein, denn es darf kein Profil in den Kernel
+laden. Die Box lädt die Profile beim Booten als root, und ein kleiner Vorbau
+vor der Container-Runtime trägt den Namen des Profils in die Konfiguration jedes
+neuen Containers ein. Fehlt das Profil, startet der Container nicht.
+
+Es gibt zwei Profile. `losos-container` gilt für einen Container unter runc.
+`losos-container-vm` gilt für den Monitor eines Containers in KVM: Die Programme
+des Containers laufen in der Maschine, deshalb darf der Monitor auf der Box gar
+kein Programm starten.
+
+`losos.hardening.apparmor` schaltet es unter **Einstellungen → Sicherheit** aus.
+`nix/tests/docker-apparmor.nix` prüft normale, privilegierte und Swarm-Container.
+
 ## Swarm
 
 Docker Swarm ist das Mesh der Box und ihre einzige Schicht zur Orchestrierung
-von Containern; er ersetzt Kubernetes, k3s, rke2, kubectl und Helm. Derselbe
+von Containern; er ersetzt Kubernetes, k3s, rke2, kubectl und Helm. Er läuft
+in einem eigenen Daemon, `docker-mesh`, getrennt vom `docker-notshared` des
+Besitzers, damit die Aufgaben des Mesh nie im Konto des Besitzers laufen.
+Derselbe
 Daemon kann Swarm-Manager oder -Worker sein. Die Rolle wird erst zur Laufzeit
 gewählt, also startet jede Box dasselbe Image. Swarm lauscht auf allen Adressen
 im Namespace und gibt die LAN-Adresse der Box bekannt, sodass Port 2377 den
 Manager wie jeder andere Container-Port erreicht.
+
+Ältere Versionen ließen den Swarm des Mesh in `docker-notshared` laufen. Eine
+aktualisierte Box verschiebt ihn einmal nach `docker-mesh`: Die Box bleibt
+beigetreten, und ein Edge behält seine Dienste und Beitritts-Tokens. Images
+werden neu geladen. Eine Box, die das Mesh inzwischen verlassen hat, legt den
+alten Zustand beiseite, damit die Apps des Besitzers einen eigenen Swarm
+bekommen.
 
 Swarm bringt seine eigene Infrastruktur mit:
 
@@ -112,8 +177,11 @@ Swarm bringt seine eigene Infrastruktur mit:
   `docker swarm init` entsteht. Hivemind bündelt Speicher darüber
   ([Hivemind](hivemind.md)).
 
-Swarm verwendet die Ports 2377/tcp (Manager), 7946/tcp und 7946/udp (Gossip)
-und 4789/udp (VXLAN-Overlay).
+Swarm verwendet die Ports 2377/tcp (Manager) sowie 7946/tcp und 7946/udp
+(Gossip). Der Overlay-Verkehr zwischen den Boxen läuft über 4790/udp, und auf
+4790/tcp zeigen sich die Boxen gegenseitig ihren öffentlichen Schlüssel. Welche
+veröffentlichten Ports das LAN erreicht, entscheidet weiter die Firewall der
+Box.
 
 Eine Box kann ohne Edge-Gateway einen Swarm in ihrem LAN starten oder ihm
 beitreten, über **Einstellungen → Mesh → Docker Swarm** oder die
@@ -127,6 +195,48 @@ stattdessen ihr Worker-Join-Token vom Registrar des Edge und tritt dem unter
 laufen, wem sie gehören und wer ihre Sockets öffnen kann. Dann verbindet es die
 beiden `notshared`-Daemons zu einem Swarm und startet einen Dienst, der auf
 beiden Boxen antwortet.
+
+### Swarm-Netze ohne root
+
+Zwei Dinge, die ein Swarm braucht, verweigert der Kernel einem rootless
+Docker. Das Plugin `swarmnet` von lososd und zwei kleine Units auf der Box
+übernehmen sie.
+
+**Lastverteilung.** Docker verteilt Anfragen mit IPVS, das nur root der Box
+einrichten darf. Alle drei Sekunden fragt das Plugin jeden Daemon, welche
+Tasks hinter welchem Dienst stehen, und schreibt dieselben Regeln für
+nftables. `losos-swarm-net@<Konto>` wendet sie an. Die Unit läuft als
+`docker-<Konto>` in den Namespaces des Daemons, ist also dort root und auf der
+Box niemand. Eine Anfrage an die Adresse eines Dienstes oder an seinen
+veröffentlichten Port auf irgendeiner Box des Swarms geht reihum an die
+Tasks. Kommen oder gehen Tasks, folgen die Regeln in etwa fünf Sekunden.
+
+**Der Weg zwischen den Boxen.** Jede Box erzeugt einen WireGuard-Schlüssel
+und bewahrt ihn bei ihren anderen [Zugangsdaten](../reference/credentials.md) auf.
+`losos-swarm-link` legt das Gerät auf der Box an und verschiebt es in den
+Namespace des Daemons, der im Mesh ist. Der Verkehr aller Overlays läuft
+verschlüsselt hindurch. Die Adresse einer Box ist dort der Anfang des SHA-256
+ihres öffentlichen Schlüssels. Swarm nennt seinen Mitgliedern die Adressen der
+anderen, also passt ein fremder Schlüssel zu keiner davon und wird abgelehnt.
+Ein Netz mit `--opt encrypted` funktioniert auch, und verschlüsselt
+wird es von WireGuard.
+
+Namen brauchen nichts weiter: `web` ist die Adresse eines Dienstes, und
+`tasks.web` sind die Adressen seiner Tasks, auf jeder Box mit einem Container
+in diesem Netz.
+
+`GET /api/swarm/net` zeigt, was das Plugin sieht: die Overlay-Netze jedes
+Daemons, die Tasks hinter jedem Dienst, die Boxen, die der verschlüsselte Weg
+erreicht, und die, auf die er noch wartet.
+
+`nix/tests/swarm-net.nix` startet drei Boxen und prüft das alles von einer Box
+aus, auf der kein Task des Dienstes läuft: die Namen, beide Tasks reihum auf
+dem veröffentlichten Port jeder Box, nichts Lesbares auf der Leitung, einen
+neu gestarteten Daemon und eine ausgeschaltete Box.
+
+Ein [Edge](../types/official-edge.md), der einen Swarm verwaltet, führt kein
+lososd aus. Overlays und veröffentlichte Ports funktionieren also auf den
+Boxen, nicht auf dem Edge selbst.
 
 ### Beitritt über Hivemind
 
@@ -148,7 +258,10 @@ Dienste verlässt ihn und tritt dem größeren Swarm bei, bei gleicher Größe
 dem der Box mit dem niedrigsten Namen. Ein Swarm mit einer zweiten Box oder
 einem Dienst zieht nie um. Manager entfernen auch den toten Eintrag, den
 eine Box hinterlässt, wenn ihr Beitritt auf halbem Weg scheitert, damit er
-nie gegen das Quorum der Manager zählt.
+nie gegen das Quorum der Manager zählt. Sind weniger als drei Manager übrig,
+befördern sie den Worker mit dem niedrigsten Namen, dessen Box seinen Knoten
+angeboten hat, damit der Swarm wieder drei hat. Ein Manager, der nur
+ausgeschaltet ist, zählt weiter mit.
 
 `nix/tests/swarm-hivemind.nix` startet drei Boxen, die sich über Hivemind
 koppeln und selbst einen Swarm mit drei Managern bilden. Danach läuft ein
@@ -156,9 +269,57 @@ Dienst auf allen dreien, und eine Box wird ausgeschaltet, während der Swarm
 ihre Aufgabe auf eine lebende Box verschiebt. Der Dienst hat keinen Zustand:
 Ein Volume bleibt auf der Box, die es geschrieben hat.
 
+Ein [Job](../manual/jobs) ist ein Dienst, der einmal auf einer Box läuft.
+lososd startet ihn, liest seine Ausgabe und entfernt ihn.
+
+### Labels, Leeren und das Rechenfenster
+
+Das Angebot einer Box nennt auch ihren Swarm-Knoten und drei Labels:
+`losos.box` (ihr Name), `losos.kvm` (ob ihre Container in einem KVM-Gast
+starten) und `losos.sharing` (ob sie ihren Speicher teilt). Nur ein Manager
+kann einen Knoten ändern, also setzt jeder Manager die Labels jeder Box nach
+ihrem Angebot, und ein Stack kann einen Dienst mit einer Bedingung wie
+`node.labels.losos.sharing == true` platzieren. Labels, die nicht mit
+`losos.` beginnen, bleiben, wie sie sind.
+
+Bevor eine Box herunterfährt, zum nächtlichen Neustart oder zum Löschen,
+wird sie geleert. Die Unit `losos-swarm-drain` wartet beim Herunterfahren:
+Sie bittet lososd, das Angebot der Box als leerend zu markieren, ein Manager
+setzt den Knoten auf `drain`, und der Swarm verschiebt ihre Aufgaben auf
+andere Boxen. Sobald auf der Box keine Aufgabe mehr läuft, meldet lososd das,
+und das Herunterfahren geht weiter, nach höchstens zwei Minuten. Ist die Box
+zurück, verlangt ihr Angebot wieder `active`.
+
+Auf einem Edge mit eingeschaltetem Mesh hält `losos-mesh-window` das
+Rechenfenster jeder Box ein: Jede Minute liest es die Fenster, die die Boxen
+geschickt haben, und versieht den Knoten jeder Box innerhalb ihres Fensters
+mit `losos.window=open`, solange ihr Besitzer Rechenleistung teilt und weg
+ist, sonst mit `losos.window=closed`. Arbeit, die sich an das Fenster hält,
+wird mit `node.labels.losos.window == open` platziert, und der Swarm stoppt
+sie, wenn das Label auf `closed` wechselt. Ein Dienst, der rund um die Uhr
+bezahlt wird, etwa eine gemietete Maschine, hat keine solche Bedingung und
+läuft weiter. Das Fenster wird in der Zeitzone der Box gelesen, und ein
+Fenster, das sich nicht lesen lässt, bedeutet `closed`. Der Edge findet den
+Knoten einer Box über das Engine-Label `losos.node`, das `docker-mesh` mit
+dem Mesh-Knotennamen der Box trägt. lososd behält jedes Label, das es nicht
+selbst setzt, also hebt eine Box das Label des Edge nie auf.
+
+`nix/tests/swarm-hivemind.nix` prüft die Labels und das Leeren auf seinen
+drei Boxen.
+
 ## Grenzen
 
-Der Daemon hat keinen systemd-Benutzermanager, den er um Scopes bitten könnte,
-also legt er Container mit dem Treiber `cgroupfs` in die eigene cgroup der
-Unit. Speicher- und CPU-Limits pro Container gelten noch nicht. Die Limits der
-Unit gelten für alle Container des Kontos zusammen.
+Jeder Daemon-Benutzer hat ab dem Start einen systemd-Benutzermanager, und
+Docker bittet ihn um einen Scope pro Container (cgroup-Treiber `systemd`). Der
+Scope trägt die eigenen Speicher-, CPU- und Prozesslimits des Containers.
+`docker service create --limit-memory 64m --limit-cpu 0.25 --limit-pids 40`
+begrenzt also jeden Task: Wer seinen Speicher überschreitet, wird beendet, und
+wer einen ganzen Kern will, bekommt ein Viertel davon. Ein Container ohne
+Limits kann nutzen, was die Box hat. `cpuset`-Limits (Bindung an Kerne) gibt
+es nicht.
+
+Der Benutzermanager läuft unter derselben Geräterichtlinie und Sandbox wie der
+Daemon. Wird ein Daemon abgeschossen, enden seine Container mit ihm.
+
+`nix/tests/docker-limits.nix` startet Swarm-Tasks, die jedes Limit zu
+überschreiten versuchen.

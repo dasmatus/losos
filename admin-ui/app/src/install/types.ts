@@ -20,11 +20,25 @@ export enum ConnectionState {
   Rebooting = "rebooting",
 }
 
+export enum MeasureUnit {
+  Bytes = "bytes",
+  Objects = "objects",
+}
+
+/** How far the running step has come, in what its command counts. */
+export interface Measure {
+  unit: MeasureUnit;
+  done: number;
+  total: number;
+}
+
 export interface WatchStep {
   id: string;
   todo: string;
   doing: string;
   status: StepStatus;
+  /** Seconds it took, or has taken so far; null before it starts. */
+  elapsedSecs: number | null;
 }
 
 export interface LogEntry {
@@ -37,7 +51,7 @@ export interface WatchSnapshot {
   status: InstallStatus;
   steps: WatchStep[];
   currentStep: number;
-  progressPercent: number;
+  measure: Measure | null;
   drives: string[];
   tpm: boolean;
   hostName: string;
@@ -51,6 +65,6 @@ export interface WatchSnapshot {
 }
 
 export interface WatchEvent {
-  kind: "status" | "log";
-  data: WatchSnapshot | LogEntry;
+  kind: "status" | "log" | "measure";
+  data: WatchSnapshot | LogEntry | Measure;
 }

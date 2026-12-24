@@ -278,10 +278,9 @@ vlastné aplikácie zariadenia bežia na rootless démone `notshared` (doplnky n
 Podmane ako `notshared`; `modules/apps/`, [Formát aplikácií](app-format.md)),
 takže zariadenie, ktoré nič nezdieľa, pre ne nepotrebuje mesh. Každú
 nainštalovanú aplikáciu otvorí na porte z `losos.apps.ports` v lokálnej sieti
-Traefik (`losos-traefik`, pod vlastným používateľom). Cesty číta zo štítkov,
-ktoré zariadenie dá na kontajnery aplikácie, cez API démona `notshared`,
-ktoré smie otvoriť iba skupina Traefiku. Aplikácia `shared` namiesto toho
-dostane súbor s cestou. API Traefiku a jeho metriky Prometheus odpovedajú na
+Traefik (`losos-traefik`, pod vlastným používateľom). Zariadenie mu
+na každú aplikáciu zapíše jeden súbor s cestou a API kontajnerového enginu
+Traefik neotvára. API Traefiku a jeho metriky Prometheus odpovedajú na
 `127.0.0.1:${losos.apps.traefikPort}` (8089), kde ich plugin štatistík
 v lososd raz za minútu číta pre `GET /api/statistics`.
 
@@ -379,8 +378,8 @@ vrstva, ktorá nič nestojí: parametre jadra, sysctl, čierna listina modulov,
 a `lososd`. mDNS je systemd-resolved v sandboxe jeho vlastnej upstream
 jednotky (`modules/mdns.nix`). Čierna listina blokuje aj explicitný `modprobe`.
 Obyčajné `boot.blacklistedKernelModules` to **nerobí**; zastaví iba
-automatické načítanie cez aliasy. Štyri voliteľné príznaky nesú to, čo môže
-niečo pokaziť: `apparmor`, `malloc`, `nosmt`, `usbguard`. Systém `iso` modul
+automatické načítanie cez aliasy. `apparmor` obmedzuje kontajnery a je zapnutý. Tri
+voliteľné príznaky nesú to, čo môže niečo pokaziť: `malloc`, `nosmt`, `usbguard`. Systém `iso` modul
 neimportuje, pretože živé médium potrebuje squashfs. `nix/tests/hardening.nix`
 overuje obe polovice, vrátane toho, že nič neblokuje funkcie jadra, ktoré
 potrebujú rootless Docker, containerd a overlay sieť Docker Swarmu.

@@ -13,8 +13,8 @@ export function KeysButton({ state, trust, onDialog }: { state: ChatKeysState; t
   const label = trust === "new" ? t("chat.keys.keep") : t("chat.keys.unlock");
   const fallback = trust === "new" ? t("chat.security.newLead") : t("chat.security.unverifiedLead");
   return (
-    <div className="mb-3 flex items-center gap-1.5" data-chat-keys={state.step}>
-      <Button variant="secondary" size="sm" onClick={state.step === KeysStep.Fallback ? onDialog : state.retry}>
+    <div className="flex items-center gap-1.5 border-b border-hair px-2 py-2" data-chat-keys={state.step}>
+      <Button variant="secondary" size="xs" onClick={state.step === KeysStep.Fallback ? onDialog : state.retry}>
         {label}
       </Button>
       <HintMark text={state.step === KeysStep.Fallback ? fallback : t("chat.keys.passkeyHint")} />

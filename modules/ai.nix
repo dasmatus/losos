@@ -4,7 +4,7 @@
 #
 # The options live in modules/options.nix. This module only publishes the
 # effective flags. Other modules (`builder.nix`, `tag.nix`, `git.nix`,
-# `inference-lend.nix`, `calls.nix`, `cloud.nix`, `skypilot.nix`) start no
+# `inference-lend.nix`, `calls.nix`, `cloud.nix`) start no
 # model and pull nothing while the master switch is on, even if a feature's
 # own enable is true.
 {
@@ -24,7 +24,6 @@ let
     review = on cfg.review.enable;
     issues = on cfg.issues.enable;
     lend = on config.losos.inference.lend.enable;
-    skypilot = on config.losos.edgeGateway.skypilot.enable;
     callsAgent = on config.losos.calls.agent.enable;
     faces = on config.losos.cloud.photos.faces;
   };
@@ -44,7 +43,6 @@ in
       LOSOS_AI_REVIEW = bit flags.review;
       LOSOS_AI_ISSUES = bit flags.issues;
       LOSOS_AI_LEND = bit flags.lend;
-      LOSOS_AI_SKYPILOT = bit flags.skypilot;
       LOSOS_AI_CALLS_AGENT = bit flags.callsAgent;
       LOSOS_AI_FACES = bit flags.faces;
     };
