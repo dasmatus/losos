@@ -20,10 +20,10 @@ pub mod index;
 use crate::cloud::auth::Who;
 use crate::cloud::convert::Whole;
 use crate::cloud::store::{Store, StoreError};
-use crate::cloud::Cloud;
+use crate::cloud::{tables::Tables, Cloud};
 use actix_web::http::{header, StatusCode};
 use actix_web::{web, HttpRequest, HttpResponse};
-use rusqlite::{params, OptionalExtension};
+use losos_db::{params, OptionalExtension};
 use serde_json::{json, Value};
 use std::collections::HashMap;
 
@@ -206,7 +206,7 @@ pub(crate) fn overview(store: &Store, owner: &str) -> Result<Value, StoreError> 
 
 /// The people, most photographed first, each with the face that shows them
 /// best.
-fn people(db: &rusqlite::Connection, owner: &str) -> Result<Vec<Value>, StoreError> {
+fn people(db: &losos_db::Connection, owner: &str) -> Result<Vec<Value>, StoreError> {
     let mut stmt = db.prepare(
         "SELECT p.id, p.name, COUNT(DISTINCT f.file_id), \
                 (SELECT b.id FROM photo_faces b WHERE b.person = p.id ORDER BY b.score * b.w * b.h DESC LIMIT 1) \
@@ -277,7 +277,7 @@ pub(crate) fn name_person(
         return Err(StoreError::BadName);
     }
     store.with_db(|db| {
-        let tx = db.transaction()?;
+        let tx = Tables::begin(db)?;
         let mine = tx
             .query_row(
                 "SELECT 1 FROM photo_people WHERE id = ?1 AND owner = ?2",

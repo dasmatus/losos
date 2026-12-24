@@ -5,7 +5,7 @@
 use super::auth::Auth;
 use super::nc::device_name;
 use super::store::{Store, StoreError};
-use rusqlite::params;
+use losos_db::params;
 
 impl Auth {
     /// An app password for the client that sent `agent` as its `User-Agent`.

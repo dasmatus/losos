@@ -18,7 +18,7 @@
 
 use crate::cloud::store::{Store, StoreError};
 use crate::cloud::util::{now, random_token, sha256_hex};
-use rusqlite::{params, OptionalExtension};
+use losos_db::{params, OptionalExtension};
 use std::collections::HashMap;
 use std::sync::{Mutex, PoisonError};
 use std::time::{Duration, Instant};
@@ -304,7 +304,7 @@ impl Auth {
                     last_used: r.get(3)?,
                 })
             })?;
-            Ok(rows.collect::<rusqlite::Result<_>>()?)
+            Ok(rows.collect::<losos_db::Result<_>>()?)
         })
     }
 

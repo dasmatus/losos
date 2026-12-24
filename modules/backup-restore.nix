@@ -6,7 +6,7 @@
   lib,
   domains,
   mail,
-  cloudDb,
+  cloudTables,
   gitDb,
   forumDb,
   mailStore,
@@ -16,8 +16,19 @@
 
 let
   mailPlanMarker = "/home/shared/data/mail/plan.sha256";
+  # What Turso and SQLite keep beside a file of tables, and the file. A
+  # file kept from before Turso (`.before-turso`) is the owner's and stays.
+  sides = [
+    ""
+    "-wal"
+    "-shm"
+    "-tshm"
+    ".turso"
+  ];
 in
 {
+  inherit sides;
+
   stopUnits = [
     "losos-cloud.service"
     "losos-repos.service"
@@ -36,12 +47,14 @@ in
   '';
 
   putBack = ''
-    if [ -f "$staged/databases/cloud.db" ]; then
-      echo "restore: putting back LosOS Cloud's database"
-      rm -f ${cloudDb}-wal ${cloudDb}-shm
-      install -m 0600 "$staged/databases/cloud.db" ${cloudDb}
-      chown --reference=/var/lib/losos-cloud ${cloudDb}
-    fi
+    ${lib.concatMapStrings (db: ''
+      if [ -f "$staged/databases/${baseNameOf db}" ]; then
+        echo "restore: putting back LosOS Cloud's ${baseNameOf db}"
+        rm -f ${toString (map (end: db + end) sides)}
+        install -m 0600 "$staged/databases/${baseNameOf db}" ${db}
+        chown --reference=/var/lib/losos-cloud ${db}
+      fi
+    '') cloudTables}
 
     if [ -s "$staged/git/git.db" ]; then
       echo "restore: putting back LosOS Repos's records"

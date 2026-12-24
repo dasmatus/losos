@@ -31,6 +31,7 @@ pub mod search;
 pub mod server;
 pub mod share;
 pub mod store;
+pub(crate) mod tables;
 pub mod util;
 pub mod watch;
 pub mod webcal;

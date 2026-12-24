@@ -41,7 +41,7 @@ struct NewCard {
 fn insert(store: &Store, b: &NewBoard) -> Result<i64> {
     let t = now();
     store.with_db(|db| {
-        let tx = db.transaction()?;
+        let tx = crate::cloud::tables::Tables::begin(db)?;
         tx.execute(
             "INSERT INTO board (title, color, owner, archived, created, updated) VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
             params![b.title, b.color, b.owner, b.archived, t, b.updated.unwrap_or(t)],

@@ -78,15 +78,15 @@ const lanePatterns: Record<Lane, string[]> = {
     "admin-ui/tui/*",
     "admin-ui/lab/*",
     "tools/speedrun/*", "tools/cargo-losos-rules/*", "nix/cargo-rules.json",
-    "modules/overrides.nix",
+    "modules/overrides.nix", "nix/tests/cloud-old-tables/*",
     ...tuiReads,
     // The crate manifest: devenv and the hooks take their crate lists from
     // it, so a changed list wants the crates re-linted.
     "crates.json",
   ],
   wasm: ["backend/plugins/*", "admin-ui/lab/*", "admin-ui/tui/*"],
-  solana: ["edge/contracts/solana/*", "edge/registrar/*", "backend/access/*", "backend/jobs/*"],
-  evm: ["edge/contracts/*", "!edge/contracts/solana/*", "edge/registrar/*", "backend/access/*", "backend/jobs/*", ...bunWorkspace],
+  solana: ["edge/contracts/solana/*", "edge/registrar/*", "backend/access/*", "backend/jobs/*", "backend/states/*"],
+  evm: ["edge/contracts/*", "!edge/contracts/solana/*", "edge/registrar/*", "backend/access/*", "backend/jobs/*", "backend/states/*", ...bunWorkspace],
   eval: [
     "*",
     "!*.md",

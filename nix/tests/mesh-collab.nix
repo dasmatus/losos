@@ -104,7 +104,7 @@ let
       environment.systemPackages = [
         pkgs.jq
         pkgs.curl
-        pkgs.sqlite
+        (import ./cloud-tables.nix { inherit pkgs; inherit (lososPkgs) losos-db; })
       ];
       virtualisation = {
         memorySize = 2048;
@@ -262,7 +262,7 @@ pkgs.testers.nixosTest {
             f" '{base(mattbox)}/remote.php/webdav/Summer%20trip.md'"
         )
         file_id = int(mattbox.succeed(
-            "sqlite3 /var/lib/losos-cloud/cloud.db"
+            "cloud-tables cloud.db"
             " \"select id from files where owner='notshared' and path='Summer trip.md'\""
         ).strip())
         config = {
@@ -295,7 +295,7 @@ pkgs.testers.nixosTest {
         # Each box pinned the other's key.
         for m, other in ((mattbox, "kitchenbox.local"), (kitchenbox, "mattbox.local")):
             m.succeed(
-                f"sqlite3 /var/lib/losos-cloud/.mesh/mesh.db \"select 1 from pins where name='{other}'\" | grep -q 1"
+                f"cloud-tables .mesh/mesh.db \"select 1 from pins where name='{other}'\" | grep -q 1"
             )
 
     def cut(on):

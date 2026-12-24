@@ -22,6 +22,7 @@ pub mod routes;
 mod tests;
 
 mod peers;
+use losos_states::State;
 use std::collections::{HashMap, HashSet};
 use std::future::Future;
 use std::pin::Pin;
@@ -547,15 +548,14 @@ impl Mesh {
         accept: bool,
     ) -> Result<Incoming, MeshError> {
         let s = self.incoming_of(login, id)?;
-        let state = if accept { "accepted" } else { "declined" };
+        let (state, op) = if accept {
+            (State::Accepted, Op::Accept { share: id.into() })
+        } else {
+            (State::Declined, Op::Decline { share: id.into() })
+        };
         self.db
             .set_in_state(&s.remote, id, state)
             .map_err(store_err)?;
-        let op = if accept {
-            Op::Accept { share: id.into() }
-        } else {
-            Op::Decline { share: id.into() }
-        };
         // If the owner's box is out of reach, it learns at the first Open.
         if let Ok(l) = self.link(&s.remote).await {
             let _ = l.request(op).await;
@@ -571,7 +571,7 @@ impl Mesh {
         folder: Option<FileId>,
     ) -> Result<Vec<FileInfo>, MeshError> {
         let s = self.incoming_of(login, id)?;
-        if s.state != "accepted" {
+        if s.state != State::Accepted {
             return Err(MeshError::Forbidden);
         }
         let l = self.link(&s.remote).await?;
@@ -611,7 +611,7 @@ impl Mesh {
         file: FileId,
     ) -> Result<(String, Vec<u8>), MeshError> {
         let s = self.incoming_of(login, id)?;
-        if s.state != "accepted" {
+        if s.state != State::Accepted {
             return Err(MeshError::Forbidden);
         }
         let l = self.link(&s.remote).await?;
@@ -637,7 +637,7 @@ impl Mesh {
         file: FileId,
     ) -> Result<(Arc<Doc>, Access), MeshError> {
         let s = self.incoming_of(login, id)?;
-        if s.state != "accepted" {
+        if s.state != State::Accepted {
             return Err(MeshError::Forbidden);
         }
         let doc = self.hub.open(DocKey::Copy(id.into(), file)).await?;
@@ -786,7 +786,7 @@ impl Mesh {
                         folder,
                         size,
                         perm,
-                        state: "pending".into(),
+                        state: State::Pending,
                         created: db::now(),
                         unsynced: false,
                     })

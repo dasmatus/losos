@@ -13,22 +13,14 @@
 //! shared document, so the anchor does not move when other people edit.
 
 use std::collections::{BTreeMap, BTreeSet};
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 use std::sync::{Mutex, PoisonError};
 
-/// Where LosOS Cloud keeps the files whose rooms these are.
-#[must_use]
-pub fn cloud_root() -> PathBuf {
-    std::env::var_os("LOSOS_CLOUD_ROOT")
-        .map_or_else(|| PathBuf::from("/var/lib/losos-cloud"), PathBuf::from)
-}
-
 mod comment;
+mod viewers;
 
 pub use comment::Comment;
-
-use crate::cloud::collab::store::Perm;
-use crate::cloud::mesh::db::Outgoing;
+pub use viewers::Viewers;
 
 /// The event type a document comment is posted as.
 pub const COMMENT_EVENT: &str = "org.losos.office.comment";
@@ -95,138 +87,22 @@ impl Rooms {
     }
 }
 
-/// A share that might give someone access to a document.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct ShareRef {
-    pub file_id: i64,
-    pub folder: bool,
-    pub recipient: String,
-    pub perm: Perm,
-}
-
-impl From<&Outgoing> for ShareRef {
-    fn from(s: &Outgoing) -> Self {
-        ShareRef {
-            file_id: s.file_id,
-            folder: s.folder,
-            recipient: s.recipient.clone(),
-            perm: s.perm,
-        }
-    }
-}
-
-/// Whether a share covers `file_id`: either it is the shared file, or it is
-/// inside a shared folder. This walks parent ids, the same way LosOS Cloud's
-/// mesh decides guest access, so a move or a folder at the root still counts.
-#[must_use]
-pub fn covers(file_id: i64, share: &ShareRef, parent: impl Fn(i64) -> Option<i64>) -> bool {
-    if share.perm == Perm::None {
-        return false;
-    }
-    if share.file_id == file_id {
-        return true;
-    }
-    if !share.folder {
-        return false;
-    }
-    let mut at = file_id;
-    for _ in 0..64 {
-        match parent(at) {
-            Some(p) if p == share.file_id => return true,
-            Some(p) => at = p,
-            None => return false,
-        }
-    }
-    false
-}
-
-/// The Matrix IDs who can see a document: its owner and the recipients of
-/// every share that covers it. A login of `owner_account` is the box owner;
-/// `bob@other.example` is `@bob:other.example`.
-#[must_use]
-pub fn members(
-    owner_id: &str,
-    server: &str,
-    shares: &[ShareRef],
-    file_id: i64,
-    parent: impl Fn(i64) -> Option<i64>,
-) -> BTreeSet<String> {
-    let mut out = BTreeSet::new();
-    if !owner_id.is_empty() {
-        out.insert(owner_id.to_string());
-    }
-    for share in shares {
-        if covers(file_id, share, &parent) {
-            let who = crate::repos_rooms::address(
-                &share.recipient,
-                server,
-                crate::app_names::OWNER_ACCOUNT,
-                owner_id,
-            );
-            if !who.is_empty() {
-                out.insert(who);
-            }
-        }
-    }
-    out
-}
-
-/// Read a document's owner, name and path from LosOS Cloud's store, and the
-/// shares from the mesh's database. Both are on disk here: lososd does not
-/// hold a `Cloud`, and reading is enough to answer who has access.
+/// Ask LosOS Cloud who may see a document: its name, and the Matrix ids of
+/// its owner and everyone with a share of it.
 /// # Errors
-/// When either store cannot be read.
+/// When Cloud does not answer or has no such document.
 pub fn access(
-    cloud_root: &Path,
     file_id: i64,
     owner_id: &str,
     server: &str,
-) -> anyhow::Result<(String, String, BTreeSet<String>)> {
-    let store = crate::cloud::store::Store::open(cloud_root)?;
-    let entry = store.by_id_any(file_id)?;
-    let shares: Vec<ShareRef> = {
-        // losos-cloud puts its mesh state in a dot directory first: no
-        // login can start with one, so no home can take the name.
-        let path = cloud_root.join(".mesh").join("mesh.db");
-        if path.exists() {
-            let db = rusqlite::Connection::open_with_flags(
-                &path,
-                rusqlite::OpenFlags::SQLITE_OPEN_READ_ONLY,
-            )?;
-            let mut rows = db.prepare(
-                "SELECT file_id, folder, recipient, perm FROM outgoing WHERE owner = ?1 AND state = 'accepted'",
-            )?;
-            let shares: Vec<ShareRef> = rows
-                .query_map([entry.owner.as_str()], |r| {
-                    let file_id: i64 = r.get(0)?;
-                    let folder: i64 = r.get(1)?;
-                    let recipient: String = r.get(2)?;
-                    let perm: String = r.get(3)?;
-                    Ok(ShareRef {
-                        file_id,
-                        folder: folder != 0,
-                        recipient,
-                        perm: match perm.as_str() {
-                            "edit" => Perm::Edit,
-                            "read" => Perm::Read,
-                            _ => Perm::None,
-                        },
-                    })
-                })?
-                .filter_map(Result::ok)
-                .collect();
-            shares
-        } else {
-            Vec::new()
-        }
-    };
-    let parent_of = |id: i64| -> Option<i64> {
-        let entry = store.by_id_any(id).ok()?;
-        let parent = crate::cloud::store::parent_of(&entry.path)?;
-        store.stat(&entry.owner, parent).ok().map(|entry| entry.id)
-    };
-    let who = members(owner_id, server, &shares, file_id, parent_of);
-    Ok((entry.name, entry.path, who))
+) -> anyhow::Result<(String, BTreeSet<String>)> {
+    let socket = std::env::var_os("LOSOS_CLOUD_VIEWERS_SOCKET").map_or_else(
+        || PathBuf::from("/run/losos-cloud-viewers/ask.sock"),
+        PathBuf::from,
+    );
+    let viewers = Viewers::ask(&socket, file_id)?;
+    let ids = viewers.ids(owner_id, server);
+    Ok((viewers.name, ids))
 }
 
 /// A mark id is made in the page and only ever travels in a hash and a

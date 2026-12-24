@@ -41,7 +41,8 @@ root, one `Cargo.lock`, one vendored copy in `nix/rust-workspace.nix`;
 `docs/decisions/0003-one-cargo-workspace.md`), and `[workspace.lints]`
 forbids `unsafe_code`: `backend/` (lososd +
 losos-ctl), `backend/jobs` (run-once jobs on the Swarm, pure, shared by lososd and the
-registrar), `backend/access` (the terminal envelope, a path dependency of
+registrar), `backend/states` (every state and status word as one enum,
+`no_std`, shared by lososd, its plugins and the registrar), `backend/access` (the terminal envelope, a path dependency of
 lososd, the registrar and the client), `backend/edge-path` (lososd's edge
 path rule, also read by LosOS Desktop's network machine), `backend/hivemind`
 and `backend/hivemind-server`, `backend/volumes`, `backend/db` (the tables of the box's services on Turso's
@@ -327,7 +328,9 @@ one hash, `installFor "<package>"`, the `nodeModules` passthru); `nix/tests/admi
   owner's files, photos, calendars, contacts and boards, in the browser at
   `/cloud/` (`admin-ui/app/cloud/`) and to desktop and phone apps over the
   addresses they know (`/status.php`, `/remote.php/`, `/ocs/`,
-  `/index.php/`). SQLite plus files under `/var/lib/losos-cloud/<login>/files`,
+  `/index.php/`). `cloud.db` (`losos-db`, the Turso engine; every process
+  opens it through `cloud/tables.rs`, never as root) plus files under
+  `/var/lib/losos-cloud/<login>/files`,
   a Unix socket only nginx opens.
   LosOS Cloud draws the admin SPA's own top bar, sidebar and palette
   (`components/app-shell.tsx`, `src/lib/site.tsx` for links across the two

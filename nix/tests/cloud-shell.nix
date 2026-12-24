@@ -70,7 +70,7 @@ pkgs.testers.nixosTest {
       };
       environment.systemPackages = [
         pkgs.jq
-        pkgs.sqlite
+        (import ./cloud-tables.nix { inherit pkgs; inherit (lososPkgs) losos-db; })
       ];
       virtualisation = {
         # The smallest box LosOS is made for: two cores and 4 GiB, and
@@ -157,7 +157,7 @@ pkgs.testers.nixosTest {
         head = curl(f"{auth} -I '{DAV}installer.iso'")
         assert f"content-length: {BIG}" in head.lower(), head
         sha = box.succeed(
-            "sqlite3 /var/lib/losos-cloud/cloud.db"
+            "cloud-tables cloud.db"
             " \"SELECT checksum FROM files WHERE path = 'installer.iso'\" || true"
         ).strip()
         want = laptop.succeed("sha1sum /tmp/installer.iso | cut -d' ' -f1").strip()

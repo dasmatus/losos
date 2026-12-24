@@ -1,0 +1,84 @@
+# nixos-test-vms config for LosOS Cloud's tables (backend/src/cloud/tables.rs)
+# on a box that kept them with SQLite before:
+#
+#   * the files an older build left, writes not yet folded in and all, come
+#     over with every row, and stay as they were beside the new ones;
+#   * a device keeps its password, a file its id, a share its person;
+#   * the server, the photo pass and the look-up of who may see a document
+#     have them open at once, and nothing there belongs to anyone else;
+#   * a power cut in the middle of uploads damages neither file.
+#
+# nix build .#checks.x86_64-linux.losos-cloud-old-tables
+{ pkgs }:
+
+let
+  lososPkgs = import ../packages.nix { inherit pkgs; };
+  # The pages are not under test; one file stands in.
+  stubUi = pkgs.runCommand "stub-admin-ui" { } ''
+    mkdir -p $out
+    echo "admin ui" > $out/index.html
+  '';
+  # What a stopped older build leaves: the rows still in the write-ahead log.
+  oldBuild = pkgs.writers.writePython3Bin "old-build" { } (
+    builtins.readFile ./cloud-old-tables/old_build.py
+  );
+in
+pkgs.testers.nixosTest {
+  name = "losos-cloud-old-tables";
+  globalTimeout = 3600;
+
+  nodes.box =
+    { lib, ... }:
+    {
+      imports = [
+        ../../modules/options.nix
+        ../../modules/containers.nix
+        ../../modules/tls.nix
+        ../../modules/daemon.nix
+        ../../modules/identity.nix
+        ../../modules/credentials.nix
+        ../../modules/chat.nix
+        ../../modules/cloud.nix
+      ];
+      losos = {
+        hostName = "mattbox";
+        backend.package = lososPkgs.losos-ctl;
+        admin.ui = stubUi;
+        git.enable = false;
+        tpm.enable = false;
+        cloud.enable = true;
+        cloud.photos.faces = false;
+      };
+      networking.hostName = "mattbox";
+      # The script puts the old files there first, then starts them.
+      systemd.services.losos-cloud.wantedBy = lib.mkForce [ ];
+      systemd.timers.losos-cloud-photos.wantedBy = lib.mkForce [ ];
+      users.users.notshared = {
+        isNormalUser = true;
+        uid = 1000;
+        group = "notshared";
+        homeMode = "700";
+      };
+      users.groups.notshared.gid = 1000;
+      systemd.tmpfiles.rules = [ "d /home/notshared/data 0700 notshared notshared -" ];
+      environment.systemPackages = [
+        oldBuild
+        pkgs.jq
+        pkgs.sqlite
+        (import ./cloud-tables.nix {
+          inherit pkgs;
+          inherit (lososPkgs) losos-db;
+        })
+      ];
+      virtualisation = {
+        memorySize = 3072;
+        cores = 2;
+      };
+    };
+
+  testScript = ''
+    OLD = "${./cloud-old-tables}"
+  ''
+  + builtins.readFile ./patient-boot.py
+  + builtins.readFile ./cloud-old-tables/script.py;
+}

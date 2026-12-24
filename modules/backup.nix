@@ -69,10 +69,9 @@ let
   # it happened.
   eraseDir = "/var/lib/losos-erase";
 
-  # LosOS Cloud's database (modules/cloud.nix). SQLite in WAL mode: the live
-  # file is copied with SQLite's own backup into the staging folder, and the
-  # three files restic would read mid-write are left out of the copy.
-  cloudDb = "/var/lib/losos-cloud/cloud.db";
+  # LosOS Cloud's tables (modules/cloud.nix), copied into the staging folder
+  # as Cloud's own user; restic would read the live files mid-write.
+  cloudTables = map (name: "/var/lib/losos-cloud/${name}") [ "cloud.db" ".mesh/mesh.db" ];
   # LosOS Repos's records (modules/repos.nix), copied whole the same way.
   gitDb = "/var/lib/losos-repos/git.db";
   # LosOS Forum's boards, blogs and their keys (modules/forum.nix).
@@ -183,7 +182,7 @@ let
       lib
       domains
       mail
-      cloudDb
+      cloudTables
       gitDb
       forumDb
       mailStore
@@ -197,10 +196,11 @@ let
   prepare = ''
     mkdir -p "$stage/databases" "$stage/settings" "$stage/look" "$stage/identity" "$stage/git"
 
-    if [ -f ${cloudDb} ]; then
-      echo "backup: copying LosOS Cloud's database"
-      sqlite3 ${cloudDb} ".backup '$stage/databases/cloud.db'"
-    fi
+    for db in ${toString cloudTables}; do
+      [ -f "$db" ] || continue
+      echo "backup: copying LosOS Cloud's ''${db##*/}"
+      losos-copy-db "$db" "$stage/databases/''${db##*/}"
+    done
 
     if [ -f ${gitDb} ]; then
       echo "backup: copying LosOS Repos's records"
@@ -266,6 +266,7 @@ in
   # The credential store every secret here lives in, the wipe, and the
   # scripts.
   imports = [
+    ./copy-db.nix
     ./credentials.nix
     ./factory-wipe.nix
     "${import ../nix/common.nix}/modules/backup"
@@ -283,10 +284,7 @@ in
         "/var/lib/losos-sheets"
         "/var/lib/losos-forum"
       ];
-      exclude = [
-        cloudDb
-        "${cloudDb}-wal"
-        "${cloudDb}-shm"
+      exclude = lib.concatMap (db: map (end: db + end) restore.sides) cloudTables ++ [
         "/var/lib/losos-cloud/.previews"
         "/var/lib/losos-cloud/*/uploads"
         "/var/lib/losos-sheets/*.db"
@@ -297,11 +295,11 @@ in
         "${forumDb}-shm"
       ];
       extraPackages = [
+        config.lososInternal.copyDb
         pkgs.sqlite
         pg
       ]
-      ++ lib.optional fscryptOn fs.package
-;
+      ++ lib.optional fscryptOn fs.package;
       hooks = {
         preamble = domainFns;
         credential = doorFn;

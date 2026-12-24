@@ -27,7 +27,7 @@ use crate::cloud::Cloud;
 use crate::vcard::{self, Contact, Version};
 use actix_web::http::StatusCode;
 use actix_web::{web, HttpRequest, HttpResponse};
-use rusqlite::{params, OptionalExtension};
+use losos_db::{params, OptionalExtension};
 use serde::Serialize;
 use serde_json::json;
 use std::collections::{HashMap, HashSet};
