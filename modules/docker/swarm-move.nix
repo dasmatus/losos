@@ -89,9 +89,12 @@ in
         if ${lib.boolToString on}; then
           rm -f "$lan"
         elif [ -s "$to/docker-state.json" ] && ! [ -e "$lan" ]; then
-          systemctl stop losos-docker-mesh.path losos-docker-mesh.service || true
           # docker-mesh owns $mesh/data: nothing of its may run while root
-          # moves the folder, and no link may lead root out of it.
+          # moves the folder, its user manager and containers included, and
+          # no link may lead root out of it. A stop, not a kill, which would
+          # leave a failed unit and fail the switch.
+          manager="user@$(id -u docker-mesh).service"
+          systemctl stop losos-docker-mesh.path losos-docker-mesh.service "$manager" || true
           pkill -KILL -u docker-mesh || true
           if [ "$(realpath -e "$to")" = "$to" ]; then
             rm -rf "$to.old"
@@ -100,7 +103,7 @@ in
           else
             echo "docker-mesh's Swarm is behind a link; left where it is" >&2
           fi
-          systemctl start --no-block losos-docker-mesh.path || true
+          systemctl start --no-block "$manager" losos-docker-mesh.path || true
         fi
       '';
       serviceConfig = {
