@@ -193,7 +193,7 @@ let
   };
 
   # The databases and settings, into the staging folder the copy takes.
-  prepare = ''
+  prepare = import ./backup-tables.nix + ''
     mkdir -p "$stage/databases" "$stage/settings" "$stage/look" "$stage/identity" "$stage/git"
 
     if [ -f ${cloudDb} ]; then
@@ -202,8 +202,7 @@ let
     fi
 
     if [ -f ${gitDb} ]; then
-      echo "backup: copying LosOS Repos's records"
-      losos-copy-db ${gitDb} "$stage/git/git.db"
+      copy_tables ${gitDb} "$stage/git/git.db" "LosOS Repos"
     fi
 
     # LosOS Sheets' workbooks (modules/sheets.nix) are SQLite in WAL mode
