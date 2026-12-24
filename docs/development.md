@@ -209,6 +209,10 @@ hand: [`crates.json`](../crates.json) says which gates cover each member,
 those scripts loop over it, the git hooks read it too (`nix/hooks/lib.ts`),
 and `check-crates` refuses a manifest that disagrees with the workspace.
 
+A new lososd route needs a line in `backend/sections.json`, one in
+`backend/agents.json` and a field in `backend/graphql/`:
+[graphql.md](graphql.md) has the steps.
+
 On pushes to `main`, a CI job runs `cargo fmt` and opens a pull request
 with the result (`main` refuses a bot push). On any other branch it
 pushes the formatting commit back. Clippy is not auto-fixed.
