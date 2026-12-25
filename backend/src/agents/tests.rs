@@ -126,7 +126,7 @@ fn every_path_id_is_a_required_argument() {
 fn documented_bodies_come_from_schema_json_not_twice() {
     let catalogue = Catalogue::load();
     let store = catalogue.named("store_install").unwrap();
-    let body = &store.listing()["inputSchema"]["properties"]["body"];
+    let body = &store.listing()["inputSchema"]["properties"]["input"];
     assert_eq!(body["properties"]["target"]["enum"][0], "assistant");
     for tool in &catalogue.tools {
         assert!(

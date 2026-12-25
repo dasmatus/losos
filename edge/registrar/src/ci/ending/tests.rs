@@ -1,7 +1,7 @@
 use std::time::Duration;
 
 use super::super::testing::Bench;
-use super::super::{CiError, JobState, Report, LEASE};
+use super::super::{CiError, Report, State, LEASE};
 
 #[tokio::test(start_paused = true)]
 async fn reports_do_not_keep_a_job_past_its_time() {
@@ -20,7 +20,7 @@ async fn reports_do_not_keep_a_job_past_its_time() {
     }
     assert_eq!(told_to_stop, 31);
     let view = bench.view("boxa", &id).await;
-    assert_eq!(view.state, "error");
+    assert_eq!(view.state, State::Error);
     assert!(view.log.contains("ran past its timeout"), "{}", view.log);
     assert!(!bench.dir.join(format!("{id}.tar.gz")).exists());
     assert!(bench.claim("boxc").await.is_none());
@@ -42,7 +42,7 @@ async fn a_box_that_ignores_a_cancel_loses_the_job() {
             .await
             .unwrap());
     }
-    assert_eq!(bench.view("boxa", &id).await.state, "cancelled");
+    assert_eq!(bench.view("boxa", &id).await.state, State::Cancelled);
 }
 
 #[tokio::test(start_paused = true)]
@@ -54,7 +54,7 @@ async fn a_box_that_stops_in_time_still_says_how_the_job_ended() {
     tokio::time::advance(Duration::from_mins(1)).await;
     let end = Report {
         log: "stopped\n".into(),
-        state: Some(JobState::Cancelled),
+        state: Some(State::Cancelled),
         ..Report::default()
     };
     bench.ci.update("boxb", &id, end).await.unwrap();
@@ -74,7 +74,7 @@ async fn a_cancelled_job_is_not_handed_out_again_when_its_box_goes_quiet() {
     tokio::time::advance(LEASE + Duration::from_secs(1)).await;
     assert!(bench.claim("boxc").await.is_none());
     let view = bench.view("boxa", &id).await;
-    assert_eq!(view.state, "cancelled");
+    assert_eq!(view.state, State::Cancelled);
     assert!(view.finished_at.is_some());
     assert!(!bench.dir.join(format!("{id}.tar.gz")).exists());
 }
@@ -86,7 +86,7 @@ async fn a_refused_report_does_not_renew_the_lease() {
     bench.claim("boxb").await.unwrap();
     tokio::time::advance(LEASE).await;
     let wrong = Report {
-        state: Some(JobState::Running),
+        state: Some(State::Running),
         ..Report::default()
     };
     assert!(matches!(

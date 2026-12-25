@@ -15,26 +15,21 @@ serde_json = "1"
 # CLI. The surface is user-facing (losos-ctl is root's login shell on the
 # installer ISO), so it earns real --help and parse-time validation.
 clap = { version = "4", features = ["derive"] }
-
 # Wire formats: JSON in schema.json's field order.
 serde = { version = "1", features = ["derive"] }
 serde_json = { version = "1", features = ["preserve_order"] }
-
 # thiserror for typed library errors, anyhow for context at the binary edge.
 thiserror = "2"
 anyhow = "1"
-
 # Daemon transports.
 actix-web = { version = "4", default-features = false, features = ["macros"] }
 # "blocking-api" is what the facade CLI uses: a one-shot D-Bus call needs no
 # runtime. The daemon uses the async side on tokio.
 zbus = { version = "5", default-features = false, features = ["tokio", "blocking-api"] }
 tokio = { version = "1", features = ["rt-multi-thread", "macros", "time", "sync", "signal", "net", "process", "io-util"] }
-
 # Job ids are "%Y%m%d%H%M%S-<pid>-<counter>"; the counter is what keeps two
 # jobs queued in the same second apart.
 chrono = { version = "0.4", default-features = false, features = ["clock", "std"] }
-
 tracing = "0.1"
 
 # poll(2) on stdin, so the installer ISO's firmware menu can time out without
@@ -61,9 +56,14 @@ losos-access = { path = "access" }
 losos-graph = { path = "graph" }
 # Run-once jobs on the Swarm (src/jobs/), the same rules the edge runs.
 losos-jobs = { path = "jobs" }
-# The path rule, which edge to use (src/edge.rs re-exports it): its own crate
-# so that LosOS Desktop's network machine picks an edge the same way.
+losos-states = { path = "states" }
+# Which edge to use (src/edge.rs), shared with LosOS Desktop's network machine.
 losos-edge-path = { path = "edge-path" }
+# The rules of Mesh CI, of calls and of the log reader, without std; src/ci/,
+# src/calls/ and src/logs/ re-export them and do the I/O.
+losos-ci-core = { path = "ci-core" }
+losos-calls-core = { path = "calls-core" }
+losos-logs-core = { path = "logs-core" }
 # The people, group and sign-in rules (src/people.rs, src/signon/), no_std.
 losos-people-core = { path = "people-core" }
 losos-sign-in-core = { path = "sign-in-core" }

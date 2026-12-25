@@ -11,19 +11,24 @@ members = [
   "backend",
   "backend/access",
   "backend/access-core",
+  "backend/calls-core",
+  "backend/ci-core",
   "backend/cloud-core",
   "backend/convert",
+  "backend/db",
   "backend/edge-path",
   "backend/graph",
   "backend/hivemind",
   "backend/hivemind-server",
   "backend/jobs",
+  "backend/logs-core",
   "backend/machine",
   "backend/machine-core",
-  "backend/people-core",
-  "backend/sign-in-core",
   "backend/office-core",
+  "backend/people-core",
   "backend/search-core",
+  "backend/sign-in-core",
+  "backend/states",
   "backend/tear",
   "backend/volumes",
   "backend/workbook-core",
@@ -68,19 +73,24 @@ default-members = [
   "backend",
   "backend/access",
   "backend/access-core",
+  "backend/calls-core",
+  "backend/ci-core",
   "backend/cloud-core",
   "backend/convert",
+  "backend/db",
   "backend/edge-path",
   "backend/graph",
   "backend/hivemind",
   "backend/hivemind-server",
   "backend/jobs",
+  "backend/logs-core",
   "backend/machine",
   "backend/machine-core",
-  "backend/people-core",
-  "backend/sign-in-core",
   "backend/office-core",
+  "backend/people-core",
   "backend/search-core",
+  "backend/sign-in-core",
+  "backend/states",
   "backend/tear",
   "backend/volumes",
   "backend/workbook-core",
@@ -91,7 +101,6 @@ default-members = [
   "tools/speedrun/speedrun-core",
   "tools/speedrun/speedrun-tests",
 ]
-
 # What the plugins inherit (`version.workspace = true` and the rest).
 [workspace.package]
 version = "0.1.0"
@@ -113,6 +122,8 @@ losos-report = { path = "backend/plugins/report" }
 # redaction and GitHub's device flow, with no I/O.
 losos-report-core = { git = "https://github.com/losos-project/common", rev = "3f38aa1b1040a428c37cf07f2204f33283270a61" }
 losos-gate = { path = "backend/plugins/gate" }
+# Every state and status word, as one enum.
+losos-states = { path = "backend/states" }
 # MDX and Markdown to sanitized HTML, common's, for the page plugins.
 losos-mdx = { git = "https://github.com/losos-project/common", rev = "3f38aa1b1040a428c37cf07f2204f33283270a61" }
 # Without std, so a no_std crate can take them as they are; a std crate adds
