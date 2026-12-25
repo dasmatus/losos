@@ -13,8 +13,8 @@ diskom, ktorá mesiac beží na boxe, ktorý ju hosťuje.
 
 Platí sa cez [Trh](../in-depth/market). Každý predaj sa delí na polovicu
 medzi vlastníka hosťujúceho boxu a LosOS. Stroje bežia ako služby Docker Swarm, každý
-s diskom na boxe, ktorý ho hosťuje; registrar edge predáva repliky a vytvára
-stroje.
+s diskom na boxe, ktorý ho hosťuje; edge nespúšťa žiadny
+z nich: jeho registrar predáva repliky a určuje, čo má hosťujúci box spustiť.
 
 ![Panel Mesh na boxe bez edge; Stroje sú pod Mesh.](@site/docs/img/mesh-none-sk.png)
 
@@ -28,8 +28,8 @@ použite zmenu a stránka Stroje ponúkne formulár.
 ## Prenájom
 
 Katalóg ukazuje veľkosti, ktoré edge predáva. Vyberte jednu, povedzte, koľko
-replík chcete, a zaplaťte. Edge vytvorí stroje; každá replika dostane vlastný
-disk vytvorený zo systému, ktorý si vyberiete. Stránka ukazuje stroje, ktoré
+replík chcete, a zaplaťte. Edge ich dá spustiť na hosťujúcom boxe; každá
+replika dostane vlastný disk vytvorený zo systému, ktorý si vyberiete. Stránka ukazuje stroje, ktoré
 prenajímate, ich stav a kedy obdobie končí.
 
 ## Hosťovanie

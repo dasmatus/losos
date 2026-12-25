@@ -42,7 +42,7 @@ Two more reasons the page can give:
 | Reason           | Meaning                                                     |
 | ---------------- | ----------------------------------------------------------- |
 | `noOfficialEdge` | No edge in reach is one LosOS runs, so nothing can be sold. |
-| `notOffered`     | The edge does not run machines (`losos.edgeGateway.vms.enable`).   |
+| `notOffered`     | The edge does not sell machines (`losos.edgeGateway.vms.enable`).  |
 
 ## What you can start
 
