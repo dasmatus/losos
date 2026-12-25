@@ -1,0 +1,26 @@
+name: pr-rules
+
+# The title and description of a pull request against
+# .github/pull_request_template.md, a few seconds after each edit. ci.yml's
+# `result` runs the same check at the end and is the one that blocks a merge;
+# after a fix there, re-run that job. The token only reads.
+
+on:
+  pull_request:
+    types: [opened, edited, reopened, synchronize, ready_for_review]
+
+permissions:
+  contents: read
+  pull-requests: read
+
+concurrency:
+  group: pr-rules-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  text:
+    name: "pr-rules: title and description"
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/pr-rules

@@ -1,0 +1,17 @@
+{
+  "backend/jobs/src/ask.rs": {
+    "open-field": 7
+  },
+  "backend/jobs/src/logs.rs": {
+    "open-field": 2
+  },
+  "backend/jobs/src/record.rs": {
+    "open-field": 10
+  },
+  "backend/jobs/src/service.rs": {
+    "open-field": 4
+  },
+  "backend/jobs/src/state.rs": {
+    "open-field": 3
+  }
+}

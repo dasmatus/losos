@@ -1,0 +1,29 @@
+{
+  "nix/STORE-QUADLETS.md": {
+    "em-dash": 1
+  },
+  "nix/bend.nix": {
+    "em-dash": 4
+  },
+  "nix/disk-images.nix": {
+    "em-dash": 25
+  },
+  "nix/fast-build.nix": {
+    "em-dash": 13
+  },
+  "nix/lld-stdenv.nix": {
+    "em-dash": 1
+  },
+  "nix/options-doc.nix": {
+    "em-dash": 4
+  },
+  "nix/packages.nix": {
+    "em-dash": 19
+  },
+  "nix/sign-iso.ts": {
+    "em-dash": 1
+  },
+  "nix/traefik-ech.nix": {
+    "em-dash": 3
+  }
+}

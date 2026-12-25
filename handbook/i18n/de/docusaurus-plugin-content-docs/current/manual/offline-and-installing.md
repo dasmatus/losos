@@ -21,7 +21,7 @@ auch öffnen lassen, wenn die Box nicht erreichbar ist.
 - **Firefox** installiert Web-Apps auf dem Desktop nicht. Die Web-App
   funktioniert in einem Tab wie bisher.
 
-Das Schließen des Banners merkt sich dieser Browser.
+Dieser Browser speichert, dass du das Banner geschlossen hast.
 
 ## Was offline funktioniert \{#what-works-offline}
 
@@ -34,8 +34,8 @@ Banner verschwindet von selbst, sobald sie es ist.
 ![Die Übersicht im Offline-Zustand mit einem Offline-Banner oben, dem Hinweis, dass gespeicherte Seiten weiter öffnen, einer Schaltfläche zum erneuten Versuch und der Offline-Anzeige unten in der Seitenleiste.](@site/docs/img/offline-banner-de.png)
 
 Offline öffnet sich die Web-App für die Person, die sich zuletzt an dieser
-Box angemeldet hat. Sie merkt sich nur, wer das war, nie ein Passwort oder
-einen Schlüssel, und vergisst es bei der Abmeldung. Wer sich in diesem
+Box angemeldet hat. Sie speichert nur, wer das war, nie ein Passwort oder einen
+Schlüssel, und löscht es bei der Abmeldung. Wer sich in diesem
 Browser nicht angemeldet hat, sieht die Anmeldeseite, die die Box braucht.
 
 Offline zeigen die Seiten, was der Browser gespeichert hat. Alles, was
@@ -66,7 +66,7 @@ Beim Abmelden werden gespeicherte Dokumente und noch nicht gesendete
 Die installierte Web-App und ein Browser-Tab sind dieselbe Web-App mit
 denselben Offline-Seiten. Die LosOS-App ist für alle, die beim Arbeiten
 auch synchronisieren möchten: Sie hält Dateien über `losos` mit der Box
-im Gleichschritt.
+synchron.
 
 ## Die LosOS-App auf dem Computer \{#the-losos-app-on-a-computer}
 
@@ -90,7 +90,7 @@ Release-Seite unter **Assets**.
 
 ### Den Computer aus der App einrichten \{#set-up-from-the-app}
 
-Unter 64-Bit-x86-Linux bringt die App auch `losos` mit, den
+Unter 64-Bit-x86-Linux richtet die App auch `losos` ein, den
 [Terminal-Client](terminal), und benutzt ihn für dich. Wähle deine Box,
 vergleiche ihr Zertifikat und melde dich einmal bei LosOS Login an. Die App
 hat dann:
@@ -141,8 +141,9 @@ Ein anderes Konto derselben Box bekommt einen eigenen Ordner, zum Beispiel
 
 Unter Windows hat der Ordner im Explorer einen eigenen Eintrag **LosOS**, und
 jede Datei zeigt, ob sie auf der Box gleich ist. Mit einem Rechtsklick und
-**Speicherplatz freigeben** bleibt sie nur auf der Box; beim Öffnen kommt sie
-zurück. **Abgleich beenden** holt vorher alle solchen Dateien zurück.
+**Speicherplatz freigeben** bleibt sie nur auf der Box; beim Öffnen wird sie
+wieder heruntergeladen. **Abgleich beenden** lädt vorher alle solchen Dateien
+herunter.
 
 Jedes Gerät hat in LosOS Cloud unter **Geräte** einen Eintrag; wer ihn dort
 löscht, beendet den Abgleich. Dasselbe macht

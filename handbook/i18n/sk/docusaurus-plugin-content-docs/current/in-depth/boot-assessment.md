@@ -34,7 +34,7 @@ Modul je `boot-assessment` z losos-project/common a zapína ho
 | Zlyhanie | Čo sa stane |
 | -------- | ----------- |
 | Kernel panic | `panic=10` reštartuje po desiatich sekundách. Pokus je minutý. |
-| initrd visí alebo nevie pripojiť `/persist` | Strážca v initrd reštartuje po desiatich minútach. Čas, keď je otvorená výzva na heslo, sa nepočíta. |
+| initrd visí alebo nevie pripojiť `/persist` | Watchdog v initrd reštartuje po desiatich minútach. Čas, keď je otvorená výzva na heslo, sa nepočíta. |
 | Služba po štarte zlyhá | Kontrola zdravia zlyhá a reštartuje, kým zostávajú pokusy. |
 | Výpadok prúdu alebo reset počas štartu | Pokus bol minutý ešte pred štartom kernelu, takže sa počíta. |
 | UEFI alebo BIOS | Rovnako. GRUB drží blok prostredia na vfat ESP, ktorý vie zapisovať z oboch firmvérov. |
@@ -52,8 +52,8 @@ Ukáže ho `grub-editenv /boot/grub/grubenv list`:
 - `losos_fallback`: položka ponuky, ktorú GRUB štartuje, keď nezostal pokus
 - `losos_failed`: generácia, ktorej došli pokusy
 
-Prvá generácia novej inštalácie sa nemá kam vrátiť, preto sa nepočíta. Pri
-prvom zdravom štarte sa stane dobrou.
+Prvá generácia novej inštalácie sa nemá kam vrátiť, preto sa nepočíta. Dobrou
+sa stane, keď prvýkrát prejde kontrolou zdravia.
 
 ## Zariadenia, ktoré štartovali cez systemd-boot
 
@@ -62,4 +62,4 @@ GRUB odstráni položky systemd-boot pre všetky generácie okrem bežiacej,
 pretože jadrá oboch zavádzačov sa spolu do 500 MiB ESP nezmestia. Bežiaca
 zostane, kým zariadenie nenaštartuje GRUB, a potom zmiznú aj zvyšné súbory
 systemd-boot. GRUB sa tiež skopíruje do `EFI/BOOT/BOOTX64.EFI`, takže ho
-nájde aj firmvér, ktorý zabudne svoje bootovacie položky.
+nájde aj firmvér, ktorý stratí svoje bootovacie položky.
