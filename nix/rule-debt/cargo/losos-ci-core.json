@@ -39,12 +39,6 @@
   "backend/ci-core/src/runner/action.rs": {
     "open-field": 1
   },
-  "backend/ci-core/src/runner/agent.rs": {
-    "inline-test": 1
-  },
-  "backend/ci-core/src/runner/builtin.rs": {
-    "inline-test": 1
-  },
   "backend/ci-core/src/runner/compose/action.rs": {
     "open-field": 8
   },
@@ -52,25 +46,21 @@
     "open-field": 13
   },
   "backend/ci-core/src/runner/contexts.rs": {
-    "inline-test": 1,
     "open-field": 3
   },
   "backend/ci-core/src/runner/daemon.rs": {
     "inline-test": 1
   },
   "backend/ci-core/src/runner/hashing.rs": {
-    "inline-test": 1,
     "open-field": 1
   },
   "backend/ci-core/src/runner/lines.rs": {
     "inline-test": 1
   },
   "backend/ci-core/src/runner/nix_build.rs": {
-    "inline-test": 1,
     "open-field": 2
   },
   "backend/ci-core/src/runner/outcome.rs": {
-    "inline-test": 1,
     "open-field": 7
   },
   "backend/ci-core/src/runner/podman.rs": {
@@ -88,7 +78,6 @@
     "open-field": 10
   },
   "backend/ci-core/src/runner/shell.rs": {
-    "inline-test": 1,
     "open-field": 1
   },
   "backend/ci-core/src/runner/step.rs": {

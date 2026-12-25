@@ -172,11 +172,6 @@ impl Db {
         Self::with(Tables::change(path, Duration::from_secs(5))?)
     }
 
-    #[cfg(test)]
-    pub(crate) fn memory() -> losos_db::Result<Self> {
-        Self::with(Connection::open_in_memory()?)
-    }
-
     fn with(conn: Connection) -> losos_db::Result<Self> {
         conn.execute_batch(SCHEMA)?;
         Ok(Db {
@@ -213,14 +208,6 @@ impl Db {
             .optional()
             .ok()
             .flatten()
-    }
-
-    /// Forget a box's key: the owner checked the new one some other way.
-    #[cfg(test)]
-    pub(crate) fn unpin(&self, name: &str) -> losos_db::Result<()> {
-        self.c()
-            .execute("DELETE FROM pins WHERE name = ?1", [name])?;
-        Ok(())
     }
 
     pub(crate) fn add_outgoing(&self, s: &Outgoing) -> losos_db::Result<()> {

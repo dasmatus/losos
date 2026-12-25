@@ -24,7 +24,7 @@ to each other, and they can start or join a Docker Swarm mesh on the LAN.
 | Your files, apps, LosOS Cloud, LosOS Repos, chat and calls on the LAN | works |
 | Sharing files and editing together with people on other boxes of your network | works, over `<name>.local` |
 | Unlocking the disk at boot | works: TPM2, TPM2 and a Tang server of your own, or the keyfile |
-| Starting or joining a Docker Swarm mesh on the LAN (routing mesh, encrypted `losos-mesh` overlay, Hivemind pooled storage) | works: Settings → Mesh → Docker Swarm or `/api/swarm/*` |
+| Starting or joining a Docker Swarm mesh on the LAN (routing mesh, encrypted `losos-mesh` overlay, Hivemind pooled storage) | works: Settings → Mesh → Docker Swarm or [the box's API](../reference/api.md) |
 | Publishing the box on the internet through an edge (the tunnel) | not available |
 | Edge-routed sharing, pooled storage through an edge, and the Market | not available: they need the edge |
 | Sealing the disk to an edge's Tang server (`--tang-edge`) | refused |
@@ -57,7 +57,7 @@ is evaluated, not at the first boot that cannot reach the edge.
 and searches the network for no edge, `GET /api/edge` says `edgeless: true`,
 and turning on a setting only an edge can serve is refused with a sentence
 saying why. Starting or joining a Swarm through **Settings → Mesh → Docker
-Swarm** or the `/api/swarm/*` routes still works.
+Swarm** or [the box's API](../reference/api.md) still works.
 
 ## Building it
 
