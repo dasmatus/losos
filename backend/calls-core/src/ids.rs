@@ -61,6 +61,12 @@ impl fmt::Display for UserId {
 pub struct CallId(pub String);
 
 impl CallId {
+    /// 128 random bits as a call or an invite carries them.
+    #[must_use]
+    pub fn hex(bits: [u8; 16]) -> String {
+        format!("{:032x}", u128::from_be_bytes(bits))
+    }
+
     /// # Errors
     /// When `id` is not shaped like one.
     pub fn parse(id: &str) -> Result<Self, Refusal> {

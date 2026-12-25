@@ -128,12 +128,6 @@
     "inline-test": 1,
     "open-field": 4
   },
-  "backend/src/ci/api.rs": {
-    "open-field": 3
-  },
-  "backend/src/ci/api/runner.rs": {
-    "open-field": 1
-  },
   "backend/src/ci/db.rs": {
     "open-field": 55
   },
@@ -515,9 +509,6 @@
   "backend/src/logs/lososd.rs": {
     "inline-test": 1,
     "open-field": 2
-  },
-  "backend/src/logs/server.rs": {
-    "open-field": 7
   },
   "backend/src/losos.rs": {
     "inline-test": 1

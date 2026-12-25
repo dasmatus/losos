@@ -7,7 +7,7 @@ async fn the_page_works_without_lososd() {
     let r = reader(dir.path());
     let app = app!(r);
     // Nobody: the spare-key form, and no LosOS Login while lososd is away.
-    let res = test::call_service(&app, test::TestRequest::get().uri(pane::PATH).to_request()).await;
+    let res = test::call_service(&app, test::TestRequest::get().uri(PATH).to_request()).await;
     assert_eq!(res.status(), 401);
     let body = String::from_utf8(test::read_body(res).await.to_vec()).unwrap();
     assert!(body.contains("action=\"/basic/settings/logs/key\""));
@@ -17,7 +17,7 @@ async fn the_page_works_without_lososd() {
     let res = test::call_service(
         &app,
         test::TestRequest::get()
-            .uri(pane::PATH)
+            .uri(PATH)
             .insert_header(("Authorization", format!("Bearer {key}")))
             .to_request(),
     )
@@ -36,7 +36,7 @@ async fn the_page_works_without_lososd() {
     let res = test::call_service(
         &app,
         test::TestRequest::get()
-            .uri(&format!("{}?unit=lososd&follow=1", pane::PATH))
+            .uri(&format!("{PATH}?unit=lososd&follow=1"))
             .insert_header(("Authorization", format!("Bearer {key}")))
             .to_request(),
     )
@@ -54,7 +54,7 @@ async fn a_person_who_is_not_an_administrator_is_told_so() {
     let res = test::call_service(
         &app,
         test::TestRequest::get()
-            .uri(pane::PATH)
+            .uri(PATH)
             .insert_header(("Remote-User", "guest"))
             .insert_header(("Remote-Groups", "losos-viewers"))
             .to_request(),
@@ -104,7 +104,7 @@ async fn the_spare_key_signs_in() {
             .to_request(),
     )
     .await;
-    assert_eq!(res.headers().get(header::LOCATION).unwrap(), pane::PATH);
+    assert_eq!(res.headers().get(header::LOCATION).unwrap(), PATH);
 
     let res = test::call_service(
         &app,

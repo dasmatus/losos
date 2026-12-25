@@ -4,7 +4,7 @@ use super::super::admit::{CallId, Refusal};
 use super::super::sfu::Command;
 use super::super::wire::CreateInvite;
 use super::graph::{Caller, Refused};
-use super::random_hex;
+use super::Minted;
 use serde_json::{json, Value};
 use tokio::sync::oneshot;
 
@@ -13,7 +13,7 @@ impl Caller {
     pub(super) async fn invite(&self, asked: CreateInvite) -> Result<Value, Refused> {
         let edge = self.state.edge.clone().ok_or(Refusal::NoEdge)?;
         let call = CallId::parse(&asked.call)?;
-        let invite = random_hex().ok_or_else(Self::stopping)?;
+        let invite = Minted::hex().ok_or_else(Self::stopping)?;
         let (reply, answer) = oneshot::channel();
         let open = Command::Invite {
             call: call.clone(),

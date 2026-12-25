@@ -686,11 +686,6 @@
     "backend/src/calls/rooms.rs": {
       "long-doc-comment": 1
     },
-    "backend/src/calls/server.rs": {
-      "constant": 2,
-      "free-function": 8,
-      "long-doc-comment": 1
-    },
     "backend/src/calls/sfu.rs": {
       "long-doc-comment": 1
     },
@@ -712,11 +707,6 @@
     },
     "backend/src/chat/sso.rs": {
       "long-doc-comment": 1
-    },
-    "backend/src/ci/api.rs": {
-      "free-function": 18,
-      "long-doc-comment": 1,
-      "short-name": 5
     },
     "backend/src/ci/db.rs": {
       "constant": 3,
@@ -1237,10 +1227,7 @@
       "long-doc-comment": 1
     },
     "backend/src/logs/server.rs": {
-      "constant": 3,
-      "free-function": 18,
-      "long-doc-comment": 1,
-      "short-name": 17
+      "long-doc-comment": 1
     },
     "backend/src/losos.rs": {
       "constant": 5,
