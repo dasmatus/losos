@@ -6,6 +6,10 @@
 # It gets the account's Docker socket and the gate's folder, and the daemon's
 # own network namespace, to read there which protocol a published port
 # listens with. No capability, no device, no way to the box's firewall.
+#
+# The program itself is a mount from the store: Docker keeps a plugin's files
+# under /var, and an installed box runs nothing from there
+# (modules/hardening/var.nix).
 { pkgs, package }:
 account:
 let
@@ -35,6 +39,7 @@ let
       };
       network.type = "host";
       mounts = [
+        (mount "program" "The plugin's program" "${package}/bin/losos-docker-ports" "/losos-docker-ports")
         (mount "docker" "The Docker whose ports it reports" "/run/losos-docker/${account}/docker.sock"
           "/docker.sock"
         )
@@ -46,7 +51,6 @@ let
 in
 pkgs.runCommand "losos-docker-ports-plugin-${account}" { } ''
   mkdir -p $out/rootfs/run/docker/plugins $out/rootfs/gate $out/rootfs/etc $out/rootfs/proc $out/rootfs/dev $out/rootfs/sys
-  touch $out/rootfs/docker.sock $out/rootfs/etc/hosts $out/rootfs/etc/resolv.conf
-  cp ${package}/bin/losos-docker-ports $out/rootfs/
+  touch $out/rootfs/losos-docker-ports $out/rootfs/docker.sock $out/rootfs/etc/hosts $out/rootfs/etc/resolv.conf
   cp ${config} $out/config.json
 ''

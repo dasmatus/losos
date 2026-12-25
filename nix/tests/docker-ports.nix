@@ -34,6 +34,7 @@ let
   box = _: {
     imports = [
       ./patient.nix
+      ./noexec-var.nix
       ../../modules/options.nix
     ];
     networking = lan;
