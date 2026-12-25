@@ -7244,7 +7244,7 @@ dependencies = [
 
 [[package]]
 name = "losos-password-rules-lsp-core"
-version = "0.8.0"
+version = "0.9.0"
 dependencies = [
  "losos-fields",
  "losos-password-rules-core",
