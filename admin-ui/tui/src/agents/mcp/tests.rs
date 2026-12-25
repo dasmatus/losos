@@ -77,3 +77,33 @@ fn a_listing_without_its_document_is_no_tool() {
         assert!(BoxTool::from_listing(&bad).is_none());
     }
 }
+
+#[test]
+fn blank_optional_words_are_left_out_and_the_rest_are_trimmed() {
+    let folder = tool("cloud_list_folder", "read", &["path"], &[]);
+    let root = folder.question(&json!({ "path": "" })).unwrap();
+    assert_eq!(root.variables, json!({}));
+
+    let with = tool(
+        "mail_with",
+        "read",
+        &["person", "address", "limit"],
+        &["person"],
+    );
+    let asked = with
+        .question(&json!({ "person": " eva ", "address": " \t", "limit": 5 }))
+        .unwrap();
+    assert_eq!(asked.variables, json!({ "person": "eva", "limit": 5 }));
+    // The box itself says what is wrong with a blank one it needs.
+    let nobody = with.question(&json!({ "person": " " })).unwrap();
+    assert_eq!(nobody.variables, json!({ "person": "" }));
+}
+
+#[test]
+fn what_a_person_wrote_is_sent_as_it_is() {
+    let send = tool("send", "write", &["input", "text", "id"], &["input"]);
+    let given = json!({ "input": { "body": " hi\n", "cc": "" }, "text": "  \n", "id": "a" });
+    assert_eq!(send.question(&given).unwrap().variables, given);
+    let blank = json!({ "input": " ", "text": "" });
+    assert_eq!(send.question(&blank).unwrap().variables, blank);
+}

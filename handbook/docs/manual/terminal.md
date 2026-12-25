@@ -187,9 +187,9 @@ JSON:
 losos graph '{ boxState { mode } }'
 ```
 
-It exits 1 when the box answers with an error, so a script can check it. The
-document's variables go after it as a JSON object, and `-` in its place reads
-it from stdin:
+It exits 1 when the box answers with an error, so a script can check it. If
+the question has variables, put them after it as a JSON object. Write `-`
+instead of the question to read it from stdin:
 
 ```sh
 losos graph - < question.graphql

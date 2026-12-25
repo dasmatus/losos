@@ -1,5 +1,6 @@
 //! Tests of the tools the box lists.
 
+use losos_ctl::patience::Patience;
 use serde_json::{json, Value};
 
 use crate::catalogue::Listed;
@@ -46,6 +47,15 @@ fn unknown_and_missing_arguments_are_refused() {
 }
 
 #[test]
+fn only_a_models_answer_is_waited_for_longer() {
+    let args = json!({ "id": "7" });
+    let mut tool = listing("write");
+    assert_eq!(Request::of(&tool, &args).unwrap().patience, Patience::Usual);
+    tool["name"] = json!("market_llm_chat");
+    assert_eq!(Request::of(&tool, &args).unwrap().patience, Patience::Model);
+}
+
+#[test]
 fn the_listing_leaves_out_the_servers_own_names() {
     let listed = Listed::of_tools(vec![json!({ "name": "tag_ask" }), json!({ "name": "me" })]);
     let names: Vec<_> = listed
@@ -54,5 +64,9 @@ fn the_listing_leaves_out_the_servers_own_names() {
         .map(|t| t["name"].clone())
         .collect();
     assert_eq!(names, vec![json!("me")]);
-    assert!(listed.named("me").is_some());
+    assert!(listed.named("me").is_ok());
+    let closed = listed.named("tag_area").unwrap_err();
+    assert!(closed.contains("does not offer tag_area"), "{closed}");
+    let stranger = listed.named("not_a_tool").unwrap_err();
+    assert_eq!(stranger, "no such tool: not_a_tool");
 }

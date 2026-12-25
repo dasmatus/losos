@@ -1,5 +1,7 @@
-//! The GraphQL request a call of one of the box's listed tools makes.
+//! The GraphQL request a call of a tool makes.
 
+use losos_ctl::agents::Catalogue;
+use losos_ctl::patience::Patience;
 use serde_json::{Map, Value};
 
 /// One request a tool's arguments make.
@@ -10,10 +12,17 @@ pub(crate) struct Request {
     pub(crate) variables: Value,
     /// The tool's own name, once the person agreed to a destructive call.
     pub(crate) confirm: Option<String>,
+    /// How long the box itself waits for the answer.
+    pub(crate) patience: Patience,
 }
 
 impl Request {
-    /// The request `args` make for `tool`.
+    /// Whether a second try could do the thing twice.
+    pub(crate) fn writes(&self) -> bool {
+        self.document.starts_with("mutation")
+    }
+
+    /// The request `args` make for `tool`, one the box listed.
     /// # Errors
     /// What is wrong with them, as a sentence for the agent.
     pub(crate) fn of(tool: &Value, args: &Value) -> Result<Request, String> {
@@ -32,6 +41,7 @@ impl Request {
             document: document.ok_or("the listing has no document")?.to_string(),
             variables: given.into(),
             confirm: Request::confirm(name, destructive, said.as_ref())?,
+            patience: Request::patience(name),
         })
     }
 
@@ -55,7 +65,17 @@ impl Request {
         }
     }
 
-    fn confirm(
+    /// The patience of the box with the route of the tool called `name`.
+    fn patience(name: &str) -> Patience {
+        let catalogue = Catalogue::bare();
+        let tool = catalogue.named(name);
+        tool.map_or(Patience::Usual, |tool| Patience::of(&tool.path))
+    }
+
+    /// The name a destructive tool's call was confirmed with.
+    /// # Errors
+    /// When it was not, in words for the agent.
+    pub(crate) fn confirm(
         name: &str,
         destructive: bool,
         said: Option<&Value>,

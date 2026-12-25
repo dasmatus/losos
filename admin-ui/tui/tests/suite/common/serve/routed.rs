@@ -5,9 +5,9 @@ use serde_json::{json, Value};
 use super::Door;
 
 impl Door {
-    /// What lososd lets the companion do: read, but not the settings.
+    /// What lososd lets the companion do: read, but not the people.
     fn companion_may(method: &str, path: &str) -> bool {
-        method.eq_ignore_ascii_case("GET") && !path.starts_with("/api/settings")
+        method.eq_ignore_ascii_case("GET") && !path.starts_with("/api/people")
     }
 
     /// The handler's answer, through the box's GraphQL API when it is asked;

@@ -194,8 +194,8 @@ losos graph '{ boxState { mode } }'
 ```
 
 Es endet mit 1, wenn die Box mit einem Fehler antwortet, sodass ein Skript
-das prüfen kann. Die Variablen des Dokuments folgen als JSON-Objekt, und `-`
-an seiner Stelle liest es von stdin:
+das prüfen kann. Hat die Frage Variablen, schreib sie als JSON-Objekt
+dahinter. Mit `-` anstelle der Frage liest `losos` sie von stdin:
 
 ```sh
 losos graph - < question.graphql

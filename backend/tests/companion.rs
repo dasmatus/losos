@@ -221,12 +221,13 @@ fn a_companion_token_reads_as_its_person_and_does_nothing_else() {
     );
 
     assert_eq!(d.call("GET", "/api/status", Some(ADA)).0, 200);
-    let (status, answer) = d.call("GET", "/api/mail/messages/m1", Some(ADA));
-    assert_eq!(status, 404, "{answer}");
+    for path in ["/api/mail/messages/m1", "/api/mail/messages/m1/html"] {
+        let (status, answer) = d.call("GET", path, Some(ADA));
+        assert_eq!(status, 404, "{path}: {answer}");
+    }
     // No tool, nothing granted, or no administrator without the grant.
     for (method, path) in [
         ("GET", "/api/recovery"),
-        ("GET", "/api/mail/messages/m1/html"),
         ("GET", "/api/access"),
         ("GET", "/api/people"),
         ("POST", "/api/me"),
@@ -238,7 +239,6 @@ fn a_companion_token_reads_as_its_person_and_does_nothing_else() {
             status == 403 || status == 404 || status == 405,
             "{method} {path}: {status} {answer}"
         );
-        assert_ne!(status / 100, 2, "{method} {path}");
     }
     let (status, answer) = d.call("GET", "/api/recovery", Some(ADA));
     assert_eq!(status, 403);

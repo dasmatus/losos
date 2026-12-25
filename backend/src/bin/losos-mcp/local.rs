@@ -2,24 +2,40 @@
 //! `tag.json`, the store's installed records and the skills. The token
 //! still says who calls, as the box answers it.
 
+use losos_ctl::agents::{GrantFile, Grants, Refusal};
 use losos_ctl::tag::mcps::{self, McpEntry, Transport};
 use serde_json::{json, Value};
 
 use crate::envelope::Outcome;
-use crate::graph::{Graph, Trouble};
-use crate::tools::Tool;
+use crate::graph::Graph;
+use crate::request::Request;
+use crate::tools::{Kind, Tool};
+use crate::trouble::Trouble;
 
 /// One call of such a tool, by the person of the token.
 pub(crate) struct Local<'a> {
     args: &'a Value,
     who: String,
     admin: bool,
+    /// What the person lets their AI tools do, when one of them calls.
+    grants: Option<Grants>,
 }
 
 impl Local<'_> {
     /// Calls `tool`.
     pub(crate) fn call(tool: &Tool, args: &Value, graph: &Graph) -> Result<Outcome, Trouble> {
         let me = graph.field("whoami", &json!({}))?;
+        let local = Local::of(&me, args, &GrantFile::from_env())?;
+        local.permit(tool)?;
+        local.run(tool, graph)
+    }
+
+    /// The call as `me`, the box's answer to who the token is.
+    pub(crate) fn of<'a>(
+        me: &Value,
+        args: &'a Value,
+        grants: &GrantFile,
+    ) -> Result<Local<'a>, Trouble> {
         let admin = me["admin"].as_bool().unwrap_or(false);
         let who = match me["name"].as_str().unwrap_or("") {
             "" if admin => "admin",
@@ -29,16 +45,36 @@ impl Local<'_> {
             }
             named => named,
         };
-        let local = Local {
+        let agent = me["companion"] == true;
+        Ok(Local {
             args,
             who: who.to_string(),
             admin,
-        };
+            grants: agent.then(|| grants.of(who)),
+        })
+    }
+
+    /// Refuses what the box would refuse of one of its own routes: a write
+    /// the person did not grant, and a destructive call not confirmed.
+    pub(crate) fn permit(&self, tool: &Tool) -> Result<(), Trouble> {
+        if tool.kind == Kind::Read {
+            return Ok(());
+        }
+        if self.grants.is_some_and(|grants| !grants.write) {
+            return Err(Trouble::ungranted(&Refusal::ReadOnly));
+        }
+        let destructive = tool.kind == Kind::Destructive;
+        Request::confirm(tool.name, destructive, self.args.get("confirm"))
+            .map(drop)
+            .map_err(Trouble::Unreached)
+    }
+
+    fn run(&self, tool: &Tool, graph: &Graph) -> Result<Outcome, Trouble> {
         match tool.name {
-            "mcp_install" => local.install().map_err(Trouble::Unreached),
-            "mcp_remove" => local.remove().map_err(Trouble::Unreached),
+            "mcp_install" => self.install().map_err(Trouble::Unreached),
+            "mcp_remove" => self.remove().map_err(Trouble::Unreached),
             "mcp_list" => Ok(Outcome::read(
-                json!({ "entries": mcps::load().list(&local.who, admin) }),
+                json!({ "entries": mcps::load().list(&self.who, self.admin) }),
             )),
             "store_installed_services" => Ok(Outcome::read(mcps::store_installed())),
             "skill_list" => {

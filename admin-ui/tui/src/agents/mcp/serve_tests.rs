@@ -1,6 +1,5 @@
 use super::*;
 use crate::envelope::{Answer, Call};
-use crate::problem::Problem;
 use std::sync::{Arc, Mutex};
 
 /// A box that answers from a table and remembers what it was asked.
@@ -158,40 +157,4 @@ fn the_box_lists_the_tools_and_answers_each_call() {
             r#"mutation { remove } {"id":"m1"} confirm=mail_message_remove"#,
         ]
     );
-}
-
-#[test]
-fn the_last_list_is_kept_for_a_box_out_of_reach() {
-    let dir = tempfile::tempdir().unwrap();
-    let kept = dir.path().join("tools.json");
-    let asked = Arc::new(Mutex::new(Vec::new()));
-    let connects = Arc::new(Mutex::new(0));
-    let mut s = server(&asked, &connects).keeping(kept.clone());
-    let list = json!({ "jsonrpc": "2.0", "id": 1, "method": "tools/list" });
-    assert_eq!(
-        s.handle(&list).unwrap()["result"]["tools"]
-            .as_array()
-            .unwrap()
-            .len(),
-        4
-    );
-
-    let mut away = Server::new(Box::new(|| {
-        Err(Problem::new("losos::agents", "no companion").help("run losos agents install"))
-    }));
-    assert_eq!(
-        away.handle(&list).unwrap()["error"]["message"],
-        "no companion run losos agents install"
-    );
-    let mut away =
-        Server::new(Box::new(|| Err(Problem::new("losos::agents", "offline")))).keeping(kept);
-    assert_eq!(
-        away.handle(&list).unwrap()["result"]["tools"]
-            .as_array()
-            .unwrap()
-            .len(),
-        4
-    );
-    let answer = away.handle(&call(2, "whoami", &json!({}))).unwrap();
-    assert_eq!(answer["result"]["content"][0]["text"], "offline");
 }

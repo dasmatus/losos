@@ -121,30 +121,33 @@ impl<'a> Server<'a> {
         Ok(self.transport.as_deref().expect("connected above"))
     }
 
-    /// The box's tools: asked once, else the list kept from last time.
+    /// The box's tools: asked once, else the list kept from last time. A list
+    /// with no tool in it is not remembered, so the next call asks again.
     fn tools(&mut self) -> std::result::Result<&[BoxTool], String> {
         if self.tools.is_none() {
-            let listing = self
+            let tools = self
                 .ask_tools()
                 .or_else(|why| self.kept_tools().ok_or(why))?;
-            let tools = listing["tools"].as_array().into_iter().flatten();
-            self.tools = Some(tools.filter_map(BoxTool::from_listing).collect());
+            self.tools = Some(tools).filter(|tools| !tools.is_empty());
         }
         Ok(self.tools.as_deref().unwrap_or_default())
     }
 
-    fn ask_tools(&mut self) -> std::result::Result<Value, String> {
+    fn ask_tools(&mut self) -> std::result::Result<Vec<BoxTool>, String> {
         let answer = self.transport()?.query(Ask::AgentTools);
         let listing = answer.map_err(|problem| Reply::problem_text(&problem))?;
-        if let Some(file) = &self.kept {
+        let tools = BoxTool::all(&listing);
+        if let Some(file) = self.kept.as_ref().filter(|_| !tools.is_empty()) {
             let _ = std::fs::write(file, listing.to_string());
         }
-        Ok(listing)
+        Ok(tools)
     }
 
-    fn kept_tools(&self) -> Option<Value> {
+    /// The kept list, or nothing when no tool in the file can be called.
+    fn kept_tools(&self) -> Option<Vec<BoxTool>> {
         let text = std::fs::read_to_string(self.kept.as_ref()?).ok()?;
-        serde_json::from_str(&text).ok()
+        let tools = BoxTool::all(&serde_json::from_str(&text).ok()?);
+        (!tools.is_empty()).then_some(tools)
     }
 
     /// The result of calling `name`, or nothing for a tool there is not.
@@ -187,6 +190,8 @@ impl<'a> Server<'a> {
     }
 }
 
+#[cfg(test)]
+mod kept_tests;
 #[cfg(test)]
 mod protocol_tests;
 #[cfg(test)]
