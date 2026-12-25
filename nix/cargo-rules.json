@@ -666,11 +666,6 @@
     "backend/src/chat.rs": {
       "long-doc-comment": 1
     },
-    "backend/src/ci/db.rs": {
-      "constant": 2,
-      "free-function": 4,
-      "short-name": 2
-    },
     "backend/src/ci/dispatch.rs": {
       "free-function": 1,
       "long-doc-comment": 1
