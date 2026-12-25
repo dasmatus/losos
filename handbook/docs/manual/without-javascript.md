@@ -93,5 +93,5 @@ phone **More** in the bar at the bottom opens the chapters as a sheet. A
 chapter in the sidebar folds open in place, and **On this page**, the
 language menu and Light, Dark or the browser's choice all work. So does the
 button that folds the sidebar away. A theme or a folded sidebar holds only
-for the page you picked it on. Search needs JavaScript, so the search box
+for the page you picked it on. Search needs JavaScript, so the search button
 opens a list of every page instead, and your browser's Find searches it.

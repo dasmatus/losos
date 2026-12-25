@@ -64,7 +64,7 @@ bun run build             # fails on a broken link, on purpose
 
 Every push to `main` publishes the site to [losos.dasmat.us](https://losos.dasmat.us)
 (`.github/workflows/handbook.yml`), and every box builds its own copy
-(`losos-handbook` in `nix/packages.nix`, served at `/handbook/` by
+(`losos-handbook` in `handbook/package.nix`, served at `/handbook/` by
 `modules/containers.nix`). Docusaurus runs on [Bun](https://bun.sh), not
 Node. The handbook is one package of the repository's Bun workspace, so
 `bun install` runs at the root. After changing the root `bun.lock`, refresh

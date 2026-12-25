@@ -68,7 +68,7 @@ bun run build             # fails on a broken link, on purpose
 Jeder Push auf `main` veröffentlicht die Site unter
 [losos.dasmat.us](https://losos.dasmat.us)
 (`.github/workflows/handbook.yml`), und jede Box baut ihre eigene Kopie
-(`losos-handbook` in `nix/packages.nix`, unter `/handbook/` ausgeliefert
+(`losos-handbook` in `handbook/package.nix`, unter `/handbook/` ausgeliefert
 von `modules/containers.nix`). Docusaurus läuft auf [Bun](https://bun.sh),
 nicht auf Node. Das Handbuch ist ein Paket des Bun-Workspace des
 Repositorys, also läuft `bun install` im Wurzelverzeichnis. Nach einer

@@ -94,6 +94,6 @@ Príručka sa dá čítať aj bez JavaScriptu, na boxe aj na webe. Na telefóne
 rozbalí na mieste a **Na tejto stránke**, ponuka jazykov a voľba Svetlý,
 Tmavý alebo podľa prehliadača fungujú. Funguje aj tlačidlo, ktoré bočný
 panel zbalí. Zvolený vzhľad a zbalený panel platia len pre stránku, na
-ktorej ste ich zvolili. Vyhľadávanie potrebuje JavaScript, takže pole
+ktorej ste ich zvolili. Vyhľadávanie potrebuje JavaScript, takže tlačidlo
 vyhľadávania namiesto toho otvorí zoznam všetkých stránok, ktorý prehľadá
 funkcia Hľadať vo vašom prehliadači.

@@ -2,6 +2,7 @@
 
 import type { GroupId, Item } from "./items";
 import { score } from "./match";
+import type { PaletteRow } from "./row";
 
 enum Match {
   /** A word of the title starts with what was typed (`score`). */
@@ -29,6 +30,6 @@ export function raiseActions<G extends { id: GroupId; items: Item[] }>(groups: r
 
 /** The row Enter takes: the one the person moved to, else the first that
  *  neither deletes nor switches anything. */
-export function rowForEnter(options: readonly Item[], picked: string | null): Item | null {
+export function rowForEnter<Row extends PaletteRow>(options: readonly Row[], picked: string | null): Row | null {
   return options.find((item) => item.id === picked) ?? options.find((item) => item.careful !== true) ?? null;
 }

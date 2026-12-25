@@ -65,7 +65,7 @@ bun run build             # fails on a broken link, on purpose
 
 Každý push do `main` zverejní stránku na [losos.dasmat.us](https://losos.dasmat.us)
 (`.github/workflows/handbook.yml`) a každé zariadenie si zostaví vlastnú
-kópiu (`losos-handbook` vo `nix/packages.nix`, poskytovanú na `/handbook/`
+kópiu (`losos-handbook` vo `handbook/package.nix`, poskytovanú na `/handbook/`
 cez `modules/containers.nix`). Docusaurus beží v prostredí
 [Bun](https://bun.sh), nie v Node. Príručka je jeden balík Bun workspace
 repozitára, takže `bun install` sa spúšťa v koreni. Po zmene koreňového

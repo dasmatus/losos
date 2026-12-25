@@ -1,5 +1,5 @@
 import type { IconComponent } from "@/lib/icon";
-
+import type { PaletteRow } from "./row";
 import { canUse, sharedApp, signOut } from "@/lib/api";
 import { signOutKeys } from "@/lib/shortcuts";
 import { CATALOGUE, recallAvailability, type AppDefinition } from "@/lib/apps";
@@ -31,27 +31,13 @@ export type Target =
 
 export type GroupId = "here" | "pins" | "pages" | "conversations" | "people" | "apps" | "notes" | "files" | "workbooks" | "repos" | "issues" | "text" | "actions";
 
-export interface Item {
-  /** Unique across the whole list; also the option's DOM id suffix. */
-  id: string;
+export interface Item extends PaletteRow {
   group: GroupId;
-  title: string;
-  /** A second, quieter line: the path of a file, a repository's description. */
-  detail?: string | null;
-  /** Beside the title, quieter still: where a text match is. */
-  location?: string;
-  /** In place of the detail: text with what matched marked, as alternating
-   *  plain and matched runs. */
-  snippet?: readonly string[];
-  icon: IconComponent;
+  /** What the query is matched against besides the title and the detail. */
   words?: string;
   target: Target;
   /** What its right-click menu pins to the sidebar (components/pin-menu.tsx). */
   pin?: Pin;
-  /** The keyboard shortcut that does the same, shown at the right. */
-  keys?: readonly string[];
-  /** Deletes, or turns something on or off: never the row Enter takes by itself. */
-  careful?: boolean;
 }
 
 function both(key: MessageKey): string {
