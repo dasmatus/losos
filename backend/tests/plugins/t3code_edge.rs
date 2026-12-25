@@ -1,5 +1,5 @@
 //! `GET /api/t3code/edge` through the real daemon, with a registrar that is
-//! a TCP port with one canned answer.
+//! a TCP port with one canned answer. lososd asks over GraphQL first.
 
 use super::*;
 
@@ -58,7 +58,7 @@ impl Registrar {
 fn the_edges_t3_code_is_asked_for_with_the_boxs_token() {
     let edge = Registrar::start(
         200,
-        r#"{"hosted":true,"state":"waiting","code":"BGBW-THGW","box":{"load":42,"loadAgeSeconds":3,"sessions":2}}"#,
+        r#"{"data":{"t3code":{"hosted":true,"state":"waiting","code":"BGBW-THGW","box":{"load":42,"loadAgeSeconds":3,"sessions":2}}}}"#,
     );
     let (d, _files) = Registrar::daemon(&edge.url);
     let a = d.admin("GET", "/api/t3code/edge", &Value::Null);
@@ -71,9 +71,14 @@ fn the_edges_t3_code_is_asked_for_with_the_boxs_token() {
     );
     assert!(a.head.to_ascii_lowercase().contains("no-store"));
     let asked = edge.asked.recv_timeout(Duration::from_secs(30)).unwrap();
-    assert!(asked.starts_with("POST /t3code HTTP/1.1"), "{asked}");
-    let body: Value = serde_json::from_str(asked.split("\r\n\r\n").nth(1).unwrap()).unwrap();
-    assert_eq!(body, json!({"appliance_id": "den", "token": "edge-secret"}));
+    assert!(asked.starts_with("POST /graphql HTTP/1.1"), "{asked}");
+    let (_, body) = asked.split_once("\r\n\r\n").unwrap();
+    let body: Value = serde_json::from_str(body).unwrap();
+    assert!(body["query"].as_str().unwrap().contains("t3code"), "{body}");
+    assert!(
+        asked.contains("den") && asked.contains("edge-secret"),
+        "{asked}"
+    );
     // It shows a sign-in code: sections.json says admin.
     assert_eq!(d.person("ada", "GET", "/api/t3code/edge").status, 403);
     assert_eq!(d.person("root", "GET", "/api/t3code/edge").status, 200);
