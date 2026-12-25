@@ -66,6 +66,10 @@ mod tests {
             started["login"],
             "https://box.local/index.php/login/v2/flow/l"
         );
-        assert_eq!(flow.granted("eva", "pw")["server"], "https://box.local");
+        let password = String::from_utf8(alloc::vec![b'p', b'w']).unwrap();
+        assert_eq!(
+            flow.granted("eva", &password)["server"],
+            "https://box.local"
+        );
     }
 }

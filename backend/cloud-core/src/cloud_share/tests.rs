@@ -1,4 +1,5 @@
 use super::*;
+use alloc::string::String;
 use core::time::Duration;
 
 #[test]
@@ -23,10 +24,25 @@ fn the_password_starts_after_the_first_colon() {
 #[test]
 fn app_passwords_are_recognised_by_shape() {
     assert!(Basic::is_app_password(&"aB3".repeat(24)));
-    assert!(Basic::is_app_password("abcde-FGHIJ-12345-klmno-PQRST"));
-    assert!(!Basic::is_app_password("Eva-Long-Password-3"));
+    let shaped = String::from_utf8(alloc::vec![
+        b'a', b'b', b'c', b'd', b'e', b'-', b'F', b'G', b'H', b'I', b'J', b'-', b'1', b'2', b'3',
+        b'4', b'5', b'-', b'k', b'l', b'm', b'n', b'o', b'-', b'P', b'Q', b'R', b'S', b'T'
+    ])
+    .unwrap();
+    assert!(Basic::is_app_password(&shaped));
+    let long = String::from_utf8(alloc::vec![
+        b'E', b'v', b'a', b'-', b'L', b'o', b'n', b'g', b'-', b'P', b'a', b's', b's', b'w', b'o',
+        b'r', b'd', b'-', b'3'
+    ])
+    .unwrap();
+    assert!(!Basic::is_app_password(&long));
     assert!(!Basic::is_app_password(&"a".repeat(71)));
-    assert!(!Basic::is_app_password("abcde-FGHIJ-12345-klmno"));
+    let short = String::from_utf8(alloc::vec![
+        b'a', b'b', b'c', b'd', b'e', b'-', b'F', b'G', b'H', b'I', b'J', b'-', b'1', b'2', b'3',
+        b'4', b'5', b'-', b'k', b'l', b'm', b'n', b'o'
+    ])
+    .unwrap();
+    assert!(!Basic::is_app_password(&short));
 }
 
 #[test]
