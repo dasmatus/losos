@@ -5,7 +5,7 @@ fn packages_over_the_compressed_limit_are_rejected() {
     // The size check runs before the ZIP is opened, so the bytes need not
     // be a package. Deflate compresses a run of one byte to a few KiB,
     // which is what made this fixture pass the limit it means to cross.
-    let bytes = vec![b'x'; MAX_PACKAGE + 1];
+    let bytes = vec![b'x'; ImportLimits::package() + 1];
     assert!(matches!(
         prepare_office_import("Huge.docx", &bytes),
         Err(ImportError::PackageTooLarge)
@@ -103,7 +103,9 @@ fn a_compressible_media_bomb_is_refused() {
 
 #[test]
 fn too_many_entries_are_refused() {
-    let names: Vec<String> = (0..=MAX_ENTRIES).map(|i| format!("entry{i}.txt")).collect();
+    let names: Vec<String> = (0..=ImportLimits::entries())
+        .map(|i| format!("entry{i}.txt"))
+        .collect();
     let borrowed: Vec<(&str, &[u8])> = names
         .iter()
         .map(|name| (name.as_str(), b"x".as_slice()))

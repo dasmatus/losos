@@ -22,93 +22,16 @@
 use super::store::{Store, StoreError};
 use super::Cloud;
 use crate::cloud::convert::Signed;
+use losos_cloud_core::watch::{Heard, Pending, Spot};
 use rustix::event::{poll, PollFd, PollFlags};
 use rustix::fs::inotify::{self, CreateFlags, ReadFlags, WatchFlags};
 use rustix::io::Errno;
-use std::collections::{BTreeSet, HashMap};
+use std::collections::HashMap;
 use std::mem::MaybeUninit;
 use std::os::fd::OwnedFd;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
-use std::time::{Duration, Instant};
-
-/// Scan once nothing has changed for this long.
-const QUIET: Duration = Duration::from_millis(700);
-/// And at the latest this long after the first change, so a long copy
-/// shows up in pieces rather than only at its end.
-const AT_MOST: Duration = Duration::from_secs(5);
-
-/// What a watch descriptor is watching.
-#[derive(Debug, Clone, PartialEq, Eq)]
-enum Spot {
-    /// `<root>`, where homes appear.
-    Root,
-    /// `<root>/<owner>`, where `files/` appears.
-    Home(String),
-    /// A folder of a home's files, relative to `files/`.
-    Files { owner: String, path: String },
-}
-
-/// The changes waiting for their scan: a name, relative to its owner's
-/// `files/`, and when the first of them came.
-#[derive(Default)]
-struct Pending {
-    names: BTreeSet<(String, String)>,
-    since: Option<Instant>,
-    last: Option<Instant>,
-}
-
-impl Pending {
-    fn add(&mut self, owner: &str, path: String, now: Instant) {
-        self.names.insert((owner.to_owned(), path));
-        self.since.get_or_insert(now);
-        self.last = Some(now);
-    }
-
-    /// How long to wait for more events before scanning, or `None` with
-    /// nothing pending.
-    fn wait(&self, now: Instant) -> Option<Duration> {
-        let (since, last) = (self.since?, self.last?);
-        let quiet = (last + QUIET).saturating_duration_since(now);
-        let cap = (since + AT_MOST).saturating_duration_since(now);
-        Some(quiet.min(cap))
-    }
-
-    /// The names to scan, without those a pending folder above them covers.
-    fn take(&mut self) -> Vec<(String, String)> {
-        self.since = None;
-        self.last = None;
-        let all = std::mem::take(&mut self.names);
-        let mut out: Vec<(String, String)> = Vec::new();
-        for (owner, path) in all {
-            // BTreeSet order puts `a` before `a/b`, so a covering folder is
-            // always already in `out`.
-            let covered = out
-                .iter()
-                .any(|(o, p)| *o == owner && (p.is_empty() || path.starts_with(&format!("{p}/"))));
-            if !covered {
-                out.push((owner, path));
-            }
-        }
-        out
-    }
-}
-
-fn join(path: &str, name: &str) -> String {
-    if path.is_empty() {
-        name.to_owned()
-    } else {
-        format!("{path}/{name}")
-    }
-}
-
-fn parent(path: &str) -> Option<&str> {
-    if path.is_empty() {
-        None
-    } else {
-        Some(path.rsplit_once('/').map_or("", |(p, _)| p))
-    }
-}
+use std::time::Instant;
 
 /// Bring `path` into the table, walking up to the nearest folder the table
 /// already has when it is new below a new folder. The entries scanned, for
@@ -119,7 +42,7 @@ fn scan_up(store: &Store, owner: &str, path: &str) -> Vec<String> {
         match store.scan_path(owner, &at) {
             Ok(0) => return Vec::new(),
             Ok(_) => return vec![at],
-            Err(StoreError::Conflict) => match parent(&at) {
+            Err(StoreError::Conflict) => match Spot::parent(&at) {
                 Some(p) => at = p.to_string(),
                 None => return Vec::new(),
             },
@@ -135,6 +58,8 @@ struct Watcher {
     fd: OwnedFd,
     root: PathBuf,
     spots: HashMap<i32, Spot>,
+    /// What the moments of [`Pending`] are counted from.
+    started: Instant,
 }
 
 const DIR: WatchFlags = WatchFlags::ONLYDIR.union(WatchFlags::DONT_FOLLOW);
@@ -146,6 +71,7 @@ impl Watcher {
             fd,
             root: root.to_owned(),
             spots: HashMap::new(),
+            started: Instant::now(),
         };
         w.watch_all();
         Ok(w)
@@ -180,7 +106,7 @@ impl Watcher {
     }
 
     fn watch_home(&mut self, owner: &str) {
-        if owner.starts_with('.') {
+        if !Spot::is_home(owner) {
             return;
         }
         let home = self.root.join(owner);
@@ -218,7 +144,7 @@ impl Watcher {
         for child in children.flatten() {
             let is_dir = child.file_type().is_ok_and(|t| t.is_dir());
             if let (true, Some(name)) = (is_dir, child.file_name().to_str()) {
-                self.watch_tree(owner, &join(path, name));
+                self.watch_tree(owner, &Spot::join(path, name));
             }
         }
     }
@@ -251,7 +177,7 @@ impl Watcher {
                 }
             }
         }
-        let now = Instant::now();
+        let now = self.started.elapsed();
         for (wd, flags, name) in events {
             if flags.contains(ReadFlags::QUEUE_OVERFLOW) {
                 overflowed = true;
@@ -266,24 +192,26 @@ impl Watcher {
             };
             let made = flags.intersects(ReadFlags::CREATE | ReadFlags::MOVED_TO);
             let dir = flags.contains(ReadFlags::ISDIR);
-            match spot {
-                // A dot name is a home still being made; it arrives by a move.
-                Spot::Root if made && dir && !name.starts_with('.') => {
-                    self.watch_home(&name);
-                    pending.add(&name, String::new(), now);
+            match spot.hear(&name, made, dir) {
+                Heard::Home(owner) => {
+                    self.watch_home(&owner);
+                    pending.add(&owner, String::new(), now);
                 }
-                Spot::Home(owner) if made && dir && name == "files" => {
+                Heard::Files(owner) => {
                     self.watch_tree(&owner, "");
                     pending.add(&owner, String::new(), now);
                 }
-                Spot::Files { owner, path } => {
-                    let child = join(&path, &name);
-                    if made && dir {
-                        self.watch_tree(&owner, &child);
+                Heard::Changed {
+                    owner,
+                    path,
+                    folder,
+                } => {
+                    if folder {
+                        self.watch_tree(&owner, &path);
                     }
-                    pending.add(&owner, child, now);
+                    pending.add(&owner, path, now);
                 }
-                _ => {}
+                Heard::Nothing => {}
             }
         }
         overflowed
@@ -306,7 +234,7 @@ pub fn spawn(cloud: Arc<Cloud>) -> std::io::Result<()> {
 fn run(cloud: &Cloud, watcher: &mut Watcher) {
     let mut pending = Pending::default();
     loop {
-        let wait = pending.wait(Instant::now());
+        let wait = pending.wait(watcher.started.elapsed());
         let timeout = wait.map(|d| rustix::event::Timespec {
             tv_sec: d.as_secs().signed(),
             tv_nsec: i64::from(d.subsec_nanos()),
@@ -321,11 +249,14 @@ fn run(cloud: &Cloud, watcher: &mut Watcher) {
                     watcher.watch_all();
                     if let Ok(owners) = cloud.store.owners() {
                         for owner in owners {
-                            pending.add(&owner, String::new(), Instant::now());
+                            pending.add(&owner, String::new(), watcher.started.elapsed());
                         }
                     }
                 }
-                if !pending.wait(Instant::now()).is_some_and(|d| d.is_zero()) {
+                if !pending
+                    .wait(watcher.started.elapsed())
+                    .is_some_and(|d| d.is_zero())
+                {
                     continue;
                 }
             }

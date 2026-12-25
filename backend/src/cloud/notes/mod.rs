@@ -17,57 +17,15 @@ pub mod scan;
 use crate::cloud::api::{error, store_error};
 use crate::cloud::auth::Who;
 use crate::cloud::store::{clean_path, Entry, StoreError};
+use crate::cloud::util::decode_path;
 use crate::cloud::Cloud;
 use actix_web::http::StatusCode;
 use actix_web::{web, HttpRequest, HttpResponse};
-use serde::Serialize;
+pub use losos_cloud_core::notes::{Attachment, Hit, Note, Vault};
+use losos_cloud_core::notes::{NoteKind, Search};
 use serde_json::json;
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex, PoisonError};
-
-/// A note larger than this is listed but not read.
-const MAX_NOTE: u64 = 2 << 20;
-/// Search answers with at most this many lines.
-const MAX_HITS: usize = 60;
-
-/// One note of a vault.
-#[derive(Debug, Clone, Serialize)]
-#[serde(rename_all = "camelCase")]
-pub struct Note {
-    pub id: i64,
-    /// Relative to the vault's folder, with `.note` or `.md`.
-    pub path: String,
-    pub size: u64,
-    pub mtime: i64,
-    pub etag: String,
-    #[serde(flatten)]
-    pub scanned: Arc<scan::Scanned>,
-}
-
-/// A file in a vault that is not a note: a picture, a PDF, a recording.
-#[derive(Debug, Clone, Serialize)]
-#[serde(rename_all = "camelCase")]
-pub struct Attachment {
-    pub id: i64,
-    pub path: String,
-    pub mime: String,
-    pub size: u64,
-}
-
-#[derive(Debug, Clone, Serialize)]
-#[serde(rename_all = "camelCase")]
-pub struct Vault {
-    /// The folder, relative to the person's home.
-    pub root: String,
-    pub name: String,
-    pub folder_id: i64,
-    pub notes: Vec<Note>,
-    /// JSON Canvas files (`.canvas`), with the links their nodes make.
-    pub canvases: Vec<Note>,
-    pub files: Vec<Attachment>,
-    /// Folders, for the tree, even the empty ones.
-    pub folders: Vec<String>,
-}
 
 /// Notes read once per version: file id to its `ETag` and what was read.
 #[derive(Default)]
@@ -75,36 +33,8 @@ pub struct Cache {
     read: Mutex<HashMap<i64, (String, Arc<scan::Scanned>)>>,
 }
 
-fn hidden(rel: &str) -> bool {
-    rel.split('/').any(|part| part.starts_with('.'))
-}
-
-fn ends_with(name: &str, ext: &str) -> bool {
-    name.len() > ext.len()
-        && name
-            .get(name.len() - ext.len()..)
-            .is_some_and(|e| e.eq_ignore_ascii_case(ext))
-}
-
-/// A note is `.note`, MDX, which new notes are, or `.md` as before.
-pub(crate) fn is_note(name: &str) -> bool {
-    ends_with(name, ".note") || ends_with(name, ".md")
-}
-
-pub(crate) fn is_canvas(name: &str) -> bool {
-    ends_with(name, ".canvas")
-}
-
-fn relative<'a>(root: &str, path: &'a str) -> &'a str {
-    if root.is_empty() {
-        path
-    } else {
-        path.get(root.len() + 1..).unwrap_or_default()
-    }
-}
-
 impl Cache {
-    fn scanned(&self, cloud: &Cloud, e: &Entry) -> Arc<scan::Scanned> {
+    fn scanned(&self, cloud: &Cloud, kind: NoteKind, e: &Entry) -> Arc<scan::Scanned> {
         if let Some((etag, s)) = self
             .read
             .lock()
@@ -115,16 +45,11 @@ impl Cache {
                 return s.clone();
             }
         }
-        let s = if e.size > MAX_NOTE {
-            scan::Scanned::default()
-        } else {
+        let s = if NoteKind::is_read(e.size) {
             let text = std::fs::read(cloud.store.disk_path(&e.owner, &e.path)).unwrap_or_default();
-            let text = String::from_utf8_lossy(&text);
-            if is_canvas(&e.name) {
-                scan::scan_canvas(&text)
-            } else {
-                scan::scan(&text)
-            }
+            kind.scan(&String::from_utf8_lossy(&text), decode_path)
+        } else {
+            scan::Scanned::default()
         };
         let s = Arc::new(s);
         let mut read = self.read.lock().unwrap_or_else(PoisonError::into_inner);
@@ -148,121 +73,55 @@ pub(crate) fn vault(
     if !folder.dir {
         return Err(StoreError::Conflict);
     }
-    let mut notes = Vec::new();
-    let mut canvases = Vec::new();
-    let mut files = Vec::new();
-    let mut folders = Vec::new();
+    let mut found = Vault::at(root, &folder.name, folder.id);
     for e in cloud.store.walk(owner, root)? {
-        let rel = relative(root, &e.path).to_owned();
-        if rel.is_empty() || hidden(&rel) {
+        let Some(path) = found.relative(&e.path) else {
             continue;
-        }
+        };
         if e.dir {
-            folders.push(rel);
-        } else if is_note(&e.name) || is_canvas(&e.name) {
-            let list = if is_note(&e.name) {
-                &mut notes
-            } else {
-                &mut canvases
-            };
-            list.push(Note {
-                id: e.id,
-                scanned: cache.scanned(cloud, &e),
-                path: rel,
-                size: e.size,
-                mtime: e.mtime,
-                etag: e.etag.clone(),
-            });
+            found.folders.push(path);
+        } else if let Some(kind) = NoteKind::of(&e.name) {
+            let scanned = cache.scanned(cloud, kind, &e);
+            found.add(
+                kind,
+                Note {
+                    id: e.id,
+                    path,
+                    size: e.size,
+                    mtime: e.mtime,
+                    etag: e.etag,
+                    scanned,
+                },
+            );
         } else {
-            files.push(Attachment {
+            found.files.push(Attachment {
                 id: e.id,
-                path: rel,
-                mime: e.mime.clone(),
+                path,
+                mime: e.mime,
                 size: e.size,
             });
         }
     }
-    let name = if root.is_empty() {
-        String::new()
-    } else {
-        folder.name.clone()
-    };
-    Ok(Vault {
-        root: root.to_owned(),
-        name,
-        folder_id: folder.id,
-        notes,
-        canvases,
-        files,
-        folders,
-    })
-}
-
-#[derive(Debug, Clone, Serialize)]
-#[serde(rename_all = "camelCase")]
-pub struct Hit {
-    pub path: String,
-    /// From 0, in the file.
-    pub line: usize,
-    pub text: String,
+    Ok(found)
 }
 
 /// Lines of the vault's notes that hold every word of `q`, best first: a
 /// note whose name matches, then by how many lines matched.
 pub fn search(cloud: &Cloud, vault: &Vault, owner: &str, q: &str) -> Vec<Hit> {
-    let words: Vec<String> = q
-        .split_whitespace()
-        .map(str::to_lowercase)
-        .filter(|w| !w.is_empty())
-        .collect();
-    if words.is_empty() {
+    let Some(mut search) = Search::of(q) else {
         return Vec::new();
-    }
-    let mut found: Vec<(bool, Vec<Hit>)> = Vec::new();
-    for n in &vault.notes {
-        if n.size > MAX_NOTE {
-            continue;
-        }
-        let path = if vault.root.is_empty() {
-            n.path.clone()
-        } else {
-            format!("{}/{}", vault.root, n.path)
-        };
-        let Ok(bytes) = std::fs::read(cloud.store.disk_path(owner, &path)) else {
-            continue;
-        };
-        let text = String::from_utf8_lossy(&bytes);
-        let name = n.path.to_lowercase();
-        let by_name = words.iter().all(|w| name.contains(w.as_str()));
-        let mut hits = Vec::new();
-        for (i, line) in text.lines().enumerate() {
-            let lower = line.to_lowercase();
-            if words.iter().all(|w| lower.contains(w.as_str())) {
-                let text: String = line.trim().chars().take(240).collect();
-                hits.push(Hit {
-                    path: n.path.clone(),
-                    line: i,
-                    text,
-                });
-            }
-        }
-        if by_name && hits.is_empty() {
-            hits.push(Hit {
-                path: n.path.clone(),
-                line: 0,
-                text: String::new(),
-            });
-        }
-        if !hits.is_empty() {
-            found.push((by_name, hits));
+    };
+    for note in vault
+        .notes
+        .iter()
+        .filter(|note| NoteKind::is_read(note.size))
+    {
+        let path = cloud.store.disk_path(owner, &vault.path_of(note));
+        if let Ok(bytes) = std::fs::read(path) {
+            search.read(&note.path, &String::from_utf8_lossy(&bytes));
         }
     }
-    found.sort_by(|a, b| b.0.cmp(&a.0).then(b.1.len().cmp(&a.1.len())));
-    found
-        .into_iter()
-        .flat_map(|(_, h)| h)
-        .take(MAX_HITS)
-        .collect()
+    search.best()
 }
 
 fn param(req: &HttpRequest, name: &str) -> Option<String> {
@@ -325,7 +184,7 @@ pub fn api(
 /// vault itself, climbs out or is hidden.
 pub(crate) fn inside(rel: &str) -> Option<String> {
     let p = clean_path(rel).ok()?;
-    (!p.is_empty() && !hidden(&p)).then_some(p)
+    (!p.is_empty() && !Vault::hides(&p)).then_some(p)
 }
 
 /// The vault a note or folder belongs to: the nearest folder at or above
