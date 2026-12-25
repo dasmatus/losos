@@ -121,3 +121,15 @@ async fn a_joined_computers_reports_are_counted() {
         assert_eq!((status, &answer["wipe"]), (expected, &wipe));
     }
 }
+
+#[actix_web::test]
+async fn a_body_without_a_password_is_no_try() {
+    let signed = Signed::start("tries-shape");
+    signed.spent(&Guesses::Password("eva"));
+    let eva = ("Remote-User", "eva");
+    for wrong in [json!({}), json!([]), json!({ "password": 7 })] {
+        let (status, answer) = signed.post(eva, "/api/windows", &wrong).await;
+        assert_eq!(status, 400, "{answer}");
+    }
+    assert_eq!(signed.windows(&signed.password).await, 200);
+}
