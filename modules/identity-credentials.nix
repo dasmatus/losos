@@ -11,7 +11,29 @@ let
 in
 {
   config = lib.mkIf enabled {
-    losos.credentials.entries = {
+    losos.credentials.entries = lib.optionalAttrs cfg.rqlite.enable {
+      # What rqlite asks of every program (login-rqlite.nix). Neither is
+      # rotatable from the pane: a new value on one box of a cluster would
+      # shut it out of the others.
+      rqlite-password = {
+        app = "login";
+        description = "Opens the database LosOS Login keeps sessions and second factors in.";
+        format = "hex-32";
+        services = [
+          "losos-login-rqlite"
+          "losos-login"
+          "losos-login-import"
+          "lososd"
+        ];
+      };
+      # An Ed25519 key. login-rqlite.sh makes the certificate from it.
+      rqlite-tls-key = {
+        app = "login";
+        description = "This box's own key for encrypting that database's traffic.";
+        format = "hex-32";
+        services = [ "losos-login-rqlite" ];
+      };
+    } // {
       # Made again with its digest by losos-identity-setup in modules/identity.nix.
       oidc-lososd = {
         app = "login";
