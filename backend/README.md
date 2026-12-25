@@ -27,6 +27,7 @@ src/
   plugin/         where the plugins load from; the host is common's losos-plugin-host
   bin/            the two binaries
 state-core/       the state, settings, storage and configuration rules (no_std)
+states/           every state and status word as one enum (no_std)
 installer-core/   the installer's rules with no I/O: screens, unlock, target file (no_std)
 edge-core/        what the box concludes about edges, and what needs one (no_std)
 market-core/      the box's half of the market, and its escrow and coin keys (no_std)

@@ -197,7 +197,7 @@ container on the box's Dockers (`modules/docker/apparmor.nix`).
 three switches are in the Security pane of the settings page.
 Because `apply` rewrites `overrides.nix` from what the UI generates, an option
 the UI does not write cannot be turned on at all. A test in
-`backend/state-core/src/overrides/tests/` checks that the module and the daemon's default
+`backend/state-core/src/overrides/tests.rs` checks that the module and the daemon's default
 body agree.
 
 **Not covered.** `hardened_malloc` is preloaded, so it does not reach

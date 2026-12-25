@@ -2586,7 +2586,7 @@ in
     # modules/overrides.nix, and that file stays on the box when it follows
     # main. These take whatever such a file says and ignore it, so the 03:00
     # rebuild does not stop on "option does not exist"; lososd leaves the
-    # lines out the next time it writes the file (RETIRED in
+    # lines out the next time it writes the file (Retired in
     # backend/state-core/src/overrides/retired.rs).
     keyring = lib.mkOption {
       type = lib.types.attrsOf lib.types.anything;

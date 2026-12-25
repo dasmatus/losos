@@ -14,7 +14,10 @@ fn the_door_secret_is_fixed_by_the_order_and_the_code() {
     assert_eq!(secret, door.secret(&format!("{code}\n")));
     assert_ne!(secret, Door { order: "ord_ab13" }.secret(code));
     assert_eq!(Door::key(&secret).len(), 64);
-    assert_ne!(Door::key(&secret), secret);
+    assert_eq!(
+        Door::key("abc"),
+        "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"
+    );
 }
 
 #[test]

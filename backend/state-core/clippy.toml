@@ -1,3 +1,0 @@
-# Product names in doc comments are words, not code: LosOS, its apps and
-# the services it talks to. ".." keeps clippy's own list.
-doc-valid-idents = ["LosOS", "Authelia", "SQLite", "OpenID", "WebAuthn", ".."]

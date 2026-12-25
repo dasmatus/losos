@@ -164,7 +164,7 @@ let
   # Storage bought on the mesh (backup.rs, `BoughtStorage`) is a restic REST
   # repository behind the edge's backup door, and its credential holds no
   # secret, only the order (LOSOS_DOOR_ORDER). The door's password is made
-  # here from the code file the job is given, as backup.rs's `door_secret`
+  # here from the code file the job is given, as state-core's `Door::secret`
   # does: the box's own code for a backup, the code the owner typed for a
   # restore, so a new box opens the old one's door with the old code.
   doorFn = ''

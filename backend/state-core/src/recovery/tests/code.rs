@@ -26,7 +26,7 @@ fn the_hex_is_lowercase_and_the_hyphens_are_where_uuids_put_them() {
     assert_eq!(uuid.len(), 36);
     assert!(
         !uuid.chars().any(|c| c.is_ascii_uppercase()),
-        "one code must have exactly one spelling: {uuid}"
+        "one code must have exactly one spelling"
     );
 }
 
@@ -38,7 +38,7 @@ fn everything_the_generator_produces_survives_the_validator() {
     let mut store = MemoryStore::empty();
     for draw in 0..512 {
         let uuid = Code::from_bytes(store.fresh_bytes().expect("drawing bytes"));
-        assert!(Code::is_well_formed(&uuid), "draw {draw} rejected: {uuid}");
+        assert!(Code::is_well_formed(&uuid), "draw {draw} rejected");
     }
 }
 
