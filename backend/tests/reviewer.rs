@@ -11,6 +11,8 @@ use std::process::{Child, Command, Stdio};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
+#[path = "reviewer/account.rs"]
+mod account;
 #[path = "reviewer/asked.rs"]
 mod asked;
 #[path = "reviewer/comments.rs"]
@@ -18,6 +20,10 @@ mod comments;
 #[path = "reviewer/server.rs"]
 mod server;
 
+mod repos_graph;
+use account::account;
+use repos_graph::Question;
+use serde_json::{json, Value};
 use server::Server;
 
 /// Ollama's two routes, answering by which question was asked. Every chat
@@ -122,11 +128,11 @@ fn http(
     (status, body)
 }
 
-fn json(s: &str) -> serde_json::Value {
-    if s.trim().is_empty() {
-        return serde_json::Value::Null;
-    }
-    serde_json::from_str(s).unwrap_or_else(|_| panic!("not JSON: {s}"))
+/// Asks LosOS Repos for one field over GraphQL; status and value.
+fn ask(port: u16, field: &str, auth: Option<&str>, given: Value) -> (u16, Value) {
+    let question = Question { field, given };
+    let (status, text) = http(port, "POST", "/api/graphql", auth, Some(&question.body()));
+    question.answer(status, &text)
 }
 
 fn git(dir: &Path, args: &[&str]) -> String {
@@ -157,30 +163,6 @@ fn scratch(name: &str) -> PathBuf {
     dir
 }
 
-/// An account and a token, made the way lososd makes them.
-fn account(s: &Server, login: &str, admin: bool) -> String {
-    let a = format!("token {}", s.admin);
-    let (status, body) = http(
-        s.port,
-        "PUT",
-        &format!("/api/v1/admin/users/{login}"),
-        Some(&a),
-        Some(&format!(
-            r#"{{"full_name":"{login}","email":"{login}@example.org","admin":{admin}}}"#
-        )),
-    );
-    assert_eq!(status, 200, "{body}");
-    let (status, body) = http(
-        s.port,
-        "POST",
-        &format!("/api/v1/admin/users/{login}/tokens"),
-        Some(&a),
-        Some(r#"{"name":"laptop","scopes":["all"],"replace":true}"#),
-    );
-    assert_eq!(status, 201, "{body}");
-    json(&body)["token"].as_str().unwrap().to_string()
-}
-
 const BACKUP: &str = "import shutil\n\n\ndef backup(source, target, keep=[]):\n    \"\"\"Copy source to target, keeping the newest copies.\"\"\"\n    keep.append(target)\n    copied = shutil.copytree(source, target + \".new\")\n    if copied:\n        shutil.rmtree(target)\n    return keep\n";
 
 #[test]
@@ -188,32 +170,28 @@ fn without_a_code_model_the_setting_cannot_be_turned_on() {
     let dir = scratch("nomodel");
     let s = Server::start(&dir, None);
     let owner = format!("token {}", account(&s, "notshared", true));
-    let (status, _) = http(
+    let (status, _) = ask(
         s.port,
-        "POST",
-        "/api/v1/user/repos",
+        "repoCreate",
         Some(&owner),
-        Some(r#"{"name":"app","private":true,"auto_init":true}"#),
-    );
-    assert_eq!(status, 201);
-    let (status, body) = http(
-        s.port,
-        "GET",
-        "/api/v1/repos/notshared/app/ai-review",
-        Some(&owner),
-        None,
+        json!({ "input": { "name": "app", "private": true, "auto_init": true } }),
     );
     assert_eq!(status, 200);
-    assert_eq!(json(&body)["available"], false);
-    let (status, body) = http(
+    let (status, body) = ask(
         s.port,
-        "PUT",
-        "/api/v1/repos/notshared/app/ai-review",
+        "aiReviewSetting",
         Some(&owner),
-        Some(r#"{"enabled":true}"#),
+        json!({ "owner": "notshared", "repo": "app" }),
+    );
+    assert_eq!(status, 200);
+    assert_eq!(body["available"], false);
+    let (status, body) = ask(
+        s.port,
+        "aiReviewSet",
+        Some(&owner),
+        json!({ "owner": "notshared", "repo": "app", "input": { "enabled": true } }),
     );
     assert_eq!(status, 422, "{body}");
-    let body = json(&body);
     let message = body["message"].as_str().unwrap();
     assert!(message.contains("code model"), "{message}");
     assert!(message.contains("Build with AI"), "{message}");
