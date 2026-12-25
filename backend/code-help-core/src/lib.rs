@@ -10,6 +10,7 @@ extern crate alloc;
 mod answer;
 mod api;
 mod draft;
+mod expression;
 mod format;
 mod keys;
 mod kind;
@@ -26,6 +27,7 @@ mod value;
 mod web;
 
 pub use draft::Draft;
+pub use expression::Expression;
 pub use format::Format;
 pub use keys::Keys;
 pub use page::PageFile;

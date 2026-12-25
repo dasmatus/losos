@@ -6500,6 +6500,7 @@ dependencies = [
  "losos-code-help-core",
  "losos-editor-core",
  "losos-fields",
+ "losos-formula-help-core",
  "losos-graph",
  "losos-lsp-core",
  "losos-password-rules-core",
@@ -6991,6 +6992,19 @@ dependencies = [
  "serde",
  "serde_json",
  "thiserror 2.0.21",
+]
+
+[[package]]
+name = "losos-formula-help-core"
+version = "0.9.0"
+dependencies = [
+ "losos-editor-core",
+ "losos-fields",
+ "losos-mdx",
+ "losos-sheets-core",
+ "math-core",
+ "serde_json",
+ "wasm-bindgen",
 ]
 
 [[package]]

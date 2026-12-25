@@ -39,6 +39,7 @@ import { cn } from "@/lib/utils";
 import { loadMdx, renderMdx, type Resolver } from "@/mdx/wasm";
 import { PaneHeader } from "@/screens/settings/rows";
 import { CHART_TYPE_KEYS, SheetChart } from "@/sheets/chart";
+import { FormulaBar, FormulaCell, useSheetHelp } from "@/sheets/formula-line";
 import {
   addField,
   addSheet,
@@ -331,6 +332,7 @@ export default function Sheets() {
 
   const active = cell ?? (shownRows[0] !== undefined && fields[0] !== undefined ? { row: shownRows[0]._row, fieldId: fields[0].id } : null);
   const activeField = fields.find((f) => f.id === active?.fieldId) ?? null;
+  const help = useSheetHelp(fields, lastRow);
   const activeRow = shownRows.find((r) => r._row === active?.row) ?? null;
   const activeKey = active === null ? "" : `${active.row}:${active.fieldId}`;
   const activeCellData = activeField !== null && activeRow !== null ? activeRow.cells[activeField.column] : undefined;
@@ -561,14 +563,12 @@ export default function Sheets() {
       },
     );
 
+  const dropDraft = (key: string) => setDrafts(({ [key]: _, ...kept }) => kept);
+
   const commitValue = (field: Field, row: number, raw: string) => {
     const key = `${row}:${field.id}`;
     committing.current.add(key);
-    setDrafts((current) => {
-      const next = { ...current };
-      delete next[key];
-      return next;
-    });
+    dropDraft(key);
     const source = editingMdx?.field === field.id && editingMdx.row === row ? editingMdx.source : raw;
     const before = show(rows.find((r) => r._row === row)?.cells[field.column]?.raw ?? "");
     return act(async () => {
@@ -631,7 +631,7 @@ export default function Sheets() {
     window.requestAnimationFrame(() => {
       const scope = gridRef.current;
       if (scope === null) return;
-      const selector = `[data-cell="${ref.row}:${ref.fieldId}"] ${edit ? "input, textarea" : ""}`.trim();
+      const selector = `[data-cell="${ref.row}:${ref.fieldId}"]${edit ? " :is(input, textarea, [data-code-line])" : ""}`;
       const target = scope.querySelector<HTMLElement>(selector) ?? scope.querySelector<HTMLElement>(`[data-cell="${ref.row}:${ref.fieldId}"]`) ?? scope;
       target.focus();
     });
@@ -659,15 +659,19 @@ export default function Sheets() {
     focusRef(active, true);
   };
 
+  // The formula bar writes to the active cell.
+  const draftActive = (value: string) => {
+    setDrafts({ ...drafts, [activeKey]: value });
+    if (activeField?.kind === "mdx" && editingMdx?.field === activeField.id && editingMdx.row === active?.row) setEditingMdx({ ...editingMdx, source: value });
+  };
+  const saveActive = (draft = drafts[activeKey]) => {
+    if (activeField === null || active === null || draft === undefined || draft === activeRaw || committing.current.has(activeKey)) return;
+    void commitValue(activeField, active.row, draft);
+  };
+  const dropActive = () => dropDraft(activeKey);
+
   const cancelEdit = () => {
-    if (active !== null) {
-      const key = `${active.row}:${active.fieldId}`;
-      setDrafts((current) => {
-        const next = { ...current };
-        delete next[key];
-        return next;
-      });
-    }
+    dropActive();
     setEditingMdx(null);
     setEditing(false);
     if (active !== null) focusRef(active);
@@ -1454,7 +1458,7 @@ export default function Sheets() {
           </div>
         </div>
 
-        <div className="flex h-9 shrink-0 items-stretch border-b border-hair bg-surface">
+        <div className="relative flex h-9 shrink-0 items-stretch border-b border-hair bg-surface focus-within:z-30">
               <input
                 className={cn("w-20 shrink-0 border-r border-line bg-transparent px-2 text-center font-mono text-[12px] outline-none", nameBox !== "" && "text-accent")}
                 aria-label={t("sheets.nameBox")}
@@ -1479,39 +1483,25 @@ export default function Sheets() {
                 }}
               />
               <span aria-hidden="true" className="flex w-9 shrink-0 items-center justify-center font-serif text-[15px] italic text-accent">fx</span>
-              <input
-                className="min-w-0 flex-1 bg-transparent px-1 text-[13px] outline-none placeholder:text-faint"
-                aria-label={t("sheets.formula")}
-                placeholder={t("sheets.formula")}
-                value={formulaText}
-                disabled={activeField === null}
-                onChange={(e) => {
-                  const value = e.target.value;
-                  setDrafts({ ...drafts, [activeKey]: value });
-                  if (activeField?.kind === "mdx" && active !== null && editingMdx?.field === activeField.id && editingMdx.row === active.row) {
-                    setEditingMdx({ ...editingMdx, source: value });
-                  }
-                }}
-                onBlur={() => {
-                  if (activeField === null || active === null) return;
-                  const draft = drafts[activeKey];
-                  if (draft !== undefined && draft !== activeRaw && !committing.current.has(activeKey)) void commitValue(activeField, active.row, draft);
-                }}
-                onKeyDown={(e) => {
-                  if (e.key === "Enter") {
+              {activeField?.kind === "formula" ? (
+                <FormulaBar key={activeKey} helper={help} label={t("sheets.formula")} value={formulaText} onDraft={draftActive} onSave={saveActive} onCancel={dropActive} />
+              ) : (
+                <input
+                  className="min-w-0 flex-1 bg-transparent px-1 text-[13px] outline-none placeholder:text-faint"
+                  aria-label={t("sheets.formula")}
+                  placeholder={t("sheets.formula")}
+                  value={formulaText}
+                  disabled={activeField === null}
+                  onChange={(e) => draftActive(e.target.value)}
+                  onBlur={() => saveActive()}
+                  onKeyDown={(e) => {
+                    if (e.key !== "Enter" && e.key !== "Escape") return;
                     e.preventDefault();
+                    if (e.key === "Escape") dropActive();
                     e.currentTarget.blur();
-                  } else if (e.key === "Escape") {
-                    e.preventDefault();
-                    setDrafts((current) => {
-                      const next = { ...current };
-                      delete next[activeKey];
-                      return next;
-                    });
-                    e.currentTarget.blur();
-                  }
-                }}
-              />
+                  }}
+                />
+              )}
               {editingMdx !== null && (
                 <Button
                   type="button"
@@ -1609,9 +1599,11 @@ export default function Sheets() {
                         if (cellData?.merge?.hidden === true) return null;
                         const literal = field.kind === "mdx" ? show(cellData?.raw) : show(cellData?.value ?? cellData?.raw);
                         const raw = show(cellData?.raw ?? "");
+                        const result = displayed(cellData?.value ?? cellData?.raw, cellData?.style?.numberFormat);
                         const selectedCell = active?.row === row._row && active.fieldId === field.id;
                         const editingCell = field.kind === "mdx" && editingMdx?.field === field.id && editingMdx.row === row._row;
                         const ref = { row: row._row, fieldId: field.id };
+                        const openCell = () => { select(ref, shiftClick.current); setEditing(true); };
                         return (
                           <td
                             key={field.id}
@@ -1648,7 +1640,7 @@ export default function Sheets() {
                               }
                             }}
                             className={cn(
-                              "h-9 border-r border-b border-hair p-0 align-top outline-none",
+                              "h-9 border-r border-b border-hair p-0 align-top outline-none focus-within:z-30",
                               field.kind === "mdx" && "w-80 min-w-80",
                               index === 0 && sheet?.frozenColumn === true && "sticky left-10 z-10 bg-surface",
                               sheet?.frozenRow === true && row._row === shownRows[0]?._row && "sticky top-9 z-10 bg-surface",
@@ -1683,30 +1675,37 @@ export default function Sheets() {
                                   </button>
                                 )}
                               </div>
+                            ) : field.kind === "formula" ? (
+                              <FormulaCell
+                                helper={help}
+                                label={`${field.name} ${row._row}`}
+                                shown={drafts[key] ?? result}
+                                value={drafts[key] ?? raw}
+                                onDraft={(value) => setDrafts({ ...drafts, [key]: value })}
+                                onOpen={openCell}
+                                onSave={(value) => { setEditing(false); if (value !== raw) void commitValue(field, row._row, value); }}
+                                onMove={move}
+                                onCancel={cancelEdit}
+                              />
                             ) : (
                               <input
                                 data-cell-input={key}
                                 className="h-9 w-full bg-transparent px-2 text-[13px] outline-none"
                                 aria-label={`${field.name} ${row._row}`}
-                                value={drafts[key] ?? displayed(cellData?.value ?? cellData?.raw, cellData?.style?.numberFormat)}
+                                value={drafts[key] ?? result}
                                 onChange={(e) => setDrafts({ ...drafts, [key]: e.target.value })}
-                                onFocus={() => {
-                                  select(ref, shiftClick.current);
-                                  setEditing(true);
-                                }}
+                                onFocus={openCell}
                                 onBlur={() => {
                                   setEditing(false);
                                   if (committing.current.has(key)) return;
                                   const draft = drafts[key];
-                                  const current = displayed(cellData?.value ?? cellData?.raw, cellData?.style?.numberFormat);
-                                  if (draft !== undefined && draft !== current) void commitValue(field, row._row, draft);
+                                  if (draft !== undefined && draft !== result) void commitValue(field, row._row, draft);
                                 }}
                                 onKeyDown={(e) => {
                                   if (e.key === "Enter" || e.key === "Tab") {
                                     e.preventDefault();
                                     const value = e.currentTarget.value;
-                                    const current = displayed(cellData?.value ?? cellData?.raw, cellData?.style?.numberFormat);
-                                    if (value !== current) void commitValue(field, row._row, value);
+                                      if (value !== result) void commitValue(field, row._row, value);
                                     setEditing(false);
                                     move(e.key === "Enter" ? 1 : 0, e.key === "Tab" ? (e.shiftKey ? -1 : 1) : 0);
                                   } else if (e.key === "Escape") {

@@ -121,7 +121,8 @@ fn a_broken_message_is_refused_and_a_broken_frame_ends_it() {
 #[test]
 fn everything_the_languages_describe_has_words_in_every_language() {
     let words = Word::all().map(|word| format!("passwordRules.word.{}", word.name()));
-    for key in words.chain(Keys::all()) {
+    let formulas = losos_formula_help_core::Keys::all();
+    for key in words.chain(Keys::all()).chain(formulas) {
         for locale in i18n::Locale::ALL {
             let says = i18n::template(&key, &[], locale);
             assert_ne!(says, key, "no description in {locale:?}");
@@ -151,6 +152,8 @@ fn a_file_is_read_by_its_name_with_the_files_beside_it() {
     assert_eq!(first(&ask("main.js", "losos.file(\"\")", 12)), "data.json");
     assert_eq!(first(&ask("app.jsx", "<", 1)), "Page");
     assert_eq!(first(&ask("overview.mdx", "<", 1)), "Applying");
+    let tex = ask("notes.tex", "$\\fra$", 5);
+    assert_eq!(first(&tex), "\\frac");
     let heard = ask("main.js", "losos.theem;", 0);
     let flaw = &heard[1]["params"]["diagnostics"][0];
     assert_eq!(flaw["message"], "theem does not exist here.");

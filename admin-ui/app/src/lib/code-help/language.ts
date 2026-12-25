@@ -3,26 +3,18 @@
  * ./pkg is gitignored: `bun run code-help` writes it in a checkout and the
  * Nix build copies the losos-code-help-wasm package into it. */
 
-import { Loader, type Helper, type HelperFlaw } from "@/components/editor/helper";
+import { flawsIn, Loader, type Helper } from "@/components/editor/helper";
 import init, { Draft } from "./pkg/losos_code_help_core.js";
 import wasmUrl from "./pkg/losos_code_help_core_bg.wasm?url";
 
-const loader = new Loader(() => init({ module_or_path: wasmUrl }));
+export const codeLoader = new Loader(() => init({ module_or_path: wasmUrl }));
 
 /** `format` is `html`, `css`, `javascript`, `jsx` or `mdx:` and a page. */
 export function codeHelp(format: string, files: () => readonly string[]): Helper {
-  const read = (text: string): Draft | null => (loader.loaded ? new Draft(format, text, files().join("\n")) : null);
+  const read = (text: string): Draft | null => (codeLoader.loaded ? new Draft(format, text, files().join("\n")) : null);
   return {
-    load: () => loader.load(),
+    load: () => codeLoader.load(),
     read,
-    flaws(text) {
-      const draft = read(text);
-      if (draft === null) return [];
-      try {
-        return JSON.parse(draft.flaws()) as HelperFlaw[];
-      } finally {
-        draft.free();
-      }
-    },
+    flaws: (text) => flawsIn(read(text)),
   };
 }

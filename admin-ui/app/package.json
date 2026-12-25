@@ -19,6 +19,7 @@
     "sheets": "bun scripts/lab-core.ts sheets",
     "rules": "bun scripts/lab-core.ts rules",
     "code-help": "bun scripts/lab-core.ts code-help",
+    "formula-help": "bun scripts/lab-core.ts formula-help",
     "test:browser": "bun tests/suite.ts"
   },
   "dependencies": {

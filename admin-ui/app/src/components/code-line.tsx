@@ -4,10 +4,10 @@
  * input's value: a test reads it as text and fills it as ever. */
 
 import * as React from "react";
-import { closeBrackets, closeBracketsKeymap } from "@codemirror/autocomplete";
+import { closeBrackets, closeBracketsKeymap, closeCompletion, selectedCompletion } from "@codemirror/autocomplete";
 import { defaultKeymap, history, historyKeymap } from "@codemirror/commands";
 import { bracketMatching } from "@codemirror/language";
-import { Compartment, EditorState, Prec, type Extension, type TransactionSpec } from "@codemirror/state";
+import { Compartment, EditorState, Prec, type ChangeSpec, type Extension } from "@codemirror/state";
 import { drawSelection, EditorView, keymap, placeholder as hint } from "@codemirror/view";
 import { cn } from "@/lib/utils";
 import { assist } from "./editor/assist";
@@ -18,8 +18,8 @@ import { suggestions } from "./editor/suggestions";
 
 const lineLook = EditorView.theme({
   "&": { backgroundColor: "transparent", fontSize: "inherit" },
-  ".cm-scroller": { alignItems: "center", scrollbarWidth: "none" },
-  ".cm-content": { padding: "0" },
+  ".cm-scroller": { fontFamily: "var(--code-line-font, var(--font-code, ui-monospace, monospace))", scrollbarWidth: "none" },
+  ".cm-content": { minHeight: "0", padding: "0", alignSelf: "center" },
   ".cm-line": { padding: "0 var(--code-line-inset, 12px)" },
   ".cm-placeholder": { color: "var(--faint)" },
 });
@@ -28,13 +28,22 @@ const lineLook = EditorView.theme({
 const oneLine = EditorState.transactionFilter.of((change) => {
   const { newDoc } = change;
   if (newDoc.lines === 1) return change;
-  const breaks: TransactionSpec["changes"] = [];
+  const breaks: ChangeSpec[] = [];
   for (let line = 1; line < newDoc.lines; line += 1) {
     const { to } = newDoc.line(line);
     breaks.push({ from: to, to: to + 1, insert: to + 1 === newDoc.length ? "" : " " });
   }
   return [change, { changes: breaks, sequential: true }];
 });
+
+/** The chosen word already stands before the cursor: Enter has nothing to
+ *  write, and is the line's own. */
+function written({ state }: EditorView): boolean {
+  const chosen = selectedCompletion(state);
+  if (chosen === null || chosen.apply !== undefined) return false;
+  const { head } = state.selection.main;
+  return state.sliceDoc(Math.max(0, head - chosen.label.length), head) === chosen.label;
+}
 
 export interface CodeLineProps {
   value: string;
@@ -46,9 +55,15 @@ export interface CodeLineProps {
   placeholder?: string;
   disabled?: boolean;
   invalid?: boolean;
-  /** Pressed with no list of suggestions open. */
-  onEnter?: () => void;
-  onEscape?: () => void;
+  /** Takes the cursor as it is drawn, at the end of the text. */
+  autoFocus?: boolean;
+  /** Marks the box as the field of this name (`data-field`). */
+  field?: string;
+  /** Pressed with no list of suggestions open; `leave` gives the cursor up. */
+  onEnter?: (leave: () => void) => void;
+  onEscape?: (leave: () => void) => void;
+  /** Tab, or Shift+Tab `back`; without it they go to the next field. */
+  onTab?: (back: boolean) => void;
   onFocus?: () => void;
   onBlur?: () => void;
   className?: string;
@@ -64,22 +79,29 @@ const shown = ({ label, placeholder = "", disabled = false, invalid = false }: S
 ];
 
 export function CodeLine(props: CodeLineProps) {
-  const { value, helper, label, placeholder, disabled = false, invalid = false, className } = props;
+  const { value, helper, label, placeholder, disabled = false, invalid = false, field, className } = props;
   const hostRef = React.useRef<HTMLDivElement>(null);
   const viewRef = React.useRef<EditorView | null>(null);
   const attributes = React.useRef(new Compartment());
   const latest = React.useRef(props);
   latest.current = props;
+  // What was written and has not come back as the value yet.
+  const sent = React.useRef<string[]>([]);
 
   React.useEffect(() => {
     const host = hostRef.current;
     if (host === null) return;
     // Focusing the box focuses the line in it.
     const shadow = host.shadowRoot ?? host.attachShadow({ mode: "open", delegatesFocus: true });
-    const press = (key: "onEnter" | "onEscape") => () => {
-      latest.current[key]?.();
+    const press = (key: "onEnter" | "onEscape") => (view: EditorView) => {
+      latest.current[key]?.(() => view.contentDOM.blur());
       return key === "onEnter" || latest.current[key] !== undefined;
     };
+    const tab = (back: boolean) => () => {
+      latest.current.onTab?.(back);
+      return latest.current.onTab !== undefined;
+    };
+    const enter = (view: EditorView) => written(view) && closeCompletion(view) && press("onEnter")(view);
     const view = new EditorView({
       root: shadow,
       parent: shadow,
@@ -91,12 +113,14 @@ export function CodeLine(props: CodeLineProps) {
           history(),
           bracketMatching(),
           closeBrackets(),
+          // Before the list, which would take the word once more.
+          Prec.highest(keymap.of([{ key: "Enter", run: enter }])),
           suggestions(),
           flawMark(),
           assist(helper),
           lineLook,
           editorLook,
-          keymap.of([{ key: "Enter", run: press("onEnter") }, ...closeBracketsKeymap, ...historyKeymap, ...defaultKeymap]),
+          keymap.of([{ key: "Enter", run: press("onEnter") }, { key: "Tab", run: tab(false), shift: tab(true) }, ...closeBracketsKeymap, ...historyKeymap, ...defaultKeymap]),
           // After the list and the hint, which Escape closes first.
           Prec.lowest(keymap.of([{ key: "Escape", run: press("onEscape") }])),
           attributes.current.of(shown(latest.current)),
@@ -106,12 +130,18 @@ export function CodeLine(props: CodeLineProps) {
           }),
           EditorView.updateListener.of((update) => {
             const text = update.state.doc.toString();
-            if (update.docChanged && text !== latest.current.value) latest.current.onChange(text);
+            if (!update.docChanged || text === (sent.current.at(-1) ?? latest.current.value)) return;
+            sent.current.push(text);
+            latest.current.onChange(text);
           }),
         ],
       }),
     });
     viewRef.current = view;
+    if (latest.current.autoFocus) {
+      view.dispatch({ selection: { anchor: view.state.doc.length } });
+      view.focus();
+    }
     return () => {
       view.destroy();
       viewRef.current = null;
@@ -121,8 +151,15 @@ export function CodeLine(props: CodeLineProps) {
   React.useEffect(() => {
     const view = viewRef.current;
     if (view === null) return;
+    // A page may answer late: its own words do not undo what came after them.
+    const back = sent.current.lastIndexOf(value);
+    sent.current = sent.current.slice(back + 1);
+    if (back >= 0) return;
+    sent.current = [];
     const text = view.state.doc.toString();
-    if (text !== value) view.dispatch({ changes: { from: 0, to: text.length, insert: value } });
+    if (text === value) return;
+    const anchor = Math.min(view.state.selection.main.head, value.length);
+    view.dispatch({ changes: { from: 0, to: text.length, insert: value }, selection: { anchor } });
   }, [value]);
 
   React.useEffect(() => {
@@ -133,6 +170,7 @@ export function CodeLine(props: CodeLineProps) {
     <div
       ref={hostRef}
       data-code-line=""
+      data-field={field}
       data-invalid={invalid ? "" : undefined}
       className={cn(
         "h-9 w-full min-w-0 rounded-control border border-line bg-surface text-[12.5px]",

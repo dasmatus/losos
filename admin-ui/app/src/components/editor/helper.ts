@@ -52,6 +52,16 @@ export function ask<Answer>(helper: Helper, text: string, what: (draft: Draft) =
   }
 }
 
+/** The mistakes a text has, and the text is let go. */
+export function flawsIn(draft: (Draft & { flaws(): string }) | null): HelperFlaw[] {
+  if (draft === null) return [];
+  try {
+    return JSON.parse(draft.flaws()) as HelperFlaw[];
+  } finally {
+    draft.free();
+  }
+}
+
 /** Loads a language at most once at a time, and says whether it is there. */
 export class Loader {
   #ready: Promise<unknown> | null = null;

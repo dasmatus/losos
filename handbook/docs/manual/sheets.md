@@ -33,7 +33,7 @@ is saved when you leave its input.
 
 ## Formulas
 
-A formula starts with `=`, for example `=Qty*2`, `=SUM(Subtotal2:Subtotal9)`
+A formula starts with `=`, for example `=Qty*2`, `=SUM(Qty2:Qty9)`
 or `=IF(Qty>10;"many";"few")`. The same small grammar is used in the box and
 in the browser: the browser evaluates it in WebAssembly so the grid can show
 a value while you type, and the service checks that it translates to a
@@ -41,6 +41,12 @@ single SQL expression before storing it. Only `SUM`, `AVG`, `MIN`, `MAX`,
 `COUNT`, `ABS`, `ROUND`, `POWER`, `LEN`, `UPPER`, `LOWER`, `COALESCE` and
 `IF` exist, plus arithmetic, comparisons and `&` for joining text. A cell
 that cannot be expressed is refused; it is never run as SQL or JavaScript.
+
+Click a cell of formulas to see its formula instead of its result. As you
+type, the page suggests columns and functions and marks what is wrong
+([Help while you write code](../reference/code-editors.md)). Enter saves and
+goes down, Escape keeps the old formula. A formula reads only what was typed
+into a cell, so it cannot use the results in a column of formulas.
 
 ## MDX cells
 

@@ -9,8 +9,19 @@ use alloc::{
 use serde_json::{Map, Value};
 
 use super::{Api, Member};
+use crate::kind::Kind;
 
 impl Api {
+    /// With one more name every script has: a value of this kind.
+    pub(crate) fn with(mut self, name: &str, kind: &Kind) -> Api {
+        let globals = self.ours.get_mut("globals").and_then(Value::as_object_mut);
+        if let Some(globals) = globals {
+            // Before the ones that are always there.
+            globals.shift_insert(0, name.to_string(), Value::String(kind.says()));
+        }
+        self
+    }
+
     fn written_components(&self) -> impl Iterator<Item = (&String, &Map<String, Value>)> {
         let components = self.ours.get("components").and_then(Value::as_object);
         let components = components.into_iter().flatten();

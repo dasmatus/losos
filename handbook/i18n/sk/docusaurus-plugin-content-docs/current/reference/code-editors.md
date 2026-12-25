@@ -8,7 +8,8 @@ slug: /reference/code-editors
 
 Editory na zariadení fungujú ako editor vo Visual Studio Code: pre
 [pravidlá hesla](password-rules.md), [widgety](../manual/look-and-widgets.md#writing-a-widget),
-[vaše aplikácie](../manual/apps.md#your-apps) a [stránky](../manual/pages.md).
+[vaše aplikácie](../manual/apps.md#your-apps), [stránky](../manual/pages.md) a
+vzorce v [Sheets](../manual/sheets.md) a [Office](../manual/office.md).
 
 | Čo urobíte | Čo ukáže |
 | --- | --- |
@@ -31,6 +32,9 @@ zoznam zatvorí.
 | Aplikácia | Komponenty a ich vlastnosti, hodnoty, ktoré vlastnosť prijíma, hooky, čo dáva `useCollection`, údaje a vaše vlastné názvy |
 | Stránka | Vlastné bloky stránky na začiatku riadka, komponenty po `<` a hodnoty ich vlastností |
 | Štýly stránok | Vlastnosti a farby zariadenia |
+| Bunka so vzorcom v Sheets a riadok vzorcov nad ňou | Stĺpce hárka, celé stĺpce ako rozsahy tam, kde ich funkcia sčíta, a funkcie |
+| Vzorec rovnice v Office | Príkazy TeXu s tým, čo prijímajú, grécke písmená, šípky a znaky a prostredia po `\begin{` |
+| Hodnoty widgetu zostaveného z údajov | Čo obsahuje vybraný údaj po `m.`, položka po `it.` a čo vedia `stat.` a `fmt.`. V popise len medzi `{` a `}`. |
 
 Pri bežnom texte stránky sa nenavrhuje nič, ani pri ukážkach kódu v ňom.
 
@@ -49,6 +53,7 @@ Riadi sa príponou súboru:
 | `.jsx` | Aplikácia, napríklad `app.jsx` v [repozitári aplikácie](../manual/apps.md#your-apps) |
 | `.html`, `.css`, `.js` | Súbory widgetu. Navrhujú sa súbory, ktoré sú vedľa neho. |
 | `overview.mdx`, `settings.storage.mdx` | Stránka s týmto názvom |
+| `.tex` | Dokument TeXu, s pomocou vo vnútri jeho vzorcov |
 | `.rhai` | Pravidlá hesla |
 
 [Nainštalujte klienta](../manual/terminal.md) a nastavte server v editore.

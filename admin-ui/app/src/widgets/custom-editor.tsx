@@ -36,6 +36,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import type { MessageKey } from "@/lib/i18n";
 import { Rich, useLocale, useT } from "@/lib/i18n-react";
 import { cn } from "@/lib/utils";
+import { ExpressionField } from "./expression-field";
 import { createSandbox } from "./sandbox";
 import { blankSpec, compileSpec, EXAMPLES, parseSpec, WIDGET_KINDS, type WidgetSpec } from "./spec";
 import { WidgetBody } from "./tile";
@@ -141,6 +142,13 @@ export function CustomEditor({ open, onOpenChange, onSave }: CustomEditorProps) 
     setDraft((previous) => ({ ...previous, [key]: value }));
   };
 
+  /** What an expression's field needs of the draft. */
+  const expression = (key: string) => ({
+    value: draft[key] ?? "",
+    onChange: (value: string) => set(key, value),
+    reading: draft["metric"] ?? "storage.bytes",
+  });
+
   /* Validate on every keystroke, not on Save.
    *
    * The expression language is small and unfamiliar; finding out at Save that
@@ -245,17 +253,11 @@ export function CustomEditor({ open, onOpenChange, onSave }: CustomEditorProps) 
 
                 {(kind === "number" || kind === "bar") && (
                   <>
-                    <Field
+                    <ExpressionField
                       label={t("widgets.editor.field.value")}
                       hint={t("widgets.editor.hint.value", { example: "m.totalBytes - m.usedBytes" })}
-                    >
-                      <Input
-                        className="numeric"
-                        spellCheck={false}
-                        value={draft["value"] ?? ""}
-                        onChange={(event) => set("value", event.target.value)}
-                      />
-                    </Field>
+                      {...expression("value")}
+                    />
 
                     <Field label={t("widgets.editor.field.format")}>
                       <NativeSelect
@@ -275,28 +277,16 @@ export function CustomEditor({ open, onOpenChange, onSave }: CustomEditorProps) 
 
                 {kind === "bar" && (
                   <>
-                    <Field
+                    <ExpressionField
                       label={t("widgets.editor.field.max")}
                       hint={t("widgets.editor.hint.max", { example: "m.totalBytes" })}
-                    >
-                      <Input
-                        className="numeric"
-                        spellCheck={false}
-                        value={draft["max"] ?? ""}
-                        onChange={(event) => set("max", event.target.value)}
-                      />
-                    </Field>
-                    <Field
+                      {...expression("max")}
+                    />
+                    <ExpressionField
                       label={t("widgets.editor.field.reserve")}
                       hint={t("widgets.editor.hint.reserve")}
-                    >
-                      <Input
-                        className="numeric"
-                        spellCheck={false}
-                        value={draft["reserve"] ?? ""}
-                        onChange={(event) => set("reserve", event.target.value)}
-                      />
-                    </Field>
+                      {...expression("reserve")}
+                    />
                     <div className="grid gap-3.5 sm:grid-cols-2">
                       <Field label={t("widgets.editor.field.fillLabel")}>
                         <Input
@@ -316,34 +306,24 @@ export function CustomEditor({ open, onOpenChange, onSave }: CustomEditorProps) 
 
                 {kind === "list" && (
                   <>
-                    <Field
+                    <ExpressionField
                       label={t("widgets.editor.field.items")}
                       hint={t("widgets.editor.hint.items", { example: "m.apps" })}
-                    >
-                      <Input
-                        className="numeric"
-                        spellCheck={false}
-                        value={draft["items"] ?? ""}
-                        onChange={(event) => set("items", event.target.value)}
-                      />
-                    </Field>
+                      {...expression("items")}
+                    />
                     <div className="grid gap-3.5 sm:grid-cols-2">
-                      <Field label={t("widgets.editor.field.itemLabel")} hint="it.name">
-                        <Input
-                          className="numeric"
-                          spellCheck={false}
-                          value={draft["itemLabel"] ?? ""}
-                          onChange={(event) => set("itemLabel", event.target.value)}
-                        />
-                      </Field>
-                      <Field label={t("widgets.editor.field.itemDetail")} hint="it.path">
-                        <Input
-                          className="numeric"
-                          spellCheck={false}
-                          value={draft["itemDetail"] ?? ""}
-                          onChange={(event) => set("itemDetail", event.target.value)}
-                        />
-                      </Field>
+                      <ExpressionField
+                        label={t("widgets.editor.field.itemLabel")}
+                        hint="it.name"
+                        items={draft["items"]}
+                        {...expression("itemLabel")}
+                      />
+                      <ExpressionField
+                        label={t("widgets.editor.field.itemDetail")}
+                        hint="it.path"
+                        items={draft["items"]}
+                        {...expression("itemDetail")}
+                      />
                     </div>
                     <Field label={t("widgets.editor.field.empty")}>
                       <Input
@@ -356,17 +336,11 @@ export function CustomEditor({ open, onOpenChange, onSave }: CustomEditorProps) 
 
                 {kind === "heatmap" && (
                   <>
-                    <Field
+                    <ExpressionField
                       label={t("widgets.editor.field.days")}
                       hint={t("widgets.editor.hint.days", { example: "m.days" })}
-                    >
-                      <Input
-                        className="numeric"
-                        spellCheck={false}
-                        value={draft["daysExpr"] ?? ""}
-                        onChange={(event) => set("daysExpr", event.target.value)}
-                      />
-                    </Field>
+                      {...expression("daysExpr")}
+                    />
                     <div className="grid gap-3.5 sm:grid-cols-2">
                       <Field label={t("widgets.editor.field.lowLabel")}>
                         <Input
@@ -385,15 +359,12 @@ export function CustomEditor({ open, onOpenChange, onSave }: CustomEditorProps) 
                 )}
 
                 {kind !== "list" && kind !== "heatmap" && (
-                  <Field
+                  <ExpressionField
                     label={t("widgets.editor.field.caption")}
                     hint={t("widgets.editor.hint.caption")}
-                  >
-                    <Input
-                      value={draft["caption"] ?? ""}
-                      onChange={(event) => set("caption", event.target.value)}
-                    />
-                  </Field>
+                    caption
+                    {...expression("caption")}
+                  />
                 )}
 
                 <Field label={t("widgets.editor.field.foot")} hint={t("widgets.editor.hint.foot")}>

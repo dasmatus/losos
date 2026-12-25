@@ -5,6 +5,7 @@ use std::path::Path;
 
 use losos_code_help_core::{Draft, Format, PageFile};
 use losos_editor_core::Language;
+use losos_formula_help_core::TexFile;
 use losos_lsp_core::Host;
 use losos_password_rules_core::Written;
 
@@ -46,6 +47,7 @@ impl Host for Languages {
         let (stem, ending) = name.rsplit_once('.').unwrap_or((name, ""));
         let format = match ending {
             "mdx" => return Box::new(PageFile::new(stem, text)),
+            "tex" => return Box::new(TexFile::new(text)),
             "jsx" => Format::Jsx,
             "js" | "mjs" => Format::JavaScript,
             "html" => Format::Html,

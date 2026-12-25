@@ -2,10 +2,12 @@
  * code box, a checkbox, or a list of choices, with its label. */
 
 import * as React from "react";
+import { CodeLineSoon } from "@/components/code-line-soon";
 import { Input } from "@/components/ui/input";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import type { MessageKey } from "@/lib/i18n";
 import { useT } from "@/lib/i18n-react";
+import { texHelp } from "@/lib/formula-help/language";
 
 export type Field =
   | { name: string; label: MessageKey; kind: "text" | "date" | "code" }
@@ -49,15 +51,22 @@ export function FieldInput({ field, value, onChange }: { field: Field; value: un
       </span>
     );
   }
+  if (field.kind === "code") {
+    return (
+      <span className="relative flex min-w-64 flex-1 items-center gap-1.5 focus-within:z-10">
+        <span className="text-muted">{t(field.label)}</span>
+        <CodeLineSoon className="h-8 flex-1 font-code" helper={texHelp} label={t(field.label)} field={field.name} value={typeof value === "string" ? value : ""} onChange={onChange} />
+      </span>
+    );
+  }
   return (
-    <span className={field.kind === "code" ? "flex min-w-64 flex-1 items-center gap-1.5" : "flex items-center gap-1.5"}>
+    <span className="flex items-center gap-1.5">
       {label}
       <Input
         id={id}
         type={field.kind === "date" ? "date" : "text"}
-        className={field.kind === "code" ? "h-8 flex-1 font-code" : "h-8 w-48"}
+        className="h-8 w-48"
         value={typeof value === "string" ? value : ""}
-        spellCheck={field.kind !== "code"}
         data-field={field.name}
         onChange={(e) => onChange(e.target.value)}
       />

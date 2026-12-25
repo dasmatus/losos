@@ -1,8 +1,8 @@
 # The languages people write on a box, for the browser. The pages tick
 # password rules off with the code lososd decides with
 # (backend/password-rules-core), and the code editors get their help from the
-# code `losos lsp` links (backend/code-help-core). nix/packages.nix imports
-# this and hands it its own `labWasm`.
+# code `losos lsp` links (backend/code-help-core, backend/formula-help-core).
+# nix/packages.nix imports this and hands it its own `labWasm`.
 { labWasm }:
 
 rec {
@@ -20,13 +20,21 @@ rec {
     features = [ "web" ];
   };
 
-  # Copied to src/lib/*/pkg (gitignored; `bun run rules` and `bun run
-  # code-help` write them in a checkout) in preConfigure: the VM tests' UI
+  losos-formula-help-wasm = labWasm {
+    pname = "losos-formula-help-wasm";
+    package = "losos-formula-help-core";
+    wasm = "losos_formula_help_core";
+    features = [ "web" ];
+  };
+
+  # Copied to src/lib/*/pkg (gitignored; `bun run rules`, `bun run
+  # code-help` and `bun run formula-help` write them in a checkout) in preConfigure: the VM tests' UI
   # without Diagrams replaces preBuild, and the editors need them there too.
   languagePkgs = ''
-    mkdir -p src/lib/password-rules/pkg src/lib/code-help/pkg
+    mkdir -p src/lib/password-rules/pkg src/lib/code-help/pkg src/lib/formula-help/pkg
     cp ${losos-password-rules-wasm}/* src/lib/password-rules/pkg/
     cp ${losos-code-help-wasm}/* src/lib/code-help/pkg/
-    chmod -R u+w src/lib/password-rules/pkg src/lib/code-help/pkg
+    cp ${losos-formula-help-wasm}/* src/lib/formula-help/pkg/
+    chmod -R u+w src/lib/password-rules/pkg src/lib/code-help/pkg src/lib/formula-help/pkg
   '';
 }
