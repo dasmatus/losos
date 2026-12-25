@@ -30,14 +30,14 @@ impl Store {
                     inbox: r.get(1)?,
                 })
             })?
-            .collect::<rusqlite::Result<_>>()?;
+            .collect::<losos_db::Result<_>>()?;
         Ok(rows)
     }
 
     /// Queues `body` for each inbox, once per inbox.
     pub(crate) fn queue(&self, author: &str, inboxes: &[String], body: &str) -> Result<()> {
         let mut db = self.db();
-        let tx = db.transaction()?;
+        let tx = Store::begin(&mut db)?;
         let mut seen = std::collections::BTreeSet::new();
         for inbox in inboxes {
             if seen.insert(inbox) {
@@ -67,7 +67,7 @@ impl Store {
                     attempts: r.get(4)?,
                 })
             })?
-            .collect::<rusqlite::Result<_>>()?;
+            .collect::<losos_db::Result<_>>()?;
         Ok(rows)
     }
 

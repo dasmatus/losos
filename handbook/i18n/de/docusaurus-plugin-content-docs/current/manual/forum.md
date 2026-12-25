@@ -115,3 +115,8 @@ solange Schreiben geschlossen ist. Das Format steht unter
 Das Forum, die Blogs, ihre Folgenden und die Signaturschlüssel der Blogs
 sind eine Datei, `/var/lib/losos-forum/forum.sqlite`, die das Backup der Box
 kopiert und eine Wiederherstellung zurücklegt.
+
+Die Datei verwaltet die Datenbank-Engine Turso. Eine Box, die sie vorher mit
+SQLite geführt hat, übernimmt beim ersten Start jedes Thema, jeden Beitrag
+und jeden Follower und lässt die ältere Datei als
+`forum.sqlite.before-turso` daneben liegen. Nichts löscht sie.

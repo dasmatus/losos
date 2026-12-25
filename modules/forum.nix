@@ -1,9 +1,10 @@
 # LosOS Forum and everyone's blog (backend/src/forum/, `losos-forum`).
 #
 # One service of its own user on a Unix socket only nginx's group may open,
-# SQLite under /var/lib/losos-forum. The pages are drawn by the server, so
-# they read the same with or without JavaScript, to visitors and to search
-# engines; a channel's newer messages come through one small script.
+# its tables on Turso's engine under /var/lib/losos-forum. The pages are
+# drawn by the server, so they read the same with or without JavaScript, to
+# visitors and to search engines; a channel's newer messages come through
+# one small script.
 #
 # Anyone may read. nginx asks LosOS Login who is calling on every request
 # (`/internal/losos-app-authz`, never a refusal) and passes the person in

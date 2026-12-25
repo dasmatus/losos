@@ -92,6 +92,8 @@ pub mod moderation;
 pub mod monero_key;
 pub mod office;
 pub mod office_rooms;
+#[cfg(test)]
+mod older_tables;
 pub mod options;
 pub mod overrides;
 pub mod password_rules;

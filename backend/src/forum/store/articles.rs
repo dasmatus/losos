@@ -13,7 +13,7 @@ impl Store {
         )?;
         let rows = stmt
             .query_map([], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))?
-            .collect::<rusqlite::Result<_>>()?;
+            .collect::<losos_db::Result<_>>()?;
         Ok(rows)
     }
 
@@ -31,7 +31,7 @@ impl Store {
                 ],
                 Rows::article_row,
             )?
-            .collect::<rusqlite::Result<_>>()?;
+            .collect::<losos_db::Result<_>>()?;
         Ok(rows)
     }
 

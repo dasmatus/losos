@@ -22,7 +22,7 @@ impl Store {
                 ],
                 Rows::topic_row,
             )?
-            .collect::<rusqlite::Result<_>>()?;
+            .collect::<losos_db::Result<_>>()?;
         Ok(rows)
     }
 
@@ -40,7 +40,7 @@ impl Store {
                 ],
                 Rows::topic_row,
             )?
-            .collect::<rusqlite::Result<_>>()?;
+            .collect::<losos_db::Result<_>>()?;
         Ok(rows)
     }
 
@@ -113,7 +113,7 @@ impl Store {
             if category == "announcements" && !who.admin {
                 return Err(Error::Forbidden);
             }
-            let tx = db.transaction()?;
+            let tx = Store::begin(&mut db)?;
             let at = Text::now();
             tx.execute(
                 "INSERT INTO topics (category_id, title, author, created, bumped, ref, url)

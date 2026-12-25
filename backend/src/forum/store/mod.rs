@@ -1,10 +1,10 @@
-//! Everything LosOS Forum and the blogs keep, in one SQLite file behind a
-//! mutex, as LosOS Repos keeps its records. The schema grows by adding a
+//! Everything LosOS Forum and the blogs keep, in one file of tables on
+//! Turso's engine (`losos-db`) behind a mutex. The schema grows by adding a
 //! [`Migration`]. Words are kept as written (`body`) beside the HTML made
 //! of them once (`html`), so pages never render Markdown on the way out.
 
+use losos_db::{params, Connection, OptionalExtension, Row};
 use losos_mdx::{Flavour, Plain};
-use rusqlite::{params, Connection, OptionalExtension, Row};
 use serde::Serialize;
 use std::path::Path;
 use std::sync::{Mutex, MutexGuard};
@@ -170,8 +170,8 @@ impl std::fmt::Display for Error {
     }
 }
 
-impl From<rusqlite::Error> for Error {
-    fn from(e: rusqlite::Error) -> Self {
+impl From<losos_db::Error> for Error {
+    fn from(e: losos_db::Error) -> Self {
         Error::Store(e.to_string())
     }
 }

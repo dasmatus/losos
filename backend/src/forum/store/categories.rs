@@ -23,7 +23,7 @@ impl Store {
                     last: None,
                 })
             })?
-            .collect::<rusqlite::Result<_>>()?;
+            .collect::<losos_db::Result<_>>()?;
         let mut last = db.prepare(
             "SELECT t.id, t.title, p.author, p.created FROM posts p JOIN topics t ON p.topic_id = t.id
              WHERE t.category_id = ?1 ORDER BY p.id DESC LIMIT 1",

@@ -75,7 +75,8 @@ let
   cloudDb = "/var/lib/losos-cloud/cloud.db";
   # LosOS Repos's records (modules/repos.nix), copied whole the same way.
   gitDb = "/var/lib/losos-repos/git.db";
-  # LosOS Forum's boards, blogs and their keys (modules/forum.nix).
+  # LosOS Forum's boards, blogs and their keys (modules/forum.nix), copied
+  # as the Forum's own user.
   forumDb = "/var/lib/losos-forum/forum.sqlite";
   proxyToken = toString config.losos.edgeGateway.tokenFile;
   # LosOS Mail's store (modules/mail.nix), when mail runs here. It sits
@@ -194,7 +195,7 @@ let
   };
 
   # The databases and settings, into the staging folder the copy takes.
-  prepare = ''
+  prepare = import ./backup-tables.nix + ''
     mkdir -p "$stage/databases" "$stage/settings" "$stage/look" "$stage/identity" "$stage/git"
 
     if [ -f ${cloudDb} ]; then
@@ -218,11 +219,9 @@ let
       done
     fi
 
-    # LosOS Forum (modules/forum.nix), one SQLite file in WAL mode.
     if [ -f ${forumDb} ]; then
-      echo "backup: copying LosOS Forum and the blogs"
       mkdir -p "$stage/forum"
-      sqlite3 ${forumDb} ".backup '$stage/forum/forum.sqlite'"
+      copy_tables ${forumDb} "$stage/forum/forum.sqlite" "LosOS Forum"
     fi
 
     if [ -f /etc/nixos/modules/overrides.nix ]; then
@@ -266,6 +265,7 @@ in
   # The credential store every secret here lives in, the wipe, and the
   # scripts.
   imports = [
+    ./copy-db.nix
     ./credentials.nix
     ./factory-wipe.nix
     "${import ../nix/common.nix}/modules/backup"
@@ -292,16 +292,14 @@ in
         "/var/lib/losos-sheets/*.db"
         "/var/lib/losos-sheets/*.db-wal"
         "/var/lib/losos-sheets/*.db-shm"
-        forumDb
-        "${forumDb}-wal"
-        "${forumDb}-shm"
-      ];
+      ]
+      ++ map (end: forumDb + end) restore.sides;
       extraPackages = [
+        config.lososInternal.copyDb
         pkgs.sqlite
         pg
       ]
-      ++ lib.optional fscryptOn fs.package
-;
+      ++ lib.optional fscryptOn fs.package;
       hooks = {
         preamble = domainFns;
         credential = doorFn;

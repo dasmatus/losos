@@ -46,8 +46,7 @@ ring = "0.17"
 k256 = { version = "0.14", default-features = false, features = ["ecdsa", "std"] }
 sha3 = "0.12"
 tracing-subscriber = { version = "0.3", features = ["env-filter"] }
-# The `Stream` trait, to read an uploaded disk image off the request a chunk
-# at a time (`vm_upload.rs`). Already in the lock file through actix-web.
+# The `Stream` trait, for an uploaded disk image (`vm_upload.rs`), via actix-web.
 futures-core = { version = "0.3", default-features = false }
 
 # Access tokens and the terminal client's envelope (docs/terminal-access.md).
@@ -67,6 +66,7 @@ losos-logs-core = { path = "logs-core" }
 # The people, group and sign-in rules (src/people.rs, src/signon/), no_std.
 losos-people-core = { path = "people-core" }
 losos-sign-in-core = { path = "sign-in-core" }
+losos-db = { path = "db" }
 # The rules of LosOS Cloud, Office, Sheets and search: no_std, no I/O.
 losos-convert = { path = "convert" }
 losos-cloud-core = { path = "cloud-core" }

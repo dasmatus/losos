@@ -16,8 +16,19 @@
 
 let
   mailPlanMarker = "/home/shared/data/mail/plan.sha256";
+  # What Turso and SQLite keep beside a file of tables, and the file. A
+  # file kept from before Turso (`.before-turso`) is the owner's and stays.
+  sides = [
+    ""
+    "-wal"
+    "-shm"
+    "-tshm"
+    ".turso"
+  ];
 in
 {
+  inherit sides;
+
   stopUnits = [
     "losos-cloud.service"
     "losos-repos.service"
@@ -32,6 +43,13 @@ in
     if [ ! -d "$out/var/lib/losos-repos" ] && [ -d "$out/var/lib/losos-git" ]; then
       echo "restore: putting back /var/lib/losos-repos (from the pre-rename backup)"
       mv "$out/var/lib/losos-git" "$out/var/lib/losos-repos"
+    fi
+    # What a backup does not hold is deleted, so the files kept from before
+    # Turso join it first: one from an older build knows nothing of them.
+    if [ -d "$out/var/lib/losos-forum" ]; then
+      for kept in ${forumDb}.before-turso*; do
+        [ ! -e "$kept" ] || cp -a --update=none "$kept" "$out/var/lib/losos-forum/"
+      done
     fi
   '';
 
@@ -65,7 +83,7 @@ in
     if [ -s "$staged/forum/forum.sqlite" ]; then
       echo "restore: putting back LosOS Forum and the blogs"
       mkdir -p /var/lib/losos-forum
-      rm -f ${forumDb}-wal ${forumDb}-shm
+      rm -f ${toString (map (end: forumDb + end) sides)}
       install -m 0600 "$staged/forum/forum.sqlite" ${forumDb}
       chown --reference=/var/lib/losos-forum ${forumDb}
     fi

@@ -133,7 +133,7 @@ impl Text {
 pub struct Rows;
 
 impl Rows {
-    pub(super) fn topic_row(r: &Row<'_>) -> rusqlite::Result<Topic> {
+    pub(super) fn topic_row(r: &Row<'_>) -> losos_db::Result<Topic> {
         Ok(Topic {
             id: r.get(0)?,
             category: r.get(1)?,
@@ -149,7 +149,7 @@ impl Rows {
         })
     }
 
-    pub(super) fn post_row(r: &Row<'_>) -> rusqlite::Result<Post> {
+    pub(super) fn post_row(r: &Row<'_>) -> losos_db::Result<Post> {
         Ok(Post {
             id: r.get(0)?,
             topic: r.get(1)?,
@@ -162,7 +162,7 @@ impl Rows {
         })
     }
 
-    pub(super) fn article_row(r: &Row<'_>) -> rusqlite::Result<Article> {
+    pub(super) fn article_row(r: &Row<'_>) -> losos_db::Result<Article> {
         Ok(Article {
             id: r.get(0)?,
             author: r.get(1)?,
