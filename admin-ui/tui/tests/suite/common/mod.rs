@@ -77,7 +77,7 @@ pub(crate) fn mock_tls(edge: bool, seeded: &str, handler: Box<Handler>, cert: &C
 
 /// A self-signed certificate for 127.0.0.1.
 #[derive(losos_fields::Fields)]
-#[fields(get(der, key_der, spki))]
+#[fields(get(der, spki))]
 pub(crate) struct Cert {
     pem: String,
     key: String,

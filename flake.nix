@@ -564,7 +564,6 @@
             ./modules/splash.nix
             # The end of the launch film's score, played at power-on.
             ./modules/startup-sound.nix
-            ./modules/dbus-reply-fix.nix
             # The AI master switch and the effective flags lososd reads.
             ./modules/ai.nix
             # The model the widget builder asks, on loopback.

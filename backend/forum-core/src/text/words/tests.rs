@@ -2,10 +2,7 @@ use super::*;
 
 /// The error's text, or nothing when the check passed.
 fn refusal<Checked>(result: Result<Checked>) -> String {
-    result
-        .err()
-        .map(|error| error.to_string())
-        .unwrap_or_default()
+    result.err().map_or_default(|error| error.to_string())
 }
 
 #[test]

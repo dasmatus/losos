@@ -24,8 +24,7 @@ impl StoreCatalogue {
     fn asked(req: &HttpRequest) -> Self {
         Self(
             web::Query::<BTreeMap<String, String>>::from_query(req.query_string())
-                .map(web::Query::into_inner)
-                .unwrap_or_default(),
+                .map_or_default(web::Query::into_inner),
         )
     }
 

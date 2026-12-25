@@ -459,7 +459,7 @@ async fn put_collaborator(
         let id = CollaboratorAsk::from_another_box(&path.2)?;
         state.store().ensure_remote_user(&id, "")?
     };
-    let asked = body.map(web::Json::into_inner).unwrap_or_default();
+    let asked = body.map_or_default(web::Json::into_inner);
     let level = asked.level_for(&who, &repo)?;
     state.store().set_collaborator(repo.id(), who.id(), level)?;
     Ok(HttpResponse::NoContent().finish())

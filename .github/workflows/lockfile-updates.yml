@@ -54,14 +54,18 @@ jobs:
           path.write_text(updated)
           PY
 
-          # The devenv CLI comes from the nixpkgs just locked, not from
-          # devenv.lock: that lock pins devenv's `src/modules` sub-flake, which
-          # carries the modules and no package, so `nix run` on it fails with
-          # "does not provide attribute 'packages.x86_64-linux.default'".
-          # nixpkgs' build is on cache.nixos.org; devenv's own root flake would
-          # compile it from source inside this job's 45 minutes.
+          # The devenv CLI comes from a nixpkgs whose build of it is on
+          # cache.nixos.org, not from the one just locked: devenv 2.4.0 does
+          # not compile there against libgit2 1.9.7. It cannot come from
+          # devenv.lock either: that lock pins devenv's `src/modules`
+          # sub-flake, which carries the modules and no package, so `nix run`
+          # on it fails with "does not provide attribute
+          # 'packages.x86_64-linux.default'". Devenv's own root flake would
+          # compile it from source inside this job's 45 minutes. Move this
+          # revision once a newer nixpkgs builds devenv.
+          devenv_nixpkgs=23bf3288d87fd6d46b0f2ef6e7050b770839f5d6
           nixpkgs_rev="$(jq -r '.nodes.nixpkgs.locked.rev' flake.lock)"
-          nix run "github:NixOS/nixpkgs/${nixpkgs_rev}#devenv" -- update
+          nix run "github:NixOS/nixpkgs/${devenv_nixpkgs}#devenv" -- update
 
           python3 - <<'PY'
           import json

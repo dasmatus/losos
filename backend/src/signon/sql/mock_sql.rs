@@ -24,8 +24,7 @@ fn param(value: &Value) -> SqliteValue {
 fn params(statement: &Value) -> Vec<SqliteValue> {
     statement
         .as_array()
-        .map(|items| items[1..].iter().map(param).collect())
-        .unwrap_or_default()
+        .map_or_default(|items| items[1..].iter().map(param).collect())
 }
 
 pub(super) fn execute(db: &Mutex<Connection>, body: &[u8], atomic: bool) -> (u16, Value) {

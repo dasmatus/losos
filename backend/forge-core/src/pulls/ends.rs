@@ -67,7 +67,7 @@ impl Standing {
     /// `None` when the two histories have nothing in common.
     pub fn settle(&mut self, tried: Option<MergeTree>) {
         self.mergeable = Some(Self::merges(tried.as_ref()));
-        self.conflicts = tried.map(MergeTree::into_conflicts).unwrap_or_default();
+        self.conflicts = tried.map_or_default(MergeTree::into_conflicts);
     }
 
     /// Whether a tried merge went through.

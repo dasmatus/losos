@@ -9,17 +9,23 @@ pub trait FromSql: Sized {
     fn from_sql(value: &Value) -> std::result::Result<Self, String>;
 }
 
-macro_rules! whole_numbers {
+impl FromSql for i64 {
+    fn from_sql(value: &Value) -> std::result::Result<Self, String> {
+        match value {
+            Value::Integer(number) => Ok(*number),
+            other => Err(format!("{} where a whole number belongs", other.kind())),
+        }
+    }
+}
+
+macro_rules! smaller_numbers {
     ($($number:ty),+) => { $(impl FromSql for $number {
         fn from_sql(value: &Value) -> std::result::Result<Self, String> {
-            match value {
-                Value::Integer(number) => Self::try_from(*number).map_err(|e| e.to_string()),
-                other => Err(format!("{} where a whole number belongs", other.kind())),
-            }
+            i64::from_sql(value).and_then(|number| Self::try_from(number).map_err(|e| e.to_string()))
         }
     })+ };
 }
-whole_numbers!(i8, i16, i32, i64, u8, u16, u32);
+smaller_numbers!(i8, i16, i32, u8, u16, u32);
 
 impl FromSql for bool {
     fn from_sql(value: &Value) -> std::result::Result<Self, String> {

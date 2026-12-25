@@ -510,7 +510,7 @@
     "edge/vercel/src/settings.rs": 215,
     "edge/vercel/src/store.rs": 256,
     "edge/vercel/tests/host.rs": 221,
-    "flake.nix": 1188,
+    "flake.nix": 1187,
     "handbook/src/components/home/home.module.css": 217,
     "handbook/src/components/home/index.tsx": 290,
     "modules/backup.nix": 329,

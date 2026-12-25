@@ -16,6 +16,11 @@ impl Cert {
         }
     }
 
+    #[cfg(not(target_arch = "wasm32"))]
+    pub(crate) fn key_der(&self) -> &Vec<u8> {
+        &self.key_der
+    }
+
     pub(crate) fn config(&self) -> tiny_http::SslConfig {
         tiny_http::SslConfig {
             certificate: self.pem.clone().into_bytes(),

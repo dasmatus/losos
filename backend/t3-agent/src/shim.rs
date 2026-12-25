@@ -28,7 +28,6 @@ pub struct Shim;
 
 impl Shim {
     /// Run as the program of `arguments`, the first of which is its name.
-    #[must_use]
     pub fn run(mut arguments: Vec<String>) -> ExitCode {
         let program = if arguments.is_empty() {
             String::new()
