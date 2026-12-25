@@ -74,7 +74,7 @@ default-members = [
 # version is the release in nix/version.nix; version.yml moves both, and
 # nix/check-crates.ts refuses a crate with a version of its own.
 [workspace.package]
-version = "0.8.0"
+version = "0.9.0"
 edition = "2021"
 publish = false
 authors = ["Matus Mastena <shadiness9530+ou1rlygj@pm.me>"]
