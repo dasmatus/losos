@@ -1,6 +1,11 @@
-//! What lososd asks LosOS Repos's API.
+//! What lososd asks LosOS Repos's API: the requests, where each goes and
+//! who it is made as.
 
-use serde_json::json;
+mod body;
+
+use crate::percent::PercentEncode as _;
+use alloc::format;
+use alloc::string::String;
 
 /// One request to LosOS Repos's API, made with the admin token
 /// (`backend/src/forge/api.rs`, the `/api/v1/admin/` routes).
@@ -22,7 +27,7 @@ pub enum GitOp {
         branch: String,
     },
     /// Make sure an app's private repository exists under `owner`
-    /// ([`crate::app_repo`]). An existing one is left as it is, visibility
+    /// ([`super::AppRepo`]). An existing one is left as it is, visibility
     /// included.
     EnsureAppRepo { owner: String, name: String },
     /// The repositories an account owns, private ones included. The
@@ -38,16 +43,20 @@ pub enum GitOp {
         limit: u32,
     },
     /// A token for one of `login`'s computers, replacing one of the same
-    /// name: clone and push, and read who it belongs to.
-    CreateToken { login: String, name: String },
+    /// name, for what `scopes` allows.
+    CreateToken {
+        login: String,
+        name: String,
+        scopes: [&'static str; 2],
+    },
     /// One repository as `login` sees it, with their permissions on it.
     RepoAs {
         login: String,
         owner: String,
         name: String,
     },
-    /// Link a repository to a chat room (`crate::repos_rooms`), as `login`,
-    /// who must be its administrator. An empty `room` unlinks it.
+    /// Link a repository to a chat room, as `login`, who must be its
+    /// administrator. An empty `room` unlinks it.
     SetChatRoom {
         login: String,
         owner: String,
@@ -58,7 +67,8 @@ pub enum GitOp {
 
 impl GitOp {
     /// Method and path under LosOS Repos's origin.
-    pub(crate) fn route(&self) -> (&'static str, String) {
+    #[must_use]
+    pub fn route(&self) -> (&'static str, String) {
         match self {
             GitOp::EnsureUser { login, .. } => ("PUT", format!("/api/v1/admin/users/{login}")),
             GitOp::EnsureRepo { owner, name, .. } | GitOp::EnsureAppRepo { owner, name } => {
@@ -69,7 +79,7 @@ impl GitOp {
                 "GET",
                 format!(
                     "/api/v1/repos/search?q={}&limit={limit}",
-                    crate::percent::PercentEncode::percent_encoded(query.as_str())
+                    query.percent_encoded()
                 ),
             ),
             GitOp::CreateToken { login, .. } => {
@@ -84,7 +94,8 @@ impl GitOp {
 
     /// The person LosOS Repos should answer as, when not the administrator.
     /// `None` also for a login that could not travel in a header.
-    pub(crate) fn acting_as(&self) -> Option<&str> {
+    #[must_use]
+    pub fn acting_as(&self) -> Option<&str> {
         match self {
             GitOp::SearchRepos { login, .. }
             | GitOp::RepoAs { login, .. }
@@ -98,50 +109,6 @@ impl GitOp {
             }
             _ => None,
         }
-    }
-
-    /// The JSON body, or `None` for a read.
-    #[must_use]
-    pub fn body(&self) -> Option<String> {
-        let doc = match self {
-            GitOp::ListRepos { .. } | GitOp::SearchRepos { .. } | GitOp::RepoAs { .. } => {
-                return None
-            }
-            GitOp::SetChatRoom { room, .. } => json!({ "chat_room": room }),
-            GitOp::EnsureUser {
-                full_name,
-                email,
-                admin,
-                ..
-            } => {
-                let mut doc = json!({ "full_name": full_name, "email": email });
-                if let Some(admin) = admin {
-                    doc["admin"] = json!(admin);
-                }
-                doc
-            }
-            GitOp::EnsureRepo { branch, .. } => json!({
-                "private": true,
-                "default_branch": branch,
-                "description": Self::config_description(),
-            }),
-            GitOp::EnsureAppRepo { .. } => json!({
-                "private": true,
-                "default_branch": crate::app_repo::BRANCH,
-                "description": crate::app_repo::REPO_DESCRIPTION,
-            }),
-            GitOp::CreateToken { name, .. } => json!({
-                "name": name,
-                "scopes": crate::devices::GIT_SCOPES,
-                "replace": true,
-            }),
-        };
-        Some(doc.to_string())
-    }
-
-    /// What a fresh configuration repository is described as.
-    fn config_description() -> &'static str {
-        "This box's NixOS configuration. LosOS commits every change here; push to this branch and the box picks it up."
     }
 }
 

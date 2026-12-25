@@ -1322,12 +1322,12 @@ pub fn cmd_device_git<L: Losos>(
         }
     };
     ensure_owner(l, &repo).map_err(not_up)?;
-    let (status, body) = l
-        .git_request(&crate::config_repo::GitOp::CreateToken {
-            login: repo.owner.clone(),
-            name: credential_name(&device),
-        })
-        .map_err(not_up)?;
+    let ask = crate::config_repo::GitOp::CreateToken {
+        login: repo.owner.clone(),
+        name: credential_name(&device),
+        scopes: crate::devices::GIT_SCOPES,
+    };
+    let (status, body) = l.git_request(&ask).map_err(not_up)?;
     match interpret_token(status, &body) {
         Minted::Credential(token) => {
             tracing::info!(device = device.as_str(), "LosOS Repos token made");

@@ -1,11 +1,12 @@
 //! The SSE event stream for browser progress updates.
 
 use super::AppState;
-use crate::install_watch::state::{WatchEvent, WatchState};
+use crate::install_watch::state::WatchState;
 use actix_web::http::header;
 use actix_web::web::Bytes;
 use actix_web::{web, HttpResponse};
 use futures_core::Stream;
+use losos_installer_core::watch::Frame;
 use std::future::ready;
 use std::pin::Pin;
 use std::sync::Arc;
@@ -32,8 +33,7 @@ impl Events {
     }
 
     async fn pump(state: Arc<WatchState>, tx: mpsc::Sender<Bytes>) {
-        let snapshot = state.snapshot();
-        if !Self::send_json(&tx, "snapshot", &snapshot).await {
+        if !Self::send(&tx, Frame::opening(&state.snapshot())).await {
             return;
         }
         let mut rx = state.subscribe();
@@ -43,9 +43,7 @@ impl Events {
             tokio::select! {
                 event = rx.recv() => {
                     let sent = match event {
-                        Ok(WatchEvent::Status(snapshot)) => Self::send_json(&tx, "status", &snapshot).await,
-                        Ok(WatchEvent::Log(entry)) => Self::send_json(&tx, "log", &entry).await,
-                        Ok(WatchEvent::Measure(measure)) => Self::send_json(&tx, "measure", &measure).await,
+                        Ok(event) => Self::send(&tx, Frame::change(&event)).await,
                         Err(tokio::sync::broadcast::error::RecvError::Lagged(_)) => true,
                         Err(tokio::sync::broadcast::error::RecvError::Closed) => break,
                     };
@@ -54,7 +52,7 @@ impl Events {
                     }
                 }
                 _ = keepalive.tick() => {
-                    if tx.send(Bytes::from_static(b": keepalive\n\n")).await.is_err() {
+                    if tx.send(Bytes::from_static(Frame::keepalive().as_bytes())).await.is_err() {
                         break;
                     }
                 }
@@ -62,17 +60,12 @@ impl Events {
         }
     }
 
-    async fn send_json<T: serde::Serialize>(
-        tx: &mpsc::Sender<Bytes>,
-        event: &str,
-        data: &T,
-    ) -> bool {
-        let Ok(json) = serde_json::to_string(data) else {
+    /// Send `frame`; false when there is none or nobody reads any more.
+    async fn send(tx: &mpsc::Sender<Bytes>, frame: Option<String>) -> bool {
+        let Some(frame) = frame else {
             return false;
         };
-        tx.send(Bytes::from(format!("event: {event}\ndata: {json}\n\n")))
-            .await
-            .is_ok()
+        tx.send(Bytes::from(frame)).await.is_ok()
     }
 }
 

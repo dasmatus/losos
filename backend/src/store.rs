@@ -1015,14 +1015,14 @@ fn skill_install_ref(source: &str, reference: &str, path: &str) -> String {
 fn tree_url(owner: &str, repo: &str, reference: &str) -> String {
     format!(
         "https://api.github.com/repos/{owner}/{repo}/git/trees/{}?recursive=1",
-        crate::percent::PercentEncode::percent_encoded(reference)
+        losos_state_core::percent::PercentEncode::percent_encoded(reference)
     )
 }
 
 fn raw_skill_url(owner: &str, repo: &str, reference: &str, path: &str) -> String {
     let encoded: String = path
         .split('/')
-        .map(crate::percent::PercentEncode::percent_encoded)
+        .map(losos_state_core::percent::PercentEncode::percent_encoded)
         .collect::<Vec<_>>()
         .join("/");
     format!("https://raw.githubusercontent.com/{owner}/{repo}/{reference}/{encoded}")

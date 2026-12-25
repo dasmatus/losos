@@ -34,7 +34,7 @@ use serde_json::{json, Value};
 use crate::user_apps::UserApp;
 
 /// The branch every app repository keeps its versions on.
-pub const BRANCH: &str = "main";
+pub const BRANCH: &str = losos_state_core::config_repo::AppRepo::Branch.as_str();
 /// The app's source in the repository.
 pub const SOURCE_FILE: &str = "app.jsx";
 /// The app's name, summary and the request the builder was given.
@@ -43,9 +43,6 @@ pub const META_FILE: &str = "losos-app.json";
 pub const README_FILE: &str = "README.md";
 /// Longest repository name lososd makes, before a `-2` for a name in use.
 pub const MAX_NAME_CHARS: usize = 40;
-/// What a fresh repository on LosOS Repos is described as.
-pub const REPO_DESCRIPTION: &str =
-    "An app of yours on this LosOS box. Push a change to app.jsx and the box checks it and runs it.";
 
 /// How an app's repository stands with LosOS Repos.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]

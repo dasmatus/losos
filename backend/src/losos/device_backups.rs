@@ -124,12 +124,12 @@ impl<'a, L: Losos> Backups<'a, L> {
             tracing::info!(?error, "LosOS Repos could not make the account");
             return (Some(unavailable()), git_account);
         }
-        let minted = match self
-            .appliance
-            .git_request(&crate::config_repo::GitOp::CreateToken {
-                login: git_account.clone(),
-                name: self.name.clone(),
-            }) {
+        let ask = crate::config_repo::GitOp::CreateToken {
+            login: git_account.clone(),
+            name: self.name.clone(),
+            scopes: crate::devices::GIT_SCOPES,
+        };
+        let minted = match self.appliance.git_request(&ask) {
             Ok((status, body)) => interpret_token(status, &body),
             Err(error) => {
                 tracing::info!(?error, "the token request could not reach LosOS Repos");

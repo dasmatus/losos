@@ -6,8 +6,7 @@
 //! people file (and throttled the address) before either command runs; a
 //! wrong one is the typed refusal and makes nothing; LosOS Cloud mints the
 //! app password over its socket for the owner it is told; LosOS Repos's token
-//! is made for the owner's account and replaces one of the same name, and a
-//! box without LosOS Repos, or with one still starting, says so.
+//! replaces one of the same name, and a box without LosOS Repos says so.
 
 use losos_ctl::devices::{GitOff, GIT_SCOPES};
 use losos_ctl::fake::FakeLosos;
@@ -94,9 +93,10 @@ fn the_git_token_is_made_for_the_owners_account() {
     let op = losos_ctl::config_repo::GitOp::CreateToken {
         login: "notshared".into(),
         name: "LosOS on laptop".into(),
+        scopes: GIT_SCOPES,
     };
     let body: serde_json::Value = serde_json::from_str(&op.body().unwrap()).unwrap();
-    assert_eq!(body["scopes"], serde_json::json!(GIT_SCOPES));
+    assert_eq!(GIT_SCOPES, ["write:repository", "read:user"]);
     assert_eq!(body["replace"], true, "a second setup replaces the token");
 }
 

@@ -1150,7 +1150,7 @@ pub fn start_edge_scanner(backend: &IoLosos) {
                     }
                 }
                 let seen = look.sight();
-                match backend.serialized(|l| seen.settle(l)) {
+                match backend.serialized(|l| crate::host_name::clash::Clash(&seen).settle(l)) {
                     Ok(Some(next)) => {
                         tracing::warn!(
                             running = %seen.running,

@@ -443,13 +443,8 @@
   "backend/src/graph_text.rs": {
     "inline-test": 1
   },
-  "backend/src/host_name.rs": {
-    "inline-test": 1,
-    "open-field": 1
-  },
   "backend/src/host_name/clash.rs": {
-    "inline-test": 1,
-    "open-field": 3
+    "open-field": 1
   },
   "backend/src/http.rs": {
     "inline-test": 1
@@ -478,7 +473,7 @@
   },
   "backend/src/install_report.rs": {
     "inline-test": 1,
-    "open-field": 3
+    "open-field": 1
   },
   "backend/src/install_watch/server.rs": {
     "open-field": 2
