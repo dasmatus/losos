@@ -110,6 +110,7 @@ pub mod roles;
 mod room_id;
 pub mod schizo;
 pub mod sections;
+mod sent;
 pub mod setup;
 pub mod sheets;
 pub mod signin;
