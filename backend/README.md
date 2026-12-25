@@ -33,6 +33,7 @@ edge-core/        what the box concludes about edges, and what needs one (no_std
 market-core/      the box's half of the market, and its escrow and coin keys (no_std)
 mesh-core/        the seals on the mesh's configuration, and vouched people (no_std)
 agents-core/      the API as MCP tools, and what each agent was granted (no_std)
+mcp-core/         what losos-mcp answers: its tools, JSON-RPC and checked answers (no_std)
 owner-core/       schizo mode's wipe orders, and the claim's receipt (no_std)
 plugins/          lososd's plugins (their SDK and the WIT contract are common's)
 ```
