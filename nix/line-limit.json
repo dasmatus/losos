@@ -21,7 +21,7 @@
     ".github/scripts/pr-issue-link.test.ts": 439,
     ".github/scripts/pr-issue-link.ts": 725,
     ".github/scripts/test_channels.py": 497,
-    ".github/workflows/ci.yml": 2458,
+    ".github/workflows/ci.yml": 2456,
     ".github/workflows/dependency-hashes.yml": 204,
     ".github/workflows/mobile-release.yml": 272,
     ".github/workflows/native-app.yml": 230,

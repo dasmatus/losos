@@ -1,0 +1,47 @@
+{
+  "docs/superpowers/plans/2026-08-12-lososd-split.md": {
+    "em-dash": 58
+  },
+  "docs/superpowers/plans/2026-08-21-design-system.md": {
+    "em-dash": 55
+  },
+  "docs/superpowers/plans/2026-11-15-skypilot-phase1-mesh-serving.md": {
+    "em-dash": 15
+  },
+  "docs/superpowers/plans/2026-11-15-skypilot-phase2-registrar-retirement.md": {
+    "em-dash": 11
+  },
+  "docs/superpowers/plans/2026-11-15-skypilot-phase3-gateway-local.md": {
+    "em-dash": 14
+  },
+  "docs/superpowers/plans/2026-11-15-skypilot-phase4-rented-compute.md": {
+    "em-dash": 23
+  },
+  "docs/superpowers/specs/2026-08-12-lososd-split-design.md": {
+    "em-dash": 16
+  },
+  "docs/superpowers/specs/2026-08-17-master-proxy-design.md": {
+    "em-dash": 18
+  },
+  "docs/superpowers/specs/2026-08-21-design-system-design.md": {
+    "em-dash": 12
+  },
+  "docs/superpowers/specs/2026-09-09-k3s-mesh-design.md": {
+    "em-dash": 34
+  },
+  "docs/superpowers/specs/2026-09-13-iso-release-hosting-design.md": {
+    "em-dash": 22
+  },
+  "docs/superpowers/specs/2026-11-03-losos-tag-design.md": {
+    "em-dash": 9
+  },
+  "docs/superpowers/specs/2026-11-09-adversary-testing-design.md": {
+    "em-dash": 24
+  },
+  "docs/superpowers/specs/2026-11-15-skypilot-mesh-design.md": {
+    "em-dash": 13
+  },
+  "docs/superpowers/specs/2026-11-29-secondary-federation-state-and-storage-design.md": {
+    "em-dash": 15
+  }
+}
