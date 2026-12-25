@@ -7272,6 +7272,7 @@ dependencies = [
  "aws-lc-rs",
  "axum",
  "futures-util",
+ "losos-db",
  "losos-trace",
  "rusqlite",
  "rustix 1.1.6",

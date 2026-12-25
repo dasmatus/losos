@@ -112,10 +112,18 @@ impl Mesh {
         self.dir.path()
     }
 
-    /// The stamp and place of every block the copy on `name` has.
+    /// The stamp and place of every block the copy on `name` has, read from
+    /// its files as a power cut would leave them: the shelf keeps them open.
     pub(crate) fn stamps(&self, name: &str) -> Vec<(Version, u64)> {
-        let file = self.folder().join(name).join("db.volume");
-        let store = Store::open(&file).expect("a copy");
+        let left = tempfile::tempdir().expect("dir");
+        for file in ["db.volume", "db.volume-wal"] {
+            let from = self.folder().join(name).join(file);
+            if from.exists() {
+                std::fs::copy(from, left.path().join(file)).expect("its files");
+            }
+        }
+        let mut store = Store::open(&left.path().join("db.volume")).expect("a copy");
+        store.be_whole().expect("all of it");
         let mut all: Vec<(Version, u64)> = Vec::new();
         loop {
             let page = store.stamps(all.last().copied().unwrap_or_default());

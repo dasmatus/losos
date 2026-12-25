@@ -128,7 +128,7 @@ Docker may enter.
 
 ## How it works
 
-`losos-hivemind` holds the copies, each an SQLite file under
+`losos-hivemind` holds the copies, each a database file under
 `/var/lib/losos-hivemind/volumes`. It answers for them to paired boxes on
 the same LAN port and links as the rest of Hivemind.
 
@@ -155,6 +155,22 @@ cuts the power of the box that serves them, while a page in your browser shows
 what a laptop on the same network still gets back. [The demo's
 README](https://github.com/dasmatus/losos/tree/main/nix/demo/shared-storage)
 says how to run it without a network.
+
+## Copies made by an older version
+
+The first start of this version moves each copy into a new file, because the
+database engine it uses, Turso, cannot write to the old ones. The new file is
+read back and compared before it takes the old one's place. A power cut on
+the way loses nothing: the next start goes on.
+
+- While a box moves a copy, that copy is out of reach. Update one box at a
+  time, so that a majority stays.
+- The box needs as much free space as the copy takes. Without it the old file
+  stays as it is, the copy stays out of reach, and the log of
+  `losos-hivemind` says how much must be free. The box tries again every ten
+  minutes.
+- The old file is kept beside the new one, as `<id>.before-turso`, until the
+  volume is deleted.
 
 ## Limits
 
