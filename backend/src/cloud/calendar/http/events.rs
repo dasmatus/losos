@@ -41,15 +41,12 @@ impl Call<'_> {
                 Err(e) => Routes::refused(&e),
             },
             ("PUT", ["events", id]) => {
-                let if_match = req
-                    .headers()
-                    .get("if-match")
-                    .and_then(|v| v.to_str().ok())
-                    .map(str::to_owned);
+                let q = Routes::query(req);
+                let if_match = q.get("ifMatch").map(String::as_str);
                 match read_body(body, MAX_JSON).await {
                     Ok(b) => Routes::answer_json(
                         Routes::json_body(&b)
-                            .and_then(|s| save(store, &login, Some(id), &s, if_match.as_deref())),
+                            .and_then(|s| save(store, &login, Some(id), &s, if_match)),
                     ),
                     Err(r) => *r,
                 }

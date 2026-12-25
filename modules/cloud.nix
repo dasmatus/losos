@@ -4,7 +4,7 @@
 # (backend/src/cloud/, the losos-cloud binary).
 #
 #   /cloud/         the web app (admin-ui/app/cloud/), behind LosOS Login
-#   /cloud/api/     its JSON API
+#   /cloud/api/     its API: GraphQL at graphql, the rest file bytes
 #   /cloud/feed/    calendars their owners published, for any calendar app
 #                   holding the address (LosOS Calendar)
 #   /status.php, /remote.php/, /ocs/, /index.php/, /public.php/
@@ -32,7 +32,7 @@
 # /kb/<name>/ (backend/src/cloud/notes/kb.rs, admin-ui/app/src/kb/), only
 # while the box shares and is in a mesh, as chat, mail and calls are.
 # Without both the service is started without --knowledge-bases: the menu
-# item is gone, the owner's list says so, and /kb/api/ answers 404. A site
+# item is gone, the owner's list says so, and every site is a 404. A site
 # for anyone is read without signing in, so /kb/ is outside the LAN guard;
 # a site for people on the box takes the person LosOS Login names.
 # nix/tests/notes.nix boots both states.
@@ -422,10 +422,10 @@ in
       "/kb/" = {
         tryFiles = "$uri /kb/index.html";
       };
-      # Their data, with the person LosOS Login names for a site kept to
-      # people on the box. The ask never refuses (modules/identity.nix), so
-      # anyone else goes on as nobody, and passSignIn replaces whatever
-      # name the request brought along with the empty one.
+      # Their data (/kb/api/graphql), with the person LosOS Login names for a
+      # site kept to people on the box. The ask never refuses anyone
+      # (modules/identity.nix), and passSignIn replaces whatever name the
+      # request brought along, with the empty one for nobody.
       "/kb/api/" = {
         proxyPass = upstream;
         recommendedProxySettings = false;

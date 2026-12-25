@@ -1,4 +1,5 @@
 import * as React from "react";
+import { filesSearch } from "@/graph/cloud/files";
 import { trackerIssues } from "@/graph/repos/tracker-issues";
 import { getProfiles, searchAll, type Profile, type TagSearchHit } from "@/lib/api";
 
@@ -14,8 +15,8 @@ import { getProfiles, searchAll, type Profile, type TagSearchHit } from "@/lib/a
  *   an issue   [LOS-12 Fix the header](/repos/issues/LOS-12)
  *
  * People come from GET /api/profiles, files from the Cloud service's own
- * search (GET /cloud/api/files/search), issues from LosOS Repos's
- * (`trackerIssues` of its GraphQL API), and the rest from GET /api/search.
+ * search (`filesSearch` of its GraphQL API), issues from LosOS Repos's
+ * (`trackerIssues` of its own), and the rest from GET /api/search.
  * Any source failing leaves the others. A composer that has room members
  * (LosOS Chat) feeds them in as extras so people and bots sit first. */
 
@@ -91,13 +92,8 @@ async function searchIssues(q: string, signal: AbortSignal): Promise<Mention[]> 
 
 async function searchFiles(q: string, signal: AbortSignal): Promise<Mention[]> {
   if (q.trim() === "") return [];
-  const res = await fetch(`/cloud/api/files/search?q=${encodeURIComponent(q)}&limit=6`, {
-    credentials: "same-origin",
-    signal,
-  });
-  if (!res.ok) return [];
-  const body = (await res.json()) as { entries?: unknown };
-  return (Array.isArray(body.entries) ? (body.entries as CloudEntry[]) : []).slice(0, 6).map((e) => ({
+  const { entries } = await filesSearch({ q, limit: 6 }, { signal, quiet: true });
+  return entries.slice(0, 6).map((e) => ({
     kind: "file" as const,
     id: `file:${e.id}`,
     label: e.name,

@@ -6666,6 +6666,8 @@ name = "losos-ctl"
 version = "0.1.0"
 dependencies = [
  "actix-files",
+ "actix-http",
+ "actix-service",
  "actix-web",
  "actix-ws",
  "anyhow",
@@ -6791,7 +6793,6 @@ version = "0.1.0"
 dependencies = [
  "base64 0.23.1",
  "chrono",
- "form_urlencoded",
  "losos-names",
  "losos-people-core",
  "regex",

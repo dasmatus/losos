@@ -1,12 +1,16 @@
-/* Diagrams in LosOS Cloud: whether this box runs it (a signed-in GET
- * /cloud/api/me), a folder's diagrams and folders, reading one, and saving
- * one back. A save names the version it read (`ifMatch`), so two tabs that
- * edit one file do not overwrite each other in silence: the second gets
- * "changed elsewhere" and chooses. The API is LosOS Cloud's own
- * (backend/src/cloud/api.rs, src/cloud/api.ts); this page has its own small
- * client because the cloud app's reloads the page on a 401, which would
+/* Diagrams in LosOS Cloud: whether this box runs it (it answers for the
+ * person), a folder's diagrams and folders, reading one, and saving one
+ * back. A save names the version it read (`ifMatch`), so two tabs that edit
+ * one file do not overwrite each other in silence: the second gets "changed
+ * elsewhere" and chooses. LosOS Cloud's functions (src/graph/cloud/) are
+ * asked quietly: the cloud app's reload the page on a 401, which would
  * throw away an unsaved diagram. */
 
+import type { DocMeta } from "@/cloud/collab/api";
+import { CloudError } from "@/cloud/error";
+import { me } from "@/graph/cloud/account";
+import { folder } from "@/graph/cloud/files";
+import { document as room } from "@/graph/cloud/mesh";
 
 export interface CloudEntry {
   id: number;
@@ -35,34 +39,19 @@ function q(part: string): string {
   return encodeURIComponent(part);
 }
 
-async function call<T>(path: string, init: RequestInit = {}): Promise<T> {
-  let res: Response;
+/** `asked`, with a refusal thrown as this page's own error. */
+async function orFail<T>(asked: Promise<T>): Promise<T> {
   try {
-    res = await fetch(Api.Base + path, { credentials: "same-origin", cache: "no-store", ...init });
-  } catch {
-    throw new CloudFail(0, "network");
+    return await asked;
+  } catch (err) {
+    throw err instanceof CloudError ? new CloudFail(err.status, err.code) : new CloudFail(0, "network");
   }
-  const text = await res.text();
-  let data: unknown = null;
-  try {
-    data = text ? JSON.parse(text) : null;
-  } catch {
-    data = null;
-  }
-  if (!res.ok) {
-    const code = (data as { code?: string } | null)?.code;
-    throw new CloudFail(res.status, res.status === 401 ? "signIn" : (code ?? "internal"));
-  }
-  return data as T;
 }
 
 /** Whether LosOS Cloud answers for the person on this page. */
 export async function probeCloud(): Promise<boolean> {
   try {
-    const r = await fetch(Api.Base + "/me", { credentials: "same-origin", cache: "no-store" });
-    if (!r.ok) return false;
-    const me = (await r.json()) as { login?: unknown };
-    return typeof me.login === "string";
+    return typeof (await me({ quiet: true })).login === "string";
   } catch {
     return false;
   }
@@ -73,8 +62,8 @@ export class DiagramFiles {
 }
 
 export async function listFolder(path: string): Promise<CloudEntry[]> {
-  const r = await call<{ entries: CloudEntry[] }>(`/files?path=${q(path)}`);
-  return r.entries
+  const { entries } = await orFail(folder({ path }, { quiet: true }));
+  return entries
     .filter((e) => e.dir || DiagramFiles.pattern.test(e.name))
     .sort((a, b) => (a.dir === b.dir ? a.name.localeCompare(b.name) : a.dir ? -1 : 1));
 }
@@ -102,11 +91,21 @@ export async function readFile(path: string): Promise<{ text: string; etag: stri
  *  file changed since), or null for a new file (refused when one is there). */
 export async function writeFile(path: string, text: string, etag: string | null): Promise<CloudEntry> {
   const guard = etag ? `&ifMatch=${q(etag)}` : "&ifNew=1";
-  return call<CloudEntry>(`/files/content?path=${q(path)}${guard}`, {
-    method: "PUT",
-    headers: { "Content-Type": "application/json" },
-    body: text,
-  });
+  let res: Response;
+  try {
+    res = await fetch(`${Api.Base}/files/content?path=${q(path)}${guard}`, {
+      method: "PUT",
+      credentials: "same-origin",
+      cache: "no-store",
+      headers: { "Content-Type": "application/json" },
+      body: text,
+    });
+  } catch {
+    throw new CloudFail(0, "network");
+  }
+  const said = (await res.json().catch(() => null)) as (CloudEntry & { code?: string }) | null;
+  if (!res.ok) throw new CloudFail(res.status, res.status === 401 ? "signIn" : (said?.code ?? "internal"));
+  return said as CloudEntry;
 }
 
 export function parentOf(path: string): string {
@@ -118,25 +117,11 @@ export function joinPath(folder: string, name: string): string {
   return folder ? `${folder}/${name}` : name;
 }
 
-/** What the live-editing room says about a file (backend/src/cloud/collab/routes.rs). */
-export interface RoomInfo {
-  name: string;
-  /** Whose file it is: their name, and for a file on another box their address. */
-  owner: string;
-  ownerAddress?: string;
-  /** The box that holds the file. */
-  box: string;
-  perm: "read" | "edit" | "none";
-  /** The file is on another box, shared with the person here. */
-  remote: boolean;
-  me: { name: string; address: string };
-}
-
 /** The room of file `id` (on another box: in share `share`), or null where
  *  this box edits files alone. */
-export async function roomInfo(id: number, share?: string): Promise<RoomInfo | null> {
+export async function roomInfo(id: number, share?: string): Promise<DocMeta | null> {
   try {
-    return await call<RoomInfo>(`/collab/doc?${share === undefined ? "" : `share=${q(share)}&`}file=${id}`);
+    return await room<DocMeta>({ file: id, share }, { quiet: true });
   } catch {
     return null;
   }

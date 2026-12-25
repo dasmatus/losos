@@ -12,6 +12,8 @@
  * picks the opener). */
 
 import { cloud, CloudError, contentUrl, joinPath, nameOf, upload, type Entry } from "@/cloud/api";
+import { me } from "@/graph/cloud/account";
+import { filesRecent } from "@/graph/cloud/files";
 
 export type { Entry as CloudEntry } from "@/cloud/api";
 
@@ -20,19 +22,17 @@ let reachable: Promise<boolean> | null = null;
 /** Whether this box runs LosOS Cloud for the person signed in. Asked once
  *  per page; a box without it hides every "LosOS Cloud" button. */
 export function cloudAvailable(): Promise<boolean> {
-  reachable ??= fetch("/cloud/api/me", { credentials: "same-origin" }).then(
-    (res) => res.ok,
+  reachable ??= me({ quiet: true }).then(
+    () => true,
     () => false,
   );
   return reachable;
 }
 
-/** The files the person changed last, for the Overview. Asks whether
- *  Cloud answers first: Cloud's own client reloads the page on a 401,
- *  which a signed-out page behind the sign-in dialog must not do. */
+/** The files the person changed last, for the Overview. Quiet, since a
+ *  signed-out page behind the sign-in dialog must not reload. */
 export async function recentCloudFiles(signal?: AbortSignal): Promise<Entry[]> {
-  if (!(await cloudAvailable())) throw cloudFail(401, "unauthorized");
-  return (await cloud.recent(signal)).entries;
+  return (await filesRecent({ signal, quiet: true })).entries;
 }
 
 /** The folders other apps save into, by app. Plain names in the person's
