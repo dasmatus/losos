@@ -3,7 +3,7 @@
 //! its SHA-256, so a copy opens nothing. [`super::device_rows`] has the
 //! codes and [`super::token_rows`] the tokens.
 
-use crate::signon::sql::{SqlDb, SqlValue};
+use crate::signon::sql::{RqliteAt, SqlDb, SqlValue};
 use std::path::Path;
 
 /// The grants store.
@@ -28,12 +28,12 @@ impl Grants {
         Self::setup(SqlDb::memory_sqlite()?)
     }
 
-    /// A store backed by an rqlite node at `url`.
+    /// A store backed by the rqlite node at `access`.
     ///
     /// # Errors
-    /// When `url` is not a usable `http://` rqlite URL or setup fails.
-    pub fn rqlite(url: &str) -> anyhow::Result<Grants> {
-        Self::setup(SqlDb::open_rqlite(url)?)
+    /// When the URL is not an `https://` one or setup fails.
+    pub fn rqlite(access: &RqliteAt) -> anyhow::Result<Grants> {
+        Self::setup(SqlDb::open_rqlite(access)?)
     }
 
     fn setup(db: SqlDb) -> anyhow::Result<Grants> {

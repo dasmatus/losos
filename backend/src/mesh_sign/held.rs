@@ -2,8 +2,8 @@
 //!
 //! Each of these decides what the box trusts or where it fetches code from:
 //! where it upgrades from, which binary caches and keys it believes, which
-//! mirror and keys it syncs with, which edge it dials, the spare key, the
-//! daemon, the hardening. A held setting missing on one side is a change
+//! mirror and keys it syncs with, which edge it dials, which boxes share its
+//! sign-in database, the spare key, the daemon, the hardening. A held setting missing on one side is a change
 //! too: it falls back to its default there.
 //! A signed mirror still speaks for every mesh box, and one compromised box
 //! must not turn that into root on the others, so a take that differs from
@@ -23,6 +23,7 @@ pub enum Held {
     Access,
     Proxy,
     Edge,
+    Rqlite,
     EdgeRegistrar,
     EdgeTunnelEndpoint,
     EdgeTunnelPin,
@@ -34,7 +35,7 @@ pub enum Held {
 }
 
 impl Held {
-    fn all() -> [Held; 19] {
+    fn all() -> [Held; 20] {
         [
             Held::UpgradeFlakeUri,
             Held::Cache,
@@ -47,6 +48,7 @@ impl Held {
             Held::Access,
             Held::Proxy,
             Held::Edge,
+            Held::Rqlite,
             Held::EdgeRegistrar,
             Held::EdgeTunnelEndpoint,
             Held::EdgeTunnelPin,
@@ -71,6 +73,7 @@ impl Held {
             Held::Access => "access",
             Held::Proxy => "proxy",
             Held::Edge => "edge",
+            Held::Rqlite => "identity.rqlite",
             Held::EdgeRegistrar => "edgeGateway.registrarUrl",
             Held::EdgeTunnelEndpoint => "edgeGateway.tunnelEndpoint",
             Held::EdgeTunnelPin => "edgeGateway.tunnelPinFile",

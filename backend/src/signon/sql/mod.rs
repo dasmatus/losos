@@ -2,19 +2,26 @@
 //! Rows and statements use [`SqlValue`], so the rest of LosOS Login does
 //! not care which backend holds the data.
 
+pub mod access;
 pub mod http;
 mod json;
 mod row;
 pub mod rqlite;
+mod tls;
 mod value;
 
+#[cfg(test)]
+mod access_tests;
 #[cfg(test)]
 mod mock;
 #[cfg(test)]
 mod mock_sql;
 #[cfg(test)]
 mod tests;
+#[cfg(test)]
+mod tls_tests;
 
+pub use access::RqliteAt;
 pub use row::SqlRow;
 pub use value::SqlValue;
 
@@ -49,9 +56,9 @@ impl SqlDb {
     }
 
     /// # Errors
-    /// When `url` is not an `http://` URL.
-    pub fn open_rqlite(url: &str) -> anyhow::Result<Self> {
-        Ok(Self::Rqlite(RqliteClient::new(url)?))
+    /// When the node's URL is not an `https://` one.
+    pub fn open_rqlite(access: &RqliteAt) -> anyhow::Result<Self> {
+        Ok(Self::Rqlite(RqliteClient::new(access)?))
     }
 
     #[must_use]
