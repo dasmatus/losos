@@ -9,13 +9,14 @@ mod git;
 pub use git::Git;
 pub use losos_ci_core::edge::{Claimed, EdgeJob, EdgeSpec, RepoInfo, Report};
 
+use crate::edge_call::EdgeCall;
 use anyhow::Context;
 use losos_ci_core::edge::{Answer, EdgeUrl, Head, Request};
+use losos_edge_graph::Who;
 use serde::Deserialize;
 use serde_json::{json, Value};
 use std::io::{Read, Write};
 use std::path::{Path, PathBuf};
-use std::process::{Command, Stdio};
 use std::time::Duration;
 
 /// The edge's queue.
@@ -81,6 +82,7 @@ pub struct EdgeConfig {
     /// The box's proxy token, as a systemd credential. `None` on a box
     /// with no edge configured: everything runs at home.
     pub token_file: Option<PathBuf>,
+    curl: PathBuf,
 }
 
 impl EdgeConfig {
@@ -110,6 +112,7 @@ impl EdgeConfig {
             registrar_url: var("LOSOS_CI_REGISTRAR_URL").unwrap_or_default(),
             appliance_id: var("LOSOS_CI_APPLIANCE_ID")?,
             token_file,
+            curl: "curl".into(),
         })
     }
 
@@ -132,41 +135,19 @@ pub struct Edge {
 const MAX_EDGE_ANSWER: usize = 34 * 1024 * 1024;
 
 impl Edge {
-    /// One POST of `body` plus the credentials. The body goes to curl on
-    /// stdin, so the token is never in an argument vector.
-    fn post(&self, path: &str, mut body: Value, timeout: u32) -> anyhow::Result<Answer> {
+    /// One POST of `body` plus the credentials.
+    fn post(&self, path: &str, body: Value, timeout: u32) -> anyhow::Result<Answer> {
         let url = self.config.url().context("no edge in reach")?;
         let token = self.config.token().context("this box has no edge token")?;
-        body["appliance_id"] = json!(self.config.appliance_id);
-        body["token"] = json!(token);
-        let body = serde_json::to_vec(&body)?;
-        let mut child = Command::new("curl")
-            .args(["--silent", "--show-error", "--max-redirs", "0"])
-            .args(["--proto", "=https,http"])
-            .args(["--max-time", &timeout.to_string()])
-            .args(["--max-filesize", &MAX_EDGE_ANSWER.to_string()])
-            .args(["--header", "Content-Type: application/json"])
-            .args(["--data-binary", "@-"])
-            .args(["--write-out", "\n%{http_code}"])
-            .arg(format!("{url}{path}"))
-            .stdin(Stdio::piped())
-            .stdout(Stdio::piped())
-            .stderr(Stdio::piped())
-            .spawn()
-            .context("running curl")?;
-        if let Some(mut stdin) = child.stdin.take() {
-            stdin
-                .write_all(&body)
-                .context("sending the request to curl")?;
-        }
-        let out = child.wait_with_output()?;
-        if !out.status.success() {
-            anyhow::bail!(
-                "the edge did not answer: {}",
-                String::from_utf8_lossy(&out.stderr).trim()
-            );
-        }
-        Answer::of_curl(out.stdout).map_err(anyhow::Error::msg)
+        let call = EdgeCall::new(
+            &self.config.curl,
+            &url,
+            Who::new(&self.config.appliance_id, &token),
+        )
+        .within(timeout.into())
+        .at_most(MAX_EDGE_ANSWER);
+        let (code, body) = call.run("POST", path, Some(body))?;
+        Ok(Answer { code, body })
     }
 
     fn ok(&self, path: &str, body: Value, timeout: u32) -> anyhow::Result<Vec<u8>> {
@@ -288,3 +269,6 @@ pub(crate) fn unix_http_with(
     }
     Ok((code, body))
 }
+
+#[cfg(test)]
+mod tests;
