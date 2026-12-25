@@ -91,7 +91,7 @@
       "path": "backend/states",
       "fmt": true,
       "test": true,
-      "why": "Every state and status word LosOS writes, as one enum of one byte. no_std, no alloc; lososd and edge/registrar depend on it by path."
+      "why": "The state and status words LosOS and Docker use, as one enum of one byte. no_std, no alloc; backend, backend/ci-core, the assistant, basic and problems plugins and edge/registrar depend on it by path."
     },
     {
       "path": "backend/machine",

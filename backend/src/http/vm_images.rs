@@ -1,7 +1,9 @@
 //! `/api/vms/images`: this box's own disk images on the edge: the ticket to
 //! send one, the browser's upload, and removing one.
 
+use super::vms::bodies::{Bodies, RemoveImage};
 use super::{audit_outcome, err, error_response, field_str, gate_at, Api};
+use crate::losos::Losos;
 use crate::market::{Config, Op, Refused};
 use crate::vm_upload::edge_pipe::EdgePipe;
 use crate::vm_upload::Answer;
@@ -20,6 +22,8 @@ struct ImageQuery {
 /// The edge's leave to send one image.
 pub(super) struct Ticket {
     registrar_url: String,
+    /// The TLS key the edge proved it holds.
+    tls_key: String,
     upload_path: String,
     upload_id: Option<String>,
     max_bytes: Option<u64>,
@@ -32,11 +36,18 @@ impl Ticket {
             name: name.to_string(),
             efi,
         };
+        let registrar_url = Config::from_env()
+            .context("the registrar is unset")?
+            .registrar_url;
+        // Before the ticket, which the edge would hold for an hour.
+        let edge = api.backend.clone().edge_status()?;
+        crate::edge::check_market_gate(&edge)?;
+        let tls_key = crate::edge::market_pin(&edge, &registrar_url)
+            .context("the edge's TLS key is unknown")?;
         let ticket = crate::losos::cmd_vm_op(&mut api.backend.clone(), &op)?;
         Ok(Self {
-            registrar_url: Config::from_env()
-                .context("the registrar is unset")?
-                .registrar_url,
+            tls_key,
+            registrar_url,
             upload_path: field_str(&ticket, "upload_path")
                 .context("the edge's upload ticket named no path")?,
             upload_id: field_str(&ticket, "upload_id"),
@@ -53,7 +64,11 @@ impl Ticket {
             }
             .into());
         }
-        EdgePipe::open(&self.registrar_url, &self.upload_path)
+        self.pipe()
+    }
+
+    fn pipe(&self) -> anyhow::Result<EdgePipe> {
+        EdgePipe::open(&self.registrar_url, &self.upload_path, &self.tls_key)
     }
 
     /// Have the edge forget the image, whole or half sent, so a copy that
@@ -64,7 +79,8 @@ impl Ticket {
             return;
         };
         let op = Op::VmRemove { upload_id };
-        if let Err(error) = crate::losos::cmd_vm_op(&mut api.backend.clone(), &op) {
+        // Not `cmd_vm_op`: sharing may have been turned off meanwhile.
+        if let Err(error) = crate::losos::cmd_market_op(&mut api.backend.clone(), &op) {
             tracing::warn!(?error, "the edge still holds an unfinished image");
         }
     }
@@ -74,9 +90,10 @@ impl super::Routes {
     /// Uploads, and removing an image.
     pub(super) fn machine_images(cfg: &mut web::ServiceConfig) {
         cfg.route("/api/vms/images", web::put().to(Self::put_vm_image))
-            .route(
-                "/api/vms/images/remove",
-                web::post().to(Self::post_vm_image_remove),
+            .service(
+                web::resource("/api/vms/images/remove")
+                    .app_data(Bodies::config())
+                    .route(web::post().to(Self::post_vm_image_remove)),
             );
     }
 
@@ -84,14 +101,10 @@ impl super::Routes {
     async fn post_vm_image_remove(
         api: web::Data<Api>,
         req: HttpRequest,
-        body: web::Bytes,
+        body: web::Json<RemoveImage>,
     ) -> HttpResponse {
-        Self::post_vm(api, req, body, "/api/vms/images/remove", |doc| {
-            Some(Op::VmRemove {
-                upload_id: field_str(doc, "upload_id")?,
-            })
-        })
-        .await
+        let op = body.into_inner().into();
+        Self::post_vm(api, req, "/api/vms/images/remove", op).await
     }
 
     /// `PUT /api/vms/images?name=<name>&efi=1` with the QCOW2 as the body.
@@ -120,15 +133,15 @@ impl super::Routes {
         payload: web::Payload,
     ) -> HttpResponse {
         let asking = api.clone();
-        let ticket = web::block(move || {
+        let pipe = web::block(move || {
             let efi = matches!(image.efi.as_deref(), Some("1" | "true"));
-            Ticket::take(&asking, &image.name, efi)
+            Ticket::take(&asking, &image.name, efi)?.pipe()
         });
-        let ticket = match ticket.await.map_err(anyhow::Error::from).flatten() {
-            Ok(ticket) => ticket,
+        let pipe = match pipe.await.map_err(anyhow::Error::from).flatten() {
+            Ok(pipe) => pipe,
             Err(error) => return error_response(&error),
         };
-        match Answer::of_upload(&ticket.registrar_url, &ticket.upload_path, payload).await {
+        match Answer::of_upload(pipe, payload).await {
             Ok(answer) => match answer.stored() {
                 Ok(kept) => HttpResponse::Ok().json(kept),
                 Err(refused) => error_response(&refused.into()),
