@@ -1,4 +1,4 @@
-//! Sending a commit to every copy in step, and keeping the lease.
+//! Sending a commit to every copy in step, and looking after the rest.
 
 use std::sync::atomic::Ordering;
 use std::sync::Arc;
@@ -45,7 +45,7 @@ impl<Port: Link> Inner<Port> {
     /// majority has it. Every other request waits meanwhile.
     pub(crate) async fn commit(&mut self) -> Result<(), Lost> {
         let from = self.version;
-        let to = from.next(self.holder.epoch);
+        let to = from.next(self.claim.get().epoch);
         self.pending = Some(to);
         let blocks: Vec<Block> = std::mem::take(&mut self.dirty)
             .into_iter()
@@ -54,7 +54,7 @@ impl<Port: Link> Inner<Port> {
         loop {
             let commit = Message {
                 head: Request::Commit {
-                    volume: self.holder.clone(),
+                    volume: self.claim.get(),
                     from,
                     to,
                 },
@@ -103,8 +103,8 @@ impl<Port: Link> Writer<Port> {
         }
     }
 
-    /// Keep the lease and bring copies back into step. Called every few
-    /// seconds, well within the lease. A box that stays silent is waited
+    /// Bring copies back into step, and put out those that no longer take
+    /// this writer. Called every few seconds. A box that stays silent is waited
     /// for beside the volume's own reads and writes, never before them.
     pub async fn tend(&self) {
         if self.is_over() {
@@ -112,7 +112,7 @@ impl<Port: Link> Writer<Port> {
         }
         let (kept, out) = {
             let inner = self.inner.read().await;
-            let volume = inner.holder.clone();
+            let volume = inner.claim.get();
             let kept = inner.tell(&Request::Renew { volume }).await;
             (kept, inner.out_of_step())
         };

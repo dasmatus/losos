@@ -5,7 +5,7 @@ use std::sync::{Arc, Mutex, PoisonError};
 
 use crate::message::{Holder, Reply};
 use crate::record::Record;
-use crate::shelf::{Held, Shelf};
+use crate::shelf::{Copies, Held, Shelf};
 use crate::store::Store;
 
 impl Shelf {
@@ -26,17 +26,22 @@ impl Shelf {
                 version: meta.version,
             });
         }
+        // One id is one volume: deleting the second would tell of the first.
+        let twice = self.is_held(&mut held, &record.name, &record.id);
+        anyhow::ensure!(!twice.unwrap_or(false), "a volume here has this id");
         anyhow::ensure!(record.bytes() <= self.free(), "not enough free space");
         let file = self.file(&record.name);
         let fresh = file.with_extension("new");
         Self::delete(&fresh)?;
         drop(Store::create(&fresh, record)?);
+        // SQLite would replay the journal a half-done delete left here.
+        Self::delete(&file)?;
         std::fs::rename(&fresh, &file)?;
         std::fs::File::open(&self.root)?.sync_all()?;
         let store = Store::open(&file)?;
         let version = store.meta()?.version;
         let copy = Arc::new(Mutex::new(Held::new(store, None)));
-        held.insert(record.name.clone(), copy);
+        held.insert(record.name.clone(), (record.id.clone(), copy));
         Ok(Reply::Done { version })
     }
 
@@ -56,21 +61,44 @@ impl Shelf {
         Ok(std::fs::File::open(&self.root)?.sync_all()?)
     }
 
-    /// Delete the copy. Nobody can open it or be promised it meanwhile.
-    pub(crate) fn remove(&self, peer: &str, volume: &Holder) -> anyhow::Result<Reply> {
+    /// Whether a copy of the volume `id` is here under another name. A note
+    /// that it was deleted would then count against a volume in use.
+    fn is_held(&self, held: &mut Copies, name: &str, id: &str) -> anyhow::Result<bool> {
+        let mut unread = None;
+        for other in self.names()? {
+            if other == name {
+                continue;
+            }
+            unread = self.held_in(held, &other).err().or(unread);
+            if held.get(&other).is_some_and(|(its, _)| its == id) {
+                return Ok(true);
+            }
+        }
+        unread.map_or(Ok(false), Err)
+    }
+
+    /// Delete the copy. Nobody can open it or be promised it meanwhile, and
+    /// one that is mounted stays, also when its own box asks: that box may
+    /// have been told by others that the volume is gone.
+    pub(crate) fn remove(&self, volume: &Holder) -> anyhow::Result<Reply> {
         anyhow::ensure!(Record::valid_id(&volume.id), "no volume has this id");
         let mut held = self.held.lock().unwrap_or_else(PoisonError::into_inner);
         let copy = self.held_in(&mut held, &volume.name)?;
+        let elsewhere = self.is_held(&mut held, &volume.name, &volume.id);
+        let twice = *elsewhere.as_ref().unwrap_or(&false);
+        anyhow::ensure!(!twice, "that volume has another name here");
         let mut copy = copy
             .as_ref()
             .map(|copy| copy.lock().unwrap_or_else(PoisonError::into_inner));
         let state = copy.as_ref().map(|copy| copy.state(self.lease));
         let state = state.transpose()?.flatten();
         let Some(state) = state.filter(|state| state.record.id == volume.id) else {
+            // A copy that cannot be read may be the one.
+            elsewhere?;
             self.note_deleted(&volume.id)?;
             return Ok(Reply::Missing);
         };
-        if let Some(writer) = state.writer.filter(|writer| writer != peer) {
+        if let Some(writer) = state.writer {
             anyhow::bail!("{writer} has it mounted");
         }
         self.note_deleted(&volume.id)?;

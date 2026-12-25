@@ -10,8 +10,9 @@ use std::time::Duration;
 use tokio::sync::RwLock;
 
 use crate::block::{Size, Version};
+use crate::lease::Claim;
 use crate::link::Link;
-use crate::message::{Holder, Reply, Request};
+use crate::message::{Reply, Request};
 use crate::record::Record;
 use crate::step::Step;
 
@@ -25,7 +26,7 @@ pub(crate) struct Slot<Port> {
 /// What changes while a volume is mounted.
 pub(crate) struct Inner<Port> {
     pub(crate) record: Record,
-    pub(crate) holder: Holder,
+    pub(crate) claim: Claim,
     pub(crate) slots: Vec<Slot<Port>>,
     /// The last commit a majority has.
     pub(crate) version: Version,
@@ -41,6 +42,9 @@ pub struct Writer<Port> {
     pub(crate) inner: RwLock<Inner<Port>>,
     /// Each copy's box and whether it is in step, to look at any time.
     pub(crate) steps: Vec<(String, Step)>,
+    /// What keeping the lease needs, with no wait for `inner`.
+    pub(crate) claim: Claim,
+    pub(crate) ports: Vec<Arc<Port>>,
     /// Set once the volume is lost to another writer or given up.
     pub(crate) over: Arc<AtomicBool>,
 }
@@ -116,7 +120,7 @@ impl<Port: Link> Writer<Port> {
                 break;
             }
             let asked = Request::Read {
-                volume: inner.holder.clone(),
+                volume: inner.claim.get(),
                 blocks: missing.clone(),
             };
             match slot.port.ask_soon(asked).await {
@@ -180,14 +184,6 @@ impl<Port: Link> Writer<Port> {
             return Ok(());
         }
         inner.commit().await
-    }
-
-    /// Let another box write the volume from now on.
-    pub async fn release(&self) {
-        self.give_up();
-        let inner = self.inner.read().await;
-        let volume = inner.holder.clone();
-        inner.tell(&Request::Release { volume }).await;
     }
 
     /// The boxes whose copies have every commit. Never waits for a flush.

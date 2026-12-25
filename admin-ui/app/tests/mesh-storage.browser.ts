@@ -63,7 +63,7 @@ async function open(answer: () => unknown, admin = true) {
   await page.route('**/api/hive', (route) => json(route, { on: true, standby: true, key: null, peers: [] }));
   await page.route('**/api/hive/storage', (route) => json(route, answer()));
   await page.addInitScript(() => window.localStorage.setItem('losos-tour', 'seen'));
-  const asked = admin ? page.waitForResponse('**/api/hive/storage') : page.waitForLoadState('networkidle');
+  const asked = admin ? page.waitForResponse('**/api/hive/storage') : Promise.resolve();
   await page.goto(origin + '/storage');
   await page.locator('[data-task=add-disk]').waitFor();
   await asked;
@@ -120,6 +120,17 @@ await check('a picture the box no longer confirms says so, until it does', async
   await context.close();
 });
 
+await check('the figures go when the box no longer lets the person in', async () => {
+  let known = true;
+  const { page, context, section } = await open(() => Fixture.storage(true));
+  await section.waitFor();
+  await page.route('**/api/**', (route) => (known ? route.fallback() : route.fulfill({ status: 401, body: '{}' })));
+  known = false;
+  await page.clock.runFor(16_000);
+  await section.waitFor({ state: 'detached' });
+  await context.close();
+});
+
 await check('two accounts with a volume of one name can be told apart', async () => {
   const storage = Fixture.storage(true);
   const [photos] = storage.volumes;
@@ -135,7 +146,8 @@ await check('two accounts with a volume of one name can be told apart', async ()
 await check('a box outside the mesh, or with no paired box, shows no such section', async () => {
   const alone = { ...Fixture.storage(true), boxes: [Fixture.box('alpha.local', 380, 0)], volumes: [] };
   for (const answer of [{ on: false }, alone]) {
-    const { context, section } = await open(() => answer);
+    const { page, context, section } = await open(() => answer);
+    await page.clock.runFor(16_000);
     assert.equal(await section.count(), 0);
     await context.close();
   }

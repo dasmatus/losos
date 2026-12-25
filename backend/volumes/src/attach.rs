@@ -63,10 +63,7 @@ impl Mounts {
         // From here on the lease is kept, however long the disk takes.
         let tended = writer.clone();
         let tending = tokio::spawn(async move {
-            while !tended.is_over() {
-                tokio::time::sleep(Duration::from_secs(5)).await;
-                tended.tend().await;
-            }
+            tended.keep(Duration::from_secs(5)).await;
         });
         let first = writer.read(&[0]).await.ok().context("the volume is lost")?;
         let first = first.into_iter().next().unwrap_or_default();

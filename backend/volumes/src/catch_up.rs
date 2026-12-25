@@ -16,7 +16,7 @@ impl<Port: Link> Inner<Port> {
         for place in self.rejoin(&all).await {
             let caught = match self.copying(place) {
                 Ok(ports) => {
-                    let begun = Copying::begin(ports, self.holder.clone(), self.turn()).await;
+                    let begun = Copying::begin(ports, self.claim.get(), self.turn()).await;
                     match begun {
                         Ok(copying) => copying.finish().await,
                         Err(error) => Err(error),
@@ -59,7 +59,7 @@ impl<Port: Link> Writer<Port> {
     pub(crate) async fn catch_up_beside(&self, place: usize) {
         let (ports, volume, turn) = {
             let inner = self.inner.read().await;
-            (inner.copying(place), inner.holder.clone(), inner.turn())
+            (inner.copying(place), inner.claim.get(), inner.turn())
         };
         let begun = match ports {
             Ok(ports) => Copying::begin(ports, volume, turn).await,

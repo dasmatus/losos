@@ -46,7 +46,7 @@ impl Plugin for HivePlugin {
     fn handle(req: Request) -> Response {
         match (req.method.as_str(), req.route.as_str()) {
             ("GET", "/api/hive") => Response::ok(&View::read().json()),
-            ("GET", "/api/hive/storage") => Response::ok(&Storage::read()),
+            ("GET", "/api/hive/storage") => Storage::read(),
             ("POST", "/api/hive/code") => Self::code(),
             ("POST", "/api/hive/pair") => Self::pair(&req),
             _ => Response::error(404, "not found"),

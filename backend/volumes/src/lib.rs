@@ -16,6 +16,7 @@ pub mod docker;
 mod held;
 pub mod keeping;
 pub mod kept;
+mod lease;
 pub mod link;
 mod making;
 pub mod message;

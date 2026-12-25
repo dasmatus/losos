@@ -3,7 +3,7 @@
 
 use std::time::Duration;
 
-use futures_util::future::join_all;
+use futures_util::{stream, StreamExt as _};
 use serde::Serialize;
 
 use crate::kept::{Health, Kept};
@@ -73,8 +73,8 @@ impl Places {
             tokio::time::sleep(Duration::from_secs(1)).await;
             self.hear().await
         };
-        let there = now.volumes.iter().map(|(id, held)| async {
-            let record = &held.record;
+        let earlier = &before.volumes;
+        let there = now.volumes.iter().map(|(record, held)| async move {
             // A box that answers without its copy: the volume may be deleted.
             let lacks = |name: &String| {
                 !held.copies.contains_key(name)
@@ -84,10 +84,11 @@ impl Places {
             if record.boxes.iter().any(lacks) && self.was_deleted(record).await {
                 return None;
             }
-            let before = before.volumes.get(id).unwrap_or(held);
+            let before = earlier.get(record).unwrap_or(held);
             Some(Kept::read(record, &before.copies, &held.copies))
         });
-        let mut volumes: Vec<Kept> = join_all(there).await.into_iter().flatten().collect();
+        let there = stream::iter(there).buffer_unordered(16);
+        let mut volumes: Vec<Kept> = there.filter_map(std::future::ready).collect().await;
         volumes.sort_by(|one, two| (&one.account, &one.name).cmp(&(&two.account, &two.name)));
 
         let room = Room::together(&self.me, self.others.iter());
@@ -108,8 +109,13 @@ impl Survey {
         // that is off still counts: without it, new data has to wait.
         let away = boxes.iter().filter(|part| !part.on).count();
         let copies = (room.0.len() + away).min(3);
-        let free = boxes.iter().map(|part| part.free).sum();
-        let used = boxes.iter().map(|part| part.used).sum();
+        // The other boxes choose these numbers, so a sum may not wrap.
+        let free = boxes
+            .iter()
+            .fold(0, |sum: u64, part| sum.saturating_add(part.free));
+        let used = boxes
+            .iter()
+            .fold(0, |sum: u64, part| sum.saturating_add(part.used));
         let mut state = if boxes.iter().all(|part| part.on) {
             Health::Ready
         } else {
@@ -122,7 +128,7 @@ impl Survey {
             on: true,
             state,
             this_box: me.to_string(),
-            total: free + used,
+            total: free.saturating_add(used),
             free,
             used,
             copies,

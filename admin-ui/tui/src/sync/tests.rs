@@ -174,3 +174,14 @@ fn one_program_syncs_a_folder_at_a_time() {
     }
     folder.lock().unwrap();
 }
+
+#[test]
+fn a_folder_let_go_of_is_free_though_a_copy_of_the_lock_is_open() {
+    let pair = Pair::new();
+    let folder = pair.folder();
+    let held = folder.lock().unwrap();
+    // What a program being started has until it runs.
+    let _copy = held.0.try_clone().unwrap();
+    drop(held);
+    folder.lock().unwrap();
+}

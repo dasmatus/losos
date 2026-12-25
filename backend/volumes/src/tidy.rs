@@ -19,7 +19,9 @@ impl Places {
         for record in records {
             if self.was_deleted(&record).await {
                 tracing::info!("{}: clearing a copy of a deleted volume", record.name);
-                self.drop_copies(&record).await;
+                // The other boxes see to theirs: what this one was told may
+                // not be so for them.
+                self.drop_on(&record, [&self.me.name]).await;
             }
         }
     }

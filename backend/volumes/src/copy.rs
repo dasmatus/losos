@@ -58,7 +58,11 @@ impl Held {
         if (volume.epoch, &volume.writer) != (meta.epoch, &meta.writer) {
             return Ok(Self::fenced(&meta).into());
         }
-        self.heard = Some(Instant::now());
+        // A copy its writer let go of stays free, also when something the
+        // writer asked before arrives late. Only a new promise takes it.
+        if self.heard.is_some() {
+            self.heard = Some(Instant::now());
+        }
         let version = match asked {
             Request::Commit { from, to, .. } => {
                 return self.commit(&meta, *from, *to, blocks).map(Message::from)

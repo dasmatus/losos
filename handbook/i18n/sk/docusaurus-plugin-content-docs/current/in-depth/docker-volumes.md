@@ -80,10 +80,12 @@ ho má väčšina, `stalled`, keď zápisy čakajú.
 
 ## Prehľad úložiska {#combined-storage}
 
-Stránka **Úložisko** ukazuje **Spoločné úložisko**, len čo je box v sieti
-spárovaný s ďalším. Nič netreba nastavovať. Sčíta úložisko tohto boxu a
-boxov, s ktorými je spárovaný, každých pár sekúnd sa ich znova opýta a
-vypíše, čo ktorý box pridáva, aj každý zväzok s jeho kópiami.
+Stránka **Úložisko** ukazuje správcom časť **Spoločné úložisko**, len čo je
+box v sieti mesh spárovaný s ďalším. Nič netreba nastavovať. Sčíta úložisko
+tohto boxu a boxov, s ktorými je spárovaný, každých 15 sekúnd sa ich znova
+opýta a vypíše, čo ktorý box pridáva, aj každý zväzok s jeho kópiami. Zväzok
+s kópiami na boxoch, s ktorými tento box spárovaný nie je, vypíše len vtedy,
+keď má kópiu aj tento box.
 
 ![Spoločné úložisko na stránke Úložisko: súčet troch boxov ako jeden pruh, miesto na nové dáta v 3 kópiách, riadok pre každý box a zväzok s 3 z 3 kópií.](@site/docs/img/mesh-storage-sk.png)
 
@@ -91,14 +93,16 @@ vypíše, čo ktorý box pridáva, aj každý zväzok s jeho kópiami.
 lebo každý kúsok dát je na viacerých boxoch. Pri troch kópiách na troch
 boxoch rozhoduje box s najmenším voľným miestom. Ak jeden z troch
 neodpovedá, miesto nie je žiadne, kým sa nevráti: nový zväzok by nemal svoje
-tri kópie. Zväzky, ktoré už existujú, fungujú ďalej.
-Box, ktorý nie je spárovaný so všetkými ostatnými, miesto nepridáva, lebo
-jeden zväzok nemôže byť na oboch stranách.
+tri kópie. Zväzky, ktoré už tri kópie majú, fungujú ďalej.
+Z dvoch boxov, ktoré nie sú spárované navzájom, pridáva miesto len ten s
+väčším voľným miestom, lebo jeden zväzok nemôže byť na oboch. Nový
+zväzok má kópiu vždy aj na boxe, na ktorom vznikne, hoci ten svoje úložisko
+nezdieľa.
 
 Zväzok ukazuje, koľko jeho kópií má všetko, čo bolo uložené. Správca si tie
-isté čísla prečíta ako JSON z `GET /api/hive/storage`. Každý box počíta
+isté čísla môže prečítať ako JSON z `GET /api/hive/storage`. Každý box počíta
 boxy, s ktorými je spárovaný, takže všetky odpovedia rovnako, keď je každý
-spárovaný so všetkými ostatnými.
+spárovaný so všetkými ostatnými a zdieľa svoje úložisko.
 
 ## Aktualizácia služby
 

@@ -175,7 +175,7 @@ pkgs.testers.nixosTest {
 
     for m in (appliance_a, appliance_b):
         m.wait_for_unit("losos-docker-mesh.service")
-        m.wait_until_succeeds("test -S /run/losos-docker/mesh/docker.sock", timeout=120)
+        m.wait_until_succeeds("DOCKER_HOST=unix:///run/losos-docker/mesh/docker.sock docker volume ls", timeout=900)
         m.wait_for_unit("losos-mesh-join.service")
         m.succeed(
             "DOCKER_HOST=unix:///run/losos-docker/mesh/docker.sock "

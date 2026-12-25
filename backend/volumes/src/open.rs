@@ -8,6 +8,7 @@ use anyhow::{bail, ensure, Context as _};
 use futures_util::future::join_all;
 use tokio::sync::RwLock;
 
+use crate::lease::Claim;
 use crate::link::Link;
 use crate::message::{Holder, Reply, Request};
 use crate::record::Record;
@@ -28,12 +29,12 @@ impl<Port: Link> Writer<Port> {
             in_step: Step::default(),
         });
         let mut inner = Inner {
-            holder: Holder {
+            claim: Claim::new(Holder {
                 name: record.name.clone(),
                 id: record.id.clone(),
                 writer: me.to_string(),
                 epoch: 0,
-            },
+            }),
             slots: slots.collect(),
             version: crate::block::Version::default(),
             pending: None,
@@ -46,10 +47,14 @@ impl<Port: Link> Writer<Port> {
             inner.withdraw().await;
             return Err(error);
         }
+        let ports = inner.slots.iter().map(|slot| slot.port.clone());
+        let ports = ports.collect();
         let steps = inner.slots.iter();
         let steps = steps.map(|slot| (slot.port.box_name().to_string(), slot.in_step.clone()));
         Ok(Self {
             steps: steps.collect(),
+            claim: inner.claim.clone(),
+            ports,
             inner: RwLock::new(inner),
             over,
         })
@@ -59,6 +64,7 @@ impl<Port: Link> Writer<Port> {
 impl<Port: Link> Inner<Port> {
     async fn take_over(&mut self) -> anyhow::Result<()> {
         let (majority, all) = (self.record.majority(), self.slots.len());
+        let me = self.claim.get().writer;
         let states = join_all(self.slots.iter().map(|slot| self.look(&slot.port))).await;
         let there: Vec<&State> = states.iter().flatten().collect();
         let answered = there.len();
@@ -67,16 +73,13 @@ impl<Port: Link> Inner<Port> {
             "{answered} of {all} copies are in reach, {majority} are needed"
         );
         let writers = there.iter().filter_map(|state| state.writer.as_ref());
-        if let Some(writer) = writers
-            .into_iter()
-            .find(|name| **name != self.holder.writer)
-        {
+        if let Some(writer) = writers.into_iter().find(|name| **name != me) {
             bail!("{writer} has it mounted");
         }
         let newest = there.iter().map(|state| state.epoch).max();
-        self.holder.epoch = newest.unwrap_or_default() + 1;
+        self.claim.raise(newest.unwrap_or_default() + 1);
 
-        let volume = &self.holder;
+        let volume = &self.claim.get();
         let promises = self.slots.iter().zip(&states).map(|(slot, state)| async {
             let over = state.as_ref()?.epoch;
             Self::promise(&slot.port, volume, over).await
@@ -107,7 +110,7 @@ impl<Port: Link> Inner<Port> {
 
     /// Give back every promise: no copy waits for a writer that never was.
     async fn withdraw(&self) {
-        let volume = &self.holder;
+        let volume = &self.claim.get();
         join_all(self.slots.iter().map(|slot| async {
             let volume = volume.clone();
             let _ = slot.port.ask_soon(Request::Release { volume }).await;

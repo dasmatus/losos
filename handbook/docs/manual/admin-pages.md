@@ -33,7 +33,7 @@ it. A folded entry opens by itself when the page is on one of its entries.
 | **Store**     | The apps on this box with their settings, the store, and the apps installed from it.                                            |
 | **Documents** | On a box that edits a folder of documents, those documents in LosOS Office.                                                     |
 | **Cloud**     | LosOS Cloud, while it runs: files with Notes, Recent, Favorites, Shared with you, Photos, Trash and Devices folded under it.       |
-| **Storage**   | How full the disk is, what is holding the room, and the reserve to claim. On a box paired with others also their **Combined storage**. |
+| **Storage**   | How full the disk is, what is holding the room, and the reserve to claim. On a box in the mesh that is paired with others, administrators also see their **Combined storage**. |
 | **Mesh**      | Joining other boxes, the boxes this one is paired with (**Hive**), the hours this one lends its spare time, **Market** with disk sharing, and **Machines**.                     |
 | **Diagrams**  | LosOS Diagrams: diagrams, plans and boards as cards on an endless canvas, edited together.                                        |
 | **Wiki**      | LosOS Wiki, every wiki on this box.                                                                                              |

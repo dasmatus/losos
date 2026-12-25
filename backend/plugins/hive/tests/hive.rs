@@ -120,12 +120,15 @@ fn a_pairing_code_goes_to_the_program_on_stdin_alone() {
 #[test]
 fn only_a_whole_survey_is_passed_on() {
     let survey = json!({ "on": true, "total": 9, "boxes": [] });
-    assert_eq!(Storage::told(0, &format!("{survey}\n")), survey);
+    assert_eq!(
+        Storage::told(0, &format!("{survey}\n")).as_ref(),
+        Some(&survey)
+    );
     for (status, line) in [
         (1, survey.to_string()),
         (0, "{\"on\":".into()),
         (0, "[]".into()),
     ] {
-        assert_eq!(Storage::told(status, &line), json!({ "on": false }));
+        assert_eq!(Storage::told(status, &line), None);
     }
 }
