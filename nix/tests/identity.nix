@@ -373,7 +373,7 @@ pkgs.testers.nixosTest {
             f"curl -s -D - -o /dev/null -H 'Host: {public}' -H 'X-Forwarded-Proto: https'"
             f" -H 'Content-Type: application/json' -d '{body}' http://127.0.0.1/auth/api/firstfactor"
         )
-        m = re.search(r"(?im)^set-cookie: (losos_session=[^;]+)", head)
+        m = re.search(r"(?im)^set-cookie: (losos_session=[^;]+).*", head)
         assert m and "domain=" not in m.group(0).lower(), head
         outside = m.group(1)
         code, sent = tunnel("/repos/api/graphql", public, outside, extra=repos_flags("me"))

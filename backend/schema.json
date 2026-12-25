@@ -1778,12 +1778,12 @@
       "GET /api/chat/rooms": {
         "auth": true,
         "out": "{\"rooms\": [{\"id\": \"!...\", \"name\": \"...\"|null, \"direct\": bool, \"at\": milliseconds|null}]}",
-        "note": "?with=<name>: the rooms the caller and that person of this box have both joined (backend/src/chat/joined/shared.rs), direct chats first, then by when that person last wrote (`at`). Asked of the homeserver as the caller, so only what they could open themselves; no message text, which the box cannot read. At most 30. Empty for the caller themselves and for a name the box does not know. 403 for the spare key and the edge; 404 when chat is not live."
+        "note": "?with=<name>: the rooms the caller and that person of this box have both joined (backend/chat-core/src/chat/shared.rs), direct chats first, then by when that person last wrote (`at`). Asked of the homeserver as the caller, so only what they could open themselves; no message text, which the box cannot read. At most 30. Empty for the caller themselves and for a name the box does not know. 403 for the spare key and the edge; 404 when chat is not live."
       },
       "GET /api/mail/with": {
         "auth": true,
         "out": "{\"address\": \"...\", \"messages\": [<as GET /api/mail/messages>]}",
-        "note": "?person=<name> or ?address=<address>: the five newest messages in the caller's own mailbox from or to that very address, whatever folder they are in except the bin, junk, drafts and Quarantine (backend/src/mail/together.rs). 400 without a usable address; 404 without mail."
+        "note": "?person=<name> or ?address=<address>: the five newest messages in the caller's own mailbox from or to that very address, whatever folder they are in except the bin, junk, drafts and Quarantine (backend/mail-core/src/between.rs). 400 without a usable address; 404 without mail."
       },
       "GET /api/contacts/suggest": {
         "auth": true,
@@ -2495,7 +2495,7 @@
       },
       "POST /api/tag/assistants": {
         "auth": true,
-        "in": "{\"slug\",\"display\",\"prompt\" (optional),\"clearance\":\"private|internal|public\",\"color\" (optional, one of BOT_COLORS),\"icon\" (optional, one of BOT_ICONS),\"enabled\" (optional)}",
+        "in": "{\"slug\",\"display\",\"prompt\" (optional),\"clearance\":\"private|internal|public\",\"color\" (optional, one of the colours in backend/ai-core/src/tag/assistant.rs),\"icon\" (optional, one of the icons there),\"enabled\" (optional)}",
         "out": "{\"ok\":true}",
         "note": "Add or replace one bot. A person shapes their own; the built-in (owner everyone) only an administrator. Empty colour and icon mean the purple star. The bot answers in chat as @tag-<slug>:<serverName>, minted through the application service on its first answer. 400 on a colour or icon outside the fixed sets."
       },

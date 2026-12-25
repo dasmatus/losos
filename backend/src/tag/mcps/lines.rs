@@ -1,7 +1,7 @@
 //! The JSON lines a stdio MCP server writes, each and all of them bounded
 //! before they are held: a server may write forever and never end a line.
 
-use super::{MAX_LINE_BYTES, MAX_RESPONSE_BYTES};
+use super::McpLimit;
 use serde_json::Value;
 use std::io::{BufRead, Read};
 
@@ -16,13 +16,13 @@ impl<R: BufRead> JsonLines<R> {
     pub(super) fn of(reader: R) -> Self {
         JsonLines {
             reader,
-            left: MAX_RESPONSE_BYTES,
+            left: McpLimit::ResponseBytes.count(),
         }
     }
 
     /// The next line's bytes, or `None` at the end or past a bound.
     fn line(&mut self) -> Option<Vec<u8>> {
-        let most = self.left.min(MAX_LINE_BYTES);
+        let most = self.left.min(McpLimit::LineBytes.count());
         let room = u64::try_from(most).ok()?.saturating_add(1);
         let mut line = Vec::new();
         let read = self
@@ -71,15 +71,19 @@ mod tests {
     fn a_line_that_never_ends_is_dropped_at_the_bound() {
         let mut server = Endless(0);
         assert_eq!(JsonLines::of(BufReader::new(&mut server)).next(), None);
-        assert!(server.0 <= MAX_LINE_BYTES + 16 * 1024, "{}", server.0);
+        assert!(
+            server.0 <= McpLimit::LineBytes.count() + 16 * 1024,
+            "{}",
+            server.0
+        );
     }
 
     #[test]
     fn all_lines_together_are_bounded() {
         let line = format!("{}\n", "1".repeat(9));
-        let written = line.repeat(MAX_RESPONSE_BYTES / line.len() + 50);
+        let written = line.repeat(McpLimit::ResponseBytes.count() / line.len() + 50);
         let read = JsonLines::of(written.as_bytes()).count();
-        assert_eq!(read, MAX_RESPONSE_BYTES / line.len());
+        assert_eq!(read, McpLimit::ResponseBytes.count() / line.len());
     }
 
     #[test]

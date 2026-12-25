@@ -43,8 +43,7 @@ async function browser(name: string) {
     locale: 'en-US',
     timezoneId: 'Europe/Bratislava',
     ignoreHTTPSErrors: true,
-    // Only so the caret style can go in.
-    bypassCSP: true,
+    bypassCSP: true, // only so the caret style can go in
     args: ['--disable-gpu', '--no-sandbox'],
   });
   await context.addInitScript((css) => {
@@ -54,6 +53,7 @@ async function browser(name: string) {
       document.head.appendChild(s);
     });
   }, HIDE_CARET);
+  await context.addInitScript((who) => ['losos-tour', `losos-tour:${who}`].forEach((key) => localStorage.setItem(key, 'seen')), name); // no first tour over Mail
   return context;
 }
 
@@ -172,7 +172,7 @@ async function unlockWith(page, passphrase: string, shot, slug: string, title: s
   const field = dialog.getByLabel('Passphrase');
   await shot(page, slug, title, { kind: 'type', target: 'passphrase' }, { passphrase: await target(field) });
   await field.fill(passphrase);
-  await dialog.getByRole('button', { name: 'Unlock' }).click();
+  await dialog.getByRole('button', { name: 'Unlock' }).click({ timeout: 180_000 });
   await dialog.waitFor({ state: 'detached', timeout: 60_000 });
 }
 

@@ -19,6 +19,7 @@ export const areas: readonly Area[] = [
   { name: "forum", schema: "backend/src/forum/graph", base: "", endpoint: "/api/forum/graphql" },
   { name: "journal", schema: "backend/src/logs", base: "", endpoint: "/api/logs/graphql" },
   { name: "sfu", schema: "backend/src/calls", base: "", endpoint: "/calls/api/graphql" },
+  { name: "manage", schema: "edge/graph/graphql-manage", base: "", endpoint: "/manage/api/graphql" },
 ];
 
 /** Where the schema folders are: beside this package, or where the Nix
