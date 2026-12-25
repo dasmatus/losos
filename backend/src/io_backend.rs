@@ -155,7 +155,7 @@ impl Paths {
         self.store_dir().join("store.json")
     }
 
-    /// The id comes from `store::validate_id` before it gets here, so it is
+    /// The id passed losos-store-core's `id` rule before it gets here, so it is
     /// one safe file name and cannot step out of `store/installed/`.
     #[must_use]
     pub fn store_installed_file(&self, id: &str) -> PathBuf {

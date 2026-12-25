@@ -506,7 +506,7 @@
     "edge/registrar/tests/registry_store.rs": 388,
     "edge/registrar/tests/secondary.rs": 391,
     "edge/registrar/tests/solana_escrow.rs": 868,
-    "edge/registrar/tests/tunnel.rs": 296,
+    "edge/registrar/tests/tunnel.rs": 295,
     "edge/registrar/tests/usdc.rs": 1822,
     "edge/registrar/tests/zcash.rs": 395,
     "edge/vercel/public/find.html": 232,

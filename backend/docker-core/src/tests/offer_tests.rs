@@ -155,7 +155,7 @@ fn node(id: &str, hostname: &str, status: &str) -> SwarmNode {
         id: id.into(),
         hostname: hostname.into(),
         role: "manager".into(),
-        status: status.into(),
+        status: losos_states::State::read(status),
         availability: "active".into(),
         addr: String::new(),
     }

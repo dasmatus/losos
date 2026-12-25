@@ -38,6 +38,11 @@ list in `ci.yml`.
 | `backend/office-core` | LosOS Office's rules, `no_std`: packages, imports, folder ids | `backend` |
 | `backend/search-core` | the rules of the search inside files, `no_std` | `backend` |
 | `backend/workbook-core` | LosOS Sheets' file formats, `no_std`: Excel, CSV, ODF | `backend` |
+| `backend/apps-core` | an app's rules, `no_std`: its Compose file, its stack, names and ports | `backend`, `backend/store-core` |
+| `backend/store-core` | the Store's rules, `no_std`: catalogues, installs, templates | `backend` |
+| `backend/docker-core` | the Swarm's rules, `no_std`: joining, promoting, pruning, the lock | `backend` |
+| `backend/windows-core` | the Windows shares' rules, `no_std`: Samba's files, who loses a share | `backend` |
+| `backend/secure-chat-core` | the encrypted chat bridge's checks, commands and answers, `no_std` | `backend` |
 | `backend/edge-path` | the edge path rule lososd ships to the edge | `backend`, LosOS Desktop (by git) |
 | `backend/chat-core` | the rules of Chat, moderation and app sign-in, `no_std` | `backend` |
 | `backend/mail-core` | the rules of Mail: JMAP, drafts, setup, key discovery, `no_std` | `backend` |

@@ -19,6 +19,7 @@
 //! ([`Limit`]) keep one app from filling `/persist`. Those rules are
 //! `losos_documents_core::user_apps`; the commands are here.
 
+use losos_states::State;
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 
@@ -248,7 +249,7 @@ pub fn cmd_sync<L: Losos>(l: &mut L) -> anyhow::Result<Value> {
                 tracing::warn!(app = %app.id, error = ?e, "could not sync the app's repository");
                 format!("The box could not sync it with LosOS Repos: {e}")
             };
-            app.repo = Some(crate::app_repo::RepoState::new(name, "local", detail));
+            app.repo = Some(crate::app_repo::RepoState::new(name, State::Local, detail));
         }
         changed |= *app != before;
     }
@@ -283,7 +284,7 @@ fn sync_one<L: Losos>(
     let Some(remote) = remote else {
         app.repo = Some(RepoState::new(
             None,
-            "local",
+            State::Local,
             "LosOS Repos is off on this box, so the app's versions are kept on the box only.",
         ));
         return Ok(());
@@ -292,7 +293,7 @@ fn sync_one<L: Losos>(
         name
     } else {
         let full = make_repo(l, app, remote, taken)?;
-        app.repo = Some(RepoState::new(Some(full.clone()), "local", ""));
+        app.repo = Some(RepoState::new(Some(full.clone()), State::Local, ""));
         full
     };
     let url = format!("{}/{name}.git", remote.git_url.trim_end_matches('/'));
@@ -311,16 +312,16 @@ fn sync_one<L: Losos>(
     let state = match Plan::of(&local, fetched.as_deref(), remote_ahead, local_ahead) {
         // A refusal stays on the page until the next version lands.
         Plan::Nothing => match was {
-            Some(r) if r.state == "refused" => r,
-            _ => RepoState::new(Some(name), "synced", ""),
+            Some(r) if r.state == State::Refused => r,
+            _ => RepoState::new(Some(name), State::Synced, ""),
         },
         Plan::Push => {
             l.app_repo_push(&app.id, &url)?;
-            RepoState::new(Some(name), "synced", "")
+            RepoState::new(Some(name), State::Synced, "")
         }
         Plan::Diverged => RepoState::new(
             Some(name),
-            "diverged",
+            State::Diverged,
             "The box and LosOS Repos each have a version the other lacks. Pull, merge and push, and the box takes the merge.",
         ),
         Plan::Take(sha) => take(l, app, &sha, &url, name)?,
@@ -390,7 +391,6 @@ fn take<L: Losos>(
     name: String,
 ) -> anyhow::Result<crate::app_repo::RepoState> {
     use crate::app_repo::{AppVersion, Kept, Pushed, RepoState};
-
     let source = l.app_repo_show(&app.id, sha, Kept::Source.as_str())?;
     let meta = l.app_repo_show(&app.id, sha, Kept::Meta.as_str())?;
     let verdict = Pushed::read(&AppVersion::of(app), source, meta).and_then(|pushed| {
@@ -422,7 +422,7 @@ fn take<L: Losos>(
             {
                 l.app_repo_push(&app.id, url)?;
             }
-            Ok(RepoState::new(Some(name), "synced", ""))
+            Ok(RepoState::new(Some(name), State::Synced, ""))
         }
         Err(why) => {
             let version = AppVersion::of(app);
@@ -432,7 +432,7 @@ fn take<L: Losos>(
             let short: String = sha.chars().take(7).collect();
             Ok(RepoState::new(
                 Some(name),
-                "refused",
+                State::Refused,
                 format!("The version pushed as {short} was not taken: {why}"),
             ))
         }
@@ -571,10 +571,10 @@ mod tests {
         assert_eq!(l.app_remotes[URL], l.app_heads["u1"]);
         // Kept: the next sync neither lists nor makes anything, nor pushes.
         let calls = l.git_calls.len();
-        cmd_sync(&mut l).unwrap();
+        let out = cmd_sync(&mut l).unwrap();
         assert_eq!(l.git_calls.len(), calls);
         assert_eq!(l.app_pushes.len(), 1);
-        assert_eq!(l.user_apps.apps[0].repo.as_ref().unwrap().state, "synced");
+        assert_eq!(out["apps"][0]["repo"]["state"], "synced");
     }
     #[test]
     fn a_pushed_version_that_passes_the_checks_becomes_the_app() {
@@ -646,16 +646,16 @@ mod tests {
         assert_eq!(answer.files["app.jsx"], SOURCE);
         assert_eq!(l.app_remotes[URL], head, "the answer is pushed");
         // The refusal stays on the page until a new version lands.
-        cmd_sync(&mut l).unwrap();
-        assert_eq!(l.user_apps.apps[0].repo.as_ref().unwrap().state, "refused");
+        let out = cmd_sync(&mut l).unwrap();
+        assert_eq!(out["apps"][0]["repo"]["state"], "refused");
         let mut next = draft(
             "Notes",
             "function App() { return <Page title=\"Notes 2\" />; }",
         );
         next.id = Some("u1".into());
         cmd_put(&mut l, &next).unwrap();
-        cmd_sync(&mut l).unwrap();
-        assert_eq!(l.user_apps.apps[0].repo.as_ref().unwrap().state, "synced");
+        let out = cmd_sync(&mut l).unwrap();
+        assert_eq!(out["apps"][0]["repo"]["state"], "synced");
     }
 
     #[test]

@@ -7,7 +7,7 @@
 //! value is then the whole minute.
 //!
 //! Only the apps' LAN ports count: the `port-*` entrypoints and the `app-*`
-//! routers (`modules/apps/`, `backend/src/compose.rs`). The `traefik`
+//! routers (`modules/apps/`, `backend/apps-core/src/compose/`). The `traefik`
 //! entrypoint, where this plugin itself reads the metrics, is left out.
 
 use crate::prom::Sample;

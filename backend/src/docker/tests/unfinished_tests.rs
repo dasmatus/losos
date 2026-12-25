@@ -6,7 +6,9 @@ struct Word;
 
 impl Word {
     fn of(word: &str) -> Swarm {
-        Swarm::Other { word: word.into() }
+        Swarm::Other {
+            word: losos_states::State::read(word),
+        }
     }
 }
 

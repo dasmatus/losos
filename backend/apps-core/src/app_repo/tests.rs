@@ -113,10 +113,14 @@ fn the_plan_follows_the_heads() {
 
 #[test]
 fn the_state_links_the_page() {
-    let state = RepoState::new(Some("notshared/app-chores".into()), "synced", "");
+    let state = RepoState::new(
+        Some("notshared/app-chores".into()),
+        losos_states::State::Synced,
+        "",
+    );
     assert_eq!(state.view()["url"], "/repos/notshared/app-chores");
     assert_eq!(
-        RepoState::new(None, "local", "x").view()["url"],
+        RepoState::new(None, losos_states::State::Local, "x").view()["url"],
         Value::Null
     );
 }

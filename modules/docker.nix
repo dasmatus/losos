@@ -22,7 +22,7 @@
 # user's own sub-id range (500000 to 800000; Podman's accounts hold
 # 200000 to 400000). The network is pasta: the daemon has a namespace of
 # its own, and a port a container binds there is bound on the host too.
-# There is no default bridge: a service runs on the host network (compose.rs
+# There is no default bridge: a service runs on the host network (apps-core
 # puts them there) or on a Swarm overlay, whose load balancing and encrypted
 # path between boxes are docker/swarm-net.nix's. Swarm listens on every
 # address of the namespace (pasta's own address differs by box) and
