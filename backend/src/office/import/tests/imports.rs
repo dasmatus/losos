@@ -69,24 +69,6 @@ fn create_refuses_untrusted_media_without_a_native_file() {
 }
 
 #[test]
-fn validate_body_refuses_empty_raw_and_lossy_documents() {
-    assert!(validate_body("# Trip\n").is_ok());
-    assert!(matches!(validate_body(" \n"), Err(ImportError::EmptyBody)));
-    assert!(matches!(
-        validate_body("<w-t>Trip</w-t>"),
-        Err(ImportError::RawMarkup)
-    ));
-    assert!(matches!(
-        validate_body("Imported from Trip.docx. Formatting was not preserved."),
-        Err(ImportError::LossyNotice)
-    ));
-    assert!(matches!(
-        validate_body(&"x".repeat(MAX_MDX + 1)),
-        Err(ImportError::BodyTooLarge)
-    ));
-}
-
-#[test]
 fn a_real_powerpoint_deck_is_prepared_with_every_slide_and_picture() {
     let bytes = include_bytes!("../../fixtures/deck.pptx");
     let prepared = prepare_office_import("Udalosti zo zivota itakov IV_OST.pptx", bytes)

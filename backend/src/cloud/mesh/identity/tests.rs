@@ -33,17 +33,7 @@ fn the_key_survives_a_restart() {
 }
 
 #[test]
-fn addresses() {
-    assert_eq!(
-        split_address("bob@boxb.example"),
-        Some(("bob", "boxb.example"))
-    );
-    assert_eq!(split_address("a.b@x@boxb"), None);
-    assert_eq!(split_address("bob@BoxB"), None);
-    assert_eq!(split_address("bob@boxb:443"), None);
-    assert_eq!(split_address("bob@boxb/path"), None);
-    assert_eq!(split_address("@boxb"), None);
-    assert_eq!(split_address("bob@"), None);
+fn share_ids_are_letters_and_digits() {
     assert!(random_id().bytes().all(|b| b.is_ascii_alphanumeric()));
     assert_ne!(random_id(), random_id());
 }

@@ -3,7 +3,6 @@
 
 use crate::cloud::store::{Store, StoreError};
 use crate::cloud::Cloud;
-use serde_json::{json, Value};
 
 const SCHEMA: &str = r"
 CREATE TABLE IF NOT EXISTS shares (
@@ -26,11 +25,6 @@ CREATE INDEX IF NOT EXISTS shares_file ON shares (file_id);
 
 pub(crate) fn init(store: &Store) -> Result<(), StoreError> {
     store.with_db(|db| Ok(db.execute_batch(SCHEMA)?))
-}
-
-/// The `files_sharing` capability the apps read.
-pub fn capabilities(_cloud: &Cloud) -> Value {
-    json!({ "api_enabled": false })
 }
 
 /// The pages and `WebDAV` of a link share, which need no sign-in.

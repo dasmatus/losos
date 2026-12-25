@@ -1,0 +1,80 @@
+use super::{ArchiveError, Kind, Package, Unpacked};
+use alloc::string::ToString;
+use alloc::vec;
+
+fn package() -> Package {
+    Package {
+        kind: Kind::Paper,
+        name: "Report".to_string(),
+        document: "# Title\n".to_string(),
+        media: vec![
+            ("tent.png".to_string(), vec![1, 2]),
+            ("camp.jpg".to_string(), vec![3]),
+        ],
+    }
+}
+
+/// The members of `package` taken in as an archive's are.
+fn taken_in(package: &Package) -> Unpacked {
+    let mut unpacked = Unpacked::default();
+    for member in package.members().unwrap() {
+        let size = member.data.len() as u64;
+        let name = unpacked.admit(member.name.as_bytes(), true, size).unwrap();
+        unpacked.keep(name, size, member.data.into_owned()).unwrap();
+    }
+    unpacked
+}
+
+#[test]
+fn the_members_of_a_package_make_it_again() {
+    let mut package = package();
+    let (back, manifest) = taken_in(&package).document().unwrap();
+    package.media.sort();
+    assert_eq!(back, package);
+    assert_eq!(manifest.media[0].mime, "image/jpeg");
+}
+
+#[test]
+fn the_manifest_keeps_its_field_order() {
+    let package = package();
+    let members = package.members().unwrap();
+    assert_eq!(members[1].name, "manifest.json");
+    assert_eq!(
+        core::str::from_utf8(&members[1].data).unwrap(),
+        concat!(
+            r#"{"format":"losos-office","version":1,"kind":"paper","name":"Report","media":["#,
+            r#"{"name":"camp.jpg","mime":"image/jpeg","size":1},"#,
+            r#"{"name":"tent.png","mime":"image/png","size":2}]}"#
+        )
+    );
+}
+
+#[test]
+fn a_member_that_does_not_belong_is_refused() {
+    let mut unpacked = taken_in(&package());
+    let mut refused = |raw: &[u8], regular, size| unpacked.admit(raw, regular, size).unwrap_err();
+    assert!(matches!(
+        refused(b"media/a\0.png", true, 1),
+        ArchiveError::Unsafe(_)
+    ));
+    assert!(matches!(
+        refused(b"media\\a.png", true, 1),
+        ArchiveError::Unsafe(_)
+    ));
+    assert!(matches!(
+        refused(b"/etc/x", true, 1),
+        ArchiveError::Unsafe(_)
+    ));
+    assert!(matches!(
+        refused(b"mimetype", true, 129),
+        ArchiveError::TooLarge
+    ));
+    assert!(matches!(
+        refused(b"./mimetype", true, 1),
+        ArchiveError::Unexpected(_)
+    ));
+    assert!(matches!(
+        refused(b"media/a.png", false, 1),
+        ArchiveError::NotRegular(_)
+    ));
+}

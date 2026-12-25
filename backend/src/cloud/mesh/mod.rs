@@ -28,118 +28,16 @@ use std::pin::Pin;
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Duration;
 
-use base64::engine::general_purpose::STANDARD as B64;
-use base64::Engine;
-use serde::{Deserialize, Serialize};
+use losos_cloud_core::mesh::{Address, DocFrame, FileReply, Offer, Sent, Tree};
+pub use losos_cloud_core::mesh::{MeshError, Op};
 use serde_json::{json, Value};
 
 use self::db::{Db, Incoming, OutState, Outgoing};
-use self::identity::{split_address, Identity};
-use self::link::{doc_name, Link, Wire};
-use crate::cloud::collab::hub::{Doc, DocKey, Hub, OpenError};
+use self::identity::Identity;
+use self::link::{Link, Wire};
+use crate::cloud::collab::hub::{Doc, DocKey, Hub};
 use crate::cloud::collab::room::Access;
 use crate::cloud::collab::store::{FileId, FileInfo, Perm};
-
-/// The largest file another box may read through a link in one piece.
-pub const MAX_READ: u64 = 16 * 1024 * 1024;
-
-/// Why something between boxes did not work. `code` is what crosses the
-/// wire and what the web app shows a sentence for.
-#[derive(Debug, thiserror::Error)]
-pub enum MeshError {
-    #[error("the connection closed")]
-    Closed,
-    #[error("the other box did not answer in time")]
-    Timeout,
-    #[error("the other box spoke something else")]
-    Protocol,
-    #[error("another box answered at that name")]
-    WrongBox,
-    #[error("a signature did not check out")]
-    BadSignature,
-    #[error("{0} answers with a different key than before")]
-    KeyChanged(String),
-    #[error("the other box refused: {0}")]
-    Refused(String),
-    #[error("the other box said: {0}")]
-    Remote(String),
-    #[error("{0} could not be reached")]
-    Unreachable(String),
-    #[error("the box's records could not be read or written")]
-    Store,
-    #[error("no such share or file")]
-    NotFound,
-    #[error("not allowed")]
-    Forbidden,
-    #[error("that is not an address like name@box")]
-    BadAddress,
-    #[error("the file cannot be edited together")]
-    Open(#[from] OpenError),
-    #[error("the file is too large to send")]
-    TooLarge,
-}
-
-impl MeshError {
-    pub(crate) fn code(&self) -> &'static str {
-        match self {
-            MeshError::Closed => "closed",
-            MeshError::Timeout => "timeout",
-            MeshError::Protocol => "protocol",
-            MeshError::WrongBox => "wrong-box",
-            MeshError::BadSignature => "bad-signature",
-            MeshError::KeyChanged(_) => "key-changed",
-            MeshError::Refused(_) => "refused",
-            MeshError::Remote(_) => "remote",
-            MeshError::Unreachable(_) => "unreachable",
-            MeshError::Store => "store",
-            MeshError::Forbidden => "forbidden",
-            MeshError::BadAddress => "bad-address",
-            MeshError::Open(OpenError::NotText) => "not-text",
-            MeshError::Open(OpenError::TooLarge) | MeshError::TooLarge => "too-large",
-            MeshError::Open(OpenError::Folder) => "folder",
-            MeshError::NotFound | MeshError::Open(_) => "not-found",
-        }
-    }
-}
-
-/// A request one box makes of another.
-#[derive(Debug, Serialize, Deserialize)]
-#[serde(tag = "op", rename_all = "camelCase", rename_all_fields = "camelCase")]
-pub enum Op {
-    /// Owner's box to recipient's: a share for someone there.
-    Offer {
-        share: String,
-        owner: String,
-        owner_name: String,
-        recipient: String,
-        name: String,
-        file: FileId,
-        folder: bool,
-        size: u64,
-        perm: Perm,
-    },
-    /// Owner's box: the share is gone.
-    Revoke { share: String },
-    /// Owner's box: the share now allows this.
-    Perm { share: String, perm: Perm },
-    /// Recipient's box: the person took it.
-    Accept { share: String },
-    /// Recipient's box: the person turned it down.
-    Decline { share: String },
-    /// Recipient's box: carry this text file's document on the link.
-    Open { share: String, file: FileId },
-    /// Recipient's box: stop carrying it.
-    Close { share: String, file: FileId },
-    /// Recipient's box: what is in the shared folder (or a folder in it).
-    List {
-        share: String,
-        folder: Option<FileId>,
-    },
-    /// Recipient's box: a file's bytes.
-    Read { share: String, file: FileId },
-    /// Recipient's box: a file's name and size.
-    Stat { share: String, file: FileId },
-}
 
 /// The person signed in, as the mesh needs them.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -164,11 +62,6 @@ impl Person {
         }
     }
 }
-
-/// Offers from one box that may wait unanswered at once. Offers are taken
-/// for anyone, known here or not, so that a share does not tell another box
-/// who has an account here; this keeps a box from filling the table.
-const UNANSWERED: u64 = 500;
 
 /// Opens a connection to the box at a name. The real one is
 /// [`dial::Dialer`]; tests connect boxes in memory.
@@ -310,10 +203,7 @@ impl Mesh {
         address: &str,
         perm: Perm,
     ) -> Result<Outgoing, MeshError> {
-        let (_, remote) = split_address(address).ok_or(MeshError::BadAddress)?;
-        if remote == self.name || perm == Perm::None {
-            return Err(MeshError::BadAddress);
-        }
+        let remote = Sent::remote(address, &self.name, perm)?;
         let store = self.hub.store();
         let info = store
             .stat(file)
@@ -326,7 +216,7 @@ impl Mesh {
             id: identity::random_id(),
             owner: owner.login.clone(),
             owner_address: format!("{}@{}", owner.public, self.name),
-            owner_name: owner.name.chars().take(120).collect(),
+            owner_name: Offer::clip(&owner.name, 120),
             file_id: file,
             name: info.name,
             folder: info.folder,
@@ -423,11 +313,7 @@ impl Mesh {
             .filter(|s| s.owner == owner)
             .ok_or(MeshError::NotFound)?;
         self.db.set_out_perm(id, perm).map_err(store_err)?;
-        let access = if perm == Perm::Edit {
-            Access::Write
-        } else {
-            Access::Read
-        };
+        let access = Access::from(perm);
         for l in self.links_to(&s.remote) {
             // Every document of this share the other box has open.
             for f in self.files_open_by(&l, id) {
@@ -448,67 +334,33 @@ impl Mesh {
         let Some(s) = self.db.outgoing(share) else {
             return Vec::new();
         };
-        let mut out = Vec::new();
-        let mut candidates = vec![s.file_id];
-        if s.folder {
-            candidates.extend(self.descendants(s.file_id));
-        }
-        for f in candidates {
-            let n = doc_name(&s.id, f);
-            if l.carries(&n) {
-                out.push(n);
-            }
-        }
-        out
+        Self::tree(&s)
+            .files(|folder| self.hub.store().list(folder).unwrap_or_default())
+            .into_iter()
+            .map(|file| DocFrame::name_of(&s.id, file))
+            .filter(|name| l.carries(name))
+            .collect()
     }
 
-    fn descendants(&self, folder: FileId) -> Vec<FileId> {
-        let mut out = Vec::new();
-        let mut todo = vec![folder];
-        while let Some(f) = todo.pop() {
-            if out.len() > 10_000 {
-                break;
-            }
-            for c in self.hub.store().list(f).unwrap_or_default() {
-                if c.folder {
-                    todo.push(c.id);
-                }
-                out.push(c.id);
-            }
+    fn tree(share: &Outgoing) -> Tree {
+        Tree {
+            root: share.file_id,
+            folder: share.folder,
         }
-        out
     }
 
     /// Whether `file` is the shared file or inside the shared folder.
     fn within(&self, s: &Outgoing, file: FileId) -> bool {
-        if file == s.file_id {
-            return true;
-        }
-        if !s.folder {
-            return false;
-        }
-        let mut at = file;
-        for _ in 0..64 {
-            match self
-                .hub
-                .store()
-                .stat(at)
-                .ok()
-                .flatten()
-                .and_then(|i| i.parent)
-            {
-                Some(p) if p == s.file_id => return true,
-                Some(p) => at = p,
-                None => return false,
-            }
-        }
-        false
+        Self::tree(s).holds(file, |at| {
+            let info = self.hub.store().stat(at).ok().flatten()?;
+            info.parent
+        })
     }
 
     /// What `login` may do with `file` when `login` is a person on another
     /// box (`bob@boxb`). The cloud's store asks this for such logins.
     pub fn guest_access(&self, login: &str, file: FileId) -> Perm {
-        let Some((_, remote)) = split_address(login) else {
+        let Some((_, remote)) = Address::split(login) else {
             return Perm::None;
         };
         self.db
@@ -621,11 +473,7 @@ impl Mesh {
                 file,
             })
             .await?;
-        let name = v["name"].as_str().unwrap_or("file").to_string();
-        let data = B64
-            .decode(v["data"].as_str().unwrap_or(""))
-            .map_err(|_| MeshError::Protocol)?;
-        Ok((name, data))
+        FileReply::decode(&v)
     }
 
     /// Open this box's copy of a shared text file for `login`, and keep it
@@ -641,18 +489,14 @@ impl Mesh {
             return Err(MeshError::Forbidden);
         }
         let doc = self.hub.open(DocKey::Copy(id.into(), file)).await?;
-        let access = if s.perm == Perm::Edit {
-            Access::Write
-        } else {
-            Access::Read
-        };
+        let access = Access::from(s.perm);
         self.keep(s, file, doc.clone());
         Ok((doc, access))
     }
 
     /// Start the task that keeps a copy linked, unless one runs.
     fn keep(self: &Arc<Self>, s: Incoming, file: FileId, doc: Arc<Doc>) {
-        let name = doc_name(&s.id, file);
+        let name = DocFrame::name_of(&s.id, file);
         if !lock(&self.keepers).insert(name.clone()) {
             return;
         }
@@ -667,7 +511,7 @@ impl Mesh {
     /// open, reconnecting when the link drops; marks it unsynced while it
     /// is edited apart.
     async fn keeper(self: &Arc<Self>, s: &Incoming, file: FileId, doc: Arc<Doc>) {
-        let name = doc_name(&s.id, file);
+        let name = DocFrame::name_of(&s.id, file);
         let mut changes = doc.room.watch();
         changes.borrow_and_update();
         let mut idle = 0;
@@ -716,7 +560,7 @@ impl Mesh {
         doc: &Arc<Doc>,
     ) -> Result<Arc<Link>, MeshError> {
         let l = self.link(&s.remote).await?;
-        let name = doc_name(&s.id, file);
+        let name = DocFrame::name_of(&s.id, file);
         if !l.carries(&name) {
             // The owner's box starts sending as soon as it has the request,
             // possibly before its answer arrives; hold that until attached.
@@ -759,29 +603,25 @@ impl Mesh {
                 size,
                 perm,
             } => {
-                let (login, host) = split_address(&recipient).ok_or(MeshError::BadAddress)?;
-                let (_, owner_host) = split_address(&owner).ok_or(MeshError::BadAddress)?;
-                // A box can only offer its own people's files, to this box.
-                if host != self.name
-                    || owner_host != peer
-                    || share.len() > 64
-                    || !share.bytes().all(|b| b.is_ascii_alphanumeric())
-                {
-                    return Err(MeshError::Forbidden);
-                }
-                if self.db.incoming(&share).is_none() && self.db.unanswered_from(peer) >= UNANSWERED
+                let offer = Offer {
+                    share: &share,
+                    owner: &owner,
+                    recipient: &recipient,
+                };
+                let login = offer.login(&self.name, peer)?.to_string();
+                if self.db.incoming(&share).is_none()
+                    && Offer::too_many(self.db.unanswered_from(peer))
                 {
                     return Err(MeshError::TooLarge);
                 }
-                let clip = |s: String, n: usize| s.chars().take(n).collect::<String>();
                 self.db
                     .offer(&Incoming {
                         id: share,
                         remote: peer.into(),
                         owner_remote: owner,
-                        owner_name: clip(owner_name, 120),
-                        recipient: login.into(),
-                        name: clip(name, 255),
+                        owner_name: Offer::clip(&owner_name, 120),
+                        recipient: login,
+                        name: Offer::clip(&name, 255),
                         file_id: file,
                         folder,
                         size,
@@ -829,16 +669,12 @@ impl Mesh {
                     return Err(MeshError::NotFound);
                 }
                 let doc = self.hub.open(DocKey::File(file)).await?;
-                let access = if s.perm == Perm::Edit {
-                    Access::Write
-                } else {
-                    Access::Read
-                };
-                l.attach(&doc_name(&share, file), doc, access);
+                let access = Access::from(s.perm);
+                l.attach(&DocFrame::name_of(&share, file), doc, access);
                 Ok(json!({ "perm": s.perm }))
             }
             Op::Close { share, file } => {
-                l.detach(&doc_name(&share, file));
+                l.detach(&DocFrame::name_of(&share, file));
                 Ok(json!({}))
             }
             Op::List { share, folder } => self.peer_list(peer, &share, folder),
@@ -885,7 +721,7 @@ pub fn start(cloud: &Arc<crate::cloud::Cloud>, opts: Options) -> std::io::Result
     use crate::cloud::collab::store_impl::CloudStore;
     use tokio::sync::broadcast::error::RecvError;
 
-    if !identity::valid_box_name(&opts.name) {
+    if !Address::valid_box_name(&opts.name) {
         return Err(std::io::Error::new(
             std::io::ErrorKind::InvalidInput,
             format!("{:?} is not a box name other boxes can reach", opts.name),

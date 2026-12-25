@@ -7,75 +7,19 @@
 //! actix error is not Send and must never be made there.
 
 use crate::sheets::{archive, excel, store, store::Store};
-use actix_web::{web, HttpResponse};
-use serde::Deserialize;
+use actix_web::{body::MessageBody, error::BlockingError, web, HttpResponse};
+use losos_workbook_core::archive::limits::ArchiveLimit;
+use losos_workbook_core::download::Download;
+use losos_workbook_core::excel::limits::ExcelLimit;
+use losos_workbook_core::requests::{
+    CellInput, FieldInput, MdxInput, MergeInput, Named, RenameInput, RowShiftInput, SheetInput,
+    StylesInput, UnmergeInput,
+};
 use serde_json::{json, Value};
 use std::path::PathBuf;
 
 mod routes;
 use routes::Routes;
-
-#[derive(Deserialize)]
-struct Named {
-    name: String,
-}
-
-#[derive(Deserialize)]
-struct FieldInput {
-    name: String,
-    kind: String,
-}
-
-#[derive(Deserialize)]
-struct CellInput {
-    row: u64,
-    field: String,
-    value: Value,
-}
-
-#[derive(Deserialize)]
-struct SheetInput {
-    name: Option<String>,
-    #[serde(rename = "frozenRow")]
-    frozen_row: Option<bool>,
-    #[serde(rename = "frozenColumn")]
-    frozen_column: Option<bool>,
-}
-
-#[derive(Deserialize)]
-struct RenameInput {
-    name: String,
-}
-
-#[derive(Deserialize)]
-struct StylesInput {
-    changes: Value,
-}
-
-#[derive(Deserialize)]
-struct RowShiftInput {
-    row: u64,
-    direction: String,
-}
-
-#[derive(Deserialize)]
-struct MergeInput {
-    row: u64,
-    field: String,
-    rowspan: u64,
-    colspan: u64,
-}
-
-#[derive(Deserialize)]
-struct UnmergeInput {
-    row: u64,
-    field: String,
-}
-
-#[derive(Deserialize)]
-struct MdxInput {
-    source: String,
-}
 
 fn bad(message: impl Into<String>) -> HttpResponse {
     HttpResponse::BadRequest().json(json!({ "error": message.into() }))
@@ -308,28 +252,39 @@ async fn remove_chart(
     .await
 }
 
+/// What a request is answered with.
+struct Reply;
+
+impl Reply {
+    /// A file made on the blocking pool, as a download named after `id`.
+    fn download<T: MessageBody + 'static>(
+        format: Download,
+        id: &str,
+        made: Result<Result<T, String>, BlockingError>,
+    ) -> HttpResponse {
+        match made {
+            Ok(Ok(body)) => HttpResponse::Ok()
+                .content_type(format.content_type())
+                .insert_header(("Content-Disposition", format.disposition(id)))
+                .body(body),
+            Ok(Err(message)) => bad(message),
+            Err(_) => HttpResponse::InternalServerError().finish(),
+        }
+    }
+}
+
 async fn export_csv(data: web::Data<PathBuf>, path: web::Path<(String, String)>) -> HttpResponse {
     let (dir, id, sheet) = {
         let (id, sheet) = path.into_inner();
         (data.as_ref().clone(), id, sheet)
     };
-    let filename = format!("{sheet}.csv");
+    let filename = sheet.clone();
     let csv = web::block(move || {
         let store = Store::open(&dir, &id)?;
         store.csv(&sheet)
     })
     .await;
-    match csv {
-        Ok(Ok(text)) => HttpResponse::Ok()
-            .content_type("text/csv; charset=utf-8")
-            .insert_header((
-                "Content-Disposition",
-                format!("attachment; filename=\"{filename}\""),
-            ))
-            .body(text),
-        Ok(Err(message)) => bad(message),
-        Err(_) => HttpResponse::InternalServerError().finish(),
-    }
+    Reply::download(Download::Csv, &filename, csv)
 }
 
 async fn add_field(
@@ -413,12 +368,11 @@ async fn shift_row(
         let (id, sheet) = path.into_inner();
         (data.as_ref().clone(), id, sheet)
     };
-    let RowShiftInput { row, direction } = body.into_inner();
-    let insert = match direction.as_str() {
-        "insert" => true,
-        "delete" => false,
-        _ => return bad("direction must be insert or delete"),
+    let insert = match body.inserts() {
+        Ok(insert) => insert,
+        Err(e) => return bad(e),
     };
+    let row = body.row;
     answer(move || {
         let mut store = Store::open(&dir, &id)?;
         store.shift_row(&sheet, row, insert)
@@ -458,51 +412,21 @@ async fn export(data: web::Data<PathBuf>, id: web::Path<String>) -> HttpResponse
         std::fs::read(file.path()).map_err(|e| e.to_string())
     })
     .await;
-    match bytes {
-        Ok(Ok(bytes)) => HttpResponse::Ok()
-            .content_type("application/x-tar+xz")
-            .insert_header((
-                "Content-Disposition",
-                format!("attachment; filename=\"{filename}.sheets\""),
-            ))
-            .body(bytes),
-        Ok(Err(message)) => bad(message),
-        Err(_) => HttpResponse::InternalServerError().finish(),
-    }
+    Reply::download(Download::Sheets, &filename, bytes)
 }
 
 async fn export_xlsx(data: web::Data<PathBuf>, id: web::Path<String>) -> HttpResponse {
     let (dir, id) = (data.as_ref().clone(), id.into_inner());
     let filename = id.clone();
     let bytes = web::block(move || super::export::workbook_to_xlsx(&dir, &id)).await;
-    match bytes {
-        Ok(Ok(bytes)) => HttpResponse::Ok()
-            .content_type("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
-            .insert_header((
-                "Content-Disposition",
-                format!("attachment; filename=\"{filename}.xlsx\""),
-            ))
-            .body(bytes),
-        Ok(Err(message)) => bad(message),
-        Err(_) => HttpResponse::InternalServerError().finish(),
-    }
+    Reply::download(Download::Xlsx, &filename, bytes)
 }
 
 async fn export_ods(data: web::Data<PathBuf>, id: web::Path<String>) -> HttpResponse {
     let (dir, id) = (data.as_ref().clone(), id.into_inner());
     let filename = id.clone();
     let bytes = web::block(move || super::export::workbook_to_ods(&dir, &id)).await;
-    match bytes {
-        Ok(Ok(bytes)) => HttpResponse::Ok()
-            .content_type("application/vnd.oasis.opendocument.spreadsheet")
-            .insert_header((
-                "Content-Disposition",
-                format!("attachment; filename=\"{filename}.ods\""),
-            ))
-            .body(bytes),
-        Ok(Err(message)) => bad(message),
-        Err(_) => HttpResponse::InternalServerError().finish(),
-    }
+    Reply::download(Download::Ods, &filename, bytes)
 }
 
 async fn import_excel(
@@ -510,7 +434,7 @@ async fn import_excel(
     query: web::Query<Named>,
     body: web::Bytes,
 ) -> HttpResponse {
-    if body.len() as u64 > excel::MAX_EXCEL {
+    if body.len() as u64 > ExcelLimit::File as u64 {
         return bad("spreadsheet is too large");
     }
     let (dir, name, bytes) = (
@@ -535,7 +459,7 @@ async fn import_excel(
 }
 
 async fn import_sheets(data: web::Data<PathBuf>, body: web::Bytes) -> HttpResponse {
-    if body.len() as u64 > archive::MAX_INPUT {
+    if body.len() as u64 > ArchiveLimit::Input as u64 {
         return bad(".sheets file is too large");
     }
     let (dir, bytes) = (data.as_ref().clone(), body.to_vec());

@@ -69,6 +69,9 @@ pkgs.testers.nixosTest {
         machine.succeed("systemctl start losos-search-index.service")
 
     machine.wait_for_unit("sockets.target")
+    # The timer's first pass is due three minutes after boot. On a slow machine
+    # that is mid-test, and it would take the changes a pass here must report.
+    machine.succeed("systemctl stop losos-search-index.timer")
 
     with subtest("before the owner's folder exists, the index pass succeeds and finds nothing"):
         index()

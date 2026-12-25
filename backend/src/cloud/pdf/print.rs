@@ -3,6 +3,7 @@
 //! and none of the cloud's files), and the PDF comes back on it.
 
 use super::PdfError;
+use losos_cloud_core::pdf::Made;
 use std::io::{Read, Write};
 use std::os::unix::net::UnixStream;
 use std::path::Path;
@@ -29,15 +30,10 @@ impl Maker<'_> {
         stream.shutdown(std::net::Shutdown::Write).map_err(failed)?;
         let mut out = Vec::new();
         stream
-            .take((128 << 20) + 1)
+            .take(Made::limit() + 1)
             .read_to_end(&mut out)
             .map_err(failed)?;
-        if out.len() > 128 << 20 {
-            return Err(PdfError::Failed("the PDF is over 128 MiB".to_string()));
-        }
-        if !out.starts_with(b"%PDF-") {
-            return Err(PdfError::Failed("the maker gave no PDF".to_string()));
-        }
+        Made::check(&out).map_err(|why| PdfError::Failed(why.to_string()))?;
         Ok(out)
     }
 }

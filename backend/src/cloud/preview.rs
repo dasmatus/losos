@@ -11,25 +11,12 @@ use crate::cloud::Cloud;
 use actix_web::http::header;
 use actix_web::{HttpRequest, HttpResponse};
 use image::{DynamicImage, ImageDecoder, ImageReader};
+use losos_cloud_core::preview::{PictureLimit, Preview};
 use std::path::{Path, PathBuf};
-
-/// The sizes drawn; a request is rounded up to the next one.
-const SIZES: [u32; 4] = [64, 256, 512, 1024];
-/// Larger pictures than this are not decoded: a crafted file must not take
-/// the box's memory.
-const MAX_PIXELS: u64 = 80_000_000;
-const MAX_BYTES: u64 = 100 << 20;
 
 /// Whether the server can draw a thumbnail of this kind of file.
 pub(crate) fn can_preview(mime: &str) -> bool {
-    matches!(
-        mime,
-        "image/jpeg" | "image/png" | "image/gif" | "image/webp" | "image/bmp" | "image/tiff"
-    )
-}
-
-pub(crate) fn size_for(asked: u32) -> u32 {
-    SIZES.iter().copied().find(|s| *s >= asked).unwrap_or(1024)
+    Preview::can_draw(mime)
 }
 
 fn cache_dir(cloud: &Cloud, id: i64) -> PathBuf {
@@ -40,7 +27,7 @@ fn cache_dir(cloud: &Cloud, id: i64) -> PathBuf {
 /// carries (`photos` reads every tag from it), within the limits above.
 pub(crate) fn open_upright(src: &Path) -> Result<(DynamicImage, Option<Vec<u8>>), String> {
     let meta = std::fs::metadata(src).map_err(|e| e.to_string())?;
-    if meta.len() > MAX_BYTES {
+    if meta.len() > PictureLimit::Bytes.value() {
         return Err("too large".into());
     }
     let reader = ImageReader::open(src)
@@ -49,7 +36,7 @@ pub(crate) fn open_upright(src: &Path) -> Result<(DynamicImage, Option<Vec<u8>>)
         .map_err(|e| e.to_string())?;
     let mut decoder = reader.into_decoder().map_err(|e| e.to_string())?;
     let (w, h) = decoder.dimensions();
-    if u64::from(w) * u64::from(h) > MAX_PIXELS {
+    if PictureLimit::too_many_pixels(w, h) {
         return Err("too many pixels".into());
     }
     let orientation = decoder.orientation().ok();
@@ -88,8 +75,12 @@ pub fn serve(req: &HttpRequest, cloud: &Cloud, login: &str, id: i64, size: u32) 
     if e.dir || !can_preview(&e.mime) {
         return crate::cloud::api::store_error(&StoreError::NotFound);
     }
-    let size = size_for(size);
-    let tag = format!("\"p{}-{size}\"", e.etag);
+    let size = Preview::size_for(size);
+    let preview = Preview {
+        etag: &e.etag,
+        size,
+    };
+    let tag = preview.tag();
     if req
         .headers()
         .get(header::IF_NONE_MATCH)
@@ -99,8 +90,8 @@ pub fn serve(req: &HttpRequest, cloud: &Cloud, login: &str, id: i64, size: u32) 
         return HttpResponse::NotModified().finish();
     }
     let dir = cache_dir(cloud, id);
-    let jpg = dir.join(format!("{size}-{}.jpg", e.etag));
-    let png = dir.join(format!("{size}-{}.png", e.etag));
+    let jpg = dir.join(preview.file_name(false));
+    let png = dir.join(preview.file_name(true));
     let cached = if jpg.is_file() {
         std::fs::read(&jpg).ok().map(|b| (b, false))
     } else if png.is_file() {
@@ -135,19 +126,13 @@ pub fn serve(req: &HttpRequest, cloud: &Cloud, login: &str, id: i64, size: u32) 
 }
 
 /// Remove the cached pictures in `dir` that are not of content `etag`.
-/// Names are `<size>-<etag>.<ext>`.
 fn forget_older(dir: &std::path::Path, etag: &str) {
     let Ok(entries) = std::fs::read_dir(dir) else {
         return;
     };
     for entry in entries.flatten() {
         let name = entry.file_name();
-        let name = name.to_string_lossy();
-        let current = name
-            .split_once('-')
-            .and_then(|(_, rest)| rest.rsplit_once('.'))
-            .is_some_and(|(tag, _)| tag == etag);
-        if !current {
+        if !Preview::is_current(&name.to_string_lossy(), etag) {
             let _ = std::fs::remove_file(entry.path());
         }
     }
@@ -167,8 +152,8 @@ mod tests {
         assert!(!png);
         let back = image::load_from_memory(&bytes).unwrap();
         assert_eq!((back.width(), back.height()), (64, 32));
-        assert_eq!(size_for(100), 256);
-        assert_eq!(size_for(5000), 1024);
+        assert_eq!(Preview::size_for(100), 256);
+        assert_eq!(Preview::size_for(5000), 1024);
     }
 
     #[test]

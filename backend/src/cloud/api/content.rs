@@ -5,14 +5,8 @@ use super::{json_body, locked, ok, param, path_param, store_error, Call};
 use crate::cloud::dav::{receive, serve_file, Served};
 use crate::cloud::store::{Commit, StoreError};
 use actix_web::{web, HttpResponse};
-use serde::Deserialize;
+use losos_cloud_core::api::VersionRef;
 use serde_json::json;
-
-#[derive(Deserialize)]
-struct VersionRef {
-    id: i64,
-    mtime: i64,
-}
 
 impl Call<'_> {
     /// `files/content` and `files/versions…`.

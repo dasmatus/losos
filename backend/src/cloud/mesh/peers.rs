@@ -1,11 +1,10 @@
 //! What a peer may see of a share: its listing, a file's facts, a read.
 
 use super::db::{OutState, Outgoing};
-use super::{store_err, Mesh, MeshError, MAX_READ};
+use super::{store_err, Mesh, MeshError};
 use crate::cloud::collab::store::{FileId, FileInfo};
-use base64::engine::general_purpose::STANDARD as B64;
-use base64::Engine;
-use serde_json::{json, Value};
+use losos_cloud_core::mesh::FileReply;
+use serde_json::Value;
 
 impl Mesh {
     /// A shared folder's entries, for a peer.
@@ -70,14 +69,14 @@ impl Mesh {
                 if info.folder {
                     return Err(MeshError::NotFound);
                 }
-                if info.size > MAX_READ {
+                if info.size > FileReply::limit() {
                     return Err(MeshError::TooLarge);
                 }
                 Ok((info, store.read(file).map_err(store_err)?))
             })
             .await
             .map_err(store_err)??;
-        Ok(json!({ "name": read.0.name, "size": read.0.size, "data": B64.encode(read.1) }))
+        Ok(FileReply::encode(&read.0.name, read.0.size, &read.1))
     }
 
     pub(super) fn sent_to(&self, share: &str, peer: &str) -> Option<Outgoing> {

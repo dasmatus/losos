@@ -1,31 +1,6 @@
 use super::*;
 use std::os::unix::fs::PermissionsExt;
 
-#[test]
-fn addresses_are_kept_as_given_without_secrets() {
-    assert_eq!(
-        normalize(" webcal://feeds.example/tax.ics ").unwrap(),
-        "webcal://feeds.example/tax.ics"
-    );
-    assert_eq!(
-        normalize("https://x.edupage.org/timetable/ics?id=1&k=a b").unwrap(),
-        "https://x.edupage.org/timetable/ics?id=1&k=a%20b"
-    );
-    assert!(normalize("ftp://feeds.example/a.ics").is_err());
-    assert!(normalize("file:///etc/passwd").is_err());
-    assert!(normalize("https://me:secret@feeds.example/a.ics").is_err());
-    assert!(normalize("https://").is_err());
-    assert_eq!(
-        attempts("webcal://feeds.example/a.ics"),
-        vec!["https://feeds.example/a.ics", "http://feeds.example/a.ics"]
-    );
-    assert_eq!(
-        attempts("webcals://f.example/a"),
-        vec!["https://f.example/a"]
-    );
-    assert_eq!(attempts("http://f.example/a"), vec!["http://f.example/a"]);
-}
-
 /// A stand-in for curl that prints a body and the write-out line, so
 /// the parsing is tested without a network.
 fn fake_curl(dir: &Path, body: &str, tail: &str, code: i32) -> String {

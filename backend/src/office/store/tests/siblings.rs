@@ -76,21 +76,3 @@ fn rename_moves_the_id_with_the_name() {
         Err(StoreError::InvalidName)
     );
 }
-
-#[test]
-fn names() {
-    assert!(valid_name("Report (final).docx"));
-    assert!(valid_name("Zpráva.odt"));
-    for bad in [
-        "",
-        ".x",
-        "a/b",
-        "a\\b",
-        "a\nb",
-        " a",
-        "a ",
-        &"x".repeat(256),
-    ] {
-        assert!(!valid_name(bad), "{bad:?}");
-    }
-}

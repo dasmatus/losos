@@ -1,0 +1,11 @@
+[package]
+name = "losos-convert"
+version = "0.1.0"
+edition = "2021"
+publish = false
+authors = ["Matus Mastena <shadiness9530+ou1rlygj@pm.me>"]
+description = "Number conversions that saturate or clamp where `as` would wrap"
+license = "AGPL-3.0-or-later"
+
+[lints]
+workspace = true

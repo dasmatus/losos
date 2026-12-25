@@ -1,0 +1,26 @@
+[package]
+name = "losos-cloud-core"
+version = "0.1.0"
+edition = "2021"
+publish = false
+authors = ["Matus Mastena <shadiness9530+ou1rlygj@pm.me>"]
+description = "LosOS Cloud's rules: names, dates, line edits, photo tags and note scans, without I/O"
+license = "AGPL-3.0-or-later"
+
+[dependencies]
+losos-convert = { path = "../convert" }
+base64 = { version = "0.23", default-features = false, features = ["alloc"] }
+# "rc": a vault's notes share what was read from them with the cache.
+serde = { workspace = true, features = ["rc"] }
+serde_json = { workspace = true }
+thiserror = { workspace = true }
+similar = { version = "3", default-features = false, features = ["text"] }
+chrono = { version = "0.4", default-features = false, features = ["alloc"] }
+percent-encoding = { version = "2", default-features = false, features = ["alloc"] }
+url = { version = "2", default-features = false }
+
+[dev-dependencies]
+httpdate = "1"
+
+[lints]
+workspace = true

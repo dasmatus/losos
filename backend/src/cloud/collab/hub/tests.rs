@@ -1,5 +1,5 @@
 use super::*;
-use crate::cloud::collab::room::Access;
+use crate::cloud::collab::room::{Access, MAX_TEXT};
 use crate::cloud::collab::store::MemStore;
 
 fn hub(store: &Arc<MemStore>, dir: &Path) -> Arc<Hub> {
@@ -144,23 +144,23 @@ async fn only_text_opens() {
     let h = hub(&store, &dir);
     assert!(matches!(
         h.open(DocKey::File(bin)).await,
-        Err(OpenError::NotText)
+        Err(OpenError::No(Unopenable::NotText))
     ));
     assert!(matches!(
         h.open(DocKey::File(folder)).await,
-        Err(OpenError::Folder)
+        Err(OpenError::No(Unopenable::Folder))
     ));
     assert!(matches!(
         h.open(DocKey::File(big)).await,
-        Err(OpenError::TooLarge)
+        Err(OpenError::No(Unopenable::TooLarge))
     ));
     assert!(matches!(
         h.open(DocKey::File(999)).await,
-        Err(OpenError::NotFound)
+        Err(OpenError::No(Unopenable::NotFound))
     ));
     assert!(matches!(
         h.open(DocKey::Copy("../x".into(), 1)).await,
-        Err(OpenError::BadKey)
+        Err(OpenError::No(Unopenable::BadKey))
     ));
 }
 

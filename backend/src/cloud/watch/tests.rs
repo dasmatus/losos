@@ -1,6 +1,7 @@
 use super::*;
 use crate::cloud::{Changed, Config};
 use std::fs;
+use std::time::Duration;
 use tokio::sync::broadcast::{error::TryRecvError, Receiver};
 
 fn cloud() -> (assert_fs::TempDir, Arc<Cloud>) {
@@ -38,40 +39,6 @@ fn next_change(changes: &mut Receiver<Changed>) -> Changed {
             Err(TryRecvError::Closed) => panic!("the changes channel closed"),
         }
     }
-}
-
-#[test]
-fn a_folder_covers_the_names_below_it() {
-    let mut p = Pending::default();
-    let now = Instant::now();
-    p.add("a", "x/y".into(), now);
-    p.add("a", "x".into(), now);
-    p.add("a", "xy".into(), now);
-    p.add("b", "x/y".into(), now);
-    assert_eq!(
-        p.take(),
-        vec![
-            ("a".into(), "x".into()),
-            ("a".into(), "xy".into()),
-            ("b".into(), "x/y".into())
-        ]
-    );
-    assert!(p.wait(now).is_none());
-}
-
-#[test]
-fn waiting_ends_when_quiet_or_after_the_cap() {
-    let mut p = Pending::default();
-    let t0 = Instant::now();
-    p.add("a", "f".into(), t0);
-    assert_eq!(p.wait(t0), Some(QUIET));
-    // Events every half second keep pushing the quiet point out, but
-    // never past the cap.
-    let late = (t0 + AT_MOST)
-        .checked_sub(Duration::from_millis(100))
-        .unwrap();
-    p.add("a", "f".into(), late);
-    assert_eq!(p.wait(late), Some(Duration::from_millis(100)));
 }
 
 #[test]

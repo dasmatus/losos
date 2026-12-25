@@ -1,0 +1,17 @@
+[package]
+name = "losos-office-core"
+version = "0.1.0"
+edition = "2021"
+publish = false
+authors = ["Matus Mastena <shadiness9530+ou1rlygj@pm.me>"]
+description = "LosOS Office's rules: kinds of document, their packages and what an import may hold"
+license = "AGPL-3.0-or-later"
+
+[dependencies]
+base64 = { version = "0.23", default-features = false, features = ["alloc"] }
+serde = { workspace = true }
+serde_json = { workspace = true }
+thiserror = { workspace = true }
+
+[lints]
+workspace = true

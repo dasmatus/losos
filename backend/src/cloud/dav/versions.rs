@@ -1,13 +1,14 @@
 //! `WebDAV`'s view of a file's earlier versions, as the desktop client asks.
 
 use super::{
-    depth, method_not_allowed, multistatus, options, parse_request, quoted, serve_file,
-    store_error, Ctx, Served, Target,
+    depth, method_not_allowed, multistatus, options, parse_request, serve_file, store_error, Ctx,
+    Served, Target,
 };
 use crate::cloud::store::StoreError;
-use crate::cloud::util::{encode_path, http_date, xml_escape};
-use crate::cloud::xml::{Name, PropRequest, Response, DAV, NC};
+use crate::cloud::util::encode_path;
+use crate::cloud::xml::Response;
 use actix_web::{web, HttpResponse};
+use losos_cloud_core::dav::{Earlier, VersionAsk};
 
 // ── Versions ────────────────────────────────────────────────────────────────
 
@@ -21,14 +22,13 @@ impl Versions {
         body: web::Payload,
     ) -> HttpResponse {
         let store = &ctx.cloud.store;
-        let parts: Vec<&str> = target.rest.split('/').filter(|p| !p.is_empty()).collect();
-        match (method, parts.as_slice()) {
-            ("PROPFIND", ["versions", id]) => {
+        match VersionAsk::of(method, &target.rest) {
+            VersionAsk::List(id) => {
                 let req = match parse_request(body).await {
                     Ok(r) => r,
                     Err(r) => return *r,
                 };
-                let Ok(id) = id.parse::<i64>() else {
+                let Some(id) = id else {
                     return store_error(&StoreError::NotFound);
                 };
                 if let Err(e) = store.by_id(&target.owner, id) {
@@ -38,42 +38,19 @@ impl Versions {
                 let r = Response::collection(format!("{}/versions/{id}/", target.base));
                 let mut out = vec![r];
                 if depth(ctx.req) != Some(0) {
-                    for v in list {
-                        let mut r =
-                            Response::new(format!("{}/versions/{id}/{}", target.base, v.mtime));
-                        let names: Vec<Name> = match &req {
-                            PropRequest::Props(n) => n.clone(),
-                            _ => vec![
-                                Name::new(DAV, "getcontentlength"),
-                                Name::new(DAV, "getlastmodified"),
-                                Name::new(DAV, "getetag"),
-                            ],
+                    out.extend(list.iter().map(|v| {
+                        let version = Earlier {
+                            file: id,
+                            mtime: v.mtime,
+                            size: v.size,
                         };
-                        for n in names {
-                            let value = match (n.ns.as_str(), n.local.as_str()) {
-                                (DAV, "getcontentlength") => Some(v.size.to_string()),
-                                (DAV, "getlastmodified") => Some(http_date(v.mtime)),
-                                (DAV, "getetag") => {
-                                    Some(xml_escape(&quoted(&format!("v{id}-{}", v.mtime))))
-                                }
-                                (NC, "has-preview") => Some("false".into()),
-                                (DAV, "resourcetype") | (NC, "version-label") => {
-                                    Some(String::new())
-                                }
-                                _ => None,
-                            };
-                            match value {
-                                Some(val) => r.found.push((n, val)),
-                                None => r.missing.push(n),
-                            }
-                        }
-                        out.push(r);
-                    }
+                        version.response(&target.base, &req)
+                    }));
                 }
                 multistatus(&out)
             }
-            ("GET" | "HEAD", ["versions", id, mtime]) => {
-                let (Ok(id), Ok(mtime)) = (id.parse::<i64>(), mtime.parse::<i64>()) else {
+            VersionAsk::Download(version) => {
+                let Some((id, mtime)) = version else {
                     return store_error(&StoreError::NotFound);
                 };
                 let e = match store.by_id(&target.owner, id) {
@@ -95,8 +72,8 @@ impl Versions {
                     Err(e) => store_error(&e),
                 }
             }
-            ("MOVE", ["versions", id, mtime]) => {
-                let (Ok(id), Ok(mtime)) = (id.parse::<i64>(), mtime.parse::<i64>()) else {
+            VersionAsk::Restore(version) => {
+                let Some((id, mtime)) = version else {
                     return store_error(&StoreError::NotFound);
                 };
                 match store.restore_version(&target.owner, id, mtime) {
@@ -107,13 +84,13 @@ impl Versions {
                     Err(e) => store_error(&e),
                 }
             }
-            ("PROPFIND", _) => {
+            VersionAsk::Folder => {
                 let r =
                     Response::collection(format!("{}/{}", target.base, encode_path(&target.rest)));
                 multistatus(&[r])
             }
-            ("OPTIONS", _) => options(),
-            _ => method_not_allowed(),
+            VersionAsk::Options => options(),
+            VersionAsk::Refused => method_not_allowed(),
         }
     }
 }

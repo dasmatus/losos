@@ -85,13 +85,21 @@ fn half_a_position_or_an_unset_clock_is_nothing() {
 }
 
 #[test]
-fn the_make_is_said_once() {
-    assert_eq!(
-        camera(Some("Canon".into()), Some("Canon EOS R6".into())).as_deref(),
-        Some("Canon EOS R6")
-    );
-    assert_eq!(
-        camera(Some("Apple".into()), Some("iPhone 15".into())).as_deref(),
-        Some("Apple iPhone 15")
-    );
+fn the_tags_left_out_go_by_the_readers_names() {
+    for tag in [
+        Tag::MakerNote,
+        Tag::JPEGInterchangeFormat,
+        Tag::JPEGInterchangeFormatLength,
+        Tag::ExifVersion,
+        Tag::FlashpixVersion,
+        Tag::InteroperabilityIndex,
+        Tag::InteroperabilityVersion,
+        Tag::ComponentsConfiguration,
+        Tag::StripOffsets,
+        Tag::StripByteCounts,
+    ] {
+        assert!(!Field::listed(&tag.to_string(), None), "{tag}");
+    }
+    assert_eq!(Tag::Make.to_string(), "Make");
+    assert_eq!(Tag::Model.to_string(), "Model");
 }
