@@ -1,13 +1,9 @@
 {
   "backend/access-core/src/client.rs": {
-    "inline-test": 1,
     "open-field": 1
   },
   "backend/access-core/src/envelope.rs": {
     "open-field": 4
-  },
-  "backend/access-core/src/envelope/replay.rs": {
-    "inline-test": 1
   },
   "backend/access-core/src/gateway/check/anchors.rs": {
     "open-field": 7
@@ -49,7 +45,6 @@
     "open-field": 5
   },
   "backend/access-core/src/gateway/pin.rs": {
-    "inline-test": 1,
     "open-field": 1
   },
   "backend/access-core/src/gateway/tpm/attest.rs": {
@@ -71,11 +66,9 @@
     "open-field": 1
   },
   "backend/access-core/src/gateway/uki.rs": {
-    "inline-test": 1,
     "open-field": 1
   },
   "backend/access-core/src/path.rs": {
-    "inline-test": 1,
     "open-field": 1
   },
   "backend/access-core/src/tokens/book.rs": {

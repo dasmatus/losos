@@ -6737,6 +6737,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "losos-docker-ports"
+version = "0.1.0"
+dependencies = [
+ "serde_json",
+ "signal-hook",
+]
+
+[[package]]
 name = "losos-edge-graph"
 version = "0.1.0"
 dependencies = [

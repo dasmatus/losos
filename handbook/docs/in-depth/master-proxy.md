@@ -237,7 +237,8 @@ switched on.
 This is also how a LAN with no internet pools storage through an edge. A box
 grows its own disk without any edge (**Use the reserve** on the Storage pane,
 Local mode), and a Docker Swarm mesh can now start or join on the LAN with no
-edge at all (**Settings → Mesh → Docker Swarm** or `/api/swarm/*`). Pooling
+edge at all (**Settings → Mesh → Docker Swarm** or
+[the box's API](../reference/api.md)). Pooling
 across boxes through an edge is the mesh, though, and that edge runs the
 Swarm manager, Hivemind and the registrar. So an edge on a LAN PC is what
 makes edge-routed pooling and the tunnel work on an offline site. The WAN can

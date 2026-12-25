@@ -237,7 +237,8 @@ sieti", len čo edge odpovie, a zdieľanie sa dá zapnúť.
 Takto si úložisko spája aj LAN bez internetu cez edge. Zariadenie si zväčší
 vlastný disk aj bez akéhokoľvek edge (**Použiť rezervu** na paneli Úložisko,
 režim Local) a Docker Swarm mesh sa teraz môže spustiť alebo pripojiť v LAN
-celkom bez edge (**Nastavenia → Mesh → Docker Swarm** alebo `/api/swarm/*`).
+celkom bez edge (**Nastavenia → Mesh → Docker Swarm** alebo
+[API zariadenia](../reference/api.md)).
 Spájanie naprieč zariadeniami cez edge je však mesh a ten edge prevádzkuje
 správcu Swarmu, Hivemind a registrar. Edge na PC v LAN je teda to, vďaka čomu
 funguje spájanie cez edge a tunel v offline lokalite. WAN môžete odpojiť,
