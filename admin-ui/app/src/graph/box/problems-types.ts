@@ -77,5 +77,6 @@ export interface ProblemSending {
 export interface ProblemSendInput {
   /** The digest of the report the person read; nothing else is sent in its place. */
   digest: string;
+  /** A note in the person's own words, sent with the report. */
   note?: string | null;
 }

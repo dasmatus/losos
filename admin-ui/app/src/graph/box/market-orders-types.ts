@@ -9,12 +9,17 @@ export interface Market {
   reason: string | null;
   listings: MarketShelfListing[] | null;
   account: MarketAccount | null;
+  /** Schizo mode is on, so the market is off for this box. Absent otherwise. */
+  schizo: boolean | null;
 }
 
 export interface MarketShelfListing {
   id: string;
+  /** storage, compute or vm. */
   kind: string;
+  /** What one of it is: GiB-month, vCPU-hour or replica-month. */
   unit: string;
+  /** Minor units of the currency for one unit. */
   unit_price: number;
   currency: string;
   available: number;
@@ -84,8 +89,11 @@ export interface VmUpload {
 
 export interface MarketOwnListing {
   id: string;
+  /** storage, compute or vm. */
   kind: string;
+  /** What one of it is: GiB-month, vCPU-hour or replica-month. */
   unit: string;
+  /** Minor units of the currency for one unit. */
   unit_price: number;
   capacity: number;
   available: number;
@@ -104,6 +112,7 @@ export interface MarketAccountEntitlements {
 
 export interface MarketOrder {
   id: string;
+  /** storage, compute or vm. */
   kind: string;
   unit: string;
   quantity: number;
@@ -113,6 +122,7 @@ export interface MarketOrder {
   fee_offset: number | null;
   seller_net: number;
   currency: string;
+  /** pending, paid or expired. */
   status: string;
   created_at: number;
   paid_at: number | null;

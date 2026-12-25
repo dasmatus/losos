@@ -14,7 +14,7 @@ fn a_page_changes_one_part_at_a_time_and_survives_a_restart() {
     profiles
         .set_page("eva", change(written), || Ok(true))
         .unwrap();
-    let words = json!({ "words": { "title": "About the garden", "body": "Beans.\r\nMore beans." }, "showcases": ["words", "accolades"] });
+    let words = json!({ "accolades": null, "words": { "title": "About the garden", "body": "Beans.\r\nMore beans." }, "showcases": ["words", "accolades"] });
     profiles
         .set_page("eva", change(words), || Ok(true))
         .unwrap();
