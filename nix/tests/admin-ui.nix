@@ -97,6 +97,7 @@ ui.overrideAttrs (old: {
             ../../backend/src/forum/graph
             ../../backend/src/logs/logs.graphql
             ../../backend/src/calls/calls.graphql
+            ../../edge/graph/graphql-manage
           ];
         }
       }";

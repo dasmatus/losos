@@ -9,23 +9,13 @@ import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select"
 import { Spinner } from "@/components/ui/progress";
 import { Textarea } from "@/components/ui/textarea";
 import { toast } from "@/components/ui/toast";
-import {
-  ApiError,
-  claimGateway,
-  clearGatewayUplink,
-  draftGatewaySettings,
-  forgetGatewayBox,
-  getGatewaySettings,
-  isAbort,
-  leaveGatewayCluster,
-  setGatewayCluster,
-  setGatewayUplink,
-  type EdgeMarketSettings,
-  type EdgeSettings,
-  type GatewayCluster,
-  type GatewayMainRow,
-  type GatewaySettings,
-} from "@/lib/api";
+import { clusterLeave, clusterSet } from "@/graph/manage/cluster";
+import type { GatewayCluster } from "@/graph/manage/cluster-types";
+import { boxForget, gateway, uplinkClear, uplinkSet } from "@/graph/manage/gateway";
+import type { Gateway, GatewayHub, GatewayMainRow, GatewayPassport, GatewayUplink } from "@/graph/manage/gateway-types";
+import { settingsDraft } from "@/graph/manage/settings";
+import type { EdgeMarketSettingsInput, EdgeSettings, EdgeSettingsInput, GatewayEdge } from "@/graph/manage/settings-types";
+import { ApiError, claimGateway, isAbort } from "@/lib/api";
 import { useT } from "@/lib/i18n-react";
 import { Group, GroupCaption, PaneSection, Row, RowText, StackRow } from "@/screens/settings/rows";
 import { Alert as AlertIcon } from "@keyline-icons/react";
@@ -39,7 +29,7 @@ import { Hint } from "@/components/hint";
 type State =
   | { kind: "loading" }
   | { kind: "failed"; message: string }
-  | { kind: "ready"; settings: GatewaySettings };
+  | { kind: "ready"; settings: Gateway };
 
 function message(error: unknown): string {
   return error instanceof Error ? error.message : "";
@@ -53,7 +43,7 @@ export function GatewaySection() {
 
   React.useEffect(() => {
     const controller = new AbortController();
-    getGatewaySettings({ signal: controller.signal })
+    gateway({ signal: controller.signal })
       .then((settings) => setState({ kind: "ready", settings }))
       .catch((error: unknown) => {
         if (isAbort(error)) return;
@@ -89,12 +79,12 @@ export function GatewaySection() {
         </Group>
         <GroupCaption>{t("manage.gateway.noShell")}</GroupCaption>
       </PaneSection>
-      {settings.edge != null && (
+      {settings.edge !== null && (
         <EdgeSettingsGroup edge={settings.edge} claimed={settings.passport?.claimed ?? false} />
       )}
       {settings.uplink !== null && <Uplink uplink={settings.uplink} onChange={reload} />}
-      {settings.cluster != null && <Cluster joined={settings.cluster.joined} onChange={reload} />}
-      {(settings.main ?? []).length > 0 && <MainCluster rows={settings.main ?? []} />}
+      {settings.cluster !== null && <Cluster joined={settings.cluster.joined} onChange={reload} />}
+      {settings.main.length > 0 && <MainCluster rows={settings.main} />}
       {settings.enrolled.length > 0 && <Enrolled ids={settings.enrolled} onChange={reload} />}
     </>
   );
@@ -106,7 +96,7 @@ function Passport({
   passport,
   onClaimed,
 }: {
-  passport: NonNullable<GatewaySettings["passport"]>;
+  passport: GatewayPassport;
   onClaimed: () => void;
 }) {
   const t = useT();
@@ -296,30 +286,30 @@ function numOrUndefined(value: string): number | undefined {
   return Number.isFinite(n) ? n : undefined;
 }
 
-function strNum(value: number | undefined): string {
-  return value === undefined ? "" : String(value);
+function strNum(value: number | null | undefined): string {
+  return value == null ? "" : String(value);
 }
 
 function formFrom(measured: EdgeSettings): EdgeFormState {
-  const m = measured.market ?? {};
+  const m = measured.market;
   return {
     heartbeat_ttl_secs: strNum(measured.heartbeat_ttl_secs),
     reconcile_interval_secs: strNum(measured.reconcile_interval_secs),
-    fee_bps: strNum(m.fee_bps),
-    coin_fee_limit_bps: strNum(m.coin_fee_limit_bps),
-    offline_refund_after_secs: strNum(m.offline_refund_after_secs),
-    currency: m.currency ?? "",
-    direct_pay: m.direct_pay === true ? "true" : m.direct_pay === false ? "false" : "",
+    fee_bps: strNum(m?.fee_bps),
+    coin_fee_limit_bps: strNum(m?.coin_fee_limit_bps),
+    offline_refund_after_secs: strNum(m?.offline_refund_after_secs),
+    currency: m?.currency ?? "",
+    direct_pay: m?.direct_pay === true ? "true" : m?.direct_pay === false ? "false" : "",
   };
 }
 
-function payloadFrom(form: EdgeFormState): EdgeSettings {
-  const edge: EdgeSettings = {};
+function payloadFrom(form: EdgeFormState): EdgeSettingsInput {
+  const edge: EdgeSettingsInput = {};
   const heartbeat = numOrUndefined(form.heartbeat_ttl_secs);
   if (heartbeat !== undefined) edge.heartbeat_ttl_secs = heartbeat;
   const reconcile = numOrUndefined(form.reconcile_interval_secs);
   if (reconcile !== undefined) edge.reconcile_interval_secs = reconcile;
-  const market: EdgeMarketSettings = {};
+  const market: EdgeMarketSettingsInput = {};
   const feeBps = numOrUndefined(form.fee_bps);
   if (feeBps !== undefined) market.fee_bps = feeBps;
   const coinFeeLimit = numOrUndefined(form.coin_fee_limit_bps);
@@ -337,7 +327,7 @@ function EdgeSettingsGroup({
   edge,
   claimed,
 }: {
-  edge: NonNullable<GatewaySettings["edge"]>;
+  edge: GatewayEdge;
   claimed: boolean;
 }) {
   const t = useT();
@@ -359,7 +349,7 @@ function EdgeSettingsGroup({
     setProblem(null);
     setDraft(null);
     try {
-      const result = await draftGatewaySettings(payloadFrom(form));
+      const result = await settingsDraft({ input: { edge: payloadFrom(form) } });
       setDraft(result.settings);
     } catch (error) {
       setProblem(message(error));
@@ -368,15 +358,15 @@ function EdgeSettingsGroup({
     }
   };
 
-  const hint = (imageDefault: number | string | boolean | null): string =>
-    imageDefault === null
+  const hint = (imageDefault: number | string | boolean | null | undefined): string =>
+    imageDefault == null
       ? t("manage.edge.imageDefaultUnset")
       : t("manage.edge.imageDefault", { value: typeof imageDefault === "boolean" ? (imageDefault ? t("manage.edge.on") : t("manage.edge.off")) : imageDefault });
 
   const numField = (
     key: EdgeNumKey,
     label: string,
-    imageDefault: number | null,
+    imageDefault: number | null | undefined,
     bounds: { min?: number; max?: number } = {},
   ) => (
     <div>
@@ -398,7 +388,7 @@ function EdgeSettingsGroup({
     </div>
   );
 
-  const textField = (key: "currency", label: string, imageDefault: string | null, placeholder?: string) => (
+  const textField = (key: "currency", label: string, imageDefault: string | null | undefined, placeholder?: string) => (
     <div>
       <label htmlFor={`${base}-${key}`} className="mb-1.5 block text-[13px] font-medium">
         {label}
@@ -451,16 +441,16 @@ function EdgeSettingsGroup({
                   </Hint>
                 </legend>
                 <div className="grid gap-3 sm:grid-cols-2">
-                  {numField("fee_bps", t("manage.edge.marketFeeBps"), marketDefaults.fee_bps, { min: 0, max: 1_000 })}
-                  {numField("coin_fee_limit_bps", t("manage.edge.coinFeeLimit"), marketDefaults.coin_fee_limit_bps, {
+                  {numField("fee_bps", t("manage.edge.marketFeeBps"), marketDefaults?.fee_bps, { min: 0, max: 1_000 })}
+                  {numField("coin_fee_limit_bps", t("manage.edge.coinFeeLimit"), marketDefaults?.coin_fee_limit_bps, {
                     min: 0,
                     max: 10_000,
                   })}
-                  {numField("offline_refund_after_secs", t("manage.edge.offlineRefundAfter"), marketDefaults.offline_refund_after_secs, {
+                  {numField("offline_refund_after_secs", t("manage.edge.offlineRefundAfter"), marketDefaults?.offline_refund_after_secs, {
                     min: 3_600,
                     max: 30 * 86_400,
                   })}
-                  {textField("currency", t("manage.edge.currency"), marketDefaults.currency, "usd")}
+                  {textField("currency", t("manage.edge.currency"), marketDefaults?.currency, "usd")}
                   <div>
                     <label htmlFor={`${base}-direct_pay`} className="mb-1.5 block text-[13px] font-medium">
                       {t("manage.edge.directPay")}
@@ -471,7 +461,7 @@ function EdgeSettingsGroup({
                       onChange={(event) => set("direct_pay", event.target.value)}
                       className="w-full"
                     >
-                      <NativeSelectOption value="">{hint(marketDefaults.direct_pay)}</NativeSelectOption>
+                      <NativeSelectOption value="">{hint(marketDefaults?.direct_pay)}</NativeSelectOption>
                       <NativeSelectOption value="true">{t("manage.edge.on")}</NativeSelectOption>
                       <NativeSelectOption value="false">{t("manage.edge.off")}</NativeSelectOption>
                     </NativeSelect>
@@ -519,7 +509,7 @@ function Uplink({
   uplink,
   onChange,
 }: {
-  uplink: NonNullable<GatewaySettings["uplink"]>;
+  uplink: GatewayUplink;
   onChange: () => void;
 }) {
   const t = useT();
@@ -530,7 +520,7 @@ function Uplink({
   const clear = async () => {
     setBusy(true);
     try {
-      await clearGatewayUplink();
+      await uplinkClear();
       toast.done(t("manage.uplink.cleared"));
       onChange();
     } catch (error) {
@@ -591,7 +581,7 @@ function UplinkForm({
   onCancel,
   onSaved,
 }: {
-  initial: { id: string; registrarUrl: string; tunnelEndpoint: string } | null;
+  initial: GatewayHub | null;
   onCancel: () => void;
   onSaved: () => void;
 }) {
@@ -609,11 +599,13 @@ function UplinkForm({
     setBusy(true);
     setProblem(null);
     try {
-      await setGatewayUplink({
-        id: id.trim(),
-        token: token.trim(),
-        registrarUrl: registrarUrl.trim(),
-        tunnelEndpoint: tunnelEndpoint.trim(),
+      await uplinkSet({
+        input: {
+          id: id.trim(),
+          token: token.trim(),
+          registrarUrl: registrarUrl.trim(),
+          tunnelEndpoint: tunnelEndpoint.trim(),
+        },
       });
       toast.success(t("manage.uplink.saved"), t("manage.uplink.savedDetail"));
       onSaved();
@@ -694,7 +686,7 @@ function Cluster({ joined, onChange }: { joined: GatewayCluster | null; onChange
   const leave = async () => {
     setBusy(true);
     try {
-      await leaveGatewayCluster();
+      await clusterLeave();
       toast.done(t("manage.cluster.left"), t("manage.cluster.leftDetail"));
       onChange();
     } catch (error) {
@@ -781,9 +773,9 @@ function ClusterForm({ joining, onCancel, onSaved }: { joining: boolean; onCance
     setBusy(true);
     setProblem(null);
     try {
-      const joined = await setGatewayCluster(
-        joining ? { name: name.trim(), secret: secret.trim(), peer: peer.trim() } : { name: name.trim() },
-      );
+      const joined = await clusterSet({
+        input: joining ? { name: name.trim(), secret: secret.trim(), peer: peer.trim() } : { name: name.trim() },
+      });
       toast.success(
         t(joining ? "manage.cluster.joined" : "manage.cluster.started", { name: joined.name }),
         t("manage.cluster.syncs"),
@@ -873,7 +865,7 @@ function Enrolled({ ids, onChange }: { ids: string[]; onChange: () => void }) {
   const forget = async (id: string) => {
     setBusy(id);
     try {
-      await forgetGatewayBox(id);
+      await boxForget({ id });
       toast.done(t("manage.enrolled.forgot", { id }), t("manage.enrolled.forgotDetail"));
       onChange();
     } catch (error) {

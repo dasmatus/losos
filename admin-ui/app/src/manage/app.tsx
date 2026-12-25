@@ -21,18 +21,17 @@ import {
   useSidebar,
 } from "@/components/ui/sidebar";
 import { Toaster } from "@/components/ui/toast";
+import { boxes, statistics } from "@/graph/manage/boxes";
+import type { ManagedBox } from "@/graph/manage/boxes-types";
 import {
   ApiError,
   dropToken,
-  getEdgeStatistics,
-  getManagedBoxes,
   getToken,
   isAbort,
   isWellFormedToken,
   routeThrough,
   saveToken,
   subscribeAuth,
-  type ManagedBox,
 } from "@/lib/api";
 import { useT } from "@/lib/i18n-react";
 import { logoFor } from "@/lib/logo";
@@ -191,7 +190,7 @@ function KeyForm() {
     }
     setBusy(true);
     try {
-      await getManagedBoxes({ token: candidate });
+      await boxes({ token: candidate });
       saveToken(candidate);
     } catch (error) {
       if (error instanceof ApiError && error.status === 401) setProblem(t("manage.key.wrong"));
@@ -254,8 +253,8 @@ function BoxList() {
   React.useEffect(() => {
     const controller = new AbortController();
     const load = () =>
-      getManagedBoxes({ signal: controller.signal })
-        .then(({ boxes }) => setState({ kind: "ready", boxes }))
+      boxes({ signal: controller.signal })
+        .then((answer) => setState({ kind: "ready", boxes: answer.boxes }))
         .catch((error: unknown) => {
           if (isAbort(error)) return;
           setState({ kind: "failed", message: error instanceof Error ? error.message : "" });
@@ -269,12 +268,12 @@ function BoxList() {
     };
   }, [round]);
 
-  const statistics = useStatistics(loadStatistics);
+  const counted = useStatistics(loadStatistics);
 
   return (
     <>
       <PaneSection>
-        <StatisticsWidget state={statistics} to="/statistics" />
+        <StatisticsWidget state={counted} to="/statistics" />
       </PaneSection>
       <GatewaySection />
       <PaneHeader title={t("manage.boxes.title")} summary={t("manage.boxes.summary")} />
@@ -318,7 +317,7 @@ function BoxList() {
 
 /** Stable, so `useStatistics` does not start over on every render. */
 function loadStatistics(signal: AbortSignal): Promise<unknown> {
-  return getEdgeStatistics({ signal });
+  return statistics({ signal });
 }
 
 function seenAgo(t: ReturnType<typeof useT>, secs: number): string {
@@ -362,12 +361,12 @@ function BoxRow({ box, last }: { box: ManagedBox; last: boolean }) {
 
 function EdgeStatistics() {
   const t = useT();
-  const statistics = useStatistics(loadStatistics);
+  const counted = useStatistics(loadStatistics);
   return (
     <>
       <BackToBoxes />
       <PaneHeader title={t("statistics.title")} summary={t("manage.statistics.summary")} />
-      <StatisticsView state={statistics} />
+      <StatisticsView state={counted} />
     </>
   );
 }
