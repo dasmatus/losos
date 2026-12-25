@@ -1,8 +1,10 @@
 //! How a file is opened.
 
 use crate::guard::Guard;
+use crate::idle::Idle;
 use crate::wait::Wait;
 use crate::{beside::Beside, header::Header, Connection, Error, Result};
+use std::fs::File;
 use std::path::Path;
 use std::time::{Duration, Instant};
 
@@ -22,15 +24,18 @@ impl Open {
 
     /// Change nothing in the file. While such a connection is open, every
     /// other one this process opens to the same file only reads as well, so
-    /// a process that writes to a file must not open it this way.
+    /// a process that writes to a file must not open it this way. A shared
+    /// file is safe only with a reader that may write to it: one that may
+    /// not cannot hold its place, and the next to open thinks it is alone.
     #[must_use]
     pub fn read_only(mut self) -> Self {
         self.read_only = true;
         self
     }
 
-    /// Let other processes have the file open too. Every one of them must
-    /// open it this way: the engine takes the file for itself otherwise.
+    /// Let other processes have the file open too, or this one open it more
+    /// than once. All of them must open it this way: the engine takes the
+    /// file for itself otherwise.
     #[must_use]
     pub fn shared(mut self) -> Self {
         self.shared = true;
@@ -75,33 +80,53 @@ impl Open {
         let name = path
             .to_str()
             .ok_or_else(|| Error::file(path, "the path is not UTF-8"))?;
-        if !self.read_only {
-            Self::refuse_shrinking(path)?;
-        }
-        if !self.shared {
-            return self.connect(name);
-        }
         // A second process can meet the engine's note for sharing (`-tshm`)
         // half made and call the file damaged, so they come in one by one.
         let turn = Beside::of(path).folder()?;
         turn.lock()?;
+        Idle(path).refuse_kept_here()?;
+        if !self.shared && Idle(path).is_open_here() {
+            let why = "this program has it open already; use that connection, or Open::shared";
+            return Err(Error::Busy(format!("{name}: {why}")));
+        }
+        if !self.read_only && path.exists() {
+            Self::refuse_shrinking(&File::open(path)?, path)?;
+        }
+        if !self.shared {
+            let connection = self.connect(name)?;
+            Idle(path).refuse_journal()?;
+            return Ok(connection);
+        }
         let guard = Guard::take(path, self.read_only)?;
+        Idle(path).refuse_journal()?;
         if let Some(guard) = &guard {
-            guard.forget_the_log(path)?;
+            if guard.forget_the_log(path)? && self.read_only {
+                // The engine makes the note only for a writer, and without
+                // one a reader does not see what others write.
+                let mut writer = self.clone();
+                writer.read_only = false;
+                Self::look(&writer.connect(name)?)?;
+                Beside::of(path).give_back()?;
+            }
         }
         if !self.read_only {
             self.first_page(name)?;
         }
         let connection = self.connect(name)?.guarded(guard);
-        connection.query_row("SELECT count(*) FROM sqlite_schema", [], |_| Ok(()))?;
+        Self::look(&connection)?;
         if !self.read_only {
             Beside::of(path).give_back()?;
         }
         Ok(connection)
     }
 
-    pub(crate) fn refuse_shrinking(path: &Path) -> Result<()> {
-        if Header::shrinks(path)? {
+    /// The engine takes its place among the others at the first question.
+    fn look(connection: &Connection) -> Result<()> {
+        connection.query_row("SELECT count(*) FROM sqlite_schema", [], |_| Ok(()))
+    }
+
+    pub(crate) fn refuse_shrinking(tables: &File, path: &Path) -> Result<()> {
+        if Header::shrinks(tables)? {
             let why = "made with auto_vacuum; copy its rows into a new file";
             return Err(Error::file(path, why));
         }

@@ -1,94 +1,11 @@
 //! A box that goes back to an older build, which opens the files with
 //! SQLite, and then forward again.
 
-use losos_db::{Connection, Open};
-use std::path::{Path, PathBuf};
-use std::process::Command;
-use std::time::Duration;
+#[path = "rollback/builds.rs"]
+mod builds;
 
-struct Rollback {
-    folder: tempfile::TempDir,
-}
-
-impl Rollback {
-    fn new() -> Self {
-        let folder = tempfile::tempdir().unwrap();
-        let sqlite = rusqlite::Connection::open(folder.path().join("box.db")).unwrap();
-        sqlite
-            .execute_batch(
-                "PRAGMA journal_mode = WAL;
-                 CREATE TABLE notes (id INTEGER PRIMARY KEY, body TEXT);",
-            )
-            .unwrap();
-        Self { folder }
-    }
-
-    fn file(&self) -> PathBuf {
-        self.folder.path().join("box.db")
-    }
-
-    fn turso(path: &Path) -> Connection {
-        let open = Open::new().shared().wait(Duration::from_secs(10));
-        open.carry(path).unwrap();
-        let tables = open.at(path).unwrap();
-        tables.pragma_update("journal_mode", "WAL").unwrap();
-        tables
-    }
-
-    fn write(tables: &Connection, from: i64, many: i64) {
-        for id in from..from + many {
-            tables
-                .execute(
-                    "INSERT INTO notes (id, body) VALUES (?1, 'new build')",
-                    [id],
-                )
-                .unwrap();
-        }
-    }
-
-    /// The older build, a process of its own, writes 40 rows. It is killed
-    /// with the file open, unless it is to close it.
-    fn older_build(path: &Path, from: i64, close: bool) {
-        Self::build("write_with_sqlite", path, from, close);
-    }
-
-    /// The new build in a process of its own, the same way.
-    fn new_build(path: &Path, from: i64, close: bool) {
-        Self::build("write_with_turso", path, from, close);
-    }
-
-    fn build(which: &str, path: &Path, from: i64, close: bool) {
-        let done = Command::new(std::env::current_exe().unwrap())
-            .args([which, "--ignored", "--exact"])
-            .env("LOSOS_DB_FILE", path)
-            .env("LOSOS_DB_FROM", from.to_string())
-            .env("LOSOS_DB_CLOSE", close.to_string())
-            .status()
-            .unwrap();
-        assert_eq!(done.success(), close);
-    }
-
-    /// What the test told this process: the file, the first row, and
-    /// whether to close the file.
-    fn told() -> (PathBuf, i64, bool) {
-        let told = |name: &str| std::env::var(name).unwrap();
-        let (from, close) = (told("LOSOS_DB_FROM"), told("LOSOS_DB_CLOSE"));
-        let file = PathBuf::from(told("LOSOS_DB_FILE"));
-        (file, from.parse().unwrap(), close == "true")
-    }
-
-    /// Stopped by a signal with the file open, so nothing is tidied up.
-    fn killed() {
-        let own = std::process::id().to_string();
-        Command::new("kill").args(["-KILL", &own]).status().unwrap();
-    }
-
-    fn count(tables: &Connection) -> i64 {
-        tables
-            .query_row("SELECT count(*) FROM notes", [], |row| row.get(0))
-            .unwrap()
-    }
-}
+use builds::Rollback;
+use losos_db::Connection;
 
 fn back_and_forth(checkpoint: &str) {
     let rollback = Rollback::new();
@@ -123,6 +40,22 @@ fn rows_of_an_older_build_survive_a_restarted_log() {
 #[test]
 fn rows_of_an_older_build_survive_an_emptied_log() {
     back_and_forth("TRUNCATE");
+}
+
+/// A service that keeps the file for itself does not use the note.
+#[test]
+fn rows_survive_for_a_service_that_does_not_share() {
+    let rollback = Rollback::new();
+    let path = rollback.file();
+    let tables = Rollback::turso(&path);
+    Rollback::write(&tables, 1, 100);
+    tables
+        .query_row("PRAGMA wal_checkpoint(TRUNCATE)", [], |_| Ok(()))
+        .unwrap();
+    drop(tables);
+    Rollback::older_build(&path, 1000, false);
+    let tables = Connection::open(&path).unwrap();
+    assert_eq!(Rollback::count(&tables), 140);
 }
 
 /// Several rounds, stopped cleanly and not, and SQLite finds no damage.

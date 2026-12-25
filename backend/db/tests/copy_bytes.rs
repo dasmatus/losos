@@ -82,6 +82,43 @@ fn an_unfinished_end_of_the_log_is_left_out() {
     assert_eq!(number(&left.file("copy"), "SELECT count(*) FROM note"), 1);
 }
 
+/// After a restart the log is written again from its start, and older
+/// frames stay behind the new ones. Both engines leave such logs.
+#[test]
+fn older_frames_behind_a_restart_are_left_out() {
+    let make = "CREATE TABLE note (id INTEGER PRIMARY KEY, body TEXT);
+        WITH RECURSIVE up(n) AS (SELECT 1 UNION ALL SELECT n + 1 FROM up WHERE n < 2000)
+        INSERT INTO note SELECT n, hex(randomblob(100)) FROM up;";
+    let change = "UPDATE note SET body = 'new' WHERE id = 7;";
+    let left = Left::by(&format!("{make} PRAGMA wal_checkpoint(RESTART); {change}"));
+    assert_eq!(left.copied(), Copied::Whole);
+    let new = "SELECT count(*) FROM note WHERE body = 'new' AND id = 7";
+    assert_eq!(number(&left.file("copy"), new), 1);
+    assert_eq!(
+        number(&left.file("copy"), "SELECT count(*) FROM note"),
+        2000
+    );
+
+    let ours = left.file("ours");
+    let tables = Open::new().shared().at(&ours).unwrap();
+    tables.execute_batch(make).unwrap();
+    tables
+        .query_row("PRAGMA wal_checkpoint(RESTART)", [], |_| Ok(()))
+        .unwrap();
+    tables.execute_batch(change).unwrap();
+    let copy = left.file("ours-copy");
+    let copied = Open::new().copy(&ours, &copy).unwrap();
+    assert_eq!(copied, Copied::Whole);
+    let read = |tables: &Connection| -> String {
+        tables
+            .query_row("SELECT group_concat(id || body) FROM note", [], |row| {
+                row.get(0)
+            })
+            .unwrap()
+    };
+    assert_eq!(read(&Connection::open(&copy).unwrap()), read(&tables));
+}
+
 #[test]
 fn tables_only_sqlite_reads_are_copied() {
     let left = Left::by(
@@ -123,6 +160,7 @@ fn a_damaged_file_is_copied_and_said_to_be_damaged() {
         .open(left.file("left"))
         .unwrap();
     std::os::unix::fs::FileExt::write_all_at(&tables, &[0x5a; 4096], (root - 1) * 4096).unwrap();
+    drop(tables);
     assert!(matches!(left.copied(), Copied::Unread(_)));
     assert_eq!(
         std::fs::read(left.file("copy")).unwrap(),

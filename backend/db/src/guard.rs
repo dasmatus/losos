@@ -63,13 +63,14 @@ impl Guard {
     /// Throw away the engine's note about the log (`-tshm`) unless somebody
     /// uses it. The next to open reads the log itself: SQLite may have
     /// written a new one since, and by the note those rows would be lost.
-    pub(crate) fn forget_the_log(&self, path: &Path) -> Result<()> {
+    /// Says whether nobody did.
+    pub(crate) fn forget_the_log(&self, path: &Path) -> Result<bool> {
         if !self.alone {
-            return Ok(());
+            return Ok(false);
         }
         match fs::remove_file(Beside::of(path).named("-tshm")) {
             Err(why) if why.kind() != ErrorKind::NotFound => Err(why.into()),
-            _ => Ok(()),
+            _ => Ok(true),
         }
     }
 

@@ -45,7 +45,8 @@ link.
   one table without a change, a later one with it. It also stops at a page
   or a table the engine cannot read. `Open::copy` reads the bytes under the
   write lock and folds the log in itself, so a damaged file is copied as it
-  is, and `losos-db copy` says so. A 1 GB file holds writers up for under a
+  is, and `losos-db copy` says so and ends with 3, so that a backup can keep
+  its older snapshots. A 1 GB file holds writers up for under a
   second. A file its service opened without `Open::shared` is refused.
 - Processes that share a file open it one at a time, under a lock on its
   folder, and the first gives a new file its first page. Without that the
@@ -58,6 +59,12 @@ link.
   reads first and writes later fails at once if another process wrote in
   between, however long the wait. `CREATE TABLE IF NOT EXISTS` is a write
   even when the table is there.
+- A program opens a file it keeps for itself once: a second connection is
+  refused, because closing it would drop the engine's lock. One that needs
+  more connections uses `Open::shared`.
+- Services keep their connections open. Many threads of two processes that
+  open and close one file all the time made the engine abort in 1 of 24
+  runs, with no rows lost.
 - The log is only emptied by a connection that stays open. A service that
   opens one per request lets it grow, to 20 MB after 5,000 edits in a test,
   so it keeps one open or empties the log itself.

@@ -198,7 +198,7 @@ pkgs.testers.nixosTest {
         "--tenants-file"
         tenants
         "--reconcile-interval"
-        "5s"
+        "1h" # its health check would start the order's server before the box asks
         "--compute-windows-file"
         "${stateDir}/compute-windows.json"
         "--kube-api"

@@ -30,5 +30,11 @@
     done
     exit 1
   }
-  trap 'ended=$?; on_close; rm -rf "$stage"; tell_damaged "$ended"' EXIT
+  finish() {
+    local ended=$?
+    on_close
+    rm -rf "$stage"
+    tell_damaged "$ended"
+  }
+  trap finish EXIT
 ''

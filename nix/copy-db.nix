@@ -4,6 +4,10 @@
 #
 # The copy is made in a folder only that account can open. Its `cat` hands
 # the finished file over, so root never opens a path the account chose.
+#
+# It ends with 3 when the copy is whole but its tables cannot be read, as with
+# a damaged file. A caller that keeps only the newest copies must look at that,
+# or the damaged ones push the last good one out.
 {
   writeShellApplication,
   coreutils,
@@ -42,7 +46,12 @@ writeShellApplication {
     }
     cd /
     umask 077
-    as_owner losos-db copy "$from" "$work/copy"
+    copied=0
+    as_owner losos-db copy "$from" "$work/copy" || copied=$?
+    if [ "$copied" != 0 ] && [ "$copied" != 3 ]; then
+      exit "$copied"
+    fi
     as_owner cat -- "$work/copy" > "$to"
+    exit "$copied"
   '';
 }
