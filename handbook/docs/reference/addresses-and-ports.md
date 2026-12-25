@@ -47,9 +47,10 @@ arriving through an edge's tunnel, gets **403**.
 While the share is on, the mDNS entry for LosOS Cloud is the SMB share
 (`_smb._tcp`), so Finder and Linux file managers list the box once.
 
-Nothing else is open. The box makes outgoing connections to the mesh and the
-edge. It opens the tunnel and joins the cluster itself, so you open no inbound
-port at home.
+Beyond these, the box opens only the ports
+[containers publish](../in-depth/docker.md#published-ports), for the local
+network. The box makes outgoing connections to the mesh and the edge. It opens
+the tunnel and joins the cluster itself, so you open no inbound port at home.
 
 ## On an edge
 

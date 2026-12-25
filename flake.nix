@@ -989,10 +989,10 @@
         losos-power-cut-secrets = import ./nix/tests/power-cut-secrets.nix { inherit pkgs; };
         # hivemind: three boxes pair, a candidate reads lazily, drops its copy.
         losos-hivemind = import ./nix/tests/hivemind.nix { inherit pkgs; };
-        # Rootless Docker per account, its limits, its AppArmor profiles, Swarms, their networks and volumes.
         losos-docker-accounts = import ./nix/tests/docker-accounts.nix { inherit pkgs; };
         losos-docker-limits = import ./nix/tests/docker-limits.nix { inherit pkgs; };
         losos-docker-apparmor = import ./nix/tests/docker-apparmor.nix { inherit pkgs; commonHardening = common.nixosModules.hardening; };
+        losos-docker-ports = import ./nix/tests/docker-ports.nix { inherit pkgs; };
         losos-swarm-hivemind = import ./nix/tests/swarm-hivemind.nix { inherit pkgs; };
         losos-swarm-net = import ./nix/tests/swarm-net.nix { inherit pkgs; };
         losos-swarm-jobs = import ./nix/tests/swarm-jobs.nix { inherit pkgs; };

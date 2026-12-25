@@ -47,13 +47,13 @@ let
     imports = [
       ../../modules/options.nix
       ../../modules/credentials.nix
+      ./patient.nix
     ];
     virtualisation = {
       memorySize = 2048;
       cores = 2;
     };
-    # pasta copies the interface of the default route into the daemon's
-    # namespace: make that the LAN, as on a real box.
+    # pasta copies the default route's interface: make that the LAN, as on a box.
     networking = {
       useDHCP = false;
       interfaces.eth0.useDHCP = false;
@@ -85,7 +85,7 @@ pkgs.testers.runNixOSTest {
     a = box true;
     b = box false;
   };
-  testScript = ''
+  testScript = builtins.readFile ./patient-boot.py + ''
     def at(account):
         return f"DOCKER_HOST=unix:///run/losos-docker/{account}/docker.sock docker"
 
@@ -94,7 +94,7 @@ pkgs.testers.runNixOSTest {
 
     # Boot one at a time: two containerd first starts at once crawl.
     for m in (a, b):
-        m.start()
+        boot(m)
         m.wait_for_unit("multi-user.target")
         m.wait_until_succeeds(f"{at('notshared')} info >/dev/null", timeout=900)
     a.wait_until_succeeds(f"{at('mesh')} info >/dev/null", timeout=900)

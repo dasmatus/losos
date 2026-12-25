@@ -31,11 +31,12 @@ Dateien des Kontos nicht lesen kann.
 
 Der Socket ist `/run/losos-docker/<Konto>/docker.sock`, in einem Ordner mit
 Modus 700, der dem Daemon-Benutzer gehört. Nur dieser Benutzer und root können
-ihn öffnen. lososd läuft als root und ist das einzige Programm, das sich mit
-ihm verbindet. Keine App, keine Gruppe und kein TCP-Port erreicht einen
-Daemon, auch das Konto selbst nicht. Das [App-Format](app-format.md) lehnt
-jede Compose-Datei ab, die den Socket oder die Adresse einer Container-Engine
-nennt, also kann eine App keinen verlangen.
+ihn öffnen. lososd läuft als root und ist das einzige Programm, das sich von
+außen mit ihm verbindet. Auch das [Port-Plugin](#veröffentlichte-ports) der
+Box nutzt ihn, es läuft im Daemon. Keine App, keine Gruppe und kein TCP-Port
+erreicht einen Daemon, auch das Konto selbst nicht. Das
+[App-Format](app-format.md) lehnt jede Compose-Datei ab, die den Socket oder
+die Adresse einer Container-Engine nennt, also kann eine App keinen verlangen.
 
 ## Netzwerk
 
@@ -47,6 +48,41 @@ Docker auf einer Box nicht. Sobald der Daemon einem Swarm beitritt, fügt
 Swarm das anfügbare Overlay-Netz `losos-mesh` für den Verkehr zwischen den
 Boxen hinzu, und ein Swarm kann daneben weitere Overlays haben. Wie sie ohne
 root funktionieren, steht unter [Swarm](#swarm-netze-ohne-root).
+
+## Veröffentlichte Ports
+
+Die Firewall der Box öffnet einen Port für das LAN, solange ein Container oder
+ein Swarm-Dienst ihn veröffentlicht (`docker run --network front -p 8080:80`,
+`docker service create --publish 8080:80`), und schließt ihn, wenn er wegfällt. Für einen Port
+muss nichts eingestellt werden. Drei Arten bleiben geschlossen:
+
+- ein Port, der auf `127.0.0.1` veröffentlicht ist und nur für dieses Docker
+  gedacht ist;
+- ein Port, auf dem ein Container im Netz des Hosts lauscht, ohne ihn zu
+  veröffentlichen;
+- jeder Port des Mesh-Swarms auf einer Box, die einen Edge nutzt, denn dort kann
+  der Betreiber des Edge entscheiden, was veröffentlicht wird. Sie bleiben auch
+  zu, wenn der Tunnel später ausgeschaltet wird.
+
+Docker ohne root darf die Firewall der Box nicht ändern, darum teilen sich zwei
+Teile die Arbeit. In jedem Daemon läuft ein
+[verwaltetes Docker-Plugin](https://docs.docker.com/engine/extend/),
+`losos/ports`. Es liest die Liste der veröffentlichten Ports des Daemons und
+meldet sie alle zwei Sekunden. Es hat keine Capabilities und ein eigenes
+AppArmor-Profil. Auf der Box nimmt der Dienst `losos-docker-ports` die Meldung
+an und öffnet einen Port nur, wenn der Daemon dieses Kontos und kein anderes
+Programm darauf lauscht. Ein Container kann deshalb nie einen Port der Box
+selbst öffnen, selbst wenn er den Daemon übernähme. Endet das Plugin oder
+sein Daemon, schließen sich seine Ports.
+
+Durch kommen nur private Adressen (`10.0.0.0/8`, `172.16.0.0/12` und
+`192.168.0.0/16`) und nur über IPv4. Der Router bleibt unverändert, aus dem
+Internet wird also nichts neu erreichbar. `losos.docker.openPorts = false`
+schaltet das ab, und auf einem Edge selbst ist es aus. **Einstellungen →
+Protokolle** zeigt mit dem Dienst **Das ganze Journal** jeden Port, wenn er sich
+öffnet oder schließt.
+
+`nix/tests/docker-ports.nix` prüft das von einem Laptop im LAN zweier Boxen aus.
 
 ## Dienste aus dem Store
 
@@ -182,8 +218,9 @@ Swarm verwendet die Ports 2377/tcp (Manager) sowie 7946/tcp und 7946/udp
 (Gossip). Der Overlay-Verkehr zwischen den Boxen läuft über 4790/udp, und auf
 4790/tcp schicken sich die Boxen gegenseitig ihren öffentlichen Schlüssel.
 Eine Box außerhalb des Mesh startet `docker-mesh` und öffnet diese Ports erst,
-wenn sie einen Swarm startet oder einem beitritt. Welche veröffentlichten
-Ports das LAN erreicht, entscheidet weiter die Firewall der Box.
+wenn sie einen Swarm startet oder einem beitritt. Die Ports, die ein Dienst
+veröffentlicht, öffnet die Firewall der Box von selbst
+([Veröffentlichte Ports](#veröffentlichte-ports)).
 
 Eine Box kann ohne Edge-Gateway einen Swarm in ihrem LAN starten oder ihm
 beitreten, über **Einstellungen → Mesh → Docker Swarm** oder die

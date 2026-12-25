@@ -134,6 +134,9 @@ let
         ExecStart = start account;
         ExecStopPost = manager.clear;
         Delegate = true;
+        # rootlesskit alone is told to stop: a daemon whose containerd went at
+        # the same moment waits 15 seconds for a new one.
+        KillMode = "mixed";
         # containerd can miss its start timeout on a slow first boot.
         Restart = "always";
         RestartSec = 5;

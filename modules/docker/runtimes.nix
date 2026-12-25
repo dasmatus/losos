@@ -9,7 +9,16 @@ let
     runtime = "${pkgs.docker.docker-runc}/bin/runc";
     profile = "losos-container";
   };
-  losos-runc = confined (runc // { name = "losos-runc"; });
+  plugins = runc // {
+    profile = "losos-docker-plugin";
+  };
+  losos-runc = confined (
+    runc
+    // {
+      name = "losos-runc";
+      inherit plugins;
+    }
+  );
   krun = confined {
     name = "krun";
     runtime = "${crunAsKrun}/bin/krun";
@@ -17,6 +26,7 @@ let
     # runc, not crun: `crun exec` writes to the container's cgroup itself, and
     # only the user's systemd may (user-manager.nix). runc asks it to.
     kvmOwner = runc;
+    inherit plugins;
   };
   # crun picks its krun handler from the name it is called by.
   crunAsKrun = pkgs.runCommand "losos-krun" { } ''

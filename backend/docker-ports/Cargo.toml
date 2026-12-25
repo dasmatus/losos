@@ -1,0 +1,24 @@
+# losos-docker-ports: the ports containers publish, opened on the box's
+# firewall while they are published (modules/docker/ports.nix). One static
+# program with two halves: `plugin` is a managed Docker plugin, `gate` the
+# root service on the box that checks what the plugin says.
+[package]
+name = "losos-docker-ports"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+authors.workspace = true
+license.workspace = true
+description = "A Docker plugin that opens the box's firewall for the ports containers publish"
+
+[dependencies]
+serde_json = { workspace = true, features = ["std"] }
+# Docker stops a plugin with SIGTERM, which the first process of a namespace
+# never sees unless it asks for it.
+signal-hook = { version = "0.3", default-features = false }
+
+[package.metadata.losos]
+std = "asks Docker and the box: Unix sockets, /proc, threads and iptables-restore"
+
+[lints]
+workspace = true

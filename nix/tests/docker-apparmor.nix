@@ -26,6 +26,7 @@ let
       ../../modules/options.nix
       commonHardening
       ../../modules/hardening.nix
+      ./patient.nix
     ];
     virtualisation = {
       memorySize = 2048;
@@ -67,5 +68,6 @@ pkgs.testers.runNixOSTest {
   testScript = ''
     image = "${image}"
   ''
+  + builtins.readFile ./patient-boot.py
   + builtins.readFile ./docker-apparmor.py;
 }
