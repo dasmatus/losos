@@ -41,8 +41,8 @@ it takes `LOSOS_TAG` for another release, puts the program in
 build --target=node`, so any node runs it. Beside a `losos` and its
 `SHA256SUMS`, as in CI's build, it installs that one instead.
 
-`losos self-update` and `install.mjs` also check the release's signature once
-`release-key.pem` holds a key
+`losos self-update` and `install.mjs` also check the release's signature against
+the key in `release-key.pem`
 ([how it is made](../../docs/provisioning/release-key/README.md)).
 
 `losos` keeps your keys and tokens in the desktop's keychain through

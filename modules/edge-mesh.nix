@@ -37,7 +37,7 @@ let
     DOCKER_HOST = "unix:///run/losos-docker/mesh/docker.sock";
   };
   needs = [ "losos-docker-mesh.service" ];
-  atRest = import ./docker/edge-lock.nix;
+  atRest = import ./docker/edge-lock.nix { inherit pkgs; };
   window = pkgs.writeShellScript "losos-mesh-window" ''
     set -euo pipefail
     # The daemon may have restarted since the last minute.

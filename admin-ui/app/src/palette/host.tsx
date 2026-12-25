@@ -2,31 +2,19 @@ import * as React from "react";
 // Named here so sign-out wipes the conversation names on every page.
 import "@/lib/conversations";
 import { followTasks } from "./handoff";
-import { closePalette, isPaletteColon, isPaletteModK, isPaletteShortcut, openPalette, paletteState, subscribePalette } from "./store";
+import { usePaletteKeys } from "./keys";
+import { closePalette, isPaletteShortcut, openPalette, paletteState, subscribePalette } from "./store";
 
 /* The command palette (./command-palette.tsx): its own chunk, fetched the
  * first time Ctrl/Cmd+Shift+P, Ctrl/Cmd+K, a colon or the sidebar's search
  * button opens it. */
 const CommandPalette = React.lazy(() => import("./command-palette"));
 
-/* The palette on a page: the three ways in from the keyboard, and the palette
- * itself once something has opened it. The admin page and LosOS Cloud
+/* The palette on a page: the three ways in from the keyboard
+ * (keys.ts), and the palette itself once something has opened it. The admin page and LosOS Cloud
  * (src/cloud/app.tsx) each hold one, so the keys work on every page the
  * sidebar's search button is on; before, LosOS Cloud and the documents
- * opened from it drew the button and answered neither key.
- *
- * Ctrl/Cmd+Shift+P or Ctrl/Cmd+K from anywhere on the page, or a colon
- * typed outside a text field. A key some field has already handled (a code
- * editor's own binding) is left to it. The listener is on the capture phase
- * of the window, so an editor that stops a key on its way up (a document's
- * own Ctrl+Shift+P) cannot swallow the chord before the page sees it;
- * whether it was handled is read after, on the bubble side, for the colon.
- *
- * Ctrl/Cmd+K (isPaletteModK) also works inside a plain input, textarea or
- * select, but yields — nothing opened, nothing preventDefaulted — when the
- * key is aimed at a rich-text or code editor that binds it for links
- * (contenteditable, ProseMirror, CodeMirror; Office's Paper and Markdown
- * both insert a link on Ctrl/Cmd+K). Ctrl/Cmd+Shift+P is unaffected. */
+ * opened from it drew the button and answered neither key. */
 export function PaletteHost({ enabled }: { enabled: boolean }) {
   const open = React.useSyncExternalStore(subscribePalette, () => paletteState().open, () => false);
   // Once fetched, the palette stays mounted so it can close the way it opened.
@@ -38,37 +26,7 @@ export function PaletteHost({ enabled }: { enabled: boolean }) {
   // An action picked on another page, finished on this one.
   React.useEffect(() => (enabled ? followTasks() : undefined), [enabled]);
 
-  React.useEffect(() => {
-    if (!enabled) {
-      closePalette();
-      return;
-    }
-    const onChord = (event: KeyboardEvent): void => {
-      if (event.defaultPrevented) return;
-      if (isPaletteShortcut(event)) {
-        event.preventDefault();
-        event.stopPropagation();
-        togglePalette();
-        return;
-      }
-      if (!isPaletteModK(event)) return;
-      if (inLinkEditor(event.target)) return;
-      event.preventDefault();
-      event.stopPropagation();
-      togglePalette();
-    };
-    const onColon = (event: KeyboardEvent): void => {
-      if (event.defaultPrevented || paletteState().open || !isPaletteColon(event)) return;
-      event.preventDefault();
-      openPalette();
-    };
-    window.addEventListener("keydown", onChord, true);
-    window.addEventListener("keydown", onColon);
-    return () => {
-      window.removeEventListener("keydown", onChord, true);
-      window.removeEventListener("keydown", onColon);
-    };
-  }, [enabled]);
+  usePaletteKeys(enabled);
 
   if (!enabled || !loaded) return null;
   return (
@@ -76,23 +34,6 @@ export function PaletteHost({ enabled }: { enabled: boolean }) {
       <CommandPalette />
     </React.Suspense>
   );
-}
-
-function togglePalette(): void {
-  if (paletteState().open) closePalette();
-  else openPalette();
-}
-
-/* Ctrl/Cmd+K is "insert link" inside a rich-text or code editor, so
- * inside one the key is left to it: a contenteditable, ProseMirror
- * (.ProseMirror), CodeMirror (.cm-editor or .cm-content), or the Office
- * editors that hold them. A plain <input>, <textarea> or <select> is not
- * a yield. */
-const LINK_EDITOR = ".ProseMirror, .cm-editor, .cm-content";
-function inLinkEditor(target: EventTarget | null): boolean {
-  if (!(target instanceof Element)) return false;
-  if (target instanceof HTMLElement && target.isContentEditable) return true;
-  return target.closest(LINK_EDITOR) !== null;
 }
 
 /** The chord inside a same-origin frame (the Office editor): keys pressed

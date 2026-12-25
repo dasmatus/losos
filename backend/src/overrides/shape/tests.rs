@@ -117,3 +117,11 @@ fn validate_apply_refuses_with_the_sentence() {
         Err(ShapeError::Statement.message())
     );
 }
+
+#[test]
+fn lines_end_in_a_line_feed() {
+    let mixed = "{\n  losos.a = 1; # note\r  losos.b = 2;\n}\n";
+    assert_eq!(shape(mixed), Err(ShapeError::LineEnd));
+    assert_eq!(shape("{ losos.a = 1; }\r"), Err(ShapeError::LineEnd));
+    assert_eq!(shape("{\r\n  losos.a = 1; # note\r\n}\r\n"), Ok(()));
+}

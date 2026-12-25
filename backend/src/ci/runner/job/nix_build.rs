@@ -35,7 +35,8 @@ impl Engine<'_, '_> {
         self.log(&format!("Building {} with Nix.", build.installable));
         self.counter += 1;
         let (host, inside) = self.file(&format!("_nix_{}.sh", self.counter));
-        if let Err(e) = std::fs::write(&host, build.script()) {
+        let jail = self.job.dirs.beneath();
+        if let Err(e) = jail.write(&host, build.script().as_bytes()) {
             self.log(&format!("##[error]{e}"));
             return failure(Map::new());
         }

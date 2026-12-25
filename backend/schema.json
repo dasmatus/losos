@@ -2009,7 +2009,7 @@
       "GET /api/store/installed": {
         "auth": true,
         "out": "storeInstalledList",
-        "note": "Everything installed from the store, newest append last, from /var/lib/losos/store/store.json. Anyone signed in."
+        "note": "Everything installed from the store, newest append last, from /var/lib/losos/store/store.json, without the values an item was given. Anyone signed in."
       },
       "POST /api/store/install": {
         "auth": true,
