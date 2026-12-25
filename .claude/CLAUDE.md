@@ -832,10 +832,10 @@ one hash, `installFor "<package>"`, the `nodeModules` passthru); `nix/tests/admi
   (`merge-conflicts-keep.ts`) and pushes with `LOCKFILE_UPDATE_TOKEN`.
   `dependency-hashes.yml` (`pull_request_target`, branches of this repository
   only) runs `.github/scripts/fix-hashes.py` on a pull request that changes
-  a `Cargo.lock` or `bun.lock`, Dependabot's included, and pushes the
-  new Rust vendor `hash` (`nix/rust-workspace.nix`) or node_modules `hash` back to the branch, and on a push to main
+  a `Cargo.lock` or `bun.lock`, Dependabot's included, and pushes a
+  Git crate's new hash (`nix/cargo-git-hashes.json`) or the node_modules `hash` back to the branch, and on a push to main
   that still carries a stale one opens a `bot/dependency-hashes-*` pull
-  request; run the script yourself after touching a lock file.
+  request; run it yourself after moving a Git crate or touching `bun.lock`.
   `discovery` boots the netboot box `nix/tests/discovery/box.nix` on Linux,
   macOS and Windows runners, and `nix/tests/discovery/check.py` has each
   find it and read and write files over SMB and WebDAV.

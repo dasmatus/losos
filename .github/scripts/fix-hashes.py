@@ -2,10 +2,11 @@
 """Recompute the Nix hashes that pin the dependency lock files.
 
 Each lock file below is vendored by a fixed-output derivation whose hash is
-written in a .nix file (the Rust workspace's vendor `hash`, and the `outputHash` of the
-Bun workspace's node_modules). When a lock file changes, through a Dependabot
-bump, `cargo update` or `bun install`,
-that hash goes stale: the package fails to build with the right hash in its
+written in a .nix file (the `outputHash` of the Bun workspace's node_modules).
+Cargo.lock has no such hash: Nix fetches each crate by the checksum the lock
+gives it, and only a Git dependency has a hash, by commit, in
+nix/cargo-git-hashes.json, which this script fills in and prunes. When
+bun.lock changes, that one hash goes stale: the package fails to build with the right hash in its
 error, or a cache that still holds the old vendor directory hands it back and
 the build fails later, offline, on a missing crate.
 
@@ -25,6 +26,7 @@ changed go to stdout, one per line.
 """
 
 import argparse
+import json
 import re
 import subprocess
 import sys
@@ -34,14 +36,12 @@ SYSTEM = "x86_64-linux"
 
 # (name, the vendor derivation, derivations that must carry the same hash,
 #  the lock files it vendors)
-CARGO = "cargoDeps.vendorStaging"
+GIT_HASHES = "nix/cargo-git-hashes.json"
+GIT_TREES = f"packages.{SYSTEM}.losos-ctl.cargoDeps.trees"
 # nix/bun-deps.nix, the Bun workspace's one tree, a passthru of each
 # Bun-built package.
 BUN = "nodeModules"
 ENTRIES = [
-    # Every Rust package vendors the workspace's one lock
-    # (nix/rust-workspace.nix), so one hash covers them all.
-    ("rust-workspace", f"packages.{SYSTEM}.losos-ctl.{CARGO}", [], ["Cargo.lock"]),
     (
         "losos-node-modules",
         f"packages.{SYSTEM}.losos-admin-ui.{BUN}",
@@ -102,6 +102,22 @@ def real_hash(repo, attr):
     return got[-1]
 
 
+def cargo_git(repo, check):
+    """Give each Git commit in Cargo.lock its hash; True when one was missing or unused."""
+    path = repo / GIT_HASHES
+    if not path.exists():  # a branch from before the file
+        return False
+    old = json.loads(path.read_text())
+    locked = set(re.findall(r'^source = "git\+[^"]*#([0-9a-f]+)"$', (repo / "Cargo.lock").read_text(), re.M))
+    if locked == set(old):
+        return False
+    if not check:
+        new = {rev: old.get(rev) or real_hash(repo, f'{GIT_TREES}."{rev}"') for rev in sorted(locked)}
+        path.write_text(json.dumps(new, indent=2) + "\n")
+    print("cargo-git: stale", file=sys.stderr)
+    return True
+
+
 def changed_files(repo, base):
     merge_base = run(["git", "merge-base", base, "HEAD"], repo).stdout.strip()
     files = run(["git", "diff", "--name-only", merge_base], repo).stdout.split()
@@ -133,12 +149,12 @@ def main():
     else:
         changed = changed_files(repo, args.base)
         entries = [e for e in ENTRIES if changed.intersection(e[3])]
-    if not entries:
-        print("no lock file with a pinned hash changed", file=sys.stderr)
+    rewrites = {}  # old value -> (new value, entry name)
+    stale = ["cargo-git"] if cargo_git(repo, args.check) else []
+    if not entries and not stale:
+        print("no pinned hash is affected", file=sys.stderr)
         return 0
 
-    rewrites = {}  # old value -> (new value, entry name)
-    stale = []
     for name, attr, siblings, _ in entries:
         print(f"{name}: vendoring {attr}", file=sys.stderr)
         new = real_hash(repo, attr)
