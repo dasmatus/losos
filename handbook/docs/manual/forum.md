@@ -108,3 +108,8 @@ closed. [The box's API](../reference/api.md#errors) explains the format.
 The Forum, the blogs, their followers and the blogs' signing keys are one
 file, `/var/lib/losos-forum/forum.sqlite`, which the box's backup copies and
 a restore puts back.
+
+The file is kept by Turso's database engine. A box that kept it with SQLite
+before carries every topic, post and follower over at the first start and
+leaves the older file beside it as `forum.sqlite.before-turso`. Nothing
+deletes that file.

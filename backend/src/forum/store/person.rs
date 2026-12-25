@@ -38,6 +38,6 @@ impl Store {
                 kind,
             })
         })?;
-        rows.collect::<rusqlite::Result<_>>().map_err(Error::from)
+        rows.collect::<losos_db::Result<_>>().map_err(Error::from)
     }
 }

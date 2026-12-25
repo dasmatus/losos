@@ -141,7 +141,10 @@ pkgs.testers.nixosTest {
         };
         security.pki.certificateFiles = [ "${certs}/ca.pem" ];
         networking.hosts."192.168.1.3" = [ "social.test" ];
-        environment.systemPackages = [ pkgs.sqlite ];
+        environment.systemPackages = [
+          pkgs.sqlite
+          lososPkgs.losos-copy-db
+        ];
         virtualisation = {
           memorySize = 1536;
           cores = 2;

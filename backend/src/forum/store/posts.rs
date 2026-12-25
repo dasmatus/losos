@@ -21,7 +21,7 @@ impl Store {
                 ],
                 Rows::post_row,
             )?
-            .collect::<rusqlite::Result<_>>()?;
+            .collect::<losos_db::Result<_>>()?;
         Ok(rows)
     }
 
@@ -68,7 +68,7 @@ impl Store {
                     return self.post(id);
                 }
             }
-            let tx = db.transaction()?;
+            let tx = Store::begin(&mut db)?;
             let at = Text::now();
             tx.execute(
                 "INSERT INTO posts (topic_id, author, body, html, created, remote, remote_actor)
@@ -149,7 +149,7 @@ impl Store {
                 params![topic, after.unwrap_or(0), limit.signed()],
                 Rows::post_row,
             )?
-            .collect::<rusqlite::Result<_>>()?;
+            .collect::<losos_db::Result<_>>()?;
         rows.reverse();
         Ok(rows)
     }

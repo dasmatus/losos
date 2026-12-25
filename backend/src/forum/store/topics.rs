@@ -23,7 +23,7 @@ impl Store {
                 ],
                 Rows::topic_row,
             )?
-            .collect::<rusqlite::Result<_>>()?;
+            .collect::<losos_db::Result<_>>()?;
         Ok(rows)
     }
 
@@ -41,7 +41,7 @@ impl Store {
                 ],
                 Rows::topic_row,
             )?
-            .collect::<rusqlite::Result<_>>()?;
+            .collect::<losos_db::Result<_>>()?;
         Ok(rows)
     }
 
@@ -107,7 +107,7 @@ impl Store {
                 .optional()?
                 .ok_or(Error::NotFound)?;
             Rights::start_topic(who, category, &kind)?;
-            let tx = db.transaction()?;
+            let tx = Store::begin(&mut db)?;
             let at = Text::now();
             tx.execute(
                 "INSERT INTO topics (category_id, title, author, created, bumped, ref, url)

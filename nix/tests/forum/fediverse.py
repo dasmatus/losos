@@ -50,7 +50,9 @@ with subtest("zoe follows, and the box answers and delivers, signed"):
     social.succeed("mkdir -p /tmp/stranger")
     out = social.succeed("forum-social send https://mattbox.test/blog/matus/inbox /tmp/follow.json /tmp/stranger").strip()
     assert out == "400", out
-    assert box.succeed("sqlite3 /var/lib/losos-forum/forum.sqlite 'SELECT COUNT(*) FROM followers'").strip() == "0"
+    # The Forum has the file open on its own engine, so SQLite asks a copy.
+    box.succeed("losos-copy-db /var/lib/losos-forum/forum.sqlite /tmp/forum-copy")
+    assert box.succeed("sqlite3 /tmp/forum-copy 'SELECT COUNT(*) FROM followers'").strip() == "0"
     out = social.succeed("forum-social send https://mattbox.test/blog/matus/inbox /tmp/follow.json /var/lib/social").strip()
     assert out == "202", out
     social.wait_until_succeeds("ls /var/lib/social/inbox | grep -q json", timeout=90)
