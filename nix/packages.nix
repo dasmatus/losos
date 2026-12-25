@@ -512,9 +512,9 @@ images
 
   # Paired boxes, Docker's volumes on them, and copies of services' tables.
   inherit (import ./hivemind-packages.nix { inherit pkgs buildRustPackage rustWorkspace; })
-    losos-hivemind losos-volumes
-    losos-db losos-copy-db
-    ;
+    losos-hivemind losos-volumes losos-db losos-copy-db;
+  # T3 Code's agents on the boxes, and what stands in for them on the edge.
+  inherit (import ./t3-agent-packages.nix { inherit pkgs buildRustPackage rustWorkspace; }) losos-t3-shim losos-t3-worker;
 
   # The terminal client. Its suites (a mock box and edge over TLS, a pseudo
   # terminal) run via cargo test in CI's test job, as with the crates above.

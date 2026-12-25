@@ -35,6 +35,7 @@ pub enum Action {
     Enrol,
     Secondary,
     Exit,
+    T3Code,
 }
 
 impl Action {
@@ -65,6 +66,7 @@ impl Action {
             Action::Enrol => "losos::enrol",
             Action::Secondary => "losos::secondary",
             Action::Exit => "losos::exit",
+            Action::T3Code => "losos::t3code",
         }
     }
 }
@@ -93,6 +95,7 @@ impl Display for Action {
             Action::Enrol => f.write_str("[enrol]"),
             Action::Secondary => f.write_str("[secondary]"),
             Action::Exit => f.write_str("[exit]"),
+            Action::T3Code => f.write_str("[t3code]"),
         }
     }
 }

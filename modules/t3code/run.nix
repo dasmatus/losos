@@ -1,33 +1,33 @@
-# The `docker run` of one T3 Code machine (modules/t3code.nix), as the
-# arguments after `docker`. The container is as confined as a rented
-# machine's (edge/registrar/src/machines/service.rs), and the same image and
-# uid put it behind the same firewall (modules/docker/fence.nix).
+# The `docker run` of the T3 Code machine (modules/t3code.nix), as the
+# arguments after `docker`. `port` is the one on the box that leads to the
+# guest's port 80. The container is as confined as a rented machine's
+# (edge/registrar/src/machines/service.rs), and the same image and uid put
+# it behind the same firewall (modules/docker/fence.nix).
 {
   config,
-  userData,
   tools,
+  userData,
+  port,
 }:
-{ name, number }:
 let
   cfg = config.losos.t3code;
   internal = config.lososInternal.t3code;
-  label = "losos.t3code=${toString number}";
 
-  # What the runner reads (backend/machine-core/src/spec.rs). No port: nothing
-  # reaches into the machine, it dials out to T3 Connect.
+  # What the runner reads (backend/machine-core/src/spec.rs).
   machine = builtins.toJSON {
-    inherit name;
+    name = "t3code";
     source.http = internal.image;
     cpus = cfg.cpu;
     memory_mib = cfg.memoryMiB;
     disk_gib = cfg.diskGiB;
-    # Codex and OpenCode, on a disk of their own.
+    # The agents and the worker, on a disk of their own.
     tools = true;
+    inherit port;
     inherit (internal) emulate;
   };
 
   mounts = [
-    "type=volume,src=${name},dst=/disk,volume-label=${label}"
+    "type=volume,src=t3code,dst=/disk,volume-label=losos.t3code=disk"
     "type=tmpfs,dst=/run/machine,tmpfs-size=16777216,tmpfs-mode=1777"
     "type=bind,src=${userData},dst=/run/secrets/user-data,readonly"
     "type=bind,src=${tools},dst=/run/tools.img,readonly"
@@ -38,8 +38,8 @@ in
   "run"
   # Only the box itself holds this image.
   "--pull=never"
-  "--name=${name}"
-  "--label=${label}"
+  "--name=t3code"
+  "--label=losos.t3code=machine"
   "--env=LOSOS_MACHINE=${machine}"
   "--network=host"
   "--read-only"

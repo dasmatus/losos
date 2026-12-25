@@ -32,3 +32,14 @@ fn rathole_settings_are_retired_and_the_tunnel_ones_are_not() {
     assert!(!Retired::holds("proxy.edgeTunnelEndpoint"));
     assert!(!Retired::holds("edgeGateway.tunnelEndpoint"));
 }
+
+#[test]
+fn the_number_of_t3_code_machines_is_retired_and_t3_code_is_not() {
+    let old = "{\n  losos.t3code.enable = true;\n  losos.t3code.machines = 3;\n}\n";
+    assert_eq!(
+        Overrides(old).without_retired(),
+        "{\n  losos.t3code.enable = true;\n}\n"
+    );
+    assert!(Retired::holds("t3code.machines"));
+    assert!(!Retired::holds("t3code.enable"));
+}

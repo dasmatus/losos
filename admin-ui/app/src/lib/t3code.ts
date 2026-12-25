@@ -1,9 +1,9 @@
-import { t3code, t3codeRemove } from "@/graph/box/t3code";
+import { t3code, t3codeEdge, t3codeRemove } from "@/graph/box/t3code";
 import type { RequestOptions } from "@/lib/api";
 
-/* The T3 Code machines of this box (GET /api/t3code, administrators only).
- * What a machine prints is the machine's own word, so the answer is read
- * field by field here before anything is drawn. */
+/* The T3 Code machine of this box and the T3 Code on its edge
+ * (GET /api/t3code and /api/t3code/edge, administrators only). Both pass on
+ * what others say, so each answer is read field by field before it is drawn. */
 
 export enum T3CodeState {
   Starting = "starting",
@@ -18,23 +18,38 @@ export enum T3CodeBlock {
   Mesh = "mesh",
 }
 
-export interface T3CodeMachine {
-  number: number;
+/** Where the machine or the T3 Code on the edge stands. */
+export interface T3CodeStanding {
   state: T3CodeState;
   code: string | null;
   /** Where the code is entered; null unless it is T3's own sign-in page. */
   url: string | null;
+}
+
+export interface T3CodeMachine {
+  state: T3CodeState;
   problem: string | null;
 }
 
 export interface T3Code {
-  /** Off, the box can still hold disks of machines it ran. */
   enabled: boolean;
   blocked: T3CodeBlock | null;
-  machines: T3CodeMachine[];
-  /** Machines no longer in use whose disk is still on the box. */
-  kept: number[];
+  /** Null while T3 Code is off or blocked. */
+  machine: T3CodeMachine | null;
+  /** T3 Code is off and its machine's disk is still on the box. */
+  kept: boolean;
 }
+
+export enum T3CodeAway {
+  NoEdge = "noEdge",
+  NotHosted = "notHosted",
+  NoAnswer = "noAnswer",
+}
+
+/** The T3 Code on the box's edge, or why there is none to show. */
+export type T3CodeEdge =
+  | { away: T3CodeAway }
+  | ({ away: null; sessions: number } & T3CodeStanding);
 
 type Wire = Record<string, unknown>;
 
@@ -45,19 +60,30 @@ class Reader {
     return typeof value === "string" && value.length > 0 ? value : null;
   }
 
-  static list(value: unknown): Wire[] {
-    return Array.isArray(value) ? value : [];
+  private static state(value: unknown): T3CodeState {
+    return Object.values(T3CodeState).find((word) => word === value) ?? T3CodeState.Unavailable;
   }
 
-  static machine(wire: Wire): T3CodeMachine {
+  static standing(wire: Wire): T3CodeStanding {
     const url = Reader.text(wire.url);
     return {
-      number: Number(wire.number),
-      state: Object.values(T3CodeState).find((word) => word === wire.state) ?? T3CodeState.Unavailable,
+      state: Reader.state(wire.state),
       code: Reader.text(wire.code),
       url: url?.startsWith(Reader.signIn) === true ? url : null,
-      problem: Reader.text(wire.problem),
     };
+  }
+
+  static machine(value: unknown): T3CodeMachine | null {
+    if (typeof value !== "object" || value === null) return null;
+    const wire = value as Wire;
+    return { state: Reader.state(wire.state), problem: Reader.text(wire.problem) };
+  }
+
+  static edge(wire: Wire): T3CodeEdge {
+    if (wire.hosted !== true) {
+      return { away: Object.values(T3CodeAway).find((word) => word === wire.reason) ?? T3CodeAway.NoAnswer };
+    }
+    return { away: null, ...Reader.standing(wire), sessions: Number(wire.sessions) || 0 };
   }
 }
 
@@ -65,17 +91,22 @@ class Reader {
 export async function getT3Code(options: RequestOptions = {}): Promise<T3Code | null> {
   const wire = await t3code<Wire>(options);
   const enabled = wire.enabled === true;
-  const kept = Reader.list(wire.kept).map(Number);
-  if (!enabled && kept.length === 0) return null;
+  const kept = wire.kept === true;
+  if (!enabled && !kept) return null;
   return {
     enabled,
     blocked: Object.values(T3CodeBlock).find((word) => word === wire.blocked) ?? null,
-    machines: Reader.list(wire.machines).map(Reader.machine),
+    machine: Reader.machine(wire.machine),
     kept,
   };
 }
 
-/** POST /api/t3code/remove: delete the disk of a machine no longer in use. */
-export async function postT3CodeRemove(number: number): Promise<void> {
-  await t3codeRemove({ input: { number } });
+/** GET /api/t3code/edge: how the T3 Code on the box's edge stands. */
+export async function getT3CodeEdge(options: RequestOptions = {}): Promise<T3CodeEdge> {
+  return Reader.edge(await t3codeEdge<Wire>(options));
+}
+
+/** POST /api/t3code/remove: delete the disk left once T3 Code is off. */
+export async function postT3CodeRemove(): Promise<void> {
+  await t3codeRemove();
 }
