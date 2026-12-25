@@ -39,7 +39,8 @@ impl Ids {
 fn only_a_link_to_this_call_on_a_plain_host_passes() {
     let (call, invite) = (Ids::call(), Ids::invite());
     let good = format!("https://mattbox.losos.cfd/calls/guest/?call={call}&invite={invite}");
-    check_link(&good, call, invite).unwrap();
+    let link = GuestLink { call, invite };
+    link.check(&good).unwrap();
     for bad in [
         format!("http://mattbox.losos.cfd/calls/guest/?call={call}&invite={invite}"),
         format!("https://evil.example@mattbox/calls/guest/?call={call}&invite={invite}"),
@@ -48,7 +49,7 @@ fn only_a_link_to_this_call_on_a_plain_host_passes() {
         format!("https://mattbox.losos.cfd/other/?call={call}&invite={invite}"),
         "javascript:alert(1)".to_string(),
     ] {
-        assert!(check_link(&bad, call, invite).is_err(), "{bad}");
+        assert!(link.check(&bad).is_err(), "{bad}");
     }
 }
 

@@ -68,7 +68,7 @@ async fn a_listing_is_sold_and_closed() {
     assert_eq!(status, 200, "{invoice}");
     let (_, account) = buyer.same("/market/account", json!({})).await;
     let bought = account["purchases"].as_array().map(Vec::len);
-    assert_eq!(bought, Some(2), "each way ordered once: {account}");
+    assert_eq!(bought, Some(2));
     seller.same("/market/account", json!({})).await;
 
     let greedy = json!({ "listing_id": id, "quantity": 1000 });

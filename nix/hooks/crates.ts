@@ -52,7 +52,6 @@ export function hookCratesFor(files: string): string[] {
     if (f.startsWith("backend/jobs/") || f.startsWith("backend/states/")) {
       for (const c of ["backend", "edge/registrar", "edge/vercel"]) want.add(c);
     }
-    if (f.startsWith("backend/jobs/")) for (const c of ["backend", "edge/registrar", "edge/vercel"]) want.add(c);
     // The edge's schema, which the registrar serves and lososd asks, and the
     // crate it is served with.
     if (f.startsWith("backend/graph/")) want.add("edge/graph");

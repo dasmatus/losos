@@ -30,7 +30,7 @@ async fn a_box_sets_where_it_is_paid() {
     let forged = json!({ "address": wallet(2).1, "signature": signature });
     assert!(seller.same("/market/payout", forged).await.0 >= 400);
     let (_, account) = seller.same("/market/account", json!({})).await;
-    assert_eq!(account["payout"], json!(address), "{account}");
+    assert_eq!(account["payout"], json!(address));
     // Nothing is sold yet, so there is nothing to release.
     assert_eq!(seller.same("/market/sales/release", json!({})).await.0, 409);
     let keys = json!({ "evm": wallet(201).1 });

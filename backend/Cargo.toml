@@ -66,6 +66,11 @@ losos-jobs = { path = "jobs" }
 losos-states = { path = "states" }
 # Which edge to use (src/edge.rs), shared with LosOS Desktop's network machine.
 losos-edge-path = { path = "edge-path" }
+# The rules of Mesh CI, of calls and of the log reader, without std; src/ci/,
+# src/calls/ and src/logs/ re-export them and do the I/O.
+losos-ci-core = { path = "ci-core" }
+losos-calls-core = { path = "calls-core" }
+losos-logs-core = { path = "logs-core" }
 # The people, group and sign-in rules (src/people.rs, src/signon/), no_std.
 losos-people-core = { path = "people-core" }
 losos-sign-in-core = { path = "sign-in-core" }

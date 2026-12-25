@@ -23,7 +23,7 @@ impl Queue {
     fn report() -> Report {
         Report {
             log: "building\n".into(),
-            state: Some("failure".into()),
+            state: Some(losos_states::State::Failure),
             exit_code: Some(101),
             outputs: json!({ "out-put": "1", "none": null }).as_object().cloned(),
         }
