@@ -19,15 +19,18 @@ export interface SchizoWipe {
 export interface SchizoDevice {
   id: string;
   name: string;
+  /** When it last checked in, Unix seconds. */
   seen: number | null;
+  /** When it confirmed the wipe order, Unix seconds. */
   wiped: number | null;
   onion: string | null;
 }
 
 export interface SchizoInput {
   on: boolean;
+  /** Whether the duress code is armed. Turned off when left out, and the code forgotten. */
   full?: boolean | null;
-  /** The duress code, needed for the full form. */
+  /** Needed on every call with full true: the old code is never kept. */
   duress?: string | null;
 }
 
@@ -51,7 +54,7 @@ export interface DeviceCredential {
 
 export interface DeviceBackupsInput {
   device: string;
-  /** cloud or repos, for just one. */
+  /** cloud or repos, for one of them; both when left out. */
   only?: string | null;
 }
 

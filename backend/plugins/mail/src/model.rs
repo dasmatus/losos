@@ -319,8 +319,8 @@ pub fn update_folder(server: &mut dyn Server, id: &str, doc: &Value) -> Result<V
             patch.insert("name".into(), json!(n));
             n
         }
+        None | Some(Value::Null) => folder.name.clone(),
         Some(_) => return refuse(400, "name is text"),
-        None => folder.name.clone(),
     };
     let parent = parent_of(doc, &boxes)?;
     if let Parent::Folder(p) = &parent {

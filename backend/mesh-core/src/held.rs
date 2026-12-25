@@ -22,6 +22,7 @@ pub enum Held {
     Access,
     Proxy,
     Edge,
+    Rqlite,
     EdgeRegistrar,
     EdgeTunnelEndpoint,
     EdgeTunnelPin,
@@ -33,7 +34,7 @@ pub enum Held {
 }
 
 impl Held {
-    fn all() -> [Held; 19] {
+    fn all() -> [Held; 20] {
         [
             Held::UpgradeFlakeUri,
             Held::Cache,
@@ -46,6 +47,7 @@ impl Held {
             Held::Access,
             Held::Proxy,
             Held::Edge,
+            Held::Rqlite,
             Held::EdgeRegistrar,
             Held::EdgeTunnelEndpoint,
             Held::EdgeTunnelPin,
@@ -70,6 +72,7 @@ impl Held {
             Held::Access => "access",
             Held::Proxy => "proxy",
             Held::Edge => "edge",
+            Held::Rqlite => "identity.rqlite",
             Held::EdgeRegistrar => "edgeGateway.registrarUrl",
             Held::EdgeTunnelEndpoint => "edgeGateway.tunnelEndpoint",
             Held::EdgeTunnelPin => "edgeGateway.tunnelPinFile",

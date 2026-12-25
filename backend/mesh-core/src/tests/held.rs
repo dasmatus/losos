@@ -26,6 +26,10 @@ fn held_settings_stop_a_take() {
             "configRepo.upstream.url",
         ),
         ("losos.tag.meshUrl = \"https://evil\";", "tag.meshUrl"),
+        (
+            "losos.identity.rqlite.peerCertificates = [ \"evil\" ];",
+            "identity.rqlite.peerCertificates",
+        ),
     ] {
         let remote = local.replace(
             "  losos.cache.substituters = [ \"https://good\" ];",

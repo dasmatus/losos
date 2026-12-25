@@ -5,7 +5,7 @@ import type { ChatAnswer, LlmModels, MarketLlmChatInput, MarketLlmModelsInput, M
 
 /** The models on the mesh, this box's meters, balances and lending. */
 export function marketLlmModels<T = LlmModels>(given: { input?: MarketLlmModelsInput | null } = {}, options: AskOptions = {}): Promise<T> {
-  return box.ask("marketLlmModels", "mutation marketLlmModels($input: MarketLlmModelsInput) { marketLlmModels(input: $input) { available reason network feeBps models { id name needMib context priceIn priceOut licence lentMib group boxes } meters { id model network state reason wallet spendPerHour boxes group requests tokensIn tokensOut billedE6 paid createdAt } wallets { network wallet balance asked notBefore available runwaySecs low } lending { paid owed model group lentMib } noticeSecs minSpendPerHour maxSpendPerHour } }", given, options);
+  return box.ask("marketLlmModels", "query marketLlmModels($input: MarketLlmModelsInput) { marketLlmModels(input: $input) { available reason network feeBps models { id name needMib context priceIn priceOut licence lentMib group boxes } meters { id model network state reason wallet spendPerHour boxes group requests tokensIn tokensOut billedE6 paid createdAt } wallets { network wallet balance asked notBefore available runwaySecs low } lending { paid owed model group lentMib } noticeSecs minSpendPerHour maxSpendPerHour } }", given, options);
 }
 
 /** One request to a model running on the mesh, billed on its meter. */
