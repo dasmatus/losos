@@ -10,7 +10,8 @@ use alloc::{
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[repr(u8)]
 pub enum ToolServer {
-    /// `backend/src/bin/losos-mcp/tools.rs`, on the box.
+    /// `backend/src/bin/losos-mcp/tools.rs`, on the box, whose tests hold
+    /// the two equal.
     Box,
     /// `admin-ui/tui/src/agents/mcp.rs`, on a person's computer.
     Companion,
@@ -31,16 +32,18 @@ impl ToolServer {
                 "mail_mailboxes",
                 "mail_search",
                 "tag_view",
-                "tag_ask",
                 "statistics",
                 "apps_list",
-                "logs_recent",
                 "problems_list",
-                "tag_area",
+                "tag_ask",
                 "tag_assistant",
                 "tag_skill",
                 "tag_clearance",
-                "tag_stop",
+                "mcp_install",
+                "mcp_list",
+                "mcp_remove",
+                "store_installed_services",
+                "skill_list",
             ],
             Self::Companion => &[
                 "whoami",

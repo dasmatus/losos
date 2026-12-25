@@ -10,7 +10,7 @@ use super::{
 };
 
 pub(super) async fn offline_seller_split(world: &World<'_>) {
-    let edge = world.start("sol-escrow-offline", None, world.kube).await;
+    let edge = world.start("sol-escrow-offline", None, world.swarm).await;
     set_payout(&edge, world.seller).await;
     register_boxes(&edge).await;
     let invoice = order(&edge, 40).await;
@@ -25,7 +25,7 @@ pub(super) async fn offline_seller_split(world: &World<'_>) {
         usdc_of(&world.url, &world.treasury.key()).await,
     );
     let offline = mesh().await;
-    offline.set_node("seller-box", false, false);
+    offline.engine.set_seller(false);
     let now = losos_registrar::market::now_secs();
     let mut later = aged(ledger(&edge), 10 * DAY);
     later["presence"] = json!({ "seller-box": { "streak": DAY - 100, "offline": DAY - 100 } });

@@ -97,7 +97,7 @@ The message's literal data is UTF-8 JSON:
 }
 ```
 
-A box is asked at `/api/graphql`, its GraphQL API (`backend/graphql/`). A
+Inside an envelope, a box is asked at `/api/graphql`, its GraphQL API (`backend/graphql/`). A
 question that only reads goes as a GET with `query` and `variables` in the
 query string, because a `read` token may make no other call, and GET runs no
 mutation. A mutation is a POST with `{"query", "variables"}` as the `body`.

@@ -7,8 +7,9 @@ use losos_ctl::agents;
 use serde_json::{json, Value};
 
 use crate::envelope::Envelope;
-use crate::graph::{Graph, Trouble};
+use crate::graph::Graph;
 use crate::request::Request;
+use crate::trouble::Trouble;
 
 /// The tools the box listed for this token.
 pub(crate) struct Listed {
@@ -16,16 +17,15 @@ pub(crate) struct Listed {
 }
 
 impl Listed {
-    /// Asks the box; a box that does not answer lists nothing.
-    pub(crate) fn fetch(graph: &Graph) -> Listed {
-        let answer = graph.field("agentTools", &json!({}));
-        let tools = answer
-            .ok()
-            .and_then(|mut answer| match answer["tools"].take() {
-                Value::Array(tools) => Some(tools),
-                _ => None,
-            });
-        Listed::of_tools(tools.unwrap_or_default())
+    /// Asks the box.
+    /// # Errors
+    /// Why it did not list any.
+    pub(crate) fn fetch(graph: &Graph) -> Result<Listed, Trouble> {
+        let mut answer = graph.briefly("agentTools")?;
+        match answer["tools"].take() {
+            Value::Array(tools) => Ok(Listed::of_tools(tools)),
+            _ => Err(Trouble::Unreached("the box listed no tools".into())),
+        }
     }
 
     /// The listing as the box sent it.
@@ -43,8 +43,17 @@ impl Listed {
     }
 
     /// The listed tool of that name.
-    pub(crate) fn named(&self, name: &str) -> Option<&Value> {
-        self.tools.iter().find(|tool| tool["name"] == name)
+    /// # Errors
+    /// Whether there is none, or none for this token.
+    pub(crate) fn named(&self, name: &str) -> Result<&Value, String> {
+        let listed = self.tools.iter().find(|tool| tool["name"] == name);
+        listed.ok_or_else(|| match agents::Catalogue::bare().named(name) {
+            Some(_) => format!(
+                "the box does not offer {name} to this token; AI tools get more with \
+                 losos agents grant"
+            ),
+            None => format!("no such tool: {name}"),
+        })
     }
 
     /// Calls `tool` and wraps its answer in this server's envelope.
@@ -52,26 +61,27 @@ impl Listed {
     /// What is wrong with `args`, or that the box did not answer.
     pub(crate) fn call(tool: &Value, args: &Value, graph: &Graph) -> Result<Value, String> {
         let request = Request::of(tool, args)?;
-        let sent = graph.document(
-            &request.document,
-            &request.variables,
-            request.confirm.as_deref(),
-        );
-        let reads = tool["_meta"]["losos/kind"] == "read";
-        let (status, code, answer) = match sent {
-            Ok(answer) if reads => ("read", 200, answer),
-            Ok(answer) => ("written", 200, answer),
-            Err(Trouble::Refused { code, answer }) => ("failed", code, answer),
+        let field = agents::Tool::field(tool["name"].as_str().unwrap_or(""));
+        let mut validation = json!({ "tool": tool["name"], "route": field, "options": args });
+        let answer = match graph.document(&request) {
+            Ok(answer) => {
+                let reads = tool["_meta"]["losos/kind"] == "read";
+                validation["status"] = json!(if reads { "read" } else { "written" });
+                validation["code"] = json!(200);
+                validation["digest"] = json!(Envelope::digest(&answer));
+                validation["document"] = answer.clone();
+                validation["matched"] = json!(true);
+                answer
+            }
             Err(Trouble::Unreached(why)) => return Err(why),
+            Err(Trouble::Refused { code, answer }) => {
+                validation["status"] = json!("failed");
+                validation["code"] = json!(code);
+                validation["matched"] = json!(false);
+                validation["error"] = json!(Trouble::words(code, &answer));
+                answer
+            }
         };
-        let route = agents::Tool::field(tool["name"].as_str().unwrap_or(""));
-        Ok(json!({
-            "answer": answer,
-            "validation": {
-                "tool": tool["name"], "route": route, "options": args, "status": status,
-                "code": code, "document": answer, "digest": Envelope::digest(&answer),
-                "matched": status != "failed",
-            },
-        }))
+        Ok(json!({ "answer": answer, "validation": validation }))
     }
 }

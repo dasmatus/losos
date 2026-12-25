@@ -1,9 +1,12 @@
 //! Tests of `losos-mcp`.
 
+use losos_ctl::agents::Catalogue;
 use losos_ctl::graph_text::GraphText;
+use losos_ctl::store::ToolServer;
 use serde_json::json;
 
 use crate::envelope::Envelope;
+use crate::graph::Graph;
 use crate::server::Server;
 use crate::tools::{Kind, Reach, Tool};
 use crate::verify::Written;
@@ -11,38 +14,22 @@ use crate::verify::Written;
 #[test]
 fn the_manifest_covers_the_boxs_features() {
     let names: Vec<&str> = Tool::all().iter().map(|t| t.name).collect();
-    for wanted in [
-        "box_status",
-        "me",
-        "cloud_search",
-        "cloud_files",
-        "repos_list",
-        "repos_search",
-        "mail_mailboxes",
-        "mail_search",
-        "tag_view",
-        "tag_ask",
-        "statistics",
-        "apps_list",
-        "logs_recent",
-        "problems_list",
-        "tag_area",
-        "tag_assistant",
-        "tag_skill",
-        "tag_clearance",
-        "tag_stop",
-        "mcp_install",
-        "mcp_list",
-        "mcp_remove",
-        "store_installed_services",
-        "skill_list",
-    ] {
-        assert!(names.contains(&wanted), "{wanted} missing");
+    // The store leaves out an MCP server called like one of them.
+    assert_eq!(names, ToolServer::Box.tools());
+    // The box lists these with the confirmation they need, so a tool of
+    // this server's would only hide them.
+    for listed in ["tag_area", "tag_ask_stop"] {
+        assert!(!names.contains(&listed), "{listed} hides the box's");
+        let catalogue = Catalogue::bare();
+        assert_eq!(
+            catalogue.named(listed).unwrap().kind().word(),
+            "destructive"
+        );
     }
     // Writes that verify themselves name at least one key, but the
     // ask, whose own receipt is the id, is the exception.
     for tool in Tool::all() {
-        if tool.kind == Kind::Write && tool.name != "tag_ask" {
+        if tool.kind != Kind::Read && tool.name != "tag_ask" {
             assert!(!tool.verify.is_empty(), "{} verifies nothing", tool.name);
         }
     }
@@ -104,18 +91,20 @@ fn matched_takes_the_tools_own_entry() {
 
 #[test]
 fn the_tools_list_is_one_answer() {
-    let list = Server::new("").list();
-    assert_eq!(list["tools"].as_array().unwrap().len(), Tool::all().len());
+    let list = Server::new(Graph::with("")).list();
+    let offered = Tool::all()
+        .into_iter()
+        .filter(|tool| !tool.never_for_agents());
+    assert_eq!(list["tools"].as_array().unwrap().len(), offered.count());
     assert_eq!(list["tools"][0]["name"], "box_status");
     assert!(list["tools"][0]["inputSchema"].is_object());
 }
 
 #[test]
 fn an_empty_token_is_a_sentence_not_a_call() {
-    let err = Server::new(" ").call("box_status", &json!({})).unwrap_err();
+    let server = Server::new(Graph::with(" "));
+    let err = server.call("box_status", &json!({})).unwrap_err();
     assert!(err.contains("LOSOS_MCP_TOKEN"));
-    let missing = Server::new("x").call("not_a_tool", &json!({})).unwrap_err();
-    assert!(missing.contains("no such tool"));
 }
 
 #[test]
@@ -125,7 +114,6 @@ fn a_write_is_told_from_the_boxs_own_state() {
     let state = json!({
         "clearance": "internal",
         "skills": [{ "slug": "tax", "display": "Tax" }],
-        "jobs": [{ "id": "a1", "state": "stopped" }],
     });
     let written = |name: &str, args| {
         let (tool, answer) = (named(name), json!({ "ok": true }));
@@ -148,9 +136,5 @@ fn a_write_is_told_from_the_boxs_own_state() {
     assert_eq!(
         written("tag_clearance", json!({})),
         (json!("internal"), true)
-    );
-    assert_eq!(
-        written("tag_stop", json!({ "id": "a1" })).0["state"],
-        "stopped"
     );
 }
