@@ -13,7 +13,7 @@ Mesh CI is the mesh's build service. It builds what you push to your
 workflows in the commit's `.github/workflows/` folder, and the boxes of your
 mesh share out the jobs. **Mesh CI** in the sidebar opens it at `/ci`.
 
-Checks are not its job. LosOS Repos checks every push itself, so Mesh CI
+Mesh CI runs no checks. LosOS Repos checks every push itself, so Mesh CI
 writes nothing on the commit or in a pull request's checks, and it does not
 run `pull_request` workflows.
 
@@ -22,7 +22,8 @@ run `pull_request` workflows.
 Mesh CI exists only while the box shares its storage with a mesh it has
 joined (see [storage modes](../types/storage-modes)). With sharing off, or
 outside a mesh, there is no **Mesh CI** in the sidebar and no workflow
-runs. The runs already made stay on the disk and come back with it.
+runs. The runs already made stay on the disk and are listed again when Mesh CI
+is on again.
 
 ## Runs
 
@@ -68,10 +69,10 @@ these, each with the `with:` shown:
 
 | Step | `with:` | What the computer does |
 |---|---|---|
-| `losos/desktop-status` | | Says its version, update channel and company accounts |
+| `losos/desktop-status` | | Reports its version, update channel and company accounts |
 | `losos/desktop-update` | | Updates itself now |
 | `losos/desktop-reboot` | | Restarts a minute after the job ends |
-| `losos/desktop-channel` | `channel` | Follows another update channel |
+| `losos/desktop-channel` | `channel` | Switches to another update channel |
 | `losos/desktop-lock` | `user` | Locks a company account |
 | `losos/desktop-unlock` | `user` | Unlocks a company account |
 
@@ -106,7 +107,7 @@ takes jobs from the rest of the mesh:
 - **Never**. The box still runs its own jobs.
 
 The box takes one job at a time. A job runs as the `shared` account in a
-rootless container with no way into the box's own network or anything else
+rootless container with no access to the box's own network or anything else
 on the LAN. It gets at most `losos.ci.runner.memory` of memory (2 GB by
 default) and `losos.ci.runner.cpus` of processor time (1.5 cores), at a low
 priority, so the box's own work comes first.
@@ -147,7 +148,7 @@ with `name` and `path` as on GitHub. The files always end up on the box
 that started the run, even when another box of the mesh built them: the
 edge holds them only until that box has taken them. The run's page lists
 them, each one a download as a `.tar.gz`. An artifact can be up to 24 MiB,
-a job can keep 16, and they go when the run does.
+a job can keep 16, and they are deleted with the run.
 
 ## Building with Nix
 
@@ -173,7 +174,7 @@ for `podman load`. The limits of an artifact apply to what Nix built.
 The box starts and stops every job's containers with
 the [pm](https://github.com/losos-project/pm) package manager,
 through Mesh CI's own pm plugin. The plugin is signed, and pm loads no
-plugin that is not. It answers only for Mesh CI's containers, whose names
+plugin that is not. It handles only Mesh CI's containers, whose names
 start with `lci-`, and refuses to run anything as root.
 
 A step can also build a pm recipe with the `losos-project/pm` action:

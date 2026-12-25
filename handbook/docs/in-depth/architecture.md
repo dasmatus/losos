@@ -57,7 +57,7 @@ installed as `shared` run on the `shared` account's daemon while the box
 shares its disk with a mesh. Docker Swarm is the sole mesh and container
 orchestration layer, with its built-in routing mesh, load balancer and the
 encrypted `losos-mesh` overlay network, and Hivemind pools storage over it.
-nginx holds the box's web ports and routes by path. Traefik holds the
+nginx listens on the box's web ports and routes by path. Traefik listens on the
 installed apps' LAN ports (`losos.apps.ports`) and reads each app's route
 from the labels on its containers.
 
@@ -82,17 +82,17 @@ handbook/                this handbook (Docusaurus)
 
 :::note[The compressed form of this page]
 `.claude/CLAUDE.md` in the repository is the compressed form of this page, and it
-lists the gotchas that bite silently.
+lists the mistakes that cause failures without an error message.
 :::
 
 ## In depth
 
-One paragraph per mechanism: why each piece sits where it does, and what a
+One paragraph per mechanism: why each part is where it is, and what a
 well-meant change there breaks.
 
 **Two NixOS systems share one module set** (`flake.nix`).
 
-- `iso` is a minimal live ISO. It carries the `disko` layout so it can
+- `iso` is a minimal live ISO. It includes the `disko` layout so it can
   format the target disk and enrol encryption keys, and imports only
   `options.nix`, `disko.nix` and `installer.nix`.
 - `install` is the system installed on disk. It imports everything:
@@ -104,10 +104,10 @@ well-meant change there breaks.
 **Stateless by impermanence** (`impermanence.nix`, `disko.nix`, `boot.nix`).
 The root is tmpfs. `/persist` is LUKS-encrypted ext4 with the `encrypt`
 feature, because fscrypt needs it and btrfs cannot provide it. Only the
-directories in `environment.persistence."/persist".directories` survive a
-reboot: `/nix`, `/var`, `/etc/ssh`, `/etc/keys`, `/etc/nixos`,
-the two data homes and `machine-id`. **Anything new that must survive a
-reboot goes on that list**, or it vanishes on the next boot without an error.
+directories in `environment.persistence."/persist".directories` are kept across
+a reboot: `/nix`, `/var`, `/etc/ssh`, `/etc/keys`, `/etc/nixos`,
+the two data homes and `machine-id`. **Anything new that must be kept across a
+reboot goes on that list**, or it is lost on the next boot without an error.
 `/persist` is `neededForBoot`, so the impermanence bind mounts resolve before
 the sysroot is populated.
 
@@ -115,12 +115,12 @@ The installer always formats the volume unattended, from a random keyfile it
 generates at `/etc/keys/persist-keyfile`. Unlock is TPM2 by default
 (`losos.tpm.enable = true`). Right after `disko`, the installer runs
 `systemd-cryptenroll --tpm2-device=auto --tpm2-pcrs= --unlock-key-file=…`, so
-the initrd carries no secret and the keyfile stays only inside `/persist` as
+the initrd contains no secret and the keyfile stays only inside `/persist` as
 the recovery slot, which `losos-ctl grow` authenticates with. There is no PCR
 binding because the box updates itself unattended and has no shell to
 recover from a lockout.
 
-Where the installer medium sees no `/dev/tpmrm0`, or when the keyfile is chosen
+Where the installer medium has no `/dev/tpmrm0`, or when the keyfile is chosen
 on the installer's screen, the box is in keyfile mode. `install-target.nix` sets
 `tpm.enable = false`, and the keyfile goes into the initrd as
 `/crypto_keyfile.bin`, on the unencrypted ESP. The two crypttab shapes
@@ -140,11 +140,11 @@ them, and both rebuild paths (`updates.nix`, `supervisor.rs`) pass
 to the mesh. Both homes are mode `700`, each with its own primary group, so
 neither user can read the other's files. `isNormalUser` without an explicit
 `group` puts both in `users`, and a `750` home then grants that group r-x.
-That quietly defeated the isolation until `nix/tests/impermanence.nix` caught it.
-Neither user has a password, and `services.openssh.enable = false`. The only
-configuration changes reachable from the running box go through the admin UI:
-the Local or Mesh storage toggle, **join the compute mesh**, and **share my
-compute when I sleep**.
+That broke the isolation without an error until `nix/tests/impermanence.nix`
+detected it. Neither user has a password, and `services.openssh.enable = false`.
+The only configuration changes reachable from the running box go through the
+admin UI: the Local or Mesh storage toggle, **join the compute mesh**, and
+**share my compute when I sleep**.
 
 **The lososd daemon, the losos-ctl facade, and the admin endpoint**
 (`modules/daemon.nix`, `backend/`, `admin-ui/`). The privileged logic lives
@@ -164,7 +164,7 @@ the unit and records done or failed. It re-attaches after a daemon restart,
 which happens because `nixos-rebuild switch` restarts lososd itself in the
 middle of a rebuild.
 
-lososd's work is moving into plugins (`backend/plugins/`). Each plugin is a
+lososd's work is being moved into plugins (`backend/plugins/`). Each plugin is a
 WebAssembly component run by Wasmtime inside lososd that answers the API
 routes listed in its manifest. Plugins have no WASI; files, programs,
 systemd units, HTTP, locks and timers are host calls that lososd checks
@@ -195,13 +195,13 @@ every reload is a 404. The vhost proxies `/api/*` to lososd's loopback API.
 The SPA replaced a pair of plain-JS pages, `dashboard/` and `settings/`. Any
 reference to those, or to `/ds/` or `/common.js`, is stale.
 
-The SPA's building blocks (`admin-ui/app/src/components/ui/`) are shadcn/ui
-components on the box's palette. `components.json` points the shadcn CLI at
+The SPA's basic components (`admin-ui/app/src/components/ui/`) are shadcn/ui
+components in the box's colours. `components.json` points the shadcn CLI at
 `src/styles/index.css`, which maps shadcn's colour names onto `tokens.css`.
 `accent` and `muted` are left unmapped because the app already uses both
 names for something else.
 
-The admin page's `style-src 'self'` decides which flavour each component
+The admin page's `style-src 'self'` decides which variant each component
 comes from. Verified in Chromium, it allows React `style` props and every
 other CSSOM write, but refuses `setAttribute("style")` and any `<style>`
 element a library creates at runtime. sonner renders unstyled unless its
@@ -209,11 +209,11 @@ shipped `styles.css` is imported into the bundle. Radix's scroll lock
 (react-remove-scroll) does nothing at all, so nothing modal is Radix. The
 Sidebar and its sheet, tooltip and folds come from shadcn's *base* registry
 on Base UI, whose scroll lock uses CSSOM. The Switch is shadcn's React Aria
-flavour (`react-aria-components`), which `SwitchRow` lays into settings rows
+variant (`react-aria-components`), which `SwitchRow` lays into settings rows
 as shadcn's "Switch with a description" Field. Only the confirmation Toast is
 Radix, and it needs no scroll lock. Dialog stays on the native `<dialog>`.
 `tests/app.browser.ts` serves the real CSP header and fails on any new
-violation, so a library swap that injects styles turns a check red.
+violation, so a check fails after a library swap that injects styles.
 
 The command layer is written against a `Losos` effect trait with a real
 implementation (`io_backend`) and an in-memory one (`fake`), so the state
@@ -227,15 +227,15 @@ without the daemon.
 (`nix/options-doc.nix`, `modules/config-repo.nix`,
 `backend/src/options.rs`, `backend/src/config_repo.rs`,
 `admin-ui/app/src/screens/settings/pane-advanced.tsx`, `pane-history.tsx`).
-At build time the `losos.*` declarations are walked into
+At build time the `losos.*` declarations are written to
 `/etc/losos/options.json`: name, editor kind, default, description, the
 running value, and the danger and read-only flags. lososd joins the current
 `overrides.nix` into it at `GET /api/options`, and the Advanced pane draws a
 typed editor per row.
 
-`classify` in the Nix file is the gate. A declaration with a type it does not
-know is a `throw`, so the eval job goes red instead of an empty row landing
-on the pane. `tests/advanced.browser.ts` renders the real document
+`classify` in the Nix file checks every declaration. A declaration with a type
+it does not know is a `throw`, so the eval job fails and the pane never shows an
+empty row. `tests/advanced.browser.ts` renders the real document
 (`nix/tests/admin-ui.nix` passes the `losos-options-doc` check) and fails on any
 row the pane cannot draw. `POST /api/apply` checks each line against the
 document (`check_body`). It refuses undeclared keys, read-only ones
@@ -248,26 +248,25 @@ repository the installer made. A reconciler thread in lososd polls every
 administrator) and a private `losos-config` repository, with the admin token
 LosOS Repos writes on its first start (`/var/lib/losos-repos/admin-token`). It
 pushes when LosOS Repos is behind. When a clone has pushed ahead, it
-fast-forwards, gates the new `overrides.nix` the same way, and rebuilds. It
-reports a diverged history and never touches it. There is **no CI runner**
-behind this.
+fast-forwards, checks the new `overrides.nix` the same way, and rebuilds. It
+reports a diverged history and never changes it. This uses **no CI runner**.
 
 The Advanced pane links the fifteen settings the other panes own instead of
 editing them twice. `OWNED` in `admin-ui/app/src/lib/option-value.ts` and
 `OWNED_NAMES` in `lib/api.ts` are that list, and `buildOverridesNix` filters
-extras against it so the file never carries a key twice. Two parser facts
+extras against it so the file never contains a key twice. Two parser facts
 matter here. `overrides.rs`'s `parse_line` cuts a value at the first `#`
-*outside* quotes; it used to cut inside them, which mangled the default
+*outside* quotes; it used to cut inside them, which cut off part of the default
 `upgradeFlakeUri`. And a list is one `[ "a" "b" ]` line, strings only.
 
-**Workloads and the single front door** (`modules/containers.nix`,
+**Workloads and the web ports** (`modules/containers.nix`,
 `modules/cluster.nix`, `modules/cloud.nix`, `modules/repos.nix`).
-systemd-nspawn and the old app modes are gone. LosOS Cloud and LosOS Repos
-run on the host, each as its own user, while rootless Docker runs one daemon
-per account (`notshared`, `shared`, `kindashared`) for the box's apps. nginx
-holds ports 80 and 443, routes by path on `<hostName>.local` (`/cloud/`,
-WebDAV/CalDAV/CardDAV and `/repos/`) and serves the admin SPA on the same
-vhost.
+systemd-nspawn and the old app modes have been removed. LosOS Cloud and LosOS
+Repos run on the host, each as its own user, while rootless Docker runs one
+daemon per account (`notshared`, `shared`, `kindashared`) for the box's apps.
+nginx listens on ports 80 and 443, routes by path on `<hostName>.local`
+(`/cloud/`, WebDAV/CalDAV/CardDAV and `/repos/`) and serves the admin SPA on the
+same vhost.
 
 Apps installed as `notshared`, along with the box's own apps, run on the
 `notshared` rootless daemon (add-ons run on Podman as `notshared`; see
@@ -285,16 +284,16 @@ smart HTTP (`git-upload-pack` and `git-receive-pack --stateless-rpc`,
 protocol v2 included) streams both ways, accounts, tokens and repository
 records are one SQLite file, and repositories are bare under
 `/var/lib/losos-repos/repositories/<owner>/<name>.git`. It listens twice:
-on `/run/losos-repos/http.sock`, which only nginx may open and the only place
-it believes the person LosOS Login names in the `X-Losos-Cloud-*` headers,
+on `/run/losos-repos/http.sock`, which only nginx may open and the only place it
+accepts the person LosOS Login names in the `X-Losos-Cloud-*` headers,
 and on `127.0.0.1:3000` for tokens only, where lososd keeps the
 configuration repository and makes computers' tokens. A token is stored as
-its SHA-256 and carries scopes. Issues, pull requests, comments, labels
+its SHA-256 and has scopes. Issues, pull requests, comments, labels
 and attachments are stored in the same file and read at `/api/v1/repos/…`.
 
 `admin-ui/design-system/` (`tokens.css` and `losos.css`, plus a `react/`
 wrapper package for claude.ai/design) is dev-machine-only and no longer
-served at all. The shipped SPA carries its own palette in
+served at all. The shipped SPA has its own palette in
 `admin-ui/app/src/styles/tokens.css`, which `index.css` republishes as
 Tailwind v4 theme keys. The design system stays out of the Nix closure
 because the source *root* of `losos-admin-ui` is `admin-ui/app`. That is a
@@ -306,7 +305,7 @@ rename would have broken.
 own build (`admin-ui/app/cloud/`, `admin-ui/app/git/`), so they use the same
 components and `tokens.css`. `tokens.css` stays plain CSS so LosOS
 Login's theme ships it byte for byte as `losos-tokens.css` and maps its own
-variables onto it, so a colour changed there moves all of them.
+variables onto it, so a colour changed there changes in all of them.
 
 The web UI's typeface is Slop Sans, an Inter under the SIL Open Font License
 that underlines stock English phrases by itself. `nix/slop-sans/` takes the
@@ -324,14 +323,14 @@ and the `.ico` from those. On 31 October, by the viewer's own date, the admin
 pages and the handbook show `plate.png` instead, a plate of salmon from
 Matus's own photo. `brand/CREDITS.md` says where both pictures come from.
 The old pixel-art fish was dropped over a copyright worry and does not go
-back in. The rest of the
-upstream branding goes by config (no skeleton files, no help or sign-up
+back in. The rest of the upstream branding is removed by config (no skeleton
+files, no help or sign-up
 links, no "Powered by").
 
 `admin-ui/themes/default.nix` is plain data that every caller imports. The
 workload containers use the host network (rootlesskit's pasta namespace, with
-no bridges), so they answer on loopback. The gotcha in `.claude/CLAUDE.md`
-about the `lanOnly` guard explains what that costs.
+no bridges), so they answer on loopback. The note in `.claude/CLAUDE.md` about
+the `lanOnly` guard explains the drawback.
 
 **The Vercel demo host** (`edge/vercel/`). A third Rust crate, outside the
 flake, that runs the registrar's router as one Vercel Function. The registry
@@ -342,14 +341,14 @@ request and upserted after it. It adds two demo-only routes (`/status`,
 meant to be deleted afterwards. It needed only two changes in
 `edge/registrar`. `server::build` returns the router and reconciler
 without the listener and the timer, and `serve` calls it.
-`Registry::{export,import}` is a snapshot with ages, so the registry can
-travel between processes, and `import` applies the heartbeat TTL because no
+`Registry::{export,import}` is a snapshot with ages, so the registry can be
+passed between processes, and `import` applies the heartbeat TTL because no
 reconciler ran in between.
 
 The tunnel, Traefik, the mesh and the market cannot run there, so on
 that host `/cluster/join` and `/market/*` answer 503 and `/tunnel-pin`
 404. `devenv.nix`'s `crates` list and CI lint and test it like the other two
-crates. `nix build` never sees it. Its `tests/postgres.rs` runs only when
+crates. `nix build` does not build it. Its `tests/postgres.rs` runs only when
 `LOSOS_TEST_DATABASE_URL` is set, which CI's test job provides with a
 Postgres service. The rest of its suite runs on the in-memory store.
 
@@ -360,37 +359,39 @@ exactly the origins in `losos.setup.finderOrigins` (an nginx map, asserted by
 `nix/tests/setup.nix`), never `*`, because the document is LAN inventory.
 
 **The `losos.*` option namespace** (`options.nix`). All project-specific
-knobs are under `options.losos`, with defaults in `defaults.nix`:
+settings are under `options.losos`, with defaults in `defaults.nix`:
 `targetDrive`, `tpm.enable`, `sharingMyStorage`, `git.enable`,
 `cloud.*`, `cluster.*` (mesh join, compute window), `shared.fscrypt.*`,
 `upgradeFlakeUri`, `backend.package`,
 `admin.{enable,port,apiPort,tokenFile,ui}`, `proxy.*` (the appliance side of
 the edge gateway) and `edge.*` (the VPS side, consumed through the
-`nixosModules.edge` flake output). **Modules never read bare `config.X`; they
-read `config.losos.X`.** This is the only place to add new options. Earlier
+`nixosModules.edge` flake output). **Modules never read `config.X` directly;
+they read `config.losos.X`.** This is the only place to add new options. Earlier
 code wrongly declared options inside `config` blocks.
 
 **Hardening** (`hardening.nix`, `install` only). `losos.hardening.*` is built
 from KSPP primitives rather than wrapping an upstream profile, because none
 is left to wrap. `profiles/hardened.nix` was removed in 26.05, and
-`linux_hardened` is now a `throw`. `hardening.enable` (default true) is the
-layer that costs nothing: kernel parameters, sysctls, a module blacklist,
+`linux_hardened` is now a `throw`. `hardening.enable` (default true) turns on
+the settings that cannot take the box off the network or stop a service or
+container from starting: kernel parameters, sysctls, a module blacklist,
 `boot.tmp.useTmpfs`, dbus-broker, and systemd sandboxing on `nginx` and
 `lososd`. mDNS is systemd-resolved under its own upstream sandbox
-(`modules/mdns.nix`). The blacklist also blocks explicit `modprobe`.
-Plain `boot.blacklistedKernelModules` does **not**; it only stops alias
-autoloading. AppArmor confines the containers and is always on. Three
-opt-in flags carry what can break something: `malloc`, `nosmt`, `usbguard`. The `iso` system does not import the module,
-because the live medium needs squashfs. `nix/tests/hardening.nix` asserts both
-halves, including that nothing blocks the kernel features rootless Docker,
-containerd and Docker Swarm's overlay network need.
+(`modules/mdns.nix`). The blacklist also blocks explicit `modprobe`. Plain
+`boot.blacklistedKernelModules` does **not**; it only stops alias autoloading.
+AppArmor confines the containers and is always on. Three opt-in flags turn on
+settings that can break something: `malloc`, `nosmt`, `usbguard`. The `iso`
+system does not import the module, because the live medium needs squashfs.
+`nix/tests/hardening.nix` asserts both halves, including that nothing blocks the
+kernel features rootless Docker, containerd and Docker Swarm's overlay network
+need.
 
-**Online growth** (`grow.rs`, `losos.storage.fillPercent`). The logical
-volume stops short of the whole volume group so `/persist` can be
+**Online growth** (`grow.rs`, `losos.storage.fillPercent`). The logical volume
+does not fill the whole volume group so that `/persist` can be
 grown without opening the box. `/persist` *is* `/nix`, through impermanence.
 `losos-ctl grow` runs lvextend, then `cryptsetup resize`, then `resize2fs`,
-in that order, online. The order is the whole correctness argument, and
-getting it wrong fails silently. So `grow.rs` asserts it against the *plan*,
+in that order, online. Only this order is correct, and a wrong order fails
+without an error. So `grow.rs` asserts it against the *plan*,
 and `nix/tests/resize.nix` checks it end to end.
 
 **BIOS and the tty1 banner** (`losos.bios`, `modules/console.nix`). The
@@ -403,8 +404,8 @@ unattended installs (and `nix/tests/iso-boot.py`) never block.
 On the installer medium, the installer runs as a tty1 service
 (`installer.nix`) rather than a login shell. When Plymouth has a display, the
 installer runs under the splash: `backend/src/install_screen.rs` draws the
-menu, progress and outcome on the panel, reading keys via `plymouth
-watch-keystroke`. If Plymouth falls back to text mode, the splash quits and
+menu, progress and outcome on the panel, reading keys via
+`plymouth watch-keystroke`. If Plymouth falls back to text mode, the splash quits and
 the installer runs in plain text; after installation, the splash exits to
 reveal tty1's log and a root shell. `nix/tests/installer-screen.nix` tests
 both paths.
@@ -429,16 +430,16 @@ marker in `/var/lib/losos-startup-sound`, which the next boot removes
 instead of playing.
 
 **Log limits** (`logs.nix`, on the box and on an edge). `/var` shares a
-volume with `/nix`, so a log that grows without end ends as a nightly rebuild
-with no room to build. journald keeps at most `losos.logs.journalMaxUse`
-(512 MB) and a month. Docker keeps three files of 10 MiB per container for
-Swarm services and containers, which covers LosOS Cloud, LosOS Repos and the
-apps, since they log to stdout. logrotate rotates lososd's `audit.log` and
-`moderation.log` at 10 MB and adds a 20 MB bound to the nginx rule nixpkgs
-ships. A tmpfiles rule deletes Nix build logs older than 30 days, which the
-garbage collector leaves behind. libvirt rotates its own log files, and on an
-edge `bitcoind` logs only to the journal. `nix/tests/invariants.nix` pins the
-journal cap, both logrotate rules and Docker's container log cap.
+volume with `/nix`, so a log that grows without limit fills the volume and
+leaves the nightly rebuild no space to build. journald keeps at most
+`losos.logs.journalMaxUse` (512 MB) and a month. Docker keeps three files of 10
+MiB per container for Swarm services and containers, which covers LosOS Cloud,
+LosOS Repos and the apps, since they log to stdout. logrotate rotates lososd's
+`audit.log` and `moderation.log` at 10 MB and adds a 20 MB bound to the nginx
+rule nixpkgs ships. A tmpfiles rule deletes Nix build logs older than 30 days,
+which the garbage collector leaves behind. libvirt rotates its own log files,
+and on an edge `bitcoind` logs only to the journal. `nix/tests/invariants.nix`
+pins the journal cap, both logrotate rules and Docker's container log cap.
 
 **Auto-upgrade and the nightly reboot** (`updates.nix`). `system.autoUpgrade`
 rebuilds from `losos.upgradeFlakeUri` at 03:00, by default
@@ -460,26 +461,27 @@ LosOS Repos is never overwritten. `nix/tests/invariants.nix` pins the step.
 and lososd's `rebuild_command`. The published tree carries neither this box's
 `modules/install-target.nix` nor its `modules/overrides.nix`, so `flake.nix`
 imports the live copies from `/etc/nixos` when it can read them, and only an
-impure evaluation can. Drop the flag, and a `github:` upgrade flips a keyfile
-box to the TPM shape, forgets its drives and firmware mode, and resets every
-setting. Under pure evaluation, `builtins.pathExists` on an absolute path is
-`false`, not an error. So CI, `nix flake check` and the installer stay pure
-and see the in-tree file or the defaults. `nix/tests/invariants.nix` pins the
-flag.
+impure evaluation can. Drop the flag, and a `github:` upgrade switches a keyfile
+box to the TPM configuration, loses its drive and firmware mode settings, and
+resets every other setting. Under pure evaluation, `builtins.pathExists` on an
+absolute path is `false`, not an error. So CI, `nix flake check` and the
+installer stay pure and use the in-tree file or the defaults.
+`nix/tests/invariants.nix` pins the flag.
 :::
 
 `nix.gc` runs at 04:30 with `--delete-older-than 14d`, and `boot.nix` caps
 both loaders at five generations. `/nix` *is* `/persist`, the ESP is 500 MiB,
-and `linuxPackages_latest` lands a new kernel there most nights. Without both
-limits the box fills itself up, and the 03:00 switch fails at the bootloader
+and `linuxPackages_latest` adds a new kernel there most nights. Without both
+limits the disk fills up, and the 03:00 switch fails at the bootloader
 step. `nix/tests/invariants.nix` asserts both at eval time.
 
 **The `#install` fragment is required.** Without it, `nixos-rebuild`
 looks for `nixosConfigurations.$(hostname)`. This flake exports only `iso`
-and `install`, so every nightly run died with "flake does not provide
-attribute", on a box with no shell to notice it from. The daemon had it right
-all along (`io_backend.rs`, `/etc/nixos#install`). Only the NixOS-side
+and `install`, so every nightly run failed with "flake does not provide
+attribute", on a box with no shell to notice it from. The daemon already used
+the right value (`io_backend.rs`, `/etc/nixos#install`). Only the NixOS-side
 default was wrong.
 
 A separate `midnight-reboot.timer` reboots unconditionally at 00:07, with
-`Persistent=true` so a box that was off catches up.
+`Persistent=true` so a box that was off at that time reboots after it is
+switched on.

@@ -23,10 +23,10 @@ verkauft die Replikate und legt die Maschinen an.
 ## Wer es nutzen kann
 
 Die Box bietet Maschinen, zum Mieten wie zum Betreiben, nur an, solange sie
-ihre Festplatte mit dem Mesh teilt. Eine Box, die nicht teilt, sieht einen
-grauen Satz und einen Link zum Bereich Marktplatz, wo der Schalter fürs Teilen
-der Festplatte liegt. Schalte das Teilen dort ein, wende die Änderung an, und
-die Seite Maschinen zeigt das Formular.
+ihre Festplatte mit dem Mesh teilt. Auf einer Box, die nicht teilt, zeigt die
+Seite einen grauen Satz und einen Link zum Bereich Marktplatz, wo der Schalter
+fürs Teilen der Festplatte liegt. Schalte das Teilen dort ein, wende die
+Änderung an, und die Seite Maschinen zeigt das Formular.
 
 ## Mieten
 

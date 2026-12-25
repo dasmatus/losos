@@ -11,11 +11,11 @@ slug: /manual/ai-agents
 The terminal client can find the AI tools on your computer and put the
 **LosOS companion** in them. The companion lets a tool look through your
 files in LosOS Cloud and your repositories in LosOS Repos, so you can ask it
-about your own notes and code, and do more on the box when you let it. Out
-of the box it only looks.
+about your own notes and code, and do more on the box when you let it. By
+default it only reads.
 
 This runs on your computer, in the terminal client, because the admin pages
-cannot look at your computer. The companion signs in with LosOS Login, the
+have no access to your computer. The companion signs in with LosOS Login, the
 box's own sign-in, in your browser.
 
 ## Which tools
@@ -65,7 +65,7 @@ losos agents install claude-code zed --yes
 If this computer has never connected to the box, the client shows the
 fingerprint of the box's certificate. Compare it with the one your browser
 shows for the box, and say yes if they match. From then on the companion
-talks only to a box with that certificate.
+connects only to a box with that certificate.
 
 Then the companion signs in. The client prints a link and a code:
 
@@ -77,12 +77,12 @@ The page shows the code WDJBMJHT. Waiting for the approval…
 
 Open the link, sign in to LosOS Login as you always do, with your second
 step if you have one, check that the page shows the same code, and choose
-**Accept**. The terminal carries on by itself.
+**Accept**. The terminal continues by itself.
 
 Before it changes a settings file, the client copies it to
 `~/.local/share/losos/companion/backups/`. It changes only its own entry
 and leaves your comments and your other servers as they were. Restart a
-tool that was open so it picks the companion up.
+tool that was open so it loads the companion.
 
 Gemini CLI asks whether you trust the folder it installs from. Your yes to
 Gemini CLI answers that too. The client adds only the companion's own
@@ -102,7 +102,7 @@ your AI tools change things; until then the box answers it with "your AI
 tools only read". A tool that cannot be undone, such as deleting a file or
 sending a mail, also needs your yes each time: the AI tool has to ask you
 and name the tool when it calls it. Messages in super duper secure
-messaging mode (SDSMM) stay closed to AI tools unless you open them too.
+messaging mode (SDSMM) are not available to AI tools unless you allow that too.
 
 Some things are never a tool: making access tokens or app passwords,
 passwords and sign-in, the recovery code, and what your AI tools may do.
@@ -117,10 +117,10 @@ person allows it.
 
 ## How it stays safe
 
-The companion never sees your password. You type it into LosOS Login in your
-browser, and LosOS Login gives the companion two tokens: one that opens the
-box for an hour, and one that gets a new pair when that runs out. If the
-companion goes 30 days without being used, it has to sign in again.
+The companion never receives your password. You type it into LosOS Login in your
+browser, and LosOS Login gives the companion two tokens: one that gives access
+to the box for an hour, and one that gets a new pair when the first expires. If
+the companion goes 30 days without being used, it has to sign in again.
 
 The box checks every call those tokens make against what you allowed, so
 the companion reaches nothing you did not let it reach. A person whose
@@ -140,5 +140,5 @@ losos agents remove
 
 It asks about each tool the companion is in and takes it out, and puts each
 settings file back as it was. Once the companion is in no tool, the client
-signs it out. It hands both tokens back to LosOS Login and forgets them. The
-box stops taking them within a minute.
+signs it out. It revokes both tokens at LosOS Login and deletes them from the
+keychain. The box stops accepting them within a minute.

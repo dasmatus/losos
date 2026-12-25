@@ -6659,6 +6659,7 @@ dependencies = [
  "losos-cloud-core",
  "losos-convert",
  "losos-credentials",
+ "losos-db",
  "losos-documents-core",
  "losos-edge-path",
  "losos-gate",
@@ -7223,6 +7224,10 @@ dependencies = [
 [[package]]
 name = "losos-search-core"
 version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "unicode-normalization",
+]
 
 [[package]]
 name = "losos-sheets-core"

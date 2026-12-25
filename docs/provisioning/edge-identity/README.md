@@ -1,7 +1,7 @@
 # Gateways and the operator tool
 
 There is no LosOS root key and no certificate that makes an edge official.
-A box trusts an edge with the market when the edge proves it for itself: its
+A box accepts an edge for the market when the edge itself supplies the proof: its
 owner's OpenPGP-signed passport, a TPM showing that a published gateway image
 booted untouched, and settings that pay LosOS's share to the addresses every
 box ships. How a box checks that is in the handbook,
@@ -93,8 +93,8 @@ token is still resolved to an account and checked against the list.
 
 The sign-in is GitHub's OAuth *device flow*: the tool prints a one-time
 code, you enter it at <https://github.com/login/device> in any browser, and
-GitHub hands the tool a token for your account. It needs an OAuth App to
-belong to, and only the App's **public client id**; there is no client
+GitHub gives the tool a token for your account. It needs an OAuth App, and uses
+only the App's **public client id**; there is no client
 secret in this flow and none is stored anywhere.
 
 1. On GitHub, open *Settings → Developer settings → OAuth Apps → New OAuth
@@ -118,7 +118,7 @@ secret in this flow and none is stored anywhere.
    `LOSOS_GITHUB_CLIENT_ID=<id>` work meanwhile.
 
 Who is allowed is the `operators` list in the same file. Adding or removing
-a person is a pull request, reviewed like the key itself.
+a person is a pull request, and it is reviewed.
 
 ## What stays manual
 

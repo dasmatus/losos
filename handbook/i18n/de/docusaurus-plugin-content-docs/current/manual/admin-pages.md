@@ -14,13 +14,13 @@ Passwort bei LosOS Login anzumelden, der Anmeldeseite der Box unter
 ## Die Bereiche \{#the-sections}
 
 Die Seitenleiste links enthält jeden Platz auf dieser Seite und darunter die
-Dinge, die du angeheftet hast. Eingeklappt schrumpft sie zu einer Leiste aus
-Symbolen. Auf dem Handy tritt an ihre Stelle eine Leiste am unteren
-Bildschirmrand, in Reichweite deines Daumens: die ersten vier Plätze, die
-diese Person öffnen darf, dann **Mehr**, das die ganze Seitenleiste von unten
-hochholt. Wisch sie nach unten, um sie zu schließen. Chat und Mail stehen in
-der Reihenfolge vor den eigenen Plätzen der Box, eine Box, auf der sie laufen,
-zeigt sie in der Leiste also vor Apps und Speicher.
+Dinge, die du angeheftet hast. Eingeklappt zeigt sie nur die Symbole. Auf dem
+Handy ersetzt sie eine Leiste am unteren Bildschirmrand, in Reichweite deines
+Daumens: die ersten vier Plätze, die diese Person öffnen darf, dann **Mehr**,
+das die ganze Seitenleiste von unten hochholt. Wisch sie nach unten, um sie zu
+schließen. Chat und Mail stehen in der Reihenfolge vor den eigenen Plätzen der
+Box, eine Box, auf der sie laufen, zeigt sie in der Leiste also vor Apps und
+Speicher.
 
 Welche Einträge du siehst, hängt von der Box und von deinem Konto ab: eine
 App, die nicht läuft, hat keinen Eintrag, und jemand, der einen Bereich nicht
@@ -36,8 +36,8 @@ selbst, wenn die Seite auf einem seiner Untereinträge steht.
 | **Dokumente**     | Auf einer Box, die einen Ordner mit Dokumenten bearbeitet, diese Dokumente in LosOS Office.                                         |
 | **Cloud**         | LosOS Cloud, solange sie läuft: Dateien mit Notizen, Zuletzt, Favoriten, Mit dir geteilt, Fotos, Papierkorb und Geräten darunter.     |
 | **Speicher**      | Wie voll die Festplatte ist, was den Platz belegt, und die Reserve, die du freigeben kannst. Auf einer Box im Mesh, die mit anderen gekoppelt ist, sehen Administratoren auch den Abschnitt **Gemeinsamer Speicher**. |
-| **Mesh**          | Anderen Boxen beitreten, die gekoppelten Boxen (**Schwarm**), die Stunden, in denen diese Box ihre freie Zeit verleiht, **Markt** mit dem Teilen der Festplatte und **Maschinen**. |
-| **Diagramme**     | LosOS Diagrams: Diagramme, Pläne und Boards als Karten auf einer endlosen Fläche, gemeinsam bearbeitet.                             |
+| **Mesh**          | Anderen Boxen beitreten, die gekoppelten Boxen (**Schwarm**), die Stunden, in denen diese Box verleihen darf, was sie nicht nutzt, **Markt** mit dem Teilen der Festplatte und **Maschinen**. |
+| **Diagramme**     | LosOS Diagrams: Diagramme, Pläne und Boards als Karten auf einer Fläche ohne feste Größe, gemeinsam bearbeitet.                             |
 | **Wiki**          | LosOS Wiki, jedes Wiki auf dieser Box.                                                                                              |
 | **Chat**          | LosOS Chat, solange Chat auf der Box läuft.                                                                                         |
 | **Mail**          | LosOS Mail, solange die Box ihren Speicher teilt.                                                                                   |
@@ -218,9 +218,8 @@ anmeldest, dieselben Einträge zeigt.
 - Auf der Seite Store steht **Anheften** neben jeder installierten App.
 - Der Stift neben **Angeheftet** öffnet die ganze Liste. Dort schiebst du
   einen Eintrag nach oben oder unten, löst ihn und heftest aus vier Tabs an:
-  **Apps**, **Dateien**, das durch die Ordner von LosOS Cloud führt,
-  **Repositorys** und **Issues**, das ein Issue nach Wörtern oder Kürzel
-  findet.
+  **Apps**, **Dateien**, das die Ordner von LosOS Cloud zeigt, **Repositorys**
+  und **Issues**, das ein Issue nach Wörtern oder Kürzel findet.
 - An einem Issue oder einem Projekt in LosOS Repos heftet die Nadel oben es
   an. Ein Issue steht mit seinem Titel in der Seitenleiste.
 - Zeige in der Seitenleiste auf einen Eintrag und klicke auf die
@@ -276,50 +275,50 @@ Widget. Eine Frage, die deine Antwort braucht, etwa das Zurücksetzen der Box
 oder das Freigeben der Reserve, öffnet stattdessen einen Dialog. Die sichere
 Wahl steht an erster Stelle.
 
-Die Glocke unten in der Seitenleiste behält, was du später brauchen
-könntest: Fehler, Nachrichten, verpasste Anrufe und Erinnerungen, das Ende
-eines Anwendens und Änderungen daran, wer sich anmelden kann, etwa ein
-abgemeldetes Gerät. Deine eigenen kleinen Änderungen, wie ein gespeichertes
-Profil, erscheinen nur kurz. Was du mit einer Benachrichtigung tun kannst,
-zeigt ein Symbol darauf, oben rechts und unter der Glocke: antworten,
-anrufen, öffnen oder die Handbuchseite zu einem Fehler. Den Namen eines
-Symbols zeigt der Mauszeiger, wenn er darauf ruht. An einem gemeinsamen
-Computer sieht jede Person nur ihre eigenen.
+Die Glocke unten in der Seitenleiste behält, was du später brauchen könntest:
+Fehler, Nachrichten, verpasste Anrufe und Erinnerungen, das Ende eines
+Anwendens und Änderungen daran, wer sich anmelden kann, etwa ein abgemeldetes
+Gerät. Deine eigenen kleinen Änderungen, wie ein gespeichertes Profil,
+erscheinen nur kurz. Was du mit einer Benachrichtigung tun kannst, zeigt ein
+Symbol darauf, oben rechts und unter der Glocke: antworten, anrufen, öffnen
+oder die Handbuchseite zu einem Fehler. Den Namen eines Symbols siehst du,
+wenn du den Mauszeiger darauf hältst. An einem gemeinsamen Computer sieht jede
+Person nur ihre eigenen.
 
 ![Ein Einstellungsbereich mit einer noch nicht angewendeten Änderung: unten die Leiste mit Verwerfen und Anwenden.](@site/docs/img/settings-apply-bar-de.png)
 
 ## Ein Spiel, während du wartest \{#a-game-while-you-wait}
 
-Manches dauert Minuten: eine Änderung anwenden, LosOS Cloud beim ersten
-Start einrichten, LosOS Login starten, eine App installieren. Solange eines
-davon läuft, öffnet **Spiel was, während du wartest** neben dem Fortschritt
-ein kleines Spiel darunter, zufällig eines von fünf: Stromaufwärts, Aal,
+Manches dauert Minuten: eine Änderung anwenden, LosOS Cloud beim ersten Start
+einrichten, LosOS Login starten, eine App installieren. Solange eines davon
+läuft, öffnet **Spiel was, während du wartest** neben dem Fortschritt ein
+kleines Spiel darunter, zufällig eines von fünf: Stromaufwärts, Aal,
 Verschmelzen, Steine und Paare. Der Fortschritt bleibt über dem Spiel zu
-sehen. Nichts beginnt, bevor du eine Taste drückst oder tippst, es gibt
-keinen Ton, und das Spiel pausiert, wenn du in einen anderen Tab wechselst.
-Ist das Warten vorbei, hält das Spiel an und sagt es, und **Spiel
-schließen** räumt es weg. Mit „Bewegung reduzieren“ in deinem System kommen
-nur Verschmelzen und Paare, weil sich darin zwischen den Zügen nichts
-bewegt. Deinen besten Wert pro Spiel merkt sich dieser Browser.
+sehen. Nichts beginnt, bevor du eine Taste drückst oder tippst, es gibt keinen
+Ton, und das Spiel pausiert, wenn du in einen anderen Tab wechselst. Ist das
+Warten vorbei, hält das Spiel an und sagt es, und **Spiel schließen** entfernt
+es. Mit „Bewegung reduzieren“ in deinem System kommen nur Verschmelzen und
+Paare, weil sich darin zwischen den Zügen nichts bewegt. Deinen besten Wert
+pro Spiel speichert dieser Browser.
 
 ## Design und Sprache \{#theme-and-language}
 
-Dein Menü oben rechts, unter deinem Namen, hat **Erscheinungsbild** („Wie
-im Browser“, hell oder dunkel) und **Sprache** (die des Browsers, Englisch,
+Dein Menü oben rechts, unter deinem Namen, hat **Erscheinungsbild** („Wie im
+Browser“, hell oder dunkel) und **Sprache** (die des Browsers, Englisch,
 Slowakisch oder Deutsch). Es ist dasselbe Menü auf jeder Seite der Box: den
-Admin-Seiten, LosOS Cloud, Office, Mail, Chat und LosOS Repos. Eine Seite,
-auf der du nicht angemeldet bist, hat beides hinter einem Knopf in ihrer
-Leiste. Dieser Browser merkt sich beides.
+Admin-Seiten, LosOS Cloud, Office, Mail, Chat und LosOS Repos. Eine Seite, auf
+der du nicht angemeldet bist, hat beides im Menü eines Knopfs in ihrer Leiste.
+Dieser Browser speichert beides.
 
 ![Die Übersicht auf Deutsch und im dunklen Design.](@site/docs/img/overview-de-dark.png)
 
 ## Abmelden \{#sign-out}
 
-**Abmelden** beendet deine Anmeldung auch bei LosOS Login, sodass der
-nächste Besuch wieder nach Name und Passwort fragt. Hast du die Seiten mit
-dem Ersatzschlüssel geöffnet, vergisst es stattdessen den Schlüssel in
-diesem Tab, und das Schließen des Tabs bewirkt dasselbe. Siehe [Anmeldung
-und der Ersatzschlüssel](sign-in-and-spare-key).
+**Abmelden** beendet deine Anmeldung auch bei LosOS Login, sodass der nächste
+Besuch wieder nach Name und Passwort fragt. Hast du die Seiten mit dem
+Ersatzschlüssel geöffnet, löscht es stattdessen den Schlüssel aus diesem Tab,
+und das Schließen des Tabs bewirkt dasselbe. Siehe [Anmeldung und der
+Ersatzschlüssel](sign-in-and-spare-key).
 
 ## Was die Admin-Seiten nicht können \{#what-the-admin-pages-cannot-do}
 

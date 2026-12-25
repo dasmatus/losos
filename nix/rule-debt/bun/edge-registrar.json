@@ -1,0 +1,71 @@
+{
+  "edge/registrar/src/announce.rs": {
+    "em-dash": 4
+  },
+  "edge/registrar/src/announce/client.rs": {
+    "em-dash": 1
+  },
+  "edge/registrar/src/config.rs": {
+    "em-dash": 9
+  },
+  "edge/registrar/src/error.rs": {
+    "em-dash": 8
+  },
+  "edge/registrar/src/fsutil.rs": {
+    "em-dash": 5
+  },
+  "edge/registrar/src/idle.rs": {
+    "em-dash": 3
+  },
+  "edge/registrar/src/join.rs": {
+    "em-dash": 7
+  },
+  "edge/registrar/src/lib.rs": {
+    "em-dash": 7
+  },
+  "edge/registrar/src/main.rs": {
+    "em-dash": 2
+  },
+  "edge/registrar/src/market.rs": {
+    "em-dash": 1
+  },
+  "edge/registrar/src/opts.rs": {
+    "em-dash": 6
+  },
+  "edge/registrar/src/registry.rs": {
+    "em-dash": 25
+  },
+  "edge/registrar/src/server.rs": {
+    "em-dash": 37
+  },
+  "edge/registrar/src/slots.rs": {
+    "em-dash": 1
+  },
+  "edge/registrar/src/window.rs": {
+    "em-dash": 9
+  },
+  "edge/registrar/tests/auth.rs": {
+    "em-dash": 5
+  },
+  "edge/registrar/tests/cluster_join.rs": {
+    "em-dash": 5
+  },
+  "edge/registrar/tests/common/mod.rs": {
+    "em-dash": 7
+  },
+  "edge/registrar/tests/common/start.rs": {
+    "em-dash": 1
+  },
+  "edge/registrar/tests/compute_windows.rs": {
+    "em-dash": 4
+  },
+  "edge/registrar/tests/opts_parsing.rs": {
+    "em-dash": 5
+  },
+  "edge/registrar/tests/reconcile.rs": {
+    "em-dash": 7
+  },
+  "edge/registrar/tests/registry_store.rs": {
+    "em-dash": 5
+  }
+}

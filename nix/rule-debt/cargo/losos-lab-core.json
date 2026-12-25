@@ -1,0 +1,35 @@
+{
+  "admin-ui/lab/core/src/bounds.rs": {
+    "open-field": 4
+  },
+  "admin-ui/lab/core/src/cards.rs": {
+    "open-field": 1
+  },
+  "admin-ui/lab/core/src/diagram.rs": {
+    "open-field": 5
+  },
+  "admin-ui/lab/core/src/elbows.rs": {
+    "open-field": 4
+  },
+  "admin-ui/lab/core/src/file.rs": {
+    "open-field": 3
+  },
+  "admin-ui/lab/core/src/fragment.rs": {
+    "open-field": 3
+  },
+  "admin-ui/lab/core/src/geom.rs": {
+    "open-field": 11
+  },
+  "admin-ui/lab/core/src/model.rs": {
+    "open-field": 32
+  },
+  "admin-ui/lab/core/src/pieces.rs": {
+    "open-field": 2
+  },
+  "admin-ui/lab/core/src/shared.rs": {
+    "inline-test": 1
+  },
+  "admin-ui/lab/core/src/templates.rs": {
+    "inline-test": 1
+  }
+}

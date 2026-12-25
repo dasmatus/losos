@@ -27,15 +27,16 @@ Services on the same host:
 | [Diagrams](diagrams.md) | `<host>.local/diagrams/` |
 
 The box's IP address (the one on the tty1 banner) and its bare name work in
-place of `<host>.local` everywhere, LosOS Cloud included. That is the way
-in from a libvirt VM, which gets no mDNS name. LosOS Cloud keeps no list of
-trusted names, so it answers on whichever address a request arrived on.
+place of `<host>.local` everywhere, LosOS Cloud included. Use them from a
+libvirt VM, which gets no mDNS name. LosOS Cloud keeps no list of trusted
+names, so it answers on whichever address a request arrived on.
 
 `losos.tls.enable` (on by default) adds HTTPS on :443 with a certificate the
 box generates itself, valid for two years. Plain HTTP on :80 stays open.
 Browsers do not trust the certificate until you install it. The first-run
-wizard hands it out (`/setup/losos-ca.crt`, LAN-only) and has you compare its
-fingerprint with the one on the box's own screen. See [Install in depth](install.md).
+wizard offers it for download (`/setup/losos-ca.crt`, LAN-only) and has you
+compare its fingerprint with the one on the box's own screen. See [Install in
+depth](install.md).
 
 ## Look
 
@@ -48,28 +49,27 @@ is saved, with no rebuild.
 
 ### Background
 
-Each person picks their own, and it follows them to every browser they sign
-in to; nobody else's choice changes their page. Until they pick one it is
-*Pixels*, a field of moving squares in the person's colour. Pick one of the
-three shipped pictures instead, or upload a GIF, PNG, JPEG or WebP of up to
-24 MiB. A GIF plays, except in a browser that asks for reduced motion, which
-shows its first frame.
-The **Veil** slider lays the page colour over the picture, from 20 % to
+Each person picks their own, and it appears in every browser they sign in to;
+nobody else's choice changes their page. Until they pick one it is *Pixels*, a
+field of moving squares in the person's colour. Pick one of the three shipped
+pictures instead, or upload a GIF, PNG, JPEG or WebP of up to 24 MiB. A GIF
+plays, except in a browser that asks for reduced motion, which shows its first
+frame. The **Veil** slider lays the page colour over the picture, from 20 % to
 90 %, so text stays readable in both the light and the dark theme. *Plain*
 removes the picture again. LosOS Cloud and LosOS Repos show it behind their
 pages too.
 
-The spare key is nobody, so it sees and sets the box's own background. On a
-box that had a background before backgrounds were per person, that one is
-the box's own, and the owner gets a copy of it the first time they sign in.
-Removing a person removes their background.
+The spare key belongs to no person, so with it you see and set the box's own
+background. On a box that had a background before backgrounds were per person,
+that one is the box's own, and the owner gets a copy of it the first time they
+sign in. Removing a person removes their background.
 
 :::note[Who can read a picture]
-A person's uploaded picture is served at `/api/look/background/<name>` to
-that person alone, read with their LosOS Login cookie. The box's own is
-served at `/api/look/background` without a token, because a spare-key tab
-keeps its key in the page and a CSS `background-image` cannot send one. Both
-routes sit behind the same LAN-only guard as the rest of the admin pages.
+A person's uploaded picture is served at `/api/look/background/<name>` to that
+person alone, read with their LosOS Login cookie. The box's own is served at
+`/api/look/background` without a token, because a spare-key tab keeps its key
+in the page and a CSS `background-image` cannot send one. Both routes are
+behind the same LAN-only guard as the rest of the admin pages.
 :::
 
 ### Widgets written by hand
@@ -93,8 +93,8 @@ names of the readings inside `losos.metric("`, the colour variables after
 `var(--`, and the widget's own file names wherever a file is named. Press
 Ctrl+Space to ask for suggestions anywhere.
 
-A hand-written widget runs inside a sandboxed frame, an origin of its own
-with no access to the admin pages, the admin token or the API. It talks to
+A hand-written widget runs inside a sandboxed frame, an origin of its own with
+no access to the admin pages, the admin token or the API. It communicates with
 the box through a small `losos` object the frame provides:
 
 | Call                           | What it gives                                                        |
@@ -103,7 +103,7 @@ the box through a small `losos` object the frame provides:
 | `losos.theme`, `losos.lang`    | `light`/`dark` and the language the admin page is in.                |
 | `losos.palette`                | The box's colours, also set as CSS variables (`var(--accent)` works). |
 | `losos.onTheme(fn)`            | Called whenever the owner switches the theme.                         |
-| `losos.resize()`               | Ask the board to re-measure the tile after a change it cannot see.    |
+| `losos.resize()`               | Ask the board to re-measure the tile after a change it does not detect.     |
 | `losos.files`                  | The names of the widget's files.                                      |
 | `losos.file(name)`             | One of the widget's files, as text.                                   |
 | `losos.asset(name)`            | One of the widget's files as a `data:` URL, for an image set from script. |
@@ -120,17 +120,18 @@ and a build costs nothing; see [Build with AI](widget-builder.md).
 
 ## Admin token
 
-The box makes a random 64-hex-character token on first boot and keeps it
-sealed in its credential store, as `admin-token` (see
+The box makes a random 64-hex-character token on first boot and keeps it sealed
+in its credential store, as `admin-token` (see
 [Credentials](../reference/credentials.md)); `lososd` reads it from its own
-credential directory. The token can change any setting, so it is root.
+credential directory. The token can change any setting, so whoever has it can
+do what root can.
 
 On a new, unclaimed box, the first LAN caller to submit `POST /api/setup/claim`
 sets the owner password, becomes the first person who can sign in (an
-administrator) and receives the token in the response. This route
-requires no token, but stops accepting claims once the box has an owner. Set
-up the box only on a trusted LAN, because the first caller becomes its owner.
-The box hands the token back only once, and the UI cannot fetch it again.
+administrator) and receives the token in the response. This route requires no
+token, but stops accepting claims once the box has an owner. Set up the box
+only on a trusted LAN, because the first caller becomes its owner. The box
+returns the token only once, and the UI cannot fetch it again.
 
 Nothing has to start before the first password, so `GET /api/setup/claim`
 answers `ready: true` on an unclaimed box and the first-run wizard moves on
@@ -157,14 +158,14 @@ the next click. Sessions are stored in rqlite, LosOS Login's own database,
 which answers on the box alone, over TLS and with a password the box makes for
 itself. Restarts and nightly reboots do not sign anyone out.
 
-LosOS Cloud and LosOS Repos use the same sign-in flow. nginx checks LosOS
-Login and sets `X-Losos-Cloud-User`, `X-Losos-Cloud-Name` and
-`X-Losos-Cloud-Email` on every request to either app, stripping any values
-sent by a client. The owner (`losos-owner`) arrives as `notshared` in both
-apps, while everyone else arrives under their sign-in name. LosOS Cloud
+LosOS Cloud and LosOS Repos use the same sign-in flow. nginx checks LosOS Login
+and sets `X-Losos-Cloud-User`, `X-Losos-Cloud-Name` and `X-Losos-Cloud-Email`
+on every request to either app, stripping any values sent by a client. The
+owner (`losos-owner`) has the account `notshared` in both apps, while everyone
+else has an account with their sign-in name. LosOS Cloud
 (`backend/src/cloud/auth.rs`) and LosOS Repos (`backend/src/forge/auth.rs`)
-create an account on first visit, and lososd keeps names and email addresses
-in sync with the people file. Requests to LosOS Repos that carry an
+create an account on first visit, and lososd keeps names and email addresses in
+sync with the people file. Requests to LosOS Repos that carry an
 `Authorization` token (git or API calls) bypass LosOS Login.
 
 Unauthenticated requests from either the LAN or the edge are redirected to
@@ -191,15 +192,14 @@ credential store. The Your account pane adds and removes them through LosOS
 Login's API after re-entering the password, which stays valid for five
 minutes.
 
-An administrator can enforce two rules with `POST /api/people/rules`:
-mandatory two-factor sign-in and password expiry after a set number of
-days. lososd marks the people file with `losos-two-factor` (prompted on
-every sign-in) and `losos-locked` for anyone caught by a rule. Locked
-accounts are denied LosOS Cloud and LosOS Repos and can reach only their
-own account endpoints (`locked` in `GET /api/me`). lososd refuses to enable
-mandatory two-factor sign-in until the administrator has enrolled a second
-factor, and the spare key is never locked. `POST /api/people/two-factor/reset`
-clears a person's second factors.
+An administrator can enforce two rules with `POST /api/people/rules`: mandatory
+two-factor sign-in and password expiry after a set number of days. lososd marks
+the people file with `losos-two-factor` (prompted on every sign-in) and
+`losos-locked` for anyone a rule applies to. Locked accounts are denied LosOS
+Cloud and LosOS Repos and can reach only their own account endpoints (`locked`
+in `GET /api/me`). lososd refuses to enable mandatory two-factor sign-in until
+the administrator has enrolled a second factor, and the spare key is never
+locked. `POST /api/people/two-factor/reset` clears a person's second factors.
 
 The token itself is still shown once, after the password is set, as the
 **spare admin key**, with Copy and Print buttons. A request that carries it
@@ -213,16 +213,16 @@ A new password has to be at least 12 characters with a lower-case letter, an
 upper-case letter, a digit and a symbol such as `-` or `!`. The wizard shows
 the four rules with a tick each as you type.
 
-An administrator adds rules of the box's own with
-`POST /api/people/password-rules`, kept in `password-rules.json` beside the
-people file and read by anyone signed in at `GET /api/password-rules`. A rule
-is data, a check with its numbers or words, so nothing an administrator writes
-runs as code; a regular expression runs in linear time. The body carries an
-example password that has to keep every rule. lososd checks it and drops it,
-so rules no password meets are refused. `POST /api/people`,
-`POST /api/people/password` and `POST /api/set-password` hold a new password
-to them. `losos-ctl set-password`, which only root on the box can run, checks
-the four built-in rules alone.
+An administrator adds rules of the box's own with `POST
+/api/people/password-rules`, kept in `password-rules.json` beside the people
+file and read by anyone signed in at `GET /api/password-rules`. A rule is data,
+a check with its numbers or words, so nothing an administrator writes runs as
+code; a regular expression runs in linear time. The body carries an example
+password that has to keep every rule. lososd checks it and drops it, so rules
+no password meets are refused. `POST /api/people`, `POST /api/people/password`
+and `POST /api/set-password` check a new password against them. `losos-ctl
+set-password`, which only root on the box can run, checks the four built-in
+rules alone.
 
 :::warning[Lost password and spare key]
 There is no way to rotate the token from the box, since it has no shell.
@@ -264,8 +264,8 @@ line for a list.
 - Options marked **Careful** (`admin.*`, `cluster.*`, `hostName`,
   `storage.*`, `tls.*`, `upgradeFlakeUri`, …) ask once before the first
   change. A wrong value leaves a box with no shell to fix it from.
-- **Use default** removes the line rather than writing the default's value,
-  so a default that moves with an update is followed.
+- **Use default** removes the line rather than writing the default's value, so
+  when an update changes the default, the box uses the new one.
 - A line in `overrides.nix` the box has no option for (a typo, a setting
   from another version) is shown in its own group and blocks Apply until it
   is removed. lososd refuses such a body too (`backend/src/options.rs`,
@@ -306,34 +306,32 @@ reconciler in lososd runs every 30 s:
   that changes any other file (the flake, a module) is refused, because only
   `overrides.nix` is checked. A refused push is reported under History and
   the box stays on its own commit;
-- when the two have diverged (a rewritten history) it does nothing and says
-  so. Sort it out from a clone;
+- when the two have diverged (a rewritten history) it does nothing and says so.
+  Resolve it from a clone;
 - while a rebuild is running, the push waits for the next tick.
 
-**Sync now** on the History pane runs one tick immediately, in the web UI
-and in the `losos` terminal client alike.
-Secrets never enter the repository. `overrides.nix` carries option values
-only, and the token lososd authenticates to LosOS Repos with is the admin
-token LosOS Repos writes on its first start,
-`/var/lib/losos-repos/admin-token`, outside `/etc/nixos`. There is no CI
-runner behind this. The box polls.
+**Sync now** on the History pane runs one tick immediately, in the web UI and
+in the `losos` terminal client alike. Secrets never enter the repository.
+`overrides.nix` carries option values only, and the token lososd authenticates
+to LosOS Repos with is the admin token LosOS Repos writes on its first start,
+`/var/lib/losos-repos/admin-token`, outside `/etc/nixos`. This uses no CI
+runner. The box polls.
 
 The clone address is shown on the pane (`http://<box>/git/<owner>/
-losos-config.git`). The repository is private, so a computer needs a token
-of its own (`losos repos setup`, [The terminal client](../manual/terminal)).
-lososd talks to LosOS Repos on its loopback port with the admin token, acting
-as the owner with `X-Losos-As` where a call is the owner's.
+losos-config.git`). The repository is private, so a computer needs a token of
+its own (`losos repos setup`, [The terminal client](../manual/terminal)).
+lososd connects to LosOS Repos on its loopback port with the admin token,
+acting as the owner with `X-Losos-As` where a call is the owner's.
 
 ### Box-wide app settings
 
-The Store pane carries the settings that hold for everyone on LosOS Cloud
-and LosOS Repos, the ones each app otherwise keeps on its own administration
-pages. Each field is an option, `losos.cloud.trashDays` or one under
-`losos.repos.site.*`, so it goes through Apply, the gate, History and the
-configuration repository like any other setting. The Advanced pane shows
-their values and links to the app's fold on the Store pane (`/apps#cloud`,
-`/apps#git`) instead of drawing a second editor (`ON_PANE` in
-`admin-ui/app/src/lib/option-value.ts`).
+The Store pane has the settings that apply to everyone on LosOS Cloud and LosOS
+Repos, the ones each app otherwise keeps on its own administration pages. Each
+field is an option, `losos.cloud.trashDays` or one under `losos.repos.site.*`,
+so it goes through Apply, its checks, History and the configuration repository
+like any other setting. The Advanced pane shows their values and links to the
+app's section on the Store pane (`/apps#cloud`, `/apps#git`) instead of drawing
+a second editor (`ON_PANE` in `admin-ui/app/src/lib/option-value.ts`).
 
 | Option | What it sets in the app |
 | --- | --- |
@@ -342,9 +340,9 @@ their values and links to the app's fold on the Store pane (`/apps#cloud`,
 | `losos.repos.site.defaultPrivate` | `--public-by-default` when `"public"` |
 | `losos.repos.site.pushCreate` | `--push-create` |
 
-`modules/cloud.nix` hands `trashDays` to the service as `--trash-days`, and
-the service's hourly sweep deletes for good whatever has sat in someone's
-trash longer than that.
+`modules/cloud.nix` passes `trashDays` to the service as `--trash-days`, and
+the service's hourly clean-up permanently deletes whatever has been in
+someone's trash longer than that.
 
 LosOS Repos's three are flags on its command line (`modules/repos.nix`), so
 there is no page inside it to change them from.
@@ -368,9 +366,9 @@ pane shows on request; without it nobody can open a backup.
 
 A backup holds:
 
-- `/var/lib/losos-cloud` and `/var/lib/losos-repos`, with the SQLite
-  databases of LosOS Cloud and LosOS Repos copied by SQLite's own backup
-  first, so a write during the copy cannot tear them;
+- `/var/lib/losos-cloud` and `/var/lib/losos-repos`, with the SQLite databases
+  of LosOS Cloud and LosOS Repos copied by SQLite's own backup first, so a
+  write during the copy cannot leave them inconsistent;
 - the shared folder. When sharing is on it is an fscrypt policy, and Linux
   gives no ciphertext for a locked fscrypt file, so the script unlocks the
   policy for the copy and locks it again afterwards. restic's encryption
@@ -379,14 +377,14 @@ A backup holds:
   people file LosOS Login reads.
 
 On an `amazonaws.com` address the owner can pick a storage class: Glacier
-Instant Retrieval, Glacier Flexible Retrieval or Glacier Deep Archive.
-restic puts only the data packs in that class and keeps its own metadata in
-S3 Standard, so checking a code and tidying stay instant. A restore from
-Flexible Retrieval or Deep Archive turns on restic's `s3-restore` feature,
-which asks AWS to thaw the packs and waits up to 48 hours; tidying there
-never repacks (`--max-repack-size 0`), since a repack would need a thaw too.
-A lifecycle rule that moves the bucket to Glacier would take restic's
-metadata with it, so you choose the class on the pane instead.
+Instant Retrieval, Glacier Flexible Retrieval or Glacier Deep Archive. restic
+puts only the data packs in that class and keeps its own metadata in S3
+Standard, so checking a code and tidying stay instant. A restore from Flexible
+Retrieval or Deep Archive turns on restic's `s3-restore` feature, which asks
+AWS to retrieve the packs from the archive and waits up to 48 hours; tidying
+there never repacks (`--max-repack-size 0`), since a repack would need the same
+retrieval. A lifecycle rule that moves the bucket to Glacier would move
+restic's metadata there too, so you choose the class on the pane instead.
 
 The pane also offers each storage order the box bought on the
 [market](/in-depth/market.md) once its volume is ready. Backups then go
@@ -404,16 +402,16 @@ transient unit, `losos-backup-<job>`, started by systemd outside lososd's
 store and reach the unit through `LoadCredentialEncrypted=`, never on a
 command line or in a plain file.
 
-**Restore** takes the recovery code of the box that made the backup. The
-newest snapshot comes back. The apps stop, the box syncs the files back and
+**Restore** takes the recovery code of the box that made the backup. The box
+restores the newest snapshot. The apps stop, the box syncs the files back and
 loads the databases (with `pg_restore --clean` on a box that still runs
 PostgreSQL), the apps start, and the box checks the restored `overrides.nix`
-like any apply and rebuilds. The code
-that opened the backup becomes this box's recovery code. On an erased or
-reinstalled box, run the wizard, set up the same bucket, then restore.
+like any apply and rebuilds. The code that opened the backup becomes this box's
+recovery code. On an erased or reinstalled box, run the wizard, set up the same
+bucket, then restore.
 
 **Settings, Reset, Erase** deletes the data as well as the settings. lososd
-drives it in phases kept in `state.json`, so it carries on with no tab open:
+runs it in phases kept in `state.json`, so it carries on with no tab open:
 
 1. an optional backup. If it fails, the erase stops and nothing changes;
 2. a countdown of `losos.reset.graceMinutes` (15 by default). Cancel stops
@@ -442,10 +440,10 @@ drives it in phases kept in `state.json`, so it carries on with no tab open:
 
 :::danger[Only the first two steps can be cancelled]
 Cancelling is possible in steps 1 and 2 only. `/nix`, `/etc/nixos` and the
-disk's keyfile stay, so LosOS is still installed and the box opens the
-setup wizard. `/var/lib/losos-erase/report.json` keeps what the erase gave
-up outside the box, as counts, and Settings, Reset shows it.
-`nix/tests/erase.nix` runs the whole cycle against a RustFS bucket in one VM.
+disk's keyfile stay, so LosOS is still installed and the box opens the setup
+wizard. `/var/lib/losos-erase/report.json` keeps what the erase removed outside
+the box, as counts, and Settings, Reset shows it. `nix/tests/erase.nix` runs
+the whole cycle against a RustFS bucket in one VM.
 :::
 
 ## Users
@@ -474,8 +472,8 @@ other's files. `nix/tests/impermanence.nix` checks this.
   terminal client, runs this step at once, and then the rebuild when the step
   took a newer version.
 - **00:07.** `midnight-reboot.timer` reboots unconditionally
-  (`Persistent=true`, so a box that was off catches up). Because the root is
-  rebuilt on boot, the reboot is how the box repairs itself.
+  (`Persistent=true`, so a box that was off reboots once it is on). Because the
+  root is rebuilt on boot, the reboot is how the box repairs itself.
 
 ### Release channels {#release-channels}
 
@@ -495,17 +493,17 @@ box follows the daily channel, and the weekly one from then on. "Every
 change" (`main`) follows `main` itself, checked or not, and is for testing
 LosOS.
 
-A pull request labelled `hotfix` reaches every channel the same day. Once it
-is merged, a bot cherry-picks it onto each channel that lacks it, CI and the
-cache upload run on the result, and the channel moves when they pass. Boxes
-take it at their next 03:00 update. A hotfix carries what is in this
-repository: LosOS's own code, its Rust and npm dependencies and its module
-settings. A fix inside NixOS itself, such as nginx or the kernel, arrives
-through the nixpkgs pin like any other change.
+A pull request labelled `hotfix` reaches every channel the same day. Once it is
+merged, a bot cherry-picks it onto each channel that lacks it, CI and the cache
+upload run on the result, and the channel moves when they pass. Boxes take it
+at their next 03:00 update. A hotfix contains what is in this repository:
+LosOS's own code, its Rust and npm dependencies and its module settings. A fix
+inside NixOS itself, such as nginx or the kernel, arrives through the nixpkgs
+pin like any other change.
 
-Moving to a slower channel never takes a box back. Every commit on a channel
-names the `main` commit it was cut from (a `Channel-Base:` trailer), and the
-box keeps the version it has until the channel passes it; the History pane
-shows "Waiting for the channel" meanwhile. `.github/workflows/channels.yml`
-and `.github/scripts/channels.py` do the cuts and the hotfixes, and no
-channel is ever force-pushed.
+Moving to a slower channel never installs an older version. Every commit on a
+channel names the `main` commit it was made from (a `Channel-Base:` trailer),
+and the box keeps the version it has until the channel has a newer one; the
+History pane shows "Waiting for the channel" meanwhile.
+`.github/workflows/channels.yml` and `.github/scripts/channels.py` move the
+channels and apply the hotfixes, and no channel is ever force-pushed.

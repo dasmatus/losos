@@ -24,8 +24,7 @@ danach nichts neu einrichten musst.
 
 ## Die ersten fünf Minuten \{#the-first-five-minutes}
 
-Geh diese Schritte der Reihe nach durch. Die meisten Probleme enden bei
-einem davon.
+Geh diese Schritte der Reihe nach durch. Einer davon löst die meisten Probleme.
 
 1. **Schau auf den Bildschirm der Box.** Ein Banner mit
    `LosOS <version> is ready` und einer `http://`-Adresse bedeutet, dass die
@@ -43,17 +42,16 @@ einem davon.
    nicht auflöst. Siehe [Der Name wird nicht aufgelöst](/troubleshooting/name-does-not-resolve.md).
 3. **Versuch es mit einfachem `http://`.** Eine `https://`-Adresse mit einer
    Zertifikatswarnung ist kein Ausfall. Siehe [Zertifikatswarnung](/troubleshooting/certificate-warning.md).
-4. **Frag die Box, ob sie lebt.** Öffne `http://<address>/api/health`. Die
+4. **Prüf, ob die Box antwortet.** Öffne `http://<address>/api/health`. Die
    Antwort `{"ok":true}` bedeutet, dass der Steuerdienst läuft. Öffne
-   `http://<address>/setup/state.json`, um Namen und Adresse der Box so zu
-   sehen, wie sie selbst sie sieht.
+   `http://<address>/setup/state.json`, um den Namen und die Adresse zu sehen,
+   die die Box meldet.
 5. **Warte auf den nächsten Neustart oder lös einen aus.** Die Box startet
-   sich um 00:07 selbst neu und baut dabei ihre Systemplatte von Grund auf
-   neu auf. Stecker ziehen und wieder einstecken bewirkt dasselbe sofort.
-   Ein Neustart berührt deine Dateien nicht, sie liegen auf dem
-   verschlüsselten Volume.
+   sich um 00:07 selbst neu und baut dabei ihre ganze Systemplatte neu auf.
+   Stecker ziehen und wieder einstecken bewirkt dasselbe sofort. Ein Neustart
+   ändert deine Dateien nicht, sie liegen auf dem verschlüsselten Volume.
 
-## Was dir die Box im LAN verrät \{#what-the-box-can-tell-you-from-the-lan}
+## Was dir die Box im LAN zeigt \{#what-the-box-can-tell-you-from-the-lan}
 
 ![Die Übersicht, wenn die Box ihren Gesundheitscheck nicht beantwortet: Der Status unter dem Namen wechselt von Antwortet zu Antwortet nicht.](@site/docs/img/overview-not-answering-de.png)
 
@@ -67,7 +65,7 @@ einem davon.
 | Bereich Speicher                        | Wie voll die Festplatte ist.                                                                 |
 | Bereich Mesh                            | Ob eine Edge gefunden wurde, und welche Art.                                                 |
 
-## Was sie dir nicht verraten kann \{#what-it-cannot-tell-you}
+## Was sie dir nicht zeigen kann \{#what-it-cannot-tell-you}
 
 Es gibt keinen Log-Viewer und kein Terminal, weil es keine Shell gibt. Wenn
 nichts davon ein Problem erklärt, gilt eins von zwei Dingen. Entweder
