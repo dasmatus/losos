@@ -54,8 +54,9 @@ assert must (
   && lib.hasInfix "losos-t3os.service" guest.text
   && lib.hasInfix "cloud-images.ubuntu.com" shares.lososInternal.t3code.image
 ) "the T3 Code machine is no t3os, or takes agents before it is one";
-assert must (!(lib.hasInfix "npm" guest.text) && lib.hasInfix "/opt/losos/bin/bun add" guest.text)
-  "the T3 Code machine installs Node and npm again in place of LosOS's Bun";
+assert must (
+  !(lib.hasInfix "npm install" guest.text) && lib.hasInfix "/opt/losos/bin/bun add" guest.text
+) "the T3 Code machine downloads Claude Code with npm in place of LosOS's Bun";
 assert must (
   !(has "User=coder")
   && !(has "AmbientCapabilities")
