@@ -212,13 +212,13 @@ pkgs.testers.nixosTest {
             "shots": [
                 {
                     "name": "companion-consent",
-                    "path": page,
+                    "path": page, "live": True,  # a slow first load may never count as quiet
                     "waitFor": {"role": "heading", "name": "Allow access?"},
                     "settle": 3000,
                 },
                 {
                     "name": "companion-approved",
-                    "path": page,
+                    "path": page, "live": True,
                     "waitFor": {"role": "heading", "name": "Allow access?"},
                     "steps": [
                         {"click": {"selector": "button[value=approve]"}},
