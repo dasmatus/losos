@@ -45,7 +45,8 @@ function completion(offer: Offer, at: number, count: number, keys: boolean): Com
     // The list keeps the language's own order between equal matches.
     boost: Math.round(((count - at) / count) * 20),
     detail: offer.shape.startsWith(offer.name) ? offer.shape.slice(offer.name.length).trim() : offer.shape,
-    info: () => describe(offer.shape, meaning(offer.about)),
+    // A name alone would only say itself again.
+    ...(offer.about === null && offer.shape === offer.name ? {} : { info: () => describe(offer.shape, meaning(offer.about)) }),
   };
   return offer.snippet === offer.name ? shown : { ...shown, apply: write(offer.snippet, keys) };
 }

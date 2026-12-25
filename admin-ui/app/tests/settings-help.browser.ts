@@ -1,5 +1,5 @@
 /* The editors of settings values: the Advanced pane as text, a job's
- * command and the settings of a Store service, over the real document of
+ * command, a JSON file and the settings of a Store service, over the real document of
  * options (tests/fixtures/options.json) and under the real CSP. The answers
  * themselves are held by backend/settings-help-core.
  *
@@ -7,6 +7,7 @@
 
 import type { Locator, Page, Route } from 'playwright';
 import assert from './assert.ts';
+import { openCloudFile } from './cloud-file.ts';
 import { launch, runner, serve, SHELL_ME } from './harness.ts';
 import { openStore, rowOf } from './store-page.ts';
 
@@ -148,6 +149,27 @@ await check('a Store service suggests its own settings and says which it cannot 
   await page.getByText('Must be a number from 1 to 65535.').waitFor();
   await shot(page, 'store-service');
   await clean();
+});
+
+await check('a JSON file in LosOS Cloud offers the names its other entries have, and marks a missing comma', async () => {
+  const { page, room } = await openCloudFile(
+    { browser, origin },
+    'boxes.json',
+    '[\n  { "name": "kitchen", "address": "10.0.0.4" },\n  { "name": "loft" }\n]\n',
+  );
+  await page.locator('.cm-lineNumbers').waitFor();
+  await editor(page).getByText('"loft"').click();
+  await page.keyboard.press('End');
+  for (const _ of ' }') await page.keyboard.press('ArrowLeft');
+  await page.keyboard.type(', "add', { delay: 15 });
+  await row(page, 'address').waitFor();
+  await shot(page, 'cloud-json');
+  await page.keyboard.press('Escape');
+  await page.keyboard.press('ControlOrMeta+A');
+  await page.keyboard.type('{"a": 1 "b": 2', { delay: 10 });
+  await editor(page).locator('.cm-flaw').first().waitFor();
+  await page.close();
+  room.close();
 });
 
 await browser.close();

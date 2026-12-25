@@ -7,9 +7,9 @@
 
 import type { Locator, Page, Route } from 'playwright';
 import assert from './assert.ts';
-import { launch, routeWebSocket, runner, serve } from './harness.ts';
+import { openCloudFile } from './cloud-file.ts';
+import { launch, runner, serve } from './harness.ts';
 import { Box, Fixture } from './machine-images-box.ts';
-import { yroom } from './yroom.ts';
 
 const { origin, close: closeServer } = await serve({ csp: true });
 const browser = await launch();
@@ -43,23 +43,7 @@ async function machine(): Promise<Page> {
   return page;
 }
 
-/** A file open in LosOS Cloud's text editor, live over a room. */
-async function cloud(name: string, text: string) {
-  const room = yroom(text);
-  const page = await browser.newPage({ viewport: { width: 1280, height: 900 }, locale: 'en-US' });
-  page.setDefaultTimeout(10_000);
-  const me = { name: 'Eva', address: 'eva@kitchen.local' };
-  await routeWebSocket(page, /\/cloud\/api\/collab\/ws/, (socket) => room.connect(socket, 'eva'));
-  await page.route('**/cloud/api/**', (route) => {
-    const asked = new URL(route.request().url()).pathname;
-    if (asked.endsWith('/me')) return json(route, { login: 'eva', name: 'Eva', email: '', used: 1, free: 9, product: 'LosOS Cloud' });
-    if (asked.endsWith('/collab/doc')) return json(route, { name, owner: 'eva', box: 'kitchen.local', perm: 'edit', remote: false, me });
-    return json(route, {});
-  });
-  await page.goto(`${origin}/cloud/edit/7`);
-  await editor(page).getByText(text.split('\n')[0]!).first().waitFor();
-  return { page, room };
-}
+const cloud = (name: string, text: string) => openCloudFile({ browser, origin }, name, text);
 
 console.log('admin-ui YAML help checks');
 
