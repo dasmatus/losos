@@ -36,10 +36,15 @@ export function useLocaleChoice(): [LocaleChoice, (next: LocaleChoice) => void] 
   return [choice, setLocale];
 }
 
-/** Subscribe the caller and hand back `t`. */
+const translators = new Map<Locale, typeof t>();
+
+/** Subscribe the caller and hand back `t`, another function per language:
+ * the React Compiler keeps text until the `t` that wrote it changes. */
 export function useT(): typeof t {
-  useLocale();
-  return t;
+  const locale = useLocale();
+  const made = translators.get(locale) ?? ((key, vars) => interpolate(template(key, vars, locale), vars, locale));
+  translators.set(locale, made);
+  return made;
 }
 
 export type RichVars = Record<string, React.ReactNode>;

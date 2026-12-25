@@ -1,15 +1,15 @@
-//! Tests of `losos-mcp`.
+//! Tests of `losos-mcp` against the box's own schema, which its core does
+//! not carry, and its files.
 
-use losos_ctl::agents::Catalogue;
+use losos_ctl::agents::{Catalogue, GrantFile, Grants};
 use losos_ctl::graph_text::GraphText;
 use losos_ctl::store::ToolServer;
-use serde_json::json;
+use losos_mcp_core::lososd::Lososd;
+use losos_mcp_core::registry::Registry;
+use losos_mcp_core::tools::{Kind, Reach, Tool};
 
-use crate::envelope::Envelope;
-use crate::graph::Graph;
-use crate::server::Server;
-use crate::tools::{Kind, Reach, Tool};
-use crate::verify::Written;
+use crate::curl::Curl;
+use crate::tag_registry::TagRegistry;
 
 #[test]
 fn the_manifest_covers_the_boxs_features() {
@@ -70,80 +70,34 @@ fn every_field_is_one_of_the_boxs_and_takes_the_tools_arguments() {
 }
 
 #[test]
-fn the_digest_is_canonical_and_short() {
-    let a = json!({ "a": 1 });
-    let b = json!({ "a": 1 });
-    assert_eq!(Envelope::digest(&a), Envelope::digest(&b));
-    assert!(Envelope::digest(&a).starts_with("sha256:"));
-    assert_eq!(Envelope::digest(&a).len(), 7 + 64);
-    let one = json!({ "a": 1 });
-    let two = json!({ "a": 2 });
-    assert_ne!(Envelope::digest(&one), Envelope::digest(&two));
+fn a_field_comes_with_its_document_and_arguments() {
+    let lososd = Curl::with_token(" token ");
+    assert!(lososd.has_token());
+    let field = lososd.operation("tagClearanceSet").unwrap();
+    // How the core tells that a second try could do the thing twice.
+    assert!(
+        field.document().starts_with("mutation"),
+        "{}",
+        field.document()
+    );
+    assert!(field.arguments()["properties"].get("input").is_some());
+    let field = lososd.operation("search").unwrap();
+    assert!(!field.document().starts_with("mutation"));
+    assert!(field.arguments()["properties"].get("q").is_some());
+    assert!(lososd.operation("noSuchField").is_none());
 }
 
 #[test]
-fn matched_takes_the_tools_own_entry() {
-    let list = json!([ { "name": "a" }, { "name": "b" } ]);
-    let name = json!("b");
-    assert_eq!(
-        Written::matched(&list, &[("name", &name)]).unwrap(),
-        json!({ "name": "b" })
-    );
-    let name = json!("missing");
-    assert!(Written::matched(&list, &[("name", &name)]).is_none());
-    // No keys at all: the first entry, the tool's own whole answer.
-    assert_eq!(
-        Written::matched(&list, &[]).unwrap(),
-        json!({ "name": "a" })
-    );
+fn a_blank_token_is_none() {
+    assert!(!Curl::with_token(" ").has_token());
 }
 
 #[test]
-fn the_tools_list_is_one_answer() {
-    let list = Server::new(Graph::with("")).list();
-    let offered = Tool::all()
-        .into_iter()
-        .filter(|tool| !tool.never_for_agents());
-    assert_eq!(list["tools"].as_array().unwrap().len(), offered.count());
-    assert_eq!(list["tools"][0]["name"], "box_status");
-    assert!(list["tools"][0]["inputSchema"].is_object());
-}
-
-#[test]
-fn an_empty_token_is_a_sentence_not_a_call() {
-    let server = Server::new(Graph::with(" "));
-    let err = server.call("box_status", &json!({})).unwrap_err();
-    assert!(err.contains("LOSOS_MCP_TOKEN"));
-}
-
-#[test]
-fn a_write_is_told_from_the_boxs_own_state() {
-    let tools = Tool::all();
-    let named = |name: &str| tools.iter().find(|tool| tool.name() == name).unwrap();
-    let state = json!({
-        "clearance": "internal",
-        "skills": [{ "slug": "tax", "display": "Tax" }],
-    });
-    let written = |name: &str, args| {
-        let (tool, answer) = (named(name), json!({ "ok": true }));
-        let args: &serde_json::Value = &args;
-        let written = Written::build()
-            .tool(tool)
-            .args(args)
-            .answer(answer)
-            .state(&state)
-            .done();
-        let outcome = written.outcome();
-        (outcome.document().clone(), outcome.matched())
-    };
-    let kept = json!({ "slug": "tax", "display": "Tax" });
-    assert_eq!(written("tag_skill", json!({ "slug": "tax" })), (kept, true));
-    assert_eq!(
-        written("tag_skill", json!({ "slug": "no" })),
-        (json!({}), false)
-    );
-    assert_eq!(
-        written("tag_clearance", json!({})),
-        (json!("internal"), true)
-    );
+fn a_persons_grants_come_from_their_file() {
+    let dir = assert_fs::TempDir::new().unwrap();
+    let granted = Grants::default().with_write(true);
+    GrantFile::at(dir.path()).set("ada", granted).unwrap();
+    let files = TagRegistry::new(GrantFile::at(dir.path()));
+    assert_eq!(files.grants("ada"), granted);
+    assert_eq!(files.grants("ben"), Grants::default());
 }

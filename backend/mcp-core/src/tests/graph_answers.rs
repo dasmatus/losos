@@ -1,7 +1,13 @@
-//! Tests of what a GraphQL answer is taken for.
+//! What a GraphQL answer is taken for, and what curl printed.
 
-use serde_json::json;
+use alloc::string::ToString;
+use alloc::vec::Vec;
 
+use losos_agents_core::patience::Patience;
+use serde_json::{json, Value};
+
+use super::fakes::FakeBox;
+use crate::answer::Printed;
 use crate::graph::Graph;
 use crate::trouble::Trouble;
 
@@ -48,20 +54,22 @@ fn a_refusal_before_the_document_keeps_its_status() {
 
 #[test]
 fn a_body_goes_in_whole_and_other_arguments_by_name() {
-    let graph = Graph::with("token");
-    let body = json!({ "level": "private" });
-    let request = graph.operation("tagClearanceSet", &body).unwrap();
-    assert!(request.writes(), "{}", request.document());
+    let lososd = FakeBox::default();
+    let request = |name, args| {
+        let request = Graph::new(&lososd).operation(name, &args, Patience::Usual)?;
+        let body: Value = serde_json::from_str(request.call().body()).unwrap();
+        Ok::<_, Trouble>((request.writes(), body["variables"].clone()))
+    };
     assert_eq!(
-        *request.variables(),
-        json!({ "input": { "level": "private" } })
+        request("tagClearanceSet", json!({ "level": "private" })),
+        Ok((true, json!({ "input": { "level": "private" } })))
     );
-    let request = graph
-        .operation("search", &json!({ "q": "tax", "x": 1 }))
-        .unwrap();
-    assert!(!request.writes());
-    assert_eq!(*request.variables(), json!({ "q": "tax" }));
-    assert!(graph.operation("noSuchField", &json!({})).is_none());
+    assert_eq!(
+        request("search", json!({ "q": "tax", "x": 1 })),
+        Ok((false, json!({ "q": "tax" })))
+    );
+    let none = request("noSuchField", json!({})).unwrap_err();
+    assert_eq!(none.sentence(), "the box has no field noSuchField");
 }
 
 #[test]
@@ -71,4 +79,24 @@ fn a_write_without_an_answer_may_have_been_done() {
     // Nobody listened, so nothing was sent; and a read changes nothing.
     assert!(!said(Some(7)).contains("unknown"));
     assert!(!said(None).contains("unknown"));
+}
+
+#[test]
+fn what_curl_printed_is_a_code_and_an_answer() {
+    let read = |stdout: &str| Printed::new(Some(0), stdout.into(), Vec::new()).read(false);
+    assert_eq!(read("{\"a\":1}\n200"), Ok((200, json!({ "a": 1 }))));
+    assert_eq!(read("a\nb\n502"), Ok((502, json!("a\nb"))));
+    let none = read("").unwrap_err();
+    assert_eq!(none.sentence(), "the box did not answer: no status");
+}
+
+#[test]
+fn a_failed_curl_says_why_and_not_for_long() {
+    let stderr = "x".repeat(300).into_bytes();
+    let printed = Printed::new(None, Vec::new(), stderr);
+    let why = printed.read(true).unwrap_err().sentence();
+    assert_eq!(
+        why,
+        "the box did not answer: ".to_string() + &"x".repeat(200)
+    );
 }
