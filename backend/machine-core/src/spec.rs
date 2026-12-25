@@ -31,6 +31,10 @@ pub struct Spec {
     /// one there is no way in from here.
     #[serde(default)]
     pub port: Option<u16>,
+    /// Whether the box gives it a disk of tools, read-only
+    /// ([`crate::Paths::tools`]). Only the box itself asks for one.
+    #[serde(default)]
+    pub tools: bool,
     /// Run in software where there is no KVM. Slow; for trying it out.
     #[serde(default)]
     pub emulate: bool,
@@ -82,7 +86,7 @@ mod tests {
             spec.source,
             Source::Http("https://a.example/x.qcow2".into())
         );
-        assert!(!spec.efi && !spec.emulate);
+        assert!(!spec.efi && !spec.emulate && !spec.tools);
         assert_eq!(spec.port, Some(22200));
     }
 

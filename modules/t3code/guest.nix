@@ -9,6 +9,11 @@
 #                  A code nobody used in ten minutes ends the command, and
 #                  the next start brings a new one. Signed in, it finds its
 #                  link and ends well at once.
+#   /opt/losos     the box's disk of tools (tools.nix): Codex and OpenCode.
+#   t3code-claude  downloads Claude Code at every boot, which also keeps it
+#                  up to date. LosOS may not carry it: it is not free
+#                  software. It starts once t3code.service has made sure of
+#                  npm, and the sign-in does not wait for it.
 #
 # JSON is YAML, so the document needs no quoting of its own.
 { pkgs }:
@@ -69,6 +74,44 @@ let
     WantedBy=multi-user.target
   '';
 
+  # The runner attaches it after the machine's own disk and the seed.
+  tools = ''
+    [Unit]
+    Description=The agents LosOS brings
+    Before=t3code.service
+
+    [Mount]
+    What=/dev/vdc
+    Where=/opt/losos
+    Type=squashfs
+    Options=ro,nodev,nosuid
+
+    [Install]
+    WantedBy=multi-user.target
+  '';
+
+  claude = ''
+    [Unit]
+    Description=Download Claude Code
+    Wants=network-online.target
+    After=network-online.target t3code.service
+    StartLimitIntervalSec=0
+
+    [Service]
+    Type=oneshot
+    RemainAfterExit=yes
+    User=coder
+    WorkingDirectory=~
+    ExecStart=/usr/bin/npm install --global --prefix /home/coder/.local @anthropic-ai/claude-code
+    Restart=on-failure
+    RestartSec=60
+    TimeoutStartSec=1800
+
+    [Install]
+    WantedBy=multi-user.target
+  '';
+
+  file = path: content: { inherit path content; };
   script = path: content: {
     inherit path content;
     permissions = "0755";
@@ -91,16 +134,24 @@ pkgs.writeText "losos-t3code-user-data" (
     write_files = [
       (script "/usr/local/lib/losos-t3code/prepare" prepare)
       (script "/usr/local/lib/losos-t3code/connect" connect)
-      {
-        path = "/etc/systemd/system/t3code.service";
-        content = unit;
-      }
+      (file "/etc/systemd/system/opt-losos.mount" tools)
+      (file "/etc/systemd/system/t3code.service" unit)
+      (file "/etc/systemd/system/t3code-claude.service" claude)
     ];
     runcmd = [
       [
         "loginctl"
         "enable-linger"
         "coder"
+      ]
+      # On the path of every shell and service, after what `coder` installs.
+      [
+        "ln"
+        "-sfn"
+        "/opt/losos/bin/codex"
+        "/opt/losos/bin/opencode"
+        "/home/coder/.local/bin/claude"
+        "/usr/local/bin/"
       ]
       [
         "systemctl"
@@ -111,7 +162,9 @@ pkgs.writeText "losos-t3code-user-data" (
         "enable"
         "--now"
         "--no-block"
+        "opt-losos.mount"
         "t3code.service"
+        "t3code-claude.service"
       ]
     ];
   }

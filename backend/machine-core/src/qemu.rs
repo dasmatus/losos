@@ -82,6 +82,13 @@ impl Qemu<'_> {
         let seed = self.paths.seed();
         let drive = format!("if=virtio,format=raw,readonly=on,file={seed}");
         add(["-drive".into(), drive]);
+        if self.spec.tools {
+            // The third, so /dev/vdc in the guest. As a `-device` it would
+            // come first, and the firmware would try to boot from it.
+            let file = self.paths.tools();
+            let drive = format!("if=virtio,format=raw,readonly=on,file={file}");
+            add(["-drive".into(), drive]);
+        }
         // On every address of docker-mesh's namespace: pasta cannot reach a
         // port bound to loopback there. The box's firewall drops it from the
         // LAN, so only the box's own tunnel gets through.
@@ -159,6 +166,14 @@ mod tests {
             line.contains("user,id=net,ipv6=off,net=10.0.3.0/24 -device"),
             "{line}"
         );
+    }
+
+    #[test]
+    fn only_a_machine_that_asks_has_a_disk_of_tools_and_cannot_write_it() {
+        let with = line_of(false, Engine::Kvm, r#","tools":true"#);
+        let last = "seed.img -drive if=virtio,format=raw,readonly=on,file=/run/tools.img -netdev";
+        assert!(with.contains(last), "{with}");
+        assert!(!line(false, Engine::Kvm).contains("tools"));
     }
 
     #[test]

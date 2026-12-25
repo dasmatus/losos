@@ -77,6 +77,21 @@ sind es mit einem kostenlosen Konto bis zu 3, mit T3 Chat Pro bis zu 10 und mit
 T3 Chat Premier bis zu 100. Deine anderen Computer mit T3 Connect zählen mit,
 Handys und Browser nicht.
 
+## Die Agenten {#the-agents}
+
+Drei Agenten für die Kommandozeile stehen in jeder Maschine bereit:
+
+| Agent | Woher er kommt |
+| --- | --- |
+| Codex | LosOS bringt ihn mit |
+| OpenCode | LosOS bringt ihn mit |
+| Claude Code | die Maschine lädt ihn bei jedem Start aus der npm-Registry, weil LosOS ihn wegen seiner Lizenz nicht weitergeben darf |
+
+Claude Code kann ein paar Minuten nach der Maschine da sein, und jeder Start
+bringt die neueste Version. Codex und OpenCode werden mit LosOS-Updates neuer.
+Du kannst als `coder` auch eine eigene Version installieren: `~/.local/bin`
+kommt zuerst.
+
 Die Agenten haben eigene Konten. Melde dich bei Claude Code, Codex oder einem
 anderen in T3 Code selbst an, auf jeder Maschine einmal, dort unter
 **Settings** > **Providers**.

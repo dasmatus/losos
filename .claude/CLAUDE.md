@@ -776,7 +776,9 @@ one hash, `installFor "<package>"`, the `nodeModules` passthru); `nix/tests/admi
   of them, each a unit `losos-t3code-<n>` that is a `docker run` on
   docker-mesh and not a Swarm service, since a worker cannot make one. Needs
   `vmHost` and the mesh. The guest is Debian 13's cloud image, fetched at the
-  first start, whose cloud-init runs `npx t3 connect` as `coder`; the runner
+  first start, whose cloud-init runs `npx t3 connect` as `coder`; Codex and
+  OpenCode come on a read-only disk (`modules/t3code/tools.nix`), and Claude
+  Code, which LosOS may not carry, is downloaded at each boot. The runner
   gets no `port`, so nothing reaches in. The sign-in code is on the guest's
   console: it stays in Docker's log and the unit's stdout is null, or it
   would be in the journal. `backend/plugins/t3code` (`/api/t3code`) reads it

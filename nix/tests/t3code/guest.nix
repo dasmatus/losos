@@ -14,6 +14,7 @@ import ../swarm-machines/guest.nix {
     say() { echo "[   42.123456] losos-t3code[812]: $*"; }
     name=$(sed -n 's/^local-hostname: //p' /seed/meta-data)
     code=TCD''${name##*-}-TEST
+    [ "$(head -c 4 /dev/vdc)" = hsqs ] && echo "guest: has its tools"
     grep -q t3code.service /seed/user-data && echo "guest: has its cloud-init"
     if [ ! -e /disk/connected ]; then
       say "Sign in to T3 Connect. Open on any device:"

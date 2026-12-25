@@ -2,7 +2,11 @@
 # arguments after `docker`. The container is as confined as a rented
 # machine's (edge/registrar/src/machines/service.rs), and the same image and
 # uid put it behind the same firewall (modules/docker/fence.nix).
-{ config, userData }:
+{
+  config,
+  userData,
+  tools,
+}:
 { name, number }:
 let
   cfg = config.losos.t3code;
@@ -17,6 +21,8 @@ let
     cpus = cfg.cpu;
     memory_mib = cfg.memoryMiB;
     disk_gib = cfg.diskGiB;
+    # Codex and OpenCode, on a disk of their own.
+    tools = true;
     inherit (internal) emulate;
   };
 
@@ -24,6 +30,7 @@ let
     "type=volume,src=${name},dst=/disk,volume-label=${label}"
     "type=tmpfs,dst=/run/machine,tmpfs-size=16777216,tmpfs-mode=1777"
     "type=bind,src=${userData},dst=/run/secrets/user-data,readonly"
+    "type=bind,src=${tools},dst=/run/tools.img,readonly"
   ]
   ++ (if internal.emulate then [ ] else [ "type=bind,src=/dev/kvm,dst=/dev/kvm" ]);
 in

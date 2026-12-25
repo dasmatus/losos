@@ -74,6 +74,20 @@ sú to s bezplatným účtom najviac 3, s T3 Chat Pro najviac 10 a s T3 Chat Pre
 najviac 100. Počítajú sa aj vaše ostatné počítače s T3 Connect, telefóny a
 prehliadače nie.
 
+## Agenti {#the-agents}
+
+V každom stroji sú pripravení traja agenti pre príkazový riadok:
+
+| Agent | Odkiaľ je |
+| --- | --- |
+| Codex | je súčasťou LosOS |
+| OpenCode | je súčasťou LosOS |
+| Claude Code | stroj ho pri každom štarte stiahne z registra npm, lebo jeho licencia nedovoľuje, aby ho šíril LosOS |
+
+Claude Code sa môže objaviť pár minút po stroji a každý štart prinesie jeho
+najnovšiu verziu. Codex a OpenCode sa aktualizujú spolu s LosOS. Ako `coder`
+si môžete nainštalovať aj vlastnú verziu: `~/.local/bin` má prednosť.
+
 Agenti majú vlastné účty. Do Claude Code, Codexu alebo iného agenta sa prihláste
 priamo v T3 Code, na každom stroji raz, v časti **Settings** > **Providers**.
 

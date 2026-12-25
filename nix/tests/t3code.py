@@ -79,7 +79,8 @@ with subtest("the API has the code each machine shows on its console"):
         code = f"TCD{number}-TEST"
         url = f"https://accounts.t3.codes/device?user_code={code}"
         assert (seen["code"], seen["url"], seen["problem"]) == (code, url, None), seen
-        assert "guest: has its cloud-init" in console(number)
+        for given in ("cloud-init", "tools"):
+            assert f"guest: has its {given}" in console(number)
     assert report()["blocked"] is None and report()["kept"] == [], report()
 
 with subtest("the code is in Docker's log and nowhere else"):

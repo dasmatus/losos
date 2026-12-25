@@ -29,6 +29,7 @@ let
   run = import ./t3code/run.nix {
     inherit config;
     userData = import ./t3code/guest.nix { inherit pkgs; };
+    tools = import ./t3code/tools.nix { inherit pkgs; };
   };
 
   unit =
