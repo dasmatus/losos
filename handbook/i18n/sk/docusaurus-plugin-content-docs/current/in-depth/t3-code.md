@@ -19,14 +19,16 @@ Tieto stroje sú vaše. Nie sú na trhu a nikto za ne neplatí.
 ## Čo musí byť zapnuté najprv {#what-must-be-on-first}
 
 T3 Code beží na tých istých častiach ako ostatné virtuálne stroje zariadenia,
-preto sú najprv potrebné tri veci:
+preto sú najprv potrebné štyri veci:
 
-1. **Zdieľanie úložiska.** Zapnite ho na paneli **Trh**
-   (`losos.sharingMyStorage`). Potrebuje na to dosiahnuteľný
-   [okrajový server](/in-depth/mesh.md).
-2. **Sieť mesh.** Zariadenie v nej musí byť. Pripojte ho alebo založte sieť na
+1. **Okrajový server.** T3 Code funguje iba cez
+   [okrajový server](/in-depth/mesh.md) LosOS. Kým zariadenie žiadny nenájde,
+   prepínač zostane sivý a zapnutie T3 Code sa odmietne.
+2. **Zdieľanie úložiska.** Zapnite ho na paneli **Trh**
+   (`losos.sharingMyStorage`).
+3. **Sieť mesh.** Zariadenie v nej musí byť. Pripojte ho alebo založte sieť na
    paneli **Mesh** (`losos.cluster.enable`).
-3. **Hosťovanie strojov.** `losos.vms.host` je zapnuté, ak ste ho nevypli.
+4. **Hosťovanie strojov.** `losos.vms.host` je zapnuté, ak ste ho nevypli.
    Nájdete ho v **Nastavenia** > **Rozšírené**.
 
 Ak je niektorá z nich vypnutá, žiadny stroj nebeží a stránka Stroje povie, čo

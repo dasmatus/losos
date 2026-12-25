@@ -19,14 +19,16 @@ them.
 
 ## What must be on first
 
-T3 Code runs on the same parts as the box's other virtual machines, so three
+T3 Code runs on the same parts as the box's other virtual machines, so four
 things come first:
 
-1. **Sharing storage.** Turn it on in the **Market** pane
-   (`losos.sharingMyStorage`). This needs an [edge](mesh.md) in reach.
-2. **A mesh.** The box has to be in one. Join or start it in the **Mesh** pane
+1. **An edge.** T3 Code works only through a LosOS [edge](mesh.md). While the
+   box finds none, the switch stays grey and Apply refuses to turn T3 Code on.
+2. **Sharing storage.** Turn it on in the **Market** pane
+   (`losos.sharingMyStorage`).
+3. **A mesh.** The box has to be in one. Join or start it in the **Mesh** pane
    (`losos.cluster.enable`).
-3. **Hosting machines.** `losos.vms.host` is on unless you turned it off. You
+4. **Hosting machines.** `losos.vms.host` is on unless you turned it off. You
    find it under **Settings** > **Advanced**.
 
 If one of them is off, no machine runs, and the Machines page says what is

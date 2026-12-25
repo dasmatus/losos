@@ -19,9 +19,10 @@ in
       description = ''
         Run T3 Code, a web and phone app for coding agents, in virtual
         machines on this box. Each machine signs in to T3 Connect with a code
-        shown on the Machines page. Takes effect only while losos.vms.host
-        and losos.sharingMyStorage are on and the box is in the mesh. A
-        machine reaches the internet, but not this box or the home network.
+        shown on the Machines page. Turning it on needs an edge gateway in
+        reach. Takes effect only while losos.vms.host and
+        losos.sharingMyStorage are on and the box is in the mesh. A machine
+        reaches the internet, but not this box or the home network.
       '';
     };
     machines = number 1 16 1 ''

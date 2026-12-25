@@ -8,8 +8,10 @@ import { useT } from "@/lib/i18n-react";
 import type { OptionDoc } from "@/lib/api";
 import { featurePaneOwns } from "@/lib/option-value";
 import { firstOff } from "./needs";
+import { edgeMissing } from "./needs-edge";
 import { Group, GroupCaption, PaneSection, SwitchRow } from "./rows";
 import { slotFor, type Slot } from "./site-settings";
+import { useEdge } from "./use-edge";
 import type { SettingsForm } from "./use-settings-form";
 import { Info } from "@keyline-icons/react";
 
@@ -38,11 +40,13 @@ import { Info } from "@keyline-icons/react";
  *
  * An option whose document `needs` another is greyed while that one, or one
  * it needs in turn, is off in the draft, with a line naming the first that
- * is off: the same rule the Advanced pane applies (needs.ts).
+ * is off: the same rule the Advanced pane applies (needs.ts). One that
+ * works only through an edge is greyed while none is in reach (needs-edge.ts).
  */
 
 export function FeaturesPane({ form }: { form: SettingsForm }) {
   const t = useT();
+  const edge = useEdge();
   const options = form.options;
   const disabled = form.locked || !form.ready;
 
@@ -89,6 +93,8 @@ export function FeaturesPane({ form }: { form: SettingsForm }) {
         <Group>
           {rows.map(({ option, slot, off }, index) => {
             const id = option.name.replace(/\.enable$/, "");
+            const on = slot.raw === "true";
+            const noEdge = edgeMissing(option.name, on, edge);
             return (
               <SwitchRow
                 key={option.name}
@@ -96,13 +102,15 @@ export function FeaturesPane({ form }: { form: SettingsForm }) {
                 option={option.name}
                 title={featureText(id, "title") ?? prettify(id)}
                 description={
-                  off !== null
-                    ? t("advanced.needs", { name: off })
-                    : (featureText(id, "detail") ?? option.description.trim())
+                  noEdge !== null
+                    ? t(noEdge)
+                    : off !== null
+                      ? t("advanced.needs", { name: off })
+                      : (featureText(id, "detail") ?? option.description.trim())
                 }
-                checked={slot.raw === "true"}
-                disabled={disabled || off !== null}
-                onCheckedChange={(on) => slot.set(on ? "true" : "false")}
+                checked={on}
+                disabled={disabled || off !== null || noEdge !== null}
+                onCheckedChange={(next) => slot.set(next ? "true" : "false")}
                 last={index === rows.length - 1}
               />
             );

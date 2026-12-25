@@ -911,14 +911,13 @@ pub(crate) fn cmd_apply<L: Losos>(l: &mut L, nix_code: &str) -> anyhow::Result<V
         crate::options::check_body(&doc, nix_code)?;
     }
     let before = l.read_overrides()?;
-    // The gate (`crate::edge`): an apply that turns storage sharing or the
-    // mesh join on needs an edge in reach. Settings already on, and anything
-    // that is not sharing, pass whatever the network looks like.
+    // The gate (`crate::edge`): turning on what needs an edge needs one in reach.
     let now = parse_settings(&before);
     let want = parse_settings(nix_code);
     crate::edge::check_edgeless(&now, &want, l.edgeless())?;
     let edge = l.edge_status()?;
     crate::edge::check_gate(&now, &want, &edge)?;
+    crate::edge_only::EdgeOnly::check(&before, nix_code, &edge)?;
     // Sharing as `kindashared` needs more than any edge: a local edge gateway.
     crate::edge::check_local_gate(&now, &want, &edge)?;
     crate::edge::check_mesh(nix_code)?;
@@ -2080,11 +2079,12 @@ fn gate_overrides<L: Losos>(l: &mut L, body: &str) -> Result<(), String> {
         Ok(None) => {}
         Err(e) => return Err(format!("the option document could not be read ({e})")),
     }
-    let now = parse_settings(&l.read_overrides().map_err(|e| e.to_string())?);
-    crate::edge::check_edgeless(&now, &parse_settings(body), l.edgeless())
-        .map_err(|e| e.to_string())?;
+    let before = l.read_overrides().map_err(|e| e.to_string())?;
+    let (now, want) = (parse_settings(&before), parse_settings(body));
+    crate::edge::check_edgeless(&now, &want, l.edgeless()).map_err(|e| e.to_string())?;
     let edge = l.edge_status().map_err(|e| e.to_string())?;
-    crate::edge::check_gate(&now, &parse_settings(body), &edge).map_err(|e| e.to_string())?;
+    crate::edge::check_gate(&now, &want, &edge).map_err(|e| e.to_string())?;
+    crate::edge_only::EdgeOnly::check(&before, body, &edge).map_err(|e| e.to_string())?;
     crate::edge::check_mesh(body).map_err(|e| e.to_string())
 }
 

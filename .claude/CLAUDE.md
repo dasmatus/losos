@@ -788,7 +788,8 @@ one hash, `installFor "<package>"`, the `nodeModules` passthru); `nix/tests/admi
   default): the same runner for the owner's own machines, `losos.t3code.machines`
   of them, each a unit `losos-t3code-<n>` that is a `docker run` on
   docker-mesh and not a Swarm service, since a worker cannot make one. Needs
-  `vmHost` and the mesh. The guest is Debian 13's cloud image, fetched at the
+  `vmHost` and the mesh, and an edge in reach to be turned on
+  (`backend/src/edge_only.rs`, 409 `edgeRequired`). The guest is Debian 13's cloud image, fetched at the
   first start, whose cloud-init runs `npx t3 connect` as `coder`; Codex and
   OpenCode come on a read-only disk (`modules/t3code/tools.nix`), and Claude
   Code, which LosOS may not carry, is downloaded at each boot. The runner

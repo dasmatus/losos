@@ -20,14 +20,16 @@ bezahlt für sie.
 ## Was zuerst an sein muss {#what-must-be-on-first}
 
 T3 Code läuft auf denselben Teilen wie die anderen virtuellen Maschinen der
-Box, deshalb kommen drei Dinge zuerst:
+Box, deshalb kommen vier Dinge zuerst:
 
-1. **Speicher teilen.** Schalte es im Bereich **Markt** ein
-   (`losos.sharingMyStorage`). Dafür muss ein [Edge](/in-depth/mesh.md)
-   erreichbar sein.
-2. **Ein Mesh.** Die Box muss in einem sein. Tritt im Bereich **Mesh** einem
+1. **Ein Edge.** T3 Code funktioniert nur über einen
+   [Edge](/in-depth/mesh.md) von LosOS. Solange die Box keinen findet, bleibt
+   der Schalter grau, und T3 Code lässt sich nicht einschalten.
+2. **Speicher teilen.** Schalte es im Bereich **Markt** ein
+   (`losos.sharingMyStorage`).
+3. **Ein Mesh.** Die Box muss in einem sein. Tritt im Bereich **Mesh** einem
    bei oder starte dort eins (`losos.cluster.enable`).
-3. **Maschinen betreiben.** `losos.vms.host` ist an, solange du es nicht
+4. **Maschinen betreiben.** `losos.vms.host` ist an, solange du es nicht
    ausgeschaltet hast. Du findest es unter **Einstellungen** > **Erweitert**.
 
 Ist eins davon aus, läuft keine Maschine, und die Seite Maschinen sagt, was
