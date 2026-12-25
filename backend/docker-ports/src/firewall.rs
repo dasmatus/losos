@@ -18,13 +18,13 @@ impl Firewall {
         }
         Self::load(&Self::rules(ports))?;
         let before = self.0.replace(ports.clone()).unwrap_or_default();
-        Self::say("opened", ports.0.difference(&before.0));
-        Self::say("closed", before.0.difference(&ports.0));
+        Self::say("opened", ports.without(&before));
+        Self::say("closed", before.without(ports));
         Ok(())
     }
 
-    fn say<'port>(what: &str, ports: impl Iterator<Item = &'port Port>) {
-        let mut names = ports.map(Port::to_string);
+    fn say(what: &str, ports: impl Iterator<Item = Port>) {
+        let mut names = ports.map(|port| port.to_string());
         let first: Vec<String> = names.by_ref().take(20).collect();
         if !first.is_empty() {
             let more = names.count();
@@ -37,8 +37,8 @@ impl Firewall {
     /// at one of its chains, and leaves the box with no firewall at all.
     fn rules(ports: &Ports) -> String {
         let mut text = String::from("*filter\n:losos-docker-ports - [0:0]\n");
-        for Port { protocol, number } in &ports.0 {
-            let name = protocol.name();
+        for port in ports.iter() {
+            let (name, number) = (port.protocol().name(), port.number());
             let _ = writeln!(
                 text,
                 "-A losos-docker-ports -p {name} --dport {number} -j ACCEPT"
@@ -67,18 +67,4 @@ impl Firewall {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn the_chain_is_replaced_whole() {
-        let ports = Ports::parse("udp/53 tcp/8080").unwrap();
-        assert_eq!(
-            Firewall::rules(&ports),
-            "*filter\n:losos-docker-ports - [0:0]\n\
-             -A losos-docker-ports -p tcp --dport 8080 -j ACCEPT\n\
-             -A losos-docker-ports -p udp --dport 53 -j ACCEPT\n\
-             COMMIT\n"
-        );
-    }
-}
+mod tests;

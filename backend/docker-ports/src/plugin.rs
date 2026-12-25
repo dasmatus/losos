@@ -26,9 +26,7 @@ impl Plugin {
     pub(crate) fn in_docker() -> Self {
         Self {
             socket: "/run/docker/plugins/ports.sock".into(),
-            docker: Docker {
-                socket: "/docker.sock".into(),
-            },
+            docker: Docker::at("/docker.sock"),
             gate: "/gate/gate.sock".into(),
         }
     }
