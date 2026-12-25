@@ -68,10 +68,12 @@ host T3 Code for this box yet.
 | Failed | It stopped and is started again. The machine's row shows the last thing it said. |
 | Unavailable | The mesh's Docker does not answer at the moment. |
 
-The machine's first start takes several minutes. It downloads Debian 13 from
-`cloud.debian.org` and installs Git from Debian. The edge downloads T3 Code
-from its makers' releases on GitHub. None of these come with LosOS, so both need a
-working internet connection for this.
+The machine's first start takes 10 to 30 minutes, because it sets up
+[t3os](#what-is-on-the-machine) and restarts once. The row says **Starting**
+until then. The machine downloads Ubuntu 26.04 from `cloud-images.ubuntu.com`
+and its tools from their makers, and the edge downloads T3 Code from its makers'
+releases on GitHub. None of these come with LosOS, so both need a working
+internet connection for this.
 
 ## Signing in
 
@@ -92,6 +94,32 @@ T3 Connect limits how many computers one account can link. According to
 a free account links up to 3. The edge counts as one, however many boxes work
 for it.
 
+## What is on the machine
+
+Each machine runs [t3os](https://github.com/pingdotgg/t3os), T3's setup of
+Ubuntu for coding agents. LosOS brings t3os 0.0.4, and the machine sets it up at
+its first start. An agent finds there:
+
+- **Developer tools:** Git, the GitHub CLI, Python, Go, Rust, C and C++ compilers,
+  Node.js, pnpm, Bun, ffmpeg, Playwright and more.
+- **`sudo` without a password.** An agent installs what it misses.
+- **A screen of its own.** Claude Code and Codex can open Google Chrome or another
+  app, take a screenshot and use the mouse and the keyboard. The screen is gone
+  when the session ends. You cannot open it yourself, so ask the agent for a
+  screenshot.
+- **Notes about the machine** that Claude Code and Codex read at the start of every
+  session.
+
+LosOS leaves out what a PC needs and this machine does not: t3os's own T3 Code
+server, because yours runs on the edge, and Tailscale, SSH, Wi-Fi and t3os's newer
+Linux kernel. The message that t3os sends its makers after an install is off.
+
+t3os asks GitHub once a day whether there is a newer t3os. An agent then tells you
+and updates the machine only if you agree.
+
+A machine made before this change keeps the Debian it has. To get t3os, turn T3
+Code off, [delete the disk](#turning-it-off-and-the-disk) and turn it on again.
+
 ## The agents
 
 Three command line agents are ready on every box:
@@ -105,11 +133,6 @@ Three command line agents are ready on every box:
 Claude Code can show up a few minutes after the machine does, and each start
 brings its newest version. Codex and OpenCode get newer with LosOS updates.
 A version of your own that an agent installs in `~/.local/bin` comes first.
-
-For JavaScript and TypeScript projects the machine has
-[Bun](https://bun.sh), which LosOS brings too. `bun install` and `bunx` take the
-place of `npm install` and `npx`, and `node` runs a script with Bun. There is no
-`npm` and no Node.js.
 
 The agents have accounts of their own. Sign in to Claude Code, Codex or any
 other one once, in T3 Code under **Settings** > **Providers**. The edge keeps
@@ -170,8 +193,10 @@ edge that has proved itself.
 This also means that an agent there cannot use LosOS Repos or LosOS Cloud on
 the box. Use a Git host on the internet for the projects you work on.
 
-The agents run as the user `coder`, who has no password and cannot become
-root.
+The agents run as the user `coder`, who can become root with `sudo`. So an agent
+can read and change everything on the machine, the files and sign-ins of the other
+agents there included. The machine is what holds them in: root in it reaches no
+more than the list above.
 
 ## What to know first
 

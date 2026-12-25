@@ -847,12 +847,14 @@ one hash, `installFor "<package>"`, the `nodeModules` passthru); `nix/tests/admi
   on, an edge in reach (`backend/edge-core/src/edge_only.rs`, 409
   `edgeRequired`). Its machine is the unit `losos-t3code-machine`, a `docker
   run` on docker-mesh and not a Swarm service, since a worker cannot make one:
-  port 22350 on loopback, for the tunnel only. The guest is Debian 13's cloud
-  image; Codex, OpenCode and the worker come on a read-only disk
-  (`modules/t3code/tools.nix`), Claude Code, which LosOS may not carry, from
+  port 22350 on loopback, for the tunnel only. The guest is Ubuntu 26.04's
+  cloud image made into a t3os (github.com/pingdotgg/t3os) at its first boot
+  (`t3os.nix` pins it and says what is left out, `setup.nix` skips its steps
+  by stamping them done); t3os, Codex, OpenCode and the worker come on a
+  read-only disk (`modules/t3code/tools.nix`), Claude Code, which LosOS may not carry, from
   npm at each boot. The worker is root and holds a secret made from the box's
-  token (`secret.nix`); the agents are `coder` with no sudo, or one could read
-  it and pass for the edge. `backend/plugins/t3code` (`/api/t3code`) says how
+  token (`secret.nix`); the agents are `coder` with sudo, as t3os has it, so the
+  machine is the boundary and the edge must never trust a worker. `backend/plugins/t3code` (`/api/t3code`) says how
   the machine stands and deletes its disk once T3 Code is off; nothing else
   ever does. lososd itself asks the edge for its state and sign-in code
   (`backend/src/t3code_edge.rs`, `/api/t3code/edge`): no plugin gets the box's
