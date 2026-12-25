@@ -26,8 +26,11 @@ export interface MarketCheckout {
 
 export interface MarketReleased {
   available: boolean;
+  /** Minor units, for slots still running. */
   held: number;
+  /** Minor units, from slots that are over. */
   ready: number;
+  /** Minor units on their way to this box. */
   paying: number;
   /** Unix seconds: when the next running slot ends. */
   next_at: number | null;

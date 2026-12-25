@@ -15,5 +15,6 @@ pub mod password_rules;
 pub mod pictures;
 pub mod pins;
 pub mod profiles;
+pub mod sent;
 pub mod user_apps;
 pub mod vcard;

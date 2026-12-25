@@ -25,7 +25,7 @@ impl Details {
             return Err(Details::shape());
         };
         let text = |key: &str| match record.get(key) {
-            None => Ok(None),
+            None | Some(Value::Null) => Ok(None),
             Some(Value::String(said)) => Ok(Some(said.clone())),
             Some(_) => Err(Details::shape()),
         };

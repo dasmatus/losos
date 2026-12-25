@@ -20,6 +20,10 @@ let
   enabled = cfg.enable && config.losos.admin.enable && config.losos.admin.ui != null;
   autheliaDb = "/var/lib/authelia-losos/db.sqlite3";
   state = "/var/lib/losos-login";
+  rqlite = import ./login-rqlite-client.nix {
+    inherit (cfg) rqlite;
+    credentials = "$CREDENTIALS_DIRECTORY";
+  };
   marker = "${state}/imported";
 in
 {
@@ -56,7 +60,7 @@ in
           --authelia-key "$CREDENTIALS_DIRECTORY/authelia-storage" \
           ${
             if cfg.rqlite.enable then
-              "--rqlite http://127.0.0.1:${toString cfg.rqlite.httpPort}"
+              rqlite.flags
             else
               "--sessions ${state}/sessions.sqlite3"
           } \

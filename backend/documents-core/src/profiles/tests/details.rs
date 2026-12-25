@@ -53,6 +53,17 @@ fn details_change_one_field_at_a_time() {
 }
 
 #[test]
+fn a_null_line_is_left_as_it_was() {
+    let mut doc = Document::default();
+    change(&mut doc, &json!({"pronouns": "she/her", "about": "Beans."}));
+    let kept = change(&mut doc, &json!({"pronouns": null, "about": "Peas."}));
+    assert_eq!(
+        (kept.pronouns.as_str(), kept.about.as_str()),
+        ("she/her", "Peas.")
+    );
+}
+
+#[test]
 fn details_are_read_strictly() {
     let refused = |body: Value| -> String {
         Details::parse(&body)

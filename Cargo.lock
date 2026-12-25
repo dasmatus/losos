@@ -6666,6 +6666,7 @@ dependencies = [
  "quick-xml 0.42.0",
  "quinn",
  "rand 0.10.5",
+ "rcgen",
  "regex",
  "ring 0.17.14",
  "rsa",

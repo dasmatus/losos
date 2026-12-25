@@ -9,6 +9,7 @@ use serde::Deserialize;
 use serde_json::Value;
 
 use super::{Accolade, Limit, Line, Page, Showcase, Words};
+use crate::sent::Sent;
 
 /// `POST /api/account/page`'s body. What is absent stays as it is.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Deserialize)]
@@ -59,7 +60,7 @@ impl PageChange {
     /// # Errors
     /// When the body has another shape.
     pub fn parse(body: &Value) -> Result<PageChange, String> {
-        PageChange::deserialize(body).map_err(|why| {
+        Sent::read(body.clone()).map_err(|why| {
             format!(
                 r#"body must be JSON: {{"accolades": [{{"emblem", "title", "note"}}], "words": {{"title", "body"}}, "showcases": ["accolades"|"words"|"forum"|"repos"]}}, every field optional ({why})"#
             )

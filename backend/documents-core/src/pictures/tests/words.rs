@@ -43,7 +43,7 @@ fn changes_are_read_strictly() {
             details_check: None,
         }
     );
-    let quiet = Change::parse(&json!({"detailsCheck": false})).unwrap();
+    let quiet = Change::parse(&json!({"detailsCheck": false, "blur": null})).unwrap();
     assert_eq!(quiet.details_check, Some(false));
     for bad in [
         json!({"blur": "some"}),

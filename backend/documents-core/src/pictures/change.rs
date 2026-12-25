@@ -24,7 +24,7 @@ impl Change {
             return Err("the body must be a JSON object".into());
         };
         let mut change = Change::default();
-        for (key, value) in map {
+        for (key, value) in map.iter().filter(|(_, value)| !value.is_null()) {
             match key.as_str() {
                 "blur" => {
                     change.blur = Some(

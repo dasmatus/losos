@@ -18,6 +18,7 @@ fn a_page_changes_one_part_at_a_time() {
     ]});
     doc.change_page("eva", checked(&written).unwrap());
     let words = json!({
+        "accolades": null,
         "words": { "title": "About the garden", "body": "Beans.\r\nMore beans." },
         "showcases": ["words", "accolades"],
     });
