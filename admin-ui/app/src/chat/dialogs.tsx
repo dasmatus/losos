@@ -31,7 +31,7 @@ import { Bot, Tag } from "@keyline-icons/react";
 import { Hint } from "@/components/hint";
 
 /** The Matrix localpart prefix of every assistant's user id
- *  (backend/src/tag.rs): `@tag-<slug>:<server>`. */
+ *  (backend/ai-core/src/tag): `@tag-<slug>:<server>`. */
 const TAG_PREFIX = "tag-";
 
 /** An assistant as a person to start a chat with. */

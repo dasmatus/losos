@@ -4,6 +4,7 @@
 use actix_web::{http::StatusCode, web, HttpRequest, HttpResponse};
 
 use super::{chat_person, chat_refused, Api};
+use crate::chat::Encoded as _;
 
 /// The two addresses of single sign-on, as actix handlers.
 pub(super) struct SingleSignOn;
@@ -26,12 +27,12 @@ impl SingleSignOn {
                 let host = req.connection_info().host().to_string();
                 let back = format!(
                     "https://{host}/_matrix/client/v3/login/sso/redirect?redirectUrl={}",
-                    crate::chat::encode(&query)
+                    query.encoded()
                 );
                 return HttpResponse::Found()
                     .insert_header((
                         "Location",
-                        format!("https://{host}/auth/?rd={}", crate::chat::encode(&back)),
+                        format!("https://{host}/auth/?rd={}", back.encoded()),
                     ))
                     .insert_header(("Cache-Control", "no-store"))
                     .finish();

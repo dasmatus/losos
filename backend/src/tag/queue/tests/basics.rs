@@ -11,14 +11,14 @@ fn the_probe_answers_bool() {
 
 #[test]
 fn an_ask_id_is_checked() {
-    let id = new_id();
+    let id = Fresh::id();
     assert!(Job::valid_id(&id));
     assert!(!Job::valid_id("../../../etc"));
 }
 
 #[test]
 fn a_job_knows_where_it_came_from() {
-    let mention = Job::queued("eva", "tag-losos-tag", Origin::Mention, "hi");
-    assert_eq!(mention.state, "queued");
+    let mention = Fresh::ask("eva", "tag-losos-tag", Origin::Mention, "hi");
+    assert_eq!(mention.state, losos_states::State::Queued);
     assert_eq!(mention.handoffs, 0);
 }
