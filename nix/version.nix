@@ -8,4 +8,4 @@
 # tag pushed before that merge is built with its own name anyway, because the
 # jobs that build a release write the tag over this value first
 # (.github/actions/stamp-release).
-"v0.8.0"
+"v0.9.0"
