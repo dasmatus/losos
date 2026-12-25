@@ -238,19 +238,21 @@ nicht abbricht.
 
 ## API {#api}
 
-Auf der Box (mit Bearer-Token, hinter der Sperre nur für das LAN):
+Auf der Box sind das Felder [ihrer API](../reference/api.md):
 
-| Route                              | Macht                                          |
+| Feld                               | Macht                                          |
 | ---------------------------------- | ---------------------------------------------- |
-| `GET /api/vms`                     | Katalog, Angebote, Konto, Zustand der Maschinen |
-| `POST /api/vms/orders`             | `{listing_id, quantity, image, name, user_data?}` |
-| `POST /api/vms/listings`           | `{unit_price, capacity}`, pro Replikat-Monat   |
-| `POST /api/vms/listings/close`     | `{listing_id}`                                 |
-| `PUT /api/vms/images?name=&efi=1`  | Lädt ein QCOW2 hoch (der Body ist die Datei)   |
-| `POST /api/vms/images/remove`      | `{upload_id}`                                  |
-| `POST /api/vms/images/cloud`       | `{path, name, efi?}`, kopiert eine eigene Datei aus LosOS Cloud |
-| `GET /api/vms/images/cloud`        | Wie weit die Kopie der Box ist                 |
-| `DELETE /api/vms/images/cloud?id=` | Stoppt diese Kopie oder blendet sie danach aus |
+| `vms`                              | Katalog, Angebote, Konto, Zustand der Maschinen |
+| `vmOrder(input: …)`                | `{listing_id, quantity, image, name, user_data?}` |
+| `vmListingCreate(input: …)`        | `{unit_price, capacity}`, pro Replikat-Monat   |
+| `vmListingClose(input: …)`         | `{listing_id}`                                 |
+| `vmImageRemove(input: …)`          | `{upload_id}`                                  |
+| `vmImageCopyStart(input: …)`       | `{path, name, efi?}`, kopiert eine eigene Datei aus LosOS Cloud |
+| `vmImageCopy`                      | Wie weit die Kopie der Box ist                 |
+| `vmImageCopyStop(id: …)`           | Stoppt diese Kopie oder blendet sie danach aus |
+
+Ein QCOW2 lädst du mit `PUT /api/vms/images?name=&efi=1` hoch, der Body ist die
+Datei. Es gilt dasselbe Token wie für die API.
 
 Auf dem Edge, neben dem übrigen `/market/*`: `GET /market/vm-images`
 (öffentlich, wie die Liste der Angebote), `POST /market/vms/status`,
