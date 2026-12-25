@@ -1,7 +1,7 @@
 //! After a restart, and once in a while.
 
 use super::{Cap, Ci};
-use crate::ci::db;
+use crate::ci::db::Store;
 use losos_ci_core::dispatch::Placement;
 use losos_states::State;
 
@@ -24,7 +24,10 @@ impl Ci {
 
     /// Housekeeping: old runs and their logs go.
     pub(crate) fn sweep(&self) -> anyhow::Result<()> {
-        for job in self.store.forget_before(Cap::runs_kept_since(db::now()))? {
+        for job in self
+            .store
+            .forget_before(Cap::runs_kept_since(Store::now()))?
+        {
             let _ = std::fs::remove_file(self.log_path(job));
             self.artifacts().forget(job);
         }

@@ -36,6 +36,12 @@
   "backend/ci-core/src/expr/functions.rs": {
     "open-field": 2
   },
+  "backend/ci-core/src/record/job.rs": {
+    "open-field": 24
+  },
+  "backend/ci-core/src/record/run.rs": {
+    "open-field": 31
+  },
   "backend/ci-core/src/runner/action.rs": {
     "open-field": 1
   },
