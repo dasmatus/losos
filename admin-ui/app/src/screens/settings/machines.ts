@@ -25,7 +25,7 @@ import { t } from "@/lib/i18n";
  * Like the market, most boxes meet `unavailable`, and it comes with a reason
  * the pane turns into a sentence: this box does not share its disk (the
  * offer is for sharing boxes only), no official edge is in reach, or the
- * edge runs no machines. None of them is an error. */
+ * edge sells no machines. None of them is an error. */
 
 export type MachinesState =
   | { kind: "loading" }

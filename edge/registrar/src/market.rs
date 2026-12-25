@@ -1389,7 +1389,7 @@ pub struct AccountView {
     /// What the seller's node may list, flattened into the view.
     #[serde(flatten)]
     pub selling: Selling,
-    /// The platform's share of a machine sale, when the edge runs machines.
+    /// The platform's share of a machine sale, when the edge sells machines.
     pub vm_fee_bps: Option<u32>,
     /// The buyer's own machine images on the edge.
     pub uploads: Vec<UploadView>,
@@ -1454,7 +1454,7 @@ pub struct Selling {
     /// compute.
     pub can_sell_compute: bool,
     /// Whether it is enrolled and hosting machines, which is what lets it list
-    /// them. Always false on an edge that runs no machines.
+    /// them. Always false on an edge that sells no machines.
     pub can_host_vms: bool,
 }
 
@@ -2014,7 +2014,7 @@ impl Market {
     ) -> Result<String, MarketError> {
         if new.kind == Kind::Vm && self.opts.vms.is_none() {
             return Err(MarketError::Conflict(
-                "this edge does not run virtual machines",
+                "this edge does not sell virtual machines",
             ));
         }
         if !sharing.allows(seller, new.kind) {

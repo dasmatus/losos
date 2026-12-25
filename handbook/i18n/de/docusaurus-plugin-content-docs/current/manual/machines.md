@@ -15,8 +15,9 @@ der Box, die es betreibt.
 Bezahlt wird über den [Marktplatz](../in-depth/market). Jeder Verkauf wird
 zur Hälfte zwischen der Besitzerin oder dem Besitzer der betreibenden Box und
 LosOS geteilt. Die Maschinen laufen als Docker-Swarm-Dienste, jede mit
-ihrer Festplatte auf der Box, die sie betreibt; der Registrar des Edge
-verkauft die Replikate und legt die Maschinen an.
+ihrer Festplatte auf der Box, die sie betreibt. Auf dem Edge läuft
+keine davon: Sein Registrar verkauft die Replikate und gibt der betreibenden
+Box vor, was sie startet.
 
 ![Der Bereich Mesh auf einer Box ohne Edge; Maschinen liegt unter Mesh.](@site/docs/img/mesh-none-de.png)
 
@@ -31,8 +32,8 @@ fürs Teilen der Festplatte liegt. Schalte das Teilen dort ein, wende die
 ## Mieten
 
 Der Katalog listet die Größen, die ein Edge verkauft. Wähle eine aus, sag, wie
-viele Replikate du willst, und bezahle. Das Edge legt die Maschinen an; jedes
-Replikat bekommt eine eigene Festplatte, erstellt aus dem System, das du
+viele Replikate du willst, und bezahle. Der Edge lässt sie auf der betreibenden
+Box starten; jedes Replikat bekommt eine eigene Festplatte, erstellt aus dem System, das du
 auswählst. Die Seite zeigt die Maschinen, die du mietest, ihren Zustand
 und wann der Zeitraum endet.
 

@@ -34,7 +34,7 @@ impl super::Routes {
     /// `GET /api/vms`: the catalogue, the machine listings, this box's
     /// account and its machines' replicas; `{"available": false, "reason":
     /// ...}` when the box does not share its storage or no official edge
-    /// runs machines.
+    /// sells machines.
     async fn get_vms(api: web::Data<Api>, req: HttpRequest) -> HttpResponse {
         relayed(&api, &req, "/api/vms", false, crate::losos::cmd_vms).await
     }

@@ -1614,7 +1614,7 @@ pub const VMS_NEED_SHARING: &str =
 /// Machines are a sharing feature: a box that keeps its storage to itself is
 /// told so (`reason: "notSharing"`) and no edge is asked. Past that the same
 /// official-edge gate as the market applies, then the edge's own answer: an
-/// edge that runs no machines is `notOffered`. The replicas' status comes
+/// edge that sells no machines is `notOffered`. The replicas' status comes
 /// from the mesh; a mesh that does not answer leaves the list empty rather
 /// than taking the page down.
 pub(crate) fn cmd_vms<L: Losos>(l: &mut L) -> anyhow::Result<Value> {
