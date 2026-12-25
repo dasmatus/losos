@@ -44,8 +44,9 @@ list in `ci.yml`.
 | `backend/ai-core` | the rules of the AI switches, Build with AI and LosOS Tag, `no_std` | `backend` |
 | `backend/states` | every state and status word as one enum, `no_std` | `backend`, `backend/ai-core` |
 | `backend/visibility` | private, internal or public, `no_std` | `backend`, `backend/ai-core` |
-| `backend/graph` | the GraphQL engine: a schema whose fields each call a route | `backend` |
+| `backend/graph` | the GraphQL engine: a schema whose fields each call a route | `backend`, `edge/graph`, `edge/registrar` |
 | `backend/plugins` | the plugin SDK and one crate per area (virtual workspace) | lososd loads them as wasm components |
+| `edge/graph` | the edge's GraphQL schema and the requests boxes make with it | `backend`, `edge/registrar`, `edge/vercel` |
 | `edge/registrar` | the master-proxy registrar: orders, the market, passports | the edge |
 | `edge/vercel` | the registrar's Vercel demo host | Vercel builds it; linted and tested here |
 | `edge/contracts/solana` | the escrow program | the registrar settles through it |

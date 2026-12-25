@@ -1,6 +1,6 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
-  "ignoreCommand": "git diff --quiet HEAD^ HEAD -- . ../registrar ../../backend/access ../../backend/access-core",
+  "ignoreCommand": "git diff --quiet HEAD^ HEAD -- . ../graph ../registrar ../../backend/access ../../backend/access-core ../../backend/graph",
   "outputDirectory": "public",
   "cleanUrls": true,
   "rewrites": [
