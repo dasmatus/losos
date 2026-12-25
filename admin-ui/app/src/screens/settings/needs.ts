@@ -27,7 +27,7 @@ function draftOn(form: Draft, name: string): boolean {
 export function firstOff(form: Draft, option: Pick<OptionDoc, "name" | "needs">): string | null {
   const seen = new Set([option.name]);
   let next = option.needs;
-  while (next !== undefined && !seen.has(next)) {
+  while (next != null && !seen.has(next)) {
     if (!draftOn(form, next)) return next;
     seen.add(next);
     const name = next;

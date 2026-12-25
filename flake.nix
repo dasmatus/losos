@@ -827,7 +827,7 @@
         losos-wait-game = import ./nix/tests/wait-game.nix { inherit pkgs; };
         losos-identity = import ./nix/tests/identity.nix { inherit pkgs; };
         losos-login = import ./nix/tests/login.nix { inherit pkgs; };
-        # Second factors through the move to rqlite (nix/tests/login-carry.nix).
+        losos-no-js-code = import ./nix/tests/no-js-code.nix { inherit pkgs; };
         losos-login-carry = import ./nix/tests/login-carry.nix { inherit pkgs; };
         losos-chat = import ./nix/tests/chat.nix { inherit pkgs; };
         losos-chat-gifs = import ./nix/tests/chat-gifs.nix { inherit pkgs; };
@@ -895,8 +895,7 @@
         # commits, drawn with JavaScript on and off, and the editor beside
         # the page, with the pull request's pictures (nix/tests/pages.nix).
         losos-pages = import ./nix/tests/pages.nix { inherit pkgs; };
-        # Settings › Logs: the journal, its redaction and the page that works
-        # while lososd is down (nix/tests/logs.nix).
+        # Settings › Logs: the redacted journal, also while lososd is down.
         losos-logs = import ./nix/tests/logs.nix { inherit pkgs; };
         # The Mesh page while the box has paused sharing for want of an edge,
         # with the pull request's pictures (nix/tests/sharing-pause.nix).
@@ -913,6 +912,7 @@
         losos-network-wait = import ./nix/tests/network-wait.nix { inherit pkgs; };
         losos-app-sign-in = import ./nix/tests/app-sign-in.nix { inherit pkgs; };
         losos-graphql = import ./nix/tests/graphql.nix { inherit pkgs; };
+        losos-graphql-pages = import ./nix/tests/graphql-pages.nix { inherit pkgs; };
         # Your apps: Chromium on a laptop asks the box for an app, watches it
         # written, uses it and saves it, keeps every screen (app-builder.nix).
         losos-app-builder = import ./nix/tests/app-builder.nix { inherit pkgs; };
@@ -973,9 +973,8 @@
         losos-store-quadlet-text = import ./nix/tests/store-quadlet-text.nix { inherit pkgs; };
         losos-admin-ui = import ./nix/tests/admin-ui.nix {
           inherit pkgs;
-          # The real option document, so the Advanced pane is drawn from
-          # every option the install configuration declares and the check
-          # fails on any row it cannot draw (tests/advanced.browser.mjs).
+          # Every option the install configuration declares: the check fails
+          # on a row the Advanced pane cannot draw (tests/advanced.browser.ts).
           optionsJson = self.checks.${system}.losos-options-doc;
           # The check is the shipped package with its browser checks added.
           ui = self.packages.${system}.losos-admin-ui;
@@ -986,6 +985,7 @@
         losos-options-doc =
           self.nixosConfigurations.install.config.environment.etc."losos/options.json".source;
         losos-credentials = import ./nix/tests/credentials.nix { inherit pkgs; };
+        losos-power-cut-secrets = import ./nix/tests/power-cut-secrets.nix { inherit pkgs; };
         # hivemind: three boxes pair, a candidate reads lazily, drops its copy.
         losos-hivemind = import ./nix/tests/hivemind.nix { inherit pkgs; };
         # Rootless Docker per account, its limits, its AppArmor profiles, Swarms, their networks and volumes.

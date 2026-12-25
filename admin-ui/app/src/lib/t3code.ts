@@ -1,4 +1,5 @@
-import { call, type RequestOptions } from "@/lib/api";
+import { t3code, t3codeRemove } from "@/graph/box/t3code";
+import type { RequestOptions } from "@/lib/api";
 
 /* The T3 Code machines of this box (GET /api/t3code, administrators only).
  * What a machine prints is the machine's own word, so the answer is read
@@ -62,7 +63,7 @@ class Reader {
 
 /** GET /api/t3code: null while the feature is off and has left no disk. */
 export async function getT3Code(options: RequestOptions = {}): Promise<T3Code | null> {
-  const wire = await call<Wire>("/api/t3code", options);
+  const wire = await t3code<Wire>(options);
   const enabled = wire.enabled === true;
   const kept = Reader.list(wire.kept).map(Number);
   if (!enabled && kept.length === 0) return null;
@@ -76,9 +77,5 @@ export async function getT3Code(options: RequestOptions = {}): Promise<T3Code | 
 
 /** POST /api/t3code/remove: delete the disk of a machine no longer in use. */
 export async function postT3CodeRemove(number: number): Promise<void> {
-  await call("/api/t3code/remove", {
-    method: "POST",
-    contentType: "application/json",
-    body: JSON.stringify({ number }),
-  });
+  await t3codeRemove({ input: { number } });
 }

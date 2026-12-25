@@ -2,11 +2,19 @@
 
 use alloc::{format, string::String};
 use core::fmt::Write as _;
+use core::time::Duration;
 
 /// The request's text.
 pub struct Question;
 
 impl Question {
+    /// How long each step may take. The answer that matters most is "lososd
+    /// does not answer", and the page must not wait long for it.
+    #[must_use]
+    pub const fn step_within() -> Duration {
+        Duration::from_secs(3)
+    }
+
     /// `GET path` with `headers`. A header with no value is left out.
     #[must_use]
     pub fn get(path: &str, headers: &[(&str, String)]) -> String {

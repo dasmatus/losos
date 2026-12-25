@@ -62,9 +62,10 @@ export class T3CodeBox {
       return json(route, this.status, this.view);
     });
     await page.route('**/api/t3code/remove', (route) => {
-      this.removed.push(route.request().postDataJSON());
+      const asked = route.request().postDataJSON();
+      this.removed.push(asked);
       this.view = { ...this.view, kept: [] };
-      return json(route, 200, {});
+      return json(route, 200, { removed: asked.number });
     });
     await page.addInitScript(() => window.localStorage.setItem('losos-tour', 'seen'));
     await page.goto(`${origin}/machines`);

@@ -49,7 +49,7 @@ Stránka môže uviesť ešte dva dôvody:
 | ----------------- | ----------------------------------------------------------------- |
 | LosOS             | Ukážkový disk LosOS, sťahovaný ako kontajnerový obraz a spúšťaný ako služba Swarmu |
 | Cloudové obrazy   | Systémy podporované Quickemu, ktoré vydávajú hotový cloudový disk |
-| Vlastný QCOW2     | Obraz, ktorý nahráte zo stránky Stroje alebo vyberiete zo svojich súborov v LosOS Cloude |
+| Vlastný QCOW2     | Obraz, ktorý nahráte zo stránky Stroje alebo vyberiete zo svojich súborov v LosOS Cloud |
 
 Katalóg je `edge/registrar/vm-images.json`, zabudovaný do registrátora;
 prevádzkovateľ ho môže nahradiť cez `--vm-catalogue`. Obsahuje Ubuntu Server
@@ -97,15 +97,17 @@ samotného kupujúceho. Replika obrazu dostane disk aspoň taký veľký, aká j
 virtuálna veľkosť obrazu. Pri obraze, ktorý potrebuje firmvér UEFI, zaškrtnite
 **Štartuje cez UEFI**; Secure Boot je v oboch prípadoch vypnutý.
 
-### Obraz z LosOS Cloudu {#an-image-from-losos-cloud}
+### Obraz z LosOS Cloud {#an-image-from-losos-cloud}
 
-**Z LosOS Cloudu** na stránke Stroje vyberie súbor QCOW2 spomedzi vašich
+**Z LosOS Cloud** na stránke Stroje vyberie súbor QCOW2 spomedzi vašich
 vlastných súborov. Stránka povie, kto bude môcť obraz čítať, a keď súhlasíte,
 zariadenie pošle na okrajový server kópiu, pre ktorú platia kontroly uvedené
 vyššie. Zariadenie kopíruje vždy jeden obraz a robí to samo, takže stránku
 môžete zavrieť. **Zastaviť** kopírovanie zruší a okrajový server zmaže časť,
 ktorú už prijal. Hotová kópia sa objaví medzi vašimi ostatnými obrazmi. Súbor v
-LosOS Cloude zostane, aký bol, a jeho neskoršie zmeny sa do kópie nedostanú.
+LosOS Cloud zostane, aký bol, a jeho neskoršie zmeny sa do kópie nedostanú.
+Kopírovanie neprežije reštart zariadenia ani prestavbu systému, napríklad nočnú
+aktualizáciu: potom ho spustite znova.
 
 ## Repliky a cena {#replicas-and-the-price}
 
@@ -233,9 +235,9 @@ Na zariadení (s Bearer tokenom, za ochranou len pre LAN):
 | `POST /api/vms/listings/close`     | `{listing_id}`                                 |
 | `PUT /api/vms/images?name=&efi=1`  | Nahrá QCOW2 (telo je súbor)                    |
 | `POST /api/vms/images/remove`      | `{upload_id}`                                  |
-| `POST /api/vms/images/cloud`       | `{path, name, efi?}`, skopíruje súbor volajúceho z LosOS Cloudu |
-| `GET /api/vms/images/cloud`        | Ako ďaleko je kópia volajúceho                 |
-| `DELETE /api/vms/images/cloud`     | Zastaví kopírovanie alebo skryje dokončené     |
+| `POST /api/vms/images/cloud`       | `{path, name, efi?}`, skopíruje súbor volajúceho z LosOS Cloud |
+| `GET /api/vms/images/cloud`        | Ako ďaleko je kopírovanie na zariadení         |
+| `DELETE /api/vms/images/cloud?id=` | Zastaví toto kopírovanie alebo skryje skončené |
 
 Na okrajovom serveri vedľa zvyšku `/market/*`: `GET /market/vm-images`
 (verejné, ako ponuka), `POST /market/vms/status`,
@@ -259,8 +261,12 @@ prijímajú oprávnenia a naraz zvládnu najviac štyri prenosy.
   vytvorený.
 - Každý, kto smie na zariadení používať stránku Stroje, vidí názvy jeho obrazov
   a môže ich spustiť.
-- Obraz z LosOS Cloudu pochádza len zo súborov človeka, ktorý oň žiada.
-  Okrajový server, ktorý zariadenie spravuje, oň požiadať nemôže.
+- Obraz z LosOS Cloud pochádza len zo súborov človeka, ktorý oň žiada.
+  Okrajový server, ktorý zariadenie spravuje, oň požiadať nemôže. Počas
+  kopírovania vidí jeho názov každý, kto smie používať stránku Stroje, a môže
+  kopírovanie zastaviť.
+- Obraz ide len na okrajový server, ktorý sa zariadeniu preukázal: zariadenie
+  pri každom nahrávaní znova overí jeho kľúč TLS.
 - Lístok na nahranie sa do curl dostane v dočasnom súbore, nie v príkazovom
   riadku.
 - Nič, čo registrátor robí, nezmaže disk kupujúceho.

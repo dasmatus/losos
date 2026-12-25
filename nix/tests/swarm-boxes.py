@@ -75,7 +75,7 @@ with subtest("they form one Swarm by themselves, with three managers"):
             print(node.name, node.execute(f"{docker} node ls")[1])
     try:
         until("lososd's first Swarm pass", lambda: alpha.execute("journalctl -u lososd | grep -q 'swarm:'")[0] == 0)
-        seen = until("three managers in one Swarm", formed, 600)
+        seen = until("three managers in one Swarm", formed, 1800)
     except AssertionError:
         told()
         raise

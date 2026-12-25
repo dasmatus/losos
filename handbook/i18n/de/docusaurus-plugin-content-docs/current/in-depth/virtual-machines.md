@@ -113,7 +113,9 @@ gelten. Die Box kopiert immer nur ein Image und macht das selbst, du kannst die
 Seite also schließen. **Stoppen** bricht die Kopie ab, und der Edge löscht den
 Teil, den er schon hatte. Ist die Kopie fertig, steht das Image bei deinen
 anderen Images. Die Datei in LosOS Cloud bleibt, wie sie war, und spätere
-Änderungen an ihr erreichen die Kopie nicht.
+Änderungen an ihr erreichen die Kopie nicht. Eine Kopie übersteht weder einen
+Neustart der Box noch einen Umbau des Systems wie das nächtliche Update: starte
+sie danach neu.
 
 ## Replikate und Preis {#replicas-and-the-price}
 
@@ -250,8 +252,8 @@ Auf der Box (mit Bearer-Token, hinter der Sperre nur für das LAN):
 | `PUT /api/vms/images?name=&efi=1`  | Lädt ein QCOW2 hoch (der Body ist die Datei)   |
 | `POST /api/vms/images/remove`      | `{upload_id}`                                  |
 | `POST /api/vms/images/cloud`       | `{path, name, efi?}`, kopiert eine eigene Datei aus LosOS Cloud |
-| `GET /api/vms/images/cloud`        | Wie weit die eigene Kopie ist                  |
-| `DELETE /api/vms/images/cloud`     | Stoppt die Kopie oder blendet eine fertige aus |
+| `GET /api/vms/images/cloud`        | Wie weit die Kopie der Box ist                 |
+| `DELETE /api/vms/images/cloud?id=` | Stoppt diese Kopie oder blendet sie danach aus |
 
 Auf dem Edge, neben dem übrigen `/market/*`: `GET /market/vm-images`
 (öffentlich, wie das Regal), `POST /market/vms/status`,
@@ -273,11 +275,15 @@ zulassen.
   erreichbar, die nur in die eigenen Festplatten der Käuferin oder des Käufers
   geschrieben wird; das Upload-Ticket gilt einmal und eine Stunde lang.
 - Der Edge speichert ein Image unverschlüsselt. Sein Betreiber kann es lesen,
-  ebenso der Besitzer jeder Box, auf der eine daraus gemachte Maschine läuft.
+  ebenso der Besitzer jeder Box, auf der eine daraus erstellte Maschine läuft.
 - Alle, die auf einer Box die Seite Maschinen nutzen dürfen, sehen die Namen
-  ihrer Images und können sie starten.
+  ihrer Images und können Maschinen daraus starten.
 - Ein Image aus LosOS Cloud kommt nur aus den Dateien der Person, die darum
-  bittet. Ein Edge, der die Box verwaltet, kann keines anfordern.
+  bittet. Ein Edge, der die Box verwaltet, kann keines anfordern. Während der
+  Kopie sehen alle, die die Seite Maschinen nutzen dürfen, seinen Namen und
+  können die Kopie stoppen.
+- Ein Image geht nur an den Edge, der sich der Box ausgewiesen hat: Die Box
+  prüft seinen TLS-Schlüssel bei jedem Hochladen erneut.
 - Das Upload-Ticket erreicht curl über eine temporäre Datei, nicht über die
   Befehlszeile.
 - Nichts, was der Registrar tut, löscht eine Festplatte der Käuferin oder des

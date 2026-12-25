@@ -517,9 +517,6 @@
     "admin-ui/app/src/palette/command-palette.tsx": {
       "constant": 4
     },
-    "admin-ui/app/src/palette/host.tsx": {
-      "constant": 1
-    },
     "admin-ui/app/src/palette/items.ts": {
       "constant": 1
     },
@@ -686,7 +683,7 @@
       "constant": 4
     },
     "admin-ui/app/src/screens/settings/use-storage.ts": {
-      "constant": 2
+      "constant": 1
     },
     "admin-ui/app/src/screens/settings/window.ts": {
       "constant": 1
