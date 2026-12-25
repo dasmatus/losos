@@ -342,9 +342,6 @@
   "backend/src/forge/store/reconcile.rs": {
     "open-field": 2
   },
-  "backend/src/forge/tracker/api.rs": {
-    "inline-test": 1
-  },
   "backend/src/forge/tracker/api/change_of.rs": {
     "open-field": 3
   },
@@ -361,9 +358,6 @@
     "open-field": 17
   },
   "backend/src/forge/transport/speedrun.rs": {
-    "inline-test": 1
-  },
-  "backend/src/forge/wiki.rs": {
     "inline-test": 1
   },
   "backend/src/forum/activitypub.rs": {

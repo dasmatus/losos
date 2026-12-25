@@ -16,8 +16,17 @@
   "backend/forge-core/src/access/scopes.rs": {
     "inline-test": 1
   },
+  "backend/forge-core/src/access/sender.rs": {
+    "open-field": 4
+  },
   "backend/forge-core/src/access/token.rs": {
     "inline-test": 1
+  },
+  "backend/forge-core/src/accounts/mod.rs": {
+    "inline-test": 1
+  },
+  "backend/forge-core/src/accounts/new_token.rs": {
+    "open-field": 3
   },
   "backend/forge-core/src/events/delivery.rs": {
     "inline-test": 1
@@ -68,6 +77,9 @@
   "backend/forge-core/src/git/tree.rs": {
     "inline-test": 1,
     "open-field": 5
+  },
+  "backend/forge-core/src/issues/asked.rs": {
+    "open-field": 2
   },
   "backend/forge-core/src/matrix/address.rs": {
     "inline-test": 1
@@ -163,6 +175,24 @@
   },
   "backend/forge-core/src/records/review.rs": {
     "open-field": 24
+  },
+  "backend/forge-core/src/repos/collaborator.rs": {
+    "open-field": 1
+  },
+  "backend/forge-core/src/repos/editing.rs": {
+    "open-field": 6
+  },
+  "backend/forge-core/src/repos/listing.rs": {
+    "open-field": 2
+  },
+  "backend/forge-core/src/repos/making.rs": {
+    "open-field": 10
+  },
+  "backend/forge-core/src/repos/mod.rs": {
+    "inline-test": 1
+  },
+  "backend/forge-core/src/repos/view.rs": {
+    "open-field": 10
   },
   "backend/forge-core/src/reviewer/checks/mod.rs": {
     "open-field": 4
@@ -286,6 +316,15 @@
     "inline-test": 1,
     "open-field": 2
   },
+  "backend/forge-core/src/tracker/pages/issue_page.rs": {
+    "open-field": 10
+  },
+  "backend/forge-core/src/tracker/pages/issues.rs": {
+    "open-field": 1
+  },
+  "backend/forge-core/src/tracker/pages/projects.rs": {
+    "open-field": 5
+  },
   "backend/forge-core/src/tracker/priority.rs": {
     "inline-test": 1
   },
@@ -310,9 +349,61 @@
   "backend/forge-core/src/tracker/relation.rs": {
     "inline-test": 1
   },
+  "backend/forge-core/src/tracker/requests/ai_ask.rs": {
+    "open-field": 4
+  },
+  "backend/forge-core/src/tracker/requests/bulk_change.rs": {
+    "open-field": 2
+  },
+  "backend/forge-core/src/tracker/requests/comment_text.rs": {
+    "open-field": 1
+  },
+  "backend/forge-core/src/tracker/requests/cycle_fields.rs": {
+    "open-field": 3
+  },
+  "backend/forge-core/src/tracker/requests/issue_fields.rs": {
+    "open-field": 16
+  },
+  "backend/forge-core/src/tracker/requests/label_fields.rs": {
+    "open-field": 3
+  },
+  "backend/forge-core/src/tracker/requests/member_role.rs": {
+    "open-field": 1
+  },
+  "backend/forge-core/src/tracker/requests/new_relation.rs": {
+    "open-field": 2
+  },
+  "backend/forge-core/src/tracker/requests/project_fields.rs": {
+    "open-field": 8
+  },
+  "backend/forge-core/src/tracker/requests/state_fields.rs": {
+    "open-field": 5
+  },
+  "backend/forge-core/src/tracker/requests/view_fields.rs": {
+    "open-field": 5
+  },
   "backend/forge-core/src/tracker/workflow.rs": {
     "inline-test": 1,
     "open-field": 6
+  },
+  "backend/forge-core/src/wiki/name.rs": {
+    "inline-test": 1
+  },
+  "backend/forge-core/src/wiki/overview.rs": {
+    "open-field": 6
+  },
+  "backend/forge-core/src/wiki/page_view.rs": {
+    "open-field": 6
+  },
+  "backend/forge-core/src/wiki/pages.rs": {
+    "open-field": 4
+  },
+  "backend/forge-core/src/wiki/save.rs": {
+    "open-field": 5
+  },
+  "backend/forge-core/src/wiki/site.rs": {
+    "inline-test": 1,
+    "open-field": 1
   },
   "backend/forge-core/src/wire/kept.rs": {
     "inline-test": 1

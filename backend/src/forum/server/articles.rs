@@ -64,7 +64,7 @@ impl Articles {
     ) -> HttpResponse {
         let name = path.into_inner();
         let c = Frames::ctx(&f, &req);
-        if c.who.as_ref().map(|p| p.name.as_str()) != Some(name.as_str()) {
+        if c.who.as_ref().is_none_or(|who| !who.owns_blog(&name)) {
             return Forms::see_other(&format!("/auth/?rd={}", req.path()));
         }
         let closed = Frames::closed_text(&c);
@@ -90,7 +90,7 @@ impl Articles {
     ) -> HttpResponse {
         let (name, slug) = path.into_inner();
         let c = Frames::ctx(&f, &req);
-        if c.who.as_ref().map(|p| p.name.as_str()) != Some(name.as_str()) {
+        if c.who.as_ref().is_none_or(|who| !who.owns_blog(&name)) {
             return Forms::see_other(&format!("/auth/?rd={}", req.path()));
         }
         let (blog_name, article_slug) = (name.clone(), slug.clone());

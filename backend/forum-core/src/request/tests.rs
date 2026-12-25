@@ -20,6 +20,8 @@ fn a_query_gives_its_first_value() {
     assert_eq!(Query::page("page=99999999"), 10_000);
     assert_eq!(Query::after("after=12"), Some(12));
     assert_eq!(Query::after("after=x"), None);
+    assert_eq!(Query::target("/blog/eva/inbox", ""), "/blog/eva/inbox");
+    assert_eq!(Query::target("/inbox", "a=1&b"), "/inbox?a=1&b");
 }
 
 #[test]

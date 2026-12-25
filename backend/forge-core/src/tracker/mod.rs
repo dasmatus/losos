@@ -14,12 +14,17 @@ mod detail;
 mod filter;
 mod keys;
 mod labels;
+pub mod pages;
 mod patch;
 mod priority;
 pub mod records;
 pub mod refs;
 mod refused;
 mod relation;
+pub mod requests;
+mod rights;
+#[cfg(test)]
+mod sample;
 mod workflow;
 
 pub use access::ProjectAccess;
@@ -36,4 +41,5 @@ pub use labels::LabelSteps;
 pub use patch::Patch;
 pub use priority::Priority;
 pub use refused::Refused;
+pub use rights::Rights;
 pub use workflow::{Stamps, StartState};
