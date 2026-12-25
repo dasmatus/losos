@@ -1,273 +1,44 @@
 //! `SEARCH` (RFC 5323 basicsearch) on `/remote.php/dav/`, which the phone
 //! apps use for their photo and media views and the web app for search.
 //!
-//! The query is evaluated over the rows below the scope: the comparisons
-//! (`eq`, `like`, `gt`, `gte`, `lt`, `lte`), `and`, `or`, `not` and
-//! `is-collection`, on the properties a client can sort and filter files by.
+//! The query and its comparisons are `losos_cloud_core::search`'s.
 
-use crate::cloud::convert::{Float, Unsigned};
 use crate::cloud::dav::{dav_error, read_body, store_error, Ctx, Resolve};
-use crate::cloud::store::{clean_path, Entry};
-use crate::cloud::xml::{self, Element, Name, PropRequest, DAV, NC, OC};
+use crate::cloud::store::{clean_path, parent_of, Entry};
+use crate::cloud::xml;
 use actix_web::http::StatusCode;
 use actix_web::{web, HttpResponse};
+use losos_cloud_core::search::{Row, Searched};
+use std::time::UNIX_EPOCH;
 
-/// Most results one search returns.
-const MAX_RESULTS: usize = 10_000;
+pub use losos_cloud_core::search::Query;
 
-/// A value a property has, for comparison.
-#[derive(Debug, Clone, PartialEq, PartialOrd)]
-enum Value {
-    Num(f64),
-    Text(String),
-}
-
-fn value(e: &Entry, n: &Name) -> Option<Value> {
-    Some(match (n.ns.as_str(), n.local.as_str()) {
-        (DAV, "displayname") => Value::Text(e.name.clone()),
-        (DAV, "getcontenttype") => Value::Text(if e.dir {
-            "httpd/unix-directory".into()
-        } else {
-            e.mime.clone()
-        }),
-        (DAV, "getlastmodified") | (NC, "upload_time" | "creation_time") => {
-            Value::Num(e.mtime.float())
-        }
-        (DAV, "getcontentlength") | (OC, "size") => Value::Num(e.size.float()),
-        (OC, "fileid") => Value::Num(e.id.float()),
-        (OC, "favorite") => Value::Num(if e.favorite { 1.0 } else { 0.0 }),
-        _ => return None,
-    })
-}
-
-fn literal(n: &Name, text: &str) -> Value {
-    match (n.ns.as_str(), n.local.as_str()) {
-        (DAV, "getlastmodified") => text
-            .parse::<f64>()
-            .ok()
-            .or_else(|| {
-                httpdate::parse_http_date(text)
-                    .ok()
-                    .or_else(|| {
-                        chrono::DateTime::parse_from_rfc3339(text).ok().map(|d| {
-                            std::time::UNIX_EPOCH
-                                + std::time::Duration::from_secs(d.timestamp().max(0).unsigned())
-                        })
-                    })
-                    .and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok())
-                    .map(|d| d.as_secs().float())
-            })
-            .map(Value::Num)
-            .unwrap_or(Value::Text(text.into())),
-        _ => match text.parse::<f64>() {
-            Ok(v) if value_is_numeric(n) => Value::Num(v),
-            _ => Value::Text(text.into()),
-        },
-    }
-}
-
-fn value_is_numeric(n: &Name) -> bool {
-    matches!(
-        (n.ns.as_str(), n.local.as_str()),
-        (DAV, "getcontentlength")
-            | (OC, "size" | "fileid" | "favorite")
-            | (NC, "upload_time" | "creation_time")
-    )
-}
-
-/// SQL LIKE with `%` and `_`, case-insensitive.
-///
-/// The usual wildcard walk: on a mismatch it goes back to the last `%` and
-/// lets it take one more character, never further back, so a pattern of
-/// many `%` costs at most pattern times text steps rather than exponential
-/// time.
-fn like(pattern: &str, text: &str) -> bool {
-    let p: Vec<char> = pattern.chars().flat_map(char::to_lowercase).collect();
-    let t: Vec<char> = text.chars().flat_map(char::to_lowercase).collect();
-    let (mut pi, mut ti) = (0, 0);
-    // The last `%` seen, and where in the text it started matching.
-    let mut star: Option<(usize, usize)> = None;
-    while ti < t.len() {
-        match p.get(pi) {
-            Some('%') => {
-                star = Some((pi, ti));
-                pi += 1;
-            }
-            Some(&c) if c == '_' || c == t[ti] => {
-                pi += 1;
-                ti += 1;
-            }
-            _ => match star {
-                Some((sp, st)) => {
-                    pi = sp + 1;
-                    ti = st + 1;
-                    star = Some((sp, st + 1));
-                }
-                None => return false,
-            },
+impl Searched for Entry {
+    fn row(&self) -> Row<'_> {
+        Row {
+            id: self.id,
+            name: &self.name,
+            parent: parent_of(&self.path),
+            mime: &self.mime,
+            dir: self.dir,
+            size: self.size,
+            mtime: self.mtime,
+            favorite: self.favorite,
         }
     }
-    p[pi..].iter().all(|c| *c == '%')
-}
-
-fn prop_of(el: &Element) -> Option<Name> {
-    el.child(DAV, "prop")?
-        .children
-        .first()
-        .map(|c| c.name.clone())
-}
-
-/// Does `e` match the condition `cond`?
-fn matches(entry: &Entry, cond: &Element) -> bool {
-    match (cond.name.ns.as_str(), cond.name.local.as_str()) {
-        (DAV, "and") => cond.children.iter().all(|c| matches(entry, c)),
-        (DAV, "or") => cond.children.iter().any(|c| matches(entry, c)),
-        (DAV, "not") => !cond.children.iter().all(|c| matches(entry, c)),
-        (DAV, "is-collection") => entry.dir,
-        (DAV, op @ ("eq" | "like" | "gt" | "gte" | "lt" | "lte")) => {
-            let Some(n) = prop_of(cond) else {
-                return false;
-            };
-            let Some(lit) = cond.child(DAV, "literal").map(Element::deep_text) else {
-                return false;
-            };
-            let Some(v) = value(entry, &n) else {
-                return false;
-            };
-            if op == "like" {
-                match &v {
-                    Value::Text(t) => like(&lit, t),
-                    Value::Num(x) => like(&lit, &x.to_string()),
-                }
-            } else {
-                let wanted = literal(&n, &lit);
-                let ord = match (&v, &wanted) {
-                    (Value::Num(a), Value::Num(b)) => a.partial_cmp(b),
-                    (Value::Text(a), Value::Text(b)) => {
-                        Some(a.to_lowercase().cmp(&b.to_lowercase()))
-                    }
-                    _ => None,
-                };
-                let Some(ord) = ord else {
-                    return false;
-                };
-                match op {
-                    "eq" => ord.is_eq(),
-                    "gt" => ord.is_gt(),
-                    "gte" => ord.is_ge(),
-                    "lt" => ord.is_lt(),
-                    _ => ord.is_le(),
-                }
-            }
-        }
-        _ => false,
-    }
-}
-
-/// The parsed query.
-pub struct Query {
-    pub props: PropRequest,
-    pub scope: String,
-    pub depth_one: bool,
-    pub cond: Option<Element>,
-    pub order: Vec<(Name, bool)>,
-    pub limit: usize,
-    pub offset: usize,
 }
 
 pub(crate) fn parse(body: &str, login: &str) -> Result<Query, String> {
     let root = xml::parse(body).map_err(|e| e.to_string())?;
-    if !root.is(DAV, "searchrequest") {
-        return Err("not a searchrequest".into());
-    }
-    let bs = root
-        .child(DAV, "basicsearch")
-        .ok_or("only basicsearch is supported")?;
-    let props = bs
-        .find(&[(DAV, "select"), (DAV, "prop")])
-        .map_or(PropRequest::AllProp(Vec::new()), |p| {
-            PropRequest::Props(p.children.iter().map(|c| c.name.clone()).collect())
-        });
-    let scope_el = bs
-        .find(&[(DAV, "from"), (DAV, "scope")])
-        .ok_or("no scope")?;
-    let href = scope_el
-        .child(DAV, "href")
-        .map_or_default(super::xml::Element::deep_text);
-    // `/files/<login>/sub`, with or without the `/remote.php/dav` prefix.
-    let href = crate::cloud::util::decode_path(&href).unwrap_or(href);
-    let href = href
-        .split_once("/files/")
-        .map(|(_, r)| r)
-        .ok_or("the scope is not a files path")?;
-    let (owner, rest) = href.split_once('/').unwrap_or((href, ""));
-    if owner.trim_end_matches('/') != login {
-        return Err("not your files".into());
-    }
-    let scope = clean_path(rest).map_err(|_| "bad scope")?;
-    let depth_one = scope_el
-        .child(DAV, "depth")
-        .is_some_and(|d| d.deep_text() == "1");
-    let cond = bs
-        .child(DAV, "where")
-        .and_then(|w| w.children.first().cloned());
-    let mut order = Vec::new();
-    if let Some(ob) = bs.child(DAV, "orderby") {
-        for o in ob.children_named(DAV, "order") {
-            if let Some(n) = prop_of(o) {
-                order.push((n, o.child(DAV, "descending").is_some()));
-            }
-        }
-    }
-    let limit_el = bs.child(DAV, "limit");
-    let limit = limit_el
-        .and_then(|l| l.child(DAV, "nresults"))
-        .and_then(|n| n.deep_text().parse().ok())
-        .unwrap_or(MAX_RESULTS)
-        .min(MAX_RESULTS);
-    let offset = limit_el
-        .and_then(|l| l.child(NC, "firstresult"))
-        .and_then(|n| n.deep_text().parse().ok())
-        .unwrap_or(0);
-    Ok(Query {
-        props,
-        scope,
-        depth_one,
-        cond,
-        order,
-        limit,
-        offset,
-    })
+    Query::read(&root, login, |path| clean_path(path).ok())
 }
 
 /// Run a query over a set of entries.
 pub(crate) fn run(q: &Query, entries: Vec<Entry>) -> Vec<Entry> {
-    let mut hits: Vec<Entry> = entries
-        .into_iter()
-        .filter(|e| {
-            if q.depth_one {
-                crate::cloud::store::parent_of(&e.path) == Some(q.scope.as_str())
-            } else {
-                true
-            }
-        })
-        .filter(|e| q.cond.as_ref().is_none_or(|c| matches(e, c)))
-        .collect();
-    if !q.order.is_empty() {
-        hits.sort_by(|a, b| {
-            for (n, desc) in &q.order {
-                let ord = value(a, n)
-                    .partial_cmp(&value(b, n))
-                    .unwrap_or(std::cmp::Ordering::Equal);
-                let ord = if *desc { ord.reverse() } else { ord };
-                if !ord.is_eq() {
-                    return ord;
-                }
-            }
-            std::cmp::Ordering::Equal
-        });
-    }
-    hits.into_iter().skip(q.offset).take(q.limit).collect()
+    q.run(entries, |text| {
+        let date = httpdate::parse_http_date(text).ok()?;
+        date.duration_since(UNIX_EPOCH).ok().map(|d| d.as_secs())
+    })
 }
 
 pub async fn handle(ctx: &Ctx<'_>, body: web::Payload) -> HttpResponse {
@@ -366,26 +137,5 @@ mod tests {
     #[test]
     fn another_persons_scope_is_refused() {
         assert!(parse(MEDIA, "bob").is_err());
-    }
-
-    #[test]
-    fn like_is_case_insensitive_with_wildcards() {
-        assert!(like("%.JPG", "holiday.jpg"));
-        assert!(like("a_c", "abc"));
-        assert!(!like("a_c", "ac"));
-        assert!(like("%", ""));
-        assert!(like("%ab%cd%", "xxabyycdzz"));
-        assert!(!like("%ab%cd", "xxabyycdzz"));
-        assert!(like("a%%b", "ab"));
-        assert!(!like("", "a"));
-    }
-
-    #[test]
-    fn many_wildcards_that_fail_are_not_slow() {
-        let pattern = format!("{}b", "%a".repeat(40));
-        let text = "a".repeat(200);
-        let started = std::time::Instant::now();
-        assert!(!like(&pattern, &text));
-        assert!(started.elapsed() < std::time::Duration::from_secs(1));
     }
 }

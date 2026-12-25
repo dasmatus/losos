@@ -5,9 +5,9 @@ use actix_web::http::StatusCode;
 use actix_web::{web, HttpRequest, HttpResponse};
 
 use super::{
-    audit_outcome, err, error_response, gate_at, not_standalone, own_profile, still_listed, Api,
+    audit_outcome, err, error_response, gate_at, not_standalone, role_name, still_listed, Api,
 };
-use crate::people::Person;
+use crate::people::{Person, Refused};
 use crate::profiles::PageChange;
 
 pub(super) struct ProfilePage;
@@ -50,9 +50,28 @@ impl ProfilePage {
             store.profiles.set_page(&name, change, listed)
         });
         match kept.await {
-            Ok(Ok(_)) => own_profile(&api, &person),
+            Ok(Ok(_)) => ProfilePage::own(&api, &person),
             Ok(Err(why)) => error_response(&why),
             Err(_) => HttpResponse::ServiceUnavailable().finish(),
+        }
+    }
+
+    /// The caller's own profile as every page shows it.
+    pub(super) fn own(api: &Api, person: &Person) -> HttpResponse {
+        let listed = match api.people.list() {
+            Ok(all) => all.into_iter().find(|p| p.name == person.name),
+            Err(why) => return error_response(&why),
+        };
+        let Some(listed) = listed else {
+            return error_response(&Refused::Unknown(person.name.clone()).into());
+        };
+        match api.profiles.get(&person.name) {
+            Ok(profile) => {
+                let mut shown = crate::profiles::render(&listed, &profile);
+                shown["roleName"] = serde_json::json!(role_name(api, &listed.groups));
+                HttpResponse::Ok().json(shown)
+            }
+            Err(why) => error_response(&why),
         }
     }
 }

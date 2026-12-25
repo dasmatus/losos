@@ -1,11 +1,10 @@
 //! `/cloud/api/office/pdf/{id}`: a LosOS Office document as a PDF. losos-mdx
 //! writes it with each footnote in place (`render_paged`), `page.rs` adds
-//! the page setup and sheet, `pictures.rs` the pictures, and `WeasyPrint`
+//! the page setup, the sheet and the pictures, and `WeasyPrint`
 //! (`print.rs`, `modules/office-pdf.nix`) lays it out: each note at the
 //! foot of the page that cites it, the contents with page numbers.
 
 mod page;
-mod pictures;
 mod print;
 mod routes;
 
@@ -13,6 +12,7 @@ use crate::office::actix::Sessions;
 use crate::office::store::StoreError;
 use actix_web::http::StatusCode;
 use actix_web::HttpResponse;
+use losos_cloud_core::pdf::Source;
 
 /// Why a document has no PDF.
 #[derive(Debug, thiserror::Error)]
@@ -70,10 +70,7 @@ impl Pdf {
         let info = store.stat(login, id)?;
         let ext = crate::office::extension(&info.name).unwrap_or_default();
         let packed = crate::office::archive::is_packed(&info.name);
-        if !matches!(
-            ext.as_str(),
-            "paper" | "paperx" | "tmplt" | "tmpltx" | "md" | "markdown" | "note"
-        ) {
+        if !Source::has_pages(&ext) {
             return Err(PdfError::Unsupported);
         }
         let bytes = store.read(login, id)?;
@@ -92,14 +89,10 @@ impl Pdf {
             .parse(&document)
             .map_err(|e| PdfError::Unreadable(e.to_string()))?;
         let rendered = parsed.render_paged(&losos_mdx::Plain);
-        let stem = info
-            .name
-            .rsplit_once('.')
-            .map_or(info.name.as_str(), |(s, _)| s)
-            .to_string();
+        let stem = Source::stem(&info.name);
         let mut read = |name: &str| -> Option<Vec<u8>> {
             if packed {
-                let bare = name.trim_start_matches("./").trim_start_matches("media/");
+                let bare = Source::member(name);
                 media
                     .iter()
                     .find(|(n, _)| n == bare)
@@ -110,7 +103,7 @@ impl Pdf {
         };
         let html = page::Page {
             rendered: &rendered,
-            stem: &stem,
+            stem,
         }
         .html(&mut read);
         let socket = socket.ok_or(PdfError::Unavailable)?;

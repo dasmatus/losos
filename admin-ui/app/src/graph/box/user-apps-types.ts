@@ -9,7 +9,9 @@ export interface UserAppSummary {
   id: string;
   name: string;
   summary: string | null;
+  /** Unix seconds. */
   createdAt: number;
+  /** Unix seconds. */
   updatedAt: number;
 }
 
@@ -35,7 +37,9 @@ export interface UserApp {
   id: string;
   name: string;
   summary: string | null;
+  /** Unix seconds. */
   createdAt: number;
+  /** Unix seconds. */
   updatedAt: number;
 }
 
@@ -48,17 +52,24 @@ export interface UserAppRepo {
 }
 
 export interface AppData {
+  /** Lists by name. An entry's own createdAt is in milliseconds, unlike the app's. */
   collections: unknown;
+  /** Single values by name. */
   stored: unknown;
 }
 
 export interface AppDataOpInput {
   /** add, update, remove, replace or set. */
   op: string;
+  /** For all but set. */
   collection?: string | null;
+  /** The entry to add, the keys to change on update, or the value to set. */
   value?: unknown;
+  /** The entry, for update and remove. */
   id?: string | null;
+  /** The whole new list, for replace. */
   items?: unknown[] | null;
+  /** The name to set. */
   key?: string | null;
 }
 
@@ -68,6 +79,7 @@ export interface UserAppSave {
 }
 
 export interface UserAppSaveInput {
+  /** The app to replace; a new one when left out. */
   id?: string | null;
   name: string;
   summary?: string | null;

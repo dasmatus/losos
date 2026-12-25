@@ -6600,6 +6600,26 @@ dependencies = [
 ]
 
 [[package]]
+name = "losos-cloud-core"
+version = "0.1.0"
+dependencies = [
+ "base64 0.23.1",
+ "chrono",
+ "httpdate",
+ "losos-convert",
+ "percent-encoding",
+ "serde",
+ "serde_json",
+ "similar",
+ "thiserror 2.0.21",
+ "url",
+]
+
+[[package]]
+name = "losos-convert"
+version = "0.1.0"
+
+[[package]]
 name = "losos-credentials"
 version = "0.1.0"
 source = "git+https://github.com/losos-project/common?rev=d5448c258469e595719a6d8dd10d40a5e120f255#d5448c258469e595719a6d8dd10d40a5e120f255"
@@ -6636,6 +6656,8 @@ dependencies = [
  "losos-backup",
  "losos-calls-core",
  "losos-ci-core",
+ "losos-cloud-core",
+ "losos-convert",
  "losos-credentials",
  "losos-edge-path",
  "losos-gate",
@@ -6647,16 +6669,19 @@ dependencies = [
  "losos-logs-core",
  "losos-mdx",
  "losos-names",
+ "losos-office-core",
  "losos-page",
  "losos-people-core",
  "losos-plugin-host",
  "losos-report",
+ "losos-search-core",
  "losos-sheets-core",
  "losos-sign-in-core",
  "losos-states",
  "losos-trace",
  "losos-unit-watch",
  "losos-widget",
+ "losos-workbook-core",
  "mime",
  "oxc",
  "percent-encoding",
@@ -6665,6 +6690,7 @@ dependencies = [
  "quick-xml 0.42.0",
  "quinn",
  "rand 0.10.5",
+ "rcgen",
  "regex",
  "ring 0.17.14",
  "rsa",
@@ -6889,6 +6915,16 @@ dependencies = [
 [[package]]
 name = "losos-names"
 version = "0.1.0"
+
+[[package]]
+name = "losos-office-core"
+version = "0.1.0"
+dependencies = [
+ "base64 0.23.1",
+ "serde",
+ "serde_json",
+ "thiserror 2.0.21",
+]
 
 [[package]]
 name = "losos-page"
@@ -7168,6 +7204,10 @@ dependencies = [
 ]
 
 [[package]]
+name = "losos-search-core"
+version = "0.1.0"
+
+[[package]]
 name = "losos-sheets-core"
 version = "0.1.0"
 source = "git+https://github.com/losos-project/common?rev=d5448c258469e595719a6d8dd10d40a5e120f255#d5448c258469e595719a6d8dd10d40a5e120f255"
@@ -7259,6 +7299,14 @@ dependencies = [
  "syn 3.0.10",
  "wit-bindgen-core 0.64.1",
  "wit-bindgen-rust 0.64.1",
+]
+
+[[package]]
+name = "losos-workbook-core"
+version = "0.1.0"
+dependencies = [
+ "serde",
+ "serde_json",
 ]
 
 [[package]]
