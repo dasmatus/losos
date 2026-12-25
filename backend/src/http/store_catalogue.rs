@@ -8,7 +8,7 @@ use actix_web::{web, Handler, HttpRequest, HttpResponse};
 
 use super::{guarded, run, store_value, Api};
 use crate::losos::Losos;
-use crate::store::{Catalogue, Look, ServiceList};
+use crate::store::{Catalogue, Look};
 
 /// The query of a catalogue request.
 pub(super) struct StoreCatalogue(BTreeMap<String, String>);
@@ -54,7 +54,9 @@ impl StoreCatalogue {
     pub(super) fn services(api: &web::Data<Api>, req: &HttpRequest) -> HttpResponse {
         let look = Self::asked(req).look();
         guarded(api, req, "/api/store/services", false, || {
-            run(api, |losos| store_value(ServiceList::of(losos, look)))
+            run(api, |losos| {
+                store_value(Catalogue::services_with_accounts(losos, look))
+            })
         })
     }
 

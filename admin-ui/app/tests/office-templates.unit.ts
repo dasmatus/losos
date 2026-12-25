@@ -1,4 +1,4 @@
-/* The store's document templates (backend/src/store/templates/*.tmplt)
+/* The store's document templates (backend/store-core/src/templates/*.tmplt)
  * in LosOS Office, checked without a browser: each one reads into the
  * editor with no problem and writes back byte for byte, every
  * <LetterPart> survives a fresh write, and a letter template's front
@@ -29,7 +29,7 @@ const { letterOf, letterCss, letterPrintRule, markCount, millimetres } = await i
 // Beside lososd; the Nix check hands the folder over, as it is outside
 // this package's source.
 const given = Bun.env.LOSOS_STORE_TEMPLATES;
-const folder = given ? new URL(`file://${given}/`) : new URL('../../../backend/src/store/templates/', import.meta.url);
+const folder = given ? new URL(`file://${given}/`) : new URL('../../../backend/store-core/src/templates/', import.meta.url);
 const names = [...new Bun.Glob('*.tmplt').scanSync(folder.pathname)].sort();
 
 let failed = 0;

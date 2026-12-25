@@ -34,7 +34,7 @@ tokio = { version = "1", features = ["rt-multi-thread", "macros", "time", "sync"
 chrono = { version = "0.4", default-features = false, features = ["clock", "std"] }
 tracing = "0.1"
 
-# poll(2) on stdin: the installer ISO's firmware menu times out with no reader thread left.
+# poll(2) on stdin, so the installer's firmware menu can time out.
 rustix = { version = "1", features = ["event", "fs", "process", "rand"] }
 
 # Ed25519 verification of an edge's identity (`edge.rs`): is the edge the box
@@ -69,14 +69,12 @@ losos-edge-core = { path = "edge-core" }
 losos-market-core = { path = "market-core" }
 losos-mesh-core = { path = "mesh-core" }
 losos-owner-core = { path = "owner-core" }
-# The same for src/ci/, src/calls/ and src/logs/.
 losos-ci-core = { path = "ci-core" }
 losos-calls-core = { path = "calls-core" }
 losos-logs-core = { path = "logs-core" }
 # And for src/people.rs and src/signon/.
 losos-people-core = { path = "people-core" }
 losos-sign-in-core = { path = "sign-in-core" }
-# The rules of LosOS Cloud, Office, Sheets and search: no_std, no I/O.
 losos-convert = { path = "convert" }
 losos-cloud-core = { path = "cloud-core" }
 losos-office-core = { path = "office-core" }
@@ -100,16 +98,17 @@ losos-report = { path = "plugins/report" }
 # keys for the mail key store's tests; the version losos-access and rPGP use.
 rand = "0.10"
 
-# The names the pins plugin takes as well (release, Git owner and repository,
-# LosOS Cloud path), so the two cannot drift apart.
+# Release, Git owner, repository and Cloud path names, as the pins plugin.
 losos-names = { path = "plugins/names" }
-# The connection gate add-ons, the Forum and the blogs all close on.
-losos-gate = { workspace = true }
-# Settings › Logs without JavaScript, drawn by the log reader (losos-logs) in
-# lososd's basic plugin's markup, so they look alike while lososd is down.
+losos-apps-core = { path = "apps-core" }
+losos-store-core = { path = "store-core" }
+losos-docker-core = { path = "docker-core" }
+losos-windows-core = { path = "windows-core" }
+losos-secure-chat-core = { path = "secure-chat-core" }
+losos-gate = { workspace = true } # add-ons, the Forum and the blogs close on it
+# The basic plugin's markup, for Settings › Logs without JavaScript.
 losos-page = { path = "plugins/page" }
 losos-ai-guard.workspace = true # how the issue helpers ask the model
-regex = "1" # the store's launch checks (src/store/launch.rs)
 
 # Tables in a file, for the services not on losos-db yet.
 rusqlite = { version = "0.44", features = ["bundled"] }
