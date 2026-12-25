@@ -8,28 +8,6 @@
   "backend/src/access/hop_answer.rs": {
     "open-field": 3
   },
-  "backend/src/add_disk.rs": {
-    "inline-test": 1,
-    "open-field": 16
-  },
-  "backend/src/add_disk/candidate.rs": {
-    "open-field": 8
-  },
-  "backend/src/add_disk/unfinished.rs": {
-    "inline-test": 1
-  },
-  "backend/src/agents/catalogue.rs": {
-    "open-field": 2
-  },
-  "backend/src/agents/grants.rs": {
-    "open-field": 3
-  },
-  "backend/src/agents/tool.rs": {
-    "open-field": 11
-  },
-  "backend/src/ai.rs": {
-    "inline-test": 1
-  },
   "backend/src/app_names.rs": {
     "inline-test": 1,
     "open-field": 3
@@ -46,12 +24,9 @@
   "backend/src/apps/ports.rs": {
     "open-field": 7
   },
-  "backend/src/autoprovision.rs": {
-    "open-field": 7
-  },
   "backend/src/backup.rs": {
     "inline-test": 1,
-    "open-field": 12
+    "open-field": 4
   },
   "backend/src/bin/losos-ctl/finished.rs": {
     "open-field": 3
@@ -77,15 +52,13 @@
   "backend/src/boxid.rs": {
     "inline-test": 1
   },
-  "backend/src/builder.rs": {
-    "inline-test": 1,
-    "open-field": 48
+  "backend/src/builder/ollama.rs": {
+    "open-field": 1
   },
   "backend/src/builder/run.rs": {
     "open-field": 5
   },
   "backend/src/calls/guests.rs": {
-    "inline-test": 1,
     "open-field": 4
   },
   "backend/src/calls/relay.rs": {
@@ -119,37 +92,11 @@
   "backend/src/calls/sfu/socket.rs": {
     "open-field": 5
   },
-  "backend/src/chat.rs": {
-    "inline-test": 1,
-    "open-field": 30
+  "backend/src/chat/config.rs": {
+    "open-field": 3
   },
-  "backend/src/chat/joined/shared.rs": {
-    "open-field": 4
-  },
-  "backend/src/chat/sso.rs": {
-    "open-field": 4
-  },
-  "backend/src/chat/tests/accounts.rs": {
-    "inline-test": 5
-  },
-  "backend/src/chat/tests/fake.rs": {
-    "open-field": 8
-  },
-  "backend/src/chat/tests/shared_rooms.rs": {
-    "inline-test": 1
-  },
-  "backend/src/chat/tests/sso.rs": {
-    "inline-test": 3
-  },
-  "backend/src/chat/tests/tickets.rs": {
-    "inline-test": 2
-  },
-  "backend/src/chat/tests/token.rs": {
-    "inline-test": 4
-  },
-  "backend/src/chat_gifs.rs": {
-    "inline-test": 1,
-    "open-field": 4
+  "backend/src/chat/loopback.rs": {
+    "open-field": 2
   },
   "backend/src/ci/api.rs": {
     "open-field": 3
@@ -227,7 +174,7 @@
   },
   "backend/src/cloud/contacts.rs": {
     "inline-test": 1,
-    "open-field": 23
+    "open-field": 11
   },
   "backend/src/cloud/dav.rs": {
     "open-field": 7
@@ -292,9 +239,6 @@
   "backend/src/cloud/util.rs": {
     "inline-test": 1
   },
-  "backend/src/companion.rs": {
-    "open-field": 2
-  },
   "backend/src/compose.rs": {
     "open-field": 6
   },
@@ -311,17 +255,6 @@
     "open-field": 3
   },
   "backend/src/compose/stack/service.rs": {
-    "open-field": 5
-  },
-  "backend/src/config_repo.rs": {
-    "inline-test": 1,
-    "open-field": 19
-  },
-  "backend/src/config_repo/changed.rs": {
-    "open-field": 3
-  },
-  "backend/src/contacts.rs": {
-    "inline-test": 1,
     "open-field": 5
   },
   "backend/src/docker/daemon.rs": {
@@ -342,19 +275,11 @@
   "backend/src/docker/tend.rs": {
     "open-field": 4
   },
-  "backend/src/edge.rs": {
-    "inline-test": 1,
-    "open-field": 30
-  },
-  "backend/src/edge_hold.rs": {
-    "inline-test": 1
+  "backend/src/edge/vetter.rs": {
+    "open-field": 2
   },
   "backend/src/erase.rs": {
-    "inline-test": 1,
-    "open-field": 13
-  },
-  "backend/src/escrow_key.rs": {
-    "open-field": 2
+    "inline-test": 1
   },
   "backend/src/facade.rs": {
     "open-field": 1
@@ -362,32 +287,20 @@
   "backend/src/fake.rs": {
     "open-field": 88
   },
-  "backend/src/forge/auth.rs": {
-    "open-field": 2
-  },
   "backend/src/forge/chat_room.rs": {
     "inline-test": 1
   },
-  "backend/src/forge/code.rs": {
+  "backend/src/forge/db.rs": {
     "inline-test": 1
   },
-  "backend/src/forge/db.rs": {
-    "inline-test": 1,
-    "open-field": 98
-  },
   "backend/src/forge/events.rs": {
-    "inline-test": 1,
-    "open-field": 7
+    "inline-test": 1
   },
   "backend/src/forge/fail.rs": {
     "inline-test": 1,
     "open-field": 2
   },
   "backend/src/forge/gitcmd.rs": {
-    "inline-test": 1,
-    "open-field": 28
-  },
-  "backend/src/forge/gitcmd/file_change.rs": {
     "open-field": 3
   },
   "backend/src/forge/matrix.rs": {
@@ -397,47 +310,30 @@
   "backend/src/forge/mod.rs": {
     "open-field": 9
   },
-  "backend/src/forge/names.rs": {
-    "inline-test": 1
+  "backend/src/forge/pulls/asked.rs": {
+    "open-field": 5
   },
-  "backend/src/forge/pulls.rs": {
-    "open-field": 9
-  },
-  "backend/src/forge/pulls/merge.rs": {
-    "open-field": 9
-  },
-  "backend/src/forge/reviewer/checks.rs": {
-    "inline-test": 1,
-    "open-field": 4
-  },
-  "backend/src/forge/reviewer/jobs.rs": {
-    "open-field": 15
+  "backend/src/forge/pulls/repository.rs": {
+    "open-field": 2
   },
   "backend/src/forge/reviewer/model.rs": {
-    "inline-test": 1,
-    "open-field": 9
-  },
-  "backend/src/forge/reviewer/patch.rs": {
-    "inline-test": 1,
-    "open-field": 9
-  },
-  "backend/src/forge/reviewer/review.rs": {
-    "open-field": 16
+    "open-field": 1
   },
   "backend/src/forge/reviewer/worker.rs": {
     "open-field": 1
   },
   "backend/src/forge/seed.rs": {
-    "inline-test": 1,
-    "open-field": 15
+    "inline-test": 1
+  },
+  "backend/src/forge/seed/on_disk.rs": {
+    "open-field": 3
   },
   "backend/src/forge/server.rs": {
     "inline-test": 1,
     "open-field": 9
   },
   "backend/src/forge/statuses.rs": {
-    "inline-test": 1,
-    "open-field": 11
+    "inline-test": 1
   },
   "backend/src/forge/store/mod.rs": {
     "inline-test": 1,
@@ -453,35 +349,16 @@
     "open-field": 3
   },
   "backend/src/forge/tracker/boards.rs": {
-    "inline-test": 1,
-    "open-field": 6
-  },
-  "backend/src/forge/tracker/ics.rs": {
     "inline-test": 1
   },
   "backend/src/forge/tracker/pull_issue.rs": {
     "open-field": 5
   },
-  "backend/src/forge/tracker/query.rs": {
-    "inline-test": 1,
-    "open-field": 31
-  },
-  "backend/src/forge/tracker/refs.rs": {
-    "inline-test": 1,
-    "open-field": 2
-  },
   "backend/src/forge/tracker/store.rs": {
-    "inline-test": 1,
-    "open-field": 119
+    "inline-test": 1
   },
   "backend/src/forge/tracker/store/change.rs": {
     "open-field": 17
-  },
-  "backend/src/forge/tracker/store/edits.rs": {
-    "open-field": 15
-  },
-  "backend/src/forge/transport.rs": {
-    "inline-test": 1
   },
   "backend/src/forge/transport/speedrun.rs": {
     "inline-test": 1
@@ -489,19 +366,8 @@
   "backend/src/forge/wiki.rs": {
     "inline-test": 1
   },
-  "backend/src/forge/worktrees.rs": {
-    "inline-test": 1
-  },
-  "backend/src/forum/activitypub/actor.rs": {
-    "open-field": 2
-  },
-  "backend/src/forum/activitypub/net.rs": {
-    "open-field": 2
-  },
-  "backend/src/forum/activitypub/sign.rs": {
-    "open-field": 3
-  },
-  "backend/src/forum/mod.rs": {
+  "backend/src/forum/activitypub.rs": {
+    "inline-test": 1,
     "open-field": 2
   },
   "backend/src/forum/server/api.rs": {
@@ -512,9 +378,6 @@
   },
   "backend/src/forum/server/ctx.rs": {
     "open-field": 7
-  },
-  "backend/src/forum/server/forms.rs": {
-    "open-field": 13
   },
   "backend/src/forum/server/given.rs": {
     "open-field": 1
@@ -531,11 +394,8 @@
   "backend/src/forum/store/articles.rs": {
     "inline-test": 1
   },
-  "backend/src/forum/store/person.rs": {
-    "open-field": 5
-  },
   "backend/src/forum/store/types.rs": {
-    "open-field": 53
+    "open-field": 1
   },
   "backend/src/graph.rs": {
     "open-field": 5
@@ -545,9 +405,6 @@
   },
   "backend/src/graph_text.rs": {
     "inline-test": 1
-  },
-  "backend/src/hardware_order.rs": {
-    "open-field": 10
   },
   "backend/src/host_name.rs": {
     "inline-test": 1,
@@ -572,10 +429,6 @@
   "backend/src/http/tag_hear.rs": {
     "open-field": 3
   },
-  "backend/src/ical.rs": {
-    "inline-test": 1,
-    "open-field": 60
-  },
   "backend/src/install_console.rs": {
     "open-field": 5
   },
@@ -586,23 +439,8 @@
     "inline-test": 1,
     "open-field": 3
   },
-  "backend/src/install_screen.rs": {
-    "open-field": 8
-  },
-  "backend/src/install_unlock.rs": {
-    "open-field": 5
-  },
-  "backend/src/install_watch/measure.rs": {
-    "open-field": 3
-  },
   "backend/src/install_watch/server.rs": {
     "open-field": 2
-  },
-  "backend/src/install_watch/state.rs": {
-    "open-field": 22
-  },
-  "backend/src/install_watch/state/inner.rs": {
-    "open-field": 15
   },
   "backend/src/installer.rs": {
     "inline-test": 1,
@@ -626,9 +464,6 @@
   },
   "backend/src/jobs/trouble_tests.rs": {
     "inline-test": 5
-  },
-  "backend/src/jsx.rs": {
-    "open-field": 2
   },
   "backend/src/login.rs": {
     "inline-test": 1
@@ -655,42 +490,24 @@
   "backend/src/losos/mesh/head.rs": {
     "open-field": 2
   },
+  "backend/src/losos/mesh/push.rs": {
+    "open-field": 1
+  },
   "backend/src/losos/pull.rs": {
     "open-field": 3
   },
-  "backend/src/mail.rs": {
-    "inline-test": 1,
-    "open-field": 81
-  },
-  "backend/src/mail/tests/messages.rs": {
-    "inline-test": 5
-  },
-  "backend/src/mail/tests/together.rs": {
+  "backend/src/losos/tests/grow_inert.rs": {
     "inline-test": 1
+  },
+  "backend/src/losos/tests/market_orders.rs": {
+    "inline-test": 1
+  },
+  "backend/src/mail/server.rs": {
+    "open-field": 4
   },
   "backend/src/mail_pgp.rs": {
     "inline-test": 1,
-    "open-field": 17
-  },
-  "backend/src/mail_setup.rs": {
-    "open-field": 8
-  },
-  "backend/src/market.rs": {
-    "inline-test": 1,
-    "open-field": 11
-  },
-  "backend/src/mesh_folder.rs": {
     "open-field": 3
-  },
-  "backend/src/mesh_sign.rs": {
-    "open-field": 3
-  },
-  "backend/src/model.rs": {
-    "open-field": 32
-  },
-  "backend/src/moderation.rs": {
-    "inline-test": 1,
-    "open-field": 29
   },
   "backend/src/office/actix.rs": {
     "open-field": 2
@@ -707,24 +524,6 @@
   "backend/src/office_rooms/comment.rs": {
     "open-field": 6
   },
-  "backend/src/options.rs": {
-    "open-field": 17
-  },
-  "backend/src/overrides.rs": {
-    "open-field": 3
-  },
-  "backend/src/overrides/shape.rs": {
-    "open-field": 1
-  },
-  "backend/src/password_rules.rs": {
-    "open-field": 5
-  },
-  "backend/src/password_rules/tally.rs": {
-    "open-field": 1
-  },
-  "backend/src/password_rules/words.rs": {
-    "open-field": 1
-  },
   "backend/src/people.rs": {
     "open-field": 1
   },
@@ -732,40 +531,16 @@
     "inline-test": 1
   },
   "backend/src/pictures.rs": {
-    "inline-test": 1,
-    "open-field": 11
-  },
-  "backend/src/pins.rs": {
-    "open-field": 6
+    "inline-test": 1
   },
   "backend/src/plugin/host_side.rs": {
     "open-field": 2
   },
   "backend/src/profiles.rs": {
-    "inline-test": 2,
-    "open-field": 11
-  },
-  "backend/src/profiles/page.rs": {
-    "open-field": 8
-  },
-  "backend/src/recovery.rs": {
-    "open-field": 2
-  },
-  "backend/src/recovery/memory.rs": {
-    "open-field": 2
-  },
-  "backend/src/repos_rooms/notice.rs": {
-    "open-field": 3
-  },
-  "backend/src/room_id.rs": {
-    "open-field": 1
-  },
-  "backend/src/schizo.rs": {
-    "open-field": 16
+    "inline-test": 2
   },
   "backend/src/sent.rs": {
-    "inline-test": 1,
-    "open-field": 1
+    "inline-test": 1
   },
   "backend/src/sheets/store.rs": {
     "open-field": 14
@@ -884,18 +659,7 @@
     "open-field": 2
   },
   "backend/src/tag.rs": {
-    "inline-test": 1,
-    "open-field": 37
-  },
-  "backend/src/tag/cache.rs": {
-    "inline-test": 1,
-    "open-field": 5
-  },
-  "backend/src/tag/heard.rs": {
-    "open-field": 4
-  },
-  "backend/src/tag/mcps.rs": {
-    "open-field": 7
+    "inline-test": 1
   },
   "backend/src/tag/mcps/http.rs": {
     "inline-test": 1,
@@ -909,29 +673,14 @@
   },
   "backend/src/tag/mesh.rs": {
     "inline-test": 1,
-    "open-field": 2
-  },
-  "backend/src/tag/model_choice.rs": {
-    "inline-test": 1
-  },
-  "backend/src/tag/prompts.rs": {
-    "open-field": 3
+    "open-field": 1
   },
   "backend/src/tag/queue.rs": {
     "inline-test": 1,
-    "open-field": 21
+    "open-field": 4
   },
   "backend/src/tag/queue/tests/basics.rs": {
     "inline-test": 3
-  },
-  "backend/src/tag/reader.rs": {
-    "open-field": 4
-  },
-  "backend/src/tag/rooms.rs": {
-    "inline-test": 1
-  },
-  "backend/src/tag/skill_owner.rs": {
-    "inline-test": 1
   },
   "backend/src/tag/tools.rs": {
     "open-field": 5
@@ -941,7 +690,7 @@
   },
   "backend/src/tag/unsloth.rs": {
     "inline-test": 2,
-    "open-field": 12
+    "open-field": 2
   },
   "backend/src/textsearch/extract.rs": {
     "inline-test": 1
@@ -954,17 +703,10 @@
   },
   "backend/src/user_apps.rs": {
     "inline-test": 1,
-    "open-field": 20
-  },
-  "backend/src/vcard.rs": {
-    "inline-test": 1,
-    "open-field": 36
+    "open-field": 11
   },
   "backend/src/vm_upload.rs": {
     "open-field": 2
-  },
-  "backend/src/vouched.rs": {
-    "open-field": 13
   },
   "backend/src/windows.rs": {
     "inline-test": 1,

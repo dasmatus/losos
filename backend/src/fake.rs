@@ -12,7 +12,7 @@
 
 use crate::losos::Losos;
 use crate::model::State;
-use crate::overrides::DEFAULT_OVERRIDES_NIX;
+use crate::overrides::Overrides;
 
 mod fresh;
 mod history;
@@ -151,10 +151,10 @@ pub struct FakeLosos {
     pub pushed: Vec<String>,
     /// Every fast-forward made, by target sha.
     pub fast_forwarded: Vec<String>,
-    /// LosOS Repos's answers by `METHOD path`; a route with no entry models a
+    /// LosOS Repos's answers by `field about`; one with no entry models a
     /// LosOS Repos that is not up.
     pub git_routes: std::collections::BTreeMap<String, (u16, String)>,
-    /// Every request made, as `METHOD path`.
+    /// Every request made, as `field about`.
     pub git_calls: Vec<String>,
     pub sync_report: Option<crate::config_repo::SyncReport>,
     /// Where the box follows the published tree from; `None` is off.
@@ -290,11 +290,11 @@ impl Losos for FakeLosos {
 
     /// The real decision, run against the in-memory store.
     ///
-    /// Deliberately [`crate::recovery::ensure_code`] rather than a hand-written
+    /// Deliberately [`crate::recovery::Recovery::ensure`] rather than a hand-written
     /// stub: the mint-once behaviour is the thing under test, and a fake that
     /// reimplemented it would prove only that the fake agrees with itself.
     fn recovery_code(&mut self) -> anyhow::Result<crate::recovery::Recovery> {
-        crate::recovery::ensure_code(&mut self.recovery)
+        crate::recovery::Recovery::ensure(&mut self.recovery)
     }
 
     fn apps_config(&mut self) -> Option<crate::apps::Config> {
@@ -373,7 +373,7 @@ impl Losos for FakeLosos {
     fn set_edge_path(&mut self, url: Option<&str>) -> anyhow::Result<crate::edge::EdgeStatus> {
         if let Some(u) = url {
             let (preferred, cluster) = {
-                let edge = crate::edge::check_path_connect(&self.edge, u)?;
+                let edge = crate::edge::Reach::connect(&self.edge, u)?;
                 let cluster = (edge.tier == crate::edge::Tier::Secondary)
                     .then(|| crate::edge::cluster_key(edge));
                 (edge.url.clone(), cluster)
@@ -760,8 +760,7 @@ impl Losos for FakeLosos {
     }
 
     fn git_request(&mut self, op: &crate::config_repo::GitOp) -> anyhow::Result<(u16, String)> {
-        let (method, path) = op.route();
-        let key = format!("{method} {path}");
+        let key = op.key();
         self.git_calls.push(key.clone());
         match self.git_routes.get(&key) {
             Some((status, body)) => Ok((*status, body.clone())),
@@ -851,10 +850,8 @@ impl Losos for FakeLosos {
     }
 
     fn mesh_key(&mut self) -> anyhow::Result<Option<crate::mesh_sign::MeshKey>> {
-        self.mesh_key_hex
-            .as_deref()
-            .map(crate::mesh_sign::MeshKey::from_hex)
-            .transpose()
+        let key = self.mesh_key_hex.as_deref();
+        Ok(key.map(crate::mesh_sign::MeshKey::from_hex).transpose()?)
     }
 
     fn mesh_mark(&mut self) -> anyhow::Result<Option<crate::autoprovision::Mark>> {

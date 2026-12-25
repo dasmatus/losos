@@ -1,17 +1,16 @@
-//! The tracker's JSON API, under `/repos/api/v1/tracker/`, for the Issues
-//! pages. Only people signed in (and the administrator) use it; a visitor
+//! The tracker's routes, behind LosOS Repos's GraphQL API (`forge::graph`), for
+//! the Issues pages. Only people signed in (and the administrator) use it; a visitor
 //! gets 401. An issue is named by its key everywhere (`LOS-12`), a project
 //! by its key (`LOS`).
 
-use super::patch::Patch;
-use super::query::{Context, Filter, FilterQuery};
 use super::store::{Actor, Change, NewTicket, Project, ProjectEdit, Ticket, ViewSpec};
-use super::{parse_key, valid_date, valid_project_key, Category};
+use super::Category;
 use crate::forge::api::{need_scope, Answer};
 use crate::forge::auth::{Caller, Who};
 use crate::forge::db::{Permission, User};
 use crate::forge::server::{self, Fail, State};
 use actix_web::{web, HttpRequest, HttpResponse};
+use losos_forge_core::tracker::{Calendar, Context, Day, Filter, FilterQuery, Keys, Patch};
 use serde::Deserialize;
 use serde_json::{json, Value};
 use std::collections::HashMap;
@@ -26,7 +25,6 @@ pub fn routes(scope: actix_web::Scope) -> actix_web::Scope {
         .route("/tracker/issues", web::get().to(list))
         .route("/tracker/issues", web::post().to(create))
         .route("/tracker/issues/bulk", web::post().to(bulk))
-        .route("/tracker/calendar.ics", web::get().to(my_calendar))
         .route("/tracker/issues/{key}", web::get().to(get))
         .route("/tracker/issues/{key}", web::patch().to(edit))
         .route("/tracker/issues/{key}", web::delete().to(delete))
@@ -39,10 +37,6 @@ pub fn routes(scope: actix_web::Scope) -> actix_web::Scope {
         .route(
             "/tracker/issues/{key}/subscription",
             web::delete().to(unsubscribe),
-        )
-        .route(
-            "/tracker/issues/{key}/calendar.ics",
-            web::get().to(issue_calendar),
         )
         .route("/tracker/issues/{key}/ai", web::post().to(ai))
         .route("/tracker/comments/{id}", web::patch().to(edit_comment))
@@ -149,7 +143,7 @@ fn find_ticket(
     key: &str,
     need: Permission,
 ) -> Result<(Ticket, Project, Permission), Fail> {
-    let (key_part, number) = parse_key(key).ok_or_else(|| Fail::not_found("issue"))?;
+    let (key_part, number) = Keys::parse(key).ok_or_else(|| Fail::not_found("issue"))?;
     let t = state
         .store
         .ticket(&key_part, number)?
@@ -500,7 +494,7 @@ fn apply(state: &State, c: &Caller, t: &Ticket, p: &Project, f: &Fields) -> Resu
             .change_ticket(t.id, &change, &who)
             .map_err(bad_change)?;
         if let Some(now) = state.store.ticket_by_id(t.id)? {
-            if let Some(action) = super::closing(t.state.category, now.state.category) {
+            if let Some(action) = t.state.category.closing(now.state.category) {
                 super::announce(&state.store, &now, action, &who.name);
             }
         }
@@ -734,7 +728,7 @@ fn host(req: &HttpRequest) -> String {
     req.connection_info().host().to_string()
 }
 
-async fn issue_calendar(
+pub(crate) async fn issue_calendar(
     req: HttpRequest,
     path: web::Path<String>,
     state: web::Data<State>,
@@ -744,13 +738,14 @@ async fn issue_calendar(
     if t.due.is_none() {
         return Err(Fail::not_found("due date"));
     }
-    let body = super::ics::calendar(std::slice::from_ref(&t), &t.key, &host(&req), &base(&state));
+    let (host, base, now) = (host(&req), base(&state), chrono::Utc::now());
+    let body = Calendar::new(&t.key, &host, &base, now).of(std::slice::from_ref(&t));
     Ok(ics(body, &t.key))
 }
 
 /// Everything given to the caller that has a due date: a calendar to
 /// subscribe to with a token.
-async fn my_calendar(req: HttpRequest, state: web::Data<State>) -> Answer {
+pub(crate) async fn my_calendar(req: HttpRequest, state: web::Data<State>) -> Answer {
     let c = caller(&req, &state, false)?;
     let login = me(&c).map_or_default(|u| u.login.clone());
     let filter = Filter {
@@ -760,10 +755,9 @@ async fn my_calendar(req: HttpRequest, state: web::Data<State>) -> Answer {
     };
     let all = readable(&state, &c)?;
     let ids: Vec<i64> = all.iter().map(|(p, _)| p.id).collect();
-    let today = today();
     let cx = Context {
         me: Some(&login),
-        today: &today,
+        today: &today(),
         cycles: &[],
     };
     let list: Vec<Ticket> = state
@@ -772,7 +766,8 @@ async fn my_calendar(req: HttpRequest, state: web::Data<State>) -> Answer {
         .into_iter()
         .filter(|t| filter.matches(t, "", &cx))
         .collect();
-    let body = super::ics::calendar(&list, "LosOS Repos issues", &host(&req), &base(&state));
+    let (host, base, now) = (host(&req), base(&state), chrono::Utc::now());
+    let body = Calendar::new("LosOS Repos issues", &host, &base, now).of(&list);
     Ok(ics(body, "issues"))
 }
 
@@ -962,14 +957,14 @@ async fn create_project(
     let key = match body.key.as_deref() {
         Some(k) if !k.trim().is_empty() => {
             let k = k.trim().to_ascii_uppercase();
-            if !valid_project_key(&k) {
+            if !Keys::is_project(&k) {
                 return Err(Fail::bad(
                     "A key is 2 to 6 letters or digits, a letter first.",
                 ));
             }
             k
         }
-        _ => state.store.free_project_key(&super::key_for(name))?,
+        _ => state.store.free_project_key(&Keys::for_name(name))?,
     };
     let repo = match body.repo.as_deref() {
         None | Some("") => None,
@@ -981,7 +976,7 @@ async fn create_project(
                 .store
                 .repo(o, n)?
                 .ok_or_else(|| Fail::bad("No such repository."))?;
-            if c.permission(&state.store, &repo)? < Permission::Admin {
+            if state.store.permission_of(&c, &repo)? < Permission::Admin {
                 return Err(Fail::forbidden(
                     "Only the repository's administrators may link it.",
                 ));
@@ -1115,7 +1110,7 @@ fn link(
         .store
         .repo(&path.1, &path.2)?
         .ok_or_else(|| Fail::not_found("repository"))?;
-    if c.permission(&state.store, &repo)? < Permission::Admin {
+    if state.store.permission_of(&c, &repo)? < Permission::Admin {
         return Err(Fail::forbidden(
             "Only the repository's administrators may link it.",
         ));
@@ -1323,7 +1318,7 @@ struct CycleFields {
 
 fn check_cycle(starts: Option<&str>, ends: Option<&str>) -> Result<(), Fail> {
     for d in [starts, ends].into_iter().flatten() {
-        if !valid_date(d) {
+        if !Day::valid(d) {
             return Err(Fail::bad("A cycle starts and ends on a day, YYYY-MM-DD."));
         }
     }

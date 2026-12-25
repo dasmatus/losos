@@ -1,0 +1,103 @@
+# Repositories and who may use them.
+
+extend type Query {
+  "The caller's repositories, those shared with them and those open to the box."
+  myRepos: [Repo!]! @route(is: "GET /api/v1/user/repos")
+  "An account's repositories, as far as the caller may see them."
+  accountRepos(login: String!): [Repo!]! @route(is: "GET /api/v1/users/{login}/repos")
+  "Repositories the caller may read with `q` in their name, owner or description."
+  repoSearch(q: String, limit: Int): RepoSearch! @route(is: "GET /api/v1/repos/search")
+  "One repository."
+  repo(owner: String!, repo: String!): Repo! @route(is: "GET /api/v1/repos/{owner}/{repo}")
+  "The people a repository is shared with."
+  collaborators(owner: String!, repo: String!): [Collaborator!]! @route(is: "GET /api/v1/repos/{owner}/{repo}/collaborators")
+}
+
+extend type Mutation {
+  "Makes a repository for the caller."
+  repoCreate(input: NewRepoInput!): Repo! @route(is: "POST /api/v1/user/repos")
+  "Changes a repository; what is left out stays."
+  repoEdit(owner: String!, repo: String!, input: RepoEditInput!): Repo! @route(is: "PATCH /api/v1/repos/{owner}/{repo}")
+  "Deletes a repository, its wiki and its issues."
+  repoDelete(owner: String!, repo: String!): Boolean! @route(is: "DELETE /api/v1/repos/{owner}/{repo}")
+  "Shares a repository with a person, or changes what they may do."
+  collaboratorSet(owner: String!, repo: String!, login: String!, input: CollaboratorInput): Boolean! @route(is: "PUT /api/v1/repos/{owner}/{repo}/collaborators/{login}")
+  "Stops sharing a repository with a person."
+  collaboratorRemove(owner: String!, repo: String!, login: String!): Boolean! @route(is: "DELETE /api/v1/repos/{owner}/{repo}/collaborators/{login}")
+}
+
+type Repo {
+  id: Int!
+  owner: Login!
+  name: String!
+  full_name: String!
+  description: String!
+  private: Boolean!
+  "`private`, `internal` or `public`."
+  visibility: String!
+  default_branch: String!
+  "Whether LosOS Reviewer reads its pull requests."
+  ai_review: Boolean!
+  "Its room in LosOS Chat, and the server that knows the room."
+  chat_room: String
+  chat_via: String
+  empty: Boolean!
+  fork: Boolean!
+  parent_id: Int
+  html_url: String!
+  clone_url: String!
+  created: String!
+  updated: String!
+  "What the caller may do: `read`, `write` or `admin`."
+  permission: String!
+  permissions: Permissions!
+}
+
+type Permissions {
+  admin: Boolean!
+  push: Boolean!
+  pull: Boolean!
+}
+
+type RepoSearch {
+  ok: Boolean!
+  data: [Repo!]!
+}
+
+type Collaborator {
+  id: Int!
+  login: String!
+  full_name: String!
+  email: String!
+  is_admin: Boolean!
+  is_bot: Boolean!
+  matrix_id: String
+  created: String!
+  "`read`, `write` or `admin`."
+  permission: String!
+}
+
+input NewRepoInput {
+  name: String!
+  description: String
+  private: Boolean
+  visibility: String
+  default_branch: String
+  "Start it with a README."
+  auto_init: Boolean
+}
+
+input RepoEditInput {
+  name: String
+  description: String
+  private: Boolean
+  visibility: String
+  default_branch: String
+  "The chat room's ID, or nothing between the quotes for none."
+  chat_room: String
+}
+
+input CollaboratorInput {
+  "`read`, `write` (when left out) or `admin`."
+  permission: String
+}

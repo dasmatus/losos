@@ -228,7 +228,7 @@ formátoval. Komunikačný kontrakt je `backend/schema.json`. Nastavte
 
 **Každá voľba na jednom paneli a konfigurácia v LosOS Repos**
 (`nix/options-doc.nix`, `modules/config-repo.nix`,
-`backend/src/options.rs`, `backend/src/config_repo.rs`,
+`backend/state-core/src/options.rs`, `backend/src/config_repo.rs`,
 `admin-ui/app/src/screens/settings/pane-advanced.tsx`, `pane-history.tsx`).
 Pri zostavení sa deklarácie `losos.*` zapíšu do `/etc/losos/options.json`:
 názov, druh editora, predvolená hodnota, popis,
@@ -260,7 +260,7 @@ namiesto toho, aby ich upravoval druhýkrát. `OWNED` v
 `admin-ui/app/src/lib/option-value.ts` a `OWNED_NAMES` v `lib/api.ts` sú
 tento zoznam a `buildOverridesNix` podľa neho filtruje ďalšie kľúče, aby
 súbor nikdy neobsahoval kľúč dvakrát. Dôležité sú tu dve vlastnosti parsera.
-`parse_line` v `overrides.rs` odreže hodnotu pri prvom `#` *mimo* úvodzoviek;
+`Line::assignment` v `overrides/line.rs` odreže hodnotu pri prvom `#` *mimo* úvodzoviek;
 kedysi ju odrezával aj v nich, čo skrátilo predvolené `upgradeFlakeUri`. A
 zoznam je jeden riadok `[ "a" "b" ]`, iba reťazce.
 
@@ -310,7 +310,10 @@ miesto, kde prijíma človeka, ktorého LosOS Login uvedie v hlavičkách
 `X-Losos-Cloud-*`, a na `127.0.0.1:3000` iba pre tokeny, kde lososd drží
 repozitár konfigurácie a vyrába tokeny počítačov. Token je uložený ako
 jeho SHA-256 a má rozsahy. Issues, pull requesty, komentáre, štítky a
-prílohy sú v tom istom súbore a číta ich `/api/v1/repos/…`.
+prílohy sú v tom istom súbore. Stránky a programy to všetko čítajú a menia
+cez GraphQL, požiadavkou POST na `/repos/api/graphql`. Pod `/repos/api/v1/`
+ostáva niekoľko obyčajných adries: verzia, prílohy, obrázky wiki, kalendáre
+a prihlásenie účtom Matrix.
 
 `admin-ui/design-system/` (`tokens.css` a `losos.css`, plus obalový balík
 `react/` pre claude.ai/design) je iba pre vývojársky stroj a už sa vôbec
@@ -425,7 +428,7 @@ systéme, a po 30 s bez odpovede zvolí automatickú detekciu, pretože médium
 má inštalovať bez obsluhy a `nix/tests/iso-boot.py` nikdy nepíše. Na médiu je
 inštalátor služba na tty1, nie prihlasovací shell (`installer.nix`). Kde
 Plymouth kreslí, beží pod úvodnou obrazovkou. Menu, kroky a výsledok
-inštalácie idú na panel (`backend/src/install_screen.rs`) a klávesy
+inštalácie idú na panel (`backend/installer-core/src/screen.rs`) a klávesy
 prichádzajú z `plymouth watch-keystroke`, lebo počas kreslenia číta klávesnicu
 iba Plymouth. Úvodná obrazovka v textovom režime sa ukončí a inštalátor beží
 ako text. Po inštalácii obrazovka zmizne a odkryje výpis na tty1 a shell
@@ -482,7 +485,7 @@ neprepíše. `nix/tests/invariants.nix` krok pripína.
 
 :::warning[Obe cesty prestavby nechajte nečisté]
 **Obe cesty prestavby sú zámerne `--impure`**: `system.autoUpgrade.flags`
-a `rebuild_command` v lososd. Publikovaný strom neobsahuje ani
+a `RebuildUnit::command` v lososd. Publikovaný strom neobsahuje ani
 `modules/install-target.nix` tohto zariadenia, ani jeho `modules/overrides.nix`,
 takže `flake.nix` importuje aktuálne kópie z `/etc/nixos`, keď ich dokáže
 prečítať, a to dokáže iba nečisté (impure) vyhodnotenie. Vynechajte príznak a

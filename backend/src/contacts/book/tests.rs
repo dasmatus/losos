@@ -4,6 +4,7 @@ use crate::cloud::{server, Cloud, Config};
 use crate::fake::FakeLosos;
 use actix_web::test::{call_service, init_service, read_body, TestRequest};
 use actix_web::App;
+use serde_json::json;
 use std::sync::Arc;
 
 #[test]
@@ -60,7 +61,7 @@ async fn the_cloud_answers_the_request_lososd_writes() {
         TestRequest::post()
             .uri("/cloud/api/graphql")
             .insert_header(("x-losos-cloud-user", "eva"))
-            .insert_header(("content-type", "application/json"))
+            .insert_header(("content-type", "application/json; charset=utf-8"))
             .set_payload(body)
             .to_request()
     };
@@ -74,11 +75,12 @@ async fn the_cloud_answers_the_request_lososd_writes() {
         "{made:?}"
     );
 
-    let bytes = crate::pins::request_bytes(&CloudRequest::ContactMatches {
+    let bytes = CloudRequest::ContactMatches {
         user: "eva",
         query: "jana \"j",
         want: "any",
-    });
+    }
+    .bytes();
     let text = String::from_utf8(bytes).unwrap();
     let (head, body) = text.split_once("\r\n\r\n").unwrap();
     assert!(
@@ -86,6 +88,8 @@ async fn the_cloud_answers_the_request_lososd_writes() {
         "{head}"
     );
     assert!(head.contains("X-Losos-Cloud-User: eva\r\n"), "{head}");
+    let kind = "Content-Type: application/json; charset=utf-8\r\n";
+    assert!(head.contains(kind), "{head}");
     let length = format!("Content-Length: {}\r\n", body.len());
     assert!(head.contains(&length), "{head}");
 

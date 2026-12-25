@@ -38,7 +38,7 @@ const fullPatterns = [
   "flake.lock",
   "devenv.nix", "devenv.yaml", "devenv.lock",
   "nix/fast-build.nix",
-  "Cargo.toml", "Cargo.lock", "nix/rust-workspace.nix", // the Rust workspace
+  "Cargo.toml", "Cargo.lock", "nix/rust-workspace.nix", "nix/cargo-vendor.nix", "nix/cargo-git-hashes.json",
 ];
 
 const bunWorkspace = ["package.json", "bun.lock", "bunfig.toml"]; // what nix/bun-deps.nix installs
@@ -52,10 +52,10 @@ const tuiReads = [
 ];
 
 const installer = [
-  "backend/src/installer*",
+  "backend/src/install*",
   "backend/src/autoprovision.rs",
-  "backend/src/install_screen.rs",
-  "backend/src/install_report.rs",
+  "backend/state-core/src/autoprovision*",
+  "backend/installer-core/*",
   "backend/plugins/report/*",
   "backend/src/bin/losos-ctl.rs",
   "backend/Cargo.toml",
@@ -72,7 +72,7 @@ const lanePatterns: Record<Lane, string[]> = {
   ],
   rust: [
     "backend/*",
-    "edge/registrar/*",
+    "edge/graph/*", "edge/registrar/*",
     "edge/vercel/*",
     "edge/contracts/solana/*",
     "admin-ui/tui/*",
@@ -84,9 +84,9 @@ const lanePatterns: Record<Lane, string[]> = {
     // it, so a changed list wants the crates re-linted.
     "crates.json",
   ],
-  wasm: ["backend/plugins/*", "backend/graph/*", "admin-ui/lab/*", "admin-ui/tui/*"],
-  solana: ["edge/contracts/solana/*", "edge/registrar/*", "backend/access/*", "backend/access-core/*", "backend/jobs/*", "backend/states/*"],
-  evm: ["edge/contracts/*", "!edge/contracts/solana/*", "edge/registrar/*", "backend/access/*", "backend/access-core/*", "backend/jobs/*", "backend/states/*", ...bunWorkspace],
+  wasm: ["backend/plugins/*", "backend/states/*", "backend/graph/*", "admin-ui/lab/*", "admin-ui/tui/*"],
+  solana: ["edge/contracts/solana/*", "edge/graph/*", "edge/registrar/*", "backend/access/*", "backend/access-core/*", "backend/graph/*", "backend/jobs/*", "backend/states/*"],
+  evm: ["edge/contracts/*", "!edge/contracts/solana/*", "edge/graph/*", "edge/registrar/*", "backend/access/*", "backend/access-core/*", "backend/graph/*", "backend/jobs/*", "backend/states/*", ...bunWorkspace],
   eval: [
     "*",
     "!*.md",
@@ -112,17 +112,17 @@ const lanePatterns: Record<Lane, string[]> = {
     "!edge/contracts/solana/*",
     "backend/src/cloud/boards.rs",
   ],
-  ctl: ["backend/*", "!backend/plugins/*", "backend/plugins/report/*", "backend/plugins/gate/*", "modules/overrides.nix", ...pkgs],
+  ctl: ["backend/*", "edge/graph/*", "!backend/plugins/*", "backend/plugins/report/*", "backend/plugins/gate/*", "modules/overrides.nix", ...pkgs],
   ui: [
     "admin-ui/*",
     "!admin-ui/design-system/*",
     "!admin-ui/tui/*",
     "handbook/*",
-    "edge/registrar/*",
-    "backend/access/*", "backend/access-core/*",
+    "edge/graph/*", "edge/registrar/*",
+    "backend/access/*", "backend/access-core/*", "backend/graph/*",
     "backend/plugins/page/*",
     "backend/plugins/basic/*",
-    "backend/graphql*", "backend/src/*.graphql", "backend/password-rules.json", "modules/options.nix",
+    "backend/graphql*", "backend/src/*.graphql", "edge/graph/graphql-manage/*", "backend/password-rules.json", "modules/options.nix",
     "nix/options-doc.nix", "nix/ringtone/*", "nix/slop-sans/*",
     "nix/tests/admin-ui.nix",
     "nix/tests/fonts.nix",
@@ -174,7 +174,7 @@ const lanePatterns: Record<Lane, string[]> = {
     "modules/config-repo.nix",
     "backend/src/cloud/*", "backend/graphql-cloud/*", "backend/cloud-core/*", "backend/convert/*",
     "backend/src/windows.rs",
-    "backend/src/people.rs", "backend/people-core/*",
+    "backend/src/people.rs", "backend/people-core/*", "backend/documents-core/*",
     "backend/src/setup.rs",
     "backend/src/signin.rs",
     "backend/src/login.rs", "backend/sign-in-core/*",
@@ -203,7 +203,7 @@ const prLanePatterns: Partial<Record<Lane, string[]>> = {
     "handbook/*",
     "backend/plugins/page/*",
     "backend/plugins/basic/*",
-    "backend/graphql*", "backend/src/*.graphql", "backend/password-rules.json", "modules/options.nix",
+    "backend/graphql*", "backend/src/*.graphql", "edge/graph/graphql-manage/*", "backend/password-rules.json", "modules/options.nix",
     "nix/options-doc.nix", "nix/slop-sans/*",
     "nix/tests/admin-ui.nix",
     "nix/tests/fonts.nix",

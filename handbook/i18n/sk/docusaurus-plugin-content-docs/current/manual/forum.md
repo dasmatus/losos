@@ -108,3 +108,7 @@ zatvorené. Formát opisuje [API zariadenia](../reference/api.md#errors).
 Fórum, blogy, ich sledujúci a podpisové kľúče blogov sú jeden súbor,
 `/var/lib/losos-forum/forum.sqlite`, ktorý záloha zariadenia skopíruje a
 obnova vráti späť.
+
+Súbor spravuje databázový stroj Turso. Zariadenie, ktoré ho predtým viedlo
+v SQLite, pri prvom spustení prenesie každú tému, príspevok aj sledujúceho
+a starší súbor nechá vedľa ako `forum.sqlite.before-turso`. Nič ho nemaže.

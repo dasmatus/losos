@@ -9,30 +9,22 @@ members = [
   "admin-ui/lab/core",
   "admin-ui/tui",
   "backend",
+  "backend/*-core",
   "backend/access",
-  "backend/access-core",
-  "backend/calls-core",
-  "backend/ci-core",
-  "backend/cloud-core",
   "backend/convert",
   "backend/db",
+  "backend/documents-core",
   "backend/edge-path",
   "backend/docker-ports",
   "backend/graph",
   "backend/hivemind",
   "backend/hivemind-server",
   "backend/jobs",
-  "backend/logs-core",
   "backend/machine",
-  "backend/machine-core",
-  "backend/office-core",
-  "backend/people-core",
-  "backend/search-core",
-  "backend/sign-in-core",
   "backend/states",
   "backend/tear",
+  "backend/visibility",
   "backend/volumes",
-  "backend/workbook-core",
   "backend/plugins/ai-guard",
   "backend/plugins/assistant",
   "backend/plugins/basic",
@@ -57,6 +49,7 @@ members = [
   "backend/plugins/swarmnet",
   "backend/plugins/widget",
   "edge/contracts/solana",
+  "edge/graph",
   "edge/registrar",
   "edge/vercel",
   "tools/cargo-losos-rules",
@@ -72,30 +65,23 @@ default-members = [
   "admin-ui/lab/core",
   "admin-ui/tui",
   "backend",
+  "backend/*-core",
   "backend/access",
-  "backend/access-core",
-  "backend/calls-core",
-  "backend/ci-core",
-  "backend/cloud-core",
   "backend/convert",
   "backend/db",
+  "backend/documents-core",
   "backend/edge-path",
   "backend/docker-ports",
   "backend/graph",
   "backend/hivemind",
   "backend/hivemind-server",
   "backend/jobs",
-  "backend/logs-core",
   "backend/machine",
-  "backend/machine-core",
-  "backend/office-core",
-  "backend/people-core",
-  "backend/search-core",
-  "backend/sign-in-core",
   "backend/states",
   "backend/tear",
+  "backend/visibility",
   "backend/volumes",
-  "backend/workbook-core",
+  "edge/graph",
   "edge/registrar",
   "edge/vercel",
   "tools/cargo-losos-rules",
@@ -169,32 +155,12 @@ debug = "line-tables-only"
 codegen-units = 1
 lto = "thin"
 
-[profile.release.package.losos]
-strip = true
-
-[profile.release.package."losos-app"]
-opt-level = "s"
-strip = true
-
-[profile.release.package."losos-edge-vercel"]
-opt-level = 3
-
-[profile.release.package."losos-lab-core"]
-opt-level = "z"
-strip = true
-
-[profile.release.package."losos-mdx"]
-opt-level = "z"
-strip = true
-
-[profile.release.package."losos-sheets-core"]
-opt-level = "z"
-strip = true
-
-[profile.release.package.speedrun]
-opt-level = 3
-strip = true
-
-[profile.release.package."speedrun-core"]
-opt-level = 3
-strip = true
+[profile.release.package]
+losos = { strip = true }
+losos-app = { opt-level = "s", strip = true }
+losos-edge-vercel = { opt-level = 3 }
+losos-lab-core = { opt-level = "z", strip = true }
+losos-mdx = { opt-level = "z", strip = true }
+losos-sheets-core = { opt-level = "z", strip = true }
+speedrun = { opt-level = 3, strip = true }
+speedrun-core = { opt-level = 3, strip = true }

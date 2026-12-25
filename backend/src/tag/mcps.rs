@@ -41,408 +41,45 @@
 use std::net::{IpAddr, ToSocketAddrs};
 use std::path::{Path, PathBuf};
 
-use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 
-use crate::tag::grant::Grant;
-use crate::tag::EVERYONE;
+pub use losos_ai_core::tag::mcp::{HostName, McpEntry, McpLimit, Registry, Transport};
+use losos_ai_core::tag::mcp::{Installed, McpUrl, Rpc, ToolAnswer, ToolAsk, ToolList};
 
 mod http;
 mod lines;
 mod registry_file;
 mod stdio;
 
+use registry_file::RegistryFile;
+
 /// Where the registry lives unless the environment moves it.
 pub const DEFAULT_FILE: &str = "/var/lib/losos/tag/mcps.json";
 /// `LOSOS_TAG_MCPS_FILE`; the sibling of `LOSOS_TAG_FILE` in production.
 pub const FILE_ENV: &str = "LOSOS_TAG_MCPS_FILE";
 
-/// How many entries one box carries.
-pub const MAX_ENTRIES: usize = 64;
-/// The longest display or owner, in characters.
-pub const MAX_LABEL_CHARS: usize = 64;
-/// The longest command path and URL.
-pub const MAX_COMMAND_CHARS: usize = 256;
-pub const MAX_URL_CHARS: usize = 512;
-/// Literal arguments of a stdio server: count and length.
-pub const MAX_ARGS: usize = 16;
-pub const MAX_ARG_CHARS: usize = 256;
+/// The box's resolver, asked for a name's addresses.
+pub struct Dns;
 
-/// Bare names a store manifest may use instead of an absolute path. The
-/// store's stdio MCPs are `socat - UNIX-CONNECT:<socket>`; a shell is
-/// never started and PATH is cleared to `/usr/bin:/bin` at launch.
-pub const SAFE_BARE_COMMANDS: [&str; 2] = ["socat", "losos-mcp"];
-
-/// MCP 2024-11-05, the version the box's own servers speak.
-pub const PROTOCOL_VERSION: &str = "2024-11-05";
-/// A response larger than this is a broken server, not material for a turn.
-pub const MAX_RESPONSE_BYTES: usize = 256 * 1024;
-/// One JSON-RPC line from a stdio server.
-pub const MAX_LINE_BYTES: usize = 64 * 1024;
-/// How long one JSON-RPC call waits.
-pub const IO_TIMEOUT_MS: u64 = 15_000;
-/// How much of a tool's text goes back into the chat.
-pub const MAX_TOOL_TEXT_CHARS: usize = 8_000;
-
-/// One transport: a local command, or a local/self-hosted endpoint.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(tag = "type", rename_all = "lowercase")]
-pub enum Transport {
-    /// A local command, started with no environment and literal args.
-    Stdio { command: String, args: Vec<String> },
-    /// A local/self-hosted JSON-RPC endpoint: loopback, a private or
-    /// link-local address, or a hostname resolving only to those.
-    /// Public hosted endpoints are refused; no userinfo, no fragment.
-    Http { url: String },
-}
-
-/// One registered MCP server. No secrets, by construction and by
-/// [`McpEntry::checked`].
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-pub struct McpEntry {
-    /// The slug an assistant names and the tool namespace uses.
-    pub slug: String,
-    /// The name people see.
-    pub display: String,
-    /// How the box reaches it.
-    pub transport: Transport,
-    /// A disabled entry is never advertised or called.
-    #[serde(default = "yes")]
-    pub enabled: bool,
-    /// Who registered it; [`EVERYONE`] is the box's own.
-    #[serde(default)]
-    pub owner: String,
-    /// Assistants that may call it without naming it in their own `mcps`:
-    /// the one a store add-on was installed into, or `*` for an add-on
-    /// installed on the whole box. Only store manifests set it.
-    #[serde(default, skip_serializing_if = "Vec::is_empty")]
-    pub granted: Vec<String>,
-}
-
-fn yes() -> bool {
-    true
-}
-
-impl McpEntry {
-    /// Whether this may be registered and called now: [`well_formed`], and
-    /// an HTTP server's name resolves to local addresses alone.
-    ///
-    /// [`well_formed`]: McpEntry::well_formed
+impl Dns {
+    /// Every address of `host`.
     /// # Errors
-    /// The reason, when the entry is refused.
-    pub fn checked(&self) -> Result<(), String> {
-        self.well_formed()?;
-        if let Transport::Http { url } = &self.transport {
-            resolve_local(url)?;
-        }
-        Ok(())
+    /// What the resolver said, when it has none.
+    pub fn lookup(host: &str, port: u16) -> Result<Vec<IpAddr>, String> {
+        (host, port)
+            .to_socket_addrs()
+            .map(|found| found.map(|socket| socket.ip()).collect())
+            .map_err(|e| e.to_string())
     }
-
-    /// Refuse what no entry may hold, asking the network nothing: a bad
-    /// slug, a shell-shaped argument, a credential, an unlisted command, or
-    /// a url whose shape or address is not local ([`validate_http_url`]).
-    /// # Errors
-    /// The reason, when the entry is refused.
-    pub(crate) fn well_formed(&self) -> Result<(), String> {
-        crate::tag::validate_slug(&self.slug, "an MCP's slug")?;
-        let most = usize::from(Self::most_granted());
-        if self.granted.len() > most {
-            return Err(format!("an MCP names at most {most} assistants"));
-        }
-        for assistant in &self.granted {
-            if assistant != Grant::EveryAssistant.as_str() {
-                crate::tag::validate_slug(assistant, "an assistant granted an MCP")?;
-            }
-        }
-        if self.display.trim().is_empty() || self.display.chars().count() > MAX_LABEL_CHARS {
-            return Err(format!(
-                "an MCP shows one name, at most {MAX_LABEL_CHARS} characters"
-            ));
-        }
-        if self.owner.is_empty() || self.owner.chars().count() > MAX_LABEL_CHARS {
-            return Err("an MCP has a maker".into());
-        }
-        match &self.transport {
-            Transport::Stdio { command, args } => {
-                let bare = SAFE_BARE_COMMANDS.contains(&command.as_str())
-                    && command
-                        .bytes()
-                        .all(|b| b.is_ascii_alphanumeric() || b == b'-' || b == b'_');
-                if command.is_empty()
-                    || command.chars().count() > MAX_COMMAND_CHARS
-                    || !(command.starts_with('/') || bare)
-                    || has_control(command)
-                {
-                    return Err("a local MCP is an absolute path or a known command".into());
-                }
-                if args.len() > MAX_ARGS {
-                    return Err(format!("a local MCP takes at most {MAX_ARGS} arguments"));
-                }
-                for arg in args {
-                    if arg.chars().count() > MAX_ARG_CHARS || has_control(arg) {
-                        return Err("an MCP argument has no control characters".into());
-                    }
-                    if secretish(arg) {
-                        return Err("an MCP entry carries no tokens or passwords".into());
-                    }
-                }
-            }
-            Transport::Http { url } => {
-                validate_http_url(url)?;
-            }
-        }
-        Ok(())
-    }
-
-    /// Whether `who` may change or remove this entry.
-    pub(crate) fn editable_by(&self, who: &str, admin: bool) -> bool {
-        admin || self.owner == who
-    }
-}
-
-/// Strictly a string check: control characters are never material.
-pub fn has_control(s: &str) -> bool {
-    s.chars().any(char::is_control)
-}
-
-/// Strings that look like a credential, refused in a persisted entry.
-/// A server that needs a secret reads it from its own credential file.
-pub(crate) fn secretish(s: &str) -> bool {
-    let lower = s.to_ascii_lowercase();
-    [
-        "token=",
-        "password=",
-        "passwd=",
-        "secret=",
-        "api_key=",
-        "apikey=",
-        "--token",
-        "--password",
-        "--api-key",
-        "bearer ",
-        "private_key=",
-    ]
-    .iter()
-    .any(|needle| lower.contains(needle))
-        || lower.contains('@') && lower.contains("://")
-}
-
-/// An address only a local/self-hosted MCP server may live on.
-/// Loopback, private (RFC1918), link-local and unique-local are local;
-/// public, unspecified, multicast, broadcast, documentation and other
-/// non-local addresses are not. An IPv4-mapped IPv6 address is judged
-/// as the IPv4 address it wraps.
-pub(crate) fn local_ip(ip: IpAddr) -> bool {
-    match ip {
-        IpAddr::V4(v4) => v4.is_loopback() || v4.is_private() || v4.is_link_local(),
-        IpAddr::V6(v6) => {
-            if let Some(v4) = v6.to_ipv4_mapped() {
-                return local_ip(IpAddr::V4(v4));
-            }
-            v6.is_loopback() || {
-                let segments = v6.segments();
-                // fc00::/7 unique-local, fe80::/10 link-local.
-                (segments[0] & 0xfe00) == 0xfc00 || (segments[0] & 0xffc0) == 0xfe80
-            }
-        }
-    }
-}
-
-/// A loopback name or literal: `localhost`, `*.localhost`, `127.0.0.1`
-/// (any `127/8`), `::1`, or an IPv4-mapped loopback. `*.localhost` is
-/// reserved to be loopback (RFC 6761); DNS, if any, is still checked
-/// and pinned before a request.
-#[must_use]
-pub fn loopback_literal(host: &str) -> bool {
-    let lower = host.to_ascii_lowercase();
-    let bare = lower.trim_start_matches('[').trim_end_matches(']');
-    loopback_name(bare)
-        || bare.parse::<IpAddr>().is_ok_and(|ip| match ip {
-            IpAddr::V4(v4) => v4.is_loopback(),
-            IpAddr::V6(v6) => {
-                v6.is_loopback() || v6.to_ipv4_mapped().is_some_and(|v4| v4.is_loopback())
-            }
-        })
-}
-
-/// `localhost` or any name under `.localhost`, case-insensitive.
-fn loopback_name(host: &str) -> bool {
-    let lower = host.to_ascii_lowercase();
-    let bare = lower.trim_start_matches('[').trim_end_matches(']');
-    bare == "localhost" || bare.ends_with(".localhost")
-}
-
-/// Shape checks for a persisted HTTP url: one short control-free string,
-/// `http`/`https`, no userinfo, no fragment, one plain host. A host that
-/// is an IP literal must be local ([`local_ip`]); public literals are
-/// refused. `localhost` / `*.localhost` are accepted as loopback names.
-/// This check does no network I/O; [`resolve_local`] proves DNS-resolved
-/// addresses are exclusively local and pins one for the request.
-pub(crate) fn validate_http_url(raw: &str) -> Result<(), String> {
-    if raw.chars().count() > MAX_URL_CHARS || raw.trim() != raw || has_control(raw) {
-        return Err("an MCP url is one short control-free string".into());
-    }
-    let url = url::Url::parse(raw).map_err(|e| format!("an MCP url is not a url: {e}"))?;
-    if !matches!(url.scheme(), "http" | "https") {
-        return Err("an MCP url is http or https".into());
-    }
-    if url.username() != "" || url.password().is_some() {
-        return Err("an MCP url carries no credentials".into());
-    }
-    if url.fragment().is_some() {
-        return Err("an MCP url carries no fragment".into());
-    }
-    let host = url.host_str().unwrap_or("");
-    if host.is_empty() {
-        return Err("an MCP url names a host".into());
-    }
-    let lower = host.to_ascii_lowercase();
-    let literal = lower.trim_start_matches('[').trim_end_matches(']');
-    if let Ok(ip) = literal.parse::<IpAddr>() {
-        if !local_ip(ip) {
-            return Err(
-                "an MCP url names only a local/self-hosted address; public hosted endpoints are refused".into()
-            );
-        }
-    } else if !loopback_name(literal) {
-        let ok = host.len() <= 253
-            && host
-                .bytes()
-                .all(|b| b.is_ascii_alphanumeric() || b == b'-' || b == b'.')
-            && !host.starts_with('.')
-            && !host.ends_with('.')
-            && !host.contains("..");
-        if !ok {
-            return Err("an MCP url names one plain host".into());
-        }
-    }
-    Ok(())
 }
 
 /// The pin for an outgoing request: `host:port:ip`, for a
-/// **local/self-hosted** endpoint only. The url is re-validated, DNS is
-/// resolved here and checked again because a registration-time check
-/// saw nothing or only literals, and **every** resolved address must be
-/// local ([`local_ip`]): any public address, a mixed answer, or nothing
-/// resolving at all is refused — no public hosted endpoint, including
-/// DNS that resolves to a public address. `localhost` / `*.localhost`
-/// (RFC 6761, reserved loopback names) are pinned to loopback if the
-/// OS resolver has no answer; any answer it does give must still be
-/// local. Pinning keeps curl from resolving a second, different address
-/// (`curl --resolve`), so DNS cannot rebind between check and connect.
+/// **local/self-hosted** endpoint only. DNS is asked here again, and every
+/// address must be local, so it cannot rebind between check and connect.
 /// # Errors
 /// The reason, when the url is not local or does not resolve.
 pub fn resolve_local(url: &str) -> Result<String, String> {
-    validate_http_url(url)?;
-    let url = url::Url::parse(url).map_err(|e| format!("an MCP url is not a url: {e}"))?;
-    let host = url.host_str().unwrap_or("");
-    // `Url::host_str` keeps IPv6 brackets; socket resolution and curl's
-    // `--resolve` both need them removed for the lookup.
-    let host_key = host.trim_start_matches('[').trim_end_matches(']');
-    let port = url
-        .port_or_known_default()
-        .ok_or_else(|| "an MCP url has no port".to_string())?;
-    let loopback = loopback_literal(host);
-    let mut addresses: Vec<IpAddr> = match (host_key, port).to_socket_addrs() {
-        Ok(found) => found.map(|socket| socket.ip()).collect(),
-        Err(e) => {
-            if loopback {
-                Vec::new()
-            } else {
-                return Err(format!("the MCP host did not resolve: {e}"));
-            }
-        }
-    };
-    // RFC 6761: `localhost` and anything under `.localhost` are loopback.
-    if addresses.is_empty() && loopback {
-        addresses.push(IpAddr::V4(std::net::Ipv4Addr::LOCALHOST));
-    }
-    if addresses.is_empty() {
-        return Err("the MCP host did not resolve".into());
-    }
-    // Every resolved address must be local; one public or rebound
-    // address refuses the whole endpoint.
-    if let Some(bad) = addresses.iter().copied().find(|ip| !local_ip(*ip)) {
-        return Err(format!(
-            "the MCP host resolves to a non-local address ({bad}); only local/self-hosted MCP endpoints are allowed"
-        ));
-    }
-    let pin = addresses[0];
-    Ok(if pin.is_ipv6() {
-        format!("[{host_key}]:{port}:{pin}")
-    } else {
-        format!("{host_key}:{port}:{pin}")
-    })
-}
-
-/// The registry itself. An unreadable or malformed file is an empty
-/// registry: a broken state file must never stop a tag's turn.
-#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
-pub struct Registry {
-    #[serde(default)]
-    pub entries: Vec<McpEntry>,
-}
-
-impl Registry {
-    /// Entries a person may see: their own and the box's own.
-    #[must_use]
-    pub fn list(&self, who: &str, admin: bool) -> Vec<&McpEntry> {
-        self.entries
-            .iter()
-            .filter(|e| admin || e.owner == who || e.owner == EVERYONE)
-            .collect()
-    }
-
-    /// One enabled entry by slug.
-    #[must_use]
-    pub fn find(&self, slug: &str) -> Option<&McpEntry> {
-        self.entries.iter().find(|e| e.slug == slug && e.enabled)
-    }
-
-    /// Install or replace one entry. The caller's own entry is theirs;
-    /// the box's own only an administrator's.
-    /// # Errors
-    /// The reason, when the entry is refused or not the caller's.
-    pub fn install(&mut self, who: &str, admin: bool, entry: McpEntry) -> Result<McpEntry, String> {
-        entry.checked()?;
-        if let Some(kept) = self.entries.iter().find(|e| e.slug == entry.slug) {
-            if !kept.editable_by(who, admin) {
-                return Err(format!("not {who}'s MCP: {}", entry.slug));
-            }
-            if !admin && entry.owner != kept.owner {
-                return Err("an MCP keeps its maker".into());
-            }
-        } else if self.entries.len() >= MAX_ENTRIES {
-            return Err(format!("a box registers at most {MAX_ENTRIES} MCPs"));
-        }
-        let owner = if admin {
-            entry.owner.clone()
-        } else {
-            who.to_string()
-        };
-        let at = self.entries.iter().position(|e| e.slug == entry.slug);
-        let stored = McpEntry { owner, ..entry };
-        stored.checked()?;
-        match at {
-            Some(index) => self.entries[index] = stored.clone(),
-            None => self.entries.push(stored.clone()),
-        }
-        Ok(stored)
-    }
-
-    /// Remove one entry, with the same ownership rule.
-    /// # Errors
-    /// The reason, when the entry is missing or not the caller's.
-    pub fn remove(&mut self, who: &str, admin: bool, slug: &str) -> Result<(), String> {
-        let Some(kept) = self.entries.iter().find(|e| e.slug == slug) else {
-            return Err(format!("no such MCP: {slug}"));
-        };
-        if !kept.editable_by(who, admin) {
-            return Err(format!("not {who}'s MCP: {slug}"));
-        }
-        self.entries.retain(|e| e.slug != slug);
-        Ok(())
-    }
+    McpUrl::parse(url)?.pin(&Dns::lookup)
 }
 
 /// The file from the environment, else the appliance's default.
@@ -461,7 +98,7 @@ pub fn load() -> Registry {
 /// Load from one path, keeping only entries that are well formed.
 #[must_use]
 pub fn load_from(path: &Path) -> Registry {
-    Registry::read(path).unwrap_or_default()
+    RegistryFile::read(path).unwrap_or_default()
 }
 
 /// Write to `file()`, atomically beside it.
@@ -473,16 +110,10 @@ pub(crate) fn save(registry: &Registry) -> Result<(), String> {
 /// # Errors
 /// The reason, when the file cannot be written.
 pub fn save_to(registry: &Registry, path: &Path) -> Result<(), String> {
-    for entry in &registry.entries {
-        entry.well_formed()?;
-    }
-    if registry.entries.len() > MAX_ENTRIES {
-        return Err(format!("a box registers at most {MAX_ENTRIES} MCPs"));
-    }
+    let raw = registry.text()?;
     if let Some(dir) = path.parent() {
         std::fs::create_dir_all(dir).map_err(|e| format!("the registry directory: {e}"))?;
     }
-    let raw = serde_json::to_string(registry).map_err(|e| format!("the registry: {e}"))?;
     let tmp = path.with_extension("json.tmp");
     std::fs::write(&tmp, raw)
         .and_then(|()| std::fs::rename(&tmp, path))
@@ -494,8 +125,8 @@ pub fn save_to(registry: &Registry, path: &Path) -> Result<(), String> {
 /// # Errors
 /// The reason, when the entry is refused or not the caller's.
 pub fn install(who: &str, admin: bool, entry: McpEntry) -> Result<McpEntry, String> {
-    let mut registry = Registry::read(&file())?;
-    let stored = registry.install(who, admin, entry)?;
+    let mut registry = RegistryFile::read(&file())?;
+    let stored = registry.install(who, admin, entry, &Dns::lookup)?;
     save(&registry)?;
     Ok(stored)
 }
@@ -504,93 +135,40 @@ pub fn install(who: &str, admin: bool, entry: McpEntry) -> Result<McpEntry, Stri
 /// # Errors
 /// The reason, when the entry is missing or not the caller's.
 pub fn remove(who: &str, admin: bool, slug: &str) -> Result<(), String> {
-    let mut registry = Registry::read(&file())?;
+    let mut registry = RegistryFile::read(&file())?;
     registry.remove(who, admin, slug)?;
     save(&registry)
 }
 
 // ── The client ─────────────────────────────────────────────────────────────
 
-fn rpc(id: u64, method: &str, params: &Value) -> Value {
-    json!({ "jsonrpc": "2.0", "id": id, "method": method, "params": params })
-}
-
 /// One JSON-RPC session, then one method. Both transports answer the
 /// same shape; a failure is one call's error, not a turn's.
 fn exchange(entry: &McpEntry, method: &str, params: &Value) -> Result<Value, String> {
-    entry.checked()?;
-    let init = rpc(
-        1,
-        "initialize",
-        &json!({
-            "protocolVersion": PROTOCOL_VERSION,
-            "capabilities": {},
-            "clientInfo": { "name": "losos-tag", "version": crate::version::VERSION },
-        }),
-    );
+    entry.checked(&Dns::lookup)?;
+    let init = Rpc::initialize(crate::version::VERSION);
     match &entry.transport {
         Transport::Stdio { .. } => {
             let session = stdio::StdioSession::open(entry)?;
             let _ = session.request(&init)?;
-            session.notify(&json!({
-                "jsonrpc": "2.0", "method": "notifications/initialized"
-            }))?;
-            session.request(&rpc(2, method, params))
+            session.notify(&Rpc::initialized())?;
+            session.request(&Rpc::call(method, params))
         }
         Transport::Http { url } => {
             let server = http::HttpServer(url);
             let (_, session) = server.request(&init, None)?;
-            let _ = server.request(
-                &json!({ "jsonrpc": "2.0", "method": "notifications/initialized" }),
-                session.as_deref(),
-            )?;
-            let (answer, _) = server.request(&rpc(2, method, params), session.as_deref())?;
+            let _ = server.request(&Rpc::initialized(), session.as_deref())?;
+            let (answer, _) = server.request(&Rpc::call(method, params), session.as_deref())?;
             Ok(answer)
         }
     }
-}
-
-/// A bounded, control-free string from an untrusted server. Never HTML,
-/// never passed to a shell, never more than `max` characters.
-pub(crate) fn clean_string(raw: &str, max: usize) -> String {
-    raw.chars()
-        .filter(|c| !c.is_control() || *c == '\n' || *c == '\t')
-        .take(max)
-        .collect()
 }
 
 /// The tools an MCP advertises, as `{name, description, inputSchema}`.
 /// # Errors
 /// The reason, when the MCP cannot be reached or answers badly.
 pub fn list_tools(entry: &McpEntry) -> Result<Vec<Value>, String> {
-    let answer = exchange(entry, "tools/list", &json!({}))?;
-    let tools = answer
-        .get("tools")
-        .and_then(Value::as_array)
-        .ok_or_else(|| "the MCP listed no tools".to_string())?;
-    Ok(tools
-        .iter()
-        .take(64)
-        .filter_map(|tool| {
-            let name = tool.get("name")?.as_str()?;
-            if name.is_empty() || name.chars().count() > 128 {
-                return None;
-            }
-            let description = tool
-                .get("description")
-                .and_then(Value::as_str)
-                .unwrap_or("");
-            let schema = tool
-                .get("inputSchema")
-                .cloned()
-                .unwrap_or_else(|| json!({}));
-            Some(json!({
-                "name": clean_string(name, 128),
-                "description": clean_string(description, 1_000),
-                "inputSchema": if schema.is_object() { schema } else { json!({}) },
-            }))
-        })
-        .collect())
+    ToolList::read(&exchange(entry, "tools/list", &json!({}))?)
 }
 
 /// Call one tool and return its bounded text. `isError` is an error to
@@ -598,42 +176,8 @@ pub fn list_tools(entry: &McpEntry) -> Result<Vec<Value>, String> {
 /// # Errors
 /// The reason, when the call fails or the tool says `isError`.
 pub fn call_tool(entry: &McpEntry, name: &str, arguments: &Value) -> Result<String, String> {
-    if name.is_empty() || name.chars().count() > 128 || has_control(name) {
-        return Err("no such MCP tool".into());
-    }
-    let args = match arguments {
-        Value::Object(_) => arguments.clone(),
-        Value::Null => json!({}),
-        _ => return Err("the tool arguments are not an object".into()),
-    };
-    let answer = exchange(
-        entry,
-        "tools/call",
-        &json!({ "name": name, "arguments": args }),
-    )?;
-    if answer.get("isError") == Some(&Value::Bool(true)) {
-        return Err("the MCP tool failed".into());
-    }
-    let content = answer
-        .get("content")
-        .and_then(Value::as_array)
-        .ok_or_else(|| "the MCP tool answered nothing".to_string())?;
-    let mut text = String::new();
-    for item in content.iter().take(16) {
-        if item.get("type").and_then(Value::as_str) != Some("text") {
-            continue;
-        }
-        if let Some(part) = item.get("text").and_then(Value::as_str) {
-            text.push_str(&clean_string(part, MAX_TOOL_TEXT_CHARS));
-            if text.chars().count() >= MAX_TOOL_TEXT_CHARS {
-                break;
-            }
-        }
-    }
-    if text.trim().is_empty() {
-        return Err("the MCP tool answered no text".into());
-    }
-    Ok(text)
+    let params = ToolAsk { name, arguments }.params()?;
+    ToolAnswer::text(&exchange(entry, "tools/call", &params)?)
 }
 
 /// The store backend owns its installed-records file. This adapter only
@@ -657,35 +201,5 @@ pub fn store_installed() -> Value {
         .iter()
         .find_map(|path| std::fs::read_to_string(path).ok())
         .unwrap_or_default();
-    let value = serde_json::from_str::<Value>(&raw).unwrap_or_else(|_| json!({ "items": [] }));
-    // lososd's `store.json` keeps the records under `installed`.
-    let list = value
-        .get("installed")
-        .and_then(Value::as_array)
-        .or_else(|| value.get("items").and_then(Value::as_array))
-        .or_else(|| value.as_array())
-        .cloned()
-        .unwrap_or_default();
-    let items: Vec<Value> = list
-        .into_iter()
-        .filter_map(|item| {
-            let kind = item.get("kind")?.as_str()?;
-            if kind != "service" {
-                return None;
-            }
-            let field = |name: &str| {
-                item.get(name)
-                    .and_then(Value::as_str)
-                    .map_or(Value::Null, |s| Value::from(clean_string(s, 255)))
-            };
-            Some(json!({
-                "id": field("id"), "itemId": field("itemId"), "kind": kind,
-                "name": field("name"), "source": field("source"),
-                "publisher": field("publisher"), "target": field("target"),
-                "assistantSlug": field("assistantSlug"),
-            }))
-        })
-        .take(128)
-        .collect();
-    json!({ "items": items, "total": items.len() })
+    Installed::view(&raw)
 }

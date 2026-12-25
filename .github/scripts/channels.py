@@ -31,7 +31,7 @@ Every commit this makes names the main commit its channel was cut from:
 
     Channel-Base: <sha> <unix seconds of that commit>
 
-lososd reads it (backend/src/config_repo.rs, `base_of`) so that a box which
+lososd reads it (backend/state-core/src/config_repo/follow.rs, `ChannelBase`) so that a box which
 moves to a slower channel keeps its version until the channel passes it,
 rather than running its data under older code.
 

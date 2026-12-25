@@ -23,13 +23,14 @@ forbidden, and `clippy::all`, `clippy::pedantic`, `clippy::perf` and
 member that does neither, so no crate may write `unsafe`.
 
 Nix builds every Rust package from one source and one vendored copy of the
-lock (`nix/rust-workspace.nix`), so a lock change changes one hash.
+lock (`nix/rust-workspace.nix`). Each crate is fetched by its checksum in the
+lock (`nix/cargo-vendor.nix`), so a lock change changes no hash in Nix.
 `crates.json` stays the list of which gates cover which crate, and
 `nix/check-crates.ts` checks it against the workspace's members.
 
 ## Consequences
 
-- One dependency bump is one lock change and one hash, and every Rust
+- One dependency bump is one lock change, and every Rust
   package rebuilds with it.
 - The vendored crates are the whole workspace's, Solana, Turso and Tauri
   included, whichever package is built.

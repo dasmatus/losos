@@ -1,0 +1,28 @@
+# The edge's GraphQL schema and both ways of using it: the registrar serves
+# it at /graphql, and a box turns a call of one of the edge's routes into a
+# GraphQL request and its answer back. No HTTP in here, so lososd's curl and
+# the registrar's reqwest share it.
+[package]
+name = "losos-edge-graph"
+version = "0.1.0"
+edition = "2021"
+publish = false
+authors = ["Matus Mastena <shadiness9530+ou1rlygj@pm.me>"]
+description = "The edge's GraphQL schema, for the registrar that serves it and the boxes that ask it"
+license = "AGPL-3.0-or-later"
+
+[dependencies]
+losos-graph = { path = "../../backend/graph" }
+# The parser alone, to read which fields a box selects.
+async-graphql = { version = "7.2.1", default-features = false, features = ["dynamic-schema"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = { version = "1", features = ["preserve_order"] }
+
+[dev-dependencies]
+tokio = { version = "1", features = ["macros", "rt"] }
+
+[package.metadata.losos]
+std = "losos-graph and async-graphql, the parser and executor, need std"
+
+[lints]
+workspace = true

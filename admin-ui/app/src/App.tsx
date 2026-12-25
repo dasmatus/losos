@@ -118,7 +118,7 @@ const ChatVouch = React.lazy(() => import("@/chat/vouch"));
 const Ci = React.lazy(() => import("@/ci/app"));
 /* LosOS Repos (src/repos/): a screen of this shell at /git, its own chunk.
  * Public repositories read without an account; the screen keeps its own
- * auth against /git/api/v1. */
+ * auth against /repos/api/graphql. */
 const Git = React.lazy(() => import("@/repos/app").then((m) => ({ default: m.GitApp })));
 /* LosOS Diagrams (src/lab/): its own chunk with the Rust core. */
 const Diagrams = React.lazy(() => import("@/lab/app"));
@@ -401,7 +401,7 @@ function Shell() {
   const inSetup = setupStarted && !setupDone;
   const signedIn = gate === "open";
   /* LosOS Repos (/git, src/repos/) is folded into this shell but keeps its own
-   * auth against /git/api/v1: a visitor reads public repositories and may
+   * auth against /repos/api/graphql: a visitor reads public repositories and may
    * sign in with a chat address. The main sign-in gate does not cover it;
    * `/repos/api/*` is nginx's, never this router. */
   const gitScreen = location.pathname === "/repos" || location.pathname.startsWith("/repos/");

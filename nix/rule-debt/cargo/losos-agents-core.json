@@ -1,0 +1,14 @@
+{
+  "backend/agents-core/src/catalogue.rs": {
+    "open-field": 2
+  },
+  "backend/agents-core/src/grants.rs": {
+    "open-field": 3
+  },
+  "backend/agents-core/src/operation.rs": {
+    "open-field": 3
+  },
+  "backend/agents-core/src/tool.rs": {
+    "open-field": 11
+  }
+}

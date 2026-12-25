@@ -68,6 +68,24 @@ test("the GraphQL schema: rust, eval and the web UI, with --pr too", async () =>
   }
 });
 
+test("the schema of LosOS Repos: rust, eval and the web UI, with --pr too", async () => {
+  for (const args of [[], ["--pr"]]) {
+    const out = await runCiChanges(["backend/src/forge/graph/schema/repos.graphql"], args);
+    expect(out.full).toBe("false");
+    for (const lane of ["rust", "eval", "ui"]) expect(out[lane]).toBe("true");
+    const door = await runCiChanges(["backend/src/forge/graph/door.rs"], args);
+    expect(door.rust).toBe("true");
+    expect(door.ui).toBe("false");
+  }
+});
+
+test("the manage page's GraphQL schema turns the web UI on, with --pr too", async () => {
+  for (const args of [[], ["--pr"]]) {
+    const out = await runCiChanges(["edge/graph/graphql-manage/gateway.graphql"], args);
+    expect(out.ui).toBe("true");
+  }
+});
+
 test("the GraphQL crate: rust for its source, eval too for its manifest", async () => {
   const source = await runCiChanges(["backend/graph/src/schema.rs"], ["--pr"]);
   expect(source.rust).toBe("true");
@@ -80,6 +98,17 @@ test("the GraphQL crate: rust for its source, eval too for its manifest", async 
 test("a sheets-core bump (tear's manifest) turns tear on", async () => {
   const out = await runCiChanges(["backend/tear/Cargo.toml"]);
   expect(out.tear).toBe("true");
+});
+
+test("the graph crates reach what is built with them", async () => {
+  for (const file of ["edge/graph/graphql/box.graphql", "backend/graph/src/lib.rs"]) {
+    const out = await runCiChanges([file]);
+    for (const lane of ["rust", "ctl", "ui", "solana", "evm"]) expect(out[lane]).toBe("true");
+    expect(out.tui).toBe("false");
+    const pr = await runCiChanges([file], ["--pr"]);
+    expect(pr.rust).toBe("true");
+    expect(pr.ui).toBe("false");
+  }
 });
 
 test("backend/Cargo.toml with --pr turns ctl on", async () => {

@@ -5,7 +5,7 @@ use crate::cloud::contacts::{Matches, Want};
 use crate::losos::Losos;
 use crate::pins::CloudRequest;
 use serde::Deserialize;
-use serde_json::{json, Value};
+use serde_json::Value;
 
 /// A person's address books in LosOS Cloud.
 pub struct Book;
@@ -29,17 +29,13 @@ impl Book {
     /// book when LosOS Cloud does not answer: the people on the box are
     /// still offered.
     pub fn matches(losos: &mut impl Losos, login: &str, query: &str, want: Want) -> Matches {
-        let word = match want {
-            Want::Any => "any",
-            Want::Email => "email",
-            Want::Matrix => "matrix",
-            Want::Mesh => "mesh",
-            Want::Box => return Matches::default(),
-        };
+        if want == Want::Box {
+            return Matches::default();
+        }
         let request = CloudRequest::ContactMatches {
             user: login,
             query,
-            want: word,
+            want: want.word(),
         };
         match losos.cloud_request(&request) {
             Ok((200, body)) => Book::read(&body),
@@ -52,14 +48,6 @@ impl Book {
                 Matches::default()
             }
         }
-    }
-
-    /// The body of the GraphQL request.
-    pub(crate) fn ask(query: &str, want: &str) -> String {
-        let document = "query ($q: String!, $want: String) { \
-            contactMatches(q: $q, want: $want) { knownMatrixIds matches { \
-            rank key source name picture emails matrixId meshAddress contactId } } }";
-        json!({ "query": document, "variables": { "q": query, "want": want } }).to_string()
     }
 
     /// The matches an answer holds. A refused field comes with status 200.

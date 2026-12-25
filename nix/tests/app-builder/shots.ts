@@ -75,11 +75,9 @@ async function shot(page, slug: string, title: string, action = 'none', targets 
 }
 
 async function signIn(page, then: string) {
-  await page.goto(`${BOX}/auth/?rd=${BOX}${then}`);
-  await page.locator('#username-textfield').fill(OWNER);
-  await page.locator('#password-textfield').fill(PASSWORD);
-  await page.locator('#sign-in-button').click();
-  await page.waitForURL(`${BOX}${then}`, { timeout: 60_000 });
+  const answer = await page.context().request.post(`${BOX}/auth/api/firstfactor`, { data: { username: OWNER, password: PASSWORD } });
+  if (!answer.ok()) throw new Error(`sign-in refused: ${answer.status()} ${await answer.text()}`);
+  await page.goto(`${BOX}${then}`);
 }
 
 /** The widget editor's Build with AI tab, where the model's notice is. */
@@ -115,6 +113,7 @@ await context.addInitScript(() => {
   });
 });
 const page = await context.newPage();
+page.setDefaultTimeout(300_000);
 const errors: string[] = [];
 page.on('pageerror', (e) => errors.push(String(e)));
 

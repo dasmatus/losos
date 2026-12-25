@@ -17,9 +17,14 @@ impl Deliverer {
         let due = f.store.due(20)?;
         let n = due.len();
         for d in due {
-            let Ok((_, private)) = f.store.keys(&d.author, ap::Federation::make_keys) else {
-                f.store.delivered(d.id)?;
-                continue;
+            let private = match f.store.keys(&d.author, || ap::Keys::make(&mut rand::rng())) {
+                Ok((_, private)) => private,
+                // Only a post whose author is gone has nobody to sign it.
+                Err(store::Error::NotFound) => {
+                    f.store.delivered(d.id)?;
+                    continue;
+                }
+                Err(e) => return Err(e),
             };
             let actor = Actor {
                 origin: &origin,
@@ -31,6 +36,7 @@ impl Deliverer {
                 &d.inbox,
                 d.body.as_bytes(),
                 store::Text::now(),
+                &mut rand::rng(),
             )
             .and_then(|headers| f.net.post(&d.inbox, &headers, d.body.as_bytes()));
             match sent {

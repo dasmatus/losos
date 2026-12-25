@@ -8,6 +8,7 @@ use super::gitcmd::Git;
 use super::Config;
 use actix_web::middleware::from_fn;
 use actix_web::{web, App, HttpRequest, HttpServer};
+use losos_forge_core::Names;
 use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
 
@@ -172,7 +173,7 @@ pub(crate) fn adopt_repositories(state: &State) -> anyhow::Result<usize> {
     let mut adopted = 0;
     for owner_dir in owners.flatten() {
         let owner = owner_dir.file_name().to_string_lossy().into_owned();
-        if super::names::owner(&owner).is_err() || !owner_dir.path().is_dir() {
+        if Names::owner(&owner).is_err() || !owner_dir.path().is_dir() {
             continue;
         }
         let Ok(repos) = std::fs::read_dir(owner_dir.path()) else {
@@ -183,10 +184,9 @@ pub(crate) fn adopt_repositories(state: &State) -> anyhow::Result<usize> {
             let Some(name) = file.strip_suffix(".git") else {
                 continue;
             };
-            // A wiki (one per repository that has one) is its
-            // repository's, not a record of its own; it only needs
-            // old hooks out before anyone pushes to it.
-            if super::names::wiki_of(name).is_some() {
+            // A wiki is its repository's, not a record of its own; it only
+            // needs old hooks out before anyone pushes to it.
+            if Names::wiki_of(name).is_some() {
                 if repo_dir.path().join("HEAD").exists() {
                     if let Err(e) = clear_hooks(&repo_dir.path()) {
                         tracing::warn!(wiki = %repo_dir.path().display(), error = ?e, "could not clear hooks");
@@ -194,7 +194,7 @@ pub(crate) fn adopt_repositories(state: &State) -> anyhow::Result<usize> {
                 }
                 continue;
             }
-            if super::names::repo(name).is_err() || !repo_dir.path().join("HEAD").exists() {
+            if Names::repo(name).is_err() || !repo_dir.path().join("HEAD").exists() {
                 continue;
             }
             if state.store.repo(&owner, name)?.is_some() {
@@ -252,7 +252,7 @@ pub(crate) fn clear_hooks(repo: &std::path::Path) -> std::io::Result<()> {
 
 /// Every route, for one listener.
 pub fn routes(cfg: &mut web::ServiceConfig) {
-    super::api::routes(cfg);
+    super::graph::Graph::routes(cfg);
     super::transport::routes(cfg);
 }
 

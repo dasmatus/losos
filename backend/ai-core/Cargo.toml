@@ -1,0 +1,25 @@
+# The rules of LosOS's AI features without the model's socket: the switches,
+# Build with AI's prompts, answers and checks, and LosOS Tag's assistants,
+# areas, skills, queue and prompts. backend/src/{ai,builder,tag}* does the I/O.
+[package]
+name = "losos-ai-core"
+version = "0.1.0"
+edition = "2021"
+publish = false
+authors = ["Matus Mastena <shadiness9530+ou1rlygj@pm.me>"]
+description = "The rules of LosOS's AI features: the switches, Build with AI and LosOS Tag"
+license = "AGPL-3.0-or-later"
+
+[dependencies]
+serde.workspace = true
+serde_json.workspace = true
+# What an MCP server's address is, read the way lososd's curl reads it.
+url = { version = "2", default-features = false }
+# An ask's state, one of the words every LosOS job uses.
+losos-states.workspace = true
+losos-visibility = { path = "../visibility" }
+# What a hand-written widget may hold, shared with the look plugin.
+losos-widget.workspace = true
+
+[lints]
+workspace = true
