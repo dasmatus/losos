@@ -184,6 +184,36 @@
       "why": "The losos-hivemind service: sealed object files, the embedded Turso index, pairing and the hybrid-signed link between boxes. Its own crate so lososd's build carries none of Turso."
     },
     {
+      "path": "backend/apps-core",
+      "fmt": true,
+      "test": true,
+      "why": "Apps as data: a Compose file shaped for this box, the Swarm stack it becomes, an app's name, port and record, and what its repository holds. no_std + alloc; backend reads and writes the files."
+    },
+    {
+      "path": "backend/store-core",
+      "fmt": true,
+      "test": true,
+      "why": "The Store as data: its catalogues and shelves, the templates of its services, and what an install writes. no_std + alloc; backend does the lookups and the installs."
+    },
+    {
+      "path": "backend/docker-core",
+      "fmt": true,
+      "test": true,
+      "why": "The Docker Swarm rules: who joins, who manages, what a node is offered for, when the lock turns and what is pruned. no_std + alloc; backend calls the daemons."
+    },
+    {
+      "path": "backend/windows-core",
+      "fmt": true,
+      "test": true,
+      "why": "The box in File Explorer as data: Samba's shares, name map, password lines and account records. no_std + alloc; backend writes Samba's files."
+    },
+    {
+      "path": "backend/secure-chat-core",
+      "fmt": true,
+      "test": true,
+      "why": "The end-to-end encrypted chat bridge as data: what a person asks of it, checked, and what it answers. no_std + alloc; backend talks to the helper."
+    },
+    {
       "path": "backend/hivemind-server-core",
       "fmt": true,
       "test": true,

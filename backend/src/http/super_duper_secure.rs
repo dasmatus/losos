@@ -168,7 +168,7 @@ impl Caller {
         match web::block(move || op(&bridge, &name, &shown)).await {
             Ok(Ok(value)) if key.is_empty() => HttpResponse::Ok().json(value),
             Ok(Ok(value)) => HttpResponse::Ok().json(json!({ key: value })),
-            Ok(Err(e)) => e.answer(),
+            Ok(Err(e)) => Refusal::of(&e),
             Err(_) => err(StatusCode::BAD_GATEWAY, "SimpleX error"),
         }
     }

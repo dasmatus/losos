@@ -8,7 +8,7 @@ use super::head::{Client, Head};
 use super::DavPath;
 
 /// A write into a person's files that knows its own bytes; the store's
-/// templates have the only one (`store::templates::install::DavWrite`).
+/// templates have the only one (`losos_store_core::templates::DavWrite`).
 pub trait CloudWrite: Debug {
     /// The whole request, body and all.
     fn request(&self) -> String;

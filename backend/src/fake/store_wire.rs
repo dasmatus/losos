@@ -2,7 +2,7 @@
 //! from recorded bodies, and an address with none did not answer.
 
 use super::FakeLosos;
-use crate::store::{Shelf, Shown, Wire};
+use crate::store::{OnBox, Shelf, Shown, Wire};
 
 /// The recorded bodies as a wire, noting every address asked for.
 pub(super) struct RecordedWire<'a>(&'a mut FakeLosos);
@@ -10,7 +10,9 @@ pub(super) struct RecordedWire<'a>(&'a mut FakeLosos);
 impl RecordedWire<'_> {
     /// Read `shelf` now, as a finished read of the box's would show it.
     pub(super) fn read(fake: &mut FakeLosos, shelf: &Shelf) -> Shown {
-        let items = shelf.read(&mut RecordedWire(fake)).ok();
+        let items = shelf
+            .read(&mut RecordedWire(fake), &OnBox::skill_rules())
+            .ok();
         Shown {
             failed: items.is_none(),
             items,

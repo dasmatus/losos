@@ -3,7 +3,7 @@
 //! that comes back locked (a reboot, a crash, a rebuild) is unlocked with
 //! it. Docker makes the key, so autolock is only left on once it is sealed.
 
-use super::{Account, Daemon, Engine as _, LockState, Retry, Swarm, Unlocking};
+use super::{Account, Daemon, Engine as _, LockState, Retry, Swarm};
 use crate::credentials::{Credentials, Status};
 use anyhow::Context as _;
 use std::time::Duration;
@@ -30,10 +30,9 @@ impl SwarmLock {
         "LOSOS_SWARM_LOCK"
     }
 
-    /// The time to the next pass: short for a restarted manager, longer when
-    /// each try would lock the Swarm for a moment with no key sealed.
+    /// The time to the next pass.
     pub(crate) fn rest(&self) -> Duration {
-        Duration::from_secs(if self.refused { 60 } else { 5 })
+        LockState::rest(self.refused)
     }
 
     /// The lock of `engine`, its key kept in `store`, its tries in `retry`.
@@ -156,14 +155,11 @@ impl SwarmLock {
         if !self.retry.is_due() {
             return Ok(LockState::Waiting);
         }
-        Ok(match self.engine.unlock(&key)? {
-            Unlocking::Opened => {
-                self.retry.clear();
-                LockState::Opened
-            }
-            Unlocking::WrongKey => LockState::Lost,
-            Unlocking::Stopped => LockState::Stopped,
-        })
+        let state = LockState::from(self.engine.unlock(&key)?);
+        if state == LockState::Opened {
+            self.retry.clear();
+        }
+        Ok(state)
     }
 
     /// Restart a daemon that stopped its Swarm and count the try: this is

@@ -13,7 +13,7 @@
 #   traefik.nix      the LAN ports of the apps.
 #   builtin.nix      the box's own apps.
 #
-# WHY THE SHAPING. backend/src/compose.rs puts every service on the host
+# WHY THE SHAPING. backend/apps-core puts every service on the host
 # network of the account's Docker, under a uid of the container's own, with
 # no capabilities and its volumes as folders in the account's data domain,
 # and refuses an app that needs more. The non-root uid keeps an app out of

@@ -1,0 +1,112 @@
+//! The box's side of an install: the ports an app may get, the box's own app
+//! names it may not take, and the record it starts with.
+
+use super::{AppKind, ComposeRequest, Conflict, Phase, Record, RunAs};
+use alloc::{format, string::String, vec::Vec};
+
+/// The lowest port an app may listen on.
+pub(super) enum LowestPort {
+    /// The lowest port an unprivileged process can bind. Every app runs
+    /// without root and without capabilities, so an app that listens below
+    /// this cannot start, and it is better told so than left crash-looping.
+    Unprivileged,
+}
+
+impl LowestPort {
+    pub(super) fn number(&self) -> u16 {
+        match self {
+            Self::Unprivileged => 1024,
+        }
+    }
+}
+
+/// What lososd needs to know about this box to offer installs at all.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Config {
+    /// The range Traefik forwards from, inclusive.
+    pub ports: (u16, u16),
+    /// Names the box's own apps already have (`losos.apps.builtin`).
+    pub builtin: Vec<String>,
+}
+
+impl Config {
+    /// Read `$LOSOS_APPS_PORTS` (`30000-30099`).
+    #[must_use]
+    pub fn parse_port_range(raw: &str) -> Option<(u16, u16)> {
+        let (first, last) = raw.trim().split_once('-')?;
+        let (first, last) = (first.parse().ok()?, last.parse().ok()?);
+        (first <= last && first >= LowestPort::Unprivileged.number()).then_some((first, last))
+    }
+
+    /// Refuse a new app the name of one of the box's own.
+    ///
+    /// # Errors
+    /// The conflict, with the name in it.
+    pub fn check_name(&self, release: &str) -> Result<(), Conflict> {
+        if self.is_builtin(release) {
+            return Err(Conflict(format!(
+                "{release} is the name of one of the box's own apps. Choose a different name."
+            )));
+        }
+        Ok(())
+    }
+
+    /// Refuse to take one of the box's own apps off it.
+    ///
+    /// # Errors
+    /// The conflict, with the name in it.
+    pub fn check_removable(&self, release: &str) -> Result<(), Conflict> {
+        if self.is_builtin(release) {
+            return Err(Conflict(format!(
+                "{release} is one of the box's own apps and stays."
+            )));
+        }
+        Ok(())
+    }
+
+    fn is_builtin(&self, release: &str) -> bool {
+        self.builtin.iter().any(|own| own == release)
+    }
+
+    /// The record of the app `request` asks for, as its install starts at
+    /// `now`. An app already there keeps its ports.
+    ///
+    /// # Errors
+    /// No port is left for another app.
+    pub fn installing(
+        &self,
+        request: &ComposeRequest,
+        records: &[Record],
+        now: u64,
+    ) -> Result<Record, Conflict> {
+        let Some(front_port) = self.allocate_port(records, &request.release) else {
+            return Err(Conflict(
+                "This box has no room for another app. Remove one first.".into(),
+            ));
+        };
+        Ok(Record {
+            release: request.release.clone(),
+            kind: AppKind::Compose,
+            title: request.title.clone(),
+            run_as: RunAs::Notshared,
+            front_port,
+            app_port: Record::of(records, &request.release).and_then(|old| old.app_port),
+            phase: Phase::Installing,
+            message: None,
+            updated_at: now,
+        })
+    }
+
+    /// The front port for `release`: the one it already has, else the lowest
+    /// the other apps leave free. `None` when the range is used up.
+    fn allocate_port(&self, records: &[Record], release: &str) -> Option<u16> {
+        if let Some(own) = Record::of(records, release) {
+            return Some(own.front_port);
+        }
+        (self.ports.0..=self.ports.1)
+            .find(|port| records.iter().all(|other| other.front_port != *port))
+    }
+}
+
+#[cfg(test)]
+mod tests;

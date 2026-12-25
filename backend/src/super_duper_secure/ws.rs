@@ -5,10 +5,11 @@ use std::path::PathBuf;
 use std::sync::atomic::{AtomicU32, Ordering};
 use std::time::Duration;
 
-use serde_json::{json, Value};
+use losos_secure_chat_core::{Error, Frame, Loopback, Transport};
+use serde_json::Value;
 use tokio_tungstenite::tungstenite;
 
-use super::{Bridge, Error, Transport};
+use super::Bridge;
 
 /// How long a socket step may take before the call gives up.
 #[derive(Debug, Clone, Copy)]
@@ -31,7 +32,7 @@ impl Wait {
 pub struct WsTransport {
     pub addr: String,
     /// Calls made so far, for the next `corrId`.
-    pub(super) calls: AtomicU32,
+    calls: AtomicU32,
 }
 
 impl WsTransport {
@@ -43,19 +44,18 @@ impl WsTransport {
             calls: AtomicU32::new(0),
         }
     }
-
-    /// `host:port` or `ws://host:port` on loopback; `None` otherwise.
-    pub(super) fn loopback(addr: &str) -> Option<SocketAddr> {
-        let trimmed = addr.trim();
-        let authority = trimmed.strip_prefix("ws://").unwrap_or(trimmed);
-        let sock: SocketAddr = authority.parse().ok()?;
-        sock.ip().is_loopback().then_some(sock)
-    }
 }
 
 impl Transport for WsTransport {
     fn call(&self, cmd: &str) -> Result<Value, Error> {
-        let sock = WsTransport::loopback(&self.addr).ok_or(Error::NotLoopback)?;
+        let sock = Loopback::parse(&self.addr).ok_or(Error::NotLoopback)?;
+        self.ask(sock, cmd).map_err(Broken::error)
+    }
+}
+
+impl WsTransport {
+    /// One command and its answer, over a socket of its own.
+    fn ask(&self, sock: SocketAddr, cmd: &str) -> Result<Value, Broken> {
         let wait = Wait::SocketSeconds.duration();
         let stream = TcpStream::connect_timeout(&sock, wait)?;
         stream.set_read_timeout(Some(wait))?;
@@ -64,56 +64,71 @@ impl Transport for WsTransport {
         let (mut ws, _response) = tungstenite::client::client(url.as_str(), stream)
             .map_err(|_| Error::SimpleX("handshake".into()))?;
         let call = self.calls.fetch_add(1, Ordering::Relaxed);
-        let corr_id = format!("losos-{}-{call}", std::process::id());
-        let request = json!({ "corrId": corr_id, "cmd": cmd });
-        let text = serde_json::to_string(&request).map_err(|_| Error::SimpleX("json".into()))?;
-        ws.send(tungstenite::Message::text(text))?;
+        let frame = Frame(format!("losos-{}-{call}", std::process::id()));
+        ws.send(tungstenite::Message::text(frame.request(cmd)?))?;
         loop {
             match ws.read()? {
                 tungstenite::Message::Text(text) => {
-                    let Ok(frame) = serde_json::from_str::<Value>(text.as_str()) else {
-                        return Err(Error::SimpleX("invalid frame".into()));
-                    };
-                    if frame.get("corrId").and_then(Value::as_str) != Some(corr_id.as_str()) {
-                        continue;
+                    if let Some(resp) = frame.answer(text.as_str())? {
+                        let _ = ws.close(None);
+                        return Ok(resp);
                     }
-                    let resp = frame.get("resp").cloned();
-                    let resp = resp.ok_or_else(|| Error::SimpleX("no resp in answer".into()))?;
-                    let _ = ws.close(None);
-                    return Ok(resp);
                 }
-                tungstenite::Message::Close(_) => return Err(Error::SimpleX("closed".into())),
+                tungstenite::Message::Close(_) => {
+                    return Err(Error::SimpleX("closed".into()).into())
+                }
                 _ => {}
             }
         }
     }
 }
 
-impl From<std::io::Error> for Error {
-    fn from(e: std::io::Error) -> Error {
-        let timed_out = matches!(
-            e.kind(),
-            std::io::ErrorKind::TimedOut | std::io::ErrorKind::WouldBlock
-        );
-        Error::SimpleX(if timed_out { "timeout" } else { "io" }.into())
+/// Why a call failed: an [`Error`], or trouble of the socket's that becomes
+/// one naming its type.
+enum Broken {
+    Said(Error),
+    Socket(tungstenite::Error),
+}
+
+impl Broken {
+    fn error(self) -> Error {
+        let kind = match self {
+            Broken::Said(why) => return why,
+            Broken::Socket(tungstenite::Error::Io(why)) => match why.kind() {
+                std::io::ErrorKind::TimedOut | std::io::ErrorKind::WouldBlock => "timeout",
+                _ => "io",
+            },
+            Broken::Socket(
+                tungstenite::Error::ConnectionClosed | tungstenite::Error::AlreadyClosed,
+            ) => "closed",
+            Broken::Socket(tungstenite::Error::Tls(_)) => "tls",
+            Broken::Socket(tungstenite::Error::Capacity(_)) => "capacity",
+            Broken::Socket(tungstenite::Error::Protocol(_)) => "protocol",
+            Broken::Socket(tungstenite::Error::WriteBufferFull(_)) => "write-buffer-full",
+            Broken::Socket(tungstenite::Error::Utf8(_)) => "utf8",
+            Broken::Socket(tungstenite::Error::AttackAttempt) => "attack",
+            Broken::Socket(tungstenite::Error::Url(_)) => "url",
+            Broken::Socket(_) => "error",
+        };
+        Error::SimpleX(kind.into())
     }
 }
 
-impl From<tungstenite::Error> for Error {
-    fn from(e: tungstenite::Error) -> Error {
-        let error_type = match e {
-            tungstenite::Error::Io(io) => return Error::from(io),
-            tungstenite::Error::ConnectionClosed | tungstenite::Error::AlreadyClosed => "closed",
-            tungstenite::Error::Tls(_) => "tls",
-            tungstenite::Error::Capacity(_) => "capacity",
-            tungstenite::Error::Protocol(_) => "protocol",
-            tungstenite::Error::WriteBufferFull(_) => "write-buffer-full",
-            tungstenite::Error::Utf8(_) => "utf8",
-            tungstenite::Error::AttackAttempt => "attack",
-            tungstenite::Error::Url(_) => "url",
-            _ => "error",
-        };
-        Error::SimpleX(error_type.into())
+impl From<Error> for Broken {
+    fn from(why: Error) -> Broken {
+        Broken::Said(why)
+    }
+}
+
+impl From<std::io::Error> for Broken {
+    fn from(why: std::io::Error) -> Broken {
+        Broken::Socket(why.into())
+    }
+}
+
+impl From<tungstenite::Error> for Broken {
+    fn from(why: tungstenite::Error) -> Broken {
+        Broken::Socket(why)
     }
 }
 
@@ -127,7 +142,7 @@ impl Bridge<WsTransport> {
         if addr.is_empty() {
             return None;
         }
-        if WsTransport::loopback(&addr).is_none() {
+        if Loopback::parse(&addr).is_none() {
             tracing::warn!(
                 "LOSOS_SUPER_DUPER_SECURE_API is not loopback; super duper secure messaging is off"
             );

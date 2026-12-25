@@ -234,7 +234,7 @@ außerhalb dieses Formats.
 Eine App von einer Box, die Apps noch auf Podman ausgeführt hat, wird beim
 ersten Start der neuen Version einmal verschoben, samt Daten und Port.
 
-Die Regeln stehen in `backend/src/compose.rs`, die Units in `modules/apps/`,
+Die Regeln stehen in `backend/apps-core/src/compose/`, die Units in `modules/apps/`,
 und `losos-stack` in `modules/stacks.nix` schickt einen Stack an Docker und
 prüft, ob er läuft. `nix/tests/apps.nix` startet eine Box und führt darauf
 eine App jeder Art aus, `nix/tests/apps-update.nix` aktualisiert eine, macht

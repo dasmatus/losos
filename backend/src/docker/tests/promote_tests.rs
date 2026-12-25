@@ -1,23 +1,8 @@
-//! Which workers the managers promote to keep three ([`Voter`]).
+//! What a leader does to keep three managers (`keep_managers`).
 
 use super::fake;
-use crate::docker::promote::Voter;
 use crate::docker::NodeWish;
 use serde_json::{json, Value};
-
-/// A node as `/nodes` lists it; `raft` is whether Raft has it.
-fn node(name: &str, role: &str, state: &str, raft: bool) -> Value {
-    let mut node = json!({
-        "ID": format!("id-{name}"),
-        "Description": {"Hostname": name},
-        "Spec": {"Role": role, "Availability": "active"},
-        "Status": {"State": state},
-    });
-    if raft {
-        node["ManagerStatus"] = json!({"Reachability": "reachable"});
-    }
-    node
-}
 
 fn wish(name: &str, availability: &'static str) -> NodeWish {
     NodeWish {
@@ -26,74 +11,6 @@ fn wish(name: &str, availability: &'static str) -> NodeWish {
         labels: std::collections::BTreeMap::default(),
         availability,
     }
-}
-
-fn promoted(nodes: &[Value], wishes: &[NodeWish]) -> Vec<String> {
-    let nodes: Vec<Voter> = nodes.iter().map(Voter::read).collect();
-    Voter::to_promote(&nodes, wishes)
-        .into_iter()
-        .map(|voter| voter.id)
-        .collect()
-}
-
-fn two_managers() -> Vec<Value> {
-    vec![
-        node("alpha", "manager", "ready", true),
-        node("beta", "manager", "ready", true),
-    ]
-}
-
-#[test]
-fn a_half_joined_manager_does_not_hold_its_boxs_worker_back() {
-    let mut nodes = two_managers();
-    let mut ghost = node("gamma", "manager", "down", false);
-    ghost["ID"] = json!("id-ghost");
-    nodes.push(ghost);
-    nodes.push(node("gamma", "worker", "ready", false));
-    assert_eq!(promoted(&nodes, &[wish("gamma", "active")]), ["id-gamma"]);
-}
-
-#[test]
-fn three_managers_promote_nobody_even_while_one_reboots() {
-    let mut nodes = two_managers();
-    nodes.push(node("delta", "manager", "down", true));
-    nodes.push(node("gamma", "worker", "ready", false));
-    let nobody: [String; 0] = [];
-    assert_eq!(promoted(&nodes, &[wish("gamma", "active")]), nobody);
-}
-
-#[test]
-fn a_promotion_under_way_counts() {
-    let mut nodes = two_managers();
-    nodes.push(node("delta", "manager", "ready", false));
-    nodes.push(node("gamma", "worker", "ready", false));
-    let nobody: [String; 0] = [];
-    assert_eq!(promoted(&nodes, &[wish("gamma", "active")]), nobody);
-}
-
-#[test]
-fn only_ready_active_workers_with_an_offer_go_lowest_name_first() {
-    let mut paused = node("bravo", "worker", "ready", false);
-    paused["Spec"]["Availability"] = json!("pause");
-    let nodes = [
-        node("alpha", "manager", "ready", true),
-        node("zeta", "worker", "ready", false),
-        paused,
-        node("charlie", "worker", "down", false),
-        node("delta", "worker", "ready", false),
-        node("echo", "worker", "ready", false),
-        node("foxtrot", "worker", "ready", false),
-        node("golf", "worker", "ready", false),
-    ];
-    let wishes = [
-        wish("zeta", "active"),
-        wish("golf", "active"),
-        wish("foxtrot", "active"),
-        wish("echo", "drain"),
-        wish("charlie", "active"),
-        wish("bravo", "active"),
-    ];
-    assert_eq!(promoted(&nodes, &wishes), ["id-foxtrot", "id-golf"]);
 }
 
 /// `/nodes` with alpha leading, beta beside it and gamma a spare worker.

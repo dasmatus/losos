@@ -1,0 +1,24 @@
+{
+  "backend/secure-chat-core/src/answer.rs": {
+    "open-field": 1
+  },
+  "backend/secure-chat-core/src/bridge.rs": {
+    "open-field": 2
+  },
+  "backend/secure-chat-core/src/check.rs": {
+    "open-field": 7
+  },
+  "backend/secure-chat-core/src/parse.rs": {
+    "open-field": 1
+  },
+  "backend/secure-chat-core/src/shapes.rs": {
+    "open-field": 12
+  },
+  "backend/secure-chat-core/src/users.rs": {
+    "open-field": 1
+  },
+  "backend/secure-chat-core/src/wire.rs": {
+    "inline-test": 1,
+    "open-field": 1
+  }
+}

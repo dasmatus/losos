@@ -2,6 +2,13 @@
   "backend/jobs/src/ask.rs": {
     "open-field": 7
   },
+  "backend/jobs/src/boxes.rs": {
+    "inline-test": 1,
+    "open-field": 5
+  },
+  "backend/jobs/src/history.rs": {
+    "inline-test": 1
+  },
   "backend/jobs/src/logs.rs": {
     "open-field": 2
   },

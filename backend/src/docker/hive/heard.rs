@@ -26,8 +26,7 @@ impl HiveSwarm {
                 tracing::debug!(box_name = %name, "swarm: an offer that does not verify");
                 continue;
             };
-            let fresh =
-                signed.check_time(now, None).is_ok() && signed.at >= now - Self::fresh_secs();
+            let fresh = signed.check_time(now, None).is_ok() && Offer::is_fresh(signed.at, now);
             if signed.box_name != name || !fresh {
                 continue;
             }

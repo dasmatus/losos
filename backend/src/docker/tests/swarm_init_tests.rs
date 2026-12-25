@@ -42,16 +42,3 @@ fn init_reports_a_network_creation_failure() {
     assert!(error.contains("POST /networks/create"), "{error}");
     assert!(error.contains("overlay driver refused"), "{error}");
 }
-
-#[test]
-fn a_join_needs_a_host_port_manager_and_a_token() {
-    let joined = crate::docker::mesh::Mesh::validate_join(" 192.168.1.2:2377 ", " tok ").unwrap();
-    assert_eq!(joined, ("192.168.1.2:2377".to_string(), "tok".to_string()));
-    for bad in ["", "192.168.1.2", "host:port", ":2377"] {
-        assert!(
-            crate::docker::mesh::Mesh::validate_join(bad, "tok").is_err(),
-            "{bad}"
-        );
-    }
-    assert!(crate::docker::mesh::Mesh::validate_join("192.168.1.2:2377", "  ").is_err());
-}

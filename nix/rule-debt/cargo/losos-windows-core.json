@@ -1,0 +1,23 @@
+{
+  "backend/windows-core/src/account.rs": {
+    "inline-test": 1,
+    "open-field": 10
+  },
+  "backend/windows-core/src/closing.rs": {
+    "inline-test": 1
+  },
+  "backend/windows-core/src/nt.rs": {
+    "inline-test": 1
+  },
+  "backend/windows-core/src/ready.rs": {
+    "open-field": 5
+  },
+  "backend/windows-core/src/samba.rs": {
+    "inline-test": 1,
+    "open-field": 3
+  },
+  "backend/windows-core/src/userdb.rs": {
+    "inline-test": 1,
+    "open-field": 2
+  }
+}

@@ -2,7 +2,7 @@
 //! worker runs.
 
 use losos_ctl::fake::FakeLosos;
-use losos_ctl::store::{self, InstallRequest, StoreKind};
+use losos_ctl::store::{self, InstallRequest};
 use serde_json::{json, Value};
 
 fn install_doc(item: &str, target: &str) -> Value {
@@ -82,55 +82,4 @@ fn every_curated_entry_resolves_to_something_the_sync_worker_runs() {
             launch.package
         );
     }
-}
-
-#[test]
-fn install_references_translate_to_the_sync_workers_runtimes() {
-    let item = |kind, install_ref: &str| store::StoreItem {
-        id: "x".into(),
-        kind,
-        name: "x".into(),
-        summary: String::new(),
-        source: "LosOS".into(),
-        publisher: "x".into(),
-        verified: None,
-        category: None,
-        install_ref: install_ref.into(),
-        icon_url: None,
-    };
-    let runs = |kind, raw: &str| {
-        store::Launch::of(&item(kind, raw)).map(|l| (l.runtime.as_str(), l.package))
-    };
-    assert_eq!(
-        runs(StoreKind::Mcp, "npm:@scope/pkg@1.2.3"),
-        Some(("npm", "@scope/pkg@1.2.3".into()))
-    );
-    assert_eq!(
-        runs(StoreKind::Mcp, "pypi:mcp-server-time"),
-        Some(("pip", "mcp-server-time".into()))
-    );
-    assert_eq!(
-        runs(StoreKind::Mcp, "local:npx -y local-notes"),
-        Some(("npm", "local-notes".into()))
-    );
-    assert_eq!(
-        runs(StoreKind::Mcp, "uvx mcp-server-fetch"),
-        Some(("pip", "mcp-server-fetch".into()))
-    );
-    assert_eq!(
-        runs(StoreKind::Mcp, "docker:ghcr.io/acme/mcp:1"),
-        Some(("oci", "ghcr.io/acme/mcp:1".into()))
-    );
-    assert_eq!(runs(StoreKind::Mcp, "https://github.com/acme/mcp"), None);
-    assert_eq!(runs(StoreKind::Mcp, "registry:abc"), None);
-    assert_eq!(runs(StoreKind::Mcp, "npm:bad name; rm -rf /"), None);
-    assert_eq!(
-        runs(StoreKind::Service, "postgres:latest"),
-        Some(("dockerhub", "docker.io/library/postgres:latest".into()))
-    );
-    assert_eq!(
-        runs(StoreKind::Service, "bitnami/redis"),
-        Some(("dockerhub", "docker.io/bitnami/redis:latest".into()))
-    );
-    assert_eq!(runs(StoreKind::Service, "../../etc:latest"), None);
 }

@@ -61,10 +61,3 @@ fn a_second_step_at_sign_in_keeps_the_share_closed() {
     let status = b.w.status(&plain);
     assert!(status.ready && !status.held, "{status:?}");
 }
-
-#[test]
-fn names_smb_conf_keeps_for_itself_get_a_suffix() {
-    assert_eq!(Windows::share_name("homes"), "homes-files");
-    assert_eq!(Windows::share_name("global"), "global-files");
-    assert_eq!(Windows::share_name("eva"), "eva");
-}

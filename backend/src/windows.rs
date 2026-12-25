@@ -1,112 +1,31 @@
 //! Each person's LosOS Cloud files as a Windows network share, signed in to
-//! with their LosOS name and password (`modules/windows.nix`).
-//!
-//! Samba serves the shares and answers the sign-in. A Windows sign-in is
-//! NTLM, which the server can only check against the NT hash of the
-//! password (MD4 of its UTF-16), never against the argon2id hash LosOS Login
-//! keeps. So this daemon makes the NT hash whenever a password passes
-//! through it in the clear (an account made, a password set, a password
-//! checked: [`crate::people::People`] calls [`Windows::learn`]), and writes
-//! everything Samba reads from the people file:
-//!
-//!   * `smbpasswd`, Samba's password file, one line per person who is ready
-//!     (root's, 0600);
-//!   * `shares.conf`, one share per ready person, named after them, holding
-//!     their LosOS Cloud files (`<cloud>/<login>/files`), every file
-//!     touched as the cloud's own user so the cloud sees it as its own;
-//!   * `users.map`, which turns the name a person types into the account
-//!     Samba knows them by, `losos-win-<name>`. The prefix keeps a person
-//!     called `root` or `nginx` from naming a real account;
-//!   * `/run/userdb/losos-win-<name>.user`, the Unix account Samba insists
-//!     every one of its users has, as a systemd userdb record: nothing on
-//!     the box can sign in as it, and it is gone at the next boot until this
-//!     daemon writes it again.
-//!
-//! A person is ready while the NT hash was made from the password they have
-//! now: `learned.json` keeps, per person, the argon2id hash it was learned
-//! next to. A password changed anywhere else, an account disabled, locked
-//! or removed, and their line is gone from Samba at the next write. A
-//! person who signs in with a second step never gets one: NTLM checks the
-//! password alone, so for them the share would skip that step.
-//!
-//! The owner's files are the `notshared` account's in LosOS Cloud, as on
-//! every other door (`modules/app-sign-in.nix`).
+//! with their LosOS name and password (`modules/windows.nix`). The hashes,
+//! the shares and who may have one are `losos_windows_core`; this is the
+//! part that keeps them in files and tells Samba.
 
-use std::collections::{BTreeMap, BTreeSet};
-use std::fmt::Write as _;
-use std::io::Write;
-use std::os::unix::fs::{MetadataExt, OpenOptionsExt};
-use std::path::{Path, PathBuf};
-use std::sync::{Mutex, PoisonError};
+mod files;
+mod folder;
+mod revoke;
+mod smbd;
+#[cfg(test)]
+mod tests;
 
-use serde::{Deserialize, Serialize};
+use std::os::unix::fs::MetadataExt;
+use std::path::PathBuf;
+use std::sync::{Mutex, MutexGuard, PoisonError};
 
+pub use losos_windows_core::{Account, Status};
+use losos_windows_core::{Closing, Groups, Learned, Ready, Samba};
+
+use self::files::File;
+use self::folder::Home;
 use crate::people::{MARKS, OWNER};
 use crate::setup::Secret;
 
-mod revoke;
-mod smbd;
-
-/// The prefix of the accounts Samba knows people by.
-pub const ACCOUNT_PREFIX: &str = "losos-win-";
-/// The owner's login in LosOS Cloud.
-const OWNER_LOGIN: &str = "notshared";
-/// Names smb.conf gives a meaning of its own.
-const SPECIAL_SECTIONS: [&str; 3] = ["global", "homes", "printers"];
-
-/// One person as the people file has them, for [`Windows::sync`].
-#[derive(Debug, Clone)]
-pub struct Account {
-    pub name: String,
-    pub display_name: String,
-    pub groups: Vec<String>,
-    pub disabled: bool,
-    /// The argon2id hash LosOS Login checks.
-    pub hash: String,
-}
-
-impl Account {
-    fn may_use(&self) -> bool {
-        !self.disabled && !self.held()
-    }
-
-    /// Whether a password alone may not open the share for them: they
-    /// sign in with a second step, which NTLM cannot ask for, or a rule
-    /// holds them to their own account.
-    fn held(&self) -> bool {
-        self.groups.iter().any(|g| MARKS.contains(&g.as_str()))
-    }
-
-    fn login(&self) -> &str {
-        if self.groups.iter().any(|g| g == OWNER) {
-            OWNER_LOGIN
-        } else {
-            &self.name
-        }
-    }
-}
-
-#[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq)]
-struct Learned {
-    /// The argon2id hash the person had when the NT hash was made.
-    argon: String,
-    /// Upper-case hex, as Samba writes it.
-    nt: String,
-}
-
-/// What the Account pane shows a person about their Windows sign-in.
-#[derive(Debug, Clone, PartialEq, Serialize)]
-#[serde(rename_all = "camelCase")]
-pub struct Status {
-    /// Whether Windows takes their LosOS password now.
-    pub ready: bool,
-    /// Whether the share stays closed to them however often the box sees
-    /// their password: a second step at sign-in, or a hold.
-    pub held: bool,
-    /// The share's name, under `\\<box>\`.
-    pub share: String,
-}
-
+/// The files Samba reads, written from the people file. Samba signs people
+/// in with NTLM, which needs the NT hash of the password and cannot use the
+/// argon2id one, so that is made whenever a password passes through lososd
+/// in the clear ([`crate::people::People`] calls [`Windows::learn`]).
 pub struct Windows {
     dir: PathBuf,
     userdb: PathBuf,
@@ -114,18 +33,18 @@ pub struct Windows {
     smbcontrol: Option<PathBuf>,
     /// Shares taken away whose open connections still have to be closed.
     /// Its lock is held around every write here.
-    closing: Mutex<BTreeSet<String>>,
+    closing: Mutex<Closing>,
 }
 
 impl Windows {
     /// From `LOSOS_WINDOWS_DIR` (`modules/windows.nix`); `None` while the
     /// share is off, so no password is ever turned into an NT hash then.
     pub fn from_env() -> Option<Windows> {
-        let dir = std::env::var_os("LOSOS_WINDOWS_DIR").filter(|d| !d.is_empty())?;
-        let var = |k: &str, d: &str| {
-            std::env::var_os(k)
-                .filter(|v| !v.is_empty())
-                .map_or_else(|| PathBuf::from(d), PathBuf::from)
+        let dir = std::env::var_os("LOSOS_WINDOWS_DIR").filter(|dir| !dir.is_empty())?;
+        let var = |name: &str, otherwise: &str| {
+            std::env::var_os(name)
+                .filter(|value| !value.is_empty())
+                .map_or_else(|| PathBuf::from(otherwise), PathBuf::from)
         };
         Some(Windows::new(
             PathBuf::from(dir),
@@ -151,38 +70,39 @@ impl Windows {
         }
     }
 
+    fn held(&self) -> MutexGuard<'_, Closing> {
+        self.closing.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    fn groups() -> Groups<'static> {
+        Groups {
+            owner: OWNER,
+            marks: &MARKS,
+        }
+    }
+
     fn learned_file(&self) -> PathBuf {
         self.dir.join("learned.json")
     }
 
-    fn read_learned(&self) -> BTreeMap<String, Learned> {
-        std::fs::read(self.learned_file())
-            .ok()
-            .and_then(|b| serde_json::from_slice(&b).ok())
-            .unwrap_or_default()
+    fn read_learned(&self) -> Learned {
+        let bytes = std::fs::read(self.learned_file());
+        bytes.map_or_else(|_| Learned::default(), |bytes| Learned::read(&bytes))
     }
 
-    /// The share's name for `name`.
-    #[must_use]
-    pub fn share_name(name: &str) -> String {
-        if SPECIAL_SECTIONS.contains(&name) {
-            format!("{name}-files")
-        } else {
-            name.to_string()
-        }
+    fn write_learned(&self, bytes: &[u8]) -> anyhow::Result<()> {
+        std::fs::create_dir_all(&self.dir)?;
+        File::Private.write(&self.learned_file(), bytes)
     }
 
     /// Where `account` stands.
     pub(crate) fn status(&self, account: &Account) -> Status {
-        let _g = self.closing.lock().unwrap_or_else(PoisonError::into_inner);
-        let learned = self.read_learned();
+        let _guard = self.held();
+        let groups = Self::groups();
         Status {
-            ready: account.may_use()
-                && learned
-                    .get(&account.name)
-                    .is_some_and(|l| l.argon == account.hash),
-            held: account.held(),
-            share: Self::share_name(&account.name),
+            ready: groups.may_use(account) && self.read_learned().knows(account),
+            held: groups.held(account),
+            share: Account::share_name(&account.name),
         }
     }
 
@@ -190,31 +110,18 @@ impl Windows {
     /// one kept is already for that password. Then [`Windows::sync`].
     pub fn learn(&self, account: &Account, secret: &Secret, everyone: &[Account]) {
         {
-            let _g = self.closing.lock().unwrap_or_else(PoisonError::into_inner);
+            let _guard = self.held();
             let mut learned = self.read_learned();
-            if learned
-                .get(&account.name)
-                .is_some_and(|l| l.argon == account.hash)
-            {
+            if !learned.learn(account, secret.expose()) {
                 return;
             }
-            learned.insert(
-                account.name.clone(),
-                Learned {
-                    argon: account.hash.clone(),
-                    nt: hex_upper(&nt_hash(secret.expose())),
-                },
-            );
-            if let Err(e) = self.write_private(
-                &self.learned_file(),
-                &serde_json::to_vec_pretty(&learned).unwrap_or_default(),
-            ) {
-                tracing::error!(error = ?e, "the Windows sign-in could not be kept");
+            if let Err(why) = self.write_learned(&learned.to_bytes().unwrap_or_default()) {
+                tracing::error!(error = ?why, "the Windows sign-in could not be kept");
                 return;
             }
         }
-        if let Err(e) = self.sync(everyone) {
-            tracing::error!(error = ?e, "an old Windows sign-in is still open");
+        if let Err(why) = self.sync(everyone) {
+            tracing::error!(error = ?why, "an old Windows sign-in is still open");
         }
     }
 
@@ -224,491 +131,44 @@ impl Windows {
     /// # Errors
     /// When Samba could not be kept from an access that was taken away.
     pub fn sync(&self, everyone: &[Account]) -> anyhow::Result<()> {
-        let mut closing = self.closing.lock().unwrap_or_else(PoisonError::into_inner);
+        let mut closing = self.held();
         let mut learned = self.read_learned();
-        // Forget the hashes of people who are gone or changed their
-        // password since: nothing may open a share with an old password.
-        let before = learned.len();
-        learned.retain(|name, l| {
-            everyone
-                .iter()
-                .any(|a| a.name == *name && a.hash == l.argon)
-        });
-        let ready: Vec<(&Account, &Learned)> = everyone
-            .iter()
-            .filter(|a| a.may_use())
-            .filter_map(|a| learned.get(&a.name).map(|l| (a, l)))
-            .collect();
+        let forgot = learned.revoke(everyone);
+        let ready = Ready::among(everyone, &learned, Self::groups());
         self.revoke(&ready, &mut closing)?;
-        let forgot = learned.len() != before;
-        if let Err(e) = self.provide(&ready, forgot.then_some(&learned)) {
-            tracing::error!(error = ?e, "the Windows shares could not be written");
+        if let Err(why) = self.provide(&ready, forgot.then_some(&learned)) {
+            tracing::error!(error = ?why, "the Windows shares could not be written");
         }
         Ok(())
     }
 
     /// Write what the people in `ready` need, and `learned` when it changed.
-    fn provide(
-        &self,
-        ready: &[(&Account, &Learned)],
-        learned: Option<&BTreeMap<String, Learned>>,
-    ) -> anyhow::Result<()> {
+    fn provide(&self, ready: &[Ready<'_>], learned: Option<&Learned>) -> anyhow::Result<()> {
         std::fs::create_dir_all(&self.dir)?;
         if let Some(learned) = learned {
-            self.write_private(&self.learned_file(), &serde_json::to_vec_pretty(learned)?)?;
+            self.write_learned(&learned.to_bytes()?)?;
         }
 
         // The cloud's own user, who owns its store and every file in it.
         let store = std::fs::metadata(&self.cloud)?;
-        let (uid, gid) = (store.uid(), store.gid());
-
+        for person in ready {
+            Home::of(&self.cloud, person.login).ensure(store.uid(), store.gid())?;
+        }
         let now = std::time::SystemTime::now()
             .duration_since(std::time::UNIX_EPOCH)
-            .map_or(0, |d| d.as_secs());
-        let mut passwd = String::new();
-        let mut map = String::new();
-        let mut shares =
-            String::from("# Written by lososd (backend/src/windows.rs) from the people file.\n");
-        for (i, (account, l)) in ready.iter().enumerate() {
-            let user = format!("{ACCOUNT_PREFIX}{}", account.name);
-            let own = account_uid(i);
-            let _ = writeln!(
-                passwd,
-                "{user}:{own}:XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX:{}:[U          ]:LCT-{now:08X}:",
-                l.nt
-            );
-            let _ = writeln!(map, "{user} = {}", account.name);
-            let files = self.cloud.join(account.login()).join("files");
-            self.ensure_files(&files, uid, gid)?;
-            let _ = write!(
-                shares,
-                "\n[{}]\n  comment = LosOS Cloud\n  path = {}\n  valid users = +{user}\n  read only = no\n  server smb encrypt = desired\n{SHARE_COMMON}",
-                Self::share_name(&account.name),
-                files.display()
-            );
-        }
-        // smb.conf includes this file from inside [global], and what follows
-        // the include would land in the last share. Going back to [global]
-        // keeps the rest of the settings global, but a share takes its
-        // defaults when it is read, so each share carries its own above.
-        shares.push_str("\n[global]\n");
+            .map_or(0, |since| since.as_secs());
+        let samba = Samba::of(ready, now, |person| {
+            let home = Home::of(&self.cloud, person.login);
+            home.files().display().to_string()
+        });
         let mut changed = false;
-        changed |= Self::replace(&self.dir.join("smbpasswd"), passwd.as_bytes(), 0o600)?;
-        changed |= Self::replace(&self.dir.join("users.map"), map.as_bytes(), 0o644)?;
-        changed |= Self::replace(&self.dir.join("shares.conf"), shares.as_bytes(), 0o644)?;
+        changed |= File::Private.replace(&self.dir.join("smbpasswd"), samba.passwd.as_bytes())?;
+        changed |= File::Public.replace(&self.dir.join("users.map"), samba.users.as_bytes())?;
+        changed |= File::Public.replace(&self.dir.join("shares.conf"), samba.shares.as_bytes())?;
         changed |= self.write_userdb(ready)?;
         if changed {
             self.smbd().reload();
         }
         Ok(())
-    }
-
-    /// The person's files folder, made for someone who never opened LosOS
-    /// Cloud yet; the cloud picks a new home up as it appears.
-    fn ensure_files(&self, files: &Path, uid: u32, gid: u32) -> anyhow::Result<()> {
-        use std::os::unix::fs::DirBuilderExt;
-        if files.is_dir() {
-            return Ok(());
-        }
-        let home = files.parent().unwrap_or(&self.cloud);
-        // Made under a dot name and moved into place once they are LosOS
-        // Cloud's: the cloud watches a new folder the moment it appears
-        // (cloud/watch.rs), and one still root's would be refused.
-        let (stage, target) = if home.is_dir() {
-            (home.join(".files-new"), files)
-        } else {
-            let login = home
-                .file_name()
-                .and_then(|n| n.to_str())
-                .unwrap_or_default();
-            (self.cloud.join(format!(".new-{login}")), home)
-        };
-        let _ = std::fs::remove_dir_all(&stage);
-        let mut made = vec![stage.clone()];
-        if target == home {
-            made.push(stage.join("files"));
-        }
-        for dir in &made {
-            std::fs::DirBuilder::new().mode(0o700).create(dir)?;
-            std::os::unix::fs::chown(dir, Some(uid), Some(gid))?;
-        }
-        std::fs::rename(&stage, target)?;
-        Ok(())
-    }
-
-    fn write_userdb(&self, ready: &[(&Account, &Learned)]) -> anyhow::Result<bool> {
-        std::fs::create_dir_all(&self.userdb)?;
-        let mut changed = false;
-        let mut keep = Vec::new();
-        for (i, (account, _)) in ready.iter().enumerate() {
-            let user = format!("{ACCOUNT_PREFIX}{}", account.name);
-            let id = account_uid(i);
-            let record = serde_json::json!({
-                "userName": user,
-                "uid": id,
-                "gid": id,
-                "realName": account.display_name,
-                "homeDirectory": "/var/empty",
-                "shell": "/run/current-system/sw/bin/nologin",
-                "disposition": "regular",
-                "locked": true,
-            });
-            let file = format!("{user}.user");
-            changed |= Self::replace(
-                &self.userdb.join(&file),
-                &serde_json::to_vec(&record)?,
-                0o644,
-            )?;
-            // Each account has a group of its own, which is what the share
-            // names: Samba's share list matches a person by group, not by
-            // user name.
-            let group = format!("{user}.group");
-            changed |= Self::replace(
-                &self.userdb.join(&group),
-                &serde_json::to_vec(&serde_json::json!({ "groupName": user, "gid": id }))?,
-                0o644,
-            )?;
-            // A lookup by number, which Samba makes at every sign-in, finds
-            // a record only through `<uid>.user` and `<gid>.group`.
-            for (target, link) in [
-                (&file, format!("{id}.user")),
-                (&group, format!("{id}.group")),
-            ] {
-                let path = self.userdb.join(&link);
-                if std::fs::read_link(&path).ok().as_deref() != Some(Path::new(target)) {
-                    let _ = std::fs::remove_file(&path);
-                    std::os::unix::fs::symlink(target, &path)?;
-                    changed = true;
-                }
-                keep.push(link);
-            }
-            keep.push(file);
-            keep.push(group);
-        }
-        for entry in std::fs::read_dir(&self.userdb)?.flatten() {
-            let name = entry.file_name().to_string_lossy().into_owned();
-            let ours = name.starts_with(ACCOUNT_PREFIX)
-                || std::fs::read_link(entry.path())
-                    .is_ok_and(|t| t.to_string_lossy().starts_with(ACCOUNT_PREFIX));
-            let record = matches!(name.rsplit_once('.'), Some((_, "user" | "group")));
-            if ours && record && !keep.contains(&name) {
-                std::fs::remove_file(entry.path())?;
-                changed = true;
-            }
-        }
-        Ok(changed)
-    }
-
-    /// Replace `path` with `bytes` unless it already holds them.
-    fn replace(path: &Path, bytes: &[u8], mode: u32) -> anyhow::Result<bool> {
-        if std::fs::read(path).is_ok_and(|b| b == bytes) {
-            return Ok(false);
-        }
-        Self::write_file(path, bytes, mode)?;
-        Ok(true)
-    }
-
-    fn write_private(&self, path: &Path, bytes: &[u8]) -> anyhow::Result<()> {
-        std::fs::create_dir_all(&self.dir)?;
-        Self::write_file(path, bytes, 0o600)
-    }
-
-    fn write_file(path: &Path, bytes: &[u8], mode: u32) -> anyhow::Result<()> {
-        use std::os::unix::fs::PermissionsExt;
-        let name = path
-            .file_name()
-            .map_or_default(|n| n.to_string_lossy().into_owned());
-        let tmp = path.with_file_name(format!(".{name}.tmp"));
-        {
-            let mut f = std::fs::OpenOptions::new()
-                .create(true)
-                .write(true)
-                .truncate(true)
-                .mode(mode)
-                .open(&tmp)?;
-            f.write_all(bytes)?;
-            f.sync_all()?;
-        }
-        std::fs::set_permissions(&tmp, std::fs::Permissions::from_mode(mode))?;
-        std::fs::rename(&tmp, path)?;
-        Ok(())
-    }
-}
-
-fn hex_upper(bytes: &[u8]) -> String {
-    crate::io_backend::hex(bytes).to_uppercase()
-}
-
-/// The NT hash: MD4 of the password in UTF-16LE.
-pub fn nt_hash(password: &str) -> [u8; 16] {
-    let bytes: Vec<u8> = password.encode_utf16().flat_map(u16::to_le_bytes).collect();
-    md4(&bytes)
-}
-
-/// MD4 (RFC 1320). Here only because NTLM is built on it; nothing else on
-/// the box may use it.
-fn md4(input: &[u8]) -> [u8; 16] {
-    let mut msg = input.to_vec();
-    let bit_len = (input.len() as u64).wrapping_mul(8);
-    msg.push(0x80);
-    while msg.len() % 64 != 56 {
-        msg.push(0);
-    }
-    msg.extend_from_slice(&bit_len.to_le_bytes());
-
-    let mut state: [u32; 4] = [0x6745_2301, 0xefcd_ab89, 0x98ba_dcfe, 0x1032_5476];
-    let round1 = |u: u32, v: u32, t: u32| (u & v) | (!u & t);
-    let round2 = |u: u32, v: u32, t: u32| (u & v) | (u & t) | (v & t);
-    let round3 = |u: u32, v: u32, t: u32| u ^ v ^ t;
-    for block in msg.as_chunks::<64>().0 {
-        let mut words = [0u32; 16];
-        for (base, word) in block.as_chunks::<4>().0.iter().enumerate() {
-            words[base] = u32::from_le_bytes(*word);
-        }
-        let [mut a, mut b, mut c, mut d] = state;
-        for &base in &[0usize, 4, 8, 12] {
-            a = a
-                .wrapping_add(round1(b, c, d))
-                .wrapping_add(words[base])
-                .rotate_left(3);
-            d = d
-                .wrapping_add(round1(a, b, c))
-                .wrapping_add(words[base + 1])
-                .rotate_left(7);
-            c = c
-                .wrapping_add(round1(d, a, b))
-                .wrapping_add(words[base + 2])
-                .rotate_left(11);
-            b = b
-                .wrapping_add(round1(c, d, a))
-                .wrapping_add(words[base + 3])
-                .rotate_left(19);
-        }
-        for &base in &[0usize, 1, 2, 3] {
-            let constant = 0x5a82_7999u32;
-            a = a
-                .wrapping_add(round2(b, c, d))
-                .wrapping_add(words[base])
-                .wrapping_add(constant)
-                .rotate_left(3);
-            d = d
-                .wrapping_add(round2(a, b, c))
-                .wrapping_add(words[base + 4])
-                .wrapping_add(constant)
-                .rotate_left(5);
-            c = c
-                .wrapping_add(round2(d, a, b))
-                .wrapping_add(words[base + 8])
-                .wrapping_add(constant)
-                .rotate_left(9);
-            b = b
-                .wrapping_add(round2(c, d, a))
-                .wrapping_add(words[base + 12])
-                .wrapping_add(constant)
-                .rotate_left(13);
-        }
-        for &base in &[0usize, 2, 1, 3] {
-            let constant = 0x6ed9_eba1u32;
-            a = a
-                .wrapping_add(round3(b, c, d))
-                .wrapping_add(words[base])
-                .wrapping_add(constant)
-                .rotate_left(3);
-            d = d
-                .wrapping_add(round3(a, b, c))
-                .wrapping_add(words[base + 8])
-                .wrapping_add(constant)
-                .rotate_left(9);
-            c = c
-                .wrapping_add(round3(d, a, b))
-                .wrapping_add(words[base + 4])
-                .wrapping_add(constant)
-                .rotate_left(11);
-            b = b
-                .wrapping_add(round3(c, d, a))
-                .wrapping_add(words[base + 12])
-                .wrapping_add(constant)
-                .rotate_left(15);
-        }
-        state[0] = state[0].wrapping_add(a);
-        state[1] = state[1].wrapping_add(b);
-        state[2] = state[2].wrapping_add(c);
-        state[3] = state[3].wrapping_add(d);
-    }
-    let mut out = [0u8; 16];
-    for (base, word) in state.iter().enumerate() {
-        out[base * 4..base * 4 + 4].copy_from_slice(&word.to_le_bytes());
-    }
-    out
-}
-
-/// What every share carries: every file as LosOS Cloud's own user, as
-/// private as the cloud keeps them, and nothing reached through a link.
-/// Per share, not in [global], where it would also make IPC$ (and with it
-/// the share list) see every person as that user.
-const SHARE_COMMON: &str = "  force user = losos-cloud
-  force group = losos-cloud
-  create mask = 0600
-  force create mode = 0600
-  directory mask = 0700
-  force directory mode = 0700
-  follow symlinks = no
-  wide links = no
-";
-
-/// The Unix uid and gid of the `i`th ready person's account. Each has its
-/// own: Samba
-/// turns a file owner's uid into a Windows SID through its password file,
-/// and two accounts on one uid made the cloud's files belong to whichever
-/// came first, so the other was refused their own folder. Files stay the
-/// cloud's (`force user`); the cloud's uid is in no Samba account at all.
-/// Below systemd-homed's range (60001 and up), above every account NixOS
-/// makes.
-fn account_uid(i: usize) -> u32 {
-    59000 + u32::try_from(i).expect("fewer accounts than fit a uid")
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-    use crate::people::{LOCKED, TWO_FACTOR};
-    #[cfg(test)]
-    mod share_lifecycle;
-    #[cfg(test)]
-    mod share_revoked;
-
-    fn hex(b: &[u8]) -> String {
-        crate::io_backend::hex(b)
-    }
-
-    #[test]
-    fn md4_matches_rfc_1320() {
-        for (input, want) in [
-            ("", "31d6cfe0d16ae931b73c59d7e0c089c0"),
-            ("a", "bde52cb31de33e46245e05fbdbd6fb24"),
-            ("abc", "a448017aaf21d8525fc10ae87aa6729d"),
-            ("message digest", "d9130a8164549fe818874806e1c7014b"),
-            (
-                "12345678901234567890123456789012345678901234567890123456789012345678901234567890",
-                "e33b4ddc9c38f2199c3e7b164fcc0536",
-            ),
-        ] {
-            assert_eq!(hex(&md4(input.as_bytes())), want, "{input:?}");
-        }
-    }
-
-    #[test]
-    fn nt_hash_is_md4_of_utf16() {
-        // The value Samba's own `smbpasswd` writes for "password".
-        assert_eq!(
-            hex(&nt_hash("password")),
-            "8846f7eaee8fb117ad06bdd830b7586c"
-        );
-    }
-
-    struct Box_ {
-        _dir: assert_fs::TempDir,
-        w: Windows,
-        root: PathBuf,
-    }
-
-    fn setup() -> Box_ {
-        let dir = assert_fs::TempDir::new().unwrap();
-        let root = dir.path().to_path_buf();
-        std::fs::create_dir_all(root.join("cloud")).unwrap();
-        let w = Windows::new(
-            root.join("windows"),
-            root.join("userdb"),
-            root.join("cloud"),
-            None,
-        );
-        Box_ { _dir: dir, w, root }
-    }
-
-    fn account(name: &str, hash: &str, groups: &[&str]) -> Account {
-        Account {
-            name: name.into(),
-            display_name: name.to_uppercase(),
-            groups: groups.iter().map(ToString::to_string).collect(),
-            disabled: false,
-            hash: hash.into(),
-        }
-    }
-
-    fn read(path: PathBuf) -> String {
-        std::fs::read_to_string(path).unwrap_or_default()
-    }
-
-    #[test]
-    fn a_learned_password_opens_the_persons_cloud_files() {
-        let b = setup();
-        let matus = account("matus", "$argon-1", &[OWNER, "losos-admins"]);
-        let eva = account("eva", "$argon-2", &[]);
-        let all = [matus.clone(), eva.clone()];
-        assert!(!b.w.status(&matus).ready);
-        b.w.learn(&matus, &Secret::new("password"), &all);
-        assert!(b.w.status(&matus).ready);
-        assert!(!b.w.status(&eva).ready);
-
-        let passwd = read(b.root.join("windows/smbpasswd"));
-        assert!(
-            passwd.starts_with("losos-win-matus:")
-                && passwd.contains(":8846F7EAEE8FB117AD06BDD830B7586C:[U          ]:"),
-            "the owner's smbpasswd line"
-        );
-        assert_eq!(passwd.lines().count(), 1);
-        assert_eq!(
-            read(b.root.join("windows/users.map")),
-            "losos-win-matus = matus\n"
-        );
-        let shares = read(b.root.join("windows/shares.conf"));
-        // The owner's files are the `notshared` account's.
-        let path = b.root.join("cloud/notshared/files");
-        assert!(shares.contains("[matus]"), "{shares}");
-        assert!(
-            shares.contains(&format!("path = {}", path.display())),
-            "{shares}"
-        );
-        assert!(
-            shares.contains("valid users = +losos-win-matus"),
-            "{shares}"
-        );
-        assert!(shares.trim_end().ends_with("[global]"), "{shares}");
-        assert!(path.is_dir(), "the files folder is made for a first-timer");
-        let record: serde_json::Value =
-            serde_json::from_str(&read(b.root.join("userdb/losos-win-matus.user"))).unwrap();
-        assert_eq!(record["userName"], "losos-win-matus");
-        assert_eq!(record["locked"], true);
-        let by_uid = b.root.join(format!("userdb/{}.user", record["uid"]));
-        assert_eq!(
-            std::fs::read_link(by_uid).unwrap(),
-            Path::new("losos-win-matus.user")
-        );
-        // A group of its own, under the same number, for the share to name.
-        let group: serde_json::Value =
-            serde_json::from_str(&read(b.root.join("userdb/losos-win-matus.group"))).unwrap();
-        assert_eq!(group["groupName"], "losos-win-matus");
-        assert_eq!(group["gid"], record["gid"]);
-        assert_eq!(record["gid"], record["uid"]);
-        assert_eq!(
-            std::fs::read_link(b.root.join(format!("userdb/{}.group", group["gid"]))).unwrap(),
-            Path::new("losos-win-matus.group")
-        );
-
-        // Everyone else's share is under their own login.
-        b.w.learn(&eva, &Secret::new("another"), &all);
-        assert!(read(b.root.join("windows/shares.conf")).contains(&format!(
-            "path = {}",
-            b.root.join("cloud/eva/files").display()
-        )));
-        let passwd = read(b.root.join("windows/smbpasswd"));
-        assert_eq!(passwd.lines().count(), 2);
-        // One uid each, and neither is the cloud's, which owns the files.
-        let cloud_uid = std::fs::metadata(b.root.join("cloud")).unwrap().uid();
-        let uids: Vec<u32> = passwd
-            .lines()
-            .map(|l| l.split(':').nth(1).unwrap().parse().unwrap())
-            .collect();
-        assert!(uids[0] != uids[1] && !uids.contains(&cloud_uid));
     }
 }

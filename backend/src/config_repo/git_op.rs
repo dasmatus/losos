@@ -132,8 +132,8 @@ impl GitOp {
             GitOp::EnsureAppRepo { owner, name } => Self::private_repo(
                 owner,
                 name,
-                crate::app_repo::BRANCH,
-                crate::app_repo::REPO_DESCRIPTION,
+                crate::app_repo::Kept::Branch.as_str(),
+                crate::app_repo::Kept::Description.as_str(),
             ),
             GitOp::ListRepos { login } => json!({ "login": login }),
             GitOp::SearchRepos { query, limit, .. } => json!({ "q": query, "limit": limit }),

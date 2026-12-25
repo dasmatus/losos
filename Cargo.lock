@@ -6592,6 +6592,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "losos-apps-core"
+version = "0.1.0"
+dependencies = [
+ "losos-names",
+ "serde",
+ "serde_json",
+ "sha2 0.11.3",
+ "thiserror 2.0.21",
+]
+
+[[package]]
 name = "losos-backup"
 version = "0.1.0"
 source = "git+https://github.com/losos-project/common?rev=d5448c258469e595719a6d8dd10d40a5e120f255#d5448c258469e595719a6d8dd10d40a5e120f255"
@@ -6687,6 +6698,7 @@ dependencies = [
  "losos-agents-core",
  "losos-ai-core",
  "losos-ai-guard",
+ "losos-apps-core",
  "losos-backup",
  "losos-calls-core",
  "losos-chat-core",
@@ -6695,6 +6707,7 @@ dependencies = [
  "losos-convert",
  "losos-credentials",
  "losos-db",
+ "losos-docker-core",
  "losos-documents-core",
  "losos-edge-core",
  "losos-edge-graph",
@@ -6721,13 +6734,16 @@ dependencies = [
  "losos-plugin-host",
  "losos-report",
  "losos-search-core",
+ "losos-secure-chat-core",
  "losos-sheets-core",
  "losos-sign-in-core",
  "losos-state-core",
  "losos-states",
+ "losos-store-core",
  "losos-trace",
  "losos-unit-watch",
  "losos-visibility",
+ "losos-windows-core",
  "losos-workbook-core",
  "mime",
  "oxc",
@@ -6738,7 +6754,6 @@ dependencies = [
  "quinn",
  "rand 0.10.5",
  "rcgen",
- "regex",
  "ring 0.17.14",
  "rusqlite",
  "rustix 1.1.6",
@@ -6777,6 +6792,17 @@ dependencies = [
  "tempfile",
  "thiserror 2.0.21",
  "turso",
+]
+
+[[package]]
+name = "losos-docker-core"
+version = "0.1.0"
+dependencies = [
+ "chrono",
+ "percent-encoding",
+ "serde",
+ "serde_json",
+ "thiserror 2.0.21",
 ]
 
 [[package]]
@@ -7411,6 +7437,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "losos-secure-chat-core"
+version = "0.1.0"
+dependencies = [
+ "serde",
+ "serde_json",
+ "thiserror 2.0.21",
+ "tracing",
+]
+
+[[package]]
 name = "losos-sheets-core"
 version = "0.1.0"
 source = "git+https://github.com/losos-project/common?rev=d5448c258469e595719a6d8dd10d40a5e120f255#d5448c258469e595719a6d8dd10d40a5e120f255"
@@ -7454,6 +7490,19 @@ version = "0.1.0"
 dependencies = [
  "serde",
  "serde_json",
+]
+
+[[package]]
+name = "losos-store-core"
+version = "0.1.0"
+dependencies = [
+ "losos-apps-core",
+ "losos-documents-core",
+ "serde",
+ "serde_json",
+ "sha2 0.11.3",
+ "thiserror 2.0.21",
+ "url",
 ]
 
 [[package]]
@@ -7524,6 +7573,14 @@ dependencies = [
  "serde",
  "serde_json",
  "thiserror 2.0.21",
+]
+
+[[package]]
+name = "losos-windows-core"
+version = "0.1.0"
+dependencies = [
+ "serde",
+ "serde_json",
 ]
 
 [[package]]

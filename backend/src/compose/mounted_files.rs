@@ -1,8 +1,8 @@
 //! The files an app ships and its services mount, laid out as root in
-//! [`super::STACKS_ROOT`]: one folder a service, named by what it holds, so
+//! [`StackPlace::root`]: one folder a service, named by what it holds, so
 //! a changed file replaces only the services that read it.
 
-use super::{project_dir, Shipped, Stack, Tree};
+use super::{Shipped, SourceFolder, Stack, StackPlace, Tree};
 use crate::apps::RunAs;
 use std::collections::BTreeSet;
 use std::os::unix::fs::{DirBuilderExt, PermissionsExt};
@@ -24,7 +24,7 @@ impl<'a> MountedFiles<'a> {
         let Some(source) = source.filter(|_| !stack.folders.is_empty()) else {
             return Ok(());
         };
-        let home = PathBuf::from(project_dir(self.run_as, self.release));
+        let home = PathBuf::from(StackPlace::of(self.release).mounted(self.run_as));
         // Search only: a path no one else can list, down to files that are
         // the container's alone.
         std::fs::DirBuilder::new()
@@ -55,7 +55,7 @@ impl<'a> MountedFiles<'a> {
             std::fs::remove_dir_all(&staged)?;
         }
         std::fs::create_dir(&staged)?;
-        for file in Shipped::new(Some(source)).under(mounted)? {
+        for file in Shipped::new(Some(&SourceFolder(source))).under(mounted)? {
             let to = staged.join(&file);
             if let Some(parent) = to.parent() {
                 std::fs::create_dir_all(parent)?;

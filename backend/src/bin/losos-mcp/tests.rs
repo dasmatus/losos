@@ -2,7 +2,7 @@
 
 use losos_ctl::agents::Catalogue;
 use losos_ctl::graph_text::GraphText;
-use losos_ctl::store::BuiltIn;
+use losos_ctl::store::ToolServer;
 use serde_json::json;
 
 use crate::envelope::Envelope;
@@ -15,7 +15,7 @@ use crate::verify::Written;
 fn the_manifest_covers_the_boxs_features() {
     let names: Vec<&str> = Tool::all().iter().map(|t| t.name).collect();
     // The store leaves out an MCP server called like one of them.
-    assert_eq!(names, BuiltIn::losos_mcp());
+    assert_eq!(names, ToolServer::Box.tools());
     // The box lists these with the confirmation they need, so a tool of
     // this server's would only hide them.
     for listed in ["tag_area", "tag_ask_stop"] {

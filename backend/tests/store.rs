@@ -44,6 +44,10 @@ fn install_doc(item: &str, target: &str) -> Value {
     json!({ "itemId": item, "target": target })
 }
 
+fn share_request(doc: &Value) -> ShareRequest {
+    ShareRequest::parse(doc, store::OnBox::read_time).unwrap()
+}
+
 #[test]
 fn one_install_is_one_record_with_its_own_id() {
     let mut fake = FakeLosos::new();
@@ -93,62 +97,10 @@ fn a_docker_service_needs_an_administrator() {
 }
 
 #[test]
-fn a_hosted_remote_mcp_entry_is_rejected() {
-    // OpenChamber registry: hosted SaaS MCP endpoints, no local command.
-    let registry = r"export const CATALOG_ENTRIES: readonly CatalogEntry[] = [
-  {
-    id: 'linear',
-    name: 'Linear',
-    components: [{ kind: 'mcp', remote: { url: 'https://mcp.linear.app/mcp' } }],
-  },
-  {
-    id: 'notion',
-    name: 'Notion',
-    components: [{ kind: 'mcp', remote: { url: 'https://mcp.notion.com/mcp' } }],
-  },
-];";
-    let items = store::parse_openchamber(registry, &std::collections::BTreeMap::new());
-    assert!(items.is_empty(), "hosted SaaS MCPs must not be offered");
-}
-
-#[test]
-fn a_local_command_and_a_loopback_http_mcp_are_kept() {
-    let registry = r"export const CATALOG_ENTRIES: readonly CatalogEntry[] = [
-  {
-    id: 'local-notes',
-    name: 'Local Notes',
-    publisher: 'Local',
-    components: [{ kind: 'mcp', auth: 'none', local: { command: ['npx', 'local-notes'] } }],
-  },
-  {
-    id: 'own-service',
-    name: 'Own Service',
-    publisher: 'Local',
-    components: [{ kind: 'mcp', remote: { url: 'http://127.0.0.1:8787/mcp' } }],
-  },
-  {
-    id: 'notion',
-    name: 'Notion',
-    publisher: 'Notion',
-    components: [{ kind: 'mcp', remote: { url: 'https://mcp.notion.com/mcp' } }],
-  },
-];";
-    let items = store::parse_openchamber(registry, &std::collections::BTreeMap::new());
-    assert_eq!(items.len(), 2);
-    assert!(items
-        .iter()
-        .any(|i| i.install_ref == "local:npx local-notes"));
-    assert!(items
-        .iter()
-        .any(|i| i.install_ref == "http://127.0.0.1:8787/mcp"));
-    assert!(items.iter().all(|i| i.id != "mcp:openchamber:notion"));
-}
-
-#[test]
 fn the_served_mcp_list_contains_no_hosted_entry() {
     let mut fake = FakeLosos::new();
     fake.store_responses.insert(
-        store::OPENCHAMBER_REGISTRY_URL.to_string(),
+        store::RegistryFile::Entries.url().to_string(),
         r"export const CATALOG_ENTRIES: readonly CatalogEntry[] = [
   {
     id: 'notion',
@@ -204,16 +156,14 @@ fn a_skill_install_can_name_an_assistant_and_carry_checked_values() {
 #[test]
 fn sharing_creates_reads_lists_and_removes_one_token() {
     let mut fake = FakeLosos::new();
-    let git = ShareRequest::parse(&json!({
+    let git = share_request(&json!({
         "itemId": "tag-skill:find", "mode": "git",
         "repoUrl": "git@github.com:me/private.git"
-    }))
-    .unwrap();
-    let link = ShareRequest::parse(&json!({
+    }));
+    let link = share_request(&json!({
         "itemId": "tag-assistant:main", "mode": "link",
         "expiresAt": "2030-01-01T00:00:00Z"
-    }))
-    .unwrap();
+    }));
 
     let git_share = store::cmd_share(&mut fake, &git, true).unwrap();
     let link_share = store::cmd_share(&mut fake, &link, true).unwrap();
@@ -257,11 +207,10 @@ fn an_expired_signed_link_cannot_be_read() {
             .timestamp(),
     )
     .unwrap();
-    let request = ShareRequest::parse(&json!({
+    let request = share_request(&json!({
         "itemId": "tag-skill:find", "mode": "link",
         "expiresAt": "2030-01-01T00:00:00Z"
-    }))
-    .unwrap();
+    }));
     let share = store::cmd_share(&mut fake, &request, true).unwrap();
     assert!(store::get_share(&mut fake, &share.token).is_err());
 }
@@ -269,10 +218,9 @@ fn an_expired_signed_link_cannot_be_read() {
 #[test]
 fn sharing_needs_an_administrator() {
     let mut fake = FakeLosos::new();
-    let request = ShareRequest::parse(&json!({
+    let request = share_request(&json!({
         "itemId": "tag-assistant:main", "mode": "link"
-    }))
-    .unwrap();
+    }));
     let refused = store::cmd_share(&mut fake, &request, false);
     assert!(refused.is_err(), "an ordinary user must not share");
     assert!(refused.unwrap_err().downcast_ref::<Forbidden>().is_some());
