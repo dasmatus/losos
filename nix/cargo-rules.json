@@ -1008,9 +1008,8 @@
     },
     "backend/src/forge/db.rs": {
       "constant": 6,
-      "free-function": 9,
-      "long-doc-comment": 1,
-      "short-name": 1
+      "free-function": 7,
+      "long-doc-comment": 1
     },
     "backend/src/forge/events.rs": {
       "constant": 2,

@@ -407,9 +407,9 @@ ohne ihn kann niemand ein Backup öffnen.
 Ein Backup enthält:
 
 - `/var/lib/losos-cloud` und `/var/lib/losos-repos`, wobei die
-  SQLite-Datenbanken von LosOS Cloud und LosOS Repos zuerst mit dem eigenen
-  Backup von SQLite kopiert werden, damit ein Schreibvorgang während der Kopie
-  sie nicht inkonsistent machen kann;
+  Datenbanken von LosOS Cloud und LosOS Repos zuerst kopiert werden, jede
+  von ihrer eigenen Datenbank-Engine, damit ein Schreibvorgang während der
+  Kopie sie nicht inkonsistent machen kann;
 - den geteilten Ordner. Bei eingeschaltetem Teilen ist er eine
   fscrypt-Policy, und Linux liefert für eine gesperrte fscrypt-Datei keinen
   Chiffretext, daher entsperrt das Skript die Policy für die Kopie und

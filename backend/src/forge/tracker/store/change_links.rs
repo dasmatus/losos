@@ -3,7 +3,7 @@
 
 use super::change::Apply;
 use super::{record, sync_issue_row, Change, Detail, LabelSteps, Refused};
-use rusqlite::{params, OptionalExtension};
+use losos_db::{params, OptionalExtension};
 
 impl Apply<'_, '_> {
     /// A cycle of the same project, or none.
@@ -24,7 +24,7 @@ impl Apply<'_, '_> {
                     "UPDATE tickets SET cycle_id = ?2 WHERE id = ?1",
                     params![id, cy],
                 )?;
-                let name = |cid: Option<i64>| -> rusqlite::Result<Option<String>> {
+                let name = |cid: Option<i64>| -> losos_db::Result<Option<String>> {
                     cid.map(|cid| {
                         tx.query_row(
                             "SELECT CASE name WHEN '' THEN 'Cycle ' || number ELSE name END FROM cycles WHERE id = ?1",
@@ -72,7 +72,7 @@ impl Apply<'_, '_> {
                     "UPDATE tickets SET parent_id = ?2 WHERE id = ?1",
                     params![id, p],
                 )?;
-                let key = |tid: Option<i64>| -> rusqlite::Result<Option<String>> {
+                let key = |tid: Option<i64>| -> losos_db::Result<Option<String>> {
                     tid.map(|tid| {
                         tx.query_row(
                             "SELECT pp.key || '-' || t.number FROM tickets t JOIN projects pp ON pp.id = t.project_id
@@ -106,7 +106,7 @@ impl Apply<'_, '_> {
             rows.collect::<Result<_, _>>()?
         };
         let steps = LabelSteps::of(change, &current);
-        let label_name = |lid: i64| -> rusqlite::Result<String> {
+        let label_name = |lid: i64| -> losos_db::Result<String> {
             tx.query_row(
                 "SELECT name FROM project_labels WHERE id = ?1",
                 [lid],
