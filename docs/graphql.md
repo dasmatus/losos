@@ -9,6 +9,7 @@ call it.
 | --- | --- |
 | `backend/graph/` | `losos-graph`: reads the schema, checks the request, runs it. Knows no box route |
 | `backend/graphql/*.graphql` | the box's schema, one file per area |
+| `backend/src/forum/graph/*.graphql` | the schema of LosOS Forum and the blogs, which `losos-forum` serves at `/api/forum/graphql` |
 | `backend/graphql/kept.json` | the routes that are not a field, each with its reason |
 | `backend/src/graph.rs` | carries a field's call to lososd's own port, as the same caller |
 | `backend/src/http/routes_store/graph.rs` | the two routes, `GET` and `POST /api/graphql` |
@@ -25,6 +26,8 @@ call it.
    routes need none.
 4. Give it a field in `backend/graphql/`, or a line in `kept.json` with the
    reason it has none.
+5. Run `bun run graph` in `admin-ui/app/`. It writes the typed functions the
+   pages call, and a unit test fails when they are out of date.
 
 ```sh
 cargo test --manifest-path backend/Cargo.toml --lib graph
