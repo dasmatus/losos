@@ -397,7 +397,7 @@ one hash, `installFor "<package>"`, the `nodeModules` passthru); `nix/tests/admi
   driver `losos` while the box is in the mesh: a volume in 1 to 5 copies on
   mutually paired boxes, written by one box at a time. `losos-hivemind`
   (`backend/hivemind-server`, its rules in `backend/hivemind-server-core`) holds
-  the copies (SQLite files) and answers for them on `/volume` of its LAN port;
+  the copies (files on Turso) and answers for them on `/volume` of its LAN port;
   `losos-volumes` (root) is Docker's plugin and serves a mounted volume to the
   kernel over NBD. A flush returns only once a majority of the copies took it;
   a takeover needs promises from a majority and waits out a 30 s lease. The

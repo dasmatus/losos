@@ -24,6 +24,8 @@ use crate::service::Service;
 enum Wait {
     Answer = 5,
     Quiet = 120,
+    /// Before copies that found no space for a new file are tried again.
+    Space = 600,
 }
 
 impl Wait {
@@ -37,6 +39,29 @@ impl Wait {
 }
 
 impl Service {
+    /// Move the copies an older build made to new files. Each is out of
+    /// reach until it is done.
+    pub async fn move_volumes(shelf: Arc<Shelf>) {
+        loop {
+            let work = shelf.clone();
+            let told = tokio::task::spawn_blocking(move || work.move_old()).await;
+            let told = match told.map_err(anyhow::Error::from).flatten() {
+                Ok(told) => told,
+                Err(error) => return eprintln!("<3>hivemind: no volume was looked at: {error:#}"),
+            };
+            for name in told.moved() {
+                eprintln!("<6>hivemind: volume {name}: its copy moved to a new file");
+            }
+            for (name, error) in told.left() {
+                eprintln!("<3>hivemind: volume {name}: its copy cannot be moved yet: {error:#}");
+            }
+            if told.left().is_empty() {
+                return;
+            }
+            tokio::time::sleep(Duration::from_secs(Wait::Space as u64)).await;
+        }
+    }
+
     /// Answer a paired box about this box's copies until it goes quiet.
     pub(crate) async fn answer_volumes<S>(&self, ws: WebSocketStream<S>)
     where
