@@ -1,0 +1,23 @@
+# What is wrong with a mini-app or a widget's script, and where: a syntax
+# error, a name the frame does not have, a collection used like a list.
+# lososd holds an app to it when it is saved, and the code editors of the
+# admin pages (as WebAssembly) and `losos lsp` mark the same mistakes.
+[package]
+name = "losos-script-check-core"
+version.workspace = true
+edition = "2021"
+publish = false
+authors.workspace = true
+description = "Finds the mistakes in LosOS mini-apps and widget scripts, with oxc"
+license = "AGPL-3.0-or-later"
+
+[dependencies]
+losos-documents-core = { path = "../documents-core" }
+losos-fields = { path = "../fields" }
+oxc = { version = "0.163", default-features = false, features = ["semantic"] }
+
+[package.metadata.losos]
+std-dependency = "oxc, the JavaScript parser"
+
+[lints]
+workspace = true

@@ -160,7 +160,9 @@ auf der Seite Store. **App erstellen** öffnet den Editor: Beschreibe die App
 im Tab **Mit KI bauen** oder schreibe ihren Code im Tab **Code**. Die
 Vorschau daneben ist die echte App, du kannst sie also vor dem Speichern
 benutzen. Was du dort eingibst, speichert sie nicht; die gespeicherte App behält
-ihre Daten auf der Box.
+ihre Daten auf der Box. Der Tab **Code** schlägt beim Tippen die Komponenten,
+ihre Props und die Messwerte vor und markiert Fehler
+([Hilfe beim Schreiben von Code](../reference/code-editors.md)).
 
 Jede gespeicherte App hat eine eigene Seite. Eine App ist eine
 React-Komponente aus den LosOS-Komponenten, die die Box beim Speichern prüft

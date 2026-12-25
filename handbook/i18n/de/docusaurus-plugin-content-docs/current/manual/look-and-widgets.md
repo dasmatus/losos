@@ -66,7 +66,9 @@ Ein neues Widget beginnt mit drei Dateien: `index.html`, das `style.css` und
 `data.json`, die das Skript per `fetch` lädt, oder `dot.svg` für ein
 `<img>`. Der Editor macht beim Tippen Vorschläge: das Objekt `losos`, die
 Namen der Messwerte, die Farbvariablen der Box nach `var(--` und die eigenen
-Dateinamen des Widgets. Strg+Leertaste fragt überall nach Vorschlägen.
+Dateinamen des Widgets. Strg+Leertaste fragt überall nach Vorschlägen,
+und ein Fehler im Skript bekommt eine rote Linie
+([Hilfe beim Schreiben von Code](../reference/code-editors.md)).
 
 ![Der Widget-Editor: links die Dateien und ihr Code, rechts die Live-Vorschau im echten Sandbox-Rahmen, und der Tab mit Hilfe.](@site/docs/img/widget-write-one-de.png)
 

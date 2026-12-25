@@ -1,9 +1,10 @@
 import { LanguageSupport, StreamLanguage, type StreamParser } from "@codemirror/language";
 import type { Extension } from "@codemirror/state";
-import { callHint, offerWords, wordHover } from "./assist";
+import { assist } from "@/components/editor/assist";
+import { rulesHelper } from "./language";
 
 /* The language of password rules in the shared code editor
- * (components/code-editor.tsx): its colours, and the help of ./assist.ts. */
+ * (components/code-editor.tsx): its colours, and the help of ./language.ts. */
 
 const parser: StreamParser<{ text: string | null; comment: boolean }> = {
   name: "password-rules",
@@ -47,5 +48,5 @@ const parser: StreamParser<{ text: string | null; comment: boolean }> = {
 
 export function passwordRulesLanguage(): Extension {
   const language = StreamLanguage.define(parser);
-  return [new LanguageSupport(language, language.data.of({ autocomplete: offerWords })), wordHover(), callHint()];
+  return [new LanguageSupport(language), assist(rulesHelper)];
 }

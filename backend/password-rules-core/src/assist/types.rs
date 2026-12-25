@@ -103,7 +103,7 @@ impl<'a> Reader<'a> {
         let before = index.checked_sub(1).and_then(|at| self.token(at));
         before.is_some_and(|token| match token.shape() {
             Shape::Word => Word::named(token.text(), false)
-                .is_none_or(|word| !matches!(word.sort(), super::kind::Sort::Keyword)),
+                .is_none_or(|word| !matches!(word.sort(), losos_editor_core::Sort::Keyword)),
             Shape::Text(_) | Shape::Sign(')' | ']') => true,
             _ => false,
         })

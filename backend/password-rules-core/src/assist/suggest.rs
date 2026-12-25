@@ -6,10 +6,11 @@ use alloc::{
     vec::Vec,
 };
 
+use losos_editor_core::{Offer, Offers, Sort};
+
 use super::dictionary::Word;
-use super::kind::{Kind, Sort};
+use super::kind::Kind;
 use super::names::Names;
-use super::offer::{Offer, Offers};
 use super::reader::Shape;
 use super::Assist;
 
@@ -106,7 +107,7 @@ impl Assist<'_> {
                     .sort(Sort::Own)
                     .shape(format!("{}: {}", name.text(), name.kind().name()))
                     .snippet(name.text().to_string())
-                    .word(None)
+                    .about(None)
                     .done()
             })
     }
@@ -154,7 +155,7 @@ impl Assist<'_> {
             .sort(word.sort())
             .shape(word.shape())
             .snippet(snippet)
-            .word(Some(word))
+            .about(Some(word.about()))
             .done()
     }
 }

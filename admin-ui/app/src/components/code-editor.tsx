@@ -36,16 +36,14 @@ import {
 import { tags } from "@lezer/highlight";
 import { cn } from "@/lib/utils";
 import { languageExtension, type EditorLanguage } from "./code-editor-languages";
-import { flawMark, showFlaw, type EditorFlaw } from "./editor/flaw-mark";
+import { flawMark, showFlaws, type EditorFlaw } from "./editor/flaw-mark";
 import { suggestions } from "./editor/suggestions";
 
 const theme = EditorView.theme({
-  "&": {
-    height: "100%",
-    color: "var(--ink)",
-    backgroundColor: "var(--surface)",
-    fontSize: "12.5px",
-  },
+  // The corners are cut here and not on the box around it, which would cut
+  // the lists that open over its edge too.
+  "&": { height: "100%", color: "var(--ink)", backgroundColor: "var(--surface)", fontSize: "12.5px" },
+  "&, .cm-scroller": { borderRadius: "inherit" },
   "&.cm-focused": { outline: "none" },
   ".cm-scroller": {
     fontFamily: "var(--font-code, ui-monospace, SFMono-Regular, Menlo, monospace)",
@@ -94,7 +92,7 @@ export interface CodeEditorProps {
   files?: readonly string[];
   disabled?: boolean;
   invalid?: boolean;
-  /** The mistake to underline; the same object as long as it stands. */
+  /** A mistake the caller found; the same object as long as it stands. */
   flaw?: EditorFlaw | null;
   className?: string;
 }
@@ -107,7 +105,7 @@ export function CodeEditor({
   files = [],
   disabled = false,
   invalid = false,
-  flaw = null,
+  flaw,
   className,
 }: CodeEditorProps) {
   const hostRef = React.useRef<HTMLDivElement>(null);
@@ -182,7 +180,7 @@ export function CodeEditor({
   }, [value]);
 
   React.useEffect(() => {
-    if (viewRef.current !== null) showFlaw(viewRef.current, flaw);
+    if (viewRef.current !== null && flaw !== undefined) showFlaws(viewRef.current, flaw === null ? [] : [flaw]);
   }, [flaw]);
 
   React.useEffect(() => {
@@ -205,7 +203,7 @@ export function CodeEditor({
       data-testid="code-editor"
       data-invalid={invalid ? "" : undefined}
       className={cn(
-        "h-80 overflow-hidden rounded-control border border-line bg-surface",
+        "h-80 rounded-control border border-line bg-surface",
         "focus-within:border-accent focus-within:ring-2 focus-within:ring-accent/35",
         "data-invalid:border-crit",
         disabled && "opacity-70",

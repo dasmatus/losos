@@ -1,5 +1,7 @@
 use super::Written;
 use crate::{Assist, Program, Setting};
+use alloc::string::String;
+use losos_editor_core::Place;
 
 #[test]
 fn a_word_under_the_pointer_says_what_it_is() {
@@ -43,7 +45,8 @@ fn a_call_knows_which_argument_is_written() {
     ] {
         let written = Written::new(script);
         let found = Assist::new(&written.script).call(written.at);
-        let found = found.map(|call| (call.word().name(), call.argument()));
+        let found = found.map(|call| (call.name().clone(), call.argument()));
+        let call = call.map(|(name, argument)| (String::from(name), argument));
         assert_eq!(found, call, "{script}");
     }
 }
@@ -55,7 +58,7 @@ fn the_rules_of_a_script_are_listed() {
     let rules = assist.sentences();
     let says: alloc::vec::Vec<_> = rules.iter().map(|rule| rule.says().as_str()).collect();
     assert_eq!(says, ["One", "Two"]);
-    assert_eq!(assist.place().line(rules[0].range().end), (1, 48));
+    assert_eq!(Place::new(script).line(rules[0].range().end), (1, 48));
 }
 
 #[test]
@@ -80,7 +83,7 @@ fn a_flaw_marks_the_word_it_is_about() {
 #[test]
 fn lines_and_offsets_agree() {
     let script = "a🥚b\n\nc";
-    let place = *Assist::new(script).place();
+    let place = Place::new(script);
     for (units, line) in [
         (0, (0, 0)),
         (3, (0, 3)),

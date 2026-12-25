@@ -60,9 +60,11 @@ num-traits = { version = "0.2", default-features = false }
 # is #[cfg(not(target_arch = "wasm32"))].
 [target.'cfg(not(target_arch = "wasm32"))'.dependencies]
 ratatui = "0.30"
-# `losos lsp`: what the language server for the box's password rules answers.
+# `losos lsp`: the languages the language server knows, and its protocol.
 losos-password-rules-core = { path = "../../backend/password-rules-core" }
-losos-password-rules-lsp-core = { path = "../../backend/password-rules-lsp-core" }
+losos-lsp-core = { path = "../../backend/lsp-core" }
+losos-editor-core = { path = "../../backend/editor-core" }
+losos-code-help-core = { path = "../../backend/code-help-core" }
 # aws-lc-rs offers the X25519MLKEM768 hybrid first, so a recorded session
 # with a box stays closed to a later quantum computer. ring has no ML-KEM.
 rustls = { version = "0.23", default-features = false, features = ["aws_lc_rs"] }

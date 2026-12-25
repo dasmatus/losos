@@ -50,11 +50,11 @@ futures-core = { version = "0.3", default-features = false }
 losos-access = { path = "access" }
 losos-state-core = { path = "state-core" }
 losos-edge-graph = { path = "../edge/graph" } # the edge's GraphQL, as a box asks it
-# GraphQL over a service's own routes (src/graph.rs, src/{cloud,forge}/graph/).
-losos-graph = { path = "graph" }
+losos-graph = { path = "graph" } # over a service's own routes (src/graph.rs, src/{cloud,forge}/graph/)
 losos-jobs = { path = "jobs" }
 losos-forge-core = { path = "forge-core" }
 losos-forum-core = { path = "forum-core" }
+losos-script-check-core = { path = "script-check-core" }
 losos-states = { path = "states" }
 losos-edge-path = { path = "edge-path" } # which edge to use; LosOS Desktop's network machine shares it
 losos-password-rules-core = { path = "password-rules-core" } # the language of the box's own password rules

@@ -3,6 +3,7 @@
 
 use crate::common::Client;
 use losos::i18n;
+use losos_code_help_core::Keys;
 use losos_password_rules_core::Word;
 use serde_json::{json, Value};
 
@@ -116,15 +117,41 @@ fn a_broken_message_is_refused_and_a_broken_frame_ends_it() {
 }
 
 #[test]
-fn every_word_of_the_language_is_described() {
-    for word in Word::all() {
-        let key = format!("passwordRules.word.{}", word.name());
+fn everything_the_languages_describe_has_words_in_every_language() {
+    let words = Word::all().map(|word| format!("passwordRules.word.{}", word.name()));
+    for key in words.chain(Keys::all()) {
         for locale in i18n::Locale::ALL {
-            assert_ne!(
-                i18n::template(&key, &[], locale),
-                key,
-                "no description in {locale:?}"
-            );
+            let says = i18n::template(&key, &[], locale);
+            assert_ne!(says, key, "no description in {locale:?}");
         }
     }
+}
+
+#[test]
+fn a_file_is_read_by_its_name_with_the_files_beside_it() {
+    let folder = tempfile::tempdir().expect("a folder");
+    std::fs::write(folder.path().join("data.json"), "{}").expect("a file");
+    let uri = |name: &str| format!("file://{}", folder.path().join(name).display());
+    let ask = |name: &str, text: &str, character: usize| {
+        let document = json!({ "uri": uri(name), "text": text });
+        let at = json!({
+            "textDocument": { "uri": uri(name) },
+            "position": { "line": 0, "character": character },
+        });
+        let sent = Editor::new("en")
+            .tell("textDocument/didOpen", &json!({ "textDocument": document }))
+            .ask(2, "textDocument/completion", &at)
+            .leave()
+            .sent;
+        Editor::heard(Client::new().run(&["lsp"], &sent).out())
+    };
+    let first = |heard: &[Value]| heard[2]["result"][0]["label"].clone();
+    assert_eq!(first(&ask("main.js", "losos.file(\"\")", 12)), "data.json");
+    assert_eq!(first(&ask("app.jsx", "<", 1)), "Page");
+    assert_eq!(first(&ask("overview.mdx", "<", 1)), "Applying");
+    let heard = ask("main.js", "losos.theem;", 0);
+    let flaw = &heard[1]["params"]["diagnostics"][0];
+    assert_eq!(flaw["message"], "theem does not exist here.");
+    let heard = ask("overview.mdx", "<Disk />", 0);
+    assert_ne!(heard[1]["params"]["diagnostics"], json!([]));
 }
