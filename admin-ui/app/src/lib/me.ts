@@ -16,32 +16,32 @@ export interface Me {
   /** Their banner (`/api/profiles/<name>/banner?v=N`), the same way. */
   banner?: string | null;
   /** Their colour, one of ACCENTS. */
-  accent?: Accent;
+  accent?: Accent | null;
   /** Whether they picked it (Your account › Profile) rather than having the
    *  one their name gives them. Only a picked colour becomes their accent
    *  (lib/person-accent.ts). Missing on an older lososd. */
-  accentChosen?: boolean;
-  groups: string[];
+  accentChosen?: boolean | null;
+  groups: string[] | null;
   /** In losos-admins, or the spare key: every pane is theirs. */
-  admin: boolean;
-  spareKey: boolean;
+  admin: boolean | null;
+  spareKey: boolean | null;
   /** The sections of backend/sections.json this person can use. */
-  sections: string[];
+  sections: string[] | null;
   /** Whether this box signs people in itself. Only then is there a Users
    *  pane: a box whose sign-in runs elsewhere has nobody to add here.
    *  Missing on a box whose lososd predates the field. */
-  standalone?: boolean;
+  standalone?: boolean | null;
   /** What LosOS Login's rules hold this person to their own account for
    *  (backend/src/login.rs). Empty or missing: nothing. */
-  locked?: LoginReason[];
+  locked?: LoginReason[] | null;
   /** The apps live on this box now ("mail", "chat", "ci", "cloud"): mail
    *  and Mesh CI run only while the box shares its storage, chat wherever
    *  it is on, and their menu entries are drawn only when listed here. */
-  shared?: string[];
+  shared?: string[] | null;
   /** Their role (backend/src/roles.rs); missing on an older lososd. */
-  role?: Role;
+  role?: Role | null;
   /** The custom role they hold, by its name. */
   roleName?: string | null;
   /** Reports waiting for a moderator, for someone who can act on them. */
-  reports?: number;
+  reports?: number | null;
 }

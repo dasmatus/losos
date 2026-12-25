@@ -48,7 +48,7 @@ lanes, one per group of jobs:
 | `ctl` | `losos-ctl` | the backend crate |
 | `ui` | registrar, admin UI, handbook, browser checks | `admin-ui/`, `handbook/`, `edge/registrar/` |
 | `tui` | the static `losos` client | `admin-ui/tui/` and what its build reads |
-| `images` | the cluster's OCI image | `nix/images.nix` |
+| `images` | the OCI image that serves sold storage | `nix/images.nix` |
 | `mail` | LosOS Mail's server | `nix/stalwart.nix` |
 | `iso` | the ISO and its boot legs | the modules the ISO imports, the installer, the signing tool |
 | `install` | install from the medium and boot the installed disk | the modules the installed system imports, the installer, the signing tool |
@@ -446,8 +446,8 @@ That needs no sign-in and no proxy. The job's step summary carries the
 artifact reference, the URL and the sum.
 
 `cli-release.yml` puts the terminal client on each tag's GitHub release:
-`losos-linux-x86_64-<tag>` and its `.sha256`, and a `.sha256.sig` once there
-is a release key. [The release key's page](./provisioning/release-key/README.md)
+`losos-linux-x86_64-<tag>`, its `.sha256` and the `.sha256.sig` that signs
+it. [The release key's page](./provisioning/release-key/README.md)
 says how the key is made and what checks it.
 
 ## Edge market

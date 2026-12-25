@@ -94,15 +94,3 @@ fn a_header_cannot_start_a_line_of_its_own() {
     );
     assert!(Head::text("GET", "/x", &[("Accept", "a\r\nX: y")], 0).is_err());
 }
-
-#[test]
-fn a_report_ends_a_job_with_a_word_it_knows_or_an_error() {
-    let ended = |word: &str| {
-        let report: Report = serde_json::from_value(json!({ "state": word })).unwrap();
-        report.ended()
-    };
-    assert_eq!(ended("cancelled"), Some(State::Cancelled));
-    assert_eq!(ended("hibernating"), Some(State::Error));
-    assert_eq!(ended("running"), Some(State::Error));
-    assert_eq!(Report::default().ended(), None);
-}

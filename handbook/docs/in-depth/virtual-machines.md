@@ -103,7 +103,8 @@ The box copies one image at a time and does so by itself, so you can close the
 page. **Stop** calls the copy off, and the edge deletes the part it had
 received. When the copy is complete, the image is listed with your other
 images. The file in LosOS Cloud stays as it was, and later changes to it do
-not reach the copy.
+not reach the copy. A copy does not survive a restart of the box or a rebuild,
+such as the nightly update: start it again afterwards.
 
 ## Replicas and the price
 
@@ -227,8 +228,8 @@ On the box (Bearer-authed, behind the LAN-only guard):
 | `PUT /api/vms/images?name=&efi=1`  | Upload a QCOW2 (the body is the file)          |
 | `POST /api/vms/images/remove`      | `{upload_id}`                                  |
 | `POST /api/vms/images/cloud`       | `{path, name, efi?}`, copy one of the caller's files in LosOS Cloud |
-| `GET /api/vms/images/cloud`        | How far the caller's copy is                   |
-| `DELETE /api/vms/images/cloud`     | Stop the copy, or dismiss a finished one       |
+| `GET /api/vms/images/cloud`        | How far the box's copy is                      |
+| `DELETE /api/vms/images/cloud?id=` | Stop that copy, or dismiss it once it ended    |
 
 On the edge, beside the rest of `/market/*`: `GET /market/vm-images` (public,
 like the shelf), `POST /market/vms/status`, `POST /market/vm-images/ticket`,
@@ -252,7 +253,10 @@ tenant token and are limited to four transfers at a time.
 - Everyone who may use the Machines page on a box sees the names of its images
   and can start them.
 - An image from LosOS Cloud comes only out of the files of the person who asks
-  for it. An edge that manages the box cannot ask for one.
+  for it. An edge that manages the box cannot ask for one. While it is copied,
+  everyone who may use the Machines page sees its name and can stop the copy.
+- An image goes only to the edge that proved itself to the box: the box checks
+  the edge's TLS key again on every upload.
 - The upload ticket travels to curl in a temporary file, not on its command
   line.
 - Nothing the registrar does deletes a buyer's disk.

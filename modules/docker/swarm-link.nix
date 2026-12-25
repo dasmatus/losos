@@ -188,7 +188,8 @@ in
         RestrictAddressFamilies = "none";
         RestrictNamespaces = true;
         TimeoutStartSec = 10;
-        RuntimeMaxSec = 15;
+        # Longer than the swarmnet plugin waits for an answer.
+        RuntimeMaxSec = 20;
       };
     };
   };

@@ -134,7 +134,7 @@ impl super::Routes {
         ready(()).await;
         guarded(&api, &req, "/api/swarm/leave", true, || {
             let daemon = Self::daemon();
-            match daemon.swarm_leave() {
+            match daemon.leave_mesh() {
                 Ok(()) => HttpResponse::Ok().json(Mesh::status_of(&daemon, true)),
                 Err(e) => error_response(&e),
             }
