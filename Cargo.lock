@@ -7083,6 +7083,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "losos-plugin-t3code"
+version = "0.1.0"
+dependencies = [
+ "losos-plugin",
+ "losos-states",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "losos-pm-ci"
 version = "0.1.0"
 dependencies = [

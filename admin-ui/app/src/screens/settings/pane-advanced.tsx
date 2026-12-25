@@ -37,6 +37,7 @@ import {
 } from "@/lib/option-value";
 import { paneHref } from "@/lib/routes";
 import { cn } from "@/lib/utils";
+import { firstOff } from "./needs";
 import { paneById } from "./panes";
 import { Group, GroupCaption, PaneSection, Row, RowText, RowValue } from "./rows";
 import type { SettingsForm } from "./use-settings-form";
@@ -314,7 +315,8 @@ function OptionRow({
   const onPane = ON_PANE[option.name];
   const elsewhere = onPane !== undefined || featurePaneOwns(option);
   const editable = !option.readOnly && owned === undefined && !elsewhere;
-  const gated = option.needs !== undefined && !draftOn(form, option.needs);
+  const off = firstOff(form, option);
+  const gated = off !== null;
 
   const badges = (
     <span className="mt-1 flex flex-wrap gap-1.5">
@@ -342,11 +344,9 @@ function OptionRow({
         {" · "}
         {t("advanced.row.running", { text: describe(option.editor, option.current, t) })}
       </span>
-      {gated && option.needs !== undefined && (
+      {off !== null && (
         <span className="mt-1 block text-[12.5px] text-warn" data-testid="option-needs">
-          {option.needs === "sharingMyStorage"
-            ? t("advanced.needs.sharingMyStorage")
-            : t("advanced.needs", { name: option.needs })}
+          {t("advanced.needs", { name: off })}
         </span>
       )}
       {badges}
@@ -420,19 +420,6 @@ function OptionRow({
       </div>
     </Row>
   );
-}
-
-/* Whether bool option `name` is on in the draft: the form's field when a
- * pane owns it, else the line overrides.nix will carry, else what the box
- * runs with. An option the document does not have counts as on, so a stale
- * `needs` never locks a row. */
-export function draftOn(form: Pick<SettingsForm, "draft" | "extra" | "options">, name: string): boolean {
-  const owned = OWNED[name];
-  if (owned !== undefined && form.draft !== null) return form.draft[owned.key] === true;
-  const raw = form.extra[name];
-  if (raw === "true" || raw === "false") return raw === "true";
-  const option = form.options?.options.find((candidate) => candidate.name === name);
-  return option === undefined || option.current !== false;
 }
 
 function draftValue(form: SettingsForm, key: keyof SettingsResponse): OptionValue {

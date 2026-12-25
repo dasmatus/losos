@@ -27,8 +27,10 @@ pub struct Spec {
     pub disk_gib: u64,
     #[serde(default)]
     pub efi: bool,
-    /// The port on this side that leads to the machine's port 80.
-    pub port: u16,
+    /// The port on this side that leads to the machine's port 80. Without
+    /// one there is no way in from here.
+    #[serde(default)]
+    pub port: Option<u16>,
     /// Run in software where there is no KVM. Slow; for trying it out.
     #[serde(default)]
     pub emulate: bool,
@@ -53,9 +55,10 @@ impl Spec {
         };
         ensure!(from.starts_with(scheme), "the image must be at {scheme}");
         ensure!(
-            spec.cpus > 0 && spec.memory_mib > 0 && spec.disk_gib > 0 && spec.port > 0,
-            "a machine needs a processor, memory, a disk and a port"
+            spec.cpus > 0 && spec.memory_mib > 0 && spec.disk_gib > 0,
+            "a machine needs a processor, memory and a disk"
         );
+        ensure!(spec.port != Some(0), "0 is no port");
         Ok(spec)
     }
 }
@@ -80,6 +83,15 @@ mod tests {
             Source::Http("https://a.example/x.qcow2".into())
         );
         assert!(!spec.efi && !spec.emulate);
+        assert_eq!(spec.port, Some(22200));
+    }
+
+    #[test]
+    fn a_port_may_be_left_out_and_is_never_zero() {
+        let whole = with("vm-1", r#"{"http":"https://a.example/x"}"#);
+        let without = whole.replace(r#","port":22200"#, "");
+        assert_eq!(Spec::parse(&without).expect("a spec").port, None);
+        assert!(Spec::parse(&whole.replace("22200", "0")).is_err());
     }
 
     #[test]

@@ -39,7 +39,7 @@ pub struct Qemu<'a> {
 
 impl Qemu<'_> {
     /// The whole command. No default device, no display, no way to start
-    /// another program; the network is QEMU's own, IPv4, with one way in.
+    /// another program; the network is QEMU's own, IPv4, with one way in at most.
     #[must_use]
     pub fn program(&self) -> Program {
         let mut qemu = Program::new(
@@ -87,8 +87,10 @@ impl Qemu<'_> {
         // LAN, so only the box's own tunnel gets through.
         // The guest's network is not QEMU's usual 10.0.2.0/24: that is pasta's,
         // and a guest would look for whoever calls from there beside itself.
-        let port = self.spec.port;
-        let net = format!("user,id=net,ipv6=off,net=10.0.3.0/24,hostfwd=tcp:0.0.0.0:{port}-:80");
+        let way_in = self.spec.port.map_or_else(String::new, |port| {
+            format!(",hostfwd=tcp:0.0.0.0:{port}-:80")
+        });
+        let net = format!("user,id=net,ipv6=off,net=10.0.3.0/24{way_in}");
         add(["-netdev".into(), net]);
         add(["-device".into(), "virtio-net-pci,netdev=net".into()]);
         let monitor = self.paths.monitor();
@@ -106,8 +108,12 @@ mod tests {
     use alloc::{format, string::String};
 
     fn line(efi: bool, engine: Engine) -> String {
+        line_of(efi, engine, r#","port":22201"#)
+    }
+
+    fn line_of(efi: bool, engine: Engine, port: &str) -> String {
         let text = format!(
-            r#"{{"name":"vm-1","source":{{"http":"https://a.example/x"}},"cpus":2,"memory_mib":2048,"disk_gib":20,"efi":{efi},"port":22201}}"#
+            r#"{{"name":"vm-1","source":{{"http":"https://a.example/x"}},"cpus":2,"memory_mib":2048,"disk_gib":20,"efi":{efi}{port}}}"#
         );
         let spec = Spec::parse(&text).expect("a spec");
         let paths = Paths::in_container();
@@ -143,6 +149,16 @@ mod tests {
         }
         assert_eq!(line.matches("hostfwd").count(), 1);
         assert!(!line.contains("pflash"));
+    }
+
+    #[test]
+    fn a_machine_without_a_port_has_no_way_in() {
+        let line = line_of(false, Engine::Kvm, "");
+        assert!(!line.contains("hostfwd"), "{line}");
+        assert!(
+            line.contains("user,id=net,ipv6=off,net=10.0.3.0/24 -device"),
+            "{line}"
+        );
     }
 
     #[test]

@@ -1740,7 +1740,7 @@
       "constant": 2
     },
     "backend/tests/plugins.rs": {
-      "constant": 6,
+      "constant": 4,
       "long-doc-comment": 1
     },
     "backend/tests/rebuild_supervisor.rs": {

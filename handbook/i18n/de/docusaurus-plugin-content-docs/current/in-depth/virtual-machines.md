@@ -24,6 +24,10 @@ Edge verkauft die Replikate und legt die Dienste an; in der Admin-Oberfläche
 erledigst du alles auf der Seite **Maschinen** (in der Seitenleiste unter
 **Mesh**, unter `/machines`).
 
+Auf derselben Seite stehen die Maschinen, die eine Box für ihre eigene
+Besitzerin oder ihren eigenen Besitzer betreibt, mit
+[T3 Code](/in-depth/t3-code.md) darin.
+
 ## Wer es nutzen kann {#who-can-use-it}
 
 Maschinen, zum Mieten wie zum Betreiben, werden nur einer Box angeboten, die

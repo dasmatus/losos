@@ -46,6 +46,7 @@ members = [
   "backend/plugins/report",
   "backend/plugins/statistics",
   "backend/plugins/swarmnet",
+  "backend/plugins/t3code",
   "backend/plugins/widget",
   "backend/states",
   "backend/tear",
