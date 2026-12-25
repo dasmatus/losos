@@ -11,7 +11,7 @@ let
 in
 {
   config = lib.mkIf enabled {
-    losos.credentials.entries = lib.optionalAttrs cfg.rqlite.enable {
+    losos.credentials.entries = {
       # What rqlite asks of every program (login-rqlite.nix). Neither is
       # rotatable from the pane: a new value on one box of a cluster would
       # shut it out of the others.
@@ -33,7 +33,6 @@ in
         format = "hex-32";
         services = [ "losos-login-rqlite" ];
       };
-    } // {
       # Made again with its digest by losos-identity-setup in modules/identity.nix.
       oidc-lososd = {
         app = "login";

@@ -45,10 +45,9 @@ pub const DEFAULT_OVERRIDES_NIX: &str = r#"{ ... }:
 }
 "#;
 
-/// Option prefixes an older box's `overrides.nix` may still assign for things
-/// the box no longer has. `modules/options*.nix` accept and ignore them so such
-/// a file evaluates; lososd drops their lines whenever it writes the file, and
-/// the gate does not hold them against an Apply.
+/// Option prefixes an older `overrides.nix` may still assign for what the box
+/// no longer has. `modules/options*.nix` ignore them so the file evaluates;
+/// lososd drops their lines when it writes it, and the gate lets them pass.
 pub const RETIRED: &[&str] = &[
     "keyring.",
     "aio.",
@@ -63,6 +62,7 @@ pub const RETIRED: &[&str] = &[
     "cluster.k3s.",
     "cluster.rke2.",
     "hardening.apparmor",
+    "identity.rqlite.enable",
 ];
 
 /// Whether `key` (without `losos.`) is one of [`RETIRED`].

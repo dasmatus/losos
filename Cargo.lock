@@ -6637,6 +6637,7 @@ dependencies = [
  "losos-calls-core",
  "losos-ci-core",
  "losos-credentials",
+ "losos-db",
  "losos-edge-path",
  "losos-gate",
  "losos-graph",

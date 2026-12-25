@@ -1,4 +1,4 @@
-//! Sessions in SQLite or rqlite, keyed by the SHA-256 of their token.
+//! Sessions in rqlite, keyed by the SHA-256 of their token.
 //!
 //! One row per session: who, how far they got at sign-in, whether they
 //! asked to stay signed in, and when it began and was last used. A session
@@ -8,7 +8,6 @@ use super::lifetime::Lifetime;
 use super::rules::Level;
 use super::sql::{RqliteAt, SqlDb, SqlValue};
 use super::token::Token;
-use std::path::Path;
 
 /// A live session.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -25,20 +24,12 @@ pub struct Store {
 }
 
 impl Store {
-    /// Open (or create) the session file at `path`.
-    ///
-    /// # Errors
-    /// When SQLite cannot open or set up the file.
-    pub fn open(path: &Path) -> anyhow::Result<Store> {
-        Self::setup(SqlDb::open_sqlite(path)?)
-    }
-
     /// A store in memory, for tests.
     ///
     /// # Errors
-    /// When SQLite cannot set up the table.
+    /// When the tables cannot be made.
     pub fn memory() -> anyhow::Result<Store> {
-        Self::setup(SqlDb::memory_sqlite()?)
+        Self::setup(SqlDb::memory()?)
     }
 
     /// A store backed by the rqlite node at `access`.
@@ -50,9 +41,6 @@ impl Store {
     }
 
     fn setup(db: SqlDb) -> anyhow::Result<Store> {
-        if !db.is_rqlite() {
-            db.execute_batch(&["PRAGMA journal_mode = WAL;"])?;
-        }
         db.execute_batch(&[
             "CREATE TABLE IF NOT EXISTS sessions (
                digest TEXT PRIMARY KEY, name TEXT NOT NULL, level INTEGER NOT NULL,
@@ -69,17 +57,12 @@ impl Store {
         &self.db
     }
 
-    #[must_use]
-    pub(crate) fn is_rqlite(&self) -> bool {
-        self.db.is_rqlite()
-    }
-
-    /// Seconds as SQLite keeps them.
+    /// Seconds as the store keeps them.
     fn stamp(seconds: u64) -> i64 {
         i64::try_from(seconds).unwrap_or(i64::MAX)
     }
 
-    /// Seconds read back from SQLite; a negative value reads as 0.
+    /// Seconds read back; a negative value reads as 0.
     fn seconds(stamp: i64) -> u64 {
         u64::try_from(stamp).unwrap_or(0)
     }

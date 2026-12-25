@@ -613,7 +613,7 @@
     "modules/edge-inference.nix": 220,
     "modules/edge.nix": 1493,
     "modules/fscrypt.nix": 352,
-    "modules/identity.nix": 549,
+    "modules/identity.nix": 546,
     "modules/installer.nix": 386,
     "modules/log-reader.nix": 368,
     "modules/mail.nix": 527,

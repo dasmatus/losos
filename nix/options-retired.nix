@@ -23,5 +23,6 @@
   "edge.gateway.skypilot" = "retired with Kubernetes; accepted and ignored";
   "edgeGateway.skypilot" = "retired with Kubernetes; accepted and ignored";
   "edgeGateway.appliance.skypilot" = "retired with Kubernetes; accepted and ignored";
+  "identity.rqlite.enable" = "retired: LosOS Login always keeps its data in rqlite";
   "identity.engine" = "retired: LosOS Login is the only sign-in";
 }

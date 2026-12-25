@@ -99,8 +99,8 @@ losos-widget = { path = "plugins/widget" }
 # The names the pins plugin takes as well (release, Git owner and repository,
 # LosOS Cloud path), so the two cannot drift apart.
 losos-names = { path = "plugins/names" }
-# The connection gate add-ons, the Forum and the blogs all close on.
-losos-gate = { workspace = true }
+losos-gate = { workspace = true } # closes add-ons, the Forum and the blogs
+losos-db = { path = "db" } # the older tables LosOS Login's imports read
 # Settings › Logs without JavaScript, drawn by the log reader (losos-logs) in
 # lososd's basic plugin's markup, so they look alike while lososd is down.
 losos-page = { path = "plugins/page" }
