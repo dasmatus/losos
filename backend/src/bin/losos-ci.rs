@@ -131,14 +131,7 @@ fn main() -> anyhow::Result<()> {
                     window,
                 },
             );
-            api::serve(
-                Arc::new(ci),
-                api::Sockets {
-                    events: events_socket,
-                    runner: runner_socket,
-                    page: page_socket,
-                },
-            )
+            api::Sockets::new(events_socket, runner_socket, page_socket).serve(Arc::new(ci))
         }
         Cmd::Runner {
             socket,
