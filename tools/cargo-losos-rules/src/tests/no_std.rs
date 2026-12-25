@@ -40,7 +40,6 @@ fn a_std_crate_says_why() {
     assert_eq!(NoStdCheck::check(&silent, &[true, false]).len(), 1);
     let said = Manifest::with(&serde_json::json!({ "losos": { "std": "opens sockets" } }));
     assert_eq!(NoStdCheck::check(&said, &[false]), [] as [Finding; 0]);
-    assert_eq!(NoStdCheck::check(&said, &[true, false]), [] as [Finding; 0]);
     let empty = Manifest::with(&serde_json::json!({ "losos": { "std": " " } }));
     assert_eq!(NoStdCheck::check(&empty, &[false]).len(), 1);
 }
@@ -49,6 +48,38 @@ fn a_std_crate_says_why() {
 fn a_reason_nobody_needs_any_more_fails() {
     let said = Manifest::with(&serde_json::json!({ "losos": { "std": "opens sockets" } }));
     assert_eq!(NoStdCheck::check(&said, &[true]).len(), 1);
+}
+
+#[test]
+fn a_std_program_does_not_hide_its_library() {
+    let said = Manifest::with(&serde_json::json!({ "losos": { "std": "opens sockets" } }));
+    assert_eq!(NoStdCheck::check(&said, &[true, false]).len(), 1);
+}
+
+#[test]
+fn a_std_dependency_is_one_the_crate_has() {
+    let found = |link: &str| {
+        let metadata = serde_json::json!({ "losos": { "std-dependency": link } });
+        let mut member = Manifest::with(&metadata);
+        member.dependencies = serde_json::from_value(serde_json::json!([
+            { "name": "losos-plugin", "kind": null },
+            { "name": "wit-bindgen", "kind": null },
+            { "name": "proptest", "kind": "dev" },
+        ]))
+        .unwrap();
+        NoStdCheck::check(&member, &[true]).len()
+    };
+    assert_eq!(found("losos-plugin, the SDK, links std"), 0);
+    assert_eq!(found("wit-bindgen's std feature"), 0);
+    for stale in [
+        "",
+        " ",
+        "losos, gone",
+        "losos-plugins",
+        "proptest, in tests",
+    ] {
+        assert_eq!(found(stale), 1, "{stale:?}");
+    }
 }
 
 #[test]

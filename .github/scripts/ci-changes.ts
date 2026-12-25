@@ -76,7 +76,7 @@ const lanePatterns: Record<Lane, string[]> = {
     "edge/vercel/*",
     "edge/contracts/solana/*",
     "admin-ui/tui/*",
-    "admin-ui/lab/*",
+    "admin-ui/lab/*", "admin-ui/app/pin-gate/*", "admin-ui/app/src-tauri/*",
     "tools/speedrun/*", "tools/cargo-losos-rules/*", "nix/cargo-rules.json",
     "modules/overrides.nix",
     ...tuiReads,
