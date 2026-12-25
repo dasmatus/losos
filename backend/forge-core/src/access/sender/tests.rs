@@ -4,13 +4,10 @@ struct Sent;
 
 impl Sent {
     fn elsewhere(method: &str, fetch_site: Option<&str>, origin: Option<&str>) -> bool {
-        Sender {
-            method,
-            fetch_site,
-            origin,
-            host: "box.local",
-        }
-        .is_another_site()
+        Sender::new(method, "box.local")
+            .with_fetch_site(fetch_site)
+            .with_origin(origin)
+            .is_another_site()
     }
 }
 

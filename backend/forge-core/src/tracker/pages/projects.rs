@@ -10,14 +10,31 @@ use serde_json::{json, Value};
 
 /// What a project is shown with.
 pub struct ProjectPage {
-    pub repos: Vec<Repo>,
-    pub permission: Permission,
-    pub states: Vec<WorkflowState>,
-    pub labels: Vec<Label>,
-    pub cycles: Vec<Cycle>,
+    repos: Vec<Repo>,
+    permission: Permission,
+    states: Vec<WorkflowState>,
+    labels: Vec<Label>,
+    cycles: Vec<Cycle>,
 }
 
 impl ProjectPage {
+    #[must_use]
+    pub fn new(
+        repos: Vec<Repo>,
+        permission: Permission,
+        states: Vec<WorkflowState>,
+        labels: Vec<Label>,
+        cycles: Vec<Cycle>,
+    ) -> ProjectPage {
+        ProjectPage {
+            repos,
+            permission,
+            states,
+            labels,
+            cycles,
+        }
+    }
+
     #[must_use]
     pub fn show(&self, project: &Project) -> Value {
         let repos: Vec<Value> = self

@@ -10,10 +10,10 @@ use serde::Deserialize;
 pub struct IssueQuery {
     /// `open` (the default), `closed` or `all`.
     #[serde(default)]
-    pub state: Option<String>,
+    state: Option<String>,
     /// `issues`, `pulls`, or both when left out.
     #[serde(default, rename = "type")]
-    pub kind: Option<String>,
+    kind: Option<String>,
 }
 
 impl IssueQuery {

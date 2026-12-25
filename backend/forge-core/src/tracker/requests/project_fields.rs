@@ -11,18 +11,38 @@ use serde::Deserialize;
 #[derive(Debug, Default, Deserialize)]
 #[serde(rename_all = "camelCase", default)]
 pub struct ProjectFields {
-    pub key: Option<String>,
-    pub name: Option<String>,
-    pub description: Option<String>,
-    pub color: Option<String>,
-    pub visibility: Option<String>,
-    pub lead: Patch<String>,
-    pub archived: Option<bool>,
+    key: Option<String>,
+    name: Option<String>,
+    description: Option<String>,
+    color: Option<String>,
+    visibility: Option<String>,
+    lead: Patch<String>,
+    archived: Option<bool>,
     /// `owner/name` to link when making it.
-    pub repo: Option<String>,
+    repo: Option<String>,
 }
 
 impl ProjectFields {
+    #[must_use]
+    pub fn description(&self) -> Option<&str> {
+        self.description.as_deref()
+    }
+
+    #[must_use]
+    pub fn color(&self) -> Option<&str> {
+        self.color.as_deref()
+    }
+
+    #[must_use]
+    pub fn visibility(&self) -> Option<&str> {
+        self.visibility.as_deref()
+    }
+
+    #[must_use]
+    pub fn lead(&self) -> &Patch<String> {
+        &self.lead
+    }
+
     /// The name of a new project, trimmed, once its looks are checked.
     ///
     /// # Errors
