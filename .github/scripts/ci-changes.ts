@@ -177,7 +177,7 @@ const lanePatterns: Record<Lane, string[]> = {
     "backend/src/people.rs", "backend/people-core/*",
     "backend/src/setup.rs",
     "backend/src/signin.rs",
-    "backend/src/login.rs",
+    "backend/src/login.rs", "backend/sign-in-core/*",
     "backend/src/http.rs",
     "backend/src/guard.rs",
     "backend/src/sections.rs",
