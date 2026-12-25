@@ -335,8 +335,6 @@ in
       # people in: LosOS Login's own API, as its sign-in page would.
       LOSOS_LOGIN_URL = "http://127.0.0.1:${toString port}";
       LOSOS_OIDC_SECRET_FILE = "%d/oidc-lososd";
-    } // lib.optionalAttrs cfg.rqlite.enable {
-      LOSOS_LOGIN_RQLITE_URL = "http://127.0.0.1:${toString cfg.rqlite.httpPort}";
     };
 
     # The scheme the person's browser used. The edge ends TLS and sends the

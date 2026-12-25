@@ -156,9 +156,9 @@ zariadenie prihlasuje ľudí samo (`standalone` v `GET /api/me`). lososd
 odmietne siahnuť na vlastníka, na vlastný účet volajúceho aj na posledného
 správcu. LosOS Login si človeka vyhľadá znova pri každej požiadavke, takže
 odstránenie alebo zmenená skupina sa do aplikácií dostane tiež pri ďalšom
-kliknutí. Prihlásenia sú vo vlastnom Redise LosOS Login, na sokete, ktorý
-otvorí iba on, takže reštart LosOS Login ani nočný reštart nikoho
-neodhlási.
+kliknutí. Prihlásenia sú v rqlite, vlastnej databáze LosOS Login. Odpovedá iba
+na samotnom zariadení, cez TLS a s heslom, ktoré si zariadenie vytvorí samo.
+Reštart LosOS Login ani nočný reštart nikoho neodhlási.
 
 LosOS Cloud a LosOS Repos prihlasujú ľudí rovnako. nginx sa spýta LosOS Login
 a pošle človeka ďalej v troch hlavičkách, `X-Losos-Cloud-User`, `-Name` a
@@ -188,7 +188,7 @@ Používatelia) si spravuje vlastné meno a heslo cez `GET` a
 `losos.mail.domain`, mu vytvorí lososd a pri každom štarte ju znova zapíše do
 súboru ľudí. Overovaciu aplikáciu a prístupové kľúče drží LosOS Login,
 vlastná prihlasovacia služba zariadenia, vo svojej databáze v
-`/var/lib/losos-login` a tajomstvo každej aplikácie zapečatí kľúčom z
+`/var/lib/losos-login-rqlite` a tajomstvo každej aplikácie zapečatí kľúčom z
 úložiska prihlasovacích údajov. Panel Váš účet ich pridáva a odstraňuje cez
 vlastné API LosOS Login, keď daný človek znova zadá svoje heslo; to platí
 päť minút. Správca
@@ -395,14 +395,14 @@ Glacier, by so sebou vzalo aj metadáta resticu, preto sa trieda vyberá na
 paneli.
 
 Panel ponúka aj každú objednávku úložiska, ktorú zariadenie kúpilo na
-[trhu](/in-depth/market.md), keď je jej zväzok naviazaný. Zálohy potom idú
+[trhu](/in-depth/market.md), keď je jej zväzok pripravený. Zálohy potom idú
 cez edge, ktorý ho predal, protokolom REST nástroja restic na
-`/market/storage/<order>/`, s rovnakým šifrovaním ako pri buckete. Edge
-otvorí zväzok len kľúču, ktorý zariadenie vytvorí zo svojho kódu obnovy
-a id objednávky (`POST /api/backup/target/bought`), takže zálohu neprečíta
-edge ani zariadenia, ktoré držia repliky zväzku, a nové zariadenie s tým
-istým kódom z nej dokáže obnoviť. Zariadenie pre tento cieľ nedrží žiadne
-tajomstvo: úloha zálohy vytvorí kľúč z kódu zakaždým znova.
+`/market/storage/<order>/`, s rovnakým šifrovaním ako pri buckete. Edge otvorí
+zväzok len kľúču, ktorý zariadenie vytvorí zo svojho kódu obnovy a id
+objednávky (`POST /api/backup/target/bought`), takže zálohu neprečíta edge ani
+zariadenie, ktoré drží zväzok, a nové zariadenie s tým istým kódom z nej
+dokáže obnoviť. Zariadenie pre tento cieľ nedrží žiadne tajomstvo: úloha
+zálohy vytvorí kľúč z kódu zakaždým znova.
 
 Bucket drží posledných sedem. lososd spúšťa každú zálohu a obnovu ako
 prechodnú jednotku `losos-backup-<job>`, spustenú systemd mimo sandboxu

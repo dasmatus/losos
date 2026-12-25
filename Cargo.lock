@@ -6666,6 +6666,7 @@ dependencies = [
  "quick-xml 0.42.0",
  "quinn",
  "rand 0.10.5",
+ "rcgen",
  "regex",
  "ring 0.17.14",
  "rsa",
@@ -7060,6 +7061,7 @@ version = "0.1.0"
 dependencies = [
  "losos-plugin",
  "losos-report",
+ "losos-states",
  "serde",
  "serde_json",
  "sha2 0.11.3",

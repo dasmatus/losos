@@ -111,7 +111,7 @@ fn the_mcp_server_reads_the_box_as_the_companion() {
     let before = d.host.calls.lock().unwrap().len();
     for document in [
         "mutation { configSync { __typename } }",
-        "{ settings { __typename } }",
+        "{ peopleList { __typename } }",
     ] {
         let r = d.client.run(&["agents", "call", document], "");
         assert_eq!(r.code, 1, "{}", r.out);

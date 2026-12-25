@@ -50,9 +50,8 @@
 #   losos-tui-wasm — the same crate compiled to wasm32 and bound to the
 #                browser (labWasm): the TUI's panes a page draws with no
 #                binary to install.
-#   losos-image-rest-server — restic's REST server, which an edge runs on a
-#                buyer's bought volume; modules/edge.nix names it to the
-#                registrar.
+#   losos-image-rest-server — restic's REST server, which runs beside the
+#                storage a box sold (modules/docker/storage.nix).
 #   losos-lab-core — LosOS Diagrams' core in Rust (admin-ui/lab/core/),
 #                built for wasm32 and run through wasm-bindgen. Diagrams is
 #                a screen of the admin UI at /diagrams and imports it.

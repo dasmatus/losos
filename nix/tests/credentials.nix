@@ -446,7 +446,7 @@ pkgs.testers.nixosTest {
 
     BOX_MADE = (
         "admin-token",
-        "login-factor-key",
+        "login-factor-key", "rqlite-password", "rqlite-tls-key",
         "authelia-storage",
         "oidc-lososd",
     )
@@ -631,7 +631,7 @@ pkgs.testers.nixosTest {
             assert code == 200 and NEW_SECRET not in text, (code, text)
 
         with subtest("the ones a new value would break are refused"):
-            for n in ("admin-token", "login-factor-key", "authelia-storage", "oidc-lososd", "backup-bucket"):
+            for n in BOX_MADE + ("backup-bucket",):
                 code, text = api("POST", f"/api/credentials/{n}/rotate", cookie)
                 assert code == 409, (n, code, text)
             assert decrypt(box, "admin-token") == TOKEN

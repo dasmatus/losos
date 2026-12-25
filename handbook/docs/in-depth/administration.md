@@ -153,8 +153,9 @@ Users pane via `GET` and `POST /api/people` and
 `standalone` mode (`GET /api/me`). lososd refuses to modify the owner, the
 caller's own account or the last administrator. Because LosOS Login checks
 the people file on every request, removals and group changes take effect on
-the next click. Sessions are stored in LosOS Login's private Redis over a
-restricted socket, so restarts and nightly reboots do not sign anyone out.
+the next click. Sessions are stored in rqlite, LosOS Login's own database,
+which answers on the box alone, over TLS and with a password the box makes for
+itself. Restarts and nightly reboots do not sign anyone out.
 
 LosOS Cloud and LosOS Repos use the same sign-in flow. nginx checks LosOS
 Login and sets `X-Losos-Cloud-User`, `X-Losos-Cloud-Name` and
@@ -185,7 +186,7 @@ their name and password via `GET` and `POST /api/account`. lososd makes their
 email address, `<name>@` followed by `losos.mail.domain`, and writes it to the
 people file again at every start.
 LosOS Login stores authenticator apps and passkeys under
-`/var/lib/losos-login`, sealing each app's secret with a key from the
+`/var/lib/losos-login-rqlite`, sealing each app's secret with a key from the
 credential store. The Your account pane adds and removes them through LosOS
 Login's API after re-entering the password, which stays valid for five
 minutes.
@@ -388,14 +389,14 @@ A lifecycle rule that moves the bucket to Glacier would take restic's
 metadata with it, so you choose the class on the pane instead.
 
 The pane also offers each storage order the box bought on the
-[market](/in-depth/market.md) once its volume is bound. Backups then go
+[market](/in-depth/market.md) once its volume is ready. Backups then go
 through the edge that sold it, to restic's REST protocol on
 `/market/storage/<order>/`, with the same encryption as a bucket. The edge
-opens the volume only to a key the box makes from its recovery code and
-the order id (`POST /api/backup/target/bought`), so neither the edge nor
-the boxes that hold the volume's replicas can read a backup, and a new box
-with the same code can restore from it. The box keeps no secret for this
-target: the backup job makes the key again from the code each time.
+opens the volume only to a key the box makes from its recovery code and the
+order id (`POST /api/backup/target/bought`), so neither the edge nor the box
+that holds the volume can read a backup, and a new box with the same code can
+restore from it. The box keeps no secret for this target: the backup job makes
+the key again from the code each time.
 
 The bucket keeps the last seven. lososd runs each backup and restore as a
 transient unit, `losos-backup-<job>`, started by systemd outside lososd's
