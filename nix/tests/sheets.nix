@@ -4,7 +4,7 @@
 # front vhost proxies /sheets/api/ behind the sign-in check.
 {
   pkgs,
-  lib,
+  lib ? pkgs.lib,
   config,
 }:
 

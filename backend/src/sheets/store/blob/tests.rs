@@ -2,7 +2,7 @@
 
 use super::super::json_value;
 use super::BlobText;
-use rusqlite::types::Value as Sql;
+use losos_db::Value as Sql;
 
 #[test]
 fn a_blob_is_one_string() {
