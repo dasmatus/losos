@@ -1,0 +1,5 @@
+{
+  "backend/graphql/options.graphql": {
+    "em-dash": 1
+  }
+}

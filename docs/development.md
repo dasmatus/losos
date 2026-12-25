@@ -17,6 +17,8 @@ install the [git hooks](#git-hooks).
 | `check-flake` · `check-eval`   | Evaluate the flake; force the full module merge |
 | `check-pins`                   | Fail if `flake.lock`, `devenv.yaml` and `devenv.lock` pin different nixpkgs |
 | `check-crates`                 | Fail if a `Cargo.toml` in the tree is missing from `crates.json`, or the manifest names one that is gone |
+| `check-code`                   | The code rules that need only Bun: file length, TypeScript and text rules, the tree's rules, no baseline raised |
+| `check-cargo-rules`            | The code rules for Rust that clippy cannot check |
 | `build-pkgs` · `build-iso`     | Build the packages; build the installer ISO |
 | `build-images` · `build-media` | OCI images; demo QCOW2 and closure ISO (large, opt-in) |
 | `vm-tests`                     | All NixOS VM tests (needs `/dev/kvm`) |
@@ -34,16 +36,17 @@ here too.
 | Hook | Runs |
 | --- | --- |
 | `commit-msg` | refuses an attribution trailer or a session link |
-| `pre-commit` | `cargo fmt --check` on every crate; clippy `-D warnings` on each crate the change reaches; `nix/check-lines.ts` on the staged files (none over 200 lines, none of the long files in `nix/line-limit.json` grown); `nix/check-pins.ts` when a lock or `devenv.yaml` changes; `fix-hashes.py --check` when a `Cargo.lock` or `bun.lock` does; CI's eval job: `nix/check-flake.ts`, the module merge of `install`, `iso` and `edge-gateway`, the ISO and edge image derivations |
+| `pre-commit` | `cargo fmt --check` on every crate; clippy `-D warnings` on each crate the change reaches; `nix/check-lines.ts` on the staged files (none over 200 lines, none of the long files in `nix/line-limit.json` grown); `nix/check-rules.ts`, `nix/check-tree.ts` and `cargo losos-rules` for the other code rules; `nix/check-baselines.ts` when a list of old violations is staged; `nix/check-pins.ts` when a lock or `devenv.yaml` changes; `fix-hashes.py --check` when a `Cargo.lock` or `bun.lock` does; CI's eval job: `nix/check-flake.ts`, the module merge of `install`, `iso` and `edge-gateway`, the ISO and edge image derivations |
 | `pre-push` | all of pre-commit over the whole branch against its merge base with `origin/main`, plus the diff-aware checks below, `cargo test` for each crate reached, the tear property suites, clippy for wasm32, `native-app-fmt` when the native app changes, `.#checks.x86_64-linux.losos-admin-ui` (the built SPA and its Playwright suite), `.#losos-handbook` when the handbook changes, and the VM tests the change touches |
 
 The diff-aware pre-push checks run only when the files they read changed,
-except `commits` and `hook-proofs-guard`, which always run:
+except `commits`, `hook-proofs-guard` and `code-rules-all`, which always run:
 
 | Check | Runs |
 | --- | --- |
 | `commits` | every non-merge commit's subject and message: conventional commit subjects (or `Revert "…"`) and no attribution or session lines outside `#` comments |
 | `hook-proofs-guard` | refuses a pushed tree containing anything under `.github/hook-proofs/` |
+| `code-rules-all` | `nix/check-code.ts` over the whole tree, on every push: a merge commit runs no pre-commit |
 | `labeler` | `bun test` in `.github/labeler/` when that folder changes |
 | `pr-issue-link` | `bun test pr-issue-link.test.ts` in `.github/scripts/` when the matcher, its tests or its workflow change |
 | `bots` | `python3 -m unittest discover -s .github/scripts -p "test_*.py" -v` when the release-channel or package-freshness version scripts or the channel workflows change |

@@ -2,7 +2,7 @@
 
 use std::path::PathBuf;
 
-use crate::gate::Args;
+use crate::args::Args;
 
 fn parse(args: &[&str]) -> anyhow::Result<Args> {
     Args::parse(args.iter().map(|arg| (*arg).to_owned()))
