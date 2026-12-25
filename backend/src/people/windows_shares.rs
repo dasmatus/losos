@@ -28,6 +28,18 @@ impl People {
         self
     }
 
+    /// Turn the Windows shares on, with all they write under `dir`.
+    #[cfg(test)]
+    pub(crate) fn share_with_windows(&mut self, dir: &std::path::Path) {
+        let under = |name: &str| dir.join(name);
+        self.windows = Some(crate::windows::Windows::new(
+            under("windows"),
+            under("userdb"),
+            under("cloud"),
+            None,
+        ));
+    }
+
     /// Whether the Windows shares are on.
     pub(crate) fn windows_on(&self) -> bool {
         self.windows.is_some()

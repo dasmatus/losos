@@ -11,10 +11,10 @@ license.workspace = true
 crate-type = ["cdylib", "rlib"]
 
 [dependencies]
-base64 = "0.23"
+base64 = { version = "0.23", default-features = false, features = ["alloc"] }
 losos-plugin.workspace = true
 serde_json.workspace = true
-sha2 = "0.11"
+sha2 = { version = "0.11", default-features = false }
 
 [package.metadata.losos]
 std-dependency = "losos-plugin, the SDK, links std"

@@ -4,6 +4,7 @@ use std::io::{BufRead, BufReader, Read, Write};
 use std::os::unix::net::UnixListener;
 use std::sync::mpsc;
 mod autolock_tests;
+mod leave_tests;
 mod lock_tests;
 mod promote_tests;
 mod prune_tests;

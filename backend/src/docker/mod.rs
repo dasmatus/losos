@@ -8,6 +8,7 @@ mod call;
 mod daemon;
 mod engine;
 mod hive;
+mod leave;
 mod lock;
 pub mod mesh;
 mod promote;

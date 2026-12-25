@@ -133,7 +133,7 @@ pub(crate) fn installed<L: Losos + ?Sized>(
     losos: &mut L,
     viewer: &str,
 ) -> anyhow::Result<StoreInstalledList> {
-    Ok(losos.load_store()?.seen_by(viewer))
+    Ok(losos.load_store()?.shown_to(viewer))
 }
 
 /// `POST /api/store/share`. A share is recorded on the box, so it needs

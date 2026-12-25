@@ -14,6 +14,16 @@ pub(crate) struct Member {
     pub(crate) manifest_path: PathBuf,
     pub(crate) targets: Vec<Target>,
     pub(crate) metadata: Option<Metadata>,
+    #[serde(default)]
+    pub(crate) dependencies: Vec<Dependency>,
+}
+
+/// One line of a member's dependency tables.
+#[derive(Debug, Deserialize)]
+pub(crate) struct Dependency {
+    pub(crate) name: String,
+    /// `dev` or `build`; none for a normal dependency.
+    pub(crate) kind: Option<String>,
 }
 
 /// `[package.metadata]`, the table read here.
@@ -71,7 +81,14 @@ impl Member {
     }
 
     pub(crate) fn std_link(&self) -> Option<&str> {
-        self.needs()?.std_dependency.as_deref()
+        self.needs()?.std_dependency.as_deref().map(str::trim)
+    }
+
+    /// Whether `name` is a dependency the crate ships with.
+    pub(crate) fn depends_on(&self, name: &str) -> bool {
+        self.dependencies
+            .iter()
+            .any(|dependency| dependency.kind.is_none() && dependency.name == name)
     }
 
     /// Every library and program. A procedural macro runs in the compiler,

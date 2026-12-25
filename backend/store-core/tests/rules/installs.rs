@@ -18,3 +18,21 @@ fn a_fresh_token_gives_an_id_no_record_has() {
         Some("ins-0123456789abcdef")
     );
 }
+
+#[test]
+fn the_list_leaves_out_what_an_item_was_set_up_with() {
+    let kept = serde_json::json!({
+        "installed": [{
+            "id": "ins-1", "itemId": "service:redis", "kind": "service", "name": "Redis",
+            "source": "Docker Hub", "publisher": "redis", "installRef": "redis:8",
+            "target": "box", "values": { "REDIS_USER": "eva" },
+            "installedAt": "2026-01-01T00:00:00Z",
+        }],
+        "shares": [],
+    });
+    let state: State = serde_json::from_value(kept).unwrap();
+    assert!(state.installed[0].values.is_some());
+    let listed = state.shown_to("eva");
+    assert_eq!(listed.items[0].name, "Redis");
+    assert_eq!(listed.items[0].values, None);
+}

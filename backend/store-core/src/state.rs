@@ -52,11 +52,15 @@ impl State {
         Ok(())
     }
 
-    /// The box's items and the templates of the person `viewer`.
+    /// The box's items and the templates of the person `viewer`, without
+    /// the settings an item was given.
     #[must_use]
-    pub fn seen_by(self, viewer: &str) -> StoreInstalledList {
+    pub fn shown_to(self, viewer: &str) -> StoreInstalledList {
         let mut items = self.installed;
         items.retain(|record| record.seen_by(viewer));
+        for item in &mut items {
+            item.values = None;
+        }
         StoreInstalledList {
             total: items.len(),
             items,

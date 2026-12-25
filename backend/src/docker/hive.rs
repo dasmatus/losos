@@ -135,7 +135,7 @@ impl HiveSwarm {
             Step::Move {
                 managers, token, ..
             } => {
-                self.engine.swarm_leave()?;
+                self.engine.leave_mesh()?;
                 self.engine.swarm_join_token(managers, token, &advertise)?;
             }
         }
