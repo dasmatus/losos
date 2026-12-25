@@ -56,8 +56,12 @@ losos-forum-core = { path = "forum-core" }
 losos-states = { path = "states" }
 # The path rule, which edge to use; LosOS Desktop's network machine shares it.
 losos-edge-path = { path = "edge-path" }
-losos-documents-core = { path = "documents-core" } # the rules pins.rs and others re-export
-# The rules lososd goes by, no_std and with no I/O; src/ does that.
+losos-documents-core = { path = "documents-core" } # the rules ical.rs, vcard.rs, pins.rs and others re-export
+# The rules lososd goes by, no_std; src/'s modules of the same names do the I/O.
+losos-chat-core = { path = "chat-core" }
+losos-mail-core = { path = "mail-core" }
+losos-ai-core = { path = "ai-core" }
+losos-visibility = { path = "visibility" }
 losos-agents-core = { path = "agents-core" }
 losos-edge-core = { path = "edge-core" }
 losos-market-core = { path = "market-core" }
@@ -92,9 +96,6 @@ losos-report = { path = "plugins/report" }
 # keys for the mail key store's tests; the version losos-access and rPGP use.
 rand = "0.10"
 
-# What a hand-written widget may hold, shared with the look plugin so the
-# builder and the store refuse the same things in the same words.
-losos-widget = { path = "plugins/widget" }
 # Release, Git owner, repository and Cloud path names, as the pins plugin.
 losos-names = { path = "plugins/names" }
 losos-apps-core = { path = "apps-core" }
@@ -102,15 +103,14 @@ losos-store-core = { path = "store-core" }
 losos-docker-core = { path = "docker-core" }
 losos-windows-core = { path = "windows-core" }
 losos-secure-chat-core = { path = "secure-chat-core" }
-# The connection gate add-ons, the Forum and the blogs all close on.
-losos-gate = { workspace = true }
+losos-gate = { workspace = true } # add-ons, the Forum and the blogs close on it
 # The basic plugin's markup, for Settings › Logs without JavaScript.
 losos-page = { path = "plugins/page" }
 losos-ai-guard.workspace = true # how the issue helpers ask the model
 
 # Tables in a file, for the services not on losos-db yet.
 rusqlite = { version = "0.44", features = ["bundled"] }
-# The search in the owner's files (src/textsearch/) and LosOS Sheets' workbooks.
+# Tables on Turso's engine: the search in files, Sheets, the Forum and Mesh CI.
 losos-db = { path = "db" }
 # The text of ODF and Office Open XML documents is XML inside a zip. Only
 # deflate, the one method office suites write.

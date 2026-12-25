@@ -33,7 +33,7 @@ impl OnBox {
 
     /// The names nothing in the store may repeat.
     pub(super) fn taken() -> Taken {
-        let skills = crate::tag::predefined();
+        let skills = crate::tag::Skill::predefined();
         Taken::with_skills(skills.iter().map(|skill| skill.slug.as_str()))
     }
 

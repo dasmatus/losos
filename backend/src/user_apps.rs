@@ -139,12 +139,12 @@ pub fn cmd_put<L: Losos>(l: &mut L, draft: &Draft) -> anyhow::Result<Value> {
     let summary = draft
         .summary
         .as_deref()
-        .and_then(crate::builder::clean_summary)
+        .and_then(crate::builder::Summary::clean)
         .map(|s| s.chars().take(Limit::SummaryChars.size()).collect());
     let prompt = draft
         .prompt
         .as_ref()
-        .map(|p| p.chars().take(crate::builder::MAX_PROMPT_CHARS).collect());
+        .map(|p| crate::builder::Limit::PromptChars.cut(p));
     let now = l.now();
     let mut apps = l.load_user_apps()?;
     let app = if let Some(id) = &draft.id {
@@ -404,11 +404,11 @@ fn take<L: Losos>(
             app.summary = pushed
                 .summary
                 .as_deref()
-                .and_then(crate::builder::clean_summary)
+                .and_then(crate::builder::Summary::clean)
                 .map(|s| s.chars().take(Limit::SummaryChars.size()).collect());
             app.prompt = pushed
                 .prompt
-                .map(|p| p.chars().take(crate::builder::MAX_PROMPT_CHARS).collect());
+                .map(|p| crate::builder::Limit::PromptChars.cut(&p));
             app.source = pushed.source;
             app.code = checked.code.unwrap_or_default();
             app.updated_at = l.now();

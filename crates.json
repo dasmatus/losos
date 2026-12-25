@@ -34,6 +34,30 @@
       "why": "The rules under backend/access, no_std + alloc: tokens, the sealed call's shape and freshness, and a gateway's TPM, certificate, boot log and fee checks. backend/access re-exports them, so nothing else depends on it."
     },
     {
+      "path": "backend/ai-core",
+      "fmt": true,
+      "test": true,
+      "why": "The rules of the AI switches, Build with AI and LosOS Tag, no_std. backend reads it by path."
+    },
+    {
+      "path": "backend/chat-core",
+      "fmt": true,
+      "test": true,
+      "why": "The rules of LosOS Chat, moderation and app sign-in, no_std. backend reads it by path."
+    },
+    {
+      "path": "backend/mail-core",
+      "fmt": true,
+      "test": true,
+      "why": "The rules of LosOS Mail: JMAP, drafts, setup and key discovery, no_std. backend reads it by path."
+    },
+    {
+      "path": "backend/visibility",
+      "fmt": true,
+      "test": true,
+      "why": "Private, internal or public, the word Repos, wikis and LosOS Tag share, no_std. backend and ai-core read it by path."
+    },
+    {
       "path": "backend/calls-core",
       "fmt": true,
       "test": true,

@@ -318,7 +318,7 @@ fn identify(api: &Api, req: &HttpRequest) -> Option<Principal> {
         // request came to, which is where it was issued.
         if !(from_loopback
             && api.people.headers
-            && crate::companion::Companion::is_login_token(token))
+            && crate::companion::Introspection::is_login_token(token))
         {
             return None;
         }
@@ -2151,9 +2151,11 @@ async fn post_report(api: web::Data<Api>, req: HttpRequest, body: web::Bytes) ->
             );
         };
         let doc = serde_json::from_slice::<serde_json::Value>(&body).unwrap_or_default();
-        let new = match crate::moderation::parse_report(&doc) {
+        let new = match crate::moderation::NewReport::parse(&doc, |name| {
+            crate::people::validate_name(name).is_ok()
+        }) {
             Ok(n) => n,
-            Err(e) => return error_response(&e),
+            Err(e) => return error_response(&e.into()),
         };
         match api
             .moderation
@@ -2256,7 +2258,7 @@ async fn get_moderation(api: web::Data<Api>, req: HttpRequest) -> HttpResponse {
             },
             "reports": api.moderation.reports(),
             "people": people,
-            "log": api.moderation.log(crate::moderation::LOG_SHOWN),
+            "log": api.moderation.log(crate::moderation::Limit::LogShown.value()),
         }))
     })
 }
@@ -2287,7 +2289,7 @@ async fn post_moderation_report(
         let Some(report) = api.moderation.find(&path) else {
             return err(StatusCode::NOT_FOUND, "no such report");
         };
-        if let Err(r) = crate::moderation::check_act(&report, act) {
+        if let Err(r) = act.check(&report) {
             return error_response(&r.into());
         }
         match (report.app, act) {
@@ -2315,7 +2317,9 @@ async fn post_moderation_report(
                 }
             }
             (App::Chat, Act::Hide) => {
-                let Some((room, event)) = crate::chat::event_ref(&report.reference) else {
+                let Some(crate::chat::EventRef { room, event }) =
+                    crate::chat::EventRef::parse(&report.reference)
+                else {
                     return err(
                         StatusCode::CONFLICT,
                         "the report does not say which room the message is in",
@@ -2363,31 +2367,6 @@ async fn post_moderation_report(
     })
 }
 
-/// A hold's `minutes` (absent or null: until lifted) and `reason`.
-fn hold_of(doc: &serde_json::Value, by: &str, now: u64) -> Result<crate::moderation::Hold, String> {
-    /// A year, the longest a hold runs by itself.
-    const MAX_MINUTES: u64 = 366 * 24 * 60;
-    let until = match doc.get("minutes") {
-        None | Some(serde_json::Value::Null) => None,
-        Some(v) => match v.as_u64() {
-            Some(m) if (1..=MAX_MINUTES).contains(&m) => Some(now + m * 60),
-            _ => {
-                return Err(format!(
-                    "minutes is 1 to {MAX_MINUTES}, or null until lifted"
-                ))
-            }
-        },
-    };
-    Ok(crate::moderation::Hold {
-        at: now,
-        by: by.to_string(),
-        until,
-        reason: crate::moderation::clean_reason(
-            doc.get("reason").and_then(|v| v.as_str()).unwrap_or(""),
-        ),
-    })
-}
-
 /// The `name` of a moderation request, the person it names, and the body.
 fn moderation_target(
     api: &Api,
@@ -2416,7 +2395,8 @@ async fn post_moderation_mute(
             Ok(t) => t,
             Err(resp) => return *resp,
         };
-        let hold = match hold_of(&doc, who.audit_name(), crate::login::now()) {
+        let hold = match crate::moderation::Hold::parse(&doc, who.audit_name(), crate::login::now())
+        {
             Ok(h) => h,
             Err(e) => return err(StatusCode::BAD_REQUEST, &e),
         };
@@ -2461,7 +2441,8 @@ async fn post_moderation_suspend(
             Ok(t) => t,
             Err(resp) => return *resp,
         };
-        let hold = match hold_of(&doc, who.audit_name(), crate::login::now()) {
+        let hold = match crate::moderation::Hold::parse(&doc, who.audit_name(), crate::login::now())
+        {
             Ok(h) => h,
             Err(e) => return err(StatusCode::BAD_REQUEST, &e),
         };
@@ -2655,7 +2636,7 @@ async fn get_chat(api: web::Data<Api>, req: HttpRequest) -> HttpResponse {
     // /internal/chat/authz included.
     let api = api.clone();
     match web::block(move || api.chat.view()).await {
-        Ok(view) => HttpResponse::Ok().json(crate::chat_gifs::ChatGifs::from_env().joined_to(view)),
+        Ok(view) => HttpResponse::Ok().json(crate::chat_gifs::Environment::gifs().joined_to(view)),
         Err(_) => HttpResponse::ServiceUnavailable().finish(),
     }
 }
@@ -3234,7 +3215,7 @@ impl TagPost {
     /// The assistant's Matrix localpart and the name the room shows.
     fn names(&self, assistant: &str) -> (String, String) {
         let slug = assistant
-            .strip_prefix(crate::tag::TAG_PREFIX)
+            .strip_prefix(crate::tag::TagName::Prefix.text())
             .unwrap_or(assistant);
         let display = self
             .api
@@ -3244,7 +3225,7 @@ impl TagPost {
             .iter()
             .find(|a| a.slug == slug)
             .map_or_else(|| slug.to_string(), |a| a.display.clone());
-        (crate::tag::matrix_localpart(slug), display)
+        (crate::tag::TagName::matrix_localpart(slug), display)
     }
 
     fn line(&self, assistant: &str, step: &str) -> String {
@@ -4782,7 +4763,7 @@ async fn post_tag_area(
         // grades the box's shared ground.
         if next.owner.is_empty() {
             next.owner = if admin {
-                crate::tag::EVERYONE.to_string()
+                crate::tag::TagName::Everyone.text().to_string()
             } else {
                 person.clone()
             };
@@ -4808,7 +4789,7 @@ async fn post_tag_skill(
             .is_none_or(|v| v.as_str().unwrap_or("").is_empty())
         {
             value["owner"] = serde_json::Value::from(if admin {
-                crate::tag::EVERYONE.to_string()
+                crate::tag::TagName::Everyone.text().to_string()
             } else {
                 person.clone()
             });
@@ -4948,13 +4929,13 @@ async fn post_tag_ask(
         let slug = body
             .get("assistant")
             .and_then(serde_json::Value::as_str)
-            .unwrap_or(crate::tag::BUILTIN_SLUG);
+            .unwrap_or(crate::tag::TagName::BuiltinSlug.text());
         let state = api.tag.state();
         let assistant = state
             .assistants
             .iter()
             .find(|a| a.slug == slug && a.enabled)
-            .filter(|a| a.owner == person || a.owner == crate::tag::EVERYONE)
+            .filter(|a| a.owner == person || a.owner == crate::tag::TagName::Everyone.text())
             .cloned()
             .unwrap_or_else(|| state.assistants[0].clone());
         let clearance = api.tag.state().clearance_of(Some(&assistant), &person);
@@ -4983,9 +4964,9 @@ async fn post_tag_ask(
                 .map_err(|e| err(StatusCode::BAD_REQUEST, &e))
                 .ok()
         };
-        let mut job = crate::tag::queue::Job::queued(
+        let mut job = crate::tag::queue::Fresh::ask(
             &person,
-            &format!("{}{}", crate::tag::TAG_PREFIX, assistant.slug),
+            &format!("{}{}", crate::tag::TagName::Prefix.text(), assistant.slug),
             if voice {
                 crate::tag::queue::Origin::Mention
             } else {
@@ -5092,13 +5073,13 @@ async fn get_tag_suggest(api: web::Data<Api>, req: HttpRequest) -> HttpResponse 
             .count();
         let carried = tail
             .iter()
-            .any(|event| event.sender.contains(crate::tag::TAG_PREFIX));
+            .any(|event| event.sender.contains(crate::tag::TagName::Prefix.text()));
         // The pill writes `@LosOS`, which only a room it is in can hear.
-        let builtin = crate::tag::matrix_localpart(crate::tag::BUILTIN_SLUG);
+        let builtin = crate::tag::TagName::builtin_localpart();
         let here = api.tag.rooms().holds(&room, &builtin);
         HttpResponse::Ok().json(serde_json::json!({
             "suggest": here && !carried && questions >= 2,
-            "assistant": crate::tag::BUILTIN_SLUG,
+            "assistant": crate::tag::TagName::BuiltinSlug.text(),
         }))
     })
 }
@@ -5733,7 +5714,7 @@ async fn post_builder_start(
 ) -> HttpResponse {
     guarded(&api, &req, "/api/builder/builds", true, || {
         let doc = serde_json::from_slice::<serde_json::Value>(&body).unwrap_or_default();
-        match crate::builder::parse_request(&doc).and_then(|r| api.builder.start(r)) {
+        match crate::builder::Request::parse(&doc).and_then(|r| api.builder.start(r)) {
             Ok(build) => HttpResponse::Ok().json(build),
             Err(r) => builder_refused(&r),
         }
@@ -5764,7 +5745,7 @@ async fn post_builder_tried(
 ) -> HttpResponse {
     guarded(&api, &req, "/api/builder/builds", true, || {
         let doc = serde_json::from_slice::<serde_json::Value>(&body).unwrap_or_default();
-        match crate::builder::parse_report(&doc)
+        match crate::builder::TryReport::parse(&doc)
             .and_then(|(trial, report)| api.builder.tried(&path, &trial, report))
         {
             Ok(v) => HttpResponse::Ok().json(v),
@@ -5996,7 +5977,7 @@ async fn post_mail_message(
         let doc = serde_json::from_slice::<serde_json::Value>(&body).unwrap_or_default();
         let done = mail_person(&api, who)
             .and_then(|p| not_held(&api, p, &path))
-            .map(|p| crate::mail::parse_change(&doc).and_then(|c| api.mail.change(p, &path, &c)));
+            .map(|p| crate::mail::Change::parse(&doc).and_then(|c| api.mail.change(p, &path, &c)));
         match done {
             Ok(Ok(())) => HttpResponse::Ok().json(serde_json::json!({ "ok": true })),
             Ok(Err(r)) => mail_refused(&r),
@@ -6033,9 +6014,9 @@ async fn post_mail_send(api: web::Data<Api>, req: HttpRequest, body: web::Bytes)
             let autocrypt = api.mail_keys.as_ref().and_then(|k| {
                 let address = api.mail.address(&p.name)?;
                 let key = k.public(&p.name)?;
-                Some(crate::mail_pgp::autocrypt_header(&address, &key.binary()))
+                Some(crate::mail_pgp::Autocrypt::header(&address, &key.binary()))
             });
-            crate::mail::parse_draft(&doc).and_then(|d| api.mail.send(p, &d, autocrypt.as_deref()))
+            crate::mail::Draft::parse(&doc).and_then(|d| api.mail.send(p, &d, autocrypt.as_deref()))
         });
         match done {
             Ok(Ok(())) => HttpResponse::Ok().json(serde_json::json!({ "ok": true })),
@@ -7189,7 +7170,7 @@ pub fn serve(backend: IoLosos, plugins: crate::plugin::Runtime) -> anyhow::Resul
             .plugins
             .max_body()
             .max(crate::profiles::MAX_UPLOAD_BYTES)
-            .max(crate::mail::MAX_REQUEST);
+            .max(crate::mail::Limit::Request.value());
         owner_in_owner_group(&api);
         listen_for_git_events(&api);
         tag_listen::TagThreads::start(&api);
