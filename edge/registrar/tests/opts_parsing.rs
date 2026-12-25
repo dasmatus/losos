@@ -8,6 +8,8 @@
 
 use losos_registrar::opts::{parse, Mode};
 
+#[path = "opts_parsing/storage.rs"]
+mod storage;
 #[path = "opts_parsing/usdc.rs"]
 mod usdc;
 
@@ -530,7 +532,6 @@ fn a_market_serve_invocation_takes_a_four_percent_cut_by_default() {
     assert_eq!(market.currency, "usd");
     assert!(market.usdc.test(), "base-sepolia is a test network");
     assert_eq!(market.state_file, "/var/lib/losos-registrar/market.json");
-    assert_eq!(market.storage_ports, (25000, 25999));
     assert_eq!(market.coin_fee_limit, 1_000);
 }
 
@@ -584,8 +585,6 @@ fn market_flags_are_all_or_nothing_and_bounded() {
         ("--market-currency", "jpy"),
         ("--market-currency", "kwd"),
         ("--market-currency", "eur"),
-        ("--market-storage-port-range", "25000"),
-        ("--market-storage-port-range", "26000-25000"),
     ] {
         let mut args = vec![flag, bad];
         args.extend(MARKET_FLAGS);
@@ -595,28 +594,6 @@ fn market_flags_are_all_or_nothing_and_bounded() {
     args.extend(MARKET_FLAGS);
     let market = serve_opts(&args).market.expect("market enabled");
     assert_eq!((market.fee_bps, market.currency.as_str()), (250, "usd"));
-}
-
-/// Two listeners on one port would leave one of them dead, so the edge does
-/// not start.
-#[test]
-fn port_ranges_that_share_a_port_are_refused() {
-    let with = |ports: &str| {
-        let mut args = vec!["--market-storage-port-range", ports];
-        args.extend(MARKET_FLAGS);
-        parse(serve_args(&args))
-    };
-    assert!(with("25100-25199").is_ok());
-    let tunnel = serve_opts(&[]).port_range;
-    let shared = format!("{}-{}", tunnel.1, tunnel.1 + 9);
-    let Err(why) = with(&shared) else {
-        panic!("{shared} was taken");
-    };
-    let why = why.to_string();
-    assert!(
-        why.contains("--port-range") && why.contains("share a port"),
-        "{why}"
-    );
 }
 
 #[test]

@@ -32,6 +32,14 @@ in
       description = "The container image that serves a storage order's volume.";
     };
 
+    storageHost = lib.mkOption {
+      type = lib.types.bool;
+      internal = true;
+      readOnly = true;
+      default = config.lososInternal.volumes && image != null && config.losos.sharingMyStorage;
+      description = "Whether the edge may sell storage on this box: it can hold it and its owner shares.";
+    };
+
     tunnelServices = lib.mkOption {
       type = lib.types.attrsOf lib.types.port;
       default = { };
@@ -55,6 +63,7 @@ in
     (lib.mkIf (config.lososInternal.volumes && image != null) {
       # Sixteen places, one per order (edge/registrar/src/storage/berth.rs).
       # All are offered from the start; the edge takes the ones it has sold.
+      # They stay with sharing off, so what was paid for runs its month out.
       lososInternal.tunnelServices = lib.listToAttrs (
         map (slot: lib.nameValuePair "store-${toString slot}" (22300 + slot)) (lib.range 0 15)
       );

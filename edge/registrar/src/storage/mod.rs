@@ -5,6 +5,7 @@
 //! leads there. A lapsed one is scaled to nothing and keeps its volume.
 
 mod berth;
+mod links;
 mod order;
 mod service;
 
@@ -12,5 +13,6 @@ mod service;
 mod tests;
 
 pub use berth::Berth;
+pub use links::Links;
 pub use order::{Stage, StorageOrder};
 pub use service::{Bought, StoreServer};

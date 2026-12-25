@@ -8,19 +8,20 @@ use std::collections::BTreeMap;
 
 use axum::http::StatusCode;
 
-use super::Door;
+use super::{AppState, Door};
 use crate::action::Action;
 use crate::market::Watched;
-use crate::storage::StoreServer;
+use crate::storage::{Links, StoreServer};
 
 /// What one round of asking found.
 #[derive(Default)]
 pub(super) struct Answers {
     /// By order: did it answer.
     pub(super) by_order: BTreeMap<String, bool>,
-    /// The edge's own end of a tunnel was not there for a server that
-    /// answered before, so silence says nothing about the boxes.
-    pub(super) blind: bool,
+    /// A server that answered before has no port on this edge. The tunnel
+    /// opens one only while the box's link holds it, so the box is gone, or
+    /// the tunnel itself is ([`Door::can_look`]).
+    pub(super) shut: bool,
 }
 
 /// What one server said.
@@ -28,7 +29,7 @@ enum Said {
     Something,
     Nothing,
     /// Nobody listens at the edge's own port.
-    NoTunnel,
+    Shut,
 }
 
 impl Door {
@@ -39,22 +40,32 @@ impl Door {
         let said = futures_util::future::join_all(asked).await;
         let mut answers = Answers::default();
         for (server, said) in watched.iter().zip(said) {
-            answers.blind |= server.answered && matches!(said, Said::NoTunnel);
+            answers.shut |= server.answered && matches!(said, Said::Shut);
             let up = matches!(said, Said::Something);
             answers.by_order.insert(server.order_id.clone(), up);
         }
         answers
     }
 
+    /// Whether silence says anything about the boxes: the edge's own tunnel
+    /// takes connections, and some box, any box, was heard of late. One box
+    /// that drops its tunnel cannot make this false for the rest.
+    pub(super) async fn can_look(st: &AppState, links: Links) -> bool {
+        links.is_tunnel_up().await && !st.reg.alive(st.opts.heartbeat_ttl).await.is_empty()
+    }
+
     async fn ask(&self, server: &Watched) -> Said {
         let request = self
             .probe
-            .get(format!("{}/", server.berth.url()))
+            .head(format!("{}/config", server.berth.url()))
             .basic_auth(StoreServer::user(), Some(&server.password));
         match request.send().await {
-            // Whoever does not know the password is not the order's server.
-            Ok(answer) if answer.status() == StatusCode::UNAUTHORIZED => Said::Nothing,
-            Ok(_) => Said::Something,
+            // The repository's one file is there, or not made yet. Whoever
+            // refuses the password is not the order's server, and one that
+            // cannot read its disk serves nobody.
+            Ok(answer) if answer.status().is_success() => Said::Something,
+            Ok(answer) if answer.status() == StatusCode::NOT_FOUND => Said::Something,
+            Ok(_) => Said::Nothing,
             Err(why) => {
                 if server.answered {
                     tracing::warn!(
@@ -64,7 +75,7 @@ impl Door {
                     );
                 }
                 if why.is_connect() {
-                    Said::NoTunnel
+                    Said::Shut
                 } else {
                     Said::Nothing
                 }

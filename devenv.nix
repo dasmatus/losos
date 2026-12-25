@@ -68,7 +68,7 @@ let
     "command nix eval --raw --apply 'as: builtins.concatStringsSep \" \" (builtins.attrNames as)' .#${output}.x86_64-linux";
 
   # Package-name prefixes whose outputs are gigabytes rather than megabytes:
-  # the OCI image an edge runs (nix/images.nix) and the bootable
+  # the OCI image that serves storage sold on the mesh (nix/images.nix) and the bootable
   # media — the demo QCOW2 and the closure-carrying ISO (nix/disk-images.nix).
   # `build-pkgs` skips both sets, and each gets its own opt-in script below.
   #
@@ -361,7 +361,7 @@ in
   '';
   scripts.build-pkgs.description = "Build every flake package except the images and media.";
 
-  # restic's REST server, which an edge runs on a bought volume
+  # restic's REST server, which a box runs on a volume it sold
   # (nix/images.nix).
   #
   # Opt-in, and not part of `devenv test`: realising it is a build the
@@ -370,7 +370,7 @@ in
   # collide. CI's `images` job builds it; run this before pushing anything
   # that touches nix/images.nix.
   scripts.build-images.exec = buildMatching "losos-image-";
-  scripts.build-images.description = "Build the OCI image an edge runs (opt-in).";
+  scripts.build-images.description = "Build the OCI image that serves sold storage (opt-in).";
 
   # The two bootable media (nix/disk-images.nix), built off the same
   # `install` system the ISO installs:

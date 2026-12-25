@@ -33,6 +33,7 @@ pub(super) fn seed(
                         "window_start": "23:00",
                         "window_end": "07:00",
                         "tz": "UTC",
+                        "host_storage": true,
                         "node_id": EngineStub::sellers_node(),
                     }),
                 )
@@ -62,7 +63,7 @@ pub(super) fn market_opts(
             state_file: dir.path_str("market.json"),
             currency: "usd".to_string(),
             fee_bps: losos_registrar::market::DEFAULT_FEE_BPS,
-            storage_ports: (25000, 25999),
+            storage: losos_registrar::storage::Links::default(),
             hardware_catalogue: Some(dir.path_str("hardware.json")),
             vms: None,
             usdc: usdc_opts(dir),

@@ -529,9 +529,10 @@ this is the reasoning behind it.
   `losos.edge.tenants.<id>.market` is. `modules/edge.nix`'s `tenantsJson`
   hardcodes its attributes, so the `market` key must stay listed there, or
   every trade gets a 403 that nobody explains.
-  - A paid order is an entitlement. Storage orders get a namespace and a PVC
-    on the mesh; creating them is idempotent, a 409 counts as done, and
-    nothing is ever deleted. Compute is a ledger credit only.
+  - A paid order is an entitlement. A storage order is one Swarm service,
+    `rest-ord-<hex>`, and a volume on the seller's box; a second creation's
+    409 counts as done, and a lapse stops the server and keeps the volume.
+    Compute is a ledger credit only.
   - Listing and ordering depend on what the seller's node already shares
     (`Sharing`, from the registry's compute windows). The market is a way to
     be paid for the mesh, not a second product.

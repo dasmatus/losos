@@ -3,7 +3,7 @@
 
 use serde_json::json;
 
-use super::AppState;
+use super::{AppState, Door};
 use crate::action::Action;
 use crate::engine::{Engine as _, Services as _, Socket, Task};
 use crate::error::ApiError;
@@ -54,8 +54,9 @@ impl<'a> Keeper<'a> {
                 );
             }
         }
+        let can_tell = !answers.shut || Door::can_look(st, market.storage_links()).await;
         market
-            .volumes_pass(&answers.by_order, !answers.blind, max_gap)
+            .volumes_pass(&answers.by_order, can_tell, max_gap)
             .await;
     }
 

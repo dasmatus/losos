@@ -262,7 +262,7 @@ let
   # keeps the per-client cap from register.yml (one file provider, one
   # namespace); the registrar holds them to four transfers at once, its
   # upload size limit and an idle timeout of its own. A box's backup on the
-  # storage it bought (server/storage.rs) sends 16 MiB packs, over the
+  # storage it bought (server/storage) sends 16 MiB packs, over the
   # buffer's 256 KiB, so it takes this router too, with the registrar's own
   # cap of eight requests and 64 MiB a body.
   vmTransferYml = (pkgs.formats.yaml { }).generate "losos-register-vm-transfer.yml" {
@@ -453,9 +453,7 @@ let
     }
   );
 
-  # Market half of `serve`. Without --market-usdc every /market/* route
-  # answers 503, so an edge that leaves the market off parses exactly the
-  # arguments it always did.
+  # Market half of `serve`; every /market/* route answers 503 without it.
   marketServeArgs =
     lib.optionals (cfg.market.enable && cfg.market.directPay) [ "--market-direct-pay" ]
     ++ lib.optionals cfg.market.enable [
@@ -467,6 +465,8 @@ let
       (toString cfg.market.coinFeeLimit)
       "--market-offline-refund-after"
       (toString cfg.market.offlineRefundAfter)
+      "--market-tunnel-server"
+      (fmtBind cfg.tunnelBindAddr cfg.tunnelBindPort)
       "--market-currency"
       cfg.market.currency
     ]

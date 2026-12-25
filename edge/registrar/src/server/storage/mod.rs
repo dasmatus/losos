@@ -19,6 +19,7 @@
 
 use std::time::Duration;
 
+use axum::body::Body;
 use axum::extract::{Path as UrlPath, Request, State};
 use axum::http::{header, HeaderMap, HeaderValue, Method, StatusCode};
 use axum::response::{IntoResponse, Response};
@@ -37,10 +38,12 @@ mod key;
 mod probe;
 #[cfg(test)]
 mod tests;
+mod upload;
 
 use asked::Asked;
 pub(super) use keeper::Keeper;
 pub(super) use key::DoorReq;
+use upload::Upload;
 
 /// What the door takes at once.
 #[derive(Debug, Clone, Copy)]
@@ -67,6 +70,9 @@ impl Door {
                 .timeout(Duration::from_secs(seconds))
                 .connect_timeout(Duration::from_secs(3))
                 .no_proxy()
+                // The server is on a seller's box: it may not send this edge
+                // to an address of its choosing.
+                .redirect(reqwest::redirect::Policy::none())
                 .build()
         };
         Ok(Self {
@@ -126,8 +132,9 @@ impl Door {
     /// Send the request on to the order's server, and its answer back.
     async fn forward(&self, order: &str, rest: &str, to: &OpenDoor, request: Request) -> Response {
         let (parts, body) = request.into_parts();
-        let Ok(bytes) = axum::body::to_bytes(body, Most::Body as usize).await else {
-            return (StatusCode::PAYLOAD_TOO_LARGE, "a pack larger than 64 MiB").into_response();
+        let bytes = match Upload::read(body, Most::Body as usize).await {
+            Ok(bytes) => bytes,
+            Err(cut) => return cut.into_response(),
         };
         let mut url = format!("{}/{rest}", to.berth.url());
         if let Some(query) = parts.uri.query() {
@@ -157,11 +164,9 @@ impl Door {
     async fn pass_on(order: &str, head: bool, answer: reqwest::Response) -> Response {
         let status = answer.status();
         let headers = Asked::answer_headers(head, answer.headers());
-        let most = Most::Body as u64;
-        if answer.content_length().is_some_and(|size| size > most) {
-            return (StatusCode::BAD_GATEWAY, "the storage answered too much").into_response();
-        }
-        match answer.bytes().await {
+        // Held to its size as it arrives: a chunked answer names none.
+        let body = Body::new(reqwest::Body::from(answer));
+        match axum::body::to_bytes(body, Most::Body as usize).await {
             Ok(body) => (status, headers, body).into_response(),
             Err(why) => {
                 tracing::warn!(target: Action::Market.target(), "storage {order}: {why}");

@@ -503,7 +503,7 @@ impl Edge {
         std::fs::read_to_string(self.dir.join("registry.json")).ok()
     }
 
-    /// The file `losos-mesh-taint.service` reads on the real edge.
+    /// The file `losos-mesh-window.service` reads on the real edge.
     #[must_use]
     pub fn compute_windows(&self) -> Option<serde_json::Value> {
         let text = std::fs::read_to_string(self.dir.join("compute-windows.json")).ok()?;

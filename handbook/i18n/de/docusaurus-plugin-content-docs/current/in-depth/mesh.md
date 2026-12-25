@@ -34,7 +34,7 @@ Kubernetes-Control-Plane:
 | Routing             | eingebautes Routing-Mesh im Ingress-Overlay               |
 | Auffinden & Lastverteilung | eingebauter Lastverteiler und interne DNS-Dienstsuche |
 | Transport           | verschlüsseltes, anfügbares Overlay-Netz `losos-mesh`     |
-| Speicher            | Hivemind bündelt Speicher über `losos-mesh`               |
+| Speicher            | Volumes des Treibers `losos`, mit Kopien auf gekoppelten Boxen |
 | Ports               | 2377/tcp (Manager), 7946/tcp+udp (Gossip), 4790/udp (Overlays), 4790/tcp (öffentlicher Schlüssel) |
 
 :::warning[Halte deine eigenen Dienste aus dem Mesh heraus]
@@ -151,21 +151,23 @@ Beigesteuerte Dateien sind pro Maschine in eigenen Namespaces abgelegt.
 
 Auf dem Markt verkaufter Speicher ist ein Docker-Volume auf der Box des
 Verkäufers selbst. Der [Volume-Treiber `losos`](/in-depth/docker-volumes.md)
-legt es an, so groß wie gekauft. Derselbe Treiber hält das Volume eines
-Dienstes auf Wunsch in mehreren Kopien auf gekoppelten Boxen. Die Platte der
-Box ist verschlüsselt, aber ihr Schlüssel liegt auf dieser Box, also kann ein
-Verleiher lesen, was dort gespeichert ist. Backups eines Käufers auf so einem
-Volume werden deshalb zuerst auf der Box des Käufers verschlüsselt, mit restic
-und dem Wiederherstellungscode des Käufers
+legt es an, so groß wie gekauft. Es liegt unter
+`/var/lib/losos-hivemind/volumes`, nicht im Home-Verzeichnis von `shared`, und
+wird deshalb beim Ausschalten des Teilens nicht gesperrt. Derselbe Treiber
+hält das Volume eines Dienstes auf Wunsch in mehreren Kopien auf gekoppelten
+Boxen. Die Platte der Box ist verschlüsselt, aber ihr Schlüssel liegt auf
+dieser Box, also kann ein Verleiher lesen, was dort gespeichert ist. Backups
+eines Käufers auf so einem Volume werden deshalb zuerst auf der Box des
+Käufers verschlüsselt, mit restic und dem Wiederherstellungscode des Käufers
 ([Marktplatz](/in-depth/market.md)).
 
 ## Verkaufen {#selling}
 
-Speicher und Rechenleistung lassen sich über den optionalen Marktplatz auch
-an andere Boxen verkaufen, in der Seitenleiste unter Mesh, Markt. Käufer
-zahlen in USDC, Bitcoin oder Monero, oder per Karte, wo die Edge Karten
-annimmt. Eine Box zeigt den Marktplatz nur, wenn eine offizielle LosOS-Edge
-erreichbar ist. Siehe [Marktplatz](/in-depth/market.md).
+Speicher und Rechenleistung lassen sich über den optionalen Marktplatz auch an
+andere Boxen verkaufen, in der Seitenleiste unter Mesh, Markt. Käufer zahlen
+in USDC oder, wo die Edge das annimmt, in Bitcoin, Monero oder Zcash. Eine Box
+zeigt den Marktplatz nur, wenn eine offizielle LosOS-Edge erreichbar ist.
+Siehe [Marktplatz](/in-depth/market.md).
 
 ## Persistenz {#persistence}
 

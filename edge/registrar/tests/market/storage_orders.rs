@@ -5,7 +5,7 @@ use std::time::Duration;
 
 use serde_json::json;
 
-use super::common::Mesh;
+use super::common::{Mesh, OTHER_TOKEN};
 use super::shop::Shop;
 use super::{buy_paid, buyer_account, now};
 
@@ -115,15 +115,43 @@ async fn a_volume_that_went_silent_is_paid_back() {
     // Inside the operator's limit the slot ends and the buyer is made whole,
     // the way an offline box is: the whole deposit back, or a split.
     shop.mesh.answer(false);
-    let refunded = |order: &serde_json::Value| {
-        let step = &order["escrow"]["step"];
-        order["escrow"]["reason"] == "volumeDown" && (step == "refund" || step == "split")
-    };
-    let account = shop.bought("the refund", refunded).await;
+    let account = shop.bought("the refund", is_refunded).await;
     let order = &account["purchases"][0];
     if order["escrow"]["step"] == "split" {
         let back = order["escrow"]["refund"].as_u64().expect("a share");
         assert!(back > 0 && back < order["amount"].as_u64().expect("an amount"));
     }
+    shop.close().await;
+}
+
+/// A purchase paid back because its volume went silent.
+fn is_refunded(order: &serde_json::Value) -> bool {
+    let step = &order["escrow"]["step"];
+    order["escrow"]["reason"] == "volumeDown" && (step == "refund" || step == "split")
+}
+
+#[tokio::test]
+async fn a_box_without_its_tunnel_is_silent_and_an_edge_without_its_own_cannot_tell() {
+    let ledger = json!({ "sellers": {}, "listings": {}, "orders": {} });
+    let mesh = Mesh::start(true).await;
+    let mut shop = Shop::on("storage-unlinked", mesh, &ledger, Some(2)).await;
+    buy_paid(&shop.edge, &shop.net, "storage", 5).await;
+    shop.delivered().await;
+    let (status, body) = shop
+        .edge
+        .register("buyer-box", "buyer.example", OTHER_TOKEN)
+        .await;
+    assert_eq!(status, 200, "{body}");
+
+    // The edge's own tunnel is down too: nobody's fault.
+    shop.mesh.close_tunnel();
+    shop.mesh.unlink();
+    tokio::time::sleep(Duration::from_secs(4)).await;
+    let account = buyer_account(&shop.edge).await;
+    assert!(!is_refunded(&account["purchases"][0]), "{account}");
+
+    // With the tunnel there, a shut port is the seller's doing.
+    shop.mesh.open_tunnel().await;
+    shop.bought("the refund", is_refunded).await;
     shop.close().await;
 }

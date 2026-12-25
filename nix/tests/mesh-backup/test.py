@@ -34,6 +34,9 @@ with subtest("the edge makes the order's server on the seller's box"):
     for node, at in [(edge, port), (seller, 22300 + slot)]:
         code = node.succeed(f"curl -s -o /dev/null -w '%{{http_code}}' http://127.0.0.1:{at}/config").strip()
         assert code == "401", f"{node.name}:{at} answered {code}"
+    # And the seller's network cannot reach the port at all.
+    edge.succeed("ping -c 1 seller")
+    edge.fail(f"curl -s --max-time 5 http://seller:{22300 + slot}/config")
 
 with subtest("the box holds an owner's data"):
     buyer.succeed(

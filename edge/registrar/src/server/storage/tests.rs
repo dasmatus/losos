@@ -1,4 +1,4 @@
-use axum::http::{header, HeaderMap};
+use axum::http::{header, HeaderMap, StatusCode};
 use base64::Engine as _;
 
 use super::Asked;
@@ -93,26 +93,60 @@ async fn only_a_server_that_takes_the_password_answers() {
         let sent = headers.get(header::AUTHORIZATION).cloned();
         let wanted = base64::engine::general_purpose::STANDARD.encode("edge:right");
         if sent.is_some_and(|sent| sent == format!("Basic {wanted}").as_str()) {
-            axum::http::StatusCode::METHOD_NOT_ALLOWED
+            StatusCode::NOT_FOUND
         } else {
-            axum::http::StatusCode::UNAUTHORIZED
+            StatusCode::UNAUTHORIZED
         }
     });
     let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await;
     let listener = listener.expect("a port");
     let edge_port = listener.local_addr().expect("local_addr").port();
     tokio::spawn(async move { axum::serve(listener, app).await });
-    let watched = ["right", "wrong"].map(|password| Watched {
+    let watched = ["right", "wrong"].map(|password| watched(password, edge_port));
+    let door = super::Door::new().expect("a client");
+    let answers = door.ask_all(&watched).await;
+    assert_eq!(answers.by_order.get("right"), Some(&true));
+    assert_eq!(answers.by_order.get("wrong"), Some(&false));
+    assert!(!answers.shut, "both were reached");
+}
+
+fn watched(password: &str, edge_port: u16) -> Watched {
+    Watched {
         order_id: password.to_string(),
         berth: Berth(Place { slot: 0, edge_port }),
         password: password.to_string(),
         answered: true,
-    });
-    let answers = super::Door::new()
-        .expect("a client")
-        .ask_all(&watched)
-        .await;
-    assert_eq!(answers.by_order.get("right"), Some(&true));
-    assert_eq!(answers.by_order.get("wrong"), Some(&false));
-    assert!(!answers.blind, "both were reached");
+    }
+}
+
+/// A port that answers every request with `status` and `headers`.
+async fn stand_in(status: StatusCode, headers: HeaderMap) -> u16 {
+    let app = axum::Router::new().fallback(move || async move { (status, headers) });
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await;
+    let listener = listener.expect("a port");
+    let port = listener.local_addr().expect("local_addr").port();
+    tokio::spawn(async move { axum::serve(listener, app).await });
+    port
+}
+
+#[tokio::test]
+async fn a_server_that_cannot_read_its_disk_or_points_elsewhere_does_not_answer() {
+    let well = stand_in(StatusCode::OK, HeaderMap::new()).await;
+    let to = format!("http://127.0.0.1:{well}/")
+        .parse()
+        .expect("a header");
+    let away = HeaderMap::from_iter([(header::LOCATION, to)]);
+    let ports = [
+        ("well", well),
+        (
+            "broken",
+            stand_in(StatusCode::INTERNAL_SERVER_ERROR, HeaderMap::new()).await,
+        ),
+        ("away", stand_in(StatusCode::FOUND, away).await),
+    ];
+    let watched = ports.map(|(name, port)| watched(name, port));
+    let door = super::Door::new().expect("a client");
+    let answers = door.ask_all(&watched).await;
+    let up = ["well", "broken", "away"].map(|name| answers.by_order[name]);
+    assert_eq!(up, [true, false, false]);
 }

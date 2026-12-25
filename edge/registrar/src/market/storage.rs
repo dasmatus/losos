@@ -4,7 +4,7 @@
 use subtle::ConstantTimeEq as _;
 
 use super::{now_secs, paid_live, Kind, MarketState, OpenDoor, Order, OrderStatus};
-use crate::storage::{Berth, Bought, StorageOrder};
+use crate::storage::{Berth, Bought, Links, StorageOrder};
 
 mod door;
 mod keep;
@@ -143,6 +143,11 @@ impl MarketState {
 }
 
 impl super::Market {
+    /// The edge's own ends of the way to what it sold.
+    pub(crate) fn storage_links(&self) -> Links {
+        self.opts.storage
+    }
+
     /// See [`MarketState::pending_storage`].
     pub async fn pending_storage(&self) -> Vec<Bought> {
         self.state.lock().await.pending_storage(now_secs())

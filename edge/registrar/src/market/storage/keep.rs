@@ -18,7 +18,7 @@ impl Market {
         let kept = order.stored().map(|stored| stored.berth);
         let berth = kept.or_else(|| {
             let taken = state.storage_berths();
-            Berth::free(taken, &order.seller, self.opts.storage_ports)
+            Berth::free(taken, &order.seller, self.opts.storage.ports)
         });
         let Some(berth) = berth else {
             return Ok(None);

@@ -24,7 +24,7 @@ impl Ranges<'_> {
             ("--vm-port-range", machines.map(|vms| vms.edge_ports)),
             (
                 "--market-storage-port-range",
-                self.market.map(|market| market.storage_ports),
+                self.market.map(|market| market.storage.ports),
             ),
         ];
         let used: Vec<_> = all

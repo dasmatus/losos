@@ -101,13 +101,13 @@ s podielom tej druhej.
   zvyšok, mínus poplatok z tejto časti. Zariadenie, ktoré je offline od
   začiatku, vráti celú platbu.
 - **Úložisko, ktoré neodpovedá, vráti peniaze kupujúcemu tiež.** Zariadenie
-  môže byť v sieti mesh a aj tak neposkytovať, čo predalo. Preto sa edge
-  servera pred zväzkom pýta pri každom prechode reconcile, podpísanou
-  požiadavkou cez tunel zariadenia, a to od chvíle, keď server prvý raz
-  odpovedal. Ak mlčí 24 hodín v kuse alebo spolu 48 hodín, obdobie sa tým
-  skončí a kupujúci dostane peniaze späť rovnako ako pri offline zariadení.
-  Čas, keď sa edge pozrieť nemohol, lebo nebežal on alebo jeho vlastný
-  tunel, sa nepočíta nikomu.
+  môže byť v sieti mesh a aj tak neposkytovať, čo predalo. Preto sa edge pri
+  každom prechode reconcile pýta servera pred zväzkom, podpísanou požiadavkou
+  cez tunel zariadenia, a to od chvíle, keď server prvý raz odpovedal. Ak mlčí
+  24 hodín v kuse alebo spolu 48 hodín, obdobie sa tým skončí a kupujúci
+  dostane peniaze späť rovnako ako pri offline zariadení. Čas, keď sa edge
+  pozrieť nemohol, lebo nebežal on alebo jeho vlastný tunel, sa nepočíta
+  nikomu.
 - **Nič nepripravené, nič nezaplatené.** Ak kúpené nie je pripravené do 23
   hodín od platby, kupujúci dostane všetko späť.
 - **Predajca dostane zaplatené, keď obdobie skončí.** Skupina Zárobky na
@@ -144,17 +144,19 @@ disku predajcu aj po skončení mesiaca.
 - **Úložisko.** Edge vytvorí pre každú objednávku jednu službu Docker Swarm
   (`rest-ord-...`), pripnutú na zariadenie predajcu: vlastný `rest-server`
   nástroja restic na novom zväzku (`ord-...`)
-  [ovládača `losos`](/in-depth/docker-volumes.md), takom veľkom, koľko sa kúpilo,
-  v jednej kópii. Beží to po každom prechode reconcile a hneď po potvrdení
-  platby. Zariadenie drží naraz najviac 16 objednávok úložiska, každú
-  najviac so 4096 GiB.
+  [ovládača `losos`](/in-depth/docker-volumes.md), s kúpenou veľkosťou, v
+  jednej kópii. Beží to po každom prechode reconcile a hneď po potvrdení
+  platby. Zariadenie drží naraz najviac 16 objednávok úložiska, každú najviac
+  so 4096 GiB. Skončená objednávka sa počíta, kým operátor neodstráni jej
+  službu. Edge predáva úložisko len na zariadení, ktorého majiteľ úložisko
+  zdieľa.
 
-  Služba beží ako nikto (`nobody`), so systémom len na čítanie a bez
-  oprávnení. Jej obraz je súčasťou LosOS, takže sa nič nesťahuje. Edge sa
-  k nej dostane cez tunel predajcu a zariadenie preň neotvára žiadny port.
+  Služba beží pod používateľom `nobody`, so systémom len na čítanie a bez
+  oprávnení. Jej obraz je súčasťou LosOS, takže sa nič nesťahuje. Edge sa k
+  nej dostane cez tunel predajcu a zariadenie pre ňu neotvára žiadny port.
   Jediný účet, ktorý služba pozná, patrí edge, s heslom vytvoreným pre túto
-  objednávku a odovzdaným ako tajná hodnota Swarmu, takže iné zariadenia
-  v sieti predajcu ju neotvoria.
+  objednávku a odovzdaným ako tajná hodnota Swarmu, takže iné zariadenia v
+  sieti predajcu ju neotvoria.
 
   Swarm prijme aj službu, ktorá sa nikdy nespustí, preto sa objednávka
   považuje za splnenú, až keď server odpovedal edge cez tunel. Prehľad účtu
@@ -180,20 +182,21 @@ disku predajcu aj po skončení mesiaca.
   Docker Swarm, kým je jeho výpočtové okno otvorené. Neplatená úloha beží len
   na vlastnom boxe volajúceho, a len kým ten box zdieľa výpočtový výkon.
 
-:::note[Obmedzenia, ktoré sa zatiaľ nevynucujú]
-Obmedzenia, o ktorých treba vedieť a z ktorých sa zatiaľ žiadne nevynucuje:
+:::note[Obmedzenia kúpeného úložiska]
+Obmedzenia, o ktorých treba vedieť:
 
-- Kópia je jedna, na zariadení predajcu. Ak jeho disk odíde, zálohy na ňom
+- Kópia je jedna, na zariadení predajcu. Ak sa jeho disk pokazí, zálohy na ňom
   sú preč a kupujúci dostane späť podiel mesiaca, ktorý nebol dodaný.
 - Jediná cesta k zväzku je cesta pre zálohy uvedená vyššie. Nič iné ho
   nepripája.
 - Keď sa mesiac skončí, server sa zastaví, jeho heslo sa zahodí a dvere do
   záloh sa zatvoria. Zväzok ostáva na disku predajcu, lebo drží dáta
   kupujúceho, a jeho GiB ostávajú predané, takže to isté miesto sa nikdy
-  nepredá dvakrát. Operátor edge to ukončí príkazom
-  `docker service rm rest-ord-...` na edge. Najbližší prechod reconcile potom
-  jednotky vráti do predaja. Samotný zväzok je na zariadení predajcu a žiadny
-  príkaz na edge ho nezmaže: miesto tam zaberá ďalej.
+  nepredá dvakrát. Operátor edge to ukončí tak, že na edge ako root spustí
+  `DOCKER_HOST=unix:///run/losos-docker/mesh/docker.sock docker service rm rest-ord-...`.
+  Najbližší prechod reconcile potom jednotky vráti do predaja. Samotný zväzok
+  je na zariadení predajcu a žiadny príkaz na edge ho nezmaže: miesto tam
+  zaberá ďalej.
 :::
 
 ## Admin UI {#admin-ui}
@@ -284,12 +287,12 @@ v testovacom režime, ostré v ostrom, a zmes registrar odmietne. Každá
 odpoveď trhu nesie `"mode": "test"` alebo `"mode": "live"`.
 
 Každý režim má vlastnú knihu: `market.json` pre ostrý a `market-test.json`
-vedľa neho pre testovací. Prechod do ostrého režimu je uvedenie ostrých
-sietí. Testoví predajcovia, ponuky a objednávky zostanú v testovacej knihe,
-ostrý pult začína prázdny a každý predajca znova nastaví adresu pre výplaty.
+vedľa neho pre testovací. Prechod do ostrého režimu je uvedenie ostrých sietí.
+Testoví predajcovia, ponuky a objednávky zostanú v testovacej knihe, ostrý
+pult začína prázdny a každý predajca znova nastaví adresu pre výplaty.
 Uvedenie testovacích sietí vráti testovaciu knihu, ako bola. Služby
 testovacích objednávok zostanú na zariadeniach predajcov, kým ich operátor
-neodstráni. Odstráň ich pred prechodom do ostrého režimu: držia tam miesta,
+neodstráni. Odstráňte ich pred prechodom do ostrého režimu: držia tam miesta,
 o ktorých ostrá kniha nevie.
 
 ## Bezpečnostné vlastnosti {#safety-properties}

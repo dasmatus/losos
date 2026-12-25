@@ -16,6 +16,7 @@ mod ranges;
 mod serve;
 mod serve_links;
 mod serve_parts;
+mod storage;
 mod usdc;
 mod usdc_chain;
 
@@ -127,7 +128,7 @@ pub struct ServeOpts {
     /// What rented jobs may ask for (`losos_jobs::Rules`); none without it.
     pub jobs_file: Option<std::path::PathBuf>,
     /// Where the reconciler publishes the per-node compute windows for the
-    /// edge's `losos-mesh-taint.service` to read.
+    /// edge's `losos-mesh-window.service` to read.
     pub compute_windows_file: String,
     /// The market. `None` (no `--market-usdc`) and every `/market/*` route
     /// answers 503; the rest of the API is unchanged.
@@ -338,12 +339,12 @@ pub struct JoinOpts {
     pub share_compute: bool,
     pub window_start: String,
     pub window_end: String,
-    /// The zone the two bounds are wall-clock times in, the box's own
-    /// `time.timeZone`: the edge compares them on its own clock.
+    /// The box's own `time.timeZone`, which the two bounds are in.
     pub window_tz: String,
-    /// `--host-vms`: the box hosts other people's virtual machines
-    /// (`crate::vms`), which it does only while it shares its storage.
+    /// `--host-vms` and `--host-storage`: the box takes orders for machines
+    /// (`crate::vms`) and storage, which it does only while it shares.
     pub host_vms: bool,
+    pub host_storage: bool,
     /// `--node-id`: this box's id in the Swarm, once it has joined one.
     pub node_id: Option<String>,
     /// `losos.cluster.serverAddr` as this box has it configured. Purely a
@@ -792,7 +793,6 @@ fn parse_market(args: &[String]) -> Result<Option<Box<MarketOpts>>> {
             "--market-offline-refund-after {offline_refund_secs} is outside {MIN_OFFLINE_REFUND_SECS}..={MAX_OFFLINE_REFUND_SECS} seconds"
         ));
     }
-    let storage_ports = arg(args, "--market-storage-port-range").unwrap_or("25000-25999");
     // Coins and Solana USDC reach the seller's wallet at once, so nothing
     // can be held for the slot or refunded from it. Off unless the operator
     // takes that on.
@@ -803,7 +803,7 @@ fn parse_market(args: &[String]) -> Result<Option<Box<MarketOpts>>> {
             .to_string(),
         currency: currency.to_string(),
         fee_bps,
-        storage_ports: parse_range(storage_ports)?,
+        storage: crate::storage::Links::parse(args)?,
         hardware_catalogue: hardware,
         vms: crate::vms::VmOpts::parse(args)?,
         usdc,

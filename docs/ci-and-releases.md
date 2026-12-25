@@ -48,7 +48,7 @@ lanes, one per group of jobs:
 | `ctl` | `losos-ctl` | the backend crate |
 | `ui` | registrar, admin UI, handbook, browser checks | `admin-ui/`, `handbook/`, `edge/registrar/` |
 | `tui` | the static `losos` client | `admin-ui/tui/` and what its build reads |
-| `images` | the cluster's OCI image | `nix/images.nix` |
+| `images` | the OCI image that serves sold storage | `nix/images.nix` |
 | `mail` | LosOS Mail's server | `nix/stalwart.nix` |
 | `iso` | the ISO and its boot legs | the modules the ISO imports, the installer, the signing tool |
 | `install` | install from the medium and boot the installed disk | the modules the installed system imports, the installer, the signing tool |

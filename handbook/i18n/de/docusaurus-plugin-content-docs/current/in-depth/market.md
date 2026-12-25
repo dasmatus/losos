@@ -114,12 +114,12 @@ läuft, sodass keine Seite mit dem Anteil der anderen davongehen kann.
 - **Ein Volume, das nicht antwortet, erstattet dem Käufer ebenfalls.** Eine
   Box kann im Mesh sein und trotzdem nicht liefern, was sie verkauft hat.
   Deshalb fragt die Edge den Server vor dem Volume bei jedem
-  Reconcile-Durchlauf, mit einer signierten Anfrage durch den Tunnel der
-  Box, und zwar ab dem ersten Mal, dass dieser Server geantwortet hat.
-  Schweigt er 24 Stunden am Stück oder insgesamt 48 Stunden, endet der
-  Zeitraum dort, und der Käufer bekommt sein Geld zurück wie bei einer
-  offline Box. Zeit, in der die Edge nicht nachsehen konnte, weil sie oder
-  ihr eigener Tunnel ausgefallen war, zählt gegen niemanden.
+  Reconcile-Durchlauf, mit einer signierten Anfrage durch den Tunnel der Box,
+  und zwar ab dem ersten Mal, dass dieser Server geantwortet hat. Schweigt er
+  24 Stunden am Stück oder insgesamt 48 Stunden, endet der Zeitraum dort, und
+  der Käufer bekommt den nicht gelieferten Anteil zurück, genau wie bei einer
+  Box, die offline ist. Zeit, in der die Edge nicht nachsehen konnte, weil sie
+  oder ihr eigener Tunnel ausgefallen war, zählt gegen niemanden.
 - **Nichts eingerichtet, nichts bezahlt.** Ist das Gekaufte nicht innerhalb
   von 23 Stunden nach der Zahlung eingerichtet, bekommt der Käufer alles
   zurück.
@@ -160,16 +160,19 @@ Platte des Verkäufers.
   (`rest-ord-...`), fest auf der Box des Verkäufers: restics eigenen
   `rest-server` auf einem neuen Volume (`ord-...`) des
   [Treibers `losos`](/in-depth/docker-volumes.md), so groß wie gekauft, in
-  einer Kopie. Das läuft nach jedem Reconcile-Durchlauf und direkt nachdem
-  die Zahlung bestätigt ist. Eine Box hält bis zu 16 Speicherbestellungen
-  gleichzeitig, jede mit höchstens 4096 GiB.
+  einer Kopie. Das läuft nach jedem Reconcile-Durchlauf und direkt nachdem die
+  Zahlung bestätigt ist. Eine Box hält bis zu 16 Speicherbestellungen
+  gleichzeitig, jede mit höchstens 4096 GiB. Eine abgelaufene Bestellung zählt
+  mit, bis der Betreiber ihren Dienst entfernt. Die Edge verkauft Speicher nur
+  auf einer Box, deren Besitzer Speicher teilt.
 
-  Der Dienst läuft als niemand (`nobody`), mit einem nur lesbaren System und
-  ohne Rechte. Sein Image gehört zu LosOS, es wird also nichts gezogen. Die
-  Edge erreicht ihn durch den Tunnel des Verkäufers, und die Box öffnet
-  dafür keinen Port. Das einzige Konto, das er kennt, ist das der Edge, mit
-  einem Passwort nur für diese Bestellung, das als Swarm-Secret übergeben
-  wird. Andere Boxen im Netz des Verkäufers öffnen ihn also nicht.
+  Der Dienst läuft als Benutzer `nobody`, mit einem nur lesbaren System und
+  ohne besondere Rechte. Sein Image gehört zu LosOS, es wird also nichts
+  heruntergeladen. Die Edge erreicht ihn durch den Tunnel des Verkäufers, und
+  die Box öffnet dafür keinen Port. Das einzige Konto, das der Dienst kennt,
+  ist das der Edge, mit einem Passwort nur für diese Bestellung, das als
+  Swarm-Secret übergeben wird. Andere Boxen im Netz des Verkäufers öffnen ihn
+  also nicht.
 
   Swarm nimmt auch einen Dienst an, der nie starten kann. Deshalb gilt die
   Bestellung erst als erfüllt, wenn der Server der Edge durch den Tunnel
@@ -199,8 +202,8 @@ Platte des Verkäufers.
   nur auf der eigenen Box des Aufrufers, und nur, solange diese Rechenleistung
   teilt.
 
-:::note[Noch nicht durchgesetzte Grenzen]
-Grenzen, die du kennen solltest und von denen noch keine durchgesetzt wird:
+:::note[Grenzen von gekauftem Speicher]
+Grenzen, die du kennen solltest:
 
 - Es gibt eine Kopie, auf der Box des Verkäufers. Geht deren Platte kaputt,
   sind die Backups darauf weg, und der Käufer bekommt den Anteil des Monats
@@ -208,13 +211,14 @@ Grenzen, die du kennen solltest und von denen noch keine durchgesetzt wird:
 - Der einzige Weg zum Volume ist der Backup-Pfad oben. Nichts anderes hängt
   es ein.
 - Wenn ein Monat endet, wird der Server gestoppt, sein Passwort verworfen und
-  die Backup-Tür geschlossen. Das Volume bleibt auf der Platte des
-  Verkäufers, denn es enthält die Daten des Käufers, und seine GiB bleiben
-  verkauft, sodass derselbe Platz nie zweimal verkauft wird. Der Betreiber
-  der Edge beendet das mit `docker service rm rest-ord-...` auf der Edge. Der
-  nächste Reconcile-Durchlauf gibt die Einheiten dann wieder in den Verkauf.
-  Das Volume selbst liegt auf der Box des Verkäufers, und kein Befehl auf der
-  Edge löscht es: Es belegt dort weiter Platz.
+  die Backup-Tür geschlossen. Das Volume bleibt auf der Platte des Verkäufers,
+  denn es enthält die Daten des Käufers, und seine GiB bleiben verkauft,
+  sodass derselbe Platz nie zweimal verkauft wird. Der Betreiber der Edge
+  beendet das, indem er auf der Edge als root
+  `DOCKER_HOST=unix:///run/losos-docker/mesh/docker.sock docker service rm rest-ord-...`
+  ausführt. Der nächste Reconcile-Durchlauf gibt die Einheiten dann wieder in
+  den Verkauf. Das Volume selbst liegt auf der Box des Verkäufers, und kein
+  Befehl auf der Edge löscht es: Es belegt dort weiter Platz.
 :::
 
 ## Admin-UI {#admin-ui}

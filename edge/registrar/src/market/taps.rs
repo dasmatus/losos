@@ -1360,7 +1360,7 @@ mod tests {
             state_file: file.to_string_lossy().into_owned(),
             currency: "usd".into(),
             fee_bps: 400,
-            storage_ports: (25000, 25999),
+            storage: crate::storage::Links::default(),
             hardware_catalogue: None,
             vms: None,
             usdc: usdc(),

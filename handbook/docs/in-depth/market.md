@@ -144,11 +144,13 @@ edge's operator has removed the order's service, because the volume still
 takes room on the seller's disk after the month ends.
 
 - **Storage.** The edge creates one Docker Swarm service per order
-  (`rest-ord-...`), held to the seller's box: restic's own `rest-server`, on
-  a new volume (`ord-...`) of the [`losos` driver](docker-volumes.md) as
-  large as what was bought, kept in one copy. This runs after every
-  reconcile pass and straight after the payment is confirmed. A box holds up
-  to 16 storage orders at a time, each of at most 4096 GiB.
+  (`rest-ord-...`), held to the seller's box: restic's own `rest-server`, on a
+  new volume (`ord-...`) of the [`losos` driver](docker-volumes.md) as large
+  as what was bought, kept in one copy. This runs after every reconcile pass
+  and straight after the payment is confirmed. A box holds up to 16 storage
+  orders at a time, each of at most 4096 GiB. An order that has ended still
+  counts until the operator removes its service. The edge sells storage only
+  on a box whose owner shares storage.
 
   The service runs as nobody, with a read-only system and no privileges. Its
   image is part of LosOS, so nothing is pulled. The edge reaches it through
@@ -180,8 +182,8 @@ takes room on the seller's disk after the month ends.
   for runs only on the caller's own box, and only while that box shares
   compute.
 
-:::note[Limits not enforced yet]
-Limits to know about, none of which are enforced yet:
+:::note[Limits of bought storage]
+Limits to know about:
 
 - There is one copy, on the seller's box. If that disk dies, the backups on
   it are gone, and the buyer gets back the share of the month that was not
@@ -191,10 +193,11 @@ Limits to know about, none of which are enforced yet:
 - When a month ends, the server is stopped, its password is dropped and the
   backup door is shut. The volume stays on the seller's disk, since it holds
   the buyer's data, and its GiB stay sold, so the same room is never sold
-  twice. The edge's operator ends that with
-  `docker service rm rest-ord-...` on the edge. The next reconcile pass then
-  puts the units back on sale. The volume itself is on the seller's box, and
-  no command on the edge deletes it: it goes on taking room there.
+  twice. The edge's operator ends that by running
+  `DOCKER_HOST=unix:///run/losos-docker/mesh/docker.sock docker service rm rest-ord-...`
+  as root on the edge. The next reconcile pass then puts the units back on
+  sale. The volume itself is on the seller's box, and no command on the edge
+  deletes it: it goes on taking room there.
 :::
 
 ## Admin UI

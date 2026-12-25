@@ -341,14 +341,14 @@ struct ClusterJoinReq {
     window_start: String,
     #[serde(default = "default_window_end")]
     window_end: String,
-    /// The IANA zone the two bounds are wall-clock times in — the appliance's
-    /// own time.timeZone. Defaulted so an older client still joins; see
-    /// window.rs for why UTC is the right default.
+    /// The appliance's own zone, which the bounds are in (window.rs).
     #[serde(default = "default_window_tz")]
     window_tz: String,
-    /// Whether the box hosts virtual machines (`crate::vms`). Off if unsaid.
+    // What the box takes orders for. Off if unsaid.
     #[serde(default)]
     host_vms: bool,
+    #[serde(default)]
+    host_storage: bool,
     /// The box's node id, once it is in the Swarm (`crate::machines::Hosts`).
     #[serde(default)]
     node_id: Option<String>,
@@ -1257,11 +1257,11 @@ async fn cluster_join(
         window_end: req.window_end,
         tz: req.window_tz,
         host_vms: req.host_vms,
+        host_storage: req.host_storage,
         node_id: crate::machines::Hosts::node_id(req.node_id),
     };
     if st.reg.set_compute_window(&req.node_name, window).await? {
-        // Kick the reconciler so the taint timer sees the new window on its
-        // next five-minute tick rather than up to `reconcile_interval` later.
+        // The edge's window timer reads what the reconciler publishes.
         st.notify.notify_one();
     }
 

@@ -146,7 +146,7 @@ const STORE_FILE_MODE: u32 = 0o600;
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum Kind {
-    /// Capacity in the mesh's Hivemind pool, priced per GiB-month.
+    /// Room on the seller's box, priced per GiB-month.
     Storage,
     /// Scheduling time on the seller's node inside its compute window, priced
     /// per vCPU-hour.
@@ -462,7 +462,7 @@ pub enum RefundReason {
     /// deposit back.
     BuyerReclaimed,
     /// What was bought could not be set up before the deadline: a storage
-    /// claim that never bound, or machines never created. The edge sends the
+    /// server that never answered, or machines never created. The edge sends the
     /// deposit back rather than pay the seller for nothing.
     NotDelivered,
     /// The seller's box was offline for too long while the slot ran
@@ -562,7 +562,7 @@ pub struct MarketState {
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub escrow_keys: BTreeMap<String, crate::escrow_boxes::BoxKeys>,
     /// The backup door of each bought volume a box keeps its backups on
-    /// (`server/storage.rs`), by order id.
+    /// (`server/storage`), by order id.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub doors: BTreeMap<String, Door>,
     /// Hardware orders (`hardware_orders`), by order id.
@@ -1094,7 +1094,7 @@ pub(crate) fn paid_live(order: &Order, now: u64) -> bool {
 /// What one appliance holds right now, summed over its live paid orders.
 #[derive(Debug, Default, Clone, PartialEq, Eq, Serialize)]
 pub struct Entitlements {
-    /// GiB of Hivemind capacity it may claim.
+    /// GiB of storage it bought on other boxes.
     pub storage_gib: u64,
     /// vCPU-hours of compute credit. This is a ledger entry only: nothing
     /// meters or schedules against it yet.
@@ -1517,9 +1517,8 @@ pub struct MarketOpts {
     /// cannot be compared.
     pub currency: String,
     pub fee_bps: u32,
-    /// The edge's loopback ports for bought storage, one per order
-    /// (`crate::storage::Berth`).
-    pub storage_ports: (u16, u16),
+    /// How the edge reaches bought storage.
+    pub storage: crate::storage::Links,
     /// The hardware catalogue (`crate::hardware`), when the edge sells boxes
     /// and gateways. Unset, `/market/hardware*` answers 503.
     pub hardware_catalogue: Option<String>,
@@ -3784,17 +3783,17 @@ mod tests {
             window_end: "07:00".to_string(),
             tz: "UTC".to_string(),
             host_vms: share,
+            host_storage: !share,
             node_id: None,
         };
         let sharing = Sharing::from_windows(&BTreeMap::from([
             ("on".to_string(), w(true)),
             ("off".to_string(), w(false)),
         ]));
-        assert!(sharing.allows("on", Kind::Storage) && sharing.allows("on", Kind::Compute));
+        assert!(!sharing.allows("on", Kind::Storage) && sharing.allows("on", Kind::Compute));
         assert!(sharing.allows("off", Kind::Storage) && !sharing.allows("off", Kind::Compute));
-        assert!(!sharing.allows("absent", Kind::Storage));
-        // Hosting machines is its own opt-in, sent only by a box whose shared
-        // storage is on.
+        // Holding storage and hosting machines are said by the box, and only
+        // while its shared storage is on.
         assert!(sharing.allows("on", Kind::Vm) && !sharing.allows("off", Kind::Vm));
 
         // The operator's opt-in narrows it: a revoked seller sells nothing.
@@ -4062,7 +4061,7 @@ mod tests {
             state_file: file.to_string_lossy().into_owned(),
             currency: "eur".into(),
             fee_bps: DEFAULT_FEE_BPS,
-            storage_ports: (25000, 25999),
+            storage: crate::storage::Links::default(),
             hardware_catalogue: None,
             vms: None,
             usdc: crate::stablecoin::sepolia_opts(),
