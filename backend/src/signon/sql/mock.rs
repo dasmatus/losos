@@ -14,7 +14,7 @@ use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
-pub(super) struct Mock {
+pub(crate) struct Mock {
     pub access: RqliteAt,
     /// How many requests came with the right password.
     pub let_in: Arc<AtomicUsize>,
@@ -24,7 +24,7 @@ pub(super) struct Mock {
 }
 
 impl Mock {
-    pub(super) fn start() -> Mock {
+    pub(crate) fn start() -> Mock {
         let files = TempDir::new().expect("folder");
         let access = RqliteAt {
             url: String::new(),

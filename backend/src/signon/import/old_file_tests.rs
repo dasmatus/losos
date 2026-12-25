@@ -6,7 +6,6 @@ use super::old_file::{OldFile, OldReport};
 use crate::signon::factor::rows::{PasskeyRow, Rows};
 use crate::signon::factor::seal::SealKey;
 use crate::signon::sql::SqlDb;
-use crate::signon::store::Store;
 use std::path::PathBuf;
 
 /// An old session file and a new, empty store.
@@ -18,7 +17,7 @@ struct Move {
 
 impl Move {
     fn new() -> Move {
-        let new = SqlDb::memory_sqlite().expect("store");
+        let new = SqlDb::memory().expect("store");
         Rows::new(&new).create().expect("tables");
         Move {
             dir: tempfile::tempdir().expect("dir"),
@@ -31,10 +30,20 @@ impl Move {
         self.dir.path().join("sessions.sqlite3")
     }
 
-    /// Write to the old file as the older build did.
+    /// The old file with `write`'s rows in it, as SQLite leaves it.
     fn old(&self, write: impl FnOnce(&Rows<'_>)) {
-        let store = Store::open(&self.path()).expect("old file");
-        write(&Rows::new(store.db()));
+        let db = SqlDb::local(losos_db::Connection::open(self.path()).expect("file"));
+        let rows = Rows::new(&db);
+        rows.create().expect("tables");
+        write(&rows);
+        drop(db);
+        self.sqlite()
+            .execute_batch("PRAGMA journal_mode = WAL; VACUUM")
+            .expect("SQLite's file");
+    }
+
+    fn sqlite(&self) -> rusqlite::Connection {
+        rusqlite::Connection::open(self.path()).expect("SQLite")
     }
 
     fn sealed(&self, name: &str) -> Vec<u8> {
@@ -129,6 +138,18 @@ fn what_was_added_since_stays_and_the_old_passkey_keeps_its_handle() {
 }
 
 #[test]
+fn an_app_added_while_the_box_was_back_on_the_file_wins() {
+    let moved = Move::new();
+    let sealed = moved.sealed("eva");
+    moved.old(|rows| rows.put_app("eva", &sealed, 40, 90).expect("app"));
+    let rows = Rows::new(&moved.new);
+    rows.put_app("eva", b"the app before", 20, 80).expect("app");
+    assert_eq!(moved.carry(&["eva"]).apps.carried, 1);
+    let app = rows.app("eva").expect("read").expect("kept");
+    assert_eq!((app.sealed, app.created), (sealed, 90));
+}
+
+#[test]
 fn an_app_no_key_opens_and_a_person_who_left_are_not_carried() {
     let moved = Move::new();
     let sealed = moved.sealed("oma");
@@ -151,5 +172,29 @@ fn a_file_from_before_second_factors_has_none_and_a_missing_one_is_not_made() {
     let conn = rusqlite::Connection::open(moved.path()).expect("file");
     conn.execute_batch("CREATE TABLE sessions (digest TEXT PRIMARY KEY)")
         .expect("table");
+    drop(conn);
     assert_eq!(moved.carry(&["eva"]), OldReport::default());
+}
+
+#[test]
+fn what_a_power_cut_left_in_the_old_files_log_comes_over() {
+    let moved = Move::new();
+    let sealed = moved.sealed("eva");
+    moved.old(|rows| rows.put_app("oma", b"x", 1, 1).expect("app"));
+    let running = moved.sqlite();
+    running
+        .execute(
+            "INSERT INTO totp (name, sealed, created, used_step) VALUES ('eva', ?1, 5, 40)",
+            [&sealed],
+        )
+        .expect("row");
+    let cut = Move::new();
+    for ending in ["", "-wal"] {
+        let name = format!("sessions.sqlite3{ending}");
+        std::fs::copy(moved.dir.path().join(&name), cut.dir.path().join(&name)).expect("copy");
+    }
+    assert_eq!(cut.carry(&["eva"]).apps.carried, 1);
+    assert!(cut.dir.path().join("sessions.sqlite3-wal").exists());
+    let app = Rows::new(&cut.new).app("eva").expect("read").expect("kept");
+    assert_eq!(app.sealed, sealed);
 }

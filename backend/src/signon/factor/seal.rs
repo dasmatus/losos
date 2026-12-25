@@ -1,7 +1,7 @@
 //! Authenticator app secrets are stored sealed: AES-256-GCM under a key
 //! read from a file given on the command line, with the person's name as
 //! associated data, so a row copied to another person does not open. A
-//! copy of the session file alone shows no secret.
+//! copy of the store alone shows no secret.
 
 use ring::aead::{Aad, LessSafeKey, Nonce, UnboundKey, AES_256_GCM, NONCE_LEN};
 use ring::rand::SecureRandom;

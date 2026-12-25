@@ -27,6 +27,7 @@ impl Retired {
             "cluster.k3s.",
             "cluster.rke2.",
             "hardening.apparmor",
+            "identity.rqlite.enable",
         ]
         .iter()
         .any(|prefix| key.starts_with(prefix))

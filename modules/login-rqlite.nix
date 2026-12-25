@@ -21,9 +21,16 @@
 }:
 let
   cfg = config.losos.identity;
-  rqlite = cfg.rqlite;
-  enabled =
-    cfg.enable && rqlite.enable && config.losos.admin.enable && config.losos.admin.ui != null;
+  # A box that had rqlite off never checked its cluster settings. They stay
+  # unused as long as the retired `false` is in its overrides.nix.
+  rqlite =
+    cfg.rqlite
+    // lib.optionalAttrs (cfg.rqlite.enable == false) {
+      advertiseAddr = null;
+      join = [ ];
+      peerCertificates = [ ];
+    };
+  enabled = cfg.enable && config.losos.admin.enable && config.losos.admin.ui != null;
   peopleFile = "/var/lib/losos-identity/users.yml";
   # Being in the mesh is not enough: only advertiseAddr leaves loopback.
   cluster = rqlite.advertiseAddr != null;

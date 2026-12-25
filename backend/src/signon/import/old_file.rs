@@ -1,14 +1,16 @@
 //! The session file LosOS Login kept second factors in before rqlite. It
 //! is only read: every factor in it that the new store misses is carried
-//! over, and one the new store has already is never replaced, so an app or
-//! a passkey added since stays as it is.
+//! over. One the new store has already stays, so an app or a passkey added
+//! since is not replaced, unless the file's app is the newer of the two: a
+//! box could go back to the file for a while.
 
+use super::old_tables::OldTables;
 use super::report::Counts;
 use crate::signon::factor::rows::Rows;
 use crate::signon::factor::seal::SealKey;
 use crate::signon::sql::SqlDb;
-use rusqlite::{Connection, OpenFlags};
 use std::path::Path;
+use tempfile::TempDir;
 
 /// What a run found, carried and left behind.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
@@ -19,25 +21,22 @@ pub struct OldReport {
     pub unreadable: u64,
 }
 
-/// The file.
+/// The file, as a copy of its own.
 pub struct OldFile {
     db: SqlDb,
+    _folder: TempDir,
 }
 
 impl OldFile {
     /// Open the file at `path`, never made and never written.
     ///
     /// # Errors
-    /// When the file is missing or SQLite cannot open it.
+    /// When the file is missing or cannot be read.
     pub fn open(path: &Path) -> anyhow::Result<OldFile> {
-        // Not read-only: such a connection cannot open a file that was not
-        // closed cleanly. `query_only` refuses every write instead.
-        let flags = OpenFlags::SQLITE_OPEN_READ_WRITE | OpenFlags::SQLITE_OPEN_NO_MUTEX;
-        let conn = Connection::open_with_flags(path, flags)?;
-        conn.busy_timeout(std::time::Duration::from_secs(5))?;
-        conn.pragma_update(None, "query_only", true)?;
+        let (conn, folder) = OldTables::open(path)?.into_parts();
         Ok(OldFile {
-            db: SqlDb::from_connection(conn),
+            db: SqlDb::local(conn),
+            _folder: folder,
         })
     }
 
@@ -86,6 +85,11 @@ impl OldFile {
         if seal.open(name, &app.sealed).is_none() {
             report.unreadable += 1;
             return Ok(());
+        }
+        let kept = rows.app(name)?;
+        if kept.is_some_and(|kept| kept.created < app.created) {
+            // Cut off after this, the next run still finds it in the file.
+            rows.remove_app(name)?;
         }
         let step = app.used_step.unwrap_or(0);
         if rows.carry_app(name, &app.sealed, step, app.created)? {

@@ -1,5 +1,5 @@
 //! Signing in, checking a request, signing out: the HTTP layer's three
-//! questions, answered from the people file, the session file and the
+//! questions, answered from the people file, the session store and the
 //! throttle.
 
 use super::audit::Event;

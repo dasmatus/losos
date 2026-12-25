@@ -1,6 +1,6 @@
 //! The import as the command line runs it: paths in, the report written
-//! beside them. Every write to LosOS Login's session file happens in one
-//! transaction, so a run that fails leaves it as it was.
+//! beside them. A run that fails part way is run again, and what it carried
+//! already stays as it is.
 
 use super::carry::Carry;
 use super::report::Report;
@@ -18,10 +18,8 @@ pub struct ImportFiles {
     pub authelia_db: PathBuf,
     /// The file holding Authelia's storage encryption key.
     pub authelia_key: PathBuf,
-    /// LosOS Login's session file, where second factors are kept.
-    pub sessions: Option<PathBuf>,
-    /// The rqlite node to import into instead of `sessions`.
-    pub rqlite: Option<RqliteAt>,
+    /// The rqlite node LosOS Login keeps second factors in.
+    pub rqlite: RqliteAt,
     /// LosOS Login's sealing key (made if missing).
     pub factor_key: PathBuf,
     /// Where the JSON report goes.
@@ -29,43 +27,24 @@ pub struct ImportFiles {
 }
 
 impl ImportFiles {
-    fn store(&self) -> anyhow::Result<Store> {
-        if let Some(access) = &self.rqlite {
-            return Store::rqlite(access);
-        }
-        let sessions = self
-            .sessions
-            .as_deref()
-            .ok_or_else(|| anyhow::anyhow!("--sessions is needed without --rqlite"))?;
-        Store::open(sessions)
-    }
-
     /// Carry everything over at `now` and write the report.
     ///
     /// # Errors
-    /// When a file cannot be read or written, or the key is wrong.
+    /// When a file or the node cannot be read or written, or the key is wrong.
     pub fn run(&self, now: u64) -> anyhow::Result<Report> {
+        self.run_into(&Store::rqlite(&self.rqlite)?, now)
+    }
+
+    /// [`ImportFiles::run`] into a store that is open already.
+    ///
+    /// # Errors
+    /// When a file or the store cannot be read or written, or the key is wrong.
+    pub fn run_into(&self, store: &Store, now: u64) -> anyhow::Result<Report> {
         let source = Source::open(&self.authelia_db)?;
         let material = std::fs::read(&self.authelia_key)?;
         let seal = SealKey::load(&self.factor_key)?;
         let carry = Carry::new(source, &material, seal, now)?;
-        let store = self.store()?;
-        let report = if store.is_rqlite() {
-            carry.run(&Rows::new(store.db()))?
-        } else {
-            store.db().execute_batch(&["BEGIN"])?;
-            let result = carry.run(&Rows::new(store.db()));
-            match result {
-                Ok(report) => {
-                    store.db().execute_batch(&["COMMIT"])?;
-                    report
-                }
-                Err(error) => {
-                    let _ = store.db().execute_batch(&["ROLLBACK"]);
-                    return Err(error);
-                }
-            }
-        };
+        let report = carry.run(&Rows::new(store.db()))?;
         self.write(&report)?;
         Ok(report)
     }

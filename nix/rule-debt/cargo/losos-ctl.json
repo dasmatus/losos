@@ -502,7 +502,7 @@
     "open-field": 4
   },
   "backend/src/signon/import/files.rs": {
-    "open-field": 6
+    "open-field": 5
   },
   "backend/src/signon/import/old_file.rs": {
     "open-field": 3
@@ -551,7 +551,7 @@
     "open-field": 3
   },
   "backend/src/signon/serve.rs": {
-    "open-field": 8
+    "open-field": 6
   },
   "backend/src/signon/service.rs": {
     "open-field": 9

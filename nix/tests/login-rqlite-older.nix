@@ -35,13 +35,16 @@ in
     peerCertificates = [ peer ];
   };
   specialisation.older.configuration = {
-    losos.identity.rqlite.enable = lib.mkForce false;
+    # Its programs had no password to load.
+    losos.credentials.entries = {
+      rqlite-password.services = lib.mkForce [ ];
+      rqlite-tls-key.services = lib.mkForce [ ];
+    };
     systemd.services = {
-      losos-login = {
-        requires = [ "losos-login-rqlite.service" ];
-        after = [ "losos-login-rqlite.service" ];
-      };
-      losos-login-rqlite = {
+      # Today's LosOS Login does not talk to an open rqlite, so something else
+      # answers on its port.
+      losos-login.serviceConfig.ExecStart = lib.mkForce "${pkgs.python3}/bin/python3 -m http.server --bind 127.0.0.1 9091";
+      losos-login-rqlite = lib.mkForce {
         unitConfig.ConditionPathExists = "/var/lib/losos-identity/users.yml";
         serviceConfig = {
           User = "losos-login";

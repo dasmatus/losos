@@ -21,6 +21,7 @@ use losos_ctl::signon::passkey::party::Party;
 use losos_ctl::signon::passkey::register::{NewKey, Registration};
 use losos_ctl::signon::passkey::wire::Credential;
 use losos_ctl::signon::service::Service;
+use losos_ctl::signon::sql::RqliteAt;
 use losos_ctl::signon::store::Store;
 use losos_ctl::signon::token::Token;
 use serde_json::{json, Value};
@@ -61,8 +62,12 @@ fn files(dir: &tempfile::TempDir) -> ImportFiles {
     ImportFiles {
         authelia_db: dir.path().join("db.sqlite3"),
         authelia_key: dir.path().join("authelia-storage"),
-        sessions: Some(dir.path().join("sessions.sqlite3")),
-        rqlite: None,
+        // Not asked: the test hands `run_into` a store.
+        rqlite: RqliteAt {
+            url: String::new(),
+            password_file: dir.path().join("none"),
+            certificate: dir.path().join("none"),
+        },
         factor_key: dir.path().join("factor-key"),
         report: dir.path().join("import.json"),
     }
@@ -91,13 +96,14 @@ async fn carried_factors_sign_in_and_a_second_run_changes_nothing() {
     });
     drop(db);
     let authelia_before = std::fs::read(&paths.authelia_db).expect("read");
+    let store = Store::memory().expect("store");
     let now = Asked::now() - 120;
-    let report = paths.run(now).expect("import");
+    let report = paths.run_into(&store, now).expect("import");
     assert_eq!((report.apps.carried, report.passkeys.carried), (1, 1));
     let written: Value =
         serde_json::from_slice(&std::fs::read(&paths.report).expect("report")).expect("json");
     assert_eq!(written["passkeys"]["carried"], 1);
-    let again = paths.run(now + 60).expect("again");
+    let again = paths.run_into(&store, now + 60).expect("again");
     assert_eq!((again.apps.carried, again.apps.present), (0, 1));
     assert_eq!((again.passkeys.carried, again.passkeys.present), (0, 1));
     assert_eq!(
@@ -111,9 +117,8 @@ async fn carried_factors_sign_in_and_a_second_run_changes_nothing() {
     people
         .add("eva", "Eva Nová", "eva@example.org", &secret, &[])
         .expect("add");
-    let sessions = paths.sessions.as_ref().expect("sessions");
-    let service = Service::new(people, Store::open(sessions).expect("store"))
-        .with_seal(SealKey::load(&paths.factor_key).expect("seal"));
+    let service =
+        Service::new(people, store).with_seal(SealKey::load(&paths.factor_key).expect("seal"));
     let app =
         init_service(App::new().configure(|c| Route::register(c, web::Data::new(service)))).await;
 

@@ -2,7 +2,7 @@
 //! itself (`modules/identity.nix`): two-factor sign-in and passwords that
 //! run out.
 //!
-//! `losos-login` keeps each person's second factors in its own file; this
+//! `losos-login` keeps each person's second factors in its rqlite; this
 //! daemon only reads which ones a person has, and removes them when an
 //! administrator resets them for someone who lost a phone. Two marks in the
 //! people file carry the outcome to LosOS Login:
@@ -37,7 +37,6 @@ mod marks;
 mod own_store;
 mod password_rules;
 pub mod service;
-pub mod sqlite_file;
 
 use own_store::OwnStore;
 pub use service::SignIn;
@@ -52,7 +51,7 @@ pub(crate) fn expires_at(rules: Rules, set_at: u64) -> Option<u64> {
     rules.expires_at(set_at)
 }
 
-/// The files beside the people file and `losos-login`'s own.
+/// The files beside the people file, and `losos-login`'s factor store.
 pub struct Login {
     dir: PathBuf,
     store: OwnStore,
@@ -66,15 +65,6 @@ pub(crate) fn now() -> u64 {
 }
 
 impl Login {
-    /// The files in `dir`, with factors in `losos-login`'s `store`.
-    pub fn new(dir: impl Into<PathBuf>, store: impl Into<PathBuf>) -> Login {
-        Login {
-            dir: dir.into(),
-            store: OwnStore::new(sqlite_file::SqliteFile::new(store)),
-            lock: Mutex::new(()),
-        }
-    }
-
     fn read_json<T: for<'de> Deserialize<'de> + Default>(&self, file: &str) -> T {
         std::fs::read(self.dir.join(file))
             .ok()
@@ -161,7 +151,7 @@ mod tests {
     #[test]
     fn rules_and_dates_round_trip_and_an_unknown_date_starts_now() {
         let dir = assert_fs::TempDir::new().unwrap();
-        let login = Login::new(dir.path(), dir.path().join("sessions.sqlite3"));
+        let login = Login::nobody(dir.path());
         assert_eq!(login.rules(), Rules::default());
         let rules = Rules {
             two_factor: true,

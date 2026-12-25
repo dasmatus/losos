@@ -1,47 +1,26 @@
 # The steps of nix/tests/login-carry.nix, after nix/tests/login-box.py.
-OLD = "/var/lib/losos-login/sessions.sqlite3"
-
-
-class CarryBox(Box):  # noqa: F821
-    """A box that updates to another build and keeps the old store's file."""
-
-    def update(self, build):
-        switch = f"/run/booted-system/specialisation/{build}/bin/switch-to-configuration"
-        self.machine.succeed(f"{switch} test >&2")
-        self.ready()
-        # The new service answers, not the old one the path unit brought back.
-        pid = self.machine.succeed("systemctl show -P MainPID losos-login.service").strip()
-        self.machine.succeed(f"tr '\\0' ' ' < /proc/{pid}/cmdline | grep -q -- --rqlite")
-
-    def old_factors(self):
-        """Every factor in the old file, as SQLite prints it."""
-        return self.machine.succeed(
-            f"sqlite3 {OLD} 'SELECT name, hex(sealed), created, used_step FROM totp ORDER BY name'"
-        )
-
-
 start_all()
 pair = (box, late)  # noqa: F821
-box = CarryBox(*pair, "192.168.1.1")
-late = CarryBox(*reversed(pair), "192.168.1.2")
+box = Box(*pair, "192.168.1.1")
+late = Box(*reversed(pair), "192.168.1.2")
 
-with subtest("two boxes on the older store, with an authenticator app each"):
+with subtest("two boxes with an authenticator app each, on the older store"):
     for machine in pair:
         machine.wait_for_unit("multi-user.target")
     box.claim()
     late.claim()
-    for machine in pair:
-        machine.fail("systemctl cat losos-login-rqlite.service")
+    box.back_to_the_old_store()
+    late.back_to_the_old_store()
 
 with subtest("an update carries the apps over and leaves the old file"):
     kept = box.old_factors()
-    box.update("update")
+    assert len(kept.splitlines()) == 2, kept
+    box.start()
     box.machine.succeed("systemctl is-active losos-login-rqlite.service")
     box.wait_mark("matus", True)
     box.takes("matus", PASSWORD, box.apps[0])
     box.takes("eva", EVAS, box.apps[1])
-    now = box.old_factors()
-    assert now == kept, f"the old file changed from {kept} to {now}"
+    assert box.old_factors() == kept, kept
     marker = box.machine.succeed("stat -c '%U %a' /var/lib/losos-login/carried").strip()
     assert marker == "losos-login 600", marker
 
@@ -57,7 +36,7 @@ with subtest("the second step is still asked for while rqlite is down"):
     box.wait_mark("matus", True)
 
 with subtest("without the carry-over a password alone opens the box"):
-    late.update("without-carry")
+    late.start("/specialisation/without-carry")
     late.wait_mark("matus", False)
     late.wait_mark("eva", False)
     alone = late.sign_in("matus", PASSWORD)
@@ -65,7 +44,7 @@ with subtest("without the carry-over a password alone opens the box"):
     newer = late.add_app("eva", EVAS)
 
 with subtest("the next update brings the lost app back and keeps the newer one"):
-    late.update("update")
+    late.start()
     late.wait_mark("matus", True)
     assert not late.opens(alone), "a session from before still opens the box"
     owner = late.takes("matus", PASSWORD, late.apps[0])
@@ -78,3 +57,12 @@ with subtest("a reset afterwards is not undone by a restart"):
     late.ready()
     late.wait_mark("eva", False)
     assert late.opens(late.sign_in("eva", EVAS)), "the reset app came back"
+
+with subtest("an app added while the box was back on the old store comes over"):
+    # As on a box that turned rqlite off after its first move.
+    late.machine.succeed(f"systemctl stop {UNITS}")
+    late.machine.succeed(
+        f"sqlite3 {OLD} \"UPDATE totp SET created = created + 86400 WHERE name = 'eva'\""
+    )
+    late.start()
+    late.takes("eva", EVAS, late.apps[1])

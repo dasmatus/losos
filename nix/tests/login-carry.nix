@@ -2,12 +2,12 @@
 # the update that moved LosOS Login's store from its own SQLite file to
 # rqlite.
 #
-# Both boxes start on the older store and their people add authenticator
-# apps. `box` then updates straight to this tree: a password alone must
-# never open it. `late` first updates to a build without the carry-over, where
-# the apps are gone and a password is enough, and one person adds a new app;
-# the next update must bring the other person's app back and leave the new
-# one alone. The steps are nix/tests/login-carry.py.
+# On both boxes people add authenticator apps, and then their rows are put
+# where the older build kept them, with rqlite gone. `box` starts this tree on
+# that: a password alone must never open it. `late` first starts without the
+# carry-over, where the apps are gone and a password is enough, and one person
+# adds a new app; the next update must bring the other person's app back and
+# leave the new one alone. Last, its old file changes again. The steps are nix/tests/login-carry.py.
 { pkgs }:
 
 let
@@ -32,14 +32,9 @@ let
         backend.package = lososPkgs.losos-ctl;
         admin.ui = stubUi;
         git.enable = false;
-        identity.rqlite.enable = lib.mkDefault false;
       };
-      specialisation = {
-        update.configuration.losos.identity.rqlite.enable = true;
-        without-carry.configuration = {
-          losos.identity.rqlite.enable = true;
-          systemd.services.losos-login-carry.enable = false;
-        };
+      specialisation.without-carry.configuration = {
+        systemd.services.losos-login-carry.enable = false;
       };
       systemd.services.lososd.path = lib.mkForce [ pkgs.coreutils ];
       environment.systemPackages = [

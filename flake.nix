@@ -829,10 +829,10 @@
         losos-login-rqlite = import ./nix/tests/login-rqlite.nix { inherit pkgs; };
         losos-no-js-code = import ./nix/tests/no-js-code.nix { inherit pkgs; };
         losos-login-carry = import ./nix/tests/login-carry.nix { inherit pkgs; };
+        losos-login-import = import ./nix/tests/login-import.nix { inherit pkgs; };
         losos-chat = import ./nix/tests/chat.nix { inherit pkgs; };
         losos-chat-gifs = import ./nix/tests/chat-gifs.nix { inherit pkgs; };
-        # LosOS Contacts: the book in LosOS Cloud, vCard in and out, and the
-        # pickers in Mail and Chat (nix/tests/contacts.nix).
+        # The contact book, vCard in and out, and the pickers in Mail and Chat.
         losos-contacts = import ./nix/tests/contacts.nix { inherit pkgs; };
         # Super duper secure messaging mode: two people over a local SimpleX relay.
         losos-super-duper-secure = import ./nix/tests/super-duper-secure.nix { inherit pkgs; };

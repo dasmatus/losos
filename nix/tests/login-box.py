@@ -1,5 +1,5 @@
 # A box LosOS Login signs people in to, asked over the LAN. Joined in front of
-# the steps of nix/tests/login-carry.nix and nix/tests/no-js-code.nix.
+# the steps of nix/tests/{login-carry,login-import,no-js-code}.nix.
 import base64
 import hashlib
 import hmac
@@ -11,13 +11,16 @@ import time
 PASSWORD = "Correct-Horse-Battery-9"
 EVAS = "Eva-Long-Password-33"
 PEOPLE = "/var/lib/losos-identity/users.yml"
+OLD = "/var/lib/losos-login/sessions.sqlite3"
+RQLITE = "/var/lib/losos-login-rqlite"
+UNITS = "losos-login.path losos-login.service losos-login-rqlite.service"
 MARK = "losos-two-factor"
 used_steps = {}
 
 
 class Box:
-    """One box, asked over the LAN from the other: nginx refuses the admin
-    pages to a request from the box itself."""
+    """One box, asked from another machine over the LAN: nginx refuses the
+    admin pages to a request from the box itself."""
 
     def __init__(self, machine, laptop, address):
         self.machine = machine
@@ -109,8 +112,31 @@ class Box:
         self.apps = [self.add_app("matus", PASSWORD), self.add_app("eva", EVAS)]
         self.takes("matus", PASSWORD, self.apps[0])
 
+    def back_to_the_old_store(self):
+        """As the older build left them: in its own file, with no rqlite."""
+        self.machine.succeed(f"systemctl stop {UNITS}")
+        tables = " ".join(f"'.dump {name}'" for name in ("totp", "passkeys", "passkey_people"))
+        self.machine.succeed(
+            f"sqlite3 {RQLITE}/db.sqlite {tables} | sqlite3 {OLD}",
+            f"sqlite3 {OLD} 'PRAGMA journal_mode = WAL; CREATE TABLE sessions (digest TEXT)'",
+            f"chown losos-login:losos-login {OLD}*",
+            f"rm -rf {RQLITE} /var/lib/losos-login/carried",
+        )
+
     def ready(self):
         self.machine.wait_for_unit("losos-login.service")
         self.machine.wait_for_open_port(9091)
         health = f"curl -skf https://{self.address}/auth/api/health"
         self.laptop.wait_until_succeeds(health, timeout=120)
+
+    def start(self, build=""):
+        switch = f"/run/booted-system{build}/bin/switch-to-configuration"
+        self.machine.succeed(f"{switch} test >&2", f"systemctl start {UNITS}")
+        self.ready()
+        pid = self.machine.succeed("systemctl show -P MainPID losos-login.service").strip()
+        self.machine.succeed(f"tr '\\0' ' ' < /proc/{pid}/cmdline | grep -q -- --rqlite")
+
+    def old_factors(self):
+        """Every factor in the old file, as SQLite prints it."""
+        columns = "name, hex(sealed), created, used_step"
+        return self.machine.succeed(f"sqlite3 {OLD} 'SELECT {columns} FROM totp ORDER BY name'")

@@ -11,7 +11,6 @@ use crate::signon::factor::rows::Rows;
 use crate::signon::factor::seal::SealKey;
 use crate::signon::factor::totp::Totp;
 use crate::signon::sql::SqlDb;
-use rusqlite::Connection;
 
 fn material() -> &'static str {
     "5f1c0e9a7b2d4c6e8f0a1b3c5d7e9f1a2b4c6d8e0f1a3b5c7d9e1f2a4b6c8d0e"
@@ -61,7 +60,8 @@ fn every_schema_opens_and_a_carried_app_takes_the_old_codes() {
         let dir = tempfile::tempdir().expect("dir");
         let db = AutheliaDb::make(&dir.path().join("db.sqlite3"), version, material());
         db.add_app("eva", ("SHA1", 6, 30), rfc_secret());
-        let db = SqlDb::from_connection(Connection::open_in_memory().expect("db"));
+        drop(db);
+        let db = SqlDb::memory().expect("db");
         let now = 1_111_111_111;
         let report = import(&dir, &db, now);
         assert_eq!((report.apps.carried, report.schema), (1, version));
@@ -88,7 +88,8 @@ fn a_passkey_keeps_its_id_key_counter_handle_and_name() {
     let db = AutheliaDb::make(&dir.path().join("db.sqlite3"), 29, material());
     let cose = cose();
     db.add_passkey(&passkey(b"credential-one", &cose, "box.local"));
-    let db = SqlDb::from_connection(Connection::open_in_memory().expect("db"));
+    drop(db);
+    let db = SqlDb::memory().expect("db");
     let report = import(&dir, &db, 2_000_000_000);
     assert_eq!(report.passkeys.carried, 1);
     let rows = Rows::new(&db);
@@ -122,7 +123,8 @@ fn a_second_run_changes_nothing_and_a_factor_set_up_here_stays() {
     db.add_app("oma", ("SHA1", 6, 30), rfc_secret());
     let cose = cose();
     db.add_passkey(&passkey(b"credential-one", &cose, "box.local"));
-    let db = SqlDb::from_connection(Connection::open_in_memory().expect("db"));
+    drop(db);
+    let db = SqlDb::memory().expect("db");
     let rows = Rows::new(&db);
     rows.create().expect("tables");
     rows.put_app("oma", b"her own app", 5, 6).expect("put");
@@ -150,7 +152,8 @@ fn what_cannot_be_carried_is_named_without_secrets() {
     let mut odd = passkey(b"odd-kind", b"\xa1\x01\x02", "box.local");
     odd.label = "Odd";
     db.add_passkey(&odd);
-    let db = SqlDb::from_connection(Connection::open_in_memory().expect("db"));
+    drop(db);
+    let db = SqlDb::memory().expect("db");
     let report = import(&dir, &db, 1_000);
     assert_eq!((report.apps.found, report.apps.carried), (1, 0));
     assert_eq!((report.passkeys.found, report.passkeys.carried), (3, 0));

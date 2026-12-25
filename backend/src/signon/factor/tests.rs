@@ -5,7 +5,6 @@ use super::rows::{PasskeyRow, Rows, Summary};
 use super::seal::SealKey;
 use super::totp::Totp;
 use crate::signon::sql::SqlDb;
-use rusqlite::Connection;
 
 #[test]
 fn a_sealed_secret_opens_for_its_person_only() {
@@ -31,7 +30,7 @@ fn a_sealed_secret_opens_for_its_person_only() {
 
 #[test]
 fn rows_round_trip_and_a_step_is_used_once() {
-    let db = SqlDb::from_connection(Connection::open_in_memory().expect("db"));
+    let db = SqlDb::memory().expect("db");
     let rows = Rows::new(&db);
     rows.create().expect("tables");
     assert_eq!(rows.summary("eva").expect("read"), Summary::default());
@@ -87,7 +86,7 @@ fn challenges_are_taken_once_and_in_time() {
 
 #[test]
 fn a_session_file_from_before_carried_passkeys_keeps_its_keys() {
-    let conn = Connection::open_in_memory().expect("db");
+    let conn = losos_db::Connection::open_in_memory().expect("db");
     conn.execute_batch(
         "CREATE TABLE passkeys (
            id BLOB PRIMARY KEY, name TEXT NOT NULL, label TEXT NOT NULL, cose BLOB NOT NULL,
@@ -95,7 +94,7 @@ fn a_session_file_from_before_carried_passkeys_keeps_its_keys() {
          INSERT INTO passkeys VALUES (x'0102', 'eva', 'laptop', x'09', 3, 5, NULL);",
     )
     .expect("old table");
-    let db = SqlDb::from_connection(conn);
+    let db = SqlDb::local(conn);
     let rows = Rows::new(&db);
     rows.create().expect("tables");
     rows.create().expect("twice");

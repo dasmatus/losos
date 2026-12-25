@@ -20,11 +20,8 @@ pub enum Command {
         /// The file holding Authelia's storage encryption key.
         #[arg(long)]
         authelia_key: PathBuf,
-        /// LosOS Login's session file, where second factors are kept.
-        #[arg(long, required_unless_present = "rqlite")]
-        sessions: Option<PathBuf>,
         #[command(flatten)]
-        rqlite: Option<RqliteAt>,
+        rqlite: RqliteAt,
         /// LosOS Login's key for authenticator app secrets (made if missing).
         #[arg(long)]
         factor_key: PathBuf,
@@ -59,14 +56,12 @@ impl Command {
             Command::ImportAuthelia {
                 authelia_db,
                 authelia_key,
-                sessions,
                 rqlite,
                 factor_key,
                 report,
             } => Self::import_authelia(&ImportFiles {
                 authelia_db,
                 authelia_key,
-                sessions,
                 rqlite,
                 factor_key,
                 report,

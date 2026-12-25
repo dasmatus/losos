@@ -13,6 +13,7 @@ pub mod files;
 pub mod key;
 pub mod old_file;
 pub mod old_files;
+mod old_tables;
 pub mod report;
 pub mod source;
 

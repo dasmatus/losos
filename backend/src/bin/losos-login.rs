@@ -28,9 +28,6 @@ struct Cli {
     /// The people file lososd writes.
     #[arg(long, required = true)]
     people: Option<PathBuf>,
-    /// The session file, made if missing; second factors are kept in it.
-    #[arg(long, required_unless_present = "rqlite")]
-    sessions: Option<PathBuf>,
     #[command(flatten)]
     rqlite: Option<RqliteAt>,
     /// The key authenticator app secrets are sealed with (made if missing).
@@ -52,9 +49,6 @@ struct Cli {
     /// The OAuth clients (JSON); with it, the device code endpoints answer.
     #[arg(long)]
     oauth_clients: Option<PathBuf>,
-    /// The OAuth tokens file, made if missing.
-    #[arg(long, requires = "oauth_clients")]
-    grants: Option<PathBuf>,
 }
 
 impl Cli {
@@ -67,17 +61,13 @@ impl Cli {
         let Some(people) = self.people else {
             anyhow::bail!("--people is needed");
         };
-        if self.sessions.is_none() && self.rqlite.is_none() {
-            anyhow::bail!("give --sessions or --rqlite");
-        }
-        if self.oauth_clients.is_some() && self.grants.is_none() && self.rqlite.is_none() {
-            anyhow::bail!("--grants is needed with --oauth-clients unless --rqlite is given");
-        }
+        let Some(rqlite) = self.rqlite else {
+            anyhow::bail!("--rqlite is needed");
+        };
         Ok(Serve {
             listen,
             people,
-            sessions: self.sessions,
-            rqlite: self.rqlite,
+            rqlite,
             factor_key: self.factor_key,
             assets: Assets {
                 tokens: self.tokens,
@@ -86,7 +76,6 @@ impl Cli {
                 still: self.field_still,
             },
             oauth_clients: self.oauth_clients,
-            grants: self.grants,
         })
     }
 }
