@@ -19,7 +19,7 @@
 let
   box =
     name:
-    { lib, pkgs, ... }:
+    { config, lib, pkgs, ... }:
     {
       imports = [ (import ./appliance-vm.nix { inherit self; } name) ];
       # extendModules' additions are not in _module.args.modules, so state the
@@ -28,7 +28,7 @@ let
       environment.systemPackages = [
         pkgs.curl
         pkgs.jq
-        pkgs.sqlite
+        (import ./cloud-tables.nix { inherit pkgs; inherit (self.packages.x86_64-linux) losos-copy-db; })
       ];
     };
   screens = import ./screens { inherit pkgs; };
@@ -146,7 +146,7 @@ pkgs.testers.nixosTest {
 
     def file_id(m, path):
         return int(m.succeed(
-            "sqlite3 /var/lib/losos-cloud/cloud.db "
+            "cloud-tables cloud.db "
             + shlex.quote(f"select id from files where owner='notshared' and path='{path}'")
         ).strip())
 
@@ -169,7 +169,7 @@ pkgs.testers.nixosTest {
 
     def pin(m, peer):
         return m.succeed(
-            "sqlite3 /var/lib/losos-cloud/.mesh/mesh.db "
+            "cloud-tables .mesh/mesh.db "
             + shlex.quote(f"select key from pins where name='{peer.name}.local'")
         ).strip()
 
@@ -354,7 +354,7 @@ pkgs.testers.nixosTest {
         with subtest("both databases pin exactly the key the peer advertises"):
             for m, peer in ((boxa, boxb), (boxb, boxa)):
                 m.wait_until_succeeds(
-                    "sqlite3 /var/lib/losos-cloud/.mesh/mesh.db "
+                    "cloud-tables .mesh/mesh.db "
                     + shlex.quote(f"select 1 from pins where name='{peer.name}.local'")
                     + " | grep -q 1",
                     timeout=120,
@@ -396,7 +396,7 @@ pkgs.testers.nixosTest {
                 timeout=120,
             )
             state = boxa.succeed(
-                "sqlite3 /var/lib/losos-cloud/.mesh/mesh.db "
+                "cloud-tables .mesh/mesh.db "
                 + shlex.quote(f"select state from outgoing where id='{dial_offer}'")
             ).strip()
             assert state == "unsent", state
