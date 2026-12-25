@@ -55,8 +55,13 @@ impl EdgePipe {
             })
     }
 
-    /// Start an upload to `<registrar_url><upload_path>`.
-    pub(crate) fn open(registrar_url: &str, upload_path: &str) -> anyhow::Result<Self> {
+    /// Start an upload to `<registrar_url><upload_path>`, which goes only to
+    /// the holder of `tls_key`: the edge that proved itself.
+    pub(crate) fn open(
+        registrar_url: &str,
+        upload_path: &str,
+        tls_key: &str,
+    ) -> anyhow::Result<Self> {
         if !Self::is_upload_path(upload_path) {
             anyhow::bail!("the edge named an upload path that is not one");
         }
@@ -65,6 +70,7 @@ impl EdgePipe {
         curl.args(["--silent", "--show-error"])
             .args(["--proto", "=https", "--proto-redir", "=https"])
             .args(["--max-redirs", "0"])
+            .args(["--pinnedpubkey", &format!("sha256//{tls_key}")])
             // A transfer that moves nothing for two minutes is dead.
             .args(["--speed-limit", "1", "--speed-time", "120"])
             // The edge's answer is one small JSON object or a sentence.

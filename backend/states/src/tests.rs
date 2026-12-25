@@ -2,6 +2,7 @@
 
 use std::format;
 use std::string::ToString;
+use std::vec::Vec;
 
 use crate::State;
 
@@ -35,11 +36,30 @@ fn an_app_takes_only_its_own_words() {
 }
 
 #[test]
-fn a_task_out_of_reach_is_not_over() {
-    assert!(State::Skipped.is_over());
-    assert!(!State::Queued.is_over());
-    assert!(!State::Orphaned.is_over());
-    assert!(!State::Unknown.is_over());
+fn no_word_that_is_already_saved_may_change() {
+    let words = "\
+        unknown queued pending running paused success failure error \
+        warning cancelled skipped stopped done failed lost idle building \
+        accepted declined ok off synced local waiting diverged refused \
+        kept holding unavailable open closed alone inactive active locked \
+        worker manager ready down disconnected new allocated assigned \
+        preparing starting complete shutdown rejected remove orphaned live \
+        seen underpaid confirming paid late repricing \
+        sign-in sent cancelling";
+    let now: Vec<&str> = State::every().map(State::as_str).collect();
+    assert_eq!(now, words.split_whitespace().collect::<Vec<_>>());
+}
+
+#[test]
+fn only_these_are_over() {
+    let over = "cancelled complete done error failed failure rejected remove \
+        shutdown skipped stopped success";
+    let mut now: Vec<&str> = State::every()
+        .filter(|state| state.is_over())
+        .map(State::as_str)
+        .collect();
+    now.sort_unstable();
+    assert_eq!(now, over.split_whitespace().collect::<Vec<_>>());
 }
 
 #[test]

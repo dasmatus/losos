@@ -2,7 +2,8 @@
 
 use serde_json::json;
 
-use crate::graph::{Graph, Trouble};
+use crate::graph::Graph;
+use crate::trouble::Trouble;
 
 #[test]
 fn an_answer_is_the_fields_own_value() {
@@ -49,12 +50,25 @@ fn a_refusal_before_the_document_keeps_its_status() {
 fn a_body_goes_in_whole_and_other_arguments_by_name() {
     let graph = Graph::with("token");
     let body = json!({ "level": "private" });
-    let (document, variables) = graph.operation("tagClearanceSet", &body).unwrap();
-    assert!(document.starts_with("mutation("), "{document}");
-    assert_eq!(variables, json!({ "input": { "level": "private" } }));
-    let (_, variables) = graph
+    let request = graph.operation("tagClearanceSet", &body).unwrap();
+    assert!(request.writes(), "{}", request.document);
+    assert_eq!(
+        request.variables,
+        json!({ "input": { "level": "private" } })
+    );
+    let request = graph
         .operation("search", &json!({ "q": "tax", "x": 1 }))
         .unwrap();
-    assert_eq!(variables, json!({ "q": "tax" }));
+    assert!(!request.writes());
+    assert_eq!(request.variables, json!({ "q": "tax" }));
     assert!(graph.operation("noSuchField", &json!({})).is_none());
+}
+
+#[test]
+fn a_write_without_an_answer_may_have_been_done() {
+    let said = |write| Trouble::silent(write, "timed out").sentence();
+    assert!(said(Some(28)).contains("check before trying again"));
+    // Nobody listened, so nothing was sent; and a read changes nothing.
+    assert!(!said(Some(7)).contains("unknown"));
+    assert!(!said(None).contains("unknown"));
 }

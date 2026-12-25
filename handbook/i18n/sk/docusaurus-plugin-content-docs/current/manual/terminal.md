@@ -186,8 +186,8 @@ losos graph '{ boxState { mode } }'
 ```
 
 Skončí s 1, keď zariadenie odpovie chybou, takže to skript vie skontrolovať.
-Premenné dokumentu idú za ním ako objekt JSON a `-` na jeho mieste ho prečíta
-zo stdin:
+Ak má otázka premenné, napíšte ich za ňu ako objekt JSON. Ak namiesto otázky
+napíšete `-`, `losos` ju prečíta zo stdin:
 
 ```sh
 losos graph - < question.graphql

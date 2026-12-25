@@ -3,10 +3,10 @@
 
 // What the code does not do. A re-imaged box looks to the edge like a stranger
 // claiming a known host name, but the code is no answer to that: the edge's
-// `/cluster/join` already deletes the caller's stale node before it hands back
-// a mesh token, and knows the box by its proxy token. All the code could still
-// buy is re-issuing that token to an owner who kept no copy, over an
-// unauthenticated route: another feature with another threat model, not built.
+// `/cluster/join` knows the box by its proxy token, and moves its name over to
+// the node id Docker Swarm gives the new join. All the code could still buy is
+// re-issuing that token to an owner who kept no copy, over an unauthenticated
+// route: another feature with another threat model, not built.
 //
 // The code's one consumer is backups (`crate::backup`): it is the repository's
 // password. No TPM copy is kept, since a box may have no TPM and a reinstall is

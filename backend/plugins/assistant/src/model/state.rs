@@ -8,8 +8,8 @@ use serde::{Deserialize, Serialize};
 #[serde(rename_all = "camelCase")]
 pub struct State {
     pub id: String,
-    /// queued, running, done, failed, stopped
-    pub state: String,
+    /// `queued`, `running`, `done`, `failed` or `stopped`.
+    pub state: losos_states::State,
     pub answer: String,
     pub cut: bool,
     /// The model is still reasoning before it answers.

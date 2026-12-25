@@ -55,10 +55,10 @@
 //! # Storage bought on the mesh
 //!
 //! Instead of a bucket, a box can keep its backups on storage it bought on
-//! the market ([`BoughtStorage`]). That volume's replicas sit on other
-//! people's boxes, so it gets nothing restic did not already encrypt: the
-//! edge runs restic's REST server on it and the box talks restic to it
-//! through the edge (`edge/registrar/src/server/storage.rs`). The door is
+//! the market ([`BoughtStorage`]). That volume is on another
+//! person's box, so it gets nothing restic did not already encrypt: the
+//! seller's box runs restic's REST server on it and the box talks to that
+//! through the edge (`edge/registrar/src/server/storage`). The door is
 //! opened by [`Door::secret`], derived from the recovery code and the order,
 //! of which the edge keeps only a hash ([`Door::key`]). A new box that knows
 //! the recovery code can therefore restore from it, as from a bucket, with

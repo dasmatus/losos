@@ -1135,7 +1135,7 @@ export interface MarketOrder {
   paid_at: number | null;
   expires_at: number | null;
   expired: boolean;
-  /** `<namespace>/<claim>` once a storage order has its volume. */
+  /** The volume of a storage order, once its server answered. */
   volume: string | null;
   /** A machine order's image, name and address. Absent on other kinds. */
   vm?: VmOrderInfo | null;
