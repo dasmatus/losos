@@ -5,8 +5,12 @@
 #   /user-data   what cloud-init was given, read from the CIDATA disk
 #   /cgi-bin/reach?ADDRESS:PORT   "open" or "closed", as seen from inside
 #
-# Its power button works, so a clean stop can be told from a kill.
-{ pkgs }:
+# Its power button works, so a clean stop can be told from a kill. `also`
+# is a script that runs beside all this (../t3code/guest.nix).
+{
+  pkgs,
+  also ? null,
+}:
 let
   inherit (pkgs) lib;
   kernel = pkgs.linuxPackages.kernel;
@@ -74,7 +78,7 @@ let
     udhcpc -i eth0 -s /lease -q
     acpid -d -c /acpi &
     echo "guest: boot $boot is up"
-    exec httpd -f -p 80 -h /www
+    ${lib.optionalString (also != null) "/also &\n"}exec httpd -f -p 80 -h /www
   '';
 
   initrd = pkgs.makeInitrdNG {
@@ -83,6 +87,7 @@ let
     symlinks = { };
     contents = lib.mapAttrsToList (target: source: { inherit source target; }) {
       "/init" = init;
+      ${if also == null then null else "/also"} = also;
       "/lease" = lease;
       "/reach" = reach;
       "/acpi/PWRF/00000080" = off;

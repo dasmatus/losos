@@ -3,9 +3,9 @@
 use super::super::store::{apply_change, insert_ticket, Actor, Project};
 use super::{mapped, remember, user_id};
 use crate::forge::db::Store;
+use losos_db::Connection;
 use losos_forge_core::tracker::boards::{Board, Card, Report};
 use losos_forge_core::tracker::LabelColor;
-use rusqlite::Connection;
 use std::collections::HashMap;
 
 mod card_parts;
@@ -98,7 +98,7 @@ impl CardCopy {
         };
         let linked = CardParts::linked_ticket(store, card)?;
         let mut conn = store.conn();
-        let tx = conn.transaction()?;
+        let tx = conn.write()?;
         if mapped(&tx, "card", card.id)?.is_some() {
             return Ok(());
         }

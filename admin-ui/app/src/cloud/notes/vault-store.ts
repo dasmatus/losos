@@ -3,6 +3,7 @@
  * search. Only the Notes page keeps listing it while it is on screen. */
 
 import * as React from "react";
+import { vault as vaultIndex } from "@/graph/cloud/notes";
 import { Vault, type VaultIndex } from "@/notes/vault";
 import { cloud, CloudError, isAbort } from "../api";
 
@@ -66,17 +67,11 @@ function remember(root: string): void {
   }
 }
 
-/** A GET of LosOS Cloud's API that never reloads the page: the sidebar and
- *  the search are also drawn for someone LosOS Login has not signed in. */
-export async function quietGet<T>(path: string, signal?: AbortSignal): Promise<T> {
-  const response = await fetch(`/cloud/api${path}`, { credentials: "same-origin", signal: signal ?? null });
-  if (!response.ok) throw new CloudError(response.status, "internal", response.statusText);
-  return (await response.json()) as T;
-}
-
-/** Lists a vault again; what shows it is told only when something changed. */
+/** Lists a vault again; what shows it is told only when something changed.
+ *  It never reloads the page: the sidebar and the search are also drawn for
+ *  someone LosOS Login has not signed in. */
 export async function reloadVault(root: string, signal?: AbortSignal): Promise<void> {
-  const index = await quietGet<VaultIndex>(`/notes/vault?path=${encodeURIComponent(root)}`, signal);
+  const index = await vaultIndex<VaultIndex>({ path: root }, { signal, quiet: true });
   listed.set(root, Date.now());
   const next = signature(index);
   if (signatures.get(root) === next && (states.get(root)?.vault ?? null) !== null) return;

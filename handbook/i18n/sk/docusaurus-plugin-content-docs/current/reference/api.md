@@ -178,7 +178,10 @@ alebo zmeniť.
 ## Čo v ňom nie je \{#what-is-not-in-it}
 
 Súbory a obrázky majú vlastné adresy, rovnako aj priebežné správy o zmenách
-a [záznamy](../manual/logs.md).
+a [záznamy](../manual/logs.md). Súbory, kalendáre, kontakty a fotky v LosOS
+Cloud majú vlastnú adresu GraphQL, `/cloud/api/graphql`. Token uvedený vyššie
+tam neplatí. Prihláste sa svojím menom z LosOS Login a heslom aplikácie:
+`curl -u 'meno:heslo-aplikácie'`.
 LosOS Cloud odpovedá cez WebDAV a CalDAV a LosOS Repos cez Git. Pozrite si
 [Adresy a porty](addresses-and-ports.md).
 

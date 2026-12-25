@@ -23,6 +23,7 @@ const VIEW = { width: 1280, height: 900 };
 const DOC = "Untitled document.md";
 const DECK = "Untitled presentation.md";
 
+import { fileId } from "./graph/ask.ts";
 const { chromium } = await import(Bun.env.PLAYWRIGHT_CORE ?? "playwright-core");
 
 async function spkiPin(pemFile: string): Promise<string> {
@@ -146,11 +147,7 @@ async function write(p, text: string) {
 async function openInOffice(p, base: string, name: string) {
   await p.goto(`${base}/cloud/files`);
   await p.locator(`[data-entry="${name}"]`).waitFor();
-  const id = await p.evaluate(async (n) => {
-    const r = await fetch("/cloud/api/files?path=");
-    return (await r.json()).entries.find((e) => e.name === n).id;
-  }, name);
-  await p.goto(`${base}/cloud/office/${id}`);
+  await p.goto(`${base}/cloud/office/${await fileId(p, "", name)}`);
 }
 
 /** Selects `word` on the line that ends the text. */

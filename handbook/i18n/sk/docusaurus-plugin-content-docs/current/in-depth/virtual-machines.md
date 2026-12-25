@@ -22,6 +22,9 @@ tomto zariadení. Repliky predáva a služby vytvára `losos-registrar` na
 okrajovom serveri; vlastník robí všetko na stránke **Stroje** v administrácii
 (v bočnom paneli pod **Mesh**, na adrese `/machines`).
 
+Na tej istej stránke sú aj stroje, ktoré zariadenie spúšťa pre svojho vlastníka
+a v ktorých beží [T3 Code](/in-depth/t3-code.md).
+
 ## Kto to môže používať {#who-can-use-it}
 
 Stroje, na prenájom aj na hosťovanie, sa ponúkajú len zariadeniu, ktoré

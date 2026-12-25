@@ -103,7 +103,7 @@ let
     }
     export PLAYWRIGHT_SKIP_VALIDATE_HOST_REQUIREMENTS=true
     export FFMPEG=${pkgs.ffmpeg-headless}/bin/ffmpeg
-    exec ${pkgs.bun}/bin/bun ${./quick-actions-shots.ts} "$@"
+    exec ${pkgs.bun}/bin/bun ${import ./graph/script.nix { inherit pkgs; } ./quick-actions-shots.ts} "$@"
   '';
 in
 
@@ -114,7 +114,7 @@ pkgs.testers.nixosTest {
 
   nodes = {
     box = _: {
-      imports = [
+      imports = [ ./patient.nix ] ++ [
         ../../modules/options.nix
         ../../modules/containers.nix
         ../../modules/tls.nix
@@ -167,7 +167,7 @@ pkgs.testers.nixosTest {
     };
   };
 
-  testScript = ''
+  testScript = builtins.readFile ./patient-boot.py + ''
     import json
     import urllib.parse
 
@@ -179,7 +179,7 @@ pkgs.testers.nixosTest {
     DAV = f"{BASE}/remote.php/webdav/"
     Q = urllib.parse.quote
 
-    start_all()
+    for machine in (box, laptop): boot(machine)
     box.wait_for_unit("lososd.service")
     box.wait_for_unit("nginx.service")
     box.wait_for_unit("losos-cloud.service")

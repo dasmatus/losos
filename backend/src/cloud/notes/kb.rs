@@ -455,7 +455,7 @@ pub async fn api(
         // Stopping always works, mesh or not.
         ("DELETE", [id]) => match id.parse::<i64>() {
             Ok(id) => match remove(store, login, id) {
-                Ok(()) => HttpResponse::Ok().json(json!({})),
+                Ok(()) => HttpResponse::NoContent().finish(),
                 Err(e) => store_error(&e),
             },
             Err(_) => store_error(&StoreError::NotFound),

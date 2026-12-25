@@ -310,18 +310,11 @@
       "long-doc-comment": 3,
       "short-name": 4
     },
-    "backend/hivemind-server/src/control.rs": {
-      "long-doc-comment": 1
-    },
-    "backend/hivemind-server/src/handshake.rs": {
-      "long-doc-comment": 1
-    },
     "backend/hivemind-server/src/index.rs": {
       "short-name": 1
     },
     "backend/hivemind-server/src/link.rs": {
-      "long-doc-comment": 1,
-      "short-name": 1
+      "long-doc-comment": 1
     },
     "backend/hivemind/src/codec.rs": {
       "short-name": 2
@@ -864,9 +857,9 @@
     },
     "backend/src/cloud/office.rs": {
       "constant": 1,
-      "free-function": 22,
+      "free-function": 15,
       "long-doc-comment": 1,
-      "short-name": 7
+      "short-name": 5
     },
     "backend/src/cloud/photos/exif.rs": {
       "free-function": 1,
@@ -955,8 +948,7 @@
       "long-doc-comment": 1
     },
     "backend/src/contacts.rs": {
-      "long-doc-comment": 1,
-      "short-name": 2
+      "long-doc-comment": 1
     },
     "backend/src/credentials.rs": {
       "constant": 1,
@@ -1008,9 +1000,8 @@
     },
     "backend/src/forge/db.rs": {
       "constant": 6,
-      "free-function": 9,
-      "long-doc-comment": 1,
-      "short-name": 1
+      "free-function": 7,
+      "long-doc-comment": 1
     },
     "backend/src/forge/events.rs": {
       "constant": 2,
@@ -1250,7 +1241,7 @@
     },
     "backend/src/office/actix.rs": {
       "constant": 1,
-      "free-function": 10
+      "free-function": 8
     },
     "backend/src/office/archive.rs": {
       "constant": 3,
@@ -1474,7 +1465,7 @@
       "constant": 2
     },
     "backend/tests/plugins.rs": {
-      "constant": 6,
+      "constant": 4,
       "long-doc-comment": 1
     },
     "backend/tests/rebuild_supervisor.rs": {

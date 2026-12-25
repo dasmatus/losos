@@ -366,9 +366,9 @@ pane shows on request; without it nobody can open a backup.
 
 A backup holds:
 
-- `/var/lib/losos-cloud` and `/var/lib/losos-repos`, with the SQLite databases
-  of LosOS Cloud and LosOS Repos copied by SQLite's own backup first, so a
-  write during the copy cannot leave them inconsistent;
+- `/var/lib/losos-cloud` and `/var/lib/losos-repos`, with the
+  databases of LosOS Cloud and LosOS Repos copied first, each by its own
+  engine, so a write during the copy cannot leave them inconsistent;
 - the shared folder. When sharing is on it is an fscrypt policy, and Linux
   gives no ciphertext for a locked fscrypt file, so the script unlocks the
   policy for the copy and locks it again afterwards. restic's encryption
