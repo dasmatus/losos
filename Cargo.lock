@@ -6499,6 +6499,8 @@ dependencies = [
  "losos-access",
  "losos-fields",
  "losos-graph",
+ "losos-password-rules-core",
+ "losos-password-rules-lsp-core",
  "miette",
  "num-traits",
  "percent-encoding",
@@ -7231,12 +7233,22 @@ dependencies = [
 name = "losos-password-rules-core"
 version = "0.8.0"
 dependencies = [
+ "losos-fields",
  "losos-people-core",
  "regex",
  "rhai",
  "serde",
  "serde_json",
  "wasm-bindgen",
+]
+
+[[package]]
+name = "losos-password-rules-lsp-core"
+version = "0.8.0"
+dependencies = [
+ "losos-fields",
+ "losos-password-rules-core",
+ "serde_json",
 ]
 
 [[package]]

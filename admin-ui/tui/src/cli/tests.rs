@@ -81,6 +81,8 @@ fn the_old_command_lines_still_parse() {
     ));
     let cli = parse(&args(&["mcp", "--host", "box.local"])).unwrap();
     assert!(matches!(cli.command, Some(Command::Mcp)));
+    let cli = parse(&args(&["lsp"])).unwrap();
+    assert!(matches!(cli.command, Some(Command::Lsp)));
     assert!(parse(&args(&["edge", "escrow", "releaser", "--new", "--replace"])).is_err());
     assert!(parse(&args(&["key", "import"])).is_err());
 }

@@ -2,6 +2,7 @@ use alloc::{format, string::String, vec::Vec};
 
 use crate::{PasswordRules, Program, Setting};
 
+mod assist;
 mod examples;
 mod language;
 mod old;

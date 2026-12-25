@@ -292,6 +292,12 @@
       "why": "The language of the box's own password rules, on Rhai. backend holds new passwords to it, and the admin pages run it as WebAssembly (feature web)."
     },
     {
+      "path": "backend/password-rules-lsp-core",
+      "fmt": true,
+      "test": true,
+      "why": "The language server for the box's own password rules: which message answers which. Pure and no_std; losos lsp in admin-ui/tui does the I/O."
+    },
+    {
       "path": "backend/people-core",
       "fmt": true,
       "test": true,
