@@ -52,6 +52,9 @@ link.
   folder, and the first gives a new file its first page. Without that the
   engine can call the file damaged, or lose rows kept while two processes
   each made a first page (`backend/db/tests/crowd.rs`).
+- The engine syncs a file and its log but not their folder, so a power cut
+  could take a new file with its rows. Every open that may write ends by
+  syncing the folder (`backend/db/tests/names.rs`).
 - Tables are opened by the account that owns them, never by root. The
   backup starts as root, so it copies through `losos-copy-db`
   (`nix/copy-db.nix`), which reads the file as its owner.
