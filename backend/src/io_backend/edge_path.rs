@@ -4,6 +4,14 @@
 
 use super::atomic_write;
 use std::path::PathBuf;
+use std::process::ExitStatus;
+
+/// What `systemctl` exits with, past success.
+#[derive(Clone, Copy)]
+enum Exit {
+    /// It knows no such unit: a box without the tunnel's units.
+    NotLoaded = 5,
+}
 
 /// The two files the tunnel units are driven by.
 pub(super) struct EdgePathFiles {
@@ -43,6 +51,13 @@ impl EdgePathFiles {
         ok
     }
 
+    /// Whether the units need telling no more. One that is not on this box has
+    /// nothing to be told: taking the file back for it would make every scan
+    /// write and remove the marker, and its readers would see both.
+    fn told(status: ExitStatus) -> bool {
+        status.success() || status.code() == Some(Exit::NotLoaded as i32)
+    }
+
     /// Tell the tunnel units to `verb` (restart or stop). A systemctl that
     /// did not finish takes the file back, so the next scan asks again.
     pub(super) fn tell_units(&self, verb: &str, next: Option<&str>) {
@@ -51,7 +66,7 @@ impl EdgePathFiles {
             .args(crate::edge::Units::Path.names())
             .output();
         let done = match out {
-            Ok(output) if output.status.success() => true,
+            Ok(output) if Self::told(output.status) => true,
             Ok(output) => {
                 tracing::error!(
                     stderr = %String::from_utf8_lossy(&output.stderr).trim(),
@@ -81,3 +96,6 @@ impl EdgePathFiles {
 
 #[cfg(test)]
 mod seen;
+
+#[cfg(test)]
+mod tests;

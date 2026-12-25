@@ -13,9 +13,8 @@
 # win; this check runs pure, so it sees neither.) A developer's checkout that
 # carries an install-target.nix of its own would make the unlock-mode
 # assertions read that file instead; the installer writes it onto the box.
-# The keyfile half of the unlock (the secret is baked, the chip not asked) is
-# nix/tests/install.nix's; the TPM half end to end (format, enrol, reboot,
-# unlock from swtpm) is nix/tests/tpm.nix's.
+# The keyfile half of the unlock (a baked secret) is nix/tests/install.nix's;
+# the TPM half (format, enrol, reboot, unlock) is nix/tests/tpm.nix's.
 {
   pkgs,
   self,
@@ -191,6 +190,7 @@ assert import ./invariants/flake-sources.nix { inherit lib config must self pkgs
 assert import ./invariants/machines.nix { inherit lib mesh must self; };
 assert import ./invariants/storage.nix { inherit lib mesh must; };
 assert import ./invariants/udev-rules.nix { inherit lib config must; };
+assert import ./invariants/ci-image.nix { inherit lib must self; };
 # GRUB's limit is only set under `losos.bios`, which the published flake has
 # off; asserting it here would read the module's default. nix/tests/install.nix
 # boots the BIOS path and is where that half is exercised.

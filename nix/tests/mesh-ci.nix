@@ -314,13 +314,13 @@ let
         git.enable = true;
         identity.enable = real;
         sharingMyStorage = true;
-        # In a mesh as far as the gate goes; the cluster module is not imported.
-        cluster.enable = true;
+        cluster.enable = true; # for the gate; cluster.nix is not imported
         shared.fscrypt.enable = false;
         edgeGateway = {
           tunnel.enable = true;
           applianceId = id;
           registrarUrl = "http://192.168.1.3:8443";
+          tunnelEndpoint = "192.168.1.3:2333"; # or the scan finds no edge
           tokenFile = "/var/secrets/edge-token";
         };
         ci = {

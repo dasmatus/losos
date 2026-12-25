@@ -11,6 +11,10 @@
 # flake output into an artifact. Rootless Podman runs the job as root of
 # its own user namespace, so Nix is single-user: no daemon, no build users,
 # no sandbox inside the container that already is one.
+#
+# A job mounts the box's /nix/store over the image's, and the image's /bin and
+# /etc are links into the store. So the box needs these `contents` in its own
+# store too: modules/ci.nix takes them from here.
 { pkgs }:
 
 let
@@ -20,9 +24,6 @@ let
     sandbox = false
     max-jobs = auto
   '';
-in
-pkgs.dockerTools.buildLayeredImageWithNixDb {
-  name = "losos-ci-base";
   contents = with pkgs; [
     bashInteractive
     coreutils
@@ -51,6 +52,10 @@ pkgs.dockerTools.buildLayeredImageWithNixDb {
     dockerTools.caCertificates
     dockerTools.fakeNss
   ];
+in
+(pkgs.dockerTools.buildLayeredImageWithNixDb {
+  name = "losos-ci-base";
+  inherit contents;
   extraCommands = ''
     mkdir -p tmp root
     chmod 1777 tmp
@@ -68,4 +73,8 @@ pkgs.dockerTools.buildLayeredImageWithNixDb {
     ];
     WorkingDir = "/github/workspace";
   };
-}
+}).overrideAttrs (old: {
+  passthru = old.passthru // {
+    inherit contents;
+  };
+})
