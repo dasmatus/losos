@@ -1,6 +1,8 @@
 # LosOS Sheets: the spreadsheet/database hybrid.
 #
-# A workbook is a SQLite (libSQL-readable) file under /var/lib/losos-sheets.
+# A workbook is one file under /var/lib/losos-sheets, in SQLite's format and
+# on Turso's engine (backend/db). The first time Sheets reads a file an older
+# build made, it keeps that file as `<workbook-id>.db.before-turso`.
 # The service listens only on a Unix socket nginx's group can open; nginx
 # puts it behind the same sign-in check as LosOS Office and passes the
 # signed-in person in headers the service cannot be handed from anywhere
@@ -33,7 +35,7 @@ in
     users.users.nginx.extraGroups = [ "losos-sheets" ];
 
     systemd.services.losos-sheets = {
-      description = "LosOS Sheets: libSQL-backed spreadsheets with MDX cells";
+      description = "LosOS Sheets: spreadsheets on Turso's engine, with MDX cells";
       wantedBy = [ "multi-user.target" ];
       after = [ "network.target" ];
       path = [ pkgs.xz ];

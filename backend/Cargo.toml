@@ -116,7 +116,7 @@ curve25519-dalek = "5"
 
 # Tables in a file, for the services not on losos-db yet.
 rusqlite = { version = "0.44", features = ["bundled"] }
-# The search in the owner's files (src/textsearch/): one file of tables.
+# The search in the owner's files (src/textsearch/) and LosOS Sheets' workbooks.
 losos-db = { path = "db" }
 # The text of ODF and Office Open XML documents is XML inside a zip. Only
 # deflate, the one method office suites write.

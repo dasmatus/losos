@@ -11,19 +11,25 @@ LosOS Cloud unter `https://<Adresse>/cloud/files` im Menü **Neu** die
 Option **Neues Arbeitsbuch**; es öffnet sich unter `/sheets` mit dem neuen
 Arbeitsbuch ausgewählt. Die Suche der Box findet LosOS Sheets und Ihre
 Arbeitsbücher nach Namen. Eine Änderung im Raster ist ein
-Datenbankschreibvorgang, und eine Änderung an der Datei erscheint beim
-nächsten Laden im Raster.
+Datenbankschreibvorgang, und andere sehen sie, wenn sie das Raster das
+nächste Mal laden.
 
 ![LosOS Sheets mit geöffnetem Arbeitsbuch "Household budget" auf seinem Blatt "Costs"; die Registerkarten Datei, Start, Bearbeiten, Einfügen, Format, Daten, Ansicht und Hilfe stehen über einem Raster mit den Spalten Item (text), Qty (number), Price (number) und Subtotal (formula), sechs Kostenzeilen und einer Total-Zeile. Die Subtotal-Zelle der ersten Zeile ist ausgewählt und die Formelleiste zeigt =Qty*Price.](@site/docs/img/sheets-grid-de.png)
 
 ## Arbeitsmappen, Blätter und Felder
 
-Eine Arbeitsmappe ist eine SQLite-Datenbank (von libSQL lesbar) unter
+Eine Arbeitsmappe ist eine Datenbankdatei im SQLite-Format unter
 `/var/lib/losos-sheets`. Jedes Blatt darin ist eine echte SQL-Tabelle: die
 Spalten sind typisierte Felder, die Zeilen Datensätze. Ein Feld kann `text`,
 `number`, `boolean`, `date`, `formula` oder `mdx` sein. Die Namen, die Sie
 Feldern geben, sind nur Daten; die SQL-Spalten haben erzeugte Namen, damit
 aus einem Namen keine Anweisung werden kann.
+
+Das Gerät liest und schreibt Arbeitsmappen mit der Engine von Turso. Sie
+läuft in LosOS Sheets selbst und sendet nichts an Turso. Eine Arbeitsmappe,
+die eine ältere Version mit SQLite angelegt hat, wird übernommen, sobald
+LosOS Sheets sie zum ersten Mal liest. Die alte Datei bleibt als
+`<workbook-id>.db.before-turso` daneben liegen.
 
 Mit **New workbook**, **Add sheet** und **Add column** erstellen Sie eine
 Mappe. Eine Zelle wird gespeichert, wenn Sie ihr Eingabefeld verlassen.
@@ -101,7 +107,7 @@ Archiv mit drei Einträgen:
 | Eintrag | Inhalt |
 | ------- | ------ |
 | `manifest.json` | Formatversion, Name und Blatt-IDs |
-| `workbook.db` | die SQLite-/libSQL-Datenbank |
+| `workbook.db` | die Datenbank, die auch SQLite öffnen kann |
 | `document.mdx` | alle MDX-Zellen mit Blatt, Spalte und Zeile |
 
 Auf dem Gerät:
@@ -116,7 +122,15 @@ abgelehnt, wenn ein Eintrag nicht einen der drei Namen hat, absolut ist oder
 `..` enthält, kein regulärer Eintrag ist oder die Größen- und Anzahlgrenzen
 überschreitet. Die Datenbank wird vor dem Schreiben auf einen SQLite-Header
 geprüft, und jede MDX-Zelle durchläuft zuerst den Sanitizer. Nichts aus der
-Datei wird ausgeführt.
+Datei wird ausgeführt. Eine beschädigte Datenbank oder eine, die ein
+anderes Programm mit `auto_vacuum` erstellt hat, wird abgelehnt, und es
+entsteht keine Arbeitsmappe daraus.
+
+So prüfen Sie eine MDX-Zelle im Terminal:
+
+```sh
+losos-sheets render-mdx cell.mdx
+```
 
 Das Modul ist standardmäßig aktiv (`losos.sheets.enable`). Es läuft als
 unprivilegierter Benutzer `losos-sheets` auf einem Unix-Socket, den nur die

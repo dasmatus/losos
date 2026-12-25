@@ -3,7 +3,7 @@
 //! (doCheck is off); `cargo test --manifest-path backend/Cargo.toml` does.
 
 use losos_ctl::sheets::{archive, excel, export, store, store::FieldKind, store::Store};
-use rusqlite::Connection;
+use losos_db::Connection;
 use serde_json::{json, Value};
 use std::fs;
 use std::io::{Cursor, Write};
@@ -657,24 +657,18 @@ fn hostile_archives_are_refused() {
     let out = dir.path().join("good.sheets");
     archive::export_workbook(dir.path(), &good, &out).unwrap();
     let members = archive_members(&out);
-    let db = members
-        .iter()
-        .find(|(n, _)| n == "workbook.db")
-        .unwrap()
-        .1
-        .clone();
-    let manifest = members
-        .iter()
-        .find(|(n, _)| n == "manifest.json")
-        .unwrap()
-        .1
-        .clone();
-    let doc = members
-        .iter()
-        .find(|(n, _)| n == "document.mdx")
-        .unwrap()
-        .1
-        .clone();
+    let member = |name: &str| {
+        let found = members.iter().find(|(n, _)| n == name).unwrap();
+        found.1.clone()
+    };
+    let db = member("workbook.db");
+    let manifest = member("manifest.json");
+    let doc = member("document.mdx");
+    let other = dir.path().join("other.sqlite");
+    let conn = rusqlite::Connection::open(&other).unwrap();
+    conn.execute_batch("CREATE TABLE notes (note TEXT)")
+        .unwrap();
+    drop(conn);
     let path = dir.path().join("attack.sheets");
 
     let cases: Vec<Vec<(&str, Vec<u8>)>> = vec![
@@ -702,6 +696,12 @@ fn hostile_archives_are_refused() {
         vec![
             ("manifest.json", manifest.clone()),
             ("workbook.db", b"not a database at all".to_vec()),
+            ("document.mdx", doc.clone()),
+        ],
+        // A healthy database of another program.
+        vec![
+            ("manifest.json", manifest.clone()),
+            ("workbook.db", fs::read(&other).unwrap()),
             ("document.mdx", doc.clone()),
         ],
         // An unsupported format version.

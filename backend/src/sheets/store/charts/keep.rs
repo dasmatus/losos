@@ -1,7 +1,7 @@
 //! Storing a chart's definition: how many a sheet may hold, and whose it is.
 
 use super::super::{new_id, Store};
-use rusqlite::{params, OptionalExtension, Transaction, TransactionBehavior};
+use losos_db::{params, OptionalExtension, Transaction};
 
 #[cfg(test)]
 mod tests;
@@ -41,10 +41,7 @@ impl Store {
         let id = id.unwrap_or_else(new_id);
         // The write lock is taken before the count, so two requests at once
         // cannot both be the thirtieth.
-        let tx = self
-            .conn
-            .transaction_with_behavior(TransactionBehavior::Immediate)
-            .map_err(|e| e.to_string())?;
+        let tx = self.change()?;
         let owner: Option<String> = tx
             .query_row(
                 "SELECT sheet FROM cell_charts WHERE id = ?1",

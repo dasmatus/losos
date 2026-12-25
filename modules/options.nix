@@ -1949,7 +1949,7 @@ in
       default = true;
       description = ''
         Run LosOS Sheets, the database/spreadsheet hybrid, on a Unix socket
-        behind the front vhost at /sheets. Workbooks are SQLite (libSQL)
+        behind the front vhost at /sheets. Workbooks are SQLite-format
         files under /var/lib/losos-sheets and travel as .sheets archives.
       '';
     };
