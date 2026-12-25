@@ -33,7 +33,7 @@ impl OldFile {
     /// # Errors
     /// When the file is missing or cannot be read.
     pub fn open(path: &Path) -> anyhow::Result<OldFile> {
-        let OldTables { conn, folder } = OldTables::open(path)?;
+        let (conn, folder) = OldTables::open(path)?.into_parts();
         Ok(OldFile {
             db: SqlDb::local(conn),
             _folder: folder,

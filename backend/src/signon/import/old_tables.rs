@@ -11,8 +11,8 @@ use tempfile::TempDir;
 
 /// The copy, gone again when dropped.
 pub(super) struct OldTables {
-    pub(super) conn: Connection,
-    pub(super) folder: TempDir,
+    conn: Connection,
+    folder: TempDir,
 }
 
 impl OldTables {
@@ -37,6 +37,11 @@ impl OldTables {
             conn: Connection::open(&copy).with_context(|| format!("opening {}", path.display()))?,
             folder,
         })
+    }
+
+    /// The open copy, and the folder that must outlive it.
+    pub(super) fn into_parts(self) -> (Connection, TempDir) {
+        (self.conn, self.folder)
     }
 }
 
