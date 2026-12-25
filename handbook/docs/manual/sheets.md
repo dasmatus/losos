@@ -10,18 +10,23 @@ LosOS Sheets is a spreadsheet that is also a database. In LosOS Cloud
 at `https://<address>/cloud/files`, choose **New workbook** in the **New** menu; it
 opens at `/sheets` with the new workbook selected. The box's search finds
 LosOS Sheets and your workbooks by name. An edit in the grid is a database write,
-and a change made to the file shows up in the grid on the next load.
+and other people see it the next time they load the grid.
 
 ![LosOS Sheets with the workbook "Household budget" open on its sheet "Costs"; ribbon tabs File, Home, Edit, Insert, Format, Data, View and Help sit above a grid of columns Item (text), Qty (number), Price (number) and Subtotal (formula) with six cost rows and a Total row. The Subtotal cell of the first row is selected and the Formula bar shows =Qty*Price.](../img/sheets-grid.png)
 
 ## Workbooks, sheets and fields
 
-A workbook is one SQLite (libSQL-readable) database under
+A workbook is one database file in SQLite's format under
 `/var/lib/losos-sheets`. Each sheet in it is a real SQL table: its columns
 are typed fields and its rows are records. A field can be `text`, `number`,
 `boolean`, `date`, `formula` or `mdx`. The human names you give fields are
 stored as data; the SQL columns have generated names, so a name you type
 cannot become a statement.
+
+The box reads and writes workbooks with Turso's engine, which runs inside
+LosOS Sheets and sends nothing to Turso. A workbook that an older version
+made with SQLite is taken over the first time LosOS Sheets reads it, and the
+old file stays beside it as `<workbook-id>.db.before-turso`.
 
 Use **New workbook**, **Add sheet** and **Add column** to make one. A cell
 is saved when you leave its input.
@@ -95,7 +100,7 @@ members:
 | Member | What it carries |
 | ------ | --------------- |
 | `manifest.json` | format version, workbook name and sheet ids |
-| `workbook.db` | the SQLite/libSQL database |
+| `workbook.db` | the database, which SQLite can open |
 | `document.mdx` | every MDX cell, tagged by sheet, column and row |
 
 On the box:
@@ -109,7 +114,9 @@ Import is deliberately narrow. An archive is refused if a member is not one
 of those three names, is absolute or contains `..`, is not a regular file,
 or exceeds the size and entry-count caps. The database is checked for a
 SQLite header before it is written, and every MDX cell is passed through
-the sanitizer first. Nothing in the file is executed.
+the sanitizer first. Nothing in the file is executed. A damaged database, or
+one that another program made with `auto_vacuum`, is refused, and no
+workbook is made from it.
 
 To check an MDX cell from a terminal:
 

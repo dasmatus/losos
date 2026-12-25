@@ -102,6 +102,7 @@ losos-widget = { path = "plugins/widget" }
 losos-names = { path = "plugins/names" }
 # The connection gate add-ons, the Forum and the blogs all close on.
 losos-gate = { workspace = true }
+losos-db = { path = "db" } # LosOS Sheets' workbooks, on Turso's engine
 # Settings › Logs without JavaScript, drawn by the log reader (losos-logs) in
 # lososd's basic plugin's markup, so they look alike while lososd is down.
 losos-page = { path = "plugins/page" }
@@ -116,9 +117,8 @@ curve25519-dalek = "5"
 
 # Text inside the owner's files for the admin pages' palette
 # (src/textsearch/, the losos-search binary). SQLite's FTS5 is the index: one
-# file on disk, nothing resident between searches, and an update is a row
-# replaced in a transaction. Bundled so the index does not depend on the
-# system's sqlite build having FTS5 compiled in.
+# file, nothing resident between searches, an update is a row replaced.
+# Bundled, so FTS5 is there whatever the system's sqlite has.
 rusqlite = { version = "0.44", features = ["bundled"] }
 # The text of ODF and Office Open XML documents is XML inside a zip. Only
 # deflate, the one method office suites write.

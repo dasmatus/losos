@@ -1509,9 +1509,6 @@
     "backend/src/sheets/export.rs": {
       "free-function": 4
     },
-    "backend/src/sheets/mod.rs": {
-      "long-doc-comment": 1
-    },
     "backend/src/sheets/server.rs": {
       "constant": 1,
       "free-function": 30,
@@ -1519,7 +1516,7 @@
     },
     "backend/src/sheets/store.rs": {
       "constant": 1,
-      "free-function": 13,
+      "free-function": 10,
       "short-name": 3
     },
     "backend/src/signin.rs": {
