@@ -1,5 +1,5 @@
 {
-  "cargo": [],
+  "cargo": ["inline-test", "open-field"],
   "bun": [
     "open-field",
     "inline-test",
