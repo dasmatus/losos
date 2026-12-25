@@ -1,8 +1,10 @@
 # The cloud-init document of the T3 Code machine (modules/t3code.nix), for
-# Debian 13's cloud image. It holds no secret: secret.nix adds that.
+# Ubuntu 26.04's cloud image. It holds no secret: secret.nix adds that.
 #
-#   coder          uid 1000, whom the agents run as. No password and no sudo
-#                  (worker.nix says why).
+#   coder          uid 1000, whom the agents run as. No password, and sudo
+#                  asks for none, as t3os has it (worker.nix).
+#   losos-t3os     makes the machine a t3os (setup.nix) at its first boot.
+#                  The two units below wait until that is done.
 #   t3code.service the worker (worker.nix), which the edge's T3 Code asks to
 #                  start agents.
 #   /opt/losos     the box's disk of tools (tools.nix): Codex, OpenCode,
@@ -16,24 +18,7 @@
 let
   inherit (pkgs) lib;
   worker = import ./worker.nix;
-
-  packages = [
-    "git"
-    "curl"
-  ];
-
-  # cloud-init installs the packages once. This makes up for a first boot
-  # that was cut short or had no network.
-  prepare = ''
-    #!/bin/sh
-    set -eu
-    export PATH=/usr/sbin:/usr/bin:/sbin:/bin
-    command -v git >/dev/null && command -v curl >/dev/null && exit 0
-    export DEBIAN_FRONTEND=noninteractive
-    dpkg --configure -a
-    apt-get update
-    exec apt-get install --yes -o DPkg::Lock::Timeout=600 ${toString packages}
-  '';
+  setup = import ./setup.nix;
 
   # The runner attaches it after the machine's own disk and the seed.
   tools = ''
@@ -57,6 +42,7 @@ let
     Wants=network-online.target
     Requires=opt-losos.mount
     After=network-online.target opt-losos.mount
+    ConditionPathExists=/var/lib/t3os/done
     StartLimitIntervalSec=0
 
     [Service]
@@ -89,16 +75,16 @@ pkgs.writeText "losos-t3code-user-data" (
         uid = 1000;
         shell = "/bin/bash";
         lock_passwd = true;
+        sudo = "ALL=(ALL) NOPASSWD:ALL";
       }
     ];
-    package_update = true;
-    inherit packages;
     write_files = [
-      (script "/usr/local/lib/losos-t3code/prepare" prepare)
+      (script "/usr/local/lib/losos-t3code/setup" setup.script)
     ]
     ++ lib.mapAttrsToList (name: script "/usr/local/lib/losos-t3code/${name}") worker.scripts
     ++ [
       (file "/etc/systemd/system/opt-losos.mount" tools)
+      (file "/etc/systemd/system/losos-t3os.service" setup.unit)
       (file "/etc/systemd/system/t3code.service" worker.unit)
       (file "/etc/systemd/system/t3code-claude.service" claude)
     ];
@@ -125,6 +111,7 @@ pkgs.writeText "losos-t3code-user-data" (
         "--now"
         "--no-block"
         "opt-losos.mount"
+        "losos-t3os.service"
         "t3code.service"
         "t3code-claude.service"
       ]

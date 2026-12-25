@@ -71,6 +71,7 @@ impl Settings {
             "LANG",
             "LC_ALL",
             "TZ",
+            "XDG_RUNTIME_DIR",
             "LOSOS_T3_HOME",
             "LOSOS_T3_HOME_AT",
             "LOSOS_T3_LOOPBACK",

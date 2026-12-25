@@ -1,7 +1,8 @@
 # The disk of command line agents in the T3 Code machine (guest.nix):
 # Codex and OpenCode as their makers build them, on a read-only squashfs
-# the runner attaches, and Bun for projects and downloads. Claude Code is not here: it is not free software, so
-# LosOS may not pass it on, and the machine downloads it itself. `worker`,
+# the runner attaches, and Bun for projects and downloads. t3os is
+# here too (t3os.nix). Claude Code is not: it is not free software, so LosOS
+# may not pass it on, and the machine downloads it itself. `worker`,
 # LosOS's own, starts these agents for the edge's T3 Code (worker.nix).
 #
 # To move one to a newer release, change its version (versions.nix, which
@@ -60,6 +61,8 @@ pkgs.runCommand "losos-t3code-tools.img"
     # Bun acts by the name it is called: as `node` it runs Node's scripts.
     tar -xzf ${bun} -C tools/bun --strip-components=1
     for name in bun bunx node; do ln -s ../bun/bin/bun tools/bin/$name; done
+    cp -R ${import ./t3os.nix { inherit pkgs; }} tools/t3os
+    chmod -R u+w tools/t3os
     ${pkgs.lib.optionalString (worker != null) "install -m 0755 ${worker}/bin/losos-t3-worker tools/bin/"}
     test -x tools/bin/codex
     test -x tools/bin/opencode

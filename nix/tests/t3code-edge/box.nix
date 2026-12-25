@@ -86,7 +86,6 @@ in
       RuntimeDirectory = "worker";
       RuntimeDirectoryMode = "0700";
       WorkingDirectory = "/home/coder";
-      NoNewPrivileges = true;
       Restart = "always";
       ExecStart = "${packages.losos-t3-worker}/bin/losos-t3-worker";
     };

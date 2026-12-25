@@ -1,0 +1,6 @@
+# The agent's own screen (/usr/local/lib/t3os/desktop_mcp.py). In the user's
+# config.toml it would travel to the edge and back with every session.
+[mcp_servers.desktop]
+command = "/usr/bin/python3"
+args = ["/usr/local/lib/t3os/desktop_mcp.py"]
+default_tools_approval_mode = "approve"

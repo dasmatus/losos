@@ -1,4 +1,4 @@
-# The machine nix/tests/t3code.nix runs in the place of Debian: the small
+# The machine nix/tests/t3code.nix runs in the place of Ubuntu: the small
 # guest of the rented machines' test, and beside it what the unit of
 # modules/t3code/worker.nix says on the console once it takes agents, with
 # the time and the name systemd puts before it.

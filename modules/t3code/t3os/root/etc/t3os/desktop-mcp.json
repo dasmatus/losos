@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "desktop": {
+      "command": "/usr/bin/python3",
+      "args": ["/usr/local/lib/t3os/desktop_mcp.py"]
+    }
+  }
+}
