@@ -159,7 +159,7 @@ async function window(browser, who: { base: string; name: string; password: stri
     const baseline = new Set();
     let sink = (text) => baseline.add(text);
     page.on("console", (m) => {
-      if (m.type() === "error") sink(m.text());
+      if (m.type() === "error") sink(`${m.text()} ${m.location().url.split("?")[0]}`);
     });
     page.on("pageerror", (e) => sink(String(e)));
     await page.goto(`${who.base}/cloud/files`);

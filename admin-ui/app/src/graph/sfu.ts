@@ -4,20 +4,25 @@
 
 import { ApiError } from "@/lib/api";
 import { Graph, type GraphAnswer } from "./client";
+import { readingAddress } from "./reading";
 
 export interface AskOptions {
   signal?: AbortSignal;
 }
 
+enum Address {
+  Graph = "/calls/api/graphql",
+}
+
 async function send(body: string, { signal }: AskOptions): Promise<GraphAnswer> {
-  const response = await fetch("/calls/api/graphql", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
+  const reading = readingAddress(Address.Graph, body);
+  const response = await fetch(reading ?? Address.Graph, {
+    ...(reading === null ? { method: "POST", headers: { "Content-Type": "application/json" }, body } : {}),
     credentials: "same-origin",
-    body,
+    cache: "no-store",
     ...(signal === undefined ? {} : { signal }),
   });
-  // A box without calls answers with the admin page, or refuses the POST.
+  // A box without calls answers with the admin page.
   const answer = (await response.json().catch(() => null)) as (GraphAnswer & { error?: string }) | null;
   if (response.ok && answer !== null) return answer;
   throw new ApiError(response.ok ? 404 : response.status, answer?.error ?? `HTTP ${response.status}`);

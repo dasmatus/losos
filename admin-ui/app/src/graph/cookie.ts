@@ -3,6 +3,7 @@
 
 import { CloudError } from "@/cloud/error";
 import { Graph, type GraphAnswer } from "./client";
+import { readingAddress, served } from "./reading";
 
 export interface AskOptions {
   signal?: AbortSignal | undefined;
@@ -23,14 +24,11 @@ async function refused(response: Response): Promise<CloudError> {
   return refusal(response.status, typeof error === "string" ? error : response.statusText, details);
 }
 
-/** A quiet question goes as a GET, like the page itself: where nothing
- *  serves `endpoint` nginx answers a POST with a 405, which the browser
- *  writes to the console on every page. */
+/** A quiet question goes as a GET (reading.ts says why). */
 function askedAs(endpoint: string, body: string, { quiet = false }: AskOptions): [string, RequestInit] {
-  const { query, variables } = JSON.parse(body) as { query: string; variables: object };
-  if (!quiet || query.startsWith("mutation")) return [endpoint, { method: "POST", headers: { "Content-Type": "application/json" }, body }];
-  const asked = new URLSearchParams({ query, variables: JSON.stringify(variables) });
-  return [`${endpoint}?${asked.toString()}`, {}];
+  const reading = quiet ? readingAddress(endpoint, body) : null;
+  if (reading !== null) return [reading, {}];
+  return [endpoint, { method: "POST", headers: { "Content-Type": "application/json" }, body }];
 }
 
 /** The client of `endpoint`; `signIn` takes the page to LosOS Login. */
@@ -46,7 +44,7 @@ export function byCookie(endpoint: string, signIn: () => void): Graph<AskOptions
       if (response.status === 401) throw signedOut(options);
       if (!response.ok) throw await refused(response);
       // The page itself, where nothing serves this endpoint.
-      if (!(response.headers.get("content-type") ?? "").includes("json")) throw refusal(404, "no such service", { code: "notFound" });
+      if (!served(response)) throw refusal(404, "no such service", { code: "notFound" });
       return (await response.json()) as GraphAnswer;
     },
     refusal: (status, message, details, options) => (status === 401 ? signedOut(options) : refusal(status, message, details)),
