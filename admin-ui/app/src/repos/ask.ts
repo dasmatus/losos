@@ -1,8 +1,9 @@
-/* How the pages ask LosOS Repos: one POST to its GraphQL endpoint
+/* How the pages ask LosOS Repos: one request to its GraphQL endpoint
  * (backend/src/forge/graph/), signed by the browser's session, or by the
  * token of a person of another box. */
 
 import type { GraphAnswer } from "@/graph/client";
+import { readingAddress, served } from "@/graph/reading";
 
 export class GitError extends Error {
   readonly #status: number;
@@ -54,26 +55,31 @@ export function whenSignedOut(f: () => void): void {
 export interface AskOptions {
   signal?: AbortSignal | undefined;
   /** Asks as the person LosOS Login knows, never as one of another box:
-   *  no chat token goes along, and a 401 is not told to the shell. */
+   *  no chat token goes along, and a 401 is not told to the shell. A page
+   *  outside LosOS Repos asks so, on a box that may not have it: a question
+   *  goes as a GET. */
   sessionOnly?: boolean;
 }
 
-/** Posts a GraphQL request. A refusal of the whole of it is thrown here,
+/** Sends a GraphQL request. A refusal of the whole of it is thrown here,
  *  one of a single field where the answer is read (src/graph/client.ts). */
 export async function post(body: string, options: AskOptions): Promise<GraphAnswer> {
   const { signal, sessionOnly = false } = options;
   const headers: Record<string, string> = { "Content-Type": "application/json" };
   const token = sessionOnly ? null : chatToken();
   if (token !== null) headers.Authorization = `token ${token}`;
-  const init: RequestInit = { method: "POST", credentials: "same-origin", headers, body };
+  const reading = sessionOnly ? readingAddress("/repos/api/graphql", body) : null;
+  const init: RequestInit = { credentials: "same-origin", cache: "no-store", ...(reading === null ? { method: "POST", headers, body } : {}) };
   if (signal !== undefined) init.signal = signal;
   let res: Response;
   try {
-    res = await fetch("/repos/api/graphql", init);
+    res = await fetch(reading ?? "/repos/api/graphql", init);
   } catch (error) {
     if (error instanceof DOMException && error.name === "AbortError") throw error;
     throw new GitError(0, "network");
   }
+  // The page itself, where nothing serves this endpoint.
+  if (res.ok && !served(res)) throw new GitError(404, "no such service");
   const answer = (await res.json().catch(() => null)) as GraphAnswer | null;
   if (!res.ok) throw refused(res.status, answer?.errors?.[0]?.message ?? res.statusText, options);
   if (answer === null) throw new GitError(502, res.statusText);
