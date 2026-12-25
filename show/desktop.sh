@@ -11,7 +11,9 @@ exe=target/debug/losos-app; box=https://mattbox.test:8765
 shot() {
   case "$os" in
     windows) powershell -NoProfile -File show/shot.ps1 "$1" ;;
-    macos) screencapture -x "$1" ;;
+    # The app's own window alone: a dialog of the runner's own programs can
+    # lie over the screen.
+    macos) screencapture -x "$1"; id=$(swift show/window.swift); [ -n "$id" ] && screencapture -x -o -l "$id" "${1%.png}-window.png" ;;
     linux) import -window root "$1" ;;
   esac
 }
@@ -27,7 +29,7 @@ case "$os" in
     ;;
   macos)
     echo "127.0.0.1 mattbox.test" | sudo tee -a /etc/hosts
-    defaults write -g AppleInterfaceStyle Dark; killall Dock SystemUIServer Finder
+    osascript -e 'tell application "System Events" to tell appearance preferences to set dark mode to true'
     sudo security authorizationdb write com.apple.trust-settings.user allow
     # macOS asks the owner's password to trust the box, and the runner has
     # nobody to type it: root answers, and the app is opened again.
