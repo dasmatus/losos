@@ -42,9 +42,7 @@ impl T3 {
             return Self::default();
         };
         let text = Self::text(path).await.unwrap_or_default();
-        serde_json::from_slice(&text)
-            .map(Self::checked)
-            .unwrap_or_default()
+        serde_json::from_slice(&text).map_or_default(Self::checked)
     }
 
     async fn text(path: &Path) -> std::io::Result<Vec<u8>> {

@@ -12,7 +12,7 @@
 # project root for its .devenv directory. See the inputs block in flake.nix.
 inputs:
   nixpkgs:
-    url: github:NixOS/nixpkgs/23bf3288d87fd6d46b0f2ef6e7050b770839f5d6
+    url: github:NixOS/nixpkgs/cdaea047fcab9e534ffff5011e32872ec500665d
 
   # Required explicitly by devenv for the git-hooks.hooks options in
   # devenv.nix. Follows nixpkgs so the hooks lint with the same rustc that

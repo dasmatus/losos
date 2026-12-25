@@ -75,14 +75,12 @@ impl NodeWish {
     /// edge's `losos.window` among them.
     #[must_use]
     pub fn apply(&self, spec: &Value) -> Option<Value> {
-        let mut labels: BTreeMap<String, String> = spec["Labels"]
-            .as_object()
-            .map(|all| {
+        let mut labels: BTreeMap<String, String> =
+            spec["Labels"].as_object().map_or_default(|all| {
                 all.iter()
                     .map(|(key, value)| (key.clone(), value.as_str().unwrap_or("").to_owned()))
                     .collect()
-            })
-            .unwrap_or_default();
+            });
         labels.extend(self.labels.clone());
         let ours = labels.contains_key(Self::drained());
         let availability = self.availability_over(&spec["Availability"], ours);
