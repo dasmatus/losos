@@ -2764,7 +2764,8 @@ async fn post_chat_git_room(
             .to_string()
     };
     let (owner, repo) = (field("owner"), field("repo"));
-    if !crate::repos_rooms::plain_name(&owner) || !crate::repos_rooms::plain_name(&repo) {
+    let plain = losos_forge_core::rooms::RoomNames::is_plain;
+    if !plain(&owner) || !plain(&repo) {
         return err(
             StatusCode::BAD_REQUEST,
             r#"body must be JSON: {"owner": "...", "repo": "..."}"#,
@@ -3389,10 +3390,7 @@ fn git_event(api: &Api, event: &serde_json::Value) {
                 .find(|p| p.groups.iter().any(|g| g == crate::people::OWNER))
         })
         .map_or_default(|p| format!("@{}:{server}", p.name));
-    let who = |login: &str| {
-        crate::repos_rooms::address(login, server, crate::app_names::OWNER_ACCOUNT, &owner)
-    };
-    let Some(notice) = crate::repos_rooms::notice(event, &format!("https://{server}"), &who) else {
+    let Some(notice) = crate::repos_rooms::Rooms::notice(event, server, &owner) else {
         return;
     };
     if let Err(e) = api.chat.git_notice(room, &notice) {

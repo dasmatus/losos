@@ -11,11 +11,9 @@
 use super::super::api::{find_repo, need_person, need_scope, seen_by_nobody, Answer};
 use super::super::db::{Permission, Repo};
 use super::super::server::{self, Fail, State};
-use super::jobs::JobState;
-use super::worker::{BOT_LOGIN, BOT_NAME};
 use actix_web::{web, HttpRequest, HttpResponse};
+use losos_forge_core::reviewer::queue::{Bot, JobState, PullReview, Refusal, Setting};
 use serde::Deserialize;
-use serde_json::{json, Value};
 
 pub fn routes(scope: actix_web::Scope) -> actix_web::Scope {
     scope
@@ -27,16 +25,14 @@ pub fn routes(scope: actix_web::Scope) -> actix_web::Scope {
         )
 }
 
-/// The setting as the pages show it.
-fn setting_json(state: &State, repo: &Repo, permission: Permission) -> Result<Value, Fail> {
-    Ok(json!({
-        "enabled": state.store.ai_review(repo.id)?,
-        // The box has a code model and LosOS Reviewer is on.
-        "available": state.reviewer.review_on(),
-        "model": state.reviewer.config.as_ref().map(|c| c.model.clone()),
-        "reviewer": { "login": BOT_LOGIN, "full_name": BOT_NAME },
-        "canChange": permission >= Permission::Admin,
-    }))
+/// The repository's setting as it is now.
+fn setting_now(state: &State, repo: &Repo, permission: Permission) -> Result<Setting, Fail> {
+    Ok(Setting {
+        enabled: state.store.ai_review(repo.id)?,
+        available: state.reviewer.review_on(),
+        model: state.reviewer.model_name(),
+        permission,
+    })
 }
 
 async fn setting(
@@ -48,7 +44,7 @@ async fn setting(
     seen_by_nobody(&state, &c)?;
     need_scope(&c, "repository", false)?;
     let (repo, p) = find_repo(&state, &c, &path.0, &path.1)?;
-    Ok(HttpResponse::Ok().json(setting_json(&state, &repo, p)?))
+    Ok(HttpResponse::Ok().json(setting_now(&state, &repo, p)?.json()))
 }
 
 #[derive(Deserialize)]
@@ -66,26 +62,17 @@ async fn change(
     need_person(&c)?;
     need_scope(&c, "repository", true)?;
     let (repo, p) = find_repo(&state, &c, &path.0, &path.1)?;
-    if p < Permission::Admin {
-        return Err(Fail::forbidden(
-            "Only the repository's administrators may change it.",
-        ));
-    }
-    if body.enabled && crate::ai::blocked("REVIEW") {
-        return Err(Fail::bad(
-            "LosOS Reviewer is experimental and off. Turn it on under Settings → AI.",
-        ));
-    }
-    if body.enabled && !state.reviewer.available() {
-        return Err(Fail::bad(
-            "LosOS Reviewer needs the box's code model (the one Build with AI runs). Turn the master AI switch off under Settings → AI, then turn on LosOS Reviewer.",
-        ));
+    let blocked = crate::ai::blocked("REVIEW");
+    match Refusal::of(p, body.enabled, blocked, state.reviewer.available()) {
+        None => {}
+        Some(why @ Refusal::NotAdmin) => return Err(Fail::forbidden(why.text())),
+        Some(why) => return Err(Fail::bad(why.text())),
     }
     state.store.set_ai_review(repo.id, body.enabled)?;
     if body.enabled {
-        state.store.ensure_bot(BOT_LOGIN, BOT_NAME)?;
+        state.store.ensure_bot(Bot::login(), Bot::name())?;
     }
-    Ok(HttpResponse::Ok().json(setting_json(&state, &repo, p)?))
+    Ok(HttpResponse::Ok().json(setting_now(&state, &repo, p)?.json()))
 }
 
 async fn pull(
@@ -108,32 +95,11 @@ async fn pull(
         Some(j) if j.state == JobState::Queued => state.store.reviews_ahead(j.id)?,
         _ => 0,
     };
-    let state_word = match (&job, enabled, state.reviewer.review_on()) {
-        (_, _, false) => "unavailable",
-        (None, false, _) => "off",
-        (None, true, _) => "idle",
-        (Some(j), _, _) => match j.state {
-            JobState::Queued => "queued",
-            JobState::Reviewing => "reviewing",
-            JobState::Done => "done",
-            JobState::Failed => "failed",
-            JobState::Superseded if enabled => "idle",
-            JobState::Superseded => "off",
-        },
+    let view = PullReview {
+        enabled,
+        available: state.reviewer.review_on(),
+        job: job.as_ref(),
+        ahead,
     };
-    Ok(HttpResponse::Ok().json(json!({
-        "enabled": enabled,
-        "available": state.reviewer.review_on(),
-        "state": state_word,
-        "reason": job.as_ref().map(|j| j.reason),
-        "head": job.as_ref().map(|j| j.head.clone()),
-        "filesDone": job.as_ref().map_or(0, |j| j.files_done),
-        "filesTotal": job.as_ref().map_or(0, |j| j.files_total),
-        "comments": job.as_ref().map_or(0, |j| j.comments),
-        "ahead": ahead,
-        "reviewId": job.as_ref().and_then(|j| j.review_id),
-        "error": job.as_ref().and_then(|j| j.error.clone()),
-        "started": job.as_ref().and_then(|j| j.started.clone()),
-        "finished": job.as_ref().and_then(|j| j.finished.clone()),
-    })))
+    Ok(HttpResponse::Ok().json(view.json()))
 }

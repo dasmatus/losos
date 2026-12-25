@@ -43,7 +43,7 @@ list in `ci.yml`.
 | `backend/mail-core` | the rules of Mail: JMAP, drafts, setup, key discovery, `no_std` | `backend` |
 | `backend/ai-core` | the rules of the AI switches, Build with AI and LosOS Tag, `no_std` | `backend` |
 | `backend/states` | every state and status word as one enum, `no_std` | `backend`, `backend/ai-core` |
-| `backend/visibility` | private, internal or public, `no_std` | `backend`, `backend/ai-core` |
+| `backend/visibility` | private, internal or public, `no_std` | `backend`, `backend/ai-core`, `backend/forge-core` |
 | `backend/graph` | the GraphQL engine: a schema whose fields each call a route | `backend`, `edge/graph`, `edge/registrar` |
 | `backend/plugins` | the plugin SDK and one crate per area (virtual workspace) | lososd loads them as wasm components |
 | `edge/graph` | the edge's GraphQL schema and the requests boxes make with it | `backend`, `edge/registrar`, `edge/vercel` |
@@ -59,9 +59,9 @@ Sheets formula grammar) are in losos-project/common (`crates/mdx`,
 `crates/sheets-core`) and are taken by git; their browser builds are
 `.#losos-mdx-wasm` and `.#losos-sheets-wasm`.
 
-The Sheets data model, the `.sheets` format and why the local store uses
-SQLite rather than a Turso client are recorded in
-[decision 0002](decisions/0002-sheets-data-model.md).
+The Sheets data model and the `.sheets` format are recorded in
+[decision 0002](decisions/0002-sheets-data-model.md), and the engine the
+workbooks are on in the decision on Turso and rqlite.
 
 ## Where to make a change
 

@@ -46,7 +46,7 @@ in
         ./../Cargo.lock
       ];
     };
-    hash = "sha256-7F5mMyht3Y8+abSyuc+yP6FYWaKMxSmmnjRFQRseCCQ=";
+    hash = "sha256-tW58eemPfiaZ3HHP8QyqxvBiRGdxqFDSd40G+E8IchU=";
   };
 
   # The C libraries come from the crates Cargo.lock names, as in every

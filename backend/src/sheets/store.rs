@@ -1,4 +1,4 @@
-//! The data layer. One workbook is one SQLite (libSQL-readable) file; a
+//! The data layer. One workbook is one file in SQLite's format; a
 //! sheet is a table and a field is a real column. Names people choose never
 //! reach SQL: every table and column is a generated identifier, and the
 //! human names live in `fields`, so a quote in a header cannot become a
@@ -7,15 +7,19 @@
 mod blob;
 mod charts;
 mod csv;
+mod file;
 mod grid;
+mod list;
+mod looks;
 mod shift;
 use crate::cloud::convert::{Index, Signed, Unsigned};
+pub(crate) use file::WorkbookFile;
+use losos_db::Value as Sql;
+use losos_db::{params, Connection, OptionalExtension, Transaction, TransactionBehavior};
 use rand::RngExt;
-use rusqlite::types::Value as Sql;
-use rusqlite::{params, Connection, OpenFlags, OptionalExtension};
 use serde_json::{json, Value};
 use std::fs;
-use std::path::{Path, PathBuf};
+use std::path::Path;
 
 /// The MDX chart node's four types. A sheet chart is the same figure with a
 /// local range instead of an external src.
@@ -136,18 +140,13 @@ fn table(sheet: &str) -> Result<String, String> {
     Ok(format!("s_{sheet}"))
 }
 
-fn db_path(root: &Path, id: &str) -> Result<PathBuf, String> {
-    id_ok(id)?;
-    Ok(root.join(format!("{id}.db")))
-}
-
 /// Creates a workbook file and its metadata in `root`, which must exist.
 /// # Errors
 /// A workbook, sheet or row that is not there, or a database error.
 pub fn create_workbook(root: &Path, name: &str) -> Result<Workbook, String> {
     fs::create_dir_all(root).map_err(|e| e.to_string())?;
     let id = safe_id();
-    let conn = Connection::open(db_path(root, &id)?).map_err(|e| e.to_string())?;
+    let conn = WorkbookFile::of(root, &id)?.open()?;
     conn.execute_batch(
         "PRAGMA journal_mode=WAL;
          CREATE TABLE sheets_meta (key TEXT PRIMARY KEY, value TEXT NOT NULL);
@@ -192,70 +191,43 @@ pub(crate) fn clean_name(name: &str, fallback: &str) -> String {
     }
 }
 
-pub(crate) fn list_workbooks(root: &Path) -> Result<Vec<Workbook>, String> {
-    let mut out = Vec::new();
-    let entries = fs::read_dir(root).map_err(|e| e.to_string())?;
-    for entry in entries {
-        let entry = entry.map_err(|e| e.to_string())?;
-        let name = entry.file_name().to_string_lossy().into_owned();
-        let Some(id) = name.strip_suffix(".db") else {
-            continue;
-        };
-        if id_ok(id).is_err() {
-            continue;
-        }
-        let conn = Connection::open_with_flags(entry.path(), OpenFlags::SQLITE_OPEN_READ_ONLY)
-            .map_err(|e| e.to_string())?;
-        let name: String = conn
-            .query_row(
-                "SELECT value FROM sheets_meta WHERE key = 'name'",
-                [],
-                |r| r.get(0),
-            )
-            .unwrap_or_else(|_| id.to_string());
-        out.push(Workbook {
-            id: id.to_string(),
-            name,
-        });
-    }
-    out.sort_by(|a, b| a.name.cmp(&b.name));
-    Ok(out)
-}
-
 pub struct Store {
     conn: Connection,
-    root: PathBuf,
+    file: WorkbookFile,
     id: String,
+}
+
+impl Drop for Store {
+    fn drop(&mut self) {
+        self.file.trim(&self.conn);
+    }
 }
 
 impl Store {
     /// # Errors
     /// A workbook, sheet or row that is not there, or a database error.
     pub fn open(root: &Path, id: &str) -> Result<Self, String> {
-        id_ok(id)?;
-        let path = db_path(root, id)?;
-        if !path.exists() {
+        let file = WorkbookFile::of(root, id)?;
+        if !file.exists() {
             return Err("no such workbook".to_string());
         }
-        let conn = Connection::open(path).map_err(|e| e.to_string())?;
-        conn.execute_batch(
-            "PRAGMA foreign_keys=ON;
-             CREATE TABLE IF NOT EXISTS cell_styles (
-               sheet TEXT NOT NULL, row INTEGER NOT NULL, field TEXT NOT NULL,
-               style TEXT NOT NULL, PRIMARY KEY (sheet, row, field));
-             CREATE TABLE IF NOT EXISTS cell_merges (
-               sheet TEXT NOT NULL, row INTEGER NOT NULL, field TEXT NOT NULL,
-               rowspan INTEGER NOT NULL, colspan INTEGER NOT NULL,
-               PRIMARY KEY (sheet, row, field));
-             CREATE TABLE IF NOT EXISTS cell_charts (
-               id TEXT PRIMARY KEY, sheet TEXT NOT NULL, definition TEXT NOT NULL);",
-        )
-        .map_err(|e| e.to_string())?;
+        let conn = file.open()?;
+        conn.execute_batch("PRAGMA foreign_keys=ON")
+            .map_err(|e| e.to_string())?;
+        looks::Looks::ready(&conn).map_err(|e| e.to_string())?;
         Ok(Self {
             conn,
-            root: root.to_path_buf(),
+            file,
             id: id.to_string(),
         })
+    }
+
+    /// Begins a change and takes the write lock at once, so two requests
+    /// on one workbook wait for each other instead of one being refused.
+    fn change(&mut self) -> Result<Transaction<'_>, String> {
+        self.conn
+            .transaction_with_behavior(TransactionBehavior::Immediate)
+            .map_err(|e| e.to_string())
     }
 
     pub fn id(&self) -> &str {
@@ -321,8 +293,12 @@ impl Store {
                     id: r.get(0)?,
                     sheet: r.get(1)?,
                     name: r.get(2)?,
-                    kind: FieldKind::parse(&r.get::<_, String>(3)?)
-                        .map_err(rusqlite::Error::InvalidColumnName)?,
+                    kind: FieldKind::parse(&r.get::<_, String>(3)?).map_err(|why| {
+                        losos_db::Error::Column {
+                            column: "col".to_owned(),
+                            why,
+                        }
+                    })?,
                     position: r.get::<_, i64>(4)?.index(),
                     column: r.get(5)?,
                 })
@@ -411,7 +387,7 @@ impl Store {
             }
             losos_sheets_core::Formula::to_sql(text, &t)?;
         }
-        let tx = self.conn.transaction().map_err(|e| e.to_string())?;
+        let tx = self.change()?;
         tx.execute(
             &format!("INSERT OR IGNORE INTO \"{t}\" (\"_row\") VALUES (?1)"),
             params![row.signed()],
@@ -542,7 +518,7 @@ impl Store {
             };
             prepared.push((row, field.to_string(), style));
         }
-        let tx = self.conn.transaction().map_err(|e| e.to_string())?;
+        let tx = self.change()?;
         for (row, field, style) in &prepared {
             match style {
                 Some(json) => tx.execute(
@@ -591,7 +567,7 @@ impl Store {
         if count <= 1 {
             return Err("at least one sheet is required".to_string());
         }
-        let tx = self.conn.transaction().map_err(|e| e.to_string())?;
+        let tx = self.change()?;
         tx.execute(&format!("DROP TABLE \"{t}\""), [])
             .map_err(|e| e.to_string())?;
         for table_name in [
@@ -657,7 +633,7 @@ impl Store {
         if self.fields(sheet)?.len() <= 1 {
             return Err("at least one column is required".to_string());
         }
-        let tx = self.conn.transaction().map_err(|e| e.to_string())?;
+        let tx = self.change()?;
         tx.execute(
             &format!("ALTER TABLE \"{t}\" DROP COLUMN \"{}\"", found.column),
             [],
@@ -734,7 +710,7 @@ impl Store {
     ) -> Result<Value, String> {
         let _ = table(sheet)?;
         self.sheet_exists(sheet)?;
-        let tx = self.conn.transaction().map_err(|e| e.to_string())?;
+        let tx = self.change()?;
         for (axis, value) in [("row", row), ("column", column)] {
             if let Some(on) = value {
                 tx.execute(
@@ -926,14 +902,10 @@ impl Store {
         Ok(applied)
     }
 
-    /// Closes the connection and returns the workbook file's bytes, for
-    /// export. The WAL is checkpointed first so the file stands alone.
-    pub(crate) fn into_bytes(self) -> Result<Vec<u8>, String> {
-        self.conn
-            .execute_batch("PRAGMA wal_checkpoint(TRUNCATE);")
-            .map_err(|e| e.to_string())?;
-        drop(self.conn);
-        fs::read(db_path(&self.root, &self.id)?).map_err(|e| e.to_string())
+    /// The workbook as it stands now, in a file of its own, for an export.
+    /// Someone else's edit at the same moment is in it whole or not at all.
+    pub(crate) fn to_bytes(&self) -> Result<Vec<u8>, String> {
+        self.file.copy()
     }
 }
 
@@ -998,22 +970,4 @@ fn json_value(v: Sql) -> Value {
         Sql::Text(s) => Value::String(s),
         Sql::Blob(b) => Value::String(blob::BlobText::literal(&b)),
     }
-}
-
-/// Used by the archive importer: writes a validated database file into a new
-/// workbook without executing anything in it.
-pub(crate) fn install_database(root: &Path, id: &str, bytes: &[u8]) -> Result<(), String> {
-    id_ok(id)?;
-    if bytes.len() < 16 || &bytes[..16] != b"SQLite format 3\0" {
-        return Err("workbook.db is not a SQLite database".to_string());
-    }
-    let path = db_path(root, id)?;
-    fs::create_dir_all(root).map_err(|e| e.to_string())?;
-    fs::write(&path, bytes).map_err(|e| e.to_string())?;
-    #[cfg(unix)]
-    {
-        use std::os::unix::fs::PermissionsExt;
-        fs::set_permissions(&path, fs::Permissions::from_mode(0o600)).map_err(|e| e.to_string())?;
-    }
-    Ok(())
 }

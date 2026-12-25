@@ -9,27 +9,4 @@ pub mod activitypub;
 pub mod server;
 pub mod store;
 
-/// The gate's answer, as the pages and the API use it.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Gate {
-    pub open: bool,
-    /// `noEdge`, `secondaryPath` or `unknownTier` while closed.
-    pub reason: Option<String>,
-}
-
-impl Gate {
-    #[must_use]
-    pub fn open() -> Gate {
-        Gate {
-            open: true,
-            reason: None,
-        }
-    }
-    #[must_use]
-    pub fn closed(reason: &str) -> Gate {
-        Gate {
-            open: false,
-            reason: Some(reason.to_string()),
-        }
-    }
-}
+pub use losos_forum_core::gate::Gate;
