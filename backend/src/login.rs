@@ -15,6 +15,7 @@
 //!     Repos, and this daemon lets them into their own account and nothing
 //!     else until they comply.
 //!
+//! What the rules say about a person is [`losos_sign_in_core::standing`]'s.
 //! The rules and each password's date live beside the people file (`*.json`).
 
 use std::collections::BTreeMap;
@@ -23,32 +24,11 @@ use std::sync::{Mutex, PoisonError};
 
 use serde::{Deserialize, Serialize};
 
-/// The longest a password may be kept, when the rule is on: a little over
-/// three years, so a typo cannot turn into a number that never trips.
-pub const MAX_PASSWORD_DAYS: u32 = 1200;
-const DAY_SECS: u64 = 24 * 60 * 60;
+use losos_sign_in_core::standing::PasswordLimit;
+pub use losos_sign_in_core::standing::{Factors, Reason, Rules};
 
-/// What an administrator sets on the Users pane.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct Rules {
-    /// Everyone needs an authenticator app or a passkey.
-    #[serde(default)]
-    pub two_factor: bool,
-    /// A password runs out this many days after it was set; 0 never.
-    #[serde(default)]
-    pub password_days: u32,
-}
-
-/// Why a person is held to their own account.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
-#[serde(rename_all = "camelCase")]
-pub enum Reason {
-    /// Two-factor sign-in is required and they have no second factor.
-    TwoFactor,
-    /// Their password is older than the rule allows.
-    Password,
-}
+/// [`PasswordLimit::LongestDays`].
+pub const MAX_PASSWORD_DAYS: u32 = PasswordLimit::LongestDays.value();
 
 #[cfg(test)]
 mod factor_tests;
@@ -62,40 +42,14 @@ pub mod sqlite_file;
 use own_store::OwnStore;
 pub use service::SignIn;
 
-/// A person's second factors, as `losos-login` stores them.
-#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
-#[serde(rename_all = "camelCase")]
-pub struct Factors {
-    /// An authenticator app (TOTP).
-    pub app: bool,
-    /// The names of their passkeys and security keys.
-    pub passkeys: Vec<String>,
-}
-
-impl Factors {
-    pub(crate) fn any(&self) -> bool {
-        self.app || !self.passkeys.is_empty()
-    }
-}
-
-/// What holds `rules` against a person with `factors` whose password was
-/// set at `set_at` (seconds since the epoch), at `now`.
+/// [`Rules::reasons`].
 pub(crate) fn reasons(rules: Rules, factors: &Factors, set_at: u64, now: u64) -> Vec<Reason> {
-    let mut out = Vec::new();
-    if rules.two_factor && !factors.any() {
-        out.push(Reason::TwoFactor);
-    }
-    if let Some(until) = expires_at(rules, set_at) {
-        if now >= until {
-            out.push(Reason::Password);
-        }
-    }
-    out
+    rules.reasons(factors, set_at, now)
 }
 
-/// When a password set at `set_at` runs out under `rules`, if it does.
+/// [`Rules::expires_at`].
 pub(crate) fn expires_at(rules: Rules, set_at: u64) -> Option<u64> {
-    (rules.password_days > 0).then(|| set_at + u64::from(rules.password_days) * DAY_SECS)
+    rules.expires_at(set_at)
 }
 
 /// The files beside the people file and `losos-login`'s own.
@@ -154,9 +108,7 @@ impl Login {
     }
 
     pub(crate) fn set_rules(&self, rules: Rules) -> anyhow::Result<()> {
-        if rules.password_days > MAX_PASSWORD_DAYS {
-            anyhow::bail!("a password can be kept for at most {MAX_PASSWORD_DAYS} days");
-        }
+        rules.check()?;
         let _g = self.lock.lock().unwrap_or_else(PoisonError::into_inner);
         self.write_json("rules.json", &rules)
     }
@@ -205,45 +157,6 @@ impl Login {
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn the_rules_hold_people_to_their_account() {
-        let none = Factors::default();
-        let app = Factors {
-            app: true,
-            ..Factors::default()
-        };
-        let key = Factors {
-            passkeys: vec!["laptop".into()],
-            ..Factors::default()
-        };
-        let off = Rules::default();
-        assert_eq!(reasons(off, &none, 0, 10 * DAY_SECS), [] as [Reason; 0]);
-        let two = Rules {
-            two_factor: true,
-            password_days: 0,
-        };
-        assert_eq!(reasons(two, &none, 0, 0), vec![Reason::TwoFactor]);
-        assert_eq!(reasons(two, &app, 0, 0), [] as [Reason; 0]);
-        assert_eq!(reasons(two, &key, 0, 0), [] as [Reason; 0]);
-        let days = Rules {
-            two_factor: false,
-            password_days: 30,
-        };
-        assert_eq!(reasons(days, &none, 0, 30 * DAY_SECS - 1).len(), 0);
-        assert_eq!(
-            reasons(days, &none, 0, 30 * DAY_SECS),
-            vec![Reason::Password]
-        );
-        let both = Rules {
-            two_factor: true,
-            password_days: 30,
-        };
-        assert_eq!(
-            reasons(both, &none, 0, 31 * DAY_SECS),
-            vec![Reason::TwoFactor, Reason::Password]
-        );
-    }
 
     #[test]
     fn rules_and_dates_round_trip_and_an_unknown_date_starts_now() {

@@ -50,3 +50,6 @@ impl Stretching for RingCrypto {
         ring::pbkdf2::verify(algorithm, kept.rounds, kept.salt, secret, kept.hash).is_ok()
     }
 }
+
+#[cfg(test)]
+mod tests;

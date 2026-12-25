@@ -827,7 +827,7 @@
         losos-wait-game = import ./nix/tests/wait-game.nix { inherit pkgs; };
         losos-identity = import ./nix/tests/identity.nix { inherit pkgs; };
         losos-login = import ./nix/tests/login.nix { inherit pkgs; };
-        # Second factors through the move to rqlite (nix/tests/login-carry.nix).
+        losos-no-js-code = import ./nix/tests/no-js-code.nix { inherit pkgs; };
         losos-login-carry = import ./nix/tests/login-carry.nix { inherit pkgs; };
         losos-chat = import ./nix/tests/chat.nix { inherit pkgs; };
         losos-chat-gifs = import ./nix/tests/chat-gifs.nix { inherit pkgs; };

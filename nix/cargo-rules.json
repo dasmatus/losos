@@ -1368,7 +1368,7 @@
       "long-doc-comment": 1
     },
     "backend/src/login.rs": {
-      "constant": 2,
+      "constant": 1,
       "free-function": 3,
       "long-doc-comment": 1
     },

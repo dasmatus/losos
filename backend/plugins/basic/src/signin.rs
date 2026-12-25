@@ -215,14 +215,12 @@ pub fn password(
         Some(false) => {
             // A second step: a code this form can take, or a passkey it cannot.
             let info = host.login("GET", "user/info", fwd, Some(&session), None);
-            let totp = info
-                .as_ref()
-                .is_some_and(|i| i.json["data"]["has_totp"] == json!(true));
-            let to = if totp {
-                format!("/basic/sign-in?step=code&next={next}")
-            } else {
-                format!("/basic/sign-in?step=passkey&next={next}")
+            let Some(info) = info.filter(|i| i.status == 200) else {
+                return Outcome::Down;
             };
+            let totp = info.json["data"]["has_totp"] == json!(true);
+            let step = if totp { "code" } else { "passkey" };
+            let to = format!("/basic/sign-in?step={step}&next={next}");
             Outcome::Go(relay(web::see_other(&to), &answer))
         }
         None => Outcome::Down,

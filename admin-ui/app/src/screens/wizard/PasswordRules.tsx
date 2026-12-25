@@ -8,7 +8,7 @@ import { MIN_PASSWORD_CHARS, passwordRules, type PasswordRuleId } from "./api";
 /* The four rules, each with a tick that fills in as the owner types. On
  * screen before the first keystroke, so a refusal never cites a rule the
  * owner has not seen; and only four, so the list is read rather than
- * skipped. The server checks the same four (backend/src/setup.rs). */
+ * skipped. The server checks the same four (backend/people-core/src/password.rs). */
 const ruleKeys: Record<
   PasswordRuleId,
   | "wizard.signin.rule.length"
