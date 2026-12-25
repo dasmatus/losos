@@ -618,12 +618,11 @@ export function refusal(
 
 /** What a refusal's body says: its sentence, and the rest of its keys. */
 async function errorBody(response: Response): Promise<{ message: string; details: Record<string, unknown> }> {
-  const body: unknown = await response.json().catch(() => {
-    /* lososd restarting mid-rebuild answers through nginx, not as JSON */
-    return null;
-  });
-  const { error, ...details } = (typeof body === "object" ? (body ?? {}) : {}) as Record<string, unknown>;
-  const message = typeof error === "string" && error.length > 0 ? error : `HTTP ${response.status}`;
+  /* lososd restarting mid-rebuild answers through nginx, not as JSON */
+  const body: unknown = await response.json().catch(() => null);
+  const { error, errors, ...details } = (typeof body === "object" ? (body ?? {}) : {}) as Record<string, unknown>;
+  const said = error ?? (Array.isArray(errors) ? (errors[0] as { message?: unknown } | undefined)?.message : undefined);
+  const message = typeof said === "string" && said.length > 0 ? said : `HTTP ${response.status}`;
   return { message, details };
 }
 

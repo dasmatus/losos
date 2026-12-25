@@ -68,9 +68,10 @@ nesťahuje adresy vo vašej vlastnej sieti v mene niekoho iného.
 
 ## Iné aplikácie
 
-Iné aplikácie na zariadení čítajú Fórum a píšu doň cez GraphQL. Požiadavku
-pošlite ako JSON cez `POST /api/forum/graphql`. Takto prečítate komentáre pod
-príspevkom na blogu:
+Iné aplikácie na zariadení čítajú Fórum a píšu doň cez GraphQL. Pošlite
+`POST` na `/api/forum/graphql` s hlavičkou `Content-Type: application/json` a
+text v GraphQL vložte do tela ako `query`: `{"query": "..."}`. Takto prečítate
+prvých 30 komentárov pod príspevkom na blogu:
 
 ```graphql
 query {
@@ -78,7 +79,9 @@ query {
 }
 ```
 
-Takto pridáte komentár za prihlásenú osobu:
+Na čítanie netreba účet. Pri písaní musí požiadavka niesť cookie relácie LosOS
+Login danej osoby; token v hlavičke `Authorization` tu nefunguje. Takto pridáte
+komentár ako prihlásená osoba:
 
 ```graphql
 mutation {
@@ -95,6 +98,10 @@ mutation {
 
 Prvý komentár k `ref` otvorí tému v kategórii **Blog comments**; ďalšie na ňu
 odpovedajú.
+
+Aj odmietnutá požiadavka môže mať stav HTTP 200, preto hľadajte `errors`.
+`extensions.status` je 401, keď nikto nie je prihlásený, a 409, kým je písanie
+zatvorené. Formát opisuje [API zariadenia](../reference/api.md#errors).
 
 ## Zálohy
 

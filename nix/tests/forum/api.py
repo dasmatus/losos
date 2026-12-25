@@ -24,7 +24,7 @@ with subtest("a visitor reads through it, and writes nothing"):
     _, error = graph('{ writtenBy(name: "eva") { title } }')
     assert error["extensions"]["status"] == 401, error
     code, body = call(API, "-H 'Content-Type: application/json' --data-binary " + shlex.quote("#" * 20000))
-    assert code == 413, (code, body)
+    assert code == 401, (code, body)
 
 with subtest("the routes from before it are gone"):
     for path in ["status", "categories", "c/lounge", "t/1", "comments?ref=x", "people/eva"]:

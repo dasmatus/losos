@@ -115,7 +115,7 @@ async fn a_visitor_reads_and_does_not_write() {
 
     let long = format!("{{ status {{ open }} }} #{}", "x".repeat(20_000));
     let (status, _) = sent(&r, None, posted(&long, &json!({}))).await;
-    assert_eq!(status, 413);
+    assert_eq!(status, 401);
     let (status, _) = sent(&r, Some("ana"), posted(&long, &json!({}))).await;
     assert_eq!(status, 200);
 }

@@ -68,9 +68,10 @@ behalf.
 
 ## Other apps
 
-Other apps on the box read and write the Forum with GraphQL. Send the request
-as JSON with `POST /api/forum/graphql`. This reads the comments under a blog
-post:
+Other apps on the box read and write the Forum with GraphQL. Send a `POST` to
+`/api/forum/graphql` with `Content-Type: application/json` and the GraphQL text
+as `query` in the body: `{"query": "..."}`. This reads the first 30 comments
+under a blog post:
 
 ```graphql
 query {
@@ -78,7 +79,9 @@ query {
 }
 ```
 
-This adds a comment as the signed-in person:
+Reading needs no account. To write, the request must carry the person's LosOS
+Login session cookie; a token in `Authorization` does not work here. This adds
+a comment as the signed-in person:
 
 ```graphql
 mutation {
@@ -95,6 +98,10 @@ mutation {
 
 The first comment on a `ref` opens a topic in **Blog comments**; later ones
 reply to it.
+
+A refused request can still answer HTTP 200, so look for `errors`.
+`extensions.status` is 401 when nobody is signed in and 409 while writing is
+closed. [The box's API](../reference/api.md#errors) explains the format.
 
 ## Backups
 

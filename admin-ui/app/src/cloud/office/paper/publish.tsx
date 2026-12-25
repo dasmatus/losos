@@ -18,6 +18,7 @@ import { toast } from "@/components/ui/toast";
 import { publishArticle } from "@/graph/forum/blog";
 import { categories as askCategories, startTopic } from "@/graph/forum/forum";
 import type { Category } from "@/graph/forum/forum-types";
+import { ApiError } from "@/lib/api";
 import { KeylineIcon } from "@/lib/icon";
 import { useT } from "@/lib/i18n-react";
 import { toMdx } from "@/mdx/to-mdx";
@@ -79,7 +80,9 @@ export function PublishMenu({ view, name, disabled }: { view: EditorView | null;
         action: { kind: "open", href: url, newTab: true },
       });
     } catch (err) {
-      setProblem(`${t("paper.publish.failed")}: ${err instanceof Error ? err.message : String(err)}`);
+      const signedOut = err instanceof ApiError && err.status === 401;
+      const why = err instanceof Error ? err.message : String(err);
+      setProblem(signedOut ? t("paper.publish.signedOut") : `${t("paper.publish.failed")}: ${why}`);
     } finally {
       setBusy(false);
     }

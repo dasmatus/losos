@@ -1,5 +1,7 @@
 use super::{json, StatusCode};
-use super::{web, Caller, Forms, Forum, Frames, HttpRequest, HttpResponse, Requests, Route};
+use super::{
+    web, Caller, Forms, Forum, Frames, Header, HttpRequest, HttpResponse, Requests, Route,
+};
 use losos_graph::{Answer, Asked, BadSchema, Call, Carried, Carrier, Refused, Schema};
 use std::sync::Arc;
 
@@ -38,8 +40,9 @@ impl Graph {
         req: HttpRequest,
         body: web::Bytes,
     ) -> HttpResponse {
-        if body.len() > Most::Visitor as usize && forum.person(&req).is_none() {
-            return Graph::refuse(StatusCode::PAYLOAD_TOO_LARGE, "the request is too large");
+        let named = Requests::name_ok(Requests::header(&req, Header::User.name()));
+        if body.len() > Most::Visitor as usize && !named {
+            return Graph::refuse(StatusCode::UNAUTHORIZED, "sign in to send this much");
         }
         let kind = Some(Requests::header(&req, "content-type"));
         match Asked::from_post(kind, &body) {
