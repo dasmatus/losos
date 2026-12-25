@@ -11,17 +11,33 @@ use serde::Deserialize;
 /// What a person's call sends.
 #[derive(Debug, Clone, Deserialize)]
 pub struct NewRepo {
-    pub name: String,
+    name: String,
     #[serde(default)]
-    pub description: String,
-    pub private: Option<bool>,
-    pub visibility: Option<String>,
-    pub default_branch: Option<String>,
+    description: String,
+    private: Option<bool>,
+    visibility: Option<String>,
+    default_branch: Option<String>,
     #[serde(default)]
-    pub auto_init: bool,
+    auto_init: bool,
 }
 
 impl NewRepo {
+    #[must_use]
+    pub fn name(&self) -> &str {
+        self.name.trim()
+    }
+
+    #[must_use]
+    pub fn description(&self) -> &str {
+        self.description.trim()
+    }
+
+    /// Whether it starts with a README.
+    #[must_use]
+    pub fn auto_init(&self) -> bool {
+        self.auto_init
+    }
+
     /// Who may read it: as asked, else as the box makes them.
     ///
     /// # Errors
@@ -41,13 +57,18 @@ impl NewRepo {
 #[derive(Debug, Clone, Default, Deserialize)]
 pub struct EnsureRepo {
     #[serde(default)]
-    pub description: String,
-    pub private: Option<bool>,
-    pub visibility: Option<String>,
-    pub default_branch: Option<String>,
+    description: String,
+    private: Option<bool>,
+    visibility: Option<String>,
+    default_branch: Option<String>,
 }
 
 impl EnsureRepo {
+    #[must_use]
+    pub fn description(&self) -> &str {
+        self.description.trim()
+    }
+
     /// Who may read it: as asked, else its owner alone.
     ///
     /// # Errors

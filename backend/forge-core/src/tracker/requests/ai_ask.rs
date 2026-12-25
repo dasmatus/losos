@@ -13,17 +13,34 @@ use serde_json::{json, Value};
 #[derive(Debug, Clone, Deserialize)]
 pub struct AiAsk {
     /// `breakdown`: sub-issues for it; `summary`: what was said, short.
-    pub task: String,
+    task: String,
 }
 
 /// One question for the model.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Prompt {
     /// What the model is told it is and how it is to answer.
-    pub system: &'static str,
-    pub user: String,
+    system: &'static str,
+    user: String,
     /// The longest answer, in tokens.
-    pub max_tokens: u32,
+    max_tokens: u32,
+}
+
+impl Prompt {
+    #[must_use]
+    pub fn system(&self) -> &'static str {
+        self.system
+    }
+
+    #[must_use]
+    pub fn user(&self) -> &str {
+        &self.user
+    }
+
+    #[must_use]
+    pub fn max_tokens(&self) -> u32 {
+        self.max_tokens
+    }
 }
 
 impl AiAsk {

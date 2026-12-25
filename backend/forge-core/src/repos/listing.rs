@@ -29,8 +29,8 @@ impl Repos {
 #[derive(Debug, Clone, Default, Deserialize)]
 pub struct RepoSearch {
     #[serde(default, rename = "q")]
-    pub words: String,
-    pub limit: Option<usize>,
+    words: String,
+    limit: Option<usize>,
 }
 
 impl RepoSearch {

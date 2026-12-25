@@ -8,11 +8,21 @@ use serde::Deserialize;
 
 #[derive(Debug, Deserialize)]
 pub struct BulkChange {
-    pub keys: Vec<String>,
-    pub change: IssueFields,
+    keys: Vec<String>,
+    change: IssueFields,
 }
 
 impl BulkChange {
+    #[must_use]
+    pub fn keys(&self) -> &[String] {
+        &self.keys
+    }
+
+    #[must_use]
+    pub fn change(&self) -> &IssueFields {
+        &self.change
+    }
+
     /// # Errors
     /// When it is over 500 issues.
     pub fn check(&self) -> Result<(), Refusal> {

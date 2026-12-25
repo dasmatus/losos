@@ -10,30 +10,35 @@ use serde::Deserialize;
 /// A page as it is sent to be saved.
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
 pub struct Save {
-    pub text: String,
+    text: String,
     /// The page as it was read (its blob), or none for a new page: a page
     /// someone else saved in between is not written over.
-    pub sha: Option<String>,
-    pub message: Option<String>,
+    sha: Option<String>,
+    message: Option<String>,
 }
 
 /// The commit a save or a removal makes.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Planned {
-    pub file: String,
-    pub message: String,
+    file: String,
+    message: String,
 }
 
 impl Save {
+    #[must_use]
+    pub fn text(&self) -> &str {
+        &self.text
+    }
+
     /// What saving this as the page `name` writes.
     ///
     /// # Errors
     /// That the page is not as it was read.
     pub fn plan(&self, pages: &Pages, name: &str) -> Result<Planned, Refusal> {
         match (pages.named(name), self.sha.as_deref()) {
-            (Some(page), Some(sha)) if page.oid == sha => Ok(Planned {
-                file: page.path.clone(),
-                message: self.message_or(format!("Update {}", PageName::title(&page.name))),
+            (Some(page), Some(sha)) if page.oid() == sha => Ok(Planned {
+                file: page.path().to_string(),
+                message: self.message_or(format!("Update {}", PageName::title(page.name()))),
             }),
             (Some(_), _) | (None, Some(_)) => Err(Self::changed_meanwhile()),
             (None, None) => Ok(Planned {
@@ -63,6 +68,16 @@ impl Save {
 }
 
 impl Planned {
+    #[must_use]
+    pub fn file(&self) -> &str {
+        &self.file
+    }
+
+    #[must_use]
+    pub fn message(&self) -> &str {
+        &self.message
+    }
+
     /// What removing the page `name` takes out; `sha` is the page as it was
     /// read, when the caller says.
     ///
@@ -70,12 +85,12 @@ impl Planned {
     /// That there is no such page, or it is not as it was read.
     pub fn removal(pages: &Pages, name: &str, sha: Option<&str>) -> Result<Planned, Refusal> {
         let page: &Page = pages.named(name).ok_or_else(|| Refusal::missing("page"))?;
-        if sha.is_some_and(|sha| sha != page.oid) {
+        if sha.is_some_and(|sha| sha != page.oid()) {
             return Err(Save::changed_meanwhile());
         }
         Ok(Planned {
-            file: page.path.clone(),
-            message: format!("Delete {}", PageName::title(&page.name)),
+            file: page.path().to_string(),
+            message: format!("Delete {}", PageName::title(page.name())),
         })
     }
 }
