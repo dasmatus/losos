@@ -5,6 +5,7 @@ use crate::engine::Engine;
 use crate::key::Key;
 use crate::network::Network;
 use crate::peers::Peers;
+use crate::shown::Shown;
 use crate::store::Store;
 use crate::turn::Turn;
 use alloc::string::{String, ToString};
@@ -46,6 +47,7 @@ impl Sync {
     /// it comes. The first box without a fitting key ends the pass, so slow
     /// ones never fill the plugin's time, and the next one starts after it.
     fn meet(store: &Store, wanted: &[Ipv6Addr], boxes: &[IpAddr]) {
+        let own = store.own();
         let mut peers = store.peers().kept(wanted, boxes);
         store.write_peers(&peers);
         for address in Turn::after(Self::failed(), boxes).0 {
@@ -58,11 +60,18 @@ impl Sync {
                 continue;
             }
             let endpoint = SocketAddr::new(address, Self::port());
-            let fits = Self::fetch(endpoint).is_some_and(|key| peers.admit(key, endpoint, wanted));
-            if !fits {
-                Cache::set(&asked, b"1", 15);
-                Cache::set("failed", address.to_string().as_bytes(), 3_600);
-                break;
+            let key = Self::fetch(endpoint);
+            match Shown::take(key, endpoint, own, wanted, &mut peers) {
+                Shown::Own => {
+                    Cache::set(&asked, b"1", 300);
+                    continue;
+                }
+                Shown::Nothing => {
+                    Cache::set(&asked, b"1", 15);
+                    Cache::set("failed", address.to_string().as_bytes(), 3_600);
+                    break;
+                }
+                Shown::Peer => {}
             }
             store.write_peers(&peers);
             Log::info(&format!("the encrypted data path reaches {address}"));
@@ -79,7 +88,8 @@ impl Sync {
         4790
     }
 
-    /// The key the box at `endpoint` shows.
+    /// The key the box at `endpoint` shows. A box that is still starting can
+    /// take over ten seconds to answer.
     fn fetch(endpoint: SocketAddr) -> Option<Key> {
         let out = exec::Command::new("curl")
             .args([
@@ -87,14 +97,14 @@ impl Sync {
                 "--noproxy",
                 "*",
                 "--connect-timeout",
-                "3",
-                "--max-time",
                 "5",
+                "--max-time",
+                "15",
                 "--max-filesize",
                 "100",
             ])
             .arg(format!("http://{endpoint}/key"))
-            .timeout_ms(6_000)
+            .timeout_ms(16_000)
             .output()
             .ok()?;
         out.success().then(|| Key::parse(&out.stdout_string()))?

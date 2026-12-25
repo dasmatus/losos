@@ -10,9 +10,6 @@ use std::time::Duration;
 
 pub use losos_logs_core::Answer;
 
-/// The most of an answer read.
-const MAX_ANSWER: u64 = 1 << 20;
-
 #[derive(Debug, Clone)]
 pub struct Lososd {
     pub addr: SocketAddr,
@@ -24,7 +21,7 @@ impl Lososd {
     pub fn new(addr: SocketAddr) -> Lososd {
         Lososd {
             addr,
-            timeout: Duration::from_secs(3),
+            timeout: Question::step_within(),
         }
     }
 
@@ -41,7 +38,11 @@ impl Lososd {
             return Answer::Down;
         }
         let mut raw = Vec::new();
-        if stream.take(MAX_ANSWER).read_to_end(&mut raw).is_err() {
+        if stream
+            .take(Answer::max_len())
+            .read_to_end(&mut raw)
+            .is_err()
+        {
             return Answer::Down;
         }
         Answer::read(&raw)

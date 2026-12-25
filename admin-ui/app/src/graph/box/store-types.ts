@@ -63,7 +63,7 @@ export interface StoreInstalled {
   installRef: string;
   target: string;
   assistantSlug: string | null;
-  /** The settings it was installed with. They may hold secrets. */
+  /** The settings it was given; only in the answer to storeInstall. */
   values: unknown;
   /** ISO-8601, UTC. */
   installedAt: string;
