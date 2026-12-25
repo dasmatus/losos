@@ -110,9 +110,7 @@ losos-gate = { workspace = true } # add-ons, the Forum and the blogs close on it
 losos-page = { path = "plugins/page" }
 losos-ai-guard.workspace = true # how the issue helpers ask the model
 
-# Tables in a file, for the services not on losos-db yet.
-rusqlite = { version = "0.44", features = ["bundled"] }
-# Tables on Turso's engine: the search in files, Sheets, the Forum and Mesh CI.
+# The services' tables, on Turso's engine.
 losos-db = { path = "db" }
 # The text of ODF and Office Open XML documents is XML inside a zip. Only
 # deflate, the one method office suites write.
@@ -206,6 +204,8 @@ assert_cmd = "2"
 predicates = "3"
 assert_fs = "1"
 rcgen = { version = "0.14", default-features = false, features = ["crypto", "aws_lc_rs", "pem"] }
+# Makes the files older builds left, and answers for the mock rqlite.
+rusqlite = { version = "0.44", features = ["bundled"] }
 # tests/plugins.rs wraps the plugins as nix/packages.nix does.
 wit-component = "0.264"
 # Paused time, for the mesh link's heartbeat test.
