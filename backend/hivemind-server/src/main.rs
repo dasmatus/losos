@@ -105,6 +105,9 @@ async fn main() -> ExitCode {
         standby: Config::var("LOSOS_HIVEMIND_STANDBY", "0") == "1",
         shelf,
     });
+    if let Some(shelf) = service.shelf.clone() {
+        tokio::spawn(Service::move_volumes(shelf));
+    }
     if let Some(volumes) = volumes {
         tokio::spawn(service.clone().volume_desk(volumes));
     }

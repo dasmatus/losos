@@ -6,10 +6,41 @@ use anyhow::{bail, ensure};
 
 use crate::block::{Block, Version};
 use crate::message::{Holder, Message, Reply, Request};
+use crate::record::Record;
 use crate::shelf::Held;
+use crate::state::State;
 use crate::store::Meta;
 
 impl Held {
+    /// The volume, and the box that has it mounted. Blocks may still wait
+    /// to be taken: a full disk must not keep the copy from being deleted.
+    pub(crate) fn owner(&self, lease: Duration) -> anyhow::Result<(Record, Option<String>)> {
+        let (record, writer) = self.store.owner()?;
+        let leased = self.leased(lease) && !writer.is_empty();
+        Ok((record, leased.then_some(writer)))
+    }
+
+    pub(crate) fn state(&mut self, lease: Duration) -> anyhow::Result<Option<State>> {
+        if self.gone {
+            return Ok(None);
+        }
+        self.store.be_whole()?;
+        let Meta {
+            record,
+            version,
+            epoch,
+            writer,
+        } = self.store.meta()?;
+        let leased = self.leased(lease) && !writer.is_empty();
+        Ok(Some(State {
+            record,
+            version,
+            epoch,
+            writer: leased.then(|| writer.clone()),
+            promised: writer,
+        }))
+    }
+
     /// Whether the last writer still counts as there.
     pub(crate) fn leased(&self, lease: Duration) -> bool {
         self.heard.is_some_and(|heard| heard.elapsed() < lease)
@@ -24,6 +55,7 @@ impl Held {
         if self.gone {
             return Ok(Reply::Missing.into());
         }
+        self.store.be_whole()?;
         let meta = self.store.meta()?;
         let Some(volume) = asked.volume().filter(|volume| volume.id == meta.record.id) else {
             return Ok(Reply::Missing.into());
@@ -68,8 +100,9 @@ impl Held {
                 turn, to, forget, ..
             } => {
                 self.in_turn(*turn)?;
-                self.store.adopt(*to, forget)?;
+                // First: asked again after half of it, it would drop blocks.
                 self.turn = None;
+                self.store.adopt(*to, forget)?;
                 *to
             }
             Request::Renew { .. } => meta.version,

@@ -140,7 +140,7 @@ Docker seines eigenen Kontos öffnen darf.
 
 ## Wie es funktioniert
 
-Die Kopien hält `losos-hivemind`, jede als SQLite-Datei unter
+Die Kopien hält `losos-hivemind`, jede als Datenbankdatei unter
 `/var/lib/losos-hivemind/volumes`. Gekoppelten Boxen antwortet es dafür auf
 demselben LAN-Port und über dieselben Verbindungen wie der Rest von Hivemind.
 
@@ -170,6 +170,23 @@ davon und nimmt der Box, die sie ausliefert, den Strom. Eine Seite im Browser
 zeigt dabei, was ein Laptop im selben Netz noch zurückbekommt. [Die README der
 Demo](https://github.com/dasmatus/losos/tree/main/nix/demo/shared-storage)
 beschreibt, wie sie ohne Netz läuft.
+
+## Kopien einer älteren Version
+
+Beim ersten Start dieser Version zieht jede Kopie in eine neue Datei um, denn
+die Datenbank Turso, die sie jetzt verwendet, kann in die alten Dateien nicht
+schreiben. Die neue Datei wird zurückgelesen und verglichen, bevor sie die
+alte ersetzt. Ein Stromausfall dabei kostet nichts: Der nächste Start macht
+weiter.
+
+- Solange eine Box eine Kopie umzieht, ist diese Kopie nicht erreichbar.
+  Aktualisieren Sie eine Box nach der anderen, damit eine Mehrheit bleibt.
+- Die Box braucht so viel freien Platz, wie die Kopie belegt. Fehlt er, bleibt
+  die alte Datei, wie sie ist, die Kopie bleibt unerreichbar, und das
+  Protokoll von `losos-hivemind` nennt, wie viel frei sein muss. Die Box
+  versucht es alle zehn Minuten erneut.
+- Die alte Datei bleibt als `<id>.before-turso` neben der neuen, bis das
+  Volume gelöscht wird.
 
 ## Grenzen
 

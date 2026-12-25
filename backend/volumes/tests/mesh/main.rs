@@ -12,6 +12,8 @@ mod lease;
 mod leftovers;
 mod liars;
 mod lost;
+mod moved;
 mod names;
 mod opening;
+mod taking;
 mod votes;

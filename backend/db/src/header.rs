@@ -1,8 +1,9 @@
 //! What a SQLite file says about itself in its first hundred bytes.
 
-use crate::Result;
+use crate::{Open, Result};
 use std::fs::File;
 use std::os::unix::fs::FileExt as _;
+use std::path::Path;
 
 /// The first bytes of a file.
 pub(crate) struct Header([u8; 100]);
@@ -24,5 +25,16 @@ impl Header {
             Err(error) if error.kind() == std::io::ErrorKind::UnexpectedEof => Ok(None),
             Err(error) => Err(error.into()),
         }
+    }
+}
+
+impl Open {
+    /// Whether the file at `path` was made with `auto_vacuum`. The engine
+    /// reads such a file, and [`Open::at`] refuses to write to it.
+    ///
+    /// # Errors
+    /// The file cannot be read.
+    pub fn shrinks(path: &Path) -> Result<bool> {
+        Header::shrinks(&File::open(path)?)
     }
 }

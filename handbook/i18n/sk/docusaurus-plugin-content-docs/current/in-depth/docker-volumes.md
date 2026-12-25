@@ -127,7 +127,7 @@ jeho vlastného účtu.
 
 ## Ako to funguje
 
-Kópie drží `losos-hivemind`, každú ako súbor SQLite v
+Kópie drží `losos-hivemind`, každú ako databázový súbor v
 `/var/lib/losos-hivemind/volumes`. Spárovaným boxom o nich odpovedá na tom
 istom porte v LAN a na tých istých linkách ako zvyšok Hivemindu.
 
@@ -154,6 +154,21 @@ poskytuje, vypne napájanie. Stránka v prehliadači pritom ukazuje, čo ešte
 dostane späť notebook v tej istej sieti. [README
 dema](https://github.com/dasmatus/losos/tree/main/nix/demo/shared-storage)
 opisuje, ako ho spustiť bez siete.
+
+## Kópie zo staršej verzie
+
+Prvé spustenie tejto verzie presunie každú kópiu do nového súboru, lebo
+databáza Turso, ktorú teraz používa, do starých súborov zapisovať nevie. Nový
+súbor sa prečíta späť a porovná skôr, než nahradí starý. Výpadok napájania
+počas presunu nič nestratí: ďalšie spustenie pokračuje.
+
+- Kým box kópiu presúva, táto kópia nie je dostupná. Aktualizujte boxy po
+  jednom, aby zostala väčšina.
+- Box potrebuje toľko voľného miesta, koľko kópia zaberá. Keď chýba, starý
+  súbor zostane, ako je, kópia zostane nedostupná a denník `losos-hivemind`
+  povie, koľko miesta treba. Box to skúša znova každých desať minút.
+- Starý súbor zostane vedľa nového ako `<id>.before-turso`, kým sa zväzok
+  nezmaže.
 
 ## Obmedzenia
 

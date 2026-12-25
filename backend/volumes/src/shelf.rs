@@ -12,7 +12,7 @@ use crate::block::Version;
 use crate::message::{Message, Reply, Request};
 use crate::record::Record;
 use crate::state::State;
-use crate::store::{Meta, Store};
+use crate::store::Store;
 
 /// A copy in use and when its writer was last heard.
 pub(crate) struct Held {
@@ -30,6 +30,7 @@ pub struct Shelf {
     /// How long a silent writer keeps its place.
     pub(crate) lease: Duration,
     pub(crate) held: Mutex<Copies>,
+    since: Instant,
 }
 
 /// The copies in use, by volume, each with its volume's id. The id never
@@ -37,19 +38,19 @@ pub struct Shelf {
 pub(crate) type Copies = HashMap<String, (String, Arc<Mutex<Held>>)>;
 
 impl Shelf {
-    /// How long a writer may be silent before another box takes over.
-    #[must_use]
-    pub fn usual_lease() -> Duration {
-        Duration::from_secs(30)
-    }
-
     #[must_use]
     pub fn new(root: PathBuf, lease: Duration) -> Self {
         Self {
             root,
             lease,
             held: Mutex::default(),
+            since: Instant::now(),
         }
+    }
+
+    /// How long this box has been answering for its copies.
+    pub(crate) fn up_for(&self) -> Duration {
+        self.since.elapsed()
     }
 
     pub(crate) fn file(&self, name: &str) -> PathBuf {
@@ -75,10 +76,14 @@ impl Shelf {
         let mut names = Vec::new();
         for entry in std::fs::read_dir(&self.root)? {
             let file = entry?.file_name();
-            let name = file.to_str().and_then(|file| file.strip_suffix(".volume"));
+            let file = file.to_str().unwrap_or_default();
+            let name = file.strip_suffix(".volume");
+            // One being moved to a new file may have only its note.
+            let name = name.or_else(|| file.strip_suffix(".moving"));
             names.extend(name.map(str::to_string));
         }
         names.sort();
+        names.dedup();
         Ok(names)
     }
 
@@ -98,11 +103,15 @@ impl Shelf {
             return Ok(Some(found.clone()));
         }
         let file = self.file(name);
-        if !Record::valid_name(name) || !file.exists() {
+        if !Record::valid_name(name) {
+            return Ok(None);
+        }
+        anyhow::ensure!(!self.is_old(name)?, "{name} is being moved to a new file");
+        if !file.exists() {
             return Ok(None);
         }
         let store = Store::open(&file)?;
-        let id = store.meta()?.record.id;
+        let id = store.owner()?.0.id;
         let copy = Arc::new(Mutex::new(Held::new(store, Some(Instant::now()))));
         held.insert(name.to_string(), (id, copy.clone()));
         Ok(Some(copy))
@@ -125,7 +134,7 @@ impl Shelf {
             Request::List => {
                 let mut records = Vec::new();
                 for name in self.names()? {
-                    records.extend(self.state(&name)?.map(|state| state.record));
+                    records.extend(self.record(&name)?);
                 }
                 Ok(Reply::Volumes { records }.into())
             }
@@ -154,11 +163,25 @@ impl Shelf {
         }
     }
 
+    fn record(&self, name: &str) -> anyhow::Result<Option<Record>> {
+        let mut held = self.held.lock().unwrap_or_else(PoisonError::into_inner);
+        if self.is_old(name)? {
+            return Ok(Some(self.look_old(name)?.owner()?.0));
+        }
+        let Some(copy) = self.held_in(&mut held, name)? else {
+            return Ok(None);
+        };
+        drop(held);
+        let copy = copy.lock().unwrap_or_else(PoisonError::into_inner);
+        let there = !copy.gone;
+        Ok(there.then_some(copy.owner(self.lease)?.0))
+    }
+
     pub(crate) fn state(&self, name: &str) -> anyhow::Result<Option<State>> {
         let Some(copy) = self.held(name)? else {
             return Ok(None);
         };
-        let copy = copy.lock().unwrap_or_else(PoisonError::into_inner);
+        let mut copy = copy.lock().unwrap_or_else(PoisonError::into_inner);
         copy.state(self.lease)
     }
 }
@@ -171,25 +194,5 @@ impl Held {
             turn: None,
             gone: false,
         }
-    }
-
-    pub(crate) fn state(&self, lease: Duration) -> anyhow::Result<Option<State>> {
-        if self.gone {
-            return Ok(None);
-        }
-        let Meta {
-            record,
-            version,
-            epoch,
-            writer,
-        } = self.store.meta()?;
-        let leased = self.leased(lease) && !writer.is_empty();
-        Ok(Some(State {
-            record,
-            version,
-            epoch,
-            writer: leased.then(|| writer.clone()),
-            promised: writer,
-        }))
     }
 }

@@ -7547,6 +7547,7 @@ dependencies = [
  "aws-lc-rs",
  "axum",
  "futures-util",
+ "losos-db",
  "losos-trace",
  "losos-volumes-core",
  "rusqlite",
