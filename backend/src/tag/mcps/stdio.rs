@@ -1,7 +1,8 @@
 //! A stdio MCP server, one session per exchange.
 
 use super::lines::JsonLines;
-use super::{McpEntry, Transport, IO_TIMEOUT_MS};
+use super::{Dns, McpEntry, McpLimit, Transport};
+use losos_ai_core::tag::mcp::Rpc;
 use serde_json::Value;
 use std::io::{BufReader, Write};
 use std::process::{Child, Command, Stdio};
@@ -19,7 +20,7 @@ pub(super) struct StdioSession {
 
 impl StdioSession {
     pub(super) fn open(entry: &McpEntry) -> Result<Self, String> {
-        entry.checked()?;
+        entry.checked(&Dns::lookup)?;
         let Transport::Stdio { command, args } = &entry.transport else {
             return Err("this MCP is not a local command".into());
         };
@@ -75,29 +76,24 @@ impl StdioSession {
             .map_err(|_| "the MCP did not read the call".to_string())
     }
 
-    /// One call and its answer, at most [`IO_TIMEOUT_MS`] in all.
+    /// One call and its answer, at most [`McpLimit::WaitMs`] in all.
     pub(super) fn request(&self, message: &Value) -> Result<Value, String> {
-        self.request_within(message, Duration::from_millis(IO_TIMEOUT_MS))
+        let most = u64::try_from(McpLimit::WaitMs.count()).unwrap_or(u64::MAX);
+        self.request_within(message, Duration::from_millis(most))
     }
 
     /// The time runs from the send, whatever else the server says meanwhile.
     fn request_within(&self, message: &Value, most: Duration) -> Result<Value, String> {
         let until = Instant::now() + most;
         self.notify(message)?;
-        let wanted = message.get("id");
         loop {
             let answer = self
                 .answers
                 .recv_timeout(until.saturating_duration_since(Instant::now()))
                 .map_err(|_| "the MCP did not answer".to_string())?;
             // Notifications and another request's answer are not ours.
-            if answer.get("id").is_some() && answer.get("id") == wanted {
-                return answer.get("result").cloned().ok_or_else(|| {
-                    answer.get("error").map_or_else(
-                        || "the MCP answered nothing".into(),
-                        |e| format!("the MCP refused the call: {e}"),
-                    )
-                });
+            if Rpc::answers(&answer, message) {
+                return Rpc::result(&answer, "the MCP answered nothing");
             }
             // A server that talks without a pause leaves no wait to time out.
             if Instant::now() >= until {
