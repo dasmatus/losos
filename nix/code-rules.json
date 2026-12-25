@@ -683,7 +683,7 @@
       "constant": 4
     },
     "admin-ui/app/src/screens/settings/use-storage.ts": {
-      "constant": 2
+      "constant": 1
     },
     "admin-ui/app/src/screens/settings/window.ts": {
       "constant": 1
