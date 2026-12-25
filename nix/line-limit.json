@@ -628,7 +628,7 @@
     "modules/proxy.nix": 269,
     "modules/public-tls.nix": 252,
     "modules/quadlets.nix": 271,
-    "modules/repos.nix": 295,
+    "modules/repos.nix": 272,
     "modules/secure-boot.nix": 299,
     "modules/setup.nix": 359,
     "modules/splash/losos.script": 523,

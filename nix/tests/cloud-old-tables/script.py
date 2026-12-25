@@ -30,6 +30,26 @@ def ready():
     box.wait_until_succeeds("curl -sSf --unix-socket /run/losos-cloud/http.sock http://box/status.php", timeout=300)
 
 
+def older_files():
+    """What an older build leaves, its last rows still in the log."""
+    box.succeed(
+        f"install -d -m 0700 -o losos-cloud -g losos-cloud {ROOT} {ROOT}/.mesh {ROOT}/notshared {ROOT}/notshared/files",
+        f"printf '# Booth plan\\n' > '{ROOT}/notshared/files/Booth plan.md'",
+        f"old-build {TABLES[0]} {OLD}/files.sql {OLD}/apps.sql",
+        f"old-build {TABLES[1]} {OLD}/mesh.sql",
+        f"chown -R losos-cloud:losos-cloud {ROOT}",
+        *(f"test -s {file}-wal" for file in TABLES),
+    )
+
+
+def boards_are_in():
+    report = json.loads(box.succeed("cat /var/lib/losos-repos/boards/import.json"))
+    assert report["complete"] is True, report
+    assert (report["report"]["boards"], report["report"]["cards"]) == (1, 1), report
+    # The copy it read is gone again.
+    box.fail("ls -d /var/lib/losos-repos/boards/cloud.db* /var/tmp/losos-boards.*")
+
+
 def all_owned_by_the_service():
     strangers = box.succeed(f"find {ROOT} ! -user losos-cloud").split()
     assert strangers == [], strangers
@@ -39,15 +59,25 @@ boot(box)
 box.wait_for_unit("lososd.service")
 box.wait_for_open_port(8082)
 
+with subtest("an update while the older LosOS Cloud is writing"):
+    new = box.succeed("readlink -f /run/current-system").strip()
+    older_files()
+    box.succeed(f"{new}/specialisation/older/bin/switch-to-configuration test")
+    box.succeed("systemctl start losos-cloud.service")
+    beat = f"sqlite3 -readonly {TABLES[0]} \"SELECT value FROM meta WHERE key = 'beat'\""
+    box.wait_until_succeeds(f"{beat} | grep .", timeout=60)
+    # What a rebuild runs: it ends with 4 when a unit fails.
+    box.succeed(f"{new}/bin/switch-to-configuration test")
+    ready()
+    assert box.succeed("systemctl --failed --plain --no-legend").strip() == ""
+    # The last row the older one wrote came along.
+    assert int(tables("cloud.db", "SELECT value FROM meta WHERE key = 'beat'")) > 0
+    boards_are_in()
+
 with subtest("an older build's files, their last rows still in the log"):
-    box.succeed(
-        f"install -d -m 0700 -o losos-cloud -g losos-cloud {ROOT} {ROOT}/.mesh {ROOT}/notshared {ROOT}/notshared/files",
-        f"printf '# Booth plan\\n' > '{ROOT}/notshared/files/Booth plan.md'",
-        f"old-build {TABLES[0]} {OLD}/files.sql {OLD}/apps.sql",
-        f"old-build {TABLES[1]} {OLD}/mesh.sql",
-        f"chown -R losos-cloud:losos-cloud {ROOT}",
-        *(f"test -s {file}-wal" for file in TABLES),
-    )
+    box.succeed("systemctl stop losos-cloud.service losos-repos.service")
+    box.succeed(f"rm -rf {ROOT} /var/lib/losos-repos")
+    older_files()
 
 with subtest("the server and the photo pass open them at the same moment"):
     box.succeed("systemctl start losos-cloud.service losos-cloud-photos.service")
@@ -64,6 +94,11 @@ with subtest("the device, the file's id and the rest are what they were"):
     assert tables("cloud.db", "SELECT original FROM trash") == "Old banner.md"
     assert "Farmers market" in tables("cloud.db", "SELECT data FROM dav_object")
     assert tables(".mesh/mesh.db", "SELECT key FROM pins WHERE name = 'labbox.local'") == "old-key"
+
+with subtest("LosOS Repos takes the boards in while LosOS Cloud has them open"):
+    box.succeed("systemctl start losos-repos-boards-import.service")
+    boards_are_in()
+    box.succeed("systemctl is-active losos-cloud.service")
 
 with subtest("lososd is told who may see the document, and opens nothing itself"):
     # From here on neither file can be opened from lososd's unit.

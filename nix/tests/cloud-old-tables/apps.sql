@@ -164,4 +164,7 @@ CREATE INDEX photo_faces_owner ON photo_faces (owner);
 CREATE INDEX photo_faces_file ON photo_faces (file_id);
 CREATE INDEX photo_faces_person ON photo_faces (person);
 CREATE INDEX dav_object_uid ON dav_object (collection, uid);
+INSERT INTO board VALUES(1,'Farmers market','31cc7c','notshared',NULL,0,1798115465,1798115465);
+INSERT INTO board_column VALUES(1,1,'To do',0,NULL),(2,1,'Done',1,'closed');
+INSERT INTO card VALUES(1,1,1,0,'Print the booth banner','',NULL,NULL,NULL,0,1798115465,1798115465,NULL);
 COMMIT;

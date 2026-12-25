@@ -261,8 +261,8 @@ pkgs.testers.nixosTest {
             " '2026-12-05T07:40:00Z', '2026-12-05T07:40:00Z' FROM issues WHERE number = 1;"
         )
         box.succeed(
-            "install -d /var/lib/losos-cloud"
-            " && sqlite3 /var/lib/losos-cloud/cloud.db < ${cloudBoards}"
+            "install -d /var/lib/losos-cloud && sqlite3 -cmd 'PRAGMA journal_mode = WAL' /var/lib/losos-cloud/cloud.db < ${cloudBoards}"
+            " && chown -R nobody: /var/lib/losos-cloud"
         )
         # The box boots with the import before LosOS Repos; here the boards
         # arrive later, so the unit runs by hand in the same order.
