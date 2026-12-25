@@ -8,12 +8,12 @@ slug: /manual/look-and-widgets
 
 ## Dein Board \{#your-board}
 
-Das Board der Übersicht fasst bis zu einer Handvoll Widgets. **Widget hinzufügen**
+Das Board der Übersicht fasst bis zu 12 Widgets. **Widget hinzufügen**
 öffnet die Galerie mit den drei [Widget-Typen](../types/widget-types). Du
 kannst jede Kachel nach vorn oder nach hinten schieben oder sie entfernen.
 Ein Widget, das scheitert, zeigt den Fehler in seiner Kachel, mit **Erneut
 versuchen**. Das Board gehört zu dem Browser, in dem du es angeordnet hast.
-Ein anderer Rechner sieht sein eigenes Board. Ein eingebautes Widget oder
+Ein anderer Rechner zeigt sein eigenes Board. Ein eingebautes Widget oder
 eines aus Messwerten hinzuzufügen ändert nichts auf der Box und startet
 nichts.
 
@@ -22,8 +22,8 @@ nichts.
 ## Einstellungen → Aussehen \{#settings--look}
 
 Diesen Bereich haben alle, die angemeldet sind. Der Hintergrund darauf
-gehört nur dir: Alle auf der Box wählen ihren eigenen, und deiner begleitet
-dich in jeden Browser, in dem du dich anmeldest, LosOS Cloud und LosOS Repos
+gehört nur dir: Alle auf der Box wählen ihren eigenen, und deiner erscheint in
+jedem Browser, in dem du dich anmeldest, LosOS Cloud und LosOS Repos
 eingeschlossen. Eine Änderung wirkt, sobald du sie speicherst, ohne
 Neuaufbau.
 
@@ -43,7 +43,7 @@ Neuaufbau.
 
 ## Die rote Linie unter Floskeln \{#the-red-line-under-stock-phrases}
 
-Die Weboberfläche verwendet die Schrift Slop Sans. Sie kennt abgedroschene
+Die Weboberfläche verwendet die Schrift Slop Sans. Sie erkennt abgedroschene
 englische Wendungen wie „let that sink in“ und unterstreicht sie rot, wo immer
 sie stehen: in dem, was du schreibst, in Nachrichten und Mails von anderen und
 auf den Wiki- und Forumseiten, die du veröffentlichst. Das macht die Schrift

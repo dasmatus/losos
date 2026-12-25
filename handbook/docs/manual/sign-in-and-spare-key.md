@@ -12,10 +12,9 @@ admin key, shown once during setup.
 
 ## Your sign-in name and password
 
-The wizard's password step asks for a sign-in name and a password. The
-person who finishes it becomes the box's first administrator. The same
-password also becomes the owner's password for LosOS Cloud, so one password
-opens both.
+The wizard's password step asks for a sign-in name and a password. The person
+who finishes it becomes the box's first administrator. The same password also
+becomes the owner's password for LosOS Cloud, so one password works for both.
 
 A sign-in name is lower case. It starts with a letter, then letters, digits,
 `.`, `_` or `-`, at most 32 characters. A new password needs at least 12
@@ -56,15 +55,15 @@ you out of a browser you have signed in with before.
 ## LosOS Cloud and LosOS Repos
 
 LosOS Cloud and LosOS Repos sign you in with LosOS Login too, on the box's own
-network and through the internet alike. Open either one signed out and you
-land on LosOS Login; sign in there once and both apps let you in, with no
+network and through the internet alike. Open either one signed out and LosOS
+Login opens; sign in there once and you are signed in to both apps, with no
 second password. Neither app shows a sign-in page of its own.
 
-The person who set up the box arrives in both apps as the owner's account,
-the one that holds the files and repositories from before. Anyone else gets
-an account of their own in each app the first time they open it, named
-after their sign-in name. Both apps show the full name from LosOS Login, and
-follow when you change it under [Your account](#your-account).
+The person who set up the box is signed in to both apps with the owner's
+account, the one that holds the files and repositories from before. Anyone
+else gets an account of their own in each app the first time they open it,
+named after their sign-in name. Both apps show the full name from LosOS Login,
+and show the new one when you change it under [Your account](#your-account).
 
 Nobody types an email address, not even the person who set up the box.
 Everyone's is their sign-in name at the box's [mail domain](mail#your-address),
@@ -146,8 +145,8 @@ Each person in the list has these buttons:
 - **Reset two-factor** removes their authenticator app and passkeys, for
   someone who lost a phone or a key. They sign in with their password
   alone until they add new ones. It shows only for someone who has one.
-- **Remove picture** and **Remove banner** take down a picture someone
-  else should not see. They show only for someone who has one.
+- **Remove picture** and **Remove banner** remove a picture someone else
+  should not see. They show only for someone who has one.
 - **Remove** stops them signing in, to the admin pages and to both apps, at
   once, and deletes their profile. Their accounts and files in LosOS Cloud
   and LosOS Repos stay on the box.
@@ -166,23 +165,23 @@ the spare key, which has no account.
 
 ![Your account: the profile at the top; the password and two-factor sign-in are further down.](../img/settings-account.png)
 
-- **Profile**: a picture, a banner, a colour, your pronouns and a line
-  about you. Everyone signed in to the box sees them next to your name: in
-  the top bar, on the Users pane and in the box's apps. Choose a picture or
-  banner, drag and zoom to the part you want, and choose **Use this**. The
-  box crops the picture again and saves it as a new file, so the place and
-  camera a photo was taken with stay on your device. Your sign-in name is
-  always shown beside the profile, so a picture cannot pass you off as
-  someone else. The colour you pick is also the accent of your own pages.
-  It colours buttons, links and the selected place in the sidebar, in the
-  admin pages, LosOS Cloud and LosOS Repos, with or without JavaScript. Until
-  you pick one, your pages stay teal.
+- **Profile**: a picture, a banner, a colour, your pronouns and a line about
+  you. Everyone signed in to the box sees them next to your name: in the top
+  bar, on the Users pane and in the box's apps. Choose a picture or banner,
+  drag and zoom to the part you want, and choose **Use this**. The box crops
+  the picture again and saves it as a new file, so the place and camera a
+  photo was taken with stay on your device. Your sign-in name is always shown
+  beside the profile, so nobody can use a picture to impersonate someone else.
+  The colour you pick is also the accent of your own pages. It colours
+  buttons, links and the selected place in the sidebar, in the admin pages,
+  LosOS Cloud and LosOS Repos, with or without JavaScript. Until you pick one,
+  your pages stay teal.
 - **Your details**: your full name. LosOS Cloud and LosOS Repos show the
   same one. Only an administrator can change your sign-in
   name.
-- **Password**: when you last changed it and when it runs out, if the box
-  has that rule. The list under the new password ticks off each rule as you
-  type. The new password opens LosOS Cloud and LosOS Repos too.
+- **Password**: when you last changed it and when it runs out, if the box has
+  that rule. The list under the new password ticks off each rule as you type.
+  The new password works for LosOS Cloud and LosOS Repos too.
 - **Two-factor sign-in**: your authenticator app and your passkeys. Add or
   remove them right here. Before a change the box asks for your password,
   unless you typed it in the last five minutes. With either one, LosOS Login
@@ -198,12 +197,13 @@ Sign-in rules**:
 - **Passwords run out**: a password lasts the number of days you set, from 1
   to 1200, counted from when each person last set it.
 
-Someone a rule catches is held. They still sign in, but the admin pages
-show them only **Your account**, with a note saying what to do, and LosOS
-Login keeps them out of LosOS Cloud and LosOS Repos. Once they choose a new password or
-add a second factor, the rest opens again. After a new second factor, LosOS
-Login asks for it once before the next page. A held person who opens LosOS Cloud or LosOS Repos sees a page that
-sends them to their account, which opens on the box's own network.
+Someone who does not meet a rule is held. They still sign in, but the admin
+pages show them only **Your account**, with a note saying what to do, and
+LosOS Login keeps them out of LosOS Cloud and LosOS Repos. Once they choose a
+new password or add a second factor, the rest opens again. After a new second
+factor, LosOS Login asks for it once before the next page. A held person who
+opens LosOS Cloud or LosOS Repos sees a page that sends them to their account,
+which opens on the box's own network.
 
 Before you require two-factor sign-in, add an authenticator app or a passkey
 to your own account. The box refuses the rule until you have one, so it
@@ -243,7 +243,7 @@ The game's rules, and how the box reads them:
 | Roman numerals multiply to 35 | Each unbroken run of those capitals is one number, so `V-VII` is 35 |
 | A sponsor | Pepsi, Starbucks or Shell |
 | A two-letter element | Written as in the periodic table, such as `He` |
-| Atomic numbers add up to 200 | Every element, left to right; two letters win over one, so `Co` is cobalt |
+| Atomic numbers add up to 200 | Every element, left to right; two letters take priority over one, so `Co` is cobalt |
 | Today's moon | The emoji of the moon's phase today, a day either way |
 | A leap year | Four digits in a row, from 1000 on |
 | 🥚, 🏋️ and three 🐛 | The emoji itself |
@@ -252,9 +252,9 @@ The game's rules, and how the box reads them:
 | A prime length | The number of characters is a prime |
 
 :::warning[Harder is not always stronger]
-A password people cannot remember ends up on a note beside the screen, and an
-emoji is hard to type on some devices. A long minimum does more for safety
-than the game's rules do.
+A password people cannot remember gets written on a note beside the screen,
+and an emoji is hard to type on some devices. A long minimum does more for
+safety than the game's rules do.
 :::
 
 ## The spare admin key
@@ -300,7 +300,8 @@ opens only your own account.
 
 ## The claim window
 
-A fresh box has no owner. The first browser on the LAN to finish the wizard
-becomes the owner and its first administrator, and the window closes. So run
-the wizard soon after the install, on a network you trust. Nothing outside
-the LAN can claim a box, and only a reinstall lets anyone claim it again.
+A new box has no owner. The first browser on the LAN to finish the wizard
+becomes the owner and its first administrator, and after that nobody else can
+claim the box. So run the wizard soon after the install, on a network you
+trust. Nothing outside the LAN can claim a box, and only a reinstall lets
+anyone claim it again.

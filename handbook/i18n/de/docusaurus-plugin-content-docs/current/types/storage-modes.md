@@ -20,7 +20,7 @@ woandershin. Die Festplatte hat zwei Teile:
 ![Der Bereich Speicher: die Festplatte der Box und der für später zurückgehaltene Platz, mit Reserve nutzen.](@site/docs/img/storage-de.png)
 
 - der **belegte Platz** von LosOS Cloud, LosOS Repos und dem System;
-- die **Reserve**, der Teil, den der Installer zurückgehalten hat. Der
+- die **Reserve**, der Teil, den der Installer ungenutzt gelassen hat. Der
   Bereich Speicher kann ihn jederzeit belegen; siehe
   [Festplatte vergrößern](../manual/disk-growth).
 
@@ -43,7 +43,7 @@ kann die Box selbst Platz im Pool belegen. Drei Dinge gelten:
 - Teilen über den edge-gerouteten Pool braucht eine erreichbare Edge. Ohne
   eine verweigert die Box den Schalter; ein Docker-Swarm-Mesh im LAN kann
   trotzdem ohne Edge starten oder beitreten.
-- Der Schalter sitzt im Bereich **Markt**, weil Festplatte verleihen und
+- Der Schalter ist im Bereich **Markt**, weil Festplatte verleihen und
   dafür bezahlt werden eine einzige Entscheidung ist. Er funktioniert
   unabhängig davon, ob die Edge dieser Box den Markt anbietet.
 
@@ -89,7 +89,7 @@ führt Arbeit anderer Leute nur aus, wenn beides gilt:
 2. die Box ist untätig.
 
 Auslastung kann das Zeitfenster früher schließen; außerhalb der Stunden kann
-nichts es öffnen. Alles Unbekannte zählt als ausgelastet. Die Edge beurteilt
-das Zeitfenster in der eigenen Zeitzone deiner Box, sodass ein Fenster von
+nichts es öffnen. Alles Unbekannte zählt als ausgelastet. Die Edge prüft das
+Zeitfenster in der eigenen Zeitzone deiner Box, sodass ein Fenster von
 23:00 bis 07:00 auch über die Umstellung auf Sommer- oder Winterzeit hinweg
 23:00 bis 07:00 bleibt.

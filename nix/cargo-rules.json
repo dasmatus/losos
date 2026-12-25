@@ -1600,8 +1600,6 @@
       "long-doc-comment": 1
     },
     "backend/src/textsearch/index.rs": {
-      "constant": 3,
-      "free-function": 3,
       "long-doc-comment": 1
     },
     "backend/src/textsearch/mod.rs": {

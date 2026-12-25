@@ -21,9 +21,9 @@ stroje.
 ## Kto to môže používať
 
 Box ponúka stroje, na prenájom aj na hosťovanie, len vtedy, keď zdieľa svoj
-disk so sieťou mesh. Box, ktorý nezdieľa, vidí jednu sivú vetu a odkaz na
-panel Trh, kde je prepínač zdieľania disku. Zapnite tam zdieľanie, použite
-zmenu a stránka Stroje ponúkne formulár.
+disk so sieťou mesh. Na boxe, ktorý nezdieľa, stránka ukazuje jednu sivú vetu
+a odkaz na panel Trh, kde je prepínač zdieľania disku. Zapnite tam zdieľanie,
+použite zmenu a stránka Stroje ponúkne formulár.
 
 ## Prenájom
 

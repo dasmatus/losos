@@ -68,8 +68,9 @@ kommen als Kommentare darunter an, und eine Antwort, die ihr Autor löscht,
 verschwindet auch hier.
 
 Jede Anfrage zwischen Servern ist signiert. Die Box nimmt eine Aktivität nur
-an, wenn ihre Signatur zum Schlüssel des Kontos passt, von dem sie kommen
-will, und sie ruft nie Adressen in deinem eigenen Netz im Auftrag anderer ab.
+an, wenn ihre Signatur zum Schlüssel des Kontos passt, das als Absender
+angegeben ist, und sie ruft nie Adressen in deinem eigenen Netz im Auftrag
+anderer ab.
 
 ## Andere Apps
 

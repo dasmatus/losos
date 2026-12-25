@@ -21,7 +21,7 @@ Import the `nixosModules.edge` flake output into the VPS configuration and set
 - `losos.edgeGateway.landing.hosts` (default `edge.<publicDomain>`) are the names
   people type into a browser that are neither a box nor the registrar. Each
   gets its own certificate and redirects to `losos.edgeGateway.landing.url`, the
-  handbook, instead of a bare 404 under a self-signed certificate. Each needs
+  handbook, instead of answering 404 with a self-signed certificate. Each needs
   a DNS record that reaches the edge.
 - `losos.edgeGateway.tenants` is the allow-list of appliances, each with a hostname
   and a token file. The registrar creates routes and certificates only for
@@ -35,8 +35,8 @@ Import the `nixosModules.edge` flake output into the VPS configuration and set
   an owner reports a stolen box. [TPM and the disk key](../reference/tpm.md)
   has the box side.
 
-`losos-registrar` keeps the tunnel server's file in step with the registered
-appliances, and Traefik finds them through the registrar.
+`losos-registrar` writes the registered appliances into the tunnel server's
+file, and Traefik finds them through the registrar.
 
 ## How Traefik finds the boxes
 
@@ -69,7 +69,7 @@ names.
 ## When a box can't be reached
 
 When Traefik cannot reach a box, the visitor sees an error page from the
-edge instead of a bare "Bad Gateway". The box may be switched off,
+edge instead of only the text "Bad Gateway". The box may be switched off,
 restarting or offline, or its tunnel may be down. The page is served in
 English, Slovak or German to match the browser's language, while keeping
 status 502 (or 504 on timeout).
@@ -120,17 +120,17 @@ working. A newer box calls them when an edge has no GraphQL yet.
 ## The tunnel
 
 The box keeps one QUIC connection to the edge, on UDP port 2333
-(`losos.edgeGateway.tunnelBindPort`). Each visitor's connection travels as its own
-stream inside it, so a slow download does not hold up other requests, a new
+(`losos.edgeGateway.tunnelBindPort`). Each visitor's connection is its own
+stream inside it, so a slow download does not delay other requests, a new
 request needs no new handshake, and the connection survives the box's
 address changing. The box only dials out, so it works behind NAT and
 carrier-grade NAT with no port forward. A keepalive every 10 seconds holds
 the NAT mapping open.
 
-Where a network drops UDP, the box gives QUIC five seconds and then dials
+Where a network drops UDP, the box tries QUIC for five seconds and then dials
 the same port over TCP: TLS 1.3 with the same certificate, carrying HTTP/2
-streams. It tries QUIC again every five minutes and moves back when it gets
-through. The edge's firewall opens the port for both.
+streams. It tries QUIC again every five minutes and switches back when it
+connects. The edge's firewall opens the port for both.
 
 ## Tunnel encryption
 
@@ -159,15 +159,15 @@ sign-ins, files or pages. This is on by default
    in `/var/lib/losos-public-tls/live/<name>/`.
 2. The box's heartbeat lists the names it holds a valid certificate for.
    Until the first one is there, the edge keeps ending TLS as before, so the
-   move costs no downtime.
+   switch causes no downtime.
 3. For those names the edge drops its own TLS router and keeps a TCP router
    with `HostSNI` and passthrough. It asks for no certificate of its own.
 4. On the box, nginx reads the first bytes of each tunnel connection: TLS
    goes to the box's own certificate, plain HTTP (the challenges, an older
    edge) to port 80 as before. The admin UI stays LAN-only on both.
 
-Once a box has asked for passthrough, a certificate that lapses does not
-hand TLS back to the edge. Visitors then see a certificate warning until
+Once a box has asked for passthrough, a certificate that lapses does not make
+the edge end TLS again. Visitors then see a certificate warning until
 the box renews it.
 
 Every hour the box also opens each of its names from outside, through
@@ -181,7 +181,7 @@ in the public Certificate Transparency logs.
 
 What the edge still sees: the name each visitor asks for, when, and how
 much data passes. It also learns the box's home address from the tunnel.
-Passthrough costs three things on the box's names: the offline page,
+With passthrough, three things do not work on the box's names: the offline page,
 HTTP/3, and Encrypted Client Hello, since each of them needs the edge to
 hold the keys. The edge's own names keep all three.
 
@@ -249,13 +249,13 @@ domain (one VLAN). An edge that is not on that LAN is reached only if you
 set `losos.edgeGateway.registrarUrl` yourself; there is no default host.
 :::
 
-`nix/demo/edge-lan/run.ts` stands this whole arrangement up on one machine as VMs
-on a virtual switch: the edge, which is also the LAN's router, and two boxes
-installed from the ISO. It walks through the verification checklist
+`nix/demo/edge-lan/run.ts` starts all of this on one machine as VMs on a
+virtual switch: the edge, which is also the LAN's router, and two boxes
+installed from the ISO. It runs the verification checklist
 (`nix/demo/edge-lan/CHECKLIST.md`). With no edge, both boxes refuse edge-routed
-sharing, though they can still form a LAN Swarm. The edge appears, and both
-find it and allow sharing. The edge goes away, they refuse again, and it comes
-back. Its README says which parts stand in for what on a real site, and what
+sharing, though they can still form a LAN Swarm. The edge starts, and both find
+it and allow sharing. The edge stops, they refuse again, and it starts again.
+The demo's README says which part corresponds to what on a real site, and what
 the pooled-storage steps still need.
 
 ## Several edges: federation
@@ -279,7 +279,7 @@ What a box asks of an edge:
 
 - **A passport.** The edge's owner signs a short statement with their
   OpenPGP key: the edge's URL, the edge's own Ed25519 key (made on the edge;
-  the private half never leaves it), where the owner's share of the fee goes
+  the private key never leaves it), where the owner's share of the fee goes
   on each network, and an expiry. The box checks the signature and the key
   (self-signatures, not revoked, not expired) and shows the key's user id as
   the edge's owner.
@@ -297,24 +297,25 @@ What a box asks of an edge:
   before the registrar starts, and PCR 15 cannot be reset, so the quote shows
   the settings that boot started with.
 - **Its own TLS key.** The edge signs, with the key the quote is bound to,
-  the TLS key its front door serves for its URL. The box sends the
-  attestation and every market request with that key pinned, so a machine
-  in between that ends TLS with any other key and passes the checks on to a
-  real gateway gets no answer, and the market goes only to the edge at the
-  box's configured URL. A renewed certificate with a new key holds the
-  market until the next scan checks the edge again.
+  the TLS key it serves for its URL. The box sends the attestation and every
+  market request with that key pinned, so a machine in between that ends TLS
+  with any other key and passes the checks on to a real gateway gets no answer,
+  and the market goes only to the edge at the box's configured URL. After a
+  renewal with a new key, the box sends no market requests until the next scan
+  checks the edge again.
 
-Two round trips carry it: `GET /passport?nonce=<hex>` and
-`POST /passport/attest`. The box's half is `backend/access/src/gateway/check.rs`,
-the edge's half `edge/registrar/src/gateway.rs`.
+The check takes two requests: `GET /passport?nonce=<hex>` and
+`POST /passport/attest`. The box's code is in
+`backend/access/src/gateway/check.rs`, the edge's in
+`edge/registrar/src/gateway.rs`.
 
 The result is `official` per edge on `GET /api/edge`, with the gateway's
 state beside it, and a sign beside each edge's name on the Mesh pane: a
 check for a checked edge gateway, with its owner and image in the tooltip; a
 warning for any other edge, with a tooltip listing what that edge cannot do
-for the box; a stop sign for an edge the box caught tampered. A box may have
-several edges in reach. Sharing works through any of them, trading only
-through a checked one. While none is in reach, the market relay answers
+for the box; a stop sign for an edge on which the box detected tampering. A box
+may have several edges in reach. Sharing works through any of them, trading
+only through a checked one. While none is in reach, the market relay answers
 `{available: false, reason: "noOfficialEdge"}` and refuses every action with
 409 `officialEdgeRequired`. Nothing leaves the box.
 
@@ -326,8 +327,8 @@ changed after the edge booted, or firmware that started a program outside
 the published image, disables the edge
 on that box for good, by its URL, its TPM and its owner's key, in
 `/var/lib/losos/gateways.json`. The box then uses that edge for nothing,
-sharing included. A checked edge gateway is believed for ten minutes before the
-box asks again.
+sharing included. The result of a passed check is valid for ten minutes, then
+the box checks again.
 
 The owner of an edge claims it with `POST /passport/settings`, signed with
 their OpenPGP key (`losos-registrar passport statement` prints the text to
@@ -365,13 +366,12 @@ losos.edgeGateway.dns = {
 The registrar renders the zone file on every reconcile and Knot serves it on
 port 53, which the module opens. A path unit reloads Knot when the file
 changes. The zone carries SOA, NS and glue, every tenant hostname that falls
-inside the zone, and one name per box the market vouches for (it has a
-payout address or coin key):
-16 hex characters of a SHA-256 of the box UUID. Every name resolves to the
-edge, because that is where Traefik and the tunnel are. A box's own address
-never appears in public DNS, and neither does a UUID.
-The serial is the Unix time of the change, or one more than the previous
-serial if that is larger.
+inside the zone, and one name per box that the market can pay (it has a payout
+address or coin key): 16 hex characters of a SHA-256 of the box UUID. Every
+name resolves to the edge, because that is where Traefik and the tunnel are. A
+box's own address never appears in public DNS, and neither does a UUID. The
+serial is the Unix time of the change, or one more than the previous serial if
+that is larger.
 
 The operator delegates the zone once, at the registrar of the parent domain:
 
@@ -384,13 +384,12 @@ ns1.boxes.losos.dasmat.us.  AAAA 2001:db8::7
 The zone is signed with DNSSEC ([below](#wallets-at-box-names)). Publish
 its DS record at the same registrar, so resolvers trust the signatures:
 `keymgr <zone> ds` on the edge prints it. Until the DS is there, resolvers
-treat the zone as unsigned, and a browser has no reason to trust the ECH key
-below either.
+treat the zone as unsigned, and the ECH key below cannot be validated either.
 
 :::note[Only on a claimed gateway]
-The zone needs `losos.edgeGateway.passport.enable`, and nothing is handed out until
-the edge's owner has claimed it, with settings signed by the owner's key and
-measured at this boot. Before that the zone is only SOA, NS and glue, and
+The zone needs `losos.edgeGateway.passport.enable`, and no names are assigned
+until the edge's owner has claimed it, with settings signed by the owner's key
+and measured at this boot. Before that the zone is only SOA, NS and glue, and
 `/domains/*` answers 503.
 :::
 
@@ -406,8 +405,8 @@ mattbox IN HTTPS 1 . alpn="h3,h2" ech="AEz+DQBI…"
 A browser that finds the record encrypts the part of its TLS hello that names
 the box, and shows the network only the edge's public name,
 `register.<publicDomain>` unless `losos.edgeGateway.dns.ech.publicName` names
-another. Someone watching the line sees that the browser went to the edge,
-not which box it asked for. ECH is on with the zone
+another. Someone who records the network traffic sees that the browser
+connected to the edge, not which box it asked for. ECH is on with the zone
 (`losos.edgeGateway.dns.ech.enable`), and the module refuses a zone without DNSSEC
 or without ECH: an unsigned record could be changed on its way to the
 browser.
@@ -420,7 +419,7 @@ the key. No released Traefik can do that yet, so an edge with the zone runs
 Traefik built from its ECH change (`nix/traefik-ech.nix`), which serves no
 dashboard.
 
-A box holds an official edge to this. An edge that passes every gateway
+A box requires this of an official edge. An edge that passes every gateway
 check stays trusted only at an `https://` URL whose name has an HTTPS record
 that validates under DNSSEC and carries an ECH key. lososd asks `delv` on
 every scan, which validates from the DNS root's key itself, and lists an edge
@@ -437,16 +436,16 @@ turns the check off, or points it at another resolver and trust anchor.
 `nix/tests/edge-dns.nix` (`losos-edge-dns`) reads the key from the signed
 HTTPS record, validates it with `delv`, and opens TLS to a box's name with
 Go's ECH client. Traefik accepts ECH, the captured hello carries only the
-public name, and a key Traefik does not hold is turned down.
+public name, and a key Traefik does not hold is rejected.
 `losos-ctl edge-domain` passes a box's name, finds no key at a name the zone
-proves absent, validates nothing from a trust anchor that does not match,
-and refuses plain HTTP.
+proves absent, validates nothing from a trust anchor that does not match, and
+refuses plain HTTP.
 :::
 
 A box that ends TLS itself gets no HTTPS record at its names, because only
 the holder of the ECH key can decrypt the hello and the edge passes that
-box's connections through unopened. Its name then travels in the clear in
-the TLS hello, as it did before ECH.
+box's connections through unopened. Its name is then unencrypted in the TLS
+hello, as it did before ECH.
 
 ### Custom domains
 
@@ -482,9 +481,9 @@ its session cookie a domain for each of those names
 name a request came by, so they need no list.
 
 A box behind a local edge gets its domains routed too, through that local
-edge, once it has vouched for the local edge with a relay pass and joined
-this edge's mesh. The registrar keeps those routes itself, in
-`relay-routes.json` beside its registry. [Edge
+edge, once it has sent the local edge a relay pass and joined this edge's mesh.
+The registrar keeps those routes itself, in `relay-routes.json` beside its
+registry. [Edge
 federation](edge-federation.md#custom-domains-behind-a-local-edge) has the
 details and `losos.edgeGateway.dns.relayRoutes`.
 
@@ -515,7 +514,7 @@ Ethereum mainnet, ENS's DNSSEC gateway fetches the TXT record, a contract
 checks the signatures up to the DNS root, and `dnsname.ens.eth`, ENS's first
 DNS resolver, answers the address. It answers `addr` ABI-encoded, the way
 every wallet decodes it. Its successor, `2.dnsname.ens.eth`, reads per-chain
-keys (`a[e8453]=…`) but answers a bare 20 bytes, which viem's default lookup
+keys (`a[e8453]=…`) but answers 20 raw bytes, which viem's default lookup
 and ethers fail to decode, so a buyer's wallet would find nothing. The box's
 wallet is one address on every EVM network, so the Ethereum answer is the one
 to give. `{}` unbinds.
@@ -532,22 +531,23 @@ ECDSA P-256 with keys in `/var/lib/knot`. Resolvers trust the signatures once
 the parent zone publishes the zone's DS record, which `keymgr <zone> ds`
 prints on the edge. Publish it next to the NS records above.
 
-Knot answering is not a wallet finding the name. While a wallet is bound,
-the reconciler asks the DNS-over-HTTPS resolver (`losos.edgeGateway.dns.checkUrl`)
-for the TXT record at each of the box's names, as ENS's gateway would, and
-reports it per name in `wallet.published`: `found` once the record validates
-(the resolver's AD bit), `unsigned` while the parent zone publishes no DS,
-`missing` while it does not delegate the zone, `other` while a resolver still
-holds an older record. A name not found yet is looked up again every half
-minute, a found one hourly. The Network pane shows it beside each name.
+When Knot answers, a wallet may still not find the name. While a wallet is
+bound, the reconciler asks the DNS-over-HTTPS resolver
+(`losos.edgeGateway.dns.checkUrl`) for the TXT record at each of the box's
+names, as ENS's gateway would, and reports it per name in `wallet.published`:
+`found` once the record validates (the resolver's AD bit), `unsigned` while the
+parent zone publishes no DS, `missing` while it does not delegate the zone,
+`other` while a resolver still holds an older record. A name not found yet is
+looked up again every half minute, a found one hourly. The Network pane shows
+it beside each name.
 
 The box's own wallet resolves names through the relay its chain reads use
 (`/api/market/rpc` with `network: "ens"`). A DNS name's lookup has an
 offchain step (EIP-3668): the resolver reverts with the gateway's URL, the
 page sends `ens_ccipRead` with the sender and the calldata, and the edge
 posts them to `https://dnssec-oracle.ens.domains/`, the only gateway it asks,
-and hands back the answer, which the contract checks. The admin page's CSP
-still lets it talk to its own box and nothing else.
+and returns the answer, which the contract checks. The admin page's CSP still
+lets it connect to its own box and nothing else.
 
 An owner's own domain gets the same record shown in the pane, to add at the
 domain itself. While a wallet is bound, each check also looks up TXT at the
@@ -562,11 +562,11 @@ Knot over UDP and TCP, binds a wallet and validates its signed record with
 `delv` from the zone's DS. `nix/tests/box-wallet-name.nix`
 (`losos-box-wallet-name`) adds a box with LosOS Login and a laptop: the owner
 binds the wallet in Chromium on the Network pane, through lososd, and the
-record validates. A stand-in for public DNS on the edge then answers
-nothing, an unsigned record and a validated one as the test delegates the
-zone and publishes its DS, and the pane follows each step.
-`edge/registrar/tests/domains.rs` drives the claim and wallet flows against a
-real registrar and a fake DNS-over-HTTPS server.
+record validates. A test server that replaces public DNS on the edge then
+answers nothing, an unsigned record and a validated one as the test delegates
+the zone and publishes its DS, and the pane shows the new state after each
+step. `edge/registrar/tests/domains.rs` runs the claim and wallet flows against
+a real registrar and a fake DNS-over-HTTPS server.
 `admin-ui/app/tests/ens.unit.ts` replays, through the relay, a DNS name's
 lookup recorded from Ethereum mainnet and ENS's gateway.
 :::

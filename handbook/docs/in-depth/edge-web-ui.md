@@ -52,8 +52,8 @@ If it says the edge does not manage boxes, `losos.edgeGateway.manage.enable` is 
 
 ![The edge's list of boxes: two managed here, one whose owner has not switched it on.](../img/edge-manage-boxes.png)
 
-**Boxes** lists every box the edge routes, by its name, with when the edge
-last heard from it. The list refreshes every 10 seconds.
+**Boxes** lists every box the edge routes, by its name, with the time of its
+last heartbeat. The list refreshes every 10 seconds.
 
 - **Managed here** means the box's owner turned on **Let the company edge
   manage this box** on the box's Mesh page. **Manage** opens the box.
@@ -61,21 +61,21 @@ last heard from it. The list refreshes every 10 seconds.
   not change it. Ask the owner if the company needs to.
 
 A box says on each heartbeat whether its owner allows it, so a change on the
-box shows here within one heartbeat. A box that stops sending heartbeats drops
-off the list.
+box shows here within one heartbeat. A box that stops sending heartbeats is
+removed from the list.
 
 ## Edge settings
 
-On an [edge gateway](edge-federation.md), **Edge settings** holds the
-edge's own choices. Until the gateway is claimed, claim it with an
+On an [edge gateway](edge-federation.md), **Edge settings** holds the settings
+of the edge itself. Until the gateway is claimed, claim it with an
 owner-signed settings file first.
 
 Every field may be left empty; an empty field keeps the published image's
 value. Fields already set in the current owner-signed settings are filled
 in, and each field shows the image's default.
 
-- **Drop a silent box after (seconds)** is how long a box may stay silent
-  before its routes go.
+- **Drop a silent box after (seconds)** is how long a box may send no
+  heartbeat before its routes are removed.
 - **Re-check routes every (seconds)** is how often the edge re-checks its
   routes.
 - **Market** applies where the published image runs the market: market fee
@@ -139,10 +139,11 @@ rebuild until it finishes.
 
 ## What the edge cannot do
 
-Each call from the page travels through the box's own tunnel to the box, and
-the box decides. It answers only when the call carries the box's tunnel
-token and the owner's switch names this edge. Then it lets the edge reach the
-apps settings and the AI switches, and read what any signed-in page reads, nothing else.
+Each call from the page goes through the box's own tunnel to the box, and
+the box decides. It answers only when the call contains the box's tunnel token
+and the owner's switch names this edge. Then it lets the edge reach the apps
+settings and the AI switches, and read what any signed-in page reads, nothing
+else.
 
 So the edge cannot:
 
@@ -152,9 +153,9 @@ So the edge cannot:
 - lend the box's memory to AI models, or choose the model the box runs;
 - turn the switch on, or keep it on after the owner turns it off.
 
-A changed page on the edge gets no further, because the box checks every call
-itself. The switch belongs to the edge the box used when the owner turned it
-on. If the box later moves to another edge, that edge does not inherit it.
-When the owner turns the switch off, the edge's next call is refused, and the
-box shows as **Not switched on** after its next heartbeat. A box's page that
-is open at that moment says the box refused the edge.
+A changed page on the edge gets no more access, because the box checks every
+call itself. The switch belongs to the edge the box used when the owner turned
+it on. If the box later moves to another edge, the switch does not apply to
+that edge. When the owner turns the switch off, the edge's next call is
+refused, and the box shows as **Not switched on** after its next heartbeat. A
+box's page that is open at that moment says the box refused the edge.
