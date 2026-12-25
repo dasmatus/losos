@@ -16,7 +16,7 @@ import { useT } from "@/lib/i18n-react";
 import { formatBytes } from "./format";
 
 /* Add disk (Settings → Storage). The box lists every whole disk and says which
- * are blank (backend/src/add_disk.rs); only those can be picked. The others
+ * are blank (backend/state-core/src/add_disk.rs); only those can be picked. The others
  * are shown with the box's sentence, so "why not this one?" has an answer.
  * pvcreate wipes the disk it is given, so the button stays off until the
  * disk's name is typed back exactly, and the box checks that again and

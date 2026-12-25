@@ -691,10 +691,10 @@ async fn the_market_takes_the_mode_of_its_networks() {
     let (status, body) = confirm(&edge, &order_id, &tx(1)).await;
     assert_eq!(status, 204, "{body}");
     assert_eq!(status_of(&edge, &order_id).await, "paid");
+    wait_volume(&edge, &order_id).await;
     sends_nothing(&chain).await;
-    let ledger = aged(ledger(&edge), 31 * DAY + 60);
-    edge.shutdown().await;
-    let edge = start("usdc-mode-later", &url, Some(&ledger)).await;
+    let swarm = mesh(true).await;
+    let edge = later(edge, "usdc-mode-later", &url, 31 * DAY + 60, swarm).await;
     assert_eq!(wait_sent(&chain, 1).await, [(RELEASE.to_string(), 1)]);
     mine_sent(&chain, "0x1");
     wait_step(&edge, &order_id, "released").await;

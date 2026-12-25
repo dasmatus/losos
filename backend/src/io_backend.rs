@@ -15,9 +15,10 @@ mod market_call;
 mod turns;
 
 use crate::app_repo::Kept;
+use crate::edge::{Limit, MarketGate, PathEnv, Present};
 use crate::losos::Losos;
 use crate::model::State;
-use crate::overrides::DEFAULT_OVERRIDES_NIX;
+use crate::overrides::Overrides;
 use crate::supervisor;
 use anyhow::Context;
 use config_health::ConfigHealth;
@@ -79,12 +80,9 @@ impl Paths {
             flake_ref: env_or("LOSOS_FLAKE", "/etc/nixos#install"),
             config_dir: PathBuf::from(env_or(
                 "LOSOS_CONFIG_DIR",
-                crate::config_repo::DEFAULT_CONFIG_DIR,
+                crate::config_repo::RepoDefault::ConfigDir.as_str(),
             )),
-            options_file: PathBuf::from(env_or(
-                "LOSOS_OPTIONS_FILE",
-                crate::options::DEFAULT_OPTIONS_FILE,
-            )),
+            options_file: PathBuf::from(env_or("LOSOS_OPTIONS_FILE", "/etc/losos/options.json")),
         }
     }
 
@@ -98,7 +96,7 @@ impl Paths {
         self.state_dir.join("user-apps.json")
     }
 
-    /// One app's data. The id is checked (`user_apps::is_app_id`) before
+    /// One app's data. The id is checked (`user_apps::Name::is_app_id`) before
     /// it gets here, so it is a file name.
     pub(crate) fn app_data_file(&self, id: &str) -> PathBuf {
         self.state_dir.join("user-apps").join(format!("{id}.json"))
@@ -414,21 +412,21 @@ impl FileCodeStore {
 /// open (resolved down), or resolved refused or dropped the browse (one too
 /// old to browse answers `MethodNotFound`). The caller reports that as
 /// unsearched rather than empty. `Some` of what was found otherwise, which
-/// is empty when nothing answered inside [`crate::edge::BROWSE_SETTLE`]: resolved sends no
+/// is empty when nothing answered inside [`crate::edge::Wait::Settle`]: resolved sends no
 /// reply at all until it sees an instance, and with `MulticastDNS` off on
 /// every link it stays silent the same way, so silence reads as a LAN with
 /// no edge on it.
 ///
 /// The browse listens for the settle window and takes the instances still
 /// present; each is then resolved on a connection of its own, inside the
-/// [`crate::edge::BROWSE_TIMEOUT_SECS`] ceiling. Every read has a timeout, so
+/// [`crate::edge::Wait::Browse`] ceiling. Every read has a timeout, so
 /// a resolved that accepts a call and never answers costs the scan the
 /// ceiling and no more.
 fn browse_lan() -> Option<Vec<crate::edge::Advert>> {
     browse_lan_at(
-        Path::new(crate::edge::RESOLVE_SOCKET),
-        crate::edge::BROWSE_SETTLE,
-        std::time::Duration::from_secs(crate::edge::BROWSE_TIMEOUT_SECS),
+        Path::new(crate::edge::Lan::ResolveSocket.as_str()),
+        crate::edge::Wait::Settle.duration(),
+        crate::edge::Wait::Browse.duration(),
     )
 }
 
@@ -440,8 +438,6 @@ fn browse_lan_at(
     settle: std::time::Duration,
     ceiling: std::time::Duration,
 ) -> Option<Vec<crate::edge::Advert>> {
-    use crate::edge::{self, Present};
-
     let started = std::time::Instant::now();
     let settle = started + settle;
     let ceiling = started + ceiling;
@@ -455,7 +451,7 @@ fn browse_lan_at(
     };
     if let Err(e) = browser.send(
         "io.systemd.Resolve.BrowseServices",
-        &edge::browse_parameters(),
+        &Present::browse_parameters(),
         true,
     ) {
         tracing::info!(error = %e, "the browse could not be sent to systemd-resolved; the LAN was not searched");
@@ -467,7 +463,7 @@ fn browse_lan_at(
             // The settle window is over: what is present now is the answer.
             Ok(None) => break,
             Ok(Some(Ok(reply))) => {
-                edge::apply_browse(&mut present, &reply.parameters);
+                present.apply(&reply.parameters);
                 // A browse never ends by itself; a last reply means resolved
                 // closed it, and what it reported so far still stands.
                 if !reply.continues {
@@ -489,7 +485,7 @@ fn browse_lan_at(
     drop(browser);
 
     let mut adverts = Vec::new();
-    for instance in edge::to_resolve(&present) {
+    for instance in present.to_resolve() {
         if std::time::Instant::now() >= ceiling {
             tracing::info!(name = %instance.name, "the browse ran out of time before this edge was resolved");
             break;
@@ -513,14 +509,14 @@ fn resolve_instance(
     let reply = VarlinkConn::open(socket, deadline).and_then(|mut conn| {
         conn.send(
             "io.systemd.Resolve.ResolveService",
-            &crate::edge::resolve_parameters(instance),
+            &instance.resolve_parameters(),
             false,
         )?;
         conn.receive(deadline)
     });
     match reply {
         Ok(Some(Ok(reply))) => {
-            let advert = crate::edge::advert_from_resolved(&instance.name, &reply.parameters);
+            let advert = crate::edge::Resolved::advert(&instance.name, &reply.parameters);
             if advert.is_none() {
                 tracing::info!(name = %instance.name, parameters = %reply.parameters, "systemd-resolved's answer for this edge is not usable; skipped");
             }
@@ -544,8 +540,8 @@ fn resolve_instance(
 }
 
 /// One connection to systemd-resolved's Varlink socket
-/// ([`crate::edge::RESOLVE_SOCKET`] outside the tests). The framing and the
-/// meaning of a reply are in `edge.rs`, where they are tested; this is only
+/// ([`crate::edge::Lan::ResolveSocket`] outside the tests). The framing and the
+/// meaning of a reply are in edge-core's `varlink.rs`, with their tests; this is only
 /// the socket.
 struct VarlinkConn {
     reader: std::io::BufReader<std::os::unix::net::UnixStream>,
@@ -582,7 +578,7 @@ impl VarlinkConn {
     ) -> std::io::Result<()> {
         self.reader
             .get_mut()
-            .write_all(&crate::edge::varlink_call(method, parameters, more))
+            .write_all(&crate::edge::Varlink::call(method, parameters, more))
     }
 
     /// The next message by `deadline`: `Ok(None)` when none came in time,
@@ -601,7 +597,7 @@ impl VarlinkConn {
         self.reader.get_ref().set_read_timeout(Some(left))?;
         let mut message = Vec::new();
         let read = (&mut self.reader)
-            .take(crate::edge::VARLINK_MAX_MESSAGE)
+            .take(Limit::VarlinkMessage.bytes())
             .read_until(0, &mut message);
         match read {
             // A timed-out read is EAGAIN on Linux; TimedOut is what the
@@ -622,7 +618,7 @@ impl VarlinkConn {
             )),
             Ok(_) => {
                 message.pop();
-                Ok(Some(crate::edge::parse_varlink_reply(&message)))
+                Ok(Some(crate::edge::VarlinkReply::parse(&message)))
             }
         }
     }
@@ -643,7 +639,7 @@ fn edge_probe(url: &str) -> Option<EdgeProbe> {
     let start = std::time::Instant::now();
     let out = std::process::Command::new("curl")
         .args(["--silent", "--show-error", "--fail"])
-        .args(["--max-time", &crate::edge::PROBE_TIMEOUT_SECS.to_string()])
+        .args(["--max-time", &crate::edge::Wait::Probe.secs().to_string()])
         .args(["--max-redirs", "0"])
         .arg(format!("{url}/health"))
         .stdin(std::process::Stdio::null())
@@ -653,7 +649,7 @@ fn edge_probe(url: &str) -> Option<EdgeProbe> {
             let latency_ms = u32::try_from(start.elapsed().as_millis()).unwrap_or(u32::MAX);
             Some(EdgeProbe {
                 latency_ms,
-                version: crate::edge::parse_health_version(&String::from_utf8_lossy(&out.stdout)),
+                version: crate::edge::Health::version(&String::from_utf8_lossy(&out.stdout)),
             })
         }
         Ok(_) => None,
@@ -675,7 +671,7 @@ impl CurlWire {
         let mut cmd = std::process::Command::new("curl");
         cmd.args(["--silent", "--show-error"])
             .args(["--max-redirs", "0"])
-            .args(["--max-filesize", &crate::edge::GATEWAY_BODY_MAX.to_string()])
+            .args(["--max-filesize", &Limit::GatewayBody.bytes().to_string()])
             .args(["--write-out", "\n%{http_code}"])
             .args(args)
             .stdout(std::process::Stdio::piped())
@@ -703,7 +699,7 @@ impl CurlWire {
 
 impl crate::edge::Wire for CurlWire {
     fn hello(&self, url: &str, nonce: &str) -> Result<Option<String>, String> {
-        let deadline = crate::edge::PROBE_TIMEOUT_SECS.to_string();
+        let deadline = crate::edge::Wait::Probe.secs().to_string();
         let target = format!("{url}/passport?nonce={nonce}");
         match Self::run(&["--max-time", &deadline, &target], None)? {
             (200, body) => Ok(Some(body)),
@@ -797,7 +793,7 @@ fn vetter() -> &'static Mutex<crate::edge::Vetter> {
 fn edge_describe(url: &str) -> Option<crate::edge::Described> {
     let out = std::process::Command::new("curl")
         .args(["--silent", "--show-error", "--fail"])
-        .args(["--max-time", &crate::edge::PROBE_TIMEOUT_SECS.to_string()])
+        .args(["--max-time", &crate::edge::Wait::Probe.secs().to_string()])
         .args(["--max-redirs", "0"])
         .args(["--max-filesize", "65536"])
         .arg(format!("{url}/cluster/secondary"))
@@ -863,7 +859,7 @@ fn scan_edge_now() -> crate::edge::EdgeStatus {
             let (gateway, changed) = vetter.vet(url, &CurlWire, &nonce, now, &mut rand::rng());
             ledger_changed |= changed;
             if domain_check_on() {
-                crate::edge::hold_to_domain(url, gateway, check_domain)
+                crate::edge::DomainCheck::hold(url, gateway, check_domain)
             } else {
                 gateway
             }
@@ -894,7 +890,7 @@ fn domain_check_on() -> bool {
     std::env::var("LOSOS_EDGE_DOMAIN_CHECK").map_or(true, |v| v.trim() != "0")
 }
 
-/// `delv <name> HTTPS`, validated by delv itself ([`crate::edge::parse_delv`]).
+/// `delv <name> HTTPS`, validated by delv itself ([`crate::edge::DomainCheck::parse`]).
 /// The resolver, the trust anchors and the anchors' root come from
 /// `$LOSOS_EDGE_DNS_SERVER`, `$LOSOS_EDGE_DNS_ANCHORS` and
 /// `$LOSOS_EDGE_DNS_ROOT` when set; otherwise the system's resolver and
@@ -936,7 +932,7 @@ pub fn check_domain(name: &str) -> crate::edge::DomainCheck {
             let mut text = String::from_utf8_lossy(&o.stderr).into_owned();
             text.push('\n');
             text.push_str(&String::from_utf8_lossy(&o.stdout));
-            crate::edge::parse_delv(&text)
+            crate::edge::DomainCheck::parse(&text)
         }
         Err(e) => {
             tracing::warn!(name, error = %e, "delv could not run; the edge's domain is not checked");
@@ -967,7 +963,7 @@ fn resolve_host(host: &str) -> Vec<std::net::IpAddr> {
 ///
 /// Only when `LOSOS_EDGE_PATH_FILE` is set, which modules/daemon.nix does
 /// with the edge gateway on: without it there are no units to drive. The
-/// decision is [`crate::edge::drive`], from what the previous scan left on
+/// decision is [`crate::edge::Drive::decide`], from what the previous scan left on
 /// disk; both files are on /run, so a boot starts clean and the units dial
 /// the configured edge until the first scan. `systemctl` is asked not to
 /// block: this runs on the scanner thread, and a unit that takes a while
@@ -1021,16 +1017,16 @@ fn drive_edge_path(status: &crate::edge::EdgeStatus) {
             let own = p.source == crate::edge::Source::Configured
                 && configured_url.as_deref() == Some(p.url.as_str());
             match &pin_dir {
-                Some(dir) if !own => format!("{dir}/{}", crate::edge::pin_file_name(&p.url)),
+                Some(dir) if !own => format!("{dir}/{}", PathEnv::pin_file_name(&p.url)),
                 _ => configured.clone(),
             }
         });
-        crate::edge::path_env(p, pin.as_deref())
+        PathEnv::render(p, pin.as_deref())
     });
     let prev = std::fs::read_to_string(&path_file).ok();
     let had_none = none_file.exists();
 
-    let action = crate::edge::drive(prev.as_deref(), had_none, next.as_deref());
+    let action = crate::edge::Drive::decide(prev.as_deref(), had_none, next.as_deref());
     let files = edge_path::EdgePathFiles {
         path_file,
         none_file,
@@ -1053,11 +1049,11 @@ fn drive_edge_path(status: &crate::edge::EdgeStatus) {
     // Into another secondary cluster: the mesh join runs again against it,
     // and the agent follows (modules/cluster.nix). `try-restart` leaves a box
     // whose mesh is off alone.
-    if crate::edge::moved_cluster(prev.as_deref(), next.as_deref()) {
+    if PathEnv::moved_cluster(prev.as_deref(), next.as_deref()) {
         tracing::info!("the box moved to another secondary cluster: joining its mesh");
         let _ = std::process::Command::new("systemctl")
             .args(["try-restart", "--no-block"])
-            .args(crate::edge::MESH_UNITS)
+            .args(crate::edge::Units::Mesh.names())
             .output();
     }
 }
@@ -1096,11 +1092,11 @@ fn sharing_pause_after() -> u64 {
     std::env::var("LOSOS_SHARING_PAUSE_AFTER_SECS")
         .ok()
         .and_then(|v| v.trim().parse().ok())
-        .unwrap_or(crate::edge::PAUSE_AFTER_DEFAULT)
+        .unwrap_or(crate::edge::Wait::Pause.secs())
 }
 
 /// Keep the edge scan fresh: one pass now, then one every
-/// [`crate::edge::SCAN_INTERVAL`] for the life of the daemon. After each
+/// [`crate::edge::Wait::Scan`] for the life of the daemon. After each
 /// pass, pause or resume sharing on what it found
 /// ([`crate::losos::sharing_tick`]), under the state lock like every other
 /// writer of `state.json`.
@@ -1168,7 +1164,7 @@ pub fn start_edge_scanner(backend: &IoLosos) {
                     Ok(None) => {}
                     Err(e) => tracing::warn!(error = ?e, "could not draw a new name for the box"),
                 }
-                std::thread::sleep(crate::edge::SCAN_INTERVAL);
+                std::thread::sleep(crate::edge::Wait::Scan.duration());
             }
         });
     if let Err(e) = spawned {
@@ -1210,7 +1206,7 @@ pub fn start_domain_sync(backend: &IoLosos) {
         .name("lososd-domain-sync".into())
         .spawn(move || {
             // Give the edge scanner its first pass, so the gate has a reading.
-            std::thread::sleep(crate::edge::SCAN_INTERVAL);
+            std::thread::sleep(crate::edge::Wait::Scan.duration());
             loop {
                 let mut b = backend.clone();
                 if let Err(e) = crate::losos::cmd_domains(&mut b) {
@@ -1233,7 +1229,7 @@ pub fn start_escrow_signer(backend: &IoLosos) {
     let spawned = std::thread::Builder::new()
         .name("lososd-escrow".into())
         .spawn(move || {
-            std::thread::sleep(crate::edge::SCAN_INTERVAL);
+            std::thread::sleep(crate::edge::Wait::Scan.duration());
             loop {
                 let mut b = backend.clone();
                 match crate::losos::cmd_escrow_pass(&mut b) {
@@ -1285,7 +1281,7 @@ fn first_line(stderr: &[u8]) -> String {
 ///
 /// A curl that could not connect is [`crate::config_repo::NotUp`], the
 /// normal state of a box whose LosOS Repos is still starting. A reply, any
-/// reply, is handed back with its status for [`crate::config_repo::classify`].
+/// reply, is handed back with its status for [`crate::config_repo::Answer::read`].
 fn curl_git(
     paths: &Paths,
     repo: &crate::config_repo::RepoConfig,
@@ -1301,8 +1297,6 @@ fn curl_git(
     }
     atomic_write_secret(&paths.git_header_file(), header.as_bytes())
         .context("writing the LosOS Repos header file")?;
-    let (method, path) = op.route();
-    let body = op.body();
 
     let mut cmd = std::process::Command::new("curl");
     cmd.args(["--silent", "--show-error"])
@@ -1312,25 +1306,18 @@ fn curl_git(
         .arg("--header")
         .arg(format!("@{}", paths.git_header_file().display()))
         .args(["--write-out", "\n%{http_code}"])
-        .args(["--request", method]);
-    if body.is_some() {
-        cmd.args(["--header", "Content-Type: application/json"])
-            .args(["--data-binary", "@-"]);
-    }
-    cmd.arg(format!("{}{path}", repo.git_url))
-        .stdin(if body.is_some() {
-            std::process::Stdio::piped()
-        } else {
-            std::process::Stdio::null()
-        })
+        .args(["--header", "Content-Type: application/json"])
+        .args(["--data-binary", "@-"])
+        .arg(format!("{}/api/graphql", repo.git_url))
+        .stdin(std::process::Stdio::piped())
         .stdout(std::process::Stdio::piped())
         .stderr(std::process::Stdio::piped());
     let mut child = cmd
         .spawn()
         .context("running curl (is it on lososd's unit path? see modules/daemon.nix)")?;
-    if let (Some(body), Some(mut stdin)) = (body, child.stdin.take()) {
+    if let Some(mut stdin) = child.stdin.take() {
         stdin
-            .write_all(body.as_bytes())
+            .write_all(op.body().as_bytes())
             .context("sending the LosOS Repos request to curl")?;
     }
     let out = child.wait_with_output().context("waiting for curl")?;
@@ -1349,7 +1336,7 @@ fn curl_git(
         .trim()
         .parse::<u16>()
         .context("curl returned a status that is not a number")?;
-    Ok((status, body.to_string()))
+    Ok(crate::config_repo::GitReply::read(op.field(), status, body))
 }
 
 /// LosOS Repos's admin token, or [`crate::config_repo::NotUp`] when
@@ -1384,14 +1371,7 @@ fn git(paths: &Paths, with_auth: bool, args: &[&str]) -> anyhow::Result<std::pro
     let mut cmd = std::process::Command::new("git");
     cmd.arg("-C")
         .arg(&paths.config_dir)
-        .args([
-            "-c",
-            &format!("user.name={}", crate::config_repo::COMMITTER_NAME),
-        ])
-        .args([
-            "-c",
-            &format!("user.email={}", crate::config_repo::COMMITTER_EMAIL),
-        ])
+        .args(crate::config_repo::Identity::git_options())
         .env("HOME", &paths.state_dir)
         .env("GIT_TERMINAL_PROMPT", "0")
         .env_remove("GIT_ASKPASS")
@@ -1409,8 +1389,8 @@ fn git(paths: &Paths, with_auth: bool, args: &[&str]) -> anyhow::Result<std::pro
 /// LosOS Repos with the bot token, writing the store it names. Nothing when
 /// the configuration repository is not on LosOS Repos.
 fn credential_args(paths: &Paths) -> anyhow::Result<Vec<String>> {
-    let Some(repo) = crate::config_repo::RepoConfig::from_env()
-        .filter(super::config_repo::RepoConfig::via_server)
+    let Some(repo) =
+        crate::config_repo::ConfigEnv::repo().filter(super::config_repo::RepoConfig::via_server)
     else {
         return Ok(Vec::new());
     };
@@ -1426,7 +1406,7 @@ fn credential_args(paths: &Paths) -> anyhow::Result<Vec<String>> {
         .map_or("http", |(scheme, _)| scheme);
     let line = format!(
         "{scheme}://{}:{token}@{host}\n",
-        crate::config_repo::BOT_USER
+        crate::config_repo::Identity::PushUser.as_str()
     );
     let store = paths.git_credentials_file();
     atomic_write_secret(&store, line.as_bytes())
@@ -1449,14 +1429,7 @@ fn app_git(
     let mut cmd = std::process::Command::new("git");
     cmd.arg("--git-dir")
         .arg(paths.app_repo_dir(id))
-        .args([
-            "-c",
-            &format!("user.name={}", crate::config_repo::COMMITTER_NAME),
-        ])
-        .args([
-            "-c",
-            &format!("user.email={}", crate::config_repo::COMMITTER_EMAIL),
-        ])
+        .args(crate::config_repo::Identity::git_options())
         .env("HOME", &paths.state_dir)
         .env("GIT_TERMINAL_PROMPT", "0")
         .env_remove("GIT_ASKPASS")
@@ -1553,10 +1526,7 @@ impl crate::recovery::CodeStore for FileCodeStore {
         match std::fs::read_to_string(&self.path) {
             Ok(s) => Ok(Some(s)),
             Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(None),
-            // Must be an error rather than `None`: `ensure_code` mints over a
-            // `None`, so reporting an EIO or an EACCES that way would destroy a
-            // code the owner is still holding on paper. `tests/recovery.rs`
-            // asserts the propagation.
+            // Never `None`: that would be minted over, and the owner's code lost.
             Err(e) => Err(anyhow::Error::new(e).context(format!(
                 "reading the recovery code at {}",
                 self.path.display()
@@ -1566,7 +1536,7 @@ impl crate::recovery::CodeStore for FileCodeStore {
 
     fn write_code(&mut self, code: &str) -> anyhow::Result<()> {
         // Trailing newline so `cat` of the file in a rescue shell prints
-        // cleanly; `is_well_formed` trims, so the round trip is exact.
+        // cleanly; `Ensure::plan` trims, so the round trip is exact.
         atomic_write_secret(&self.path, format!("{code}\n").as_bytes())
             .with_context(|| format!("writing the recovery code to {}", self.path.display()))
     }
@@ -1894,8 +1864,8 @@ impl IoLosos {
         // An edgeless box (modules/edgeless.nix) looks for no edge: no
         // registrar probe, no LAN browse, and no path files for units it
         // does not run.
-        if crate::edge::edgeless() {
-            let status = crate::edge::edgeless_status();
+        if crate::edge::ThisBox::edgeless() {
+            let status = crate::edge::Edgeless::status();
             *self.edge.lock().unwrap_or_else(PoisonError::into_inner) = Some(status.clone());
             self.notify_edge();
             return status;
@@ -1962,12 +1932,12 @@ impl IoLosos {
         }
         if let Some(held) = std::fs::read_to_string(&file)
             .ok()
-            .and_then(|env| crate::edge::path_from_env(&env))
+            .and_then(|env| PathEnv::path(&env))
         {
             return Some(held);
         }
         let env = current_env?;
-        let held = crate::edge::path_from_env(env)?;
+        let held = PathEnv::path(env)?;
         tracing::info!(edge = %held.url, "a custom domain holds this box to the edge it uses");
         if let Err(e) = atomic_write(&file, env.as_bytes()) {
             tracing::warn!(error = %e, "could not write down the custom domain's edge");
@@ -1985,12 +1955,12 @@ impl IoLosos {
         let current = self.edge_prefer().or_else(|| {
             current_env
                 .as_deref()
-                .and_then(|env| crate::edge::env_value(env, "LOSOS_EDGE_PATH_URL"))
+                .and_then(|env| PathEnv::Url.value_in(env))
                 .map(str::to_string)
         });
         let hold = self.edge_hold(current_env.as_deref());
         let seed = std::env::var("LOSOS_APPLIANCE_ID").unwrap_or_default();
-        let bans = crate::edge::Ledger::bans(&gateways_file(), edge_bans(), hold.as_ref());
+        let bans = crate::edge::ThisBox::bans(&gateways_file(), edge_bans(), hold.as_ref());
         status.route(&crate::edge::PathRule {
             member_of: member_of.as_deref(),
             current: current.as_deref(),
@@ -2002,7 +1972,7 @@ impl IoLosos {
             tracing::warn!(edge = %left, to = ?status.path.as_ref().map(|p| &p.url), "the edge this box used is banned; it moves");
             // A hold a ban broke follows the box to its new edge.
             if hold.as_ref().is_some_and(|h| &h.url == left) {
-                let next = status.path.as_ref().map(|p| crate::edge::path_env(p, None));
+                let next = status.path.as_ref().map(|p| PathEnv::render(p, None));
                 let written = match next {
                     Some(env) => atomic_write(&self.edge_hold_file(), env.as_bytes()),
                     None => remove_if_present(&self.edge_hold_file()),
@@ -2068,7 +2038,7 @@ impl IoLosos {
         match url {
             Some(u) => {
                 let status = self.edge_cached();
-                let edge = crate::edge::check_path_connect(&status, u)?;
+                let edge = crate::edge::Reach::connect(&status, u)?;
                 atomic_write(
                     &self.edge_prefer_file(),
                     format!("{}\n", edge.url).as_bytes(),
@@ -2094,12 +2064,12 @@ impl IoLosos {
     }
 
     /// Whether the company edge in use may manage this box now
-    /// (`crate::edge::manager_active`): the owner switched it on for this
+    /// (`crate::edge::Manager::active`): the owner switched it on for this
     /// very edge, and it is still the path.
     pub(crate) fn edge_manager_active(&self) -> bool {
         let managed_by = read_state(&self.paths.state_file()).managed_by;
         managed_by.is_some()
-            && crate::edge::manager_active(managed_by.as_deref(), &self.edge_cached())
+            && crate::edge::Manager::active(managed_by.as_deref(), &self.edge_cached())
     }
 
     /// Tell `losos-registrar announce` whether to say on its heartbeats that
@@ -2177,7 +2147,7 @@ impl Losos for IoLosos {
                 Err(e) => Err(e).with_context(|| format!("reading {}", path.display())),
             }
         };
-        Ok(crate::edge::public_tls_from(
+        Ok(crate::edge::PublicTls::from_files(
             read("ready")?.as_deref(),
             read("probe.json")?.as_deref(),
         ))
@@ -2199,7 +2169,7 @@ impl Losos for IoLosos {
             // defaults would have the settings page paint values the box is not
             // running, and the next Apply would write them over the real config.
             Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
-                Ok(DEFAULT_OVERRIDES_NIX.to_string())
+                Ok(Overrides::shipped().to_string())
             }
             Err(e) => Err(anyhow::Error::new(e)
                 .context(format!("reading {}", self.paths.overrides_file.display()))),
@@ -2234,7 +2204,7 @@ impl Losos for IoLosos {
             .ok()
             .filter(|s| !s.is_empty())
             .unwrap_or_else(|| "/run/losos-cloud/http.sock".to_string());
-        let bytes = crate::pins::request_bytes(request);
+        let bytes = request.bytes();
         let mut stream = UnixStream::connect(&socket)
             .with_context(|| format!("connecting to LosOS Cloud at {socket}"))?;
         stream.set_read_timeout(Some(Duration::from_secs(15)))?;
@@ -2247,7 +2217,7 @@ impl Losos for IoLosos {
             .take(MAX_BYTES as u64)
             .read_to_end(&mut raw)
             .context("reading LosOS Cloud's answer")?;
-        crate::pins::split_response(&raw).context("LosOS Cloud's answer is not HTTP")
+        crate::pins::CloudAnswer::split(&raw).context("LosOS Cloud's answer is not HTTP")
     }
 
     fn load_user_apps(&mut self) -> anyhow::Result<crate::user_apps::UserApps> {
@@ -2559,14 +2529,17 @@ impl Losos for IoLosos {
 
     // ── Adding a disk (crate::add_disk) ─────────────────────────────────
     fn block_devices(&mut self) -> anyhow::Result<Vec<crate::add_disk::Probe>> {
-        let out = command_out("lsblk", crate::add_disk::LSBLK_ARGS)?;
-        crate::add_disk::parse_lsblk(&out).context("reading lsblk's answer")
+        let out = command_out("lsblk", crate::add_disk::Probe::lsblk_args())?;
+        crate::add_disk::Probe::parse_all(&out).context("reading lsblk's answer")
     }
 
     fn disk_signatures(&mut self, path: &str) -> anyhow::Result<Vec<String>> {
-        anyhow::ensure!(crate::add_disk::valid_path(path), "not a disk path: {path}");
+        anyhow::ensure!(
+            crate::add_disk::DiskPath::is_valid(path),
+            "not a disk path: {path}"
+        );
         let out = command_out("wipefs", &["--no-act", "--json", path])?;
-        crate::add_disk::parse_wipefs(&out).context("reading wipefs's answer")
+        crate::add_disk::Signatures::parse(&out).context("reading wipefs's answer")
     }
 
     fn system_disks(&mut self) -> anyhow::Result<crate::add_disk::System> {
@@ -2677,7 +2650,7 @@ impl Losos for IoLosos {
     }
 
     fn recovery_code(&mut self) -> anyhow::Result<crate::recovery::Recovery> {
-        crate::recovery::ensure_code(&mut FileCodeStore::from_env())
+        crate::recovery::Recovery::ensure(&mut FileCodeStore::from_env())
     }
 
     fn apps_config(&mut self) -> Option<crate::apps::Config> {
@@ -2818,11 +2791,11 @@ impl Losos for IoLosos {
     }
 
     fn market_request(&mut self, op: &crate::market::Op) -> anyhow::Result<crate::market::Outcome> {
-        let Some(config) = crate::market::Config::from_env() else {
+        let Some(config) = crate::market::ConfigEnv::read() else {
             return Ok(crate::market::Outcome::Unavailable);
         };
         // Only the edge that proved itself, over the TLS key it signed.
-        let Some(pin) = crate::edge::market_pin(&self.edge_cached(), &config.registrar_url) else {
+        let Some(pin) = MarketGate::pin(&self.edge_cached(), &config.registrar_url) else {
             return Ok(crate::market::Outcome::Unavailable);
         };
         let (status, body) =
@@ -2832,7 +2805,7 @@ impl Losos for IoLosos {
 
     fn read_options_doc(&mut self) -> anyhow::Result<Option<crate::options::OptionsDoc>> {
         match std::fs::read_to_string(&self.paths.options_file) {
-            Ok(text) => crate::options::parse(&text)
+            Ok(text) => crate::options::OptionsDoc::parse(&text)
                 .map(Some)
                 .with_context(|| format!("reading {}", self.paths.options_file.display())),
             Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(None),
@@ -2842,7 +2815,7 @@ impl Losos for IoLosos {
     }
 
     fn config_repo(&mut self) -> Option<crate::config_repo::RepoConfig> {
-        crate::config_repo::RepoConfig::from_env()
+        crate::config_repo::ConfigEnv::repo()
     }
 
     fn config_head(&mut self) -> anyhow::Result<Option<crate::config_repo::Head>> {
@@ -2999,7 +2972,7 @@ impl Losos for IoLosos {
     }
 
     fn git_request(&mut self, op: &crate::config_repo::GitOp) -> anyhow::Result<(u16, String)> {
-        let repo = crate::config_repo::RepoConfig::from_env()
+        let repo = crate::config_repo::ConfigEnv::repo()
             .context("LOSOS_CONFIG_REPO is not set; see modules/config-repo.nix")?;
         curl_git(&self.paths, &repo, op)
     }
@@ -3017,7 +2990,7 @@ impl Losos for IoLosos {
     }
 
     fn upstream(&mut self) -> Option<crate::config_repo::Upstream> {
-        crate::config_repo::Upstream::from_env()
+        crate::config_repo::ConfigEnv::upstream()
     }
 
     fn upstream_fetch(&mut self, up: &crate::config_repo::Upstream) -> anyhow::Result<String> {
@@ -3082,7 +3055,7 @@ impl Losos for IoLosos {
             .trim()
             .parse()
             .ok()
-            .map(|t| crate::config_repo::base_of(t, message)))
+            .map(|t| crate::config_repo::ChannelBase::of(t, message)))
     }
 
     fn config_edited_outside(&mut self, base: Option<&str>) -> anyhow::Result<bool> {
@@ -3096,10 +3069,9 @@ impl Losos for IoLosos {
                 .unwrap_or_default()
                 .to_string(),
         };
-        let excludes: Vec<String> = crate::config_repo::BOX_FILES
-            .iter()
-            .map(|f| format!(":(exclude){f}"))
-            .collect();
+        let excludes: Vec<String> = crate::config_repo::BoxFile::all()
+            .map(|file| format!(":(exclude){}", file.path()))
+            .to_vec();
         let mut args = vec!["diff", "--quiet", base.as_str(), "HEAD", "--", "."];
         args.extend(excludes.iter().map(String::as_str));
         let out = git(&self.paths, false, &args)?;
@@ -3123,7 +3095,7 @@ impl Losos for IoLosos {
         let _ = std::fs::remove_file(&index);
         let tree = (|| -> anyhow::Result<String> {
             git_scratch(&self.paths, &index, &["read-tree", upstream])?;
-            for file in crate::config_repo::BOX_FILES {
+            for file in crate::config_repo::BoxFile::all().map(crate::config_repo::BoxFile::path) {
                 // `<mode> blob <sha>\t<path>`, or nothing when the box has
                 // no such file, in which case the published copy stays.
                 let entry = git_ok(&self.paths, false, &["ls-tree", "HEAD", "--", file])?;
@@ -3184,7 +3156,7 @@ impl Losos for IoLosos {
     }
 
     fn mesh_mirror(&mut self) -> Option<crate::autoprovision::Mesh> {
-        crate::autoprovision::Mesh::from_env()
+        crate::autoprovision::MeshEnv::read()
     }
 
     fn mesh_copies(
@@ -3199,7 +3171,7 @@ impl Losos for IoLosos {
             return Ok(None);
         };
         match std::fs::read_to_string(&path) {
-            Ok(text) => crate::mesh_sign::MeshKey::from_hex(&text).map(Some),
+            Ok(text) => Ok(Some(crate::mesh_sign::MeshKey::from_hex(&text)?)),
             Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(None),
             Err(e) => Err(anyhow::Error::new(e).context("reading the mesh signing key")),
         }

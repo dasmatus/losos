@@ -993,7 +993,7 @@ in
       description = ''
         Seconds without any edge answering before a box that shares storage
         through one turns sharing off by itself, as the owner's switch
-        would (backend/src/edge.rs, `sharing_step`). Once an edge has
+        would (backend/edge-core/src/pause.rs). Once an edge has
         answered for a minute, the box turns sharing back on. Only a pause
         the box made itself is undone; the owner switching sharing in the
         meantime keeps their choice. `0` never pauses.
@@ -1008,7 +1008,7 @@ in
         description = ''
           The TPM makers' certificates (PEM; self-signed ones are roots, the
           rest intermediates) a box checks an edge's TPM against before it
-          trusts the edge with trading (backend/src/edge.rs, "gateways").
+          trusts the edge with trading (backend/src/edge/vetter.rs).
           The default is Microsoft's TrustedTpm bundle.
         '';
       };
@@ -2276,7 +2276,7 @@ in
         This is the one option the Local/Mesh toggle in the
         admin UI drives: lososd patches the assignment on disk and starts a
         rebuild, so this option and the API's `mode = mesh` always mean the
-        same thing (backend/schema.json, backend/src/model.rs).
+        same thing (backend/schema.json, backend/state-core/src/model.rs).
 
         It does double duty, and the second job is the load-bearing one: it
         gates the fscrypt unlock of the shared data domain
@@ -2517,7 +2517,7 @@ in
     # passed, and puts every merged pull request labelled `hotfix` on top of
     # each one the same day. The box only picks the branch; lososd never
     # takes a channel that is older than what the box already runs
-    # (crate::config_repo::plan_follow).
+    # (crate::config_repo::FollowPlan::decide).
     updates.channel = lib.mkOption {
       type = lib.types.enum [
         "daily"
@@ -2586,8 +2586,8 @@ in
     # modules/overrides.nix, and that file stays on the box when it follows
     # main. These take whatever such a file says and ignore it, so the 03:00
     # rebuild does not stop on "option does not exist"; lososd leaves the
-    # lines out the next time it writes the file (RETIRED in
-    # backend/src/overrides.rs).
+    # lines out the next time it writes the file (Retired in
+    # backend/state-core/src/overrides/retired.rs).
     keyring = lib.mkOption {
       type = lib.types.attrsOf lib.types.anything;
       default = { };

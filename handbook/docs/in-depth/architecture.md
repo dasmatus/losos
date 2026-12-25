@@ -225,7 +225,7 @@ without the daemon.
 
 **Every option on one pane, and the configuration in LosOS Repos**
 (`nix/options-doc.nix`, `modules/config-repo.nix`,
-`backend/src/options.rs`, `backend/src/config_repo.rs`,
+`backend/state-core/src/options.rs`, `backend/src/config_repo.rs`,
 `admin-ui/app/src/screens/settings/pane-advanced.tsx`, `pane-history.tsx`).
 At build time the `losos.*` declarations are written to
 `/etc/losos/options.json`: name, editor kind, default, description, the
@@ -255,7 +255,7 @@ The Advanced pane links the fifteen settings the other panes own instead of
 editing them twice. `OWNED` in `admin-ui/app/src/lib/option-value.ts` and
 `OWNED_NAMES` in `lib/api.ts` are that list, and `buildOverridesNix` filters
 extras against it so the file never contains a key twice. Two parser facts
-matter here. `overrides.rs`'s `parse_line` cuts a value at the first `#`
+matter here. `Line::assignment` in `overrides/line.rs` cuts a value at the first `#`
 *outside* quotes; it used to cut inside them, which cut off part of the default
 `upgradeFlakeUri`. And a list is one `[ "a" "b" ]` line, strings only.
 
@@ -289,7 +289,10 @@ accepts the person LosOS Login names in the `X-Losos-Cloud-*` headers,
 and on `127.0.0.1:3000` for tokens only, where lososd keeps the
 configuration repository and makes computers' tokens. A token is stored as
 its SHA-256 and has scopes. Issues, pull requests, comments, labels
-and attachments are stored in the same file and read at `/api/v1/repos/…`.
+and attachments are stored in the same file. Pages and programs read and
+change all of it with GraphQL, posted to `/repos/api/graphql`. A few plain
+addresses stay under `/repos/api/v1/`: the version, attachments, a wiki's
+pictures, the calendar feeds and the sign-in with a Matrix account.
 
 `admin-ui/design-system/` (`tokens.css` and `losos.css`, plus a `react/`
 wrapper package for claude.ai/design) is dev-machine-only and no longer
@@ -403,7 +406,7 @@ unattended installs (and `nix/tests/iso-boot.py`) never block.
 
 On the installer medium, the installer runs as a tty1 service
 (`installer.nix`) rather than a login shell. When Plymouth has a display, the
-installer runs under the splash: `backend/src/install_screen.rs` draws the
+installer runs under the splash: `backend/installer-core/src/screen.rs` draws the
 menu, progress and outcome on the panel, reading keys via
 `plymouth watch-keystroke`. If Plymouth falls back to text mode, the splash quits and
 the installer runs in plain text; after installation, the splash exits to
@@ -458,7 +461,7 @@ LosOS Repos is never overwritten. `nix/tests/invariants.nix` pins the step.
 
 :::warning[Keep both rebuild paths impure]
 **Both rebuild paths require `--impure`**: `system.autoUpgrade.flags`
-and lososd's `rebuild_command`. The published tree carries neither this box's
+and lososd's `RebuildUnit::command`. The published tree carries neither this box's
 `modules/install-target.nix` nor its `modules/overrides.nix`, so `flake.nix`
 imports the live copies from `/etc/nixos` when it can read them, and only an
 impure evaluation can. Drop the flag, and a `github:` upgrade switches a keyfile

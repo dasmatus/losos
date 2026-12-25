@@ -1,5 +1,6 @@
 //! The templates: unique slugs, ids that read back, and how one is copied.
 
+use losos_documents_core::pins::CloudWrite as _;
 use losos_store_core::templates::{DavWrite, Placing, Template};
 
 #[test]
@@ -14,11 +15,6 @@ fn every_template_has_a_unique_slug_and_reads_back_from_its_id() {
     assert_eq!(Template::from_id("template:losos:nope"), None);
 }
 
-fn target(user: &str, path: &str) -> String {
-    let user = user.split_whitespace().next().unwrap_or("");
-    format!("/files/{user}{path}/")
-}
-
 #[test]
 fn a_put_never_replaces_and_names_the_person() {
     let bytes = DavWrite::NewFile {
@@ -26,9 +22,11 @@ fn a_put_never_replaces_and_names_the_person() {
         path: "/Templates/Germany/a b.tmplt",
         body: "x",
     }
-    .request(target, "LosOS admin page");
+    .request();
     assert!(
-        bytes.starts_with("PUT /files/notshared/Templates/Germany/a b.tmplt HTTP/1.1\r\n"),
+        bytes.starts_with(
+            "PUT /remote.php/dav/files/notshared/Templates/Germany/a%20b.tmplt HTTP/1.1\r\n"
+        ),
         "{bytes}"
     );
     assert!(bytes.contains("If-None-Match: *\r\n"));
@@ -38,9 +36,9 @@ fn a_put_never_replaces_and_names_the_person() {
         user: "eve\r\nX: y",
         path: "/Templates",
     }
-    .request(target, "LosOS admin page");
+    .request();
     assert!(
-        mkcol.starts_with("MKCOL /files/eve/Templates/ HTTP/1.1\r\n"),
+        mkcol.starts_with("MKCOL /remote.php/dav/files/eve%0D%0AX%3A%20y/Templates/ HTTP/1.1\r\n"),
         "{mkcol}"
     );
     assert!(mkcol.contains("X-Losos-Cloud-User: eveX: y\r\n"));

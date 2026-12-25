@@ -81,7 +81,7 @@ impl RunInfo<'_> {
             "workflow_ref": format!("{full}/{}@{git_ref}", self.workflow.file),
             "server_url": self.server_url,
             "api_url": format!("{}/api/v1", self.server_url),
-            "graphql_url": "",
+            "graphql_url": format!("{}/api/graphql", self.server_url),
             "workspace": "/github/workspace",
             "action": "",
             "token": "",

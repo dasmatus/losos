@@ -8,16 +8,6 @@ use crate::losos::Losos;
 use crate::model::Settings;
 use crate::percent::PercentEncode;
 
-impl From<&Settings> for Accounts {
-    fn from(settings: &Settings) -> Self {
-        Self::of(Sides {
-            storage: settings.sharing_my_storage.on(),
-            cluster: settings.cluster_enable.on(),
-            locally: settings.sharing_locally.on(),
-        })
-    }
-}
-
 /// The box a store command runs on.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct OnBox;
@@ -28,8 +18,17 @@ impl OnBox {
     /// # Errors
     /// The box's settings cannot be read.
     pub fn accounts<L: Losos + ?Sized>(losos: &mut L) -> anyhow::Result<Accounts> {
-        let settings = crate::overrides::parse_settings(&losos.read_overrides()?);
-        Ok(Accounts::from(&settings))
+        let settings = crate::overrides::Overrides(&losos.read_overrides()?).settings();
+        Ok(Self::sharing(&settings))
+    }
+
+    /// The accounts `settings` open.
+    fn sharing(settings: &Settings) -> Accounts {
+        Accounts::of(Sides {
+            storage: settings.sharing_my_storage.on(),
+            cluster: settings.cluster_enable.on(),
+            locally: settings.sharing_locally.on(),
+        })
     }
 
     /// The names nothing in the store may repeat.

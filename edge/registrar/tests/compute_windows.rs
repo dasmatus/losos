@@ -112,7 +112,7 @@ fn valid_hhmm_accepts_every_real_clock_time() {
     }
 }
 
-/// The same rejections lososd's `valid_hhmm` makes, so the two halves of the
+/// The same rejections lososd's `TimeOfDay` makes, so the two halves of the
 /// wire agree: a value the admin UI accepted must not be one the edge refuses,
 /// and vice versa.
 #[test]

@@ -19,13 +19,13 @@ impl TemplateCopy<'_> {
     fn place<L: Losos + ?Sized>(self, losos: &mut L) -> anyhow::Result<Placed> {
         let placing = Placing::of(self.template);
         for folder in &placing.folders {
-            let (status, _) = losos.cloud_request(&CloudRequest::Write(DavWrite::Folder {
+            let (status, _) = losos.cloud_request(&CloudRequest::Write(&DavWrite::Folder {
                 user: self.user,
                 path: folder,
             }))?;
             Placing::folder_made(folder, status)?;
         }
-        let (status, _) = losos.cloud_request(&CloudRequest::Write(placing.write(self.user)))?;
+        let (status, _) = losos.cloud_request(&CloudRequest::Write(&placing.write(self.user)))?;
         Ok(placing.landed(status)?)
     }
 
@@ -50,37 +50,6 @@ impl TemplateCopy<'_> {
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn a_put_never_replaces_and_names_the_person() {
-        let bytes = DavWrite::NewFile {
-            user: "notshared",
-            path: "/Templates/Germany/a b.tmplt",
-            body: "x",
-        }
-        .request(crate::pins::dav_path, crate::pins::KEY_CLIENT);
-        assert!(
-            bytes.starts_with(
-                "PUT /remote.php/dav/files/notshared/Templates/Germany/a%20b.tmplt HTTP/1.1\r\n"
-            ),
-            "{bytes}"
-        );
-        assert!(bytes.contains("If-None-Match: *\r\n"));
-        assert!(bytes.contains("X-Losos-Cloud-User: notshared\r\n"));
-        assert!(bytes.ends_with("\r\n\r\nx"));
-        let mkcol = DavWrite::Folder {
-            user: "eve\r\nX: y",
-            path: "/Templates",
-        }
-        .request(crate::pins::dav_path, crate::pins::KEY_CLIENT);
-        assert!(
-            mkcol.starts_with(
-                "MKCOL /remote.php/dav/files/eve%0D%0AX%3A%20y/Templates/ HTTP/1.1\r\n"
-            ),
-            "{mkcol}"
-        );
-        assert!(mkcol.contains("X-Losos-Cloud-User: eveX: y\r\n"));
-    }
 
     #[test]
     fn an_install_makes_the_folders_writes_once_and_keeps_a_copy_already_there() {

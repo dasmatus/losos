@@ -6544,6 +6544,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "losos-agents-core"
+version = "0.1.0"
+dependencies = [
+ "serde",
+ "serde_json",
+ "thiserror 2.0.21",
+]
+
+[[package]]
 name = "losos-ai-guard"
 version = "0.1.0"
 dependencies = [
@@ -6653,16 +6662,15 @@ dependencies = [
  "base64 0.23.1",
  "chrono",
  "clap",
- "curve25519-dalek 5.1.0",
  "flate2",
  "futures-core",
  "futures-util",
  "httpdate",
  "if-addrs",
  "image",
- "k256 0.14.0",
  "kamadak-exif",
  "losos-access",
+ "losos-agents-core",
  "losos-ai-guard",
  "losos-apps-core",
  "losos-backup",
@@ -6673,6 +6681,8 @@ dependencies = [
  "losos-credentials",
  "losos-db",
  "losos-docker-core",
+ "losos-documents-core",
+ "losos-edge-core",
  "losos-edge-graph",
  "losos-edge-path",
  "losos-forge-core",
@@ -6681,12 +6691,16 @@ dependencies = [
  "losos-graph",
  "losos-grow",
  "losos-install-core",
+ "losos-installer-core",
  "losos-jobs",
  "losos-logs",
  "losos-logs-core",
+ "losos-market-core",
  "losos-mdx",
+ "losos-mesh-core",
  "losos-names",
  "losos-office-core",
+ "losos-owner-core",
  "losos-page",
  "losos-people-core",
  "losos-plugin-host",
@@ -6695,6 +6709,7 @@ dependencies = [
  "losos-secure-chat-core",
  "losos-sheets-core",
  "losos-sign-in-core",
+ "losos-state-core",
  "losos-states",
  "losos-store-core",
  "losos-trace",
@@ -6711,7 +6726,6 @@ dependencies = [
  "quinn",
  "rand 0.10.5",
  "rcgen",
- "regex",
  "ring 0.17.14",
  "rusqlite",
  "rustix 1.1.6",
@@ -6721,7 +6735,6 @@ dependencies = [
  "serde_json",
  "serde_yaml",
  "sha1",
- "sha3 0.12.0",
  "similar",
  "str0m",
  "tar",
@@ -6770,6 +6783,34 @@ version = "0.1.0"
 dependencies = [
  "serde_json",
  "signal-hook",
+]
+
+[[package]]
+name = "losos-documents-core"
+version = "0.1.0"
+dependencies = [
+ "base64 0.23.1",
+ "chrono",
+ "form_urlencoded",
+ "losos-names",
+ "losos-people-core",
+ "regex",
+ "serde",
+ "serde_json",
+ "sha1",
+ "thiserror 2.0.21",
+]
+
+[[package]]
+name = "losos-edge-core"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "losos-edge-path",
+ "losos-state-core",
+ "serde",
+ "serde_json",
+ "thiserror 2.0.21",
 ]
 
 [[package]]
@@ -6918,6 +6959,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "losos-installer-core"
+version = "0.1.0"
+dependencies = [
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "losos-jobs"
 version = "0.1.0"
 dependencies = [
@@ -6974,6 +7023,24 @@ dependencies = [
 ]
 
 [[package]]
+name = "losos-market-core"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "curve25519-dalek 5.1.0",
+ "ed25519-dalek 3.0.0",
+ "k256 0.14.0",
+ "losos-jobs",
+ "losos-state-core",
+ "ring 0.17.14",
+ "serde",
+ "serde_json",
+ "sha2 0.11.3",
+ "sha3 0.12.0",
+ "thiserror 2.0.21",
+]
+
+[[package]]
 name = "losos-mdx"
 version = "0.1.0"
 source = "git+https://github.com/losos-project/common?rev=d5448c258469e595719a6d8dd10d40a5e120f255#d5448c258469e595719a6d8dd10d40a5e120f255"
@@ -6987,6 +7054,19 @@ dependencies = [
 ]
 
 [[package]]
+name = "losos-mesh-core"
+version = "0.1.0"
+dependencies = [
+ "base64 0.23.1",
+ "ed25519-dalek 3.0.0",
+ "losos-state-core",
+ "serde",
+ "serde_json",
+ "sha2 0.11.3",
+ "thiserror 2.0.21",
+]
+
+[[package]]
 name = "losos-names"
 version = "0.1.0"
 
@@ -6997,6 +7077,16 @@ dependencies = [
  "base64 0.23.1",
  "serde",
  "serde_json",
+ "thiserror 2.0.21",
+]
+
+[[package]]
+name = "losos-owner-core"
+version = "0.1.0"
+dependencies = [
+ "serde",
+ "serde_json",
+ "sha2 0.11.3",
  "thiserror 2.0.21",
 ]
 
@@ -7324,6 +7414,19 @@ dependencies = [
 ]
 
 [[package]]
+name = "losos-state-core"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "losos-states",
+ "serde",
+ "serde_json",
+ "sha2 0.11.3",
+ "thiserror 2.0.21",
+ "tracing",
+]
+
+[[package]]
 name = "losos-states"
 version = "0.1.0"
 dependencies = [
@@ -7336,6 +7439,7 @@ name = "losos-store-core"
 version = "0.1.0"
 dependencies = [
  "losos-apps-core",
+ "losos-documents-core",
  "serde",
  "serde_json",
  "sha2 0.11.3",

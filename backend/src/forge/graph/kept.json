@@ -1,0 +1,11 @@
+{
+  "about": "The addresses of LosOS Repos that are not a field of its GraphQL API, each with the reason. Git's own protocol is beside them (transport.rs). Read by kept_tests.rs.",
+  "kept": {
+    "GET /api/v1/version": "asked before anyone is signed in, to see whether LosOS Repos runs",
+    "GET /api/v1/attachments/{uuid}": "file bytes",
+    "GET /api/v1/repos/{owner}/{repo}/wiki/raw/{file:.*}": "picture bytes",
+    "GET /api/v1/tracker/calendar.ics": "iCalendar, which calendar apps subscribe to",
+    "GET /api/v1/tracker/issues/{key}/calendar.ics": "iCalendar, which calendar apps open",
+    "POST /api/v1/matrix/session": "called before the person of another box is signed in"
+  }
+}
