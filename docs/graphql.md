@@ -13,6 +13,9 @@ call it.
 | `backend/graphql/kept.json` | the routes that are not a field, each with its reason |
 | `backend/src/graph.rs` | carries a field's call to lososd's own port, as the same caller |
 | `backend/src/http/routes_store/graph.rs` | the two routes, `GET` and `POST /api/graphql` |
+| `backend/src/logs/logs.graphql`, `logs/graph.rs` | the log reader's own endpoint, `/api/logs/graphql`, which answers while lososd is down |
+| `backend/src/calls/calls.graphql`, `calls/server/graph.rs` | the calls server's own endpoint, `/calls/api/graphql` |
+| `backend/src/graph_http.rs` | the HTTP half those two share |
 
 ## Add a lososd route
 
@@ -72,6 +75,14 @@ first.
 
 A field needs no check of its own. Do not add one: the route refuses the call
 and the refusal reaches the caller.
+
+After a change to a schema, run `bun run graph` in `admin-ui/app`. It writes
+the web UI's queries into `src/graph/`, and `tests/graph.unit.ts` fails when
+they are out of step.
+
+The logs and the calls have schemas of their own. The route a field names
+there is only a label its service matches: nothing serves it over HTTP, and
+it needs no line in `sections.json`, `agents.json` or `kept.json`.
 
 A change to a `.graphql` file runs CI's Rust, evaluation and web UI lanes. A
 change to `backend/graph` runs the Rust lane.

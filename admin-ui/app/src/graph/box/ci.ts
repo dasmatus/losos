@@ -3,7 +3,7 @@
 import { box, type AskOptions } from "../box";
 import type { CiDispatch, CiDispatchInput, CiLog, CiOverview, CiRunCancel, CiRunDetail, CiRunRerun, CiRunnerLend, CiRunnerLendInput, CiRuns, CiWorkflows } from "./ci-types";
 
-/** Mesh CI on this box: whether it runs and lends, and the latest runs. */
+/** Mesh CI on this box: when it lends its runner, and whether the mesh's queue answers. */
 export function ciOverview<T = CiOverview>(options: AskOptions = {}): Promise<T> {
   return box.ask("ciOverview", "query ciOverview { ciOverview { box lend lendingNow window { start end } mesh privateOnMesh canChange } }", {}, options);
 }
@@ -14,13 +14,13 @@ export function ciRuns<T = CiRuns>(given: { owner?: string | null; repo?: string
 }
 
 /** One Mesh CI run with its jobs. */
-export function ciRunRead<T = CiRunDetail>(given: { id: string }, options: AskOptions = {}): Promise<T> {
-  return box.ask("ciRunRead", "query ciRunRead($id: String!) { ciRunRead(id: $id) { jobs { id runId jobKey name matrix state placement runner exitCode outputs continueOnError logLen created started finished } artifacts { job name size } canChange id owner repo private workflowFile workflowName number event sha gitRef title actor state message created started finished } }", given, options);
+export function ciRunRead<T = CiRunDetail>(given: { id: number }, options: AskOptions = {}): Promise<T> {
+  return box.ask("ciRunRead", "query ciRunRead($id: Int!) { ciRunRead(id: $id) { jobs { id runId jobKey name matrix state placement runner exitCode outputs continueOnError logLen created started finished } artifacts { job name size } canChange id owner repo private workflowFile workflowName number event sha gitRef title actor state message created started finished } }", given, options);
 }
 
 /** One Mesh CI job's log. */
-export function ciJobLog<T = CiLog>(given: { id: string; from?: number | null }, options: AskOptions = {}): Promise<T> {
-  return box.ask("ciJobLog", "query ciJobLog($id: String!, $from: Float) { ciJobLog(id: $id, from: $from) { state from next text } }", given, options);
+export function ciJobLog<T = CiLog>(given: { id: number; from?: number | null }, options: AskOptions = {}): Promise<T> {
+  return box.ask("ciJobLog", "query ciJobLog($id: Int!, $from: Int) { ciJobLog(id: $id, from: $from) { state from next text } }", given, options);
 }
 
 /** The workflows Mesh CI can run. */
@@ -34,13 +34,13 @@ export function ciRunnerLend<T = CiRunnerLend>(given: { input: CiRunnerLendInput
 }
 
 /** Cancel a Mesh CI run. */
-export function ciRunCancel<T = CiRunCancel>(given: { id: string }, options: AskOptions = {}): Promise<T> {
-  return box.ask("ciRunCancel", "mutation ciRunCancel($id: String!) { ciRunCancel(id: $id) { id } }", given, options);
+export function ciRunCancel<T = CiRunCancel>(given: { id: number }, options: AskOptions = {}): Promise<T> {
+  return box.ask("ciRunCancel", "mutation ciRunCancel($id: Int!) { ciRunCancel(id: $id) { id } }", given, options);
 }
 
 /** Run a Mesh CI run again. */
-export function ciRunRerun<T = CiRunRerun>(given: { id: string }, options: AskOptions = {}): Promise<T> {
-  return box.ask("ciRunRerun", "mutation ciRunRerun($id: String!) { ciRunRerun(id: $id) { id } }", given, options);
+export function ciRunRerun<T = CiRunRerun>(given: { id: number }, options: AskOptions = {}): Promise<T> {
+  return box.ask("ciRunRerun", "mutation ciRunRerun($id: Int!) { ciRunRerun(id: $id) { id } }", given, options);
 }
 
 /** Run a workflow of a LosOS Repos repository by hand. */
