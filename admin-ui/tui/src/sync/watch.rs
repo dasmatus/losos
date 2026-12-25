@@ -34,7 +34,7 @@ impl Watch<'_> {
             let failed = done.is_err();
             #[cfg(windows)]
             if let (Some(shown), Ok(report)) = (&shown, &done) {
-                shown.mark(&report.settled);
+                shown.mark(report.settled());
             }
             let rest = Watch::rest(started.elapsed(), failed);
             let until = Instant::now() + rest;
@@ -43,7 +43,7 @@ impl Watch<'_> {
             }
         }
         #[cfg(windows)]
-        if let Some(shown) = shown.filter(|_| !self.pass.folder.wanted()) {
+        if let Some(shown) = shown.filter(|_| !self.pass.folder().wanted()) {
             shown.end();
         }
         Ok(())

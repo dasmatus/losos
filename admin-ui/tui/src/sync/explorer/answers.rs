@@ -14,6 +14,8 @@ use crate::sync::remote::Remote;
 use crate::sync::tree::Here;
 
 /// The answers for one folder.
+#[derive(losos_fields::Fields)]
+#[fields(get(local, state), new)]
 pub(super) struct Answers {
     local: Local,
     remote: Remote,
@@ -52,18 +54,21 @@ impl SyncFilter for Answers {
     ) -> CResult<()> {
         let path = Answers::path(&request)?;
         let base = Base::load(&self.state);
-        let agreed = base.agreed.get(&path).ok_or(CloudErrorKind::NotInSync)?;
+        let agreed = base.agreed().get(&path).ok_or(CloudErrorKind::NotInSync)?;
         let answer = self.remote.open(&path);
         let mut answer = answer.map_err(|_| CloudErrorKind::NetworkUnavailable)?;
-        let same = answer.etag.as_ref().is_none_or(|etag| *etag == agreed.etag);
-        if answer.status != 200 || !same {
+        let same = answer
+            .etag()
+            .as_ref()
+            .is_none_or(|etag| etag == agreed.etag());
+        if answer.status() != 200 || !same {
             return Err(CloudErrorKind::NotInSync);
         }
         let total = request.file_size();
         let mut piece = vec![0; 1 << 20];
         let mut sent = 0;
         while sent < total {
-            let read = Answers::fill(&mut *answer.body, &mut piece)?;
+            let read = Answers::fill(&mut **answer.body_mut(), &mut piece)?;
             let length = u64::try_from(read).map_err(|_| CloudErrorKind::Unsuccessful)?;
             if read == 0 || (read < piece.len() && sent + length != total) {
                 return Err(CloudErrorKind::NetworkUnavailable);
@@ -87,9 +92,9 @@ impl SyncFilter for Answers {
     ) -> CResult<()> {
         let path = Answers::path(&request)?;
         let base = Base::load(&self.state);
-        let agreed = base.agreed.get(&path).ok_or(CloudErrorKind::NotInSync)?;
+        let agreed = base.agreed().get(&path).ok_or(CloudErrorKind::NotInSync)?;
         match self.local.look(&path) {
-            Ok(Some(Here::File(stamp))) if stamp == agreed.stamp => {
+            Ok(Some(Here::File(stamp))) if stamp == *agreed.stamp() => {
                 ticket.pass().map_err(|_| CloudErrorKind::Unsuccessful)
             }
             _ => Err(CloudErrorKind::NotInSync),
