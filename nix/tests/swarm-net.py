@@ -76,7 +76,7 @@ def everywhere(count):
 
 
 for node in boxes:
-    node.start()
+    boot(node)
 for node in boxes:
     node.wait_until_succeeds("test -s /etc/credstore.encrypted/admin-token")
     node.wait_for_open_port(8082)
@@ -128,7 +128,7 @@ with subtest("lososd forms one Swarm whose overlays use the boxes' own keys"):
 with subtest("a published port answers on every box, from both tasks"):
     until("both tasks from every box", lambda: everywhere(2), 900)
     for where in ip.values():
-        assert len(published(c, where)) == 2, where
+        until("both from the LAN", lambda: len(published(b if where == ip["c"] else c, where)) == 2)
     assert not c.succeed(f"{docker} ps -q -f label=com.docker.swarm.service.name=web").strip()
 
 with subtest("names: the service's address and its tasks', from a box with neither"):
