@@ -801,7 +801,7 @@
         },
         "official": {
           "type": "boolean",
-          "description": "This edge passed every gateway check on this box (backend/src/edge.rs, \"gateways\"): its TPM, certified by a maker in losos.edgeGateway.trust.tpmRoots, quoted a published image (losos.edgeGateway.trust.images) with its owner's signed passport and LosOS's payout addresses (losos.edgeGateway.trust.payouts), and nothing changed since it booted. Only such an edge may process P2P storage and compute trading; discovery and sharing do not depend on it."
+          "description": "This edge passed every gateway check on this box (backend/edge-core/src/ledger.rs): its TPM, certified by a maker in losos.edgeGateway.trust.tpmRoots, quoted a published image (losos.edgeGateway.trust.images) with its owner's signed passport and LosOS's payout addresses (losos.edgeGateway.trust.payouts), and nothing changed since it booted. Only such an edge may process P2P storage and compute trading; discovery and sharing do not depend on it."
         },
         "name": {
           "type": "string",
@@ -1481,7 +1481,7 @@
                 "pending",
                 "off"
               ],
-              "description": "How the last sync went. `ok`: in step, pushed, or a pushed commit taken (the detail says which). `unavailable`: LosOS Repos is not up yet (no token, not answering) — the normal first minutes of a box. `refused`: a commit pushed from a clone failed the gates every Apply goes through (backend/src/overrides.rs validate_apply, then backend/src/options.rs check_body on its modules/overrides.nix); the box keeps its own and the detail says why. `diverged`: both sides moved; the box never force-pushes and never merges, so the owner resets the branch or pushes from a fresh clone. `waiting`: a pushed commit is held until the running rebuild finishes, or the box's own commit is still being copied to LosOS Repos. `error`: anything else, with the sentence. `pending`: no sync has run yet. `off`: `enabled` is false."
+              "description": "How the last sync went. `ok`: in step, pushed, or a pushed commit taken (the detail says which). `unavailable`: LosOS Repos is not up yet (no token, not answering) — the normal first minutes of a box. `refused`: a commit pushed from a clone failed the gates every Apply goes through (backend/state-core/src/overrides/apply.rs check_apply, then backend/state-core/src/options/gate.rs check_body on its modules/overrides.nix); the box keeps its own and the detail says why. `diverged`: both sides moved; the box never force-pushes and never merges, so the owner resets the branch or pushes from a fresh clone. `waiting`: a pushed commit is held until the running rebuild finishes, or the box's own commit is still being copied to LosOS Repos. `error`: anything else, with the sentence. `pending`: no sync has run yet. `off`: `enabled` is false."
             },
             "detail": {
               "type": "string",
@@ -1647,7 +1647,7 @@
       }
     },
     "recovery": {
-      "description": "`losos-ctl recovery` — print the appliance recovery code, minting one on first use. Idempotent: every later call returns the same code and writes nothing. There is deliberately no rotate subcommand. NOTE: nothing consumes this code. It was conceived as proof that a re-imaged box is the same box, but that lockout is already prevented by /cluster/join in edge/registrar, which deletes the caller's stale Node object and node-password Secret before handing back a mesh token and proves identity with the proxy token the box already has. There is no `recovery` map in registry.json and no /recover route, and building one would be a different feature — self-service re-issue of the proxy token over an unauthenticated route — which has not been agreed. See the second section of backend/src/recovery.rs. Clients must not imply the code recovers anything. Non-zero exit + stderr when the code file exists but cannot be read — minting over an unreadable file would destroy a code the owner still holds, so that case fails loudly instead.",
+      "description": "`losos-ctl recovery` — print the appliance recovery code, minting one on first use. Idempotent: every later call returns the same code and writes nothing. There is deliberately no rotate subcommand. NOTE: nothing consumes this code. It was conceived as proof that a re-imaged box is the same box, but that lockout is already prevented by /cluster/join in edge/registrar, which deletes the caller's stale Node object and node-password Secret before handing back a mesh token and proves identity with the proxy token the box already has. There is no `recovery` map in registry.json and no /recover route, and building one would be a different feature — self-service re-issue of the proxy token over an unauthenticated route — which has not been agreed. See the top of backend/src/recovery.rs. Clients must not imply the code recovers anything. Non-zero exit + stderr when the code file exists but cannot be read — minting over an unreadable file would destroy a code the owner still holds, so that case fails loudly instead.",
       "stdout": {
         "$ref": "#/$defs/recoveryResponse"
       }
@@ -1713,7 +1713,7 @@
         "auth": true,
         "in": "raw UTF-8 overrides.nix body",
         "out": "changeResponse",
-        "note": "Two gates, in order: validate_apply (backend/src/overrides.rs: a module body naming losos.* options, a hostName that will not brick the box, HH:MM windows), then — on a box carrying /etc/losos/options.json — check_body (backend/src/options.rs): every `losos.<key> = <literal>;` line must name a declared, writable option and fit its editor kind, and no value may carry `${`. A refusal is 400 with a sentence naming the key. The body then replaces overrides.nix, is committed to /etc/nixos with a message naming the changed settings, and a rebuild is queued."
+        "note": "Two gates, in order: check_apply (backend/state-core/src/overrides/apply.rs: a module body naming losos.* options, a hostName that will not brick the box, HH:MM windows), then — on a box carrying /etc/losos/options.json — check_body (backend/state-core/src/options/gate.rs): every `losos.<key> = <literal>;` line must name a declared, writable option and fit its editor kind, and no value may carry `${`. A refusal is 400 with a sentence naming the key. The body then replaces overrides.nix, is committed to /etc/nixos with a message naming the changed settings, and a rebuild is queued."
       },
       "POST /api/factory-reset": {
         "auth": true,
@@ -1731,7 +1731,7 @@
       "GET /api/storage/disks": {
         "auth": true,
         "out": "{\"disks\":[{\"path\",\"name\",\"sizeBytes\",\"model\",\"serial\",\"blank\",\"refusal\":{\"code\"}|null,\"reason\":\"sentence\"|null}]}",
-        "note": "Read-only: every whole disk lsblk sees, and whether Add disk may use it (backend/src/add_disk.rs). Blank means a fixed, writable disk of at least 1 GiB on the same transport as a system disk, with no partitions, partition table, filesystem/RAID/LUKS/LVM signature (lsblk and wipefs --no-act) and nothing mounted, and not one the system lives on. HTTP-only: it backs a settings screen."
+        "note": "Read-only: every whole disk lsblk sees, and whether Add disk may use it (backend/state-core/src/add_disk.rs). Blank means a fixed, writable disk of at least 1 GiB on the same transport as a system disk, with no partitions, partition table, filesystem/RAID/LUKS/LVM signature (lsblk and wipefs --no-act) and nothing mounted, and not one the system lives on. HTTP-only: it backs a settings screen."
       },
       "POST /api/storage/disks": {
         "auth": true,
@@ -1747,12 +1747,12 @@
       "GET /api/agents/tools": {
         "auth": true,
         "out": "{\"tools\": [<MCP tool: name, description, inputSchema, annotations, _meta: {\"losos/document\": \"<the GraphQL document>\", \"losos/kind\": \"read|write|destructive\", \"losos/secure\": bool}>]}",
-        "note": "The box's API as MCP tools for AI agents, from backend/agents.json (src/agents/): only the tools whose routes the caller's sections reach. A tool is called by sending its document to POST /api/graphql with its arguments as the variables. A destructive tool's inputSchema requires `confirm`, the tool's own name, which goes in the header X-Losos-Confirm and not in the variables. The list is advice: every call is still checked as any other request."
+        "note": "The box's API as MCP tools for AI agents, from backend/agents.json (agents-core/): only the tools whose routes the caller's sections reach. A tool is called by sending its document to POST /api/graphql with its arguments as the variables. A destructive tool's inputSchema requires `confirm`, the tool's own name, which goes in the header X-Losos-Confirm and not in the variables. The list is advice: every call is still checked as any other request."
       },
       "GET /api/agents/grants": {
         "auth": true,
         "out": "{\"write\": bool, \"admin\": bool, \"secure\": bool}",
-        "note": "What the signed-in person lets the AI tools on their computers do beyond reading (src/agents/grants.rs, $LOSOS_STATE_DIR/agent-grants.json): change things, act as the administrator they are, and reach super duper secure messaging. All off until the person turns them on. A person only; 403 for anyone else."
+        "note": "What the signed-in person lets the AI tools on their computers do beyond reading (agents-core/src/grants.rs, $LOSOS_STATE_DIR/agent-grants.json): change things, act as the administrator they are, and reach super duper secure messaging. All off until the person turns them on. A person only; 403 for anyone else."
       },
       "POST /api/agents/grants": {
         "auth": true,
@@ -2443,7 +2443,7 @@
         "auth": true,
         "in": "{\"enabled\": bool}",
         "out": "{\"manage\": <GET /api/edge's manage>}",
-        "note": "The owner's switch that lets a company edge manage LosOS Cloud, LosOS Repos and the apps (backend/src/edge.rs, management). On binds it to the edge the box uses now, which must be on the LAN and not official (409 with notManageable:true otherwise); off forgets it. lososd publishes /run/losos/edge-managed for the announce unit's heartbeat. The edge's calls arrive through the box's own tunnel at nginx's losos-manage.invalid server, with X-Losos-Via-Edge and the box's proxy token in X-Losos-Edge, and lososd lets them through only while that edge is the one in use; they reach the sections backend/sections.json lists under `edge` and GETs of signed-in routes, never an admin route. Admin. Audited."
+        "note": "The owner's switch that lets a company edge manage LosOS Cloud, LosOS Repos and the apps (backend/edge-core/src/manage.rs). On binds it to the edge the box uses now, which must be on the LAN and not official (409 with notManageable:true otherwise); off forgets it. lososd publishes /run/losos/edge-managed for the announce unit's heartbeat. The edge's calls arrive through the box's own tunnel at nginx's losos-manage.invalid server, with X-Losos-Via-Edge and the box's proxy token in X-Losos-Edge, and lososd lets them through only while that edge is the one in use; they reach the sections backend/sections.json lists under `edge` and GETs of signed-in routes, never an admin route. Admin. Audited."
       },
       "POST /api/edge/cluster": {
         "auth": true,

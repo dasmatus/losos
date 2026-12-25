@@ -2,7 +2,7 @@
 #
 # A company's own edge may change LosOS Cloud, LosOS Repos and the apps,
 # once the owner switched that on for it on the Mesh page
-# (backend/src/edge.rs, "management"). Its calls come through this box's
+# (backend/edge-core/src/manage.rs). Its calls come through this box's
 # own tunnel, which lands on 127.0.0.1:80, so this server takes loopback
 # only; the front door's LAN guard turns loopback away, which is why it is
 # a server of its own. It tells lososd the call came this way and passes

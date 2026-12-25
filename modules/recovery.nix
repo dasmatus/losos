@@ -9,10 +9,11 @@
 #
 # The appliance half is what this module wires. The edge half — a `recovery`
 # map in the registrar's registry.json and a route that trades a code for an
-# identity — does not exist, and before building it, read the second section of
+# identity — does not exist, and before building it, read the top of
 # backend/src/recovery.rs: a re-imaged box can already rejoin the mesh under
 # its old name, because /cluster/join knows it by the proxy token it already
-# has. What an edge half would actually add is self-service re-issue of that token over an unauthenticated
+# has. What an edge half would actually add is self-service re-issue of that
+# token over an unauthenticated
 # internet-reachable route, which is a different feature with a different
 # threat model and has not been agreed.
 #
@@ -28,7 +29,7 @@
 # secret with a long argument attached to where it lives, and that argument
 # wants a file it can be read in.
 #
-# See backend/src/recovery.rs for the half that mints it, including why the
+# See backend/src/recovery.rs for the half that serves it, including why the
 # read endpoint is gated no harder than every other /api route.
 {
   lib,

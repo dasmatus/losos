@@ -239,7 +239,7 @@ Setze `losos.backend.package = null`, um ohne den Daemon zu laufen.
 
 **Jede Option in einem Bereich, und die Konfiguration in LosOS Repos**
 (`nix/options-doc.nix`, `modules/config-repo.nix`,
-`backend/src/options.rs`, `backend/src/config_repo.rs`,
+`backend/state-core/src/options.rs`, `backend/src/config_repo.rs`,
 `admin-ui/app/src/screens/settings/pane-advanced.tsx`, `pane-history.tsx`).
 Beim Build werden die `losos.*`-Deklarationen nach `/etc/losos/options.json`
 geschrieben: Name, Editor-Art, Standardwert,
@@ -273,7 +273,7 @@ Bereichen gehören, statt sie ein zweites Mal zu bearbeiten. `OWNED` in
 `admin-ui/app/src/lib/option-value.ts` und `OWNED_NAMES` in `lib/api.ts`
 sind diese Liste, und `buildOverridesNix` filtert zusätzliche Schlüssel
 dagegen, damit die Datei nie einen Schlüssel doppelt enthält. Zwei
-Eigenschaften des Parsers sind hier wichtig. `parse_line` in `overrides.rs`
+Eigenschaften des Parsers sind hier wichtig. `Line::assignment` in `overrides/line.rs`
 schneidet einen Wert beim ersten `#` *außerhalb* von Anführungszeichen ab;
 früher schnitt es auch innerhalb, was das Standard-`upgradeFlakeUri` kürzte. Und
 eine Liste ist eine Zeile `[ "a" "b" ]`, nur Strings.
@@ -435,7 +435,7 @@ Autoerkennung, weil das Medium unbeaufsichtigt installieren soll und
 `nix/tests/iso-boot.py` nie tippt. Auf dem Medium ist der Installer ein Dienst
 auf tty1 statt einer Login-Shell (`installer.nix`). Wo Plymouth zeichnet,
 läuft er unter dem Startbildschirm. Menü, Schritte und das Ergebnis kommen
-auf das Panel (`backend/src/install_screen.rs`), und die Tasten kommen von
+auf das Panel (`backend/installer-core/src/screen.rs`), und die Tasten kommen von
 `plymouth watch-keystroke`, weil beim Zeichnen nur Plymouth die Tastatur liest.
 Ein Startbildschirm im Textmodus wird beendet, und der Installer läuft als
 Text. Nach der Installation verschwindet der Startbildschirm und gibt die
@@ -500,7 +500,7 @@ Hand nach LosOS Repos gepushte Änderung nie überschrieben wird.
 
 :::warning[Beide Rebuild-Pfade impure lassen]
 **Beide Rebuild-Pfade sind absichtlich `--impure`**:
-`system.autoUpgrade.flags` und `rebuild_command` von lososd. Der
+`system.autoUpgrade.flags` und `RebuildUnit::command` von lososd. Der
 veröffentlichte Baum enthält weder `modules/install-target.nix` dieser Box
 noch ihr `modules/overrides.nix`, daher importiert `flake.nix` die aktuellen
 Kopien aus `/etc/nixos`, wenn es sie lesen kann, und das kann nur eine
