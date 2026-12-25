@@ -1,5 +1,6 @@
 {
   "why": {
+    "cargo:signal-hook": "losos-docker-ports is process 1 in its plugin, where Linux ignores SIGTERM without a handler; std has none and unsafe is forbidden.",
     "cargo:nix": "losos-db needs locks that belong to an open file, not to the process; rustix has none."
   },
   "exclude": [],

@@ -4,6 +4,7 @@
 # the node id, or what the box has to say, has changed.
 {
   lib,
+  pkgs,
   registrar,
   # `losos-registrar join` and its flags, and the same in a file.
   args,
@@ -20,7 +21,7 @@ in
   set -eu
   umask 077
   install -d -m 0700 ${lib.escapeShellArg (builtins.dirOf token)}
-  ${import ./wait.nix}
+  ${import ./wait.nix pkgs}
 
   enrol() {
     node=$(docker info --format '{{.Swarm.NodeID}}')
@@ -35,8 +36,17 @@ in
     echo "$said" > ${stampFile}
   }
 
+  # Which node this box is in the edge's Swarm: ports-plugin.nix opens no port
+  # of it, also once the tunnel is off and this unit is gone.
+  keep() {
+    docker info --format '{{.Swarm.NodeID}}' > /var/lib/losos-edge-node.new
+    chmod 0644 /var/lib/losos-edge-node.new
+    mv /var/lib/losos-edge-node.new /var/lib/losos-edge-node
+  }
+
   enrol
   if [ "$(docker info --format '{{.Swarm.LocalNodeState}}')" = active ]; then
+    keep
     echo "mesh join: already in a Swarm; not re-joining"
     exit 0
   fi
@@ -45,5 +55,6 @@ in
     rm -f ${stampFile}
     exit 1
   fi
+  keep
   enrol
 ''

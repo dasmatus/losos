@@ -48,9 +48,11 @@ Solange die Freigabe an ist, ist der mDNS-Eintrag für LosOS Cloud die
 SMB-Freigabe (`_smb._tcp`), sodass Finder und Linux-Dateimanager die Box
 einmal zeigen.
 
-Sonst ist nichts offen. Die Box baut ausgehende Verbindungen zum Mesh und zur
-Edge auf. Sie öffnet den Tunnel und tritt dem Cluster selbst bei, sodass du zu
-Hause keinen eingehenden Port öffnest.
+Darüber hinaus öffnet die Box nur
+[Ports, die Container veröffentlichen](../in-depth/docker.md#veröffentlichte-ports),
+und nur für das lokale Netz. Die Box baut ausgehende Verbindungen zum Mesh und
+zur Edge auf. Sie öffnet den Tunnel und tritt dem Cluster selbst bei, sodass du
+zu Hause keinen eingehenden Port öffnest.
 
 ## Auf einer Edge \{#on-an-edge}
 
