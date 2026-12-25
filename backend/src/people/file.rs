@@ -9,12 +9,13 @@ use crate::windows::Account;
 
 impl People {
     pub(super) fn read(&self) -> anyhow::Result<Document> {
-        match std::fs::read(&self.path) {
+        let path = self.checked_path()?;
+        match std::fs::read(&path) {
             Ok(bytes) if bytes.iter().all(u8::is_ascii_whitespace) => Ok(Document::default()),
             Ok(bytes) => serde_json::from_slice(&bytes)
-                .map_err(|e| anyhow::anyhow!("reading {}: {e}", self.path.display())),
+                .map_err(|e| anyhow::anyhow!("reading {}: {e}", path.display())),
             Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(Document::default()),
-            Err(e) => Err(anyhow::anyhow!("reading {}: {e}", self.path.display())),
+            Err(e) => Err(anyhow::anyhow!("reading {}: {e}", path.display())),
         }
     }
 
