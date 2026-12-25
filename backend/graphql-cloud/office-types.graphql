@@ -1,0 +1,35 @@
+type OfficeTypes {
+  extensions: [OfficeType!]!
+}
+
+type OfficeType {
+  extension: String!
+  "`native`, `import` or `view`."
+  mode: String!
+  edit: Boolean!
+  "What an import becomes, `paper` or `slides`."
+  importTarget: String
+}
+
+"A document as LosOS Office opens it."
+type OfficeDocument {
+  "`native`, `import` or `view`."
+  kind: String!
+  fileId: String!
+  name: String!
+  "For a native document: whether the person may change it."
+  writable: Boolean
+  extension: String!
+  importTarget: String
+}
+
+type OfficeImport {
+  html: String!
+  "The name of the file that was read."
+  name: String!
+  target: String!
+}
+
+input OfficeFileInput {
+  fileId: String!
+}

@@ -16,7 +16,7 @@ Es meldet sich mit LosOS Login an, der eigenen Anmeldung der Box, so wie die
 Admin-Seiten, LosOS Cloud und LosOS Repos. Du gibst es im Browser frei. Danach
 handelt das Terminal als du: deine Rolle und die Teile der Box, die dir
 gegeben wurden. Es gibt kein eigenes Terminal-Passwort und kein Zugangstoken
-zum Abschreiben aus dem Bereich Zugangstokens.
+zum Abschreiben aus dem Bereich Zugriffstokens.
 
 Es läuft auf 64-Bit-x86-Linux.
 
@@ -50,20 +50,20 @@ losos
 ```
 
 `login` nimmt die Adresse der Box von ihrem Bildschirm. Nimm `https://`.
-LosOS Login antwortet nicht auf bloßem `http://`; die Box leitet diese
-Adresse nach `https://` weiter.
+LosOS Login antwortet nicht auf unverschlüsseltem `http://`; die Box leitet
+diese Adresse nach `https://` weiter.
 
 Ein Name, der auf `.local` endet, funktioniert auf jedem Rechner, auch auf
 einem, der solche Namen nicht selbst auflösen kann. `losos` fragt zuerst
 das Netz nach der Box mit diesem Namen, so wie die Box sich selbst ankündigt,
 und fragt die eigene Namensauflösung des Rechners nur, wenn keine Box
-antwortet. Ein Name, der auch dann nichts findet, sagt das. Die Adresse der
-Box von ihrem Bildschirm, etwa `https://192.168.1.20`, geht auch.
+antwortet. Wird der Name auch dann nicht gefunden, sagt `losos` das. Die
+Adresse der Box von ihrem Bildschirm, etwa `https://192.168.1.20`, geht auch.
 
 Beim ersten Mal, wenn das Zertifikat der Box ihr eigenes ist, zeigt `losos`
 den SHA-256-Fingerabdruck des Zertifikats. Vergleiche ihn mit dem, den dein
 Browser für die Box zeigt, und sag ja, wenn sie übereinstimmen. Danach
-spricht `losos` nur mit einer Box mit diesem Zertifikat. Zeigt die Box
+verbindet sich `losos` nur mit einer Box mit diesem Zertifikat. Zeigt die Box
 später ein anderes, hält `losos` an und sagt es. Führe `login` erneut aus,
 sobald du weißt, warum es sich geändert hat.
 
@@ -81,25 +81,25 @@ Schritt, wenn du einen hast, prüfe, dass die Seite denselben Code zeigt, und
 wähle **Accept**. Das Terminal macht allein weiter.
 
 Du tippst dein Passwort nie ins Terminal. LosOS Login gibt ihm zwei Token:
-eines, das die Box eine Stunde öffnet, und eines, das ein neues Paar holt,
-wenn das abläuft. Wird das Terminal 30 Tage nicht benutzt, muss es sich neu
-anmelden. Beide bleiben im Schlüsselbund. Ein zweites `losos` auf diesem
+eines, das eine Stunde lang Zugang zur Box gibt, und eines, das ein neues Paar
+holt, wenn das abläuft. Wird das Terminal 30 Tage nicht benutzt, muss es sich
+neu anmelden. Beide bleiben im Schlüsselbund. Ein zweites `losos` auf diesem
 Rechner erneuert sie gemeinsam, damit eines das andere nicht aus Versehen
 abmeldet.
 
 Das Terminal handelt als du. Ein Administrator sieht jeden Bereich, den
 es hat. Alle anderen sehen die Teile, die ihnen gegeben wurden, dieselben,
 die die Admin-Seiten ihnen zeigen, und eine Änderung, die sie nicht machen
-dürfen, wird abgelehnt. Eine Person, die LosOS Login auf die eigene Kontoseite
-hält, kann das Terminal nicht benutzen, bis das unter **Dein Konto** auf den
-Admin-Seiten erledigt ist.
+dürfen, wird abgelehnt. Eine Person, die LosOS Login nur das eigene Konto
+öffnen lässt, kann das Terminal nicht benutzen, bis sie den verlangten Schritt
+unter **Dein Konto** auf den Admin-Seiten erledigt hat.
 
 ```sh
 losos logout https://mattbox.local
 ```
 
-`logout` gibt beide Token an LosOS Login zurück und vergisst sie. Die Box
-nimmt sie sofort nicht mehr an.
+`logout` gibt beide Token an LosOS Login zurück und löscht seine Kopien. Die
+Box nimmt sie sofort nicht mehr an.
 
 `losos` allein öffnet die volle Ansicht: die Seitenleiste links, der Bereich
 rechts, die Tasten unten. Die Kopfzeile nennt, wer angemeldet ist. Pfeile
@@ -110,7 +110,7 @@ Rest und `q` beendet. Eine Änderung bleibt ein Entwurf, bis du `a` für
 Admin-Seiten.
 
 :::note[Was auf den Admin-Seiten bleibt]
-Zugangstokens, der Markt, Diagramme und alles, was Daten löscht, bleiben auf
+Zugriffstokens, der Markt, Diagramme und alles, was Daten löscht, bleiben auf
 den Admin-Seiten.
 :::
 
@@ -120,14 +120,14 @@ Ein Rechner, der sich früher mit einem Zugangstoken und einem GPG-Schlüssel
 angemeldet hat, hat diese Anmeldung noch im Schlüsselbund. `losos` benutzt
 sie nicht. Es sagt, die Anmeldung sei das alte Zugangstoken, und dass
 `losos login` stattdessen mit LosOS Login anmeldet. `losos logout` entfernt
-die alte Anmeldung. Es gibt einen Weg hinein.
+die alte Anmeldung. Anmelden kannst du dich nur mit LosOS Login.
 
 ## Im eigenen Netz der Box
 
 Die Aufrufe des Terminals bleiben im eigenen Netz der Box, wie die
 Admin-Seiten. LosOS Login, LosOS Cloud und LosOS Repos antworten über das
 Internet. Das Terminal schickt seine Aufrufe nicht auf diesem Weg hinaus,
-weil diese Aufrufe die Anmeldung tragen.
+weil diese Aufrufe die Anmeldung enthalten.
 
 ## LosOS Cloud und LosOS Repos von diesem Rechner \{#use-losos-cloud-and-losos-repos-from-this-computer}
 
@@ -150,8 +150,8 @@ einem Passwort zu fragen. Der Dateimanager fragt einmal, das eigene
 Zertifikat der Box anzunehmen, wenn er sich das erste Mal verbindet.
 
 `git setup` bittet die Box um ein LosOS-Git-Token nur für diesen Rechner und
-hält es im Schlüsselbund. git holt es dann von `losos`, wann immer es mit der
-Box spricht, sodass Klonen und Schieben kein Passwort brauchen:
+hält es im Schlüsselbund. git holt es dann von `losos`, wann immer es sich mit
+der Box verbindet, sodass Klonen und Schieben kein Passwort brauchen:
 
 ```sh
 git clone https://mattbox.local/repos/notshared/notes.git

@@ -1,11 +1,10 @@
-//! Everything LosOS Forum and the blogs keep, in one SQLite file behind a
-//! mutex, as LosOS Repos keeps its records. The schema grows by adding a
+//! Everything LosOS Forum and the blogs keep, in one file of tables on
+//! Turso's engine (`losos-db`) behind a mutex. The schema grows by adding a
 //! [`Migration`]. Words are kept as written (`body`) beside the HTML made
 //! of them once (`html`), so pages never render Markdown on the way out.
 
+use losos_db::{params, Connection, OptionalExtension, Row};
 use losos_mdx::{Flavour, Plain};
-use rusqlite::{params, Connection, OptionalExtension, Row};
-use serde::Serialize;
 use std::path::Path;
 use std::sync::{Mutex, MutexGuard};
 
@@ -110,74 +109,6 @@ impl Migration {
     }
 }
 
-/// A category the box makes itself, found by its slug.
-#[derive(Clone, Copy)]
-pub enum Builtin {
-    /// Where the blogs' comments live (the API's `comment`).
-    BlogComments,
-}
-
-impl Builtin {
-    pub(crate) fn slug(self) -> &'static str {
-        match self {
-            Builtin::BlogComments => "blog-comments",
-        }
-    }
-}
-
-/// How much the store takes in one piece.
-#[derive(Clone, Copy)]
-pub enum Limit {
-    /// A title, in characters.
-    Title,
-    /// A post, in bytes. A post is a message, not a document.
-    Body,
-    /// A blog article, in bytes.
-    Article,
-    /// Rows on one page of a list.
-    Page,
-}
-
-impl Limit {
-    pub(crate) fn size(self) -> usize {
-        match self {
-            Limit::Title => 200,
-            Limit::Body => 64 * 1024,
-            Limit::Article => 512 * 1024,
-            Limit::Page => 30,
-        }
-    }
-}
-
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub enum Error {
-    /// The request is wrong; the text says how.
-    Invalid(String),
-    NotFound,
-    /// The person may not do that.
-    Forbidden,
-    /// Something else, logged and shown as a failure.
-    Store(String),
-}
-
-impl std::fmt::Display for Error {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        match self {
-            Error::Invalid(m) | Error::Store(m) => f.write_str(m),
-            Error::NotFound => f.write_str("not found"),
-            Error::Forbidden => f.write_str("not allowed"),
-        }
-    }
-}
-
-impl From<rusqlite::Error> for Error {
-    fn from(e: rusqlite::Error) -> Self {
-        Error::Store(e.to_string())
-    }
-}
-
-pub type Result<T> = std::result::Result<T, Error>;
-
 mod articles;
 mod categories;
 mod deliveries;
@@ -188,6 +119,8 @@ mod posts;
 mod text;
 mod topics;
 mod types;
+pub use losos_forum_core::error::{Error, Result};
+pub use losos_forum_core::limits::{Builtin, Limit};
 pub use text::*;
 pub use types::*;
 

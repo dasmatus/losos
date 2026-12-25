@@ -68,8 +68,9 @@ kommen als Kommentare darunter an, und eine Antwort, die ihr Autor löscht,
 verschwindet auch hier.
 
 Jede Anfrage zwischen Servern ist signiert. Die Box nimmt eine Aktivität nur
-an, wenn ihre Signatur zum Schlüssel des Kontos passt, von dem sie kommen
-will, und sie ruft nie Adressen in deinem eigenen Netz im Auftrag anderer ab.
+an, wenn ihre Signatur zum Schlüssel des Kontos passt, das als Absender
+angegeben ist, und sie ruft nie Adressen in deinem eigenen Netz im Auftrag
+anderer ab.
 
 ## Andere Apps
 
@@ -115,3 +116,8 @@ solange Schreiben geschlossen ist. Das Format steht unter
 Das Forum, die Blogs, ihre Folgenden und die Signaturschlüssel der Blogs
 sind eine Datei, `/var/lib/losos-forum/forum.sqlite`, die das Backup der Box
 kopiert und eine Wiederherstellung zurücklegt.
+
+Die Datei verwaltet die Datenbank-Engine Turso. Eine Box, die sie vorher mit
+SQLite geführt hat, übernimmt beim ersten Start jedes Thema, jeden Beitrag
+und jeden Follower und lässt die ältere Datei als
+`forum.sqlite.before-turso` daneben liegen. Nichts löscht sie.

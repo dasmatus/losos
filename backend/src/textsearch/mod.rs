@@ -2,11 +2,11 @@
 //!
 //! Two sources, two methods, and neither runs inside lososd:
 //!
-//! * LosOS Cloud: an SQLite FTS5 index of the owner's files in LosOS Cloud
-//!   ([`index`]). `losos-search index` brings it up to date every few
-//!   minutes and re-reads only the files whose size or modification time
-//!   changed since the last pass. [`extract`] turns one file into text. It
-//!   runs as the `losos-cloud` user with the files mounted read-only.
+//! * LosOS Cloud: an index of the words in the owner's files in LosOS Cloud,
+//!   on Turso's engine ([`index`]). `losos-search index` brings it up to date
+//!   every few minutes and re-reads only the files whose size or modification
+//!   time changed since the last pass. [`extract`] turns one file into text.
+//!   It runs as the `losos-cloud` user with the files mounted read-only.
 //! * LosOS Repos: no index at all. `losos-search git` runs `git grep` over the
 //!   default branch of each repository when a search comes in ([`git`]), as
 //!   the `losos-repos` user. A box holds a handful of repositories, and git
@@ -100,8 +100,8 @@ pub(crate) fn terms(q: &str) -> Vec<String> {
         .collect()
 }
 
-/// Split a string marked with STX/ETX around each match (what the index's
-/// `snippet()` is asked to write) into alternating runs.
+/// Split a string marked with STX/ETX around each match (what the index
+/// writes) into alternating runs.
 pub(crate) fn split_marked(marked: &str) -> Vec<String> {
     let mut runs = vec![String::new()];
     for c in marked.chars() {

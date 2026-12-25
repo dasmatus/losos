@@ -8,7 +8,7 @@
 //! the same events, and the calendars LosOS Cloud already has are there
 //! from the start. An event's ID is its calendar object's row in
 //! `dav_object`; an edit made here rewrites only the lines the page has
-//! fields for ([`ical::rewrite`]).
+//! fields for ([`Fields::rewrite`]).
 //!
 //! Three more kinds of calendar sit beside the person's own:
 //!
@@ -38,7 +38,7 @@ use crate::cloud::util::{now, random_token, sha1_hex};
 use crate::cloud::{webcal, Cloud};
 use crate::ical::{self, Event, Fields, Person, Repeat, Time};
 use actix_web::http::StatusCode;
-use rusqlite::{params, OptionalExtension};
+use losos_db::{params, OptionalExtension};
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 
@@ -419,7 +419,7 @@ pub(crate) fn feed(store: &Store, token: &str) -> Result<String> {
         .filter(|o| o.component.as_deref() == Some("VEVENT"))
         .map(|o| o.data)
         .collect();
-    Ok(ical::bundle(
+    Ok(ical::Calendar::bundle(
         &c.name,
         c.color.as_deref().unwrap_or(""),
         &objects,
@@ -452,8 +452,8 @@ fn feed_uri(uid: &str) -> String {
 /// text is not a calendar.
 fn apply_feed(store: &Store, c: &Collection, body: &[u8]) -> Result<Report> {
     let text = String::from_utf8_lossy(body);
-    let total = ical::split(&text, usize::MAX).len();
-    let pieces = ical::split(&text, MAX_EVENTS);
+    let total = ical::Piece::split(&text, usize::MAX).len();
+    let pieces = ical::Piece::split(&text, MAX_EVENTS);
     if pieces.is_empty()
         && !text
             .trim_start()
@@ -605,7 +605,7 @@ pub(crate) fn subscribe(
     };
     // The feed's own name, when the person gave none.
     if given.is_none() {
-        let cal = ical::parse(&String::from_utf8_lossy(&first.body));
+        let cal = ical::Calendar::read(&String::from_utf8_lossy(&first.body));
         let name: String = cal
             .name
             .chars()
@@ -673,7 +673,7 @@ pub fn refresh_due(cloud: &Cloud) -> usize {
                  WHERE f.fetched IS NULL OR f.fetched + f.refresh <= ?1 ORDER BY f.fetched",
             )?;
             let rows = st.query_map(params![t], |r| Ok((r.get(0)?, r.get(1)?)))?;
-            Ok(rows.collect::<rusqlite::Result<Vec<_>>>()?)
+            Ok(rows.collect::<losos_db::Result<Vec<_>>>()?)
         })
         .unwrap_or_default();
     let mut n = 0;
@@ -752,7 +752,7 @@ pub(crate) fn import(
     let c = if let Some(u) = uri {
         calendar(store, login, u)?
     } else {
-        let own = ical::parse(text).name;
+        let own = ical::Calendar::read(text).name;
         let named = [name.unwrap_or(""), &own]
             .into_iter()
             .find_map(|n| clean_name(n).ok())
@@ -762,8 +762,8 @@ pub(crate) fn import(
     if read_only(store, c.id) {
         return Err(CalendarError::ReadOnly);
     }
-    let total = ical::split(text, usize::MAX).len();
-    let pieces = ical::split(text, MAX_EVENTS);
+    let total = ical::Piece::split(text, usize::MAX).len();
+    let pieces = ical::Piece::split(text, MAX_EVENTS);
     let mut report = Report {
         left_out: total.saturating_sub(pieces.len()),
         ..Report::default()
@@ -822,7 +822,7 @@ pub struct EventView {
     #[serde(skip_serializing_if = "String::is_empty")]
     pub url: String,
     pub read_only: bool,
-    /// The stored object's `ETag`, which a change sends back as `If-Match`.
+    /// The stored object's `ETag`, which a change sends back as `ifMatch`.
     pub etag: String,
 }
 
@@ -889,7 +889,7 @@ pub(crate) fn occurrences(
             "a window is one to {MAX_WINDOW_DAYS} days"
         )));
     }
-    let (wide_from, wide_to) = (from - ical::ZONE_SLACK, to + ical::ZONE_SLACK);
+    let (wide_from, wide_to) = ical::Bound::ZoneSlack.around(from, to);
     let mut out = Vec::new();
     for c in calendars(store, login)? {
         let ro = read_only(store, c.id);
@@ -901,7 +901,7 @@ pub(crate) fn occurrences(
             if o.first.is_some_and(|f| f >= wide_to) || o.last.is_some_and(|l| l < wide_from) {
                 continue;
             }
-            let cal = ical::parse(&o.data);
+            let cal = ical::Calendar::read(&o.data);
             let instances: Vec<&Event> = cal
                 .events
                 .iter()
@@ -924,7 +924,7 @@ pub(crate) fn occurrences(
                     }
                     continue;
                 }
-                for at in ical::starts(e, wide_from, wide_to, &skip, ical::MAX_OCCURRENCES) {
+                for at in e.starts(wide_from, wide_to, &skip, ical::Bound::Occurrences.count()) {
                     out.push(event_view(&c, ro, &o, e, Some(at)));
                 }
             }
@@ -959,7 +959,7 @@ fn find(store: &Store, login: &str, id: &str) -> Result<(Collection, Object)> {
 }
 
 fn main_event(o: &Object) -> Result<Event> {
-    ical::parse(&o.data)
+    ical::Calendar::read(&o.data)
         .events
         .into_iter()
         .find(|e| e.recurrence_id.is_none())
@@ -1009,7 +1009,7 @@ pub(crate) fn save(
     let (c, uri, text, held) = match id {
         None => {
             let uid = format!("{}@losos", random_token(24).to_ascii_lowercase());
-            let text = ical::create(&uid, &s.fields, saved_at).map_err(CalendarError::Bad)?;
+            let text = Fields::create(&s.fields, &uid, saved_at).map_err(CalendarError::Bad)?;
             (target, object_uri(&uid), text, None)
         }
         Some(id) => {
@@ -1020,7 +1020,7 @@ pub(crate) fn save(
             if if_match.is_some_and(|m| m != o.etag) {
                 return Err(CalendarError::Changed);
             }
-            let text = ical::rewrite(&o.data, &s.fields, saved_at).map_err(CalendarError::Bad)?;
+            let text = Fields::rewrite(&s.fields, &o.data, saved_at).map_err(CalendarError::Bad)?;
             if c.id != target.id {
                 // Moved to another calendar: written there, then gone here.
                 let uid = main_event(&o)?.uid;
@@ -1061,7 +1061,7 @@ pub(crate) fn delete(store: &Store, login: &str, id: &str, occurrence: Option<&s
                 at: local.at,
                 zone: e.start.zone.clone(),
             };
-            let text = ical::exclude(&o.data, &at).map_err(CalendarError::Bad)?;
+            let text = at.exclude_from(&o.data).map_err(CalendarError::Bad)?;
             pim::put(store, &c, &o.uri, &text, Expect::Etag(&o.etag))?;
             Ok(())
         }
@@ -1079,7 +1079,7 @@ pub(crate) fn invite(store: &Store, login: &str, id: &str) -> Result<String> {
             "the event has no guests to invite".into(),
         ));
     }
-    Ok(ical::request(&o.data))
+    Ok(ical::Invitation::request(&o.data))
 }
 
 /// What a message's `.ics` says, and where it stands in the person's own
@@ -1120,7 +1120,7 @@ fn stored_by_uid(store: &Store, login: &str, uid: &str) -> Result<Option<(Collec
 }
 
 fn invitation_event(text: &str) -> Result<(ical::Calendar, Event)> {
-    let cal = ical::parse(text);
+    let cal = ical::Calendar::read(text);
     let e = cal
         .events
         .iter()
@@ -1222,9 +1222,9 @@ pub(crate) fn answer(store: &Store, login: &str, a: &AnswerBody) -> Result<Answe
         .organizer
         .clone()
         .ok_or_else(|| CalendarError::Bad("the invitation names no organizer".into()))?;
-    let mine = ical::with_partstat(&a.ics, &a.email, &status)
+    let mine = ical::Invitation::answered(&a.ics, &a.email, &status)
         .ok_or_else(|| CalendarError::Bad("the invitation is not addressed to you".into()))?;
-    let reply = ical::reply(&a.ics, &a.email, &status, now())
+    let reply = ical::Invitation::reply(&a.ics, &a.email, &status, now())
         .ok_or_else(|| CalendarError::Bad("the invitation is not addressed to you".into()))?;
     let (c, uri, expect_old) = if let Some((c, o)) = stored_by_uid(store, login, &e.uid)? {
         (c, o.uri, Some(o.etag))
@@ -1274,7 +1274,7 @@ pub(crate) fn apply(store: &Store, login: &str, text: &str) -> Result<EventView>
             } else {
                 &who.status
             };
-            ical::with_partstat(&o.data, &who.email, status).ok_or_else(|| {
+            ical::Invitation::answered(&o.data, &who.email, status).ok_or_else(|| {
                 CalendarError::Bad(format!("{} is not a guest of this event", who.email))
             })?
         }
@@ -1302,7 +1302,7 @@ pub(crate) fn apply(store: &Store, login: &str, text: &str) -> Result<EventView>
 fn set_status(text: &str, status: &str) -> String {
     let mut out = Vec::new();
     let mut depth = 0usize;
-    for l in ical::unfold(text) {
+    for l in ical::Line::unfold(text) {
         let p = ical::Line::parse(&l);
         match p.name.as_str() {
             "BEGIN" => depth += 1,
@@ -1334,7 +1334,7 @@ fn set_status(text: &str, status: &str) -> String {
         }
         fixed.push(l);
     }
-    fixed.iter().map(|l| ical::fold(l)).collect()
+    fixed.iter().map(|l| ical::Line::fold(l)).collect()
 }
 
 mod http;
@@ -1505,7 +1505,7 @@ mod tests {
             .trim_start_matches("/cloud/feed/")
             .trim_end_matches(".ics");
         let text = feed(s, token).unwrap();
-        let back = ical::parse(&text);
+        let back = ical::Calendar::read(&text);
         assert_eq!(back.events.len(), 2);
         assert_eq!(back.name, "Personal");
         assert!(

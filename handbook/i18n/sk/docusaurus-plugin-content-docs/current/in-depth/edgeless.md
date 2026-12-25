@@ -25,7 +25,7 @@ spustiť alebo sa pripojiť k sieti Docker Swarm.
 | Vaše súbory, aplikácie, LosOS Cloud, LosOS Repos, chat a hovory v lokálnej sieti | funguje |
 | Zdieľanie súborov a spoločná úprava s ľuďmi na iných zariadeniach vo vašej sieti | funguje, cez `<názov>.local` |
 | Odomknutie disku pri štarte | funguje: TPM2, TPM2 a vlastný Tang server, alebo súbor s kľúčom |
-| Spustenie alebo pripojenie k sieti Docker Swarm v LAN (routing mesh, šifrovaná prekryvná sieť `losos-mesh`, spoločné úložisko Hivemind) | funguje: Nastavenia → Mesh → Docker Swarm alebo `/api/swarm/*` |
+| Spustenie alebo pripojenie k sieti Docker Swarm v LAN (routing mesh, šifrovaná prekryvná sieť `losos-mesh`, spoločné úložisko Hivemind) | funguje: Nastavenia → Mesh → Docker Swarm alebo [API zariadenia](../reference/api.md) |
 | Zverejnenie zariadenia na internete cez edge (tunel) | nedostupné |
 | Zdieľanie cez edge, spoločné úložisko cez edge a Market | nedostupné: potrebujú edge |
 | Zapečatenie disku k Tang serveru edgeu (`--tang-edge`) | odmietnuté |
@@ -37,8 +37,8 @@ Každé zariadenie zverejňuje svoje meno, `<hostName>.local`, a službu
 edgeu je mDNS vždy zapnuté, takže zariadenie v tej istej sieti sa dá vždy
 nájsť podľa mena. Zariadenia sa spájajú na
 `https://<názov>.local/mesh/v1/link`. Každé zariadenie má vlastný kľúč: keď
-spolu dve zariadenia komunikujú prvýkrát, každé si zapamätá kľúč toho
-druhého a odvtedy odmietne zariadenie, ktoré pod tým istým menom príde s
+spolu dve zariadenia komunikujú prvýkrát, každé si uloží kľúč toho druhého a
+odvtedy odmietne zariadenie, ktoré pod tým istým menom príde s
 iným kľúčom. Je to to isté spojenie, ktoré LosOS Cloud používa s edgeom,
 takže zdieľanie súborov a spoločná úprava fungujú rovnako. Na zariadení bez
 edgeu je zapnuté predvolene (`losos.cloud.mesh.enable`).
@@ -56,11 +56,12 @@ v LAN stále spustiť alebo sa pripojiť k Swarmu. Konfigurácia, ktorá pečat�
 disk k Tang serveru edgeu, sa odmietne už pri vyhodnocovaní, nie až pri prvom
 štarte, ktorý edge nedosiahne.
 
-`lososd` sa to dozvie cez `LOSOS_EDGELESS=1`. Potom neoveruje žiadny
+`lososd` dostane toto nastavenie ako `LOSOS_EDGELESS=1`. Potom neoveruje žiadny
 registračný server ani nehľadá edge v sieti, `GET /api/edge` hlási
 `edgeless: true` a zapnutie nastavenia, ktoré vie obslúžiť iba edge, sa
 odmietne s vetou, ktorá povie prečo. Spustenie alebo pripojenie k Swarmu cez
-**Nastavenia → Mesh → Docker Swarm** alebo trasy `/api/swarm/*` stále funguje.
+**Nastavenia → Mesh → Docker Swarm** alebo cez
+[API zariadenia](../reference/api.md) stále funguje.
 
 ## Zostavenie
 

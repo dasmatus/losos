@@ -1,0 +1,32 @@
+{
+  "backend/hivemind/src/clock.rs": {
+    "open-field": 1
+  },
+  "backend/hivemind/src/codec.rs": {
+    "open-field": 2
+  },
+  "backend/hivemind/src/head.rs": {
+    "open-field": 2
+  },
+  "backend/hivemind/src/hive.rs": {
+    "open-field": 4
+  },
+  "backend/hivemind/src/hybrid/grant.rs": {
+    "open-field": 9
+  },
+  "backend/hivemind/src/hybrid/keys.rs": {
+    "open-field": 8
+  },
+  "backend/hivemind/src/hybrid/wrap.rs": {
+    "open-field": 2
+  },
+  "backend/hivemind/src/id.rs": {
+    "open-field": 1
+  },
+  "backend/hivemind/src/object.rs": {
+    "open-field": 7
+  },
+  "backend/hivemind/src/store.rs": {
+    "open-field": 2
+  }
+}

@@ -1,8 +1,8 @@
 use super::{
     ap, header, page, store, web, Actor, ArticleView, Error, Forms, Forum, Frames, HttpRequest,
-    HttpResponse, Requests, StatusCode, Value, Views,
+    HttpResponse, Requests, SignInName, StatusCode, Value, Views,
 };
-use std::fmt::Write as _;
+use losos_forum_core::{feed::Feed, request::Origins, times::Times};
 
 // ── The blogs ─────────────────────────────────────────────────────────────
 
@@ -17,7 +17,7 @@ impl Blogs {
         };
         let rows: Vec<(String, String, i64, String)> = people
             .into_iter()
-            .map(|(name, n, at)| (name.clone(), Views::label(&f, &name), n, Views::when(at)))
+            .map(|(name, n, at)| (name.clone(), Views::label(&f, &name), n, Times::page(at)))
             .collect();
         let closed = Frames::closed_text(&c);
         let mut cx = c.context();
@@ -46,11 +46,10 @@ impl Blogs {
     /// The origin this request reached the box by, for addresses in what the
     /// box hands out when it does not federate.
     pub(super) fn origin(req: &HttpRequest) -> String {
-        let proto = match Requests::header(req, "x-losos-proto") {
-            "https" => "https",
-            _ => "http",
-        };
-        format!("{proto}://{}", Requests::header(req, "host"))
+        Origins::reached(
+            Requests::header(req, "x-losos-proto"),
+            Requests::header(req, "host"),
+        )
     }
 
     pub(super) async fn blog(
@@ -59,10 +58,10 @@ impl Blogs {
         path: web::Path<String>,
     ) -> HttpResponse {
         let name = path.into_inner();
-        if !Requests::name_ok(&name) {
+        if !SignInName::is_ok(&name) {
             return Views::missing(f, req).await;
         }
-        if ap::Federation::wants_activity(Requests::header(&req, "accept")) {
+        if ap::Vocabulary::wanted(Requests::header(&req, "accept")) {
             let Some(origin) = f.federating() else {
                 return HttpResponse::NotFound().finish();
             };
@@ -71,7 +70,7 @@ impl Blogs {
                 if !f.store.known(&n)? {
                     return Err(Error::NotFound);
                 }
-                let (public, _) = f.store.keys(&n, ap::Federation::make_keys)?;
+                let (public, _) = f.store.keys(&n, || ap::Keys::make(&mut rand::rng()))?;
                 Ok((f.store.display(&n)?, public))
             })
             .await;
@@ -142,32 +141,16 @@ impl Blogs {
             return HttpResponse::NotFound().finish();
         }
         let base = f.federating().unwrap_or_else(|| Blogs::origin(&req));
-        let esc = losos_page::html::escape;
-        let mut xml = String::from(
-            "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<feed xmlns=\"http://www.w3.org/2005/Atom\">",
-        );
-        let home = format!("{base}{}", page::Links::blog(&name));
-        let _ = write!(xml, "<title>{}</title><id>{}</id><link href=\"{}\"/><link rel=\"self\" href=\"{}/feed.xml\"/><updated>{}</updated>",
-            esc(&display),
-            esc(&home),
-            esc(&home),
-            esc(&home),
-            ap::Signatures::rfc3339(articles.iter().map(|a| a.updated.unwrap_or(a.published)).max().unwrap_or(0)));
-        for a in &articles {
-            let url = format!("{base}{}", page::Links::article(&name, &a.slug));
-            let _ = write!(xml, "<entry><title>{}</title><id>{}</id><link href=\"{}\"/><published>{}</published><updated>{}</updated><author><name>{}</name></author><summary>{}</summary><content type=\"html\">{}</content></entry>",
-                esc(&a.title),
-                esc(&url),
-                esc(&url),
-                ap::Signatures::rfc3339(a.published),
-                ap::Signatures::rfc3339(a.updated.unwrap_or(a.published)),
-                esc(&display),
-                esc(&a.summary),
-                esc(&a.html));
-        }
-        xml.push_str("</feed>");
+        let feed = Feed {
+            blog: Actor {
+                origin: &base,
+                name: &name,
+            },
+            display: &display,
+            articles: &articles,
+        };
         HttpResponse::Ok()
             .content_type("application/atom+xml; charset=utf-8")
-            .body(xml)
+            .body(feed.atom(losos_page::html::escape))
     }
 }

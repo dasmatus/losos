@@ -1,17 +1,19 @@
 //! The records git does not keep: accounts, tokens, repositories and who
-//! may work on them, in one SQLite file.
+//! may work on them, in one file of SQLite's format.
 //!
 //! One connection behind a mutex. A box serves a handful of people, every
-//! statement here is a lookup by key, and SQLite in WAL mode makes the
-//! writes durable without a server. The schema grows by appending to
+//! statement here is a lookup by key, and Turso's engine makes the writes
+//! durable without a server. The schema grows by appending to
 //! [`MIGRATIONS`]; `PRAGMA user_version` records how many have run.
 
 use crate::cloud::convert::{Index, Signed};
-use rusqlite::{params, Connection, OptionalExtension};
-use serde::Serialize;
-use std::fmt::Write as _;
+use losos_db::{params, Connection, Open, OptionalExtension};
+use losos_forge_core::access::Hex;
 use std::path::Path;
 use std::sync::{Mutex, PoisonError};
+
+mod accounts;
+mod tokens;
 
 /// Each entry runs once, in order, inside one transaction with the version
 /// bump. Never edit one that has shipped; add another.
@@ -220,160 +222,10 @@ const MIGRATIONS: &[&str] = &[
     ",
 ];
 
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
-pub struct User {
-    pub id: i64,
-    pub login: String,
-    pub full_name: String,
-    pub email: String,
-    pub is_admin: bool,
-    pub created: String,
-    /// A program rather than a person (the code reviewer).
-    pub is_bot: bool,
-    /// A person from another box, by their chat address
-    /// (`@eva:kitchenbox.local`); `None` for the people of this box.
-    pub matrix_id: Option<String>,
-}
-
-impl User {
-    /// Whether this is a person from another box.
-    pub(crate) fn is_remote(&self) -> bool {
-        self.matrix_id.is_some()
-    }
-}
-
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
-pub struct Token {
-    pub id: i64,
-    pub user_id: i64,
-    pub name: String,
-    /// The last eight characters, so the owner can tell two apart.
-    pub last_eight: String,
-    pub scopes: Vec<String>,
-    pub created: String,
-    pub last_used: Option<String>,
-}
-
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
-pub struct Repo {
-    pub id: i64,
-    pub owner_id: i64,
-    pub owner: String,
-    pub name: String,
-    pub description: String,
-    /// Not public: what the API and the events call private.
-    pub private: bool,
-    pub visibility: Visibility,
-    pub default_branch: String,
-    pub fork_of: Option<i64>,
-    pub created: String,
-    pub updated: String,
-    /// The repository's chat room, when its owner asked for one.
-    pub chat_room: Option<String>,
-}
-
-/// What a person may do in one repository, weakest first.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize)]
-#[serde(rename_all = "lowercase")]
-pub enum Permission {
-    None,
-    Read,
-    Write,
-    Admin,
-}
-
-impl Permission {
-    pub(crate) fn parse(s: &str) -> Option<Permission> {
-        match s {
-            "read" => Some(Permission::Read),
-            "write" => Some(Permission::Write),
-            "admin" => Some(Permission::Admin),
-            _ => None,
-        }
-    }
-
-    pub(crate) fn as_str(self) -> &'static str {
-        match self {
-            Permission::None => "none",
-            Permission::Read => "read",
-            Permission::Write => "write",
-            Permission::Admin => "admin",
-        }
-    }
-}
-
-/// An issue, or a pull request (`is_pull`), of one repository.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
-pub struct Issue {
-    pub id: i64,
-    pub repo_id: i64,
-    pub number: i64,
-    /// The account that opened it, or the name it had when that account is
-    /// gone.
-    pub poster: String,
-    pub title: String,
-    pub body: String,
-    pub closed: bool,
-    pub is_pull: bool,
-    pub head_branch: Option<String>,
-    pub base_branch: Option<String>,
-    pub merged: bool,
-    pub merge_commit: Option<String>,
-    pub created: String,
-    pub updated: String,
-    pub closed_at: Option<String>,
-    /// A pull request's head when it was merged or closed; while it is
-    /// open, the branch says.
-    pub head_sha: Option<String>,
-    /// And its base then, so the diff of a finished pull request stays the
-    /// one it had.
-    pub base_sha: Option<String>,
-    pub merged_by: Option<String>,
-    pub merged_at: Option<String>,
-    pub labels: Vec<Label>,
-    pub assignees: Vec<String>,
-}
-
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
-pub struct Comment {
-    pub id: i64,
-    pub poster: String,
-    pub body: String,
-    pub created: String,
-    pub updated: String,
-}
-
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
-pub struct Label {
-    pub id: i64,
-    pub name: String,
-    pub color: String,
-    pub description: String,
-}
-
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
-pub struct Attachment {
-    pub uuid: String,
-    pub issue_id: i64,
-    pub comment_id: Option<i64>,
-    pub name: String,
-    pub size: i64,
-    pub created: String,
-}
-
-/// Which issues a list asks for.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct IssueFilter {
-    /// `None`: open and closed.
-    pub closed: Option<bool>,
-    /// `None`: issues and pull requests.
-    pub pulls: Option<bool>,
-}
-
-/// Typed so the API can answer 409 rather than 500.
-#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
-#[error("{0} already exists")]
-pub struct Exists(pub String);
+pub use losos_forge_core::records::{
+    Attachment, Comment, Exists, Issue, IssueFilter, Label, LineComment, NewLineComment,
+    Permission, Repo, Review, ReviewState, Side, Token, User, Visibility, Worktree,
+};
 
 pub struct Store {
     conn: Mutex<Connection>,
@@ -383,7 +235,7 @@ const USER_COLS: &str = "id, login, full_name, email, is_admin, created, is_bot,
 const REPO_COLS: &str = "r.id, r.owner_id, u.login, r.name, r.description, r.private, \
      r.default_branch, r.fork_of, r.created, r.updated, r.visibility, r.chat_room";
 
-fn user_row(row: &rusqlite::Row<'_>) -> rusqlite::Result<User> {
+fn user_row(row: &losos_db::Row<'_>) -> losos_db::Result<User> {
     Ok(User {
         id: row.get(0)?,
         login: row.get(1)?,
@@ -396,7 +248,7 @@ fn user_row(row: &rusqlite::Row<'_>) -> rusqlite::Result<User> {
     })
 }
 
-fn repo_row(row: &rusqlite::Row<'_>) -> rusqlite::Result<Repo> {
+fn repo_row(row: &losos_db::Row<'_>) -> losos_db::Result<Repo> {
     Ok(Repo {
         id: row.get(0)?,
         owner_id: row.get(1)?,
@@ -416,29 +268,12 @@ fn repo_row(row: &rusqlite::Row<'_>) -> rusqlite::Result<Repo> {
     })
 }
 
-fn token_row(row: &rusqlite::Row<'_>) -> rusqlite::Result<Token> {
-    let scopes: String = row.get(5)?;
-    Ok(Token {
-        id: row.get(0)?,
-        user_id: row.get(1)?,
-        name: row.get(2)?,
-        last_eight: row.get(3)?,
-        created: row.get(4)?,
-        scopes: scopes
-            .split(',')
-            .filter(|s| !s.is_empty())
-            .map(str::to_string)
-            .collect(),
-        last_used: row.get(6)?,
-    })
-}
-
 const ISSUE_COLS: &str = "i.id, i.repo_id, i.number, COALESCE(u.login, i.poster_name), i.title, \
      i.body, i.closed, i.is_pull, i.head_branch, i.base_branch, i.merged, i.merge_commit, \
      i.created, i.updated, i.closed_at, i.head_sha, i.base_sha, \
      (SELECT m.login FROM users m WHERE m.id = i.merged_by), i.merged_at";
 
-fn issue_row(row: &rusqlite::Row<'_>) -> rusqlite::Result<Issue> {
+fn issue_row(row: &losos_db::Row<'_>) -> losos_db::Result<Issue> {
     Ok(Issue {
         id: row.get(0)?,
         repo_id: row.get(1)?,
@@ -464,36 +299,10 @@ fn issue_row(row: &rusqlite::Row<'_>) -> rusqlite::Result<Issue> {
     })
 }
 
-fn unique_violation(e: &rusqlite::Error) -> bool {
-    matches!(
-        e,
-        rusqlite::Error::SqliteFailure(f, _)
-            if f.extended_code.get() == rusqlite::ffi::SQLITE_CONSTRAINT_UNIQUE
-                || f.extended_code.get() == rusqlite::ffi::SQLITE_CONSTRAINT_PRIMARYKEY
-    )
-}
-
 /// SHA-256 of a token, hex. Tokens are 160 random bits, so a plain hash is
 /// enough to keep a copy of the database from opening anything.
 pub(crate) fn token_hash(token: &str) -> String {
-    hex(ring::digest::digest(&ring::digest::SHA256, token.as_bytes()).as_ref())
-}
-
-/// Whether a token's hash matches a stored hash, compared byte for byte
-/// in the same time whatever the bytes: `==` would take a little longer
-/// the further a guessed token's hash is from the real one.
-///
-/// Both sides are hashes; only calls where one side is the offered
-/// secret's hash must come through here.
-pub(crate) fn token_hash_matches(a: &str, b: &str) -> bool {
-    a.len() == b.len() && a.bytes().zip(b.bytes()).fold(0u8, |d, (x, y)| d | (x ^ y)) == 0
-}
-
-pub(crate) fn hex(bytes: &[u8]) -> String {
-    bytes.iter().fold(String::new(), |mut out, b| {
-        let _ = write!(out, "{b:02x}");
-        out
-    })
+    Hex::of(ring::digest::digest(&ring::digest::SHA256, token.as_bytes()).as_ref())
 }
 
 /// A new token: 20 random bytes as 40 hex characters, the shape git
@@ -504,15 +313,17 @@ pub(crate) fn new_token() -> anyhow::Result<String> {
     ring::rand::SystemRandom::new()
         .fill(&mut bytes)
         .map_err(|_| anyhow::anyhow!("no randomness for a token"))?;
-    Ok(hex(&bytes))
+    Ok(Hex::of(&bytes))
 }
 
 impl Store {
     /// # Errors
     /// When the work it names fails; the error says why.
     pub fn open(path: &Path) -> anyhow::Result<Store> {
-        let conn = Connection::open(path)?;
-        Store::init(conn)
+        // The backup copies the file while the server has it open.
+        let file = Open::new().shared().wait(std::time::Duration::from_secs(5));
+        file.carry(path)?;
+        Store::init(file.at(path)?)
     }
 
     #[cfg(test)]
@@ -521,14 +332,13 @@ impl Store {
     }
 
     fn init(mut conn: Connection) -> anyhow::Result<Store> {
-        conn.pragma_update(None, "journal_mode", "WAL")?;
-        conn.pragma_update(None, "foreign_keys", "ON")?;
-        conn.busy_timeout(std::time::Duration::from_secs(5))?;
-        let version: i64 = conn.pragma_query_value(None, "user_version", |r| r.get(0))?;
+        conn.pragma_update("journal_mode", "WAL")?;
+        conn.pragma_update("foreign_keys", "ON")?;
+        let version: i64 = conn.pragma_query_value("user_version", |r| r.get(0))?;
         for (i, sql) in MIGRATIONS.iter().enumerate().skip(version.index()) {
-            let tx = conn.transaction()?;
+            let tx = conn.write()?;
             tx.execute_batch(sql)?;
-            tx.pragma_update(None, "user_version", (i + 1).signed())?;
+            tx.pragma_update("user_version", (i + 1).signed())?;
             tx.commit()?;
         }
         Ok(Store {
@@ -592,51 +402,17 @@ impl Store {
             .optional()?)
     }
 
-    /// The account `login`, made if it is not there. A name or address
-    /// given replaces the one on record; an empty one leaves it.
-    pub(crate) fn ensure_user(
-        &self,
-        login: &str,
-        full_name: &str,
-        email: &str,
-    ) -> anyhow::Result<User> {
-        crate::forge::names::owner(login).map_err(|e| anyhow::anyhow!(e))?;
-        {
-            let conn = self.conn();
-            conn.execute(
-                "INSERT INTO users (login, lower_login, full_name, email, created)
-                 VALUES (?1, ?2, ?3, ?4, ?5)
-                 ON CONFLICT (lower_login) DO NOTHING",
-                params![login, login.to_lowercase(), full_name, email, super::now()],
-            )?;
-            if !full_name.is_empty() {
-                conn.execute(
-                    "UPDATE users SET full_name = ?2 WHERE lower_login = ?1",
-                    params![login.to_lowercase(), full_name],
-                )?;
-            }
-            if !email.is_empty() {
-                conn.execute(
-                    "UPDATE users SET email = ?2 WHERE lower_login = ?1",
-                    params![login.to_lowercase(), email],
-                )?;
-            }
-        }
-        self.user(login)?
-            .ok_or_else(|| anyhow::anyhow!("the account {login} vanished"))
-    }
-
     /// The account of a person from another box, by their chat address,
     /// made the first time they sign in. Its login is the address without
     /// the `@` (`eva:kitchenbox.local` becomes `eva@kitchenbox.local`), a
-    /// name [`crate::forge::names::owner`] never allows, so it cannot be
+    /// name [`losos_forge_core::Names::owner`] never allows, so it cannot be
     /// an account of this box.
     pub(crate) fn ensure_remote_user(
         &self,
         matrix_id: &str,
         full_name: &str,
     ) -> anyhow::Result<User> {
-        let login = super::matrix::login_of(matrix_id)
+        let login = losos_forge_core::matrix::PersonId::login(matrix_id)
             .ok_or_else(|| anyhow::anyhow!("{matrix_id} is not a chat address"))?;
         {
             let conn = self.conn();
@@ -680,96 +456,6 @@ impl Store {
             params![user_id, admin],
         )?;
         Ok(())
-    }
-
-    // ── Tokens ────────────────────────────────────────────────────────────
-
-    /// A new token for `user_id`, and its value, which is never stored and
-    /// never shown again.
-    pub(crate) fn create_token(
-        &self,
-        user_id: i64,
-        name: &str,
-        scopes: &[String],
-    ) -> anyhow::Result<(Token, String)> {
-        let value = new_token()?;
-        let last_eight = value[value.len() - 8..].to_string();
-        let conn = self.conn();
-        let inserted = conn.execute(
-            "INSERT INTO tokens (user_id, name, hash, last_eight, scopes, created)
-             VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
-            params![
-                user_id,
-                name,
-                token_hash(&value),
-                last_eight,
-                scopes.join(","),
-                super::now()
-            ],
-        );
-        match inserted {
-            Err(e) if unique_violation(&e) => {
-                return Err(Exists(format!("a token named \"{name}\"")).into())
-            }
-            other => other?,
-        };
-        let id = conn.last_insert_rowid();
-        let token = conn.query_row(
-            "SELECT id, user_id, name, last_eight, created, scopes, last_used
-             FROM tokens WHERE id = ?1",
-            [id],
-            token_row,
-        )?;
-        Ok((token, value))
-    }
-
-    /// Whose token `value` is, and the token. Marks it used.
-    pub(crate) fn token_owner(&self, value: &str) -> anyhow::Result<Option<(User, Token)>> {
-        let conn = self.conn();
-        let token = conn
-            .query_row(
-                "SELECT id, user_id, name, last_eight, created, scopes, last_used
-                 FROM tokens WHERE hash = ?1",
-                [token_hash(value)],
-                token_row,
-            )
-            .optional()?;
-        let Some(token) = token else { return Ok(None) };
-        conn.execute(
-            "UPDATE tokens SET last_used = ?2 WHERE id = ?1",
-            params![token.id, super::now()],
-        )?;
-        let user = conn.query_row(
-            &format!("SELECT {USER_COLS} FROM users WHERE id = ?1"),
-            [token.user_id],
-            user_row,
-        )?;
-        Ok(Some((user, token)))
-    }
-
-    pub(crate) fn tokens(&self, user_id: i64) -> anyhow::Result<Vec<Token>> {
-        let conn = self.conn();
-        let mut stmt = conn.prepare(
-            "SELECT id, user_id, name, last_eight, created, scopes, last_used
-             FROM tokens WHERE user_id = ?1 ORDER BY created, id",
-        )?;
-        let rows = stmt.query_map([user_id], token_row)?;
-        Ok(rows.collect::<Result<_, _>>()?)
-    }
-
-    /// Delete a token by its id or its name. Whether there was one.
-    pub(crate) fn delete_token(&self, user_id: i64, id_or_name: &str) -> anyhow::Result<bool> {
-        let n = match id_or_name.parse::<i64>() {
-            Ok(id) => self.conn().execute(
-                "DELETE FROM tokens WHERE user_id = ?1 AND (id = ?2 OR name = ?3)",
-                params![user_id, id, id_or_name],
-            )?,
-            Err(_) => self.conn().execute(
-                "DELETE FROM tokens WHERE user_id = ?1 AND name = ?2",
-                params![user_id, id_or_name],
-            )?,
-        };
-        Ok(n > 0)
     }
 
     // ── Repositories ──────────────────────────────────────────────────────
@@ -865,7 +551,7 @@ impl Store {
                 ],
             );
             match inserted {
-                Err(e) if unique_violation(&e) => {
+                Err(e) if e.is_unique() => {
                     return Err(Exists(format!("a repository named \"{name}\"")).into())
                 }
                 other => other?,
@@ -892,7 +578,7 @@ impl Store {
                 params![id, name, name.to_lowercase()],
             );
             match renamed {
-                Err(e) if unique_violation(&e) => {
+                Err(e) if e.is_unique() => {
                     return Err(Exists(format!("a repository named \"{name}\"")).into())
                 }
                 other => other?,
@@ -1159,200 +845,10 @@ impl Store {
     }
 }
 
-/// Who may read, past the people it is shared with. One shared vocabulary
-/// across LosOS Repos, wikis and LosOS Tag: private, then internal, then
-/// public, in that order (`Visibility::rank`). What each value grants
-/// differs by feature: a repository's readers, a wiki's readers, or a
-/// tag's reader clearance. A tag reads; it is never a publisher.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
-#[serde(rename_all = "lowercase")]
-pub enum Visibility {
-    /// Private: nothing but the owner and the people it is shared with;
-    /// for a tag, the person's own data, their own assistants and
-    /// collaborators.
-    Private,
-    /// Internal: everyone with an account on the box, signed in; for a
-    /// tag, anything on the box.
-    Internal,
-    /// Public: anything the box is allowed to show, over the edge to
-    /// people without an account. A tag never reads anonymously; it is a
-    /// reader, never a publisher.
-    Public,
-}
-
-impl Visibility {
-    /// The three, in Git's order, private first.
-    pub const ALL: [Visibility; 3] = [
-        Visibility::Private,
-        Visibility::Internal,
-        Visibility::Public,
-    ];
-
-    /// The order, private = 0, internal = 1, public = 2.
-    pub(crate) fn rank(self) -> u8 {
-        match self {
-            Visibility::Private => 0,
-            Visibility::Internal => 1,
-            Visibility::Public => 2,
-        }
-    }
-
-    pub(crate) fn as_str(self) -> &'static str {
-        match self {
-            Visibility::Private => "private",
-            Visibility::Internal => "internal",
-            Visibility::Public => "public",
-        }
-    }
-
-    /// The shared parser: exactly `private`, `internal`, `public`; any
-    /// other value, including old level names, is `None`.
-    pub(crate) fn parse(s: &str) -> Option<Visibility> {
-        match s {
-            "private" => Some(Visibility::Private),
-            "internal" => Some(Visibility::Internal),
-            "public" => Some(Visibility::Public),
-            _ => None,
-        }
-    }
-
-    /// The `private` flag, for a caller that sends only that.
-    pub(crate) fn from_private(private: bool) -> Visibility {
-        if private {
-            Visibility::Private
-        } else {
-            Visibility::Public
-        }
-    }
-}
-
-/// A visibility is read from the wire through the same shared parser
-/// ([`Visibility::parse`]): exactly `private`, `internal`, `public`;
-/// anything else is refused.
-impl<'de> serde::Deserialize<'de> for Visibility {
-    fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
-    where
-        D: serde::Deserializer<'de>,
-    {
-        let raw: String = serde::Deserialize::deserialize(deserializer)?;
-        Visibility::parse(&raw).ok_or_else(|| {
-            serde::de::Error::custom(format!(
-                "\"{raw}\" is not a visibility: private, internal or public"
-            ))
-        })
-    }
-}
-
-/// A reviewer's verdict.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
-#[serde(rename_all = "snake_case")]
-pub enum ReviewState {
-    Approved,
-    ChangesRequested,
-    Commented,
-}
-
-impl ReviewState {
-    pub(crate) fn as_str(self) -> &'static str {
-        match self {
-            ReviewState::Approved => "approved",
-            ReviewState::ChangesRequested => "changes_requested",
-            ReviewState::Commented => "commented",
-        }
-    }
-
-    pub(crate) fn parse(s: &str) -> Option<ReviewState> {
-        match s {
-            "approved" => Some(ReviewState::Approved),
-            "changes_requested" => Some(ReviewState::ChangesRequested),
-            "commented" => Some(ReviewState::Commented),
-            _ => None,
-        }
-    }
-}
-
-/// Which side of a diff a line comment is on: the line as it was (`old`)
-/// or as the pull request has it (`new`).
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
-#[serde(rename_all = "lowercase")]
-pub enum Side {
-    Old,
-    New,
-}
-
-impl Side {
-    pub(crate) fn as_str(self) -> &'static str {
-        match self {
-            Side::Old => "old",
-            Side::New => "new",
-        }
-    }
-
-    pub(crate) fn parse(s: &str) -> Option<Side> {
-        match s {
-            "old" => Some(Side::Old),
-            "new" => Some(Side::New),
-            _ => None,
-        }
-    }
-}
-
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
-pub struct Review {
-    pub id: i64,
-    pub issue_id: i64,
-    pub reviewer: String,
-    pub state: ReviewState,
-    pub body: String,
-    pub commit_id: String,
-    pub created: String,
-}
-
-/// A comment on one line of a pull request's diff.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
-pub struct LineComment {
-    pub id: i64,
-    pub issue_id: i64,
-    pub review_id: Option<i64>,
-    /// The comment this one answers; the first of a thread answers none.
-    pub reply_to: Option<i64>,
-    pub poster: String,
-    pub path: String,
-    pub line: i64,
-    pub side: Side,
-    pub commit_id: String,
-    pub body: String,
-    pub resolved: bool,
-    pub resolved_by: Option<String>,
-    pub created: String,
-}
-
-/// A line comment as a review sends it.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct NewLineComment {
-    pub path: String,
-    pub line: i64,
-    pub side: Side,
-    pub body: String,
-}
-
-/// One checkout of a repository on someone's computer, as its pushes name it.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
-pub struct Worktree {
-    pub id: i64,
-    pub repo_id: i64,
-    pub owner: String,
-    pub computer: String,
-    pub name: String,
-    pub branch: String,
-    pub head: String,
-    pub updated: String,
-}
-
 const REVIEW_COLS: &str = "r.id, r.issue_id, COALESCE(u.login, r.reviewer_name), r.state, r.body, \
      r.commit_id, r.created";
 
-fn review_row(row: &rusqlite::Row<'_>) -> rusqlite::Result<Review> {
+fn review_row(row: &losos_db::Row<'_>) -> losos_db::Result<Review> {
     let state: String = row.get(3)?;
     Ok(Review {
         id: row.get(0)?,
@@ -1370,7 +866,7 @@ const LINE_COLS: &str =
      c.path, c.line, c.side, c.commit_id, c.body, c.resolved, \
      (SELECT b.login FROM users b WHERE b.id = c.resolved_by), c.created";
 
-fn line_row(row: &rusqlite::Row<'_>) -> rusqlite::Result<LineComment> {
+fn line_row(row: &losos_db::Row<'_>) -> losos_db::Result<LineComment> {
     let side: String = row.get(7)?;
     Ok(LineComment {
         id: row.get(0)?,
@@ -1404,7 +900,7 @@ impl Store {
     ) -> anyhow::Result<Issue> {
         let number = {
             let mut conn = self.conn();
-            let tx = conn.transaction()?;
+            let tx = conn.write()?;
             let number: i64 = tx.query_row(
                 "SELECT COALESCE(MAX(number), 0) + 1 FROM issues WHERE repo_id = ?1",
                 [repo_id],
@@ -1534,7 +1030,7 @@ impl Store {
     ) -> anyhow::Result<Review> {
         let id = {
             let mut conn = self.conn();
-            let tx = conn.transaction()?;
+            let tx = conn.write()?;
             let now = super::now();
             tx.execute(
                 "INSERT INTO reviews (issue_id, reviewer_id, state, body, commit_id, created)
@@ -1769,5 +1265,7 @@ impl Store {
     }
 }
 
+#[cfg(test)]
+mod old_file_tests;
 #[cfg(test)]
 mod tests;

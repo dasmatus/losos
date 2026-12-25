@@ -227,9 +227,6 @@ async function openCloud(path: string, { office = true }: { office?: boolean } =
       opened.push(JSON.parse(req.postData() ?? '{}').fileId);
       return json(route, 200, { kind: 'import', fileId: '42', name: 'Trip plan.docx', extension: 'docx', importTarget: 'paper' });
     }
-    if (p === '/office/import') {
-      return json(route, 200, { id: '999', name: 'Trip plan.paper' });
-    }
     return json(route, 200, {});
   });
   await page.addInitScript(() => {

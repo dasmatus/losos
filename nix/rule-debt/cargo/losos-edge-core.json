@@ -1,0 +1,26 @@
+{
+  "backend/edge-core/src/browse.rs": {
+    "open-field": 4
+  },
+  "backend/edge-core/src/domain.rs": {
+    "open-field": 2
+  },
+  "backend/edge-core/src/ledger.rs": {
+    "open-field": 7
+  },
+  "backend/edge-core/src/pause.rs": {
+    "open-field": 4
+  },
+  "backend/edge-core/src/public_tls.rs": {
+    "open-field": 3
+  },
+  "backend/edge-core/src/reach.rs": {
+    "open-field": 4
+  },
+  "backend/edge-core/src/refusals.rs": {
+    "open-field": 2
+  },
+  "backend/edge-core/src/varlink.rs": {
+    "open-field": 2
+  }
+}

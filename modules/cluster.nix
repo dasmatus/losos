@@ -29,7 +29,7 @@ let
   registrar = config.losos.edgeGateway.registrar.package;
   applianceId = config.losos.edgeGateway.applianceId;
 
-  # Same rule the SPA's regex and lososd's valid_hhmm enforce, applied a third
+  # Same rule the SPA's regex and lososd's TimeOfDay enforce, applied a third
   # time at eval: overrides.nix is a file, and a file can be edited by hand or
   # restored from an older generation without ever passing through
   # POST /api/apply. builtins.match anchors the whole string.
@@ -182,7 +182,7 @@ in
           # the unit file, so a changed window restarts it. The decision lives
           # in the script, where both outcomes end in active (exited).
           script = import ./docker/mesh-join.nix {
-            inherit lib registrar;
+            inherit lib pkgs registrar;
             args = joinArgs;
             argsFile = joinArgsFile;
             token = toString cfg.tokenFile;

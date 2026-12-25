@@ -9,53 +9,26 @@ members = [
   "admin-ui/lab/core",
   "admin-ui/tui",
   "backend",
+  "backend/*-core",
   "backend/access",
-  "backend/access-core",
-  "backend/calls-core",
-  "backend/ci-core",
-  "backend/cloud-core",
   "backend/convert",
   "backend/db",
+  "backend/documents-core",
   "backend/edge-path",
+  "backend/docker-ports",
   "backend/graph",
   "backend/hivemind",
   "backend/hivemind-server",
   "backend/jobs",
-  "backend/logs-core",
   "backend/machine",
-  "backend/machine-core",
-  "backend/office-core",
-  "backend/people-core",
-  "backend/search-core",
-  "backend/sign-in-core",
   "backend/states",
   "backend/tear",
+  "backend/plugins/*",
+  "backend/visibility",
   "backend/volumes",
-  "backend/workbook-core",
-  "backend/plugins/ai-guard",
-  "backend/plugins/assistant",
-  "backend/plugins/basic",
-  "backend/plugins/chatkeys",
   "backend/wit-bindgen",
-  "backend/plugins/ci",
-  "backend/plugins/gate",
-  "backend/plugins/hidden",
-  "backend/plugins/hive",
-  "backend/plugins/look",
-  "backend/plugins/mail",
-  "backend/plugins/names",
-  "backend/plugins/page",
-  "backend/plugins/pages",
-  "backend/plugins/pins",
-  "backend/plugins/pm-ci",
-  "backend/plugins/pm-ci-wit",
-  "backend/plugins/probe",
-  "backend/plugins/problems",
-  "backend/plugins/report",
-  "backend/plugins/statistics",
-  "backend/plugins/swarmnet",
-  "backend/plugins/widget",
   "edge/contracts/solana",
+  "edge/graph",
   "edge/registrar",
   "edge/vercel",
   "tools/cargo-losos-rules",
@@ -71,29 +44,23 @@ default-members = [
   "admin-ui/lab/core",
   "admin-ui/tui",
   "backend",
+  "backend/*-core",
   "backend/access",
-  "backend/access-core",
-  "backend/calls-core",
-  "backend/ci-core",
-  "backend/cloud-core",
   "backend/convert",
   "backend/db",
+  "backend/documents-core",
   "backend/edge-path",
+  "backend/docker-ports",
   "backend/graph",
   "backend/hivemind",
   "backend/hivemind-server",
   "backend/jobs",
-  "backend/logs-core",
   "backend/machine",
-  "backend/machine-core",
-  "backend/office-core",
-  "backend/people-core",
-  "backend/search-core",
-  "backend/sign-in-core",
   "backend/states",
   "backend/tear",
+  "backend/visibility",
   "backend/volumes",
-  "backend/workbook-core",
+  "edge/graph",
   "edge/registrar",
   "edge/vercel",
   "tools/cargo-losos-rules",
@@ -153,12 +120,10 @@ too_many_lines = "deny"
 [patch.crates-io]
 pgp = { git = "https://github.com/rpgp/rpgp", rev = "eb05aadd5744d8e633cdffa7c34293e7fb99a147" }
 
-# Profiles are the workspace's alone. Release builds are thin-LTO with one
-# codegen unit; the packages below trade speed for size or strip symbols.
-# wasm32-unknown-unknown aborts on panic whatever the profile says. The Nix
-# builds of lososd's plugins set their opt-level "s" (nix/packages.nix,
-# nix/ci-pm-plugin.nix); speedrun's sets fat LTO, which no per-package
-# profile can.
+# Profiles are the workspace's alone. The packages below trade speed for size
+# or strip symbols. The Nix builds of lososd's plugins set opt-level "s"
+# (nix/packages.nix, nix/ci-pm-plugin.nix); speedrun's sets fat LTO, which no
+# per-package profile can.
 [profile.dev]
 debug = "line-tables-only"
 
@@ -169,32 +134,12 @@ debug = "line-tables-only"
 codegen-units = 1
 lto = "thin"
 
-[profile.release.package.losos]
-strip = true
-
-[profile.release.package."losos-app"]
-opt-level = "s"
-strip = true
-
-[profile.release.package."losos-edge-vercel"]
-opt-level = 3
-
-[profile.release.package."losos-lab-core"]
-opt-level = "z"
-strip = true
-
-[profile.release.package."losos-mdx"]
-opt-level = "z"
-strip = true
-
-[profile.release.package."losos-sheets-core"]
-opt-level = "z"
-strip = true
-
-[profile.release.package.speedrun]
-opt-level = 3
-strip = true
-
-[profile.release.package."speedrun-core"]
-opt-level = 3
-strip = true
+[profile.release.package]
+losos = { strip = true }
+losos-app = { opt-level = "s", strip = true }
+losos-edge-vercel = { opt-level = 3 }
+losos-lab-core = { opt-level = "z", strip = true }
+losos-mdx = { opt-level = "z", strip = true }
+losos-sheets-core = { opt-level = "z", strip = true }
+speedrun = { opt-level = 3, strip = true }
+speedrun-core = { opt-level = 3, strip = true }

@@ -1,0 +1,68 @@
+extend type Query {
+  "The boards the person owns or was given."
+  boards: Boards! @route(is: "GET /cloud/api/boards")
+  "One board with its columns and cards."
+  board(id: Int!): BoardFull! @route(is: "GET /cloud/api/boards/{id}")
+}
+
+type Boards {
+  boards: [Board!]!
+}
+
+type Board {
+  id: Int!
+  title: String!
+  color: String
+  owner: String!
+  archived: Boolean!
+  "Unix seconds."
+  updated: Float!
+}
+
+type BoardFull {
+  id: Int!
+  title: String!
+  color: String
+  owner: String!
+  archived: Boolean!
+  "Unix seconds."
+  updated: Float!
+  labels: [BoardLabel!]!
+  members: [String!]!
+  columns: [BoardColumn!]!
+}
+
+type BoardLabel {
+  id: Int!
+  name: String!
+  color: String
+}
+
+type BoardColumn {
+  id: Int!
+  title: String!
+  position: Int!
+  cards: [BoardCard!]!
+}
+
+type BoardCard {
+  id: Int!
+  title: String!
+  description: String!
+  position: Int!
+  "Unix seconds."
+  due: Float
+  archived: Boolean!
+  "Unix seconds."
+  doneAt: Float
+  labels: [String!]!
+  assignees: [String!]!
+  comments: [BoardComment!]!
+}
+
+type BoardComment {
+  author: String!
+  body: String!
+  "Unix seconds."
+  created: Float!
+}

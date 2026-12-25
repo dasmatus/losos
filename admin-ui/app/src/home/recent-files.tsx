@@ -8,8 +8,8 @@ import { Clock } from "@keyline-icons/react";
 import { DeskCard, DeskEmpty, DeskLoading, DeskRow } from "./desk-card";
 import { useLoaded } from "./load";
 
-/* The files the person changed last in LosOS Cloud (GET
- * /cloud/api/files/recent), each opening in the app that edits it. */
+/* The files the person changed last in LosOS Cloud, each
+ * opening in the app that edits it. */
 export function RecentFiles({ count }: { count: number }) {
   const t = useT();
   const files = useLoaded(true, (signal) => recentCloudFiles(signal).then((entries) => entries.slice(0, count)), count);

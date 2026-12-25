@@ -1,4 +1,4 @@
-//! Tests of closing accounts, sign-in, muting, reports and encoding.
+//! Tests of closing accounts, and of which requests go through.
 
 use super::*;
 
@@ -124,60 +124,4 @@ fn authorize_wants_a_live_sign_in_of_the_token_s_own_person() {
             .unwrap(),
         Verdict::SignIn
     );
-}
-
-#[test]
-fn what_a_muted_person_may_not_send() {
-    let base = "/_matrix/client/v3/rooms/!r:mattbox";
-    for (method, url) in [
-        ("PUT", format!("{base}/send/m.room.message/7")),
-        ("PUT", format!("{base}/send/m.reaction/8")),
-        ("PUT", format!("{base}/state/m.room.topic/")),
-        ("PUT", format!("{base}/redact/$e/9")),
-        ("POST", format!("{base}/invite")),
-        ("POST", "/_matrix/client/v3/createRoom".to_string()),
-        (
-            "PUT",
-            "/_matrix/client/v3/profile/@eva:mattbox/displayname".to_string(),
-        ),
-        (
-            "POST",
-            "/_matrix/media/v3/upload?filename=a.png".to_string(),
-        ),
-    ] {
-        assert!(speaks(method, &url), "{method} {url}");
-    }
-    for (method, url) in [
-        ("GET", format!("{base}/messages")),
-        ("GET", "/_matrix/client/v3/sync".to_string()),
-        ("POST", format!("{base}/receipt/m.read/$e")),
-        ("POST", format!("{base}/read_markers")),
-        ("PUT", format!("{base}/typing/@eva:mattbox")),
-        ("POST", "/_matrix/client/v3/keys/upload".to_string()),
-    ] {
-        // Key uploads keep encryption working; typing says nothing.
-        assert!(!speaks(method, &url), "{method} {url}");
-    }
-}
-
-#[test]
-fn a_chat_report_names_its_room_and_event() {
-    assert_eq!(
-        event_ref("!abc:mattbox/$ev_1-x"),
-        Some(("!abc:mattbox", "$ev_1-x"))
-    );
-    // Room version 12: the id names no server.
-    let hashed = "!Nm-jCFJ2koH0EWUp1O-cQBdALxPqbJYVUnshdvZTtw0";
-    assert_eq!(event_ref(&format!("{hashed}/$ev")), Some((hashed, "$ev")));
-    assert_eq!(event_ref("$ev"), None);
-    assert_eq!(event_ref("!abc:mattbox/ev"), None);
-    assert_eq!(event_ref("abc/$ev"), None);
-    assert_eq!(event_ref("!abc:mattbox/$a/b"), None);
-}
-
-#[test]
-fn encoding_keeps_only_unreserved_bytes() {
-    assert_eq!(encode("@matus:mattbox.local"), "%40matus%3Amattbox.local");
-    assert_eq!(encode("!abc:h"), "%21abc%3Ah");
-    assert_eq!(encode("$ev/../x"), "%24ev%2F..%2Fx");
 }

@@ -11,30 +11,6 @@ use crate::shelf::Held;
 use crate::state::State;
 use crate::store::Meta;
 
-impl Request {
-    /// The volume and the writer a request is about, if it names one.
-    #[must_use]
-    pub fn volume(&self) -> Option<&Holder> {
-        match self {
-            Self::About
-            | Self::Deleted { .. }
-            | Self::List
-            | Self::Find { .. }
-            | Self::Create { .. } => None,
-            Self::Remove { volume }
-            | Self::Promise { volume, .. }
-            | Self::Renew { volume }
-            | Self::Release { volume }
-            | Self::Commit { volume, .. }
-            | Self::Read { volume, .. }
-            | Self::Stamps { volume, .. }
-            | Self::Lacks { volume, .. }
-            | Self::Stage { volume, .. }
-            | Self::Adopt { volume, .. } => Some(volume),
-        }
-    }
-}
-
 impl Held {
     /// The volume, and the box that has it mounted. Blocks may still wait
     /// to be taken: a full disk must not keep the copy from being deleted.

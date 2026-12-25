@@ -8,8 +8,10 @@
 //! context replaces the old one.
 
 use super::db::Store;
-use rusqlite::params;
-use serde::{Deserialize, Serialize};
+use losos_db::params;
+use losos_states::State;
+
+pub use losos_forge_core::status::{NewStatus, Status};
 
 /// The table, the third entry of `db::MIGRATIONS`.
 pub const MIGRATION: &str = "
@@ -29,71 +31,6 @@ pub const MIGRATION: &str = "
     CREATE INDEX commit_statuses_sha ON commit_statuses (repo_id, sha);
 ";
 
-/// The states a status may be in. `running` and `cancelled` are LosOS's
-/// own; `warning` is Gitea's.
-pub const STATES: &[&str] = &[
-    "pending",
-    "running",
-    "success",
-    "failure",
-    "error",
-    "cancelled",
-    "warning",
-];
-
-/// A status as it is written.
-#[derive(Debug, Clone, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct NewStatus {
-    pub state: String,
-    #[serde(default)]
-    pub context: String,
-    #[serde(default)]
-    pub description: String,
-    #[serde(default, alias = "target_url")]
-    pub target_url: String,
-}
-
-impl NewStatus {
-    /// Why this status is refused, or `None`.
-    pub(crate) fn fault(&self) -> Option<&'static str> {
-        if !STATES.contains(&self.state.as_str()) {
-            Some("The state is pending, running, success, failure, error, cancelled or warning.")
-        } else if self.context.len() > 255 || self.context.contains('\n') {
-            Some("The context is one line of at most 255 characters.")
-        } else if self.description.len() > 1000 {
-            Some("The description is at most 1000 characters.")
-        } else if self.target_url.len() > 2000
-            || !(self.target_url.is_empty()
-                || self.target_url.starts_with('/')
-                || self.target_url.starts_with("https://")
-                || self.target_url.starts_with("http://"))
-        {
-            Some("The target URL is a path on this box or an http(s) address.")
-        } else {
-            None
-        }
-    }
-}
-
-/// A status as it is read.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
-#[serde(rename_all = "camelCase")]
-pub struct Status {
-    pub context: String,
-    pub state: String,
-    pub description: String,
-    pub target_url: String,
-    pub creator: String,
-    pub created: String,
-    pub updated: String,
-}
-
-/// Whether `sha` is a full commit id.
-pub(crate) fn is_sha(sha: &str) -> bool {
-    sha.len() == 40 && sha.chars().all(|c| c.is_ascii_hexdigit())
-}
-
 /// Write `status` for `sha` in repository `repo_id`.
 pub(crate) fn set(
     store: &Store,
@@ -103,11 +40,6 @@ pub(crate) fn set(
     creator: &str,
 ) -> anyhow::Result<()> {
     let now = super::now();
-    let context = if status.context.trim().is_empty() {
-        "default"
-    } else {
-        status.context.trim()
-    };
     store.conn().execute(
         "INSERT INTO commit_statuses
            (repo_id, sha, context, state, description, target_url, creator, created, updated)
@@ -119,8 +51,8 @@ pub(crate) fn set(
         params![
             repo_id,
             sha.to_ascii_lowercase(),
-            context,
-            status.state,
+            status.kept_context(),
+            status.state.as_str(),
             status.description,
             status.target_url,
             creator,
@@ -140,7 +72,7 @@ pub(crate) fn list(store: &Store, repo_id: i64, sha: &str) -> anyhow::Result<Vec
     let rows = stmt.query_map(params![repo_id, sha.to_ascii_lowercase()], |r| {
         Ok(Status {
             context: r.get(0)?,
-            state: r.get(1)?,
+            state: State::read(&r.get::<_, String>(1)?),
             description: r.get(2)?,
             target_url: r.get(3)?,
             creator: r.get(4)?,
@@ -151,41 +83,9 @@ pub(crate) fn list(store: &Store, repo_id: i64, sha: &str) -> anyhow::Result<Vec
     Ok(rows.collect::<Result<_, _>>()?)
 }
 
-/// One state for many: failure if any failed, pending while any runs,
-/// success when all passed, `none` with nothing to say.
-pub(crate) fn combined(statuses: &[Status]) -> &'static str {
-    if statuses.is_empty() {
-        "none"
-    } else if statuses
-        .iter()
-        .any(|s| matches!(s.state.as_str(), "failure" | "error" | "cancelled"))
-    {
-        "failure"
-    } else if statuses
-        .iter()
-        .any(|s| matches!(s.state.as_str(), "pending" | "running"))
-    {
-        "pending"
-    } else {
-        "success"
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    fn st(state: &str) -> Status {
-        Status {
-            context: "c".into(),
-            state: state.into(),
-            description: String::new(),
-            target_url: String::new(),
-            creator: String::new(),
-            created: String::new(),
-            updated: String::new(),
-        }
-    }
 
     #[test]
     fn a_new_state_replaces_the_old_one() {
@@ -203,39 +103,18 @@ mod tests {
             .unwrap();
         let sha = "A".repeat(40);
         let mut s = NewStatus {
-            state: "pending".into(),
+            state: State::Pending,
             context: "CI / build (push)".into(),
             description: "Waiting for a box".into(),
             target_url: "/ci/runs/1".into(),
         };
         assert!(s.fault().is_none());
         set(&store, repo.id, &sha, &s, "losos-ci").unwrap();
-        s.state = "success".into();
+        s.state = State::Success;
         set(&store, repo.id, &sha, &s, "losos-ci").unwrap();
         let all = list(&store, repo.id, &sha.to_lowercase()).unwrap();
         assert_eq!(all.len(), 1);
-        assert_eq!(all[0].state, "success");
-        assert_eq!(combined(&all), "success");
-    }
-
-    #[test]
-    fn combined_states() {
-        assert_eq!(combined(&[]), "none");
-        assert_eq!(combined(&[st("success"), st("running")]), "pending");
-        assert_eq!(combined(&[st("pending"), st("failure")]), "failure");
-        assert_eq!(combined(&[st("success"), st("warning")]), "success");
-    }
-
-    #[test]
-    fn odd_statuses_are_refused() {
-        let s = |state: &str, url: &str| NewStatus {
-            state: state.into(),
-            context: "x".into(),
-            description: String::new(),
-            target_url: url.into(),
-        };
-        assert!(s("done", "").fault().is_some());
-        assert!(s("success", "javascript:alert(1)").fault().is_some());
-        assert!(s("success", "https://example.org/x").fault().is_none());
+        assert_eq!(all[0].state, State::Success);
+        assert_eq!(Status::combined(&all), "success");
     }
 }

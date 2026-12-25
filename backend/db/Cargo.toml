@@ -20,10 +20,6 @@ path = "src/main.rs"
 name = "losos_db"
 path = "src/lib.rs"
 
-[features]
-# Turso's full-text index (Tantivy), for the one service that searches text.
-search = ["turso/fts"]
-
 [dependencies]
 # The same pin as losos-hivemind-server, so the workspace holds one engine.
 turso = { version = "=0.9.0-pre.10", default-features = false, features = ["simd"] }

@@ -1,12 +1,12 @@
 //! The project a board becomes: its columns the workflow, its people members.
 
 use super::super::store::{Project, ProjectEdit};
-use super::super::{key_for, Category};
-use super::{category_of, mapped, remember, user_id, Board, Column, Report};
-use crate::cloud::convert::Signed;
+use super::{mapped, remember, user_id};
 use crate::forge::db::Permission;
 use crate::forge::db::Store;
-use rusqlite::{params, Connection};
+use losos_db::{params, Connection};
+use losos_forge_core::tracker::boards::{Board, Column, PlannedState, Report};
+use losos_forge_core::tracker::Keys;
 
 pub(super) struct BoardProject;
 
@@ -45,10 +45,7 @@ impl BoardProject {
             (None, None) => BoardProject::new_project(store, board, &columns)?,
         };
         let Some(project) = project else {
-            report.skipped.push(format!(
-                "board {} ({}): its project is gone",
-                board.id, board.title
-            ));
+            report.skip_board(board);
             return Ok(None);
         };
         // A repository's board: its columns find the project's states by
@@ -56,18 +53,12 @@ impl BoardProject {
         {
             let flow = store.workflow(project.id)?;
             let mut conn = store.conn();
-            let tx = conn.transaction()?;
+            let tx = conn.write()?;
             for (i, c) in columns.iter().enumerate() {
                 if mapped(&tx, "column", c.id)?.is_some() {
                     continue;
                 }
-                let cat = category_of(&c.title, c.state.as_deref() == Some("closed"), i == 0);
-                let state = flow
-                    .iter()
-                    .find(|s| s.name.eq_ignore_ascii_case(c.title.trim()))
-                    .or_else(|| flow.iter().find(|s| s.category == cat))
-                    .or_else(|| flow.first());
-                if let Some(s) = state {
+                if let Some(s) = c.state_in(&flow, i == 0) {
                     remember(&tx, "column", c.id, s.id)?;
                 }
             }
@@ -90,14 +81,8 @@ impl BoardProject {
         columns: &[Column],
     ) -> anyhow::Result<Option<Project>> {
         let owner = user_id(store, &board.owner)?;
-        let key = store.free_project_key(&key_for(&board.title))?;
-        let color = board.color.as_deref().map_or_default(|c| {
-            if c.starts_with('#') || c.is_empty() {
-                c.to_string()
-            } else {
-                format!("#{c}")
-            }
-        });
+        let key = store.free_project_key(&Keys::for_name(&board.title))?;
+        let color = board.project_color();
         let p = store.create_project(&key, &board.title, "", &color, "private", owner)?;
         if board.archived {
             store.update_project(
@@ -110,43 +95,22 @@ impl BoardProject {
         }
         // The board's columns are the workflow.
         let mut conn = store.conn();
-        let tx = conn.transaction()?;
+        let tx = conn.write()?;
         tx.execute("DELETE FROM workflow_states WHERE project_id = ?1", [p.id])?;
-        let mut have: Vec<Category> = Vec::new();
-        let mut names: Vec<String> = Vec::new();
-        for (i, c) in columns.iter().enumerate() {
-            let cat = category_of(&c.title, c.state.as_deref() == Some("closed"), i == 0);
-            let mut name = c.title.trim().to_string();
-            if name.is_empty() || names.iter().any(|n| n.eq_ignore_ascii_case(&name)) {
-                name = format!(
-                    "{} {}",
-                    if name.is_empty() { "Column" } else { &name },
-                    i + 1
-                );
-            }
-            names.push(name.clone());
+        for (i, state) in PlannedState::of_columns(columns).iter().enumerate() {
             tx.execute(
                 "INSERT INTO workflow_states (project_id, name, category, color, position)
-                 VALUES (?1, ?2, ?3, '', ?4)",
-                params![p.id, name, cat.as_str(), i.signed()],
+                 VALUES (?1, ?2, ?3, ?4, ?5)",
+                params![
+                    p.id,
+                    state.name,
+                    state.category.as_str(),
+                    state.color,
+                    state.position
+                ],
             )?;
-            remember(&tx, "column", c.id, tx.last_insert_rowid())?;
-            have.push(cat);
-        }
-        // Every workflow can finish and drop an issue.
-        for (name, cat, color) in super::super::DEFAULT_STATES {
-            let wanted = matches!(
-                cat,
-                Category::Unstarted | Category::Done | Category::Canceled
-            );
-            if wanted && !have.contains(cat) && !names.iter().any(|n| n.eq_ignore_ascii_case(name))
-            {
-                tx.execute(
-                    "INSERT INTO workflow_states (project_id, name, category, color, position)
-                     VALUES (?1, ?2, ?3, ?4, ?5)",
-                    params![p.id, name, cat.as_str(), color, 100 + have.len().signed()],
-                )?;
-                have.push(*cat);
+            if let Some(column) = columns.get(i) {
+                remember(&tx, "column", column.id, tx.last_insert_rowid())?;
             }
         }
         remember(&tx, "board", board.id, p.id)?;
@@ -175,13 +139,7 @@ impl BoardProject {
                 if Some(u) == owner {
                     continue;
                 }
-                let role = if manage {
-                    Permission::Admin
-                } else if edit {
-                    Permission::Write
-                } else {
-                    Permission::Read
-                };
+                let role = Board::role(edit, manage);
                 let had = store
                     .project_members(project.id)?
                     .into_iter()

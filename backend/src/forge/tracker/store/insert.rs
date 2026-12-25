@@ -1,9 +1,9 @@
 //! The two halves of a new issue beside its row: its number, and who
 //! hears of it.
 
-use super::{mentioned, next_number, subscribe_tx, Actor, NewTicket};
+use super::{mentioned, next_number, subscribe_tx, Actor, Audience, NewTicket};
 use crate::forge::now;
-use rusqlite::{params, Transaction};
+use losos_db::{params, Transaction};
 
 /// A new issue's number, issue id (when it has a repository's) and time.
 type Numbered = (i64, Option<i64>, String);
@@ -78,7 +78,7 @@ impl Insert {
             }
             for (uid, _) in &mentions {
                 subscribe_tx(tx, id, *uid)?;
-                if Some(*uid) != actor.id && Some(*uid) != new.assignee_id {
+                if Audience::hears_mention(*uid, actor.id, new.assignee_id) {
                     tx.execute(
                         "INSERT INTO inbox (user_id, ticket_id, kind, actor_name, detail, created)
                          VALUES (?1, ?2, 'mention', ?3, '{}', ?4)",

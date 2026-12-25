@@ -5,7 +5,7 @@ use super::tag_hear::Listener;
 use super::{tag_material, tag_reader_of};
 use crate::tag::cache::CacheEvent;
 use crate::tag::heard::Heard;
-use crate::tag::queue::{Job, Origin};
+use crate::tag::queue::{Fresh, Origin};
 
 impl Listener {
     pub(super) fn remember(&self, room: &str, heard: &Heard) {
@@ -52,7 +52,7 @@ impl Listener {
         };
         let reader = tag_reader_of(&self.api, &asker);
         let question = heard.question(&state);
-        let mut job = Job::queued(&reader.name, &self.name, Origin::Mention, &question);
+        let mut job = Fresh::ask(&reader.name, &self.name, Origin::Mention, &question);
         job.room = Some(room.to_string());
         job.material = tag_material(&self.api, &reader, assistant.clearance, &question).ok();
         job.rooms = reader.rooms.iter().cloned().collect();

@@ -83,9 +83,9 @@ firmvéru, vedľa certifikátov Microsoftu:
 
 ### Certifikáty Microsoftu ponechajte \{#keep-microsofts-certificates}
 
-LosOS do zoznamu pridajte. Nenahrádzajte zoznam LosOS. Na bežnom počítači
-sú pod certifikátmi Microsoftu podpísané tri veci a prestanú štartovať
-v momente, keď tieto certifikáty zmiznú z `db`:
+LosOS do zoznamu pridajte. Nenahrádzajte zoznam LosOS. Na bežnom počítači sú
+pod certifikátmi Microsoftu podpísané tri veci a prestanú štartovať hneď, ako
+sa tieto certifikáty odstránia z `db`:
 
 - Vlastný správca zavádzania Windows.
 - Iné linuxové distribúcie, ktorých zavádzač prvej fázy (shim) podpisuje
@@ -151,17 +151,17 @@ Odtlačok certifikátu porovnajte s tým v poznámkach k vydaniu a s
 
 ## Kde je kľúč \{#where-the-key-lives}
 
-Súkromný kľúč sa nikdy nedostane do zostavenia Nix ani na zariadenie.
-Vlastník ho raz vytvorí na vlastnom počítači pomocou
+Súkromný kľúč sa nikdy nedostane do zostavenia Nix ani na zariadenie. Vlastník
+ho raz vytvorí na vlastnom počítači pomocou
 `docs/provisioning/secure-boot/keygen.ts` a uchováva ho offline. Jediná ďalšia
-kópia je tajomstvo repozitára, ktorým podpisuje CI. Certifikát je v
-repozitári ako `nix/keys/secure-boot-db.pem`. Kým tento súbor žiadny certifikát
+kópia je tajomstvo repozitára, ktorým podpisuje CI. Certifikát je v repozitári
+ako `nix/keys/secure-boot-db.pem`. Kým tento súbor žiadny certifikát
 neobsahuje, vydania uvádzajú *Not signed* a USB kľúč potrebuje Secure Boot
 vypnutý. Testovacia sada overuje mechanizmus s jednorazovým kľúčom, ktorý
-vytvorí a potom zahodí. `nix/tests/secure-boot.nix` naštartuje podpísané médium
-pod verziou OVMF so Secure Boot a zvnútra ukáže príznak *enabled* priamo
-z firmvéru. Firmvér v tomto teste má certifikáty Microsoftu vedľa
-testovacieho kľúča a shim podpísaný Microsoftom na ňom stále naštartuje.
-Test tiež sleduje, ako firmvér odmietne to isté médium pri kľúčoch iba od
-Microsoftu, upravenú kópiu aj nepodpísané zostavenie a ako odmietne shim,
-keď certifikáty Microsoftu zmiznú.
+vytvorí a potom vymaže. `nix/tests/secure-boot.nix` naštartuje podpísané
+médium pod verziou OVMF so Secure Boot a zvnútra ukáže príznak *enabled*
+priamo z firmvéru. Firmvér v tomto teste má certifikáty Microsoftu vedľa
+testovacieho kľúča a shim podpísaný Microsoftom na ňom stále naštartuje. Test
+tiež overuje, že firmvér odmietne to isté médium pri kľúčoch iba od
+Microsoftu, upravenú kópiu aj nepodpísané zostavenie a že odmietne shim, keď
+sa certifikáty Microsoftu odstránia.

@@ -97,14 +97,14 @@ fn sync_makes_sure_of_the_owner_and_the_repository_first() {
     assert_eq!(
         calls,
         vec![
-            "PUT /api/v1/admin/users/notshared",
-            "PUT /api/v1/admin/users/notshared/repos/losos-config",
+            "adminAccountEnsure notshared",
+            "adminRepoEnsure notshared/losos-config",
         ]
     );
     assert_eq!(f.pushed.len(), 1);
     // Both calls are "ensure": a repeat asks again and makes nothing twice.
     f.git_routes.insert(
-        "PUT /api/v1/admin/users/notshared/repos/losos-config".into(),
+        "adminRepoEnsure notshared/losos-config".into(),
         (
             409,
             r#"{"message":"There is already a repository."}"#.into(),
@@ -118,7 +118,7 @@ fn sync_makes_sure_of_the_owner_and_the_repository_first() {
 fn a_refusal_from_losos_repos_is_reported_not_raised() {
     let mut f = FakeLosos::new().with_config_repo();
     f.git_routes.insert(
-        "PUT /api/v1/admin/users/notshared".into(),
+        "adminAccountEnsure notshared".into(),
         (
             403,
             r#"{"message":"Only the box's administrator may do this."}"#.into(),
@@ -130,4 +130,22 @@ fn a_refusal_from_losos_repos_is_reported_not_raised() {
         .as_str()
         .unwrap()
         .contains("administrator"));
+}
+
+#[test]
+fn t3_code_without_an_edge_is_refused_and_nothing_is_written() {
+    let on = "{\n  losos.t3code.enable = true;\n}\n";
+    let mut fake = FakeLosos::new();
+    fake.edge = crate::edge::Edgeless::status();
+    let before = fake.config.clone();
+    let refused = cmd_apply(&mut fake, on).unwrap_err();
+    assert!(refused
+        .downcast_ref::<crate::edge::EdgeOnlyRefused>()
+        .is_some());
+    assert_eq!(fake.config, before);
+    assert!(gate_overrides(&mut fake, on)
+        .unwrap_err()
+        .contains("T3 Code"));
+    fake.edge.reachable = true;
+    cmd_apply(&mut fake, on).unwrap();
 }

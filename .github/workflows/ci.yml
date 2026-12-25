@@ -128,7 +128,7 @@ env:
 
 jobs:
   pins:
-    name: "pins: the three locks agree · crates.json covers every Cargo.toml · files within 200 lines"
+    name: "pins: the three locks agree · crates.json covers every Cargo.toml · code rules"
     runs-on: ubuntu-latest
     # Gates that need no nix (bun ships on the runner image), as devenv's
     # check-* scripts and the pre-commit hook run them:
@@ -136,17 +136,17 @@ jobs:
     # one nixpkgs tree; Dependabot bumped flake.lock alone (PR #4) and
     # `devenv test` failed on main for two weeks before anyone ran it.
     # nix/check-crates.ts — crates.json, devenv's and the hooks' crate list, names every Cargo.toml.
-    # nix/check-lines.ts, nix/check-rules.ts — no file over 200 lines, short
-    # TypeScript doc comments, enums; the files that broke a rule when it
-    # came in (nix/line-limit.json, nix/code-rules.json) do not get worse.
+    # nix/check-code.ts: the code rules. It compares the lists of old
+    # violations with the commit before, which a depth of 2 brings along.
     steps:
       - uses: actions/checkout@v7
+        with: { fetch-depth: 2 }
       - uses: oven-sh/setup-bun@v2
         with:
           bun-version: latest
       - run: bun nix/check-pins.ts
       - run: bun nix/check-crates.ts
-      - run: bun test ./nix/code-rules && bun nix/check-lines.ts && bun nix/check-rules.ts
+      - run: bun nix/check-code.ts HEAD^1
       - name: no hook proofs in the tree
         run: |
           set -euo pipefail
@@ -257,7 +257,7 @@ jobs:
           - id: edge
             crates: edge/registrar edge/vercel edge/contracts/solana
           - id: small
-            crates: backend/* backend/plugins/* admin-ui/app/pin-gate admin-ui/lab/core admin-ui/tui tools/cargo-losos-rules tools/speedrun/speedrun-core tools/speedrun/speedrun tools/speedrun/speedrun-tests
+            crates: backend/* backend/plugins/* edge/graph admin-ui/app/pin-gate admin-ui/lab/core admin-ui/tui tools/cargo-losos-rules tools/speedrun/speedrun-core tools/speedrun/speedrun tools/speedrun/speedrun-tests
     # Runs in devShells.ci — a lean cargo/rustc/clippy/rustfmt shell from this
     # flake's pinned nixpkgs, i.e. the SAME rustc buildRustPackage compiles
     # with. On Codeberg this job first ran on docker.io/rust:latest and went red
@@ -373,7 +373,7 @@ jobs:
           - id: edge
             crates: edge/registrar edge/vercel
           - id: small
-            crates: backend/* backend/plugins/* admin-ui/app/pin-gate admin-ui/lab/core admin-ui/tui tools/cargo-losos-rules
+            crates: backend/* backend/plugins/* edge/graph admin-ui/app/pin-gate admin-ui/lab/core admin-ui/tui tools/cargo-losos-rules
     # The suites live here rather than inside buildRustPackage. doCheck used to
     # run them, but it also recompiles each crate in test configuration and
     # links a binary per test target, which pushed `nix build .#losos-ctl` to
@@ -1670,6 +1670,7 @@ jobs:
       - discovery-box
       - discovery
     runs-on: ubuntu-latest
+    permissions: { contents: read, pull-requests: read }
     steps:
       - env:
           NEEDS: ${{ toJSON(needs) }}
@@ -1677,16 +1678,11 @@ jobs:
         run: |
           set -euo pipefail
           jq -r 'to_entries[] | "\(.value.result)\t\(.key)"' <<<"$NEEDS" | sort
-          # The Rust gates block: `test` (cargo test), `tear` (tear property
-          # suites), `clippy` (cargo clippy --all-targets -- -D warnings, plus
-          # cargo fmt --check on pull requests) and `clippy-wasm`. A red or
-          # cancelled one fails this check, and with it the merge and (on a tag)
-          # the release. release-media needs `test`, `clippy` and `clippy-wasm`
-          # by id. Every other lane stays advisory and is reported as a warning
-          # (PR #673 had made all of them advisory). A red advisory job must not
-          # fail this check: the channel cut reads this job, not the workflow
-          # conclusion.
-          blocking='["clippy","clippy-wasm","test","tear"]'
+          # `pins` (the code rules) and the Rust gates block. A red or
+          # cancelled one fails this check, and with it the merge and (on a
+          # tag) the release. Every other lane is advisory, a warning: the
+          # channel cut reads this job, not the workflow conclusion.
+          blocking='["pins","clippy","clippy-wasm","test","tear"]'
           bad=$(jq -r --argjson b "$blocking" 'to_entries[] | select(.value.result == "failure" or .value.result == "cancelled") | select(.key as $k | $b | index($k)) | .key' <<<"$NEEDS")
           soft=$(jq -r --argjson b "$blocking" 'to_entries[] | select(.value.result == "failure" or .value.result == "cancelled") | select(.key as $k | $b | index($k) | not) | .key' <<<"$NEEDS")
           if [ -n "$soft" ]; then
@@ -1703,6 +1699,8 @@ jobs:
             echo "::error::failed or cancelled (blocking): $(tr '\n' ' ' <<<"$bad")"
             exit 1
           fi
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/pr-rules
 
   # Which tags release-media builds. A tag push builds that tag. A manual run
   # with `release_tags` builds the tags it names, or with "missing" every

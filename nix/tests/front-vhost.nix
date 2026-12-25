@@ -278,8 +278,8 @@ pkgs.testers.nixosTest {
         assert got.startswith("stub-git /notshared/x.git/info/refs?service=git-upload-pack"), f"/repos/ prefix not stripped: {got!r}"
         got = appliance.succeed("curl -s http://127.0.0.1/git/notshared/x/git-receive-pack -d x")
         assert got.startswith("stub-git /notshared/x/git-receive-pack"), f"a push does not reach LosOS Repos: {got!r}"
-        got = appliance.succeed("curl -s http://127.0.0.1/git/api/v1/user")
-        assert got.startswith("stub-git /api/v1/user"), f"/repos/api/ prefix not stripped: {got!r}"
+        got = appliance.succeed("curl -s http://127.0.0.1/git/api/graphql")
+        assert got.startswith("stub-git /api/graphql"), f"/repos/api/ prefix not stripped: {got!r}"
         for page in ("/repos/", "/repos/notshared/x/pulls/1/files"):
             got = appliance.succeed(f"curl -s http://127.0.0.1{page}")
             assert '<div id="root">' in got, f"{page}: not the admin SPA's page: {got[:200]!r}"

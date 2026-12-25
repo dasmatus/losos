@@ -1,12 +1,12 @@
-//! Office session and capability routes on actix-web.
-//!
-//! Native LosOS Office no longer uses Collabora/WOPI. These routes answer
-//! the web app's capability and open requests.
+//! What the Office routes answer on actix-web. The folder host mounts them
+//! in [`super::host`]; LosOS Cloud has routes of its own over some of them.
 
 use super::capabilities::Capabilities;
 use super::import::{self, CreateError, ImportError, MAX_MDX};
+use super::refusal::Refusal;
 use super::store::DirStore;
 use super::{extension, open, OpenError, Person, StoreError};
+use actix_web::http::StatusCode;
 use actix_web::{web, HttpRequest, HttpResponse};
 use serde::Deserialize;
 use std::collections::BTreeMap;
@@ -33,32 +33,9 @@ impl Sessions {
     }
 }
 
-/// `POST {prefix}/open` and `GET {prefix}/extensions`.
-pub fn session_routes(
-    prefix: &str,
-    sessions: Arc<Sessions>,
-) -> impl FnOnce(&mut web::ServiceConfig) + '_ {
-    move |cfg| {
-        cfg.app_data(web::Data::from(sessions))
-            .route(&format!("{prefix}/open"), web::post().to(open_handler))
-            .route(
-                &format!("{prefix}/extensions"),
-                web::get().to(extensions_handler),
-            )
-            .route(
-                &format!("{prefix}/import/prepare"),
-                web::post().to(prepare_handler),
-            )
-            .route(
-                &format!("{prefix}/import/create"),
-                web::post().to(create_handler),
-            );
-    }
-}
-
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
-struct OpenBody {
+pub(super) struct OpenBody {
     file_id: String,
 }
 
@@ -77,13 +54,13 @@ pub(crate) fn person(req: &HttpRequest) -> Option<Person> {
     })
 }
 
-async fn open_handler(
+pub(super) async fn open_handler(
     req: HttpRequest,
     body: web::Json<OpenBody>,
     sessions: web::Data<Sessions>,
 ) -> HttpResponse {
     let Some(person) = person(&req) else {
-        return HttpResponse::Unauthorized().json(serde_json::json!({ "error": "signedOut" }));
+        return Refusal::signed_out();
     };
     open_answer(person, body.into_inner().file_id, sessions.into_inner()).await
 }
@@ -100,22 +77,24 @@ pub async fn open_answer(person: Person, file_id: String, sessions: Arc<Sessions
     .await;
     match answer {
         Ok(Ok(session)) => HttpResponse::Ok().json(session),
-        Ok(Err(OpenError::Unsupported(ext))) => HttpResponse::UnprocessableEntity()
-            .json(serde_json::json!({ "error": "unsupported", "extension": ext })),
+        Ok(Err(OpenError::Unsupported(ext))) => Refusal::unsupported(&ext),
         Ok(Err(OpenError::Store(StoreError::NotFound | StoreError::Forbidden))) => {
-            HttpResponse::NotFound().json(serde_json::json!({ "error": "notFound" }))
+            Refusal::not_found()
         }
         Ok(Err(OpenError::Store(e))) => {
             tracing::warn!(error = %e, "office open failed");
-            HttpResponse::InternalServerError().json(serde_json::json!({ "error": "store" }))
+            Refusal::broken()
         }
-        Err(_) => HttpResponse::InternalServerError().json(serde_json::json!({"error":"store"})),
+        Err(_) => Refusal::broken(),
     }
 }
 
-async fn extensions_handler(req: HttpRequest, sessions: web::Data<Sessions>) -> HttpResponse {
+pub(super) async fn extensions_handler(
+    req: HttpRequest,
+    sessions: web::Data<Sessions>,
+) -> HttpResponse {
     if person(&req).is_none() {
-        return HttpResponse::Unauthorized().json(serde_json::json!({ "error": "signedOut" }));
+        return Refusal::signed_out();
     }
     extensions_answer(sessions.into_inner()).await
 }
@@ -134,13 +113,13 @@ struct CreateBody {
     media: BTreeMap<String, String>,
 }
 
-async fn prepare_handler(
+pub(super) async fn prepare_handler(
     req: HttpRequest,
     body: web::Json<OpenBody>,
     sessions: web::Data<Sessions>,
 ) -> HttpResponse {
     let Some(person) = person(&req) else {
-        return HttpResponse::Unauthorized().json(serde_json::json!({ "error": "signedOut" }));
+        return Refusal::signed_out();
     };
     let sessions = sessions.into_inner();
     let file_id = body.into_inner().file_id;
@@ -155,20 +134,20 @@ async fn prepare_handler(
         }))
     })
     .await;
-    match result {
-        Ok(Ok(v)) => HttpResponse::Ok().json(v),
-        Ok(Err(e)) => crate::cloud::office::create_error(e),
-        Err(_) => HttpResponse::InternalServerError().json(serde_json::json!({"error":"store"})),
-    }
+    Refusal::or_json(result)
 }
 
-async fn create_handler(
+pub(super) async fn create_handler(
     req: HttpRequest,
     body: web::Payload,
     sessions: web::Data<Sessions>,
 ) -> HttpResponse {
+    if crate::cloud::server::cross_site(&req) {
+        let message = "a request from another site";
+        return crate::cloud::api::error(StatusCode::FORBIDDEN, "crossSite", message);
+    }
     let Some(person) = person(&req) else {
-        return HttpResponse::Unauthorized().json(serde_json::json!({ "error": "signedOut" }));
+        return Refusal::signed_out();
     };
     let bytes = match crate::cloud::dav::read_body(body, MAX_CREATE_JSON).await {
         Ok(bytes) => bytes,
@@ -181,7 +160,7 @@ async fn create_handler(
         }
     };
     if input.body.len() > MAX_MDX {
-        return crate::cloud::office::import_error(&ImportError::BodyTooLarge);
+        return ImportError::BodyTooLarge.refusal();
     }
     let sessions = sessions.into_inner();
     let result = web::block(move || -> Result<serde_json::Value, CreateError> {
@@ -203,32 +182,17 @@ async fn create_handler(
         Ok(serde_json::json!({ "id": id, "name": name, "kind": target }))
     })
     .await;
-    match result {
-        Ok(Ok(v)) => HttpResponse::Ok().json(v),
-        Ok(Err(e)) => crate::cloud::office::create_error(e),
-        Err(_) => HttpResponse::InternalServerError().json(serde_json::json!({"error":"store"})),
-    }
+    Refusal::or_json(result)
 }
 
-/// `GET {prefix}/files`: documents in a plain folder.
-pub fn folder_routes(
-    prefix: &str,
-    folder: Arc<DirStore>,
-) -> impl FnOnce(&mut web::ServiceConfig) + '_ {
-    move |cfg| {
-        cfg.app_data(web::Data::from(folder.clone()))
-            .app_data(web::Data::from(Arc::new(Sessions::new(folder))))
-            .route(&format!("{prefix}/files"), web::get().to(files_handler));
-    }
-}
-
-async fn files_handler(
+/// The documents in a plain folder.
+pub(super) async fn files_handler(
     req: HttpRequest,
     folder: web::Data<DirStore>,
     sessions: web::Data<Sessions>,
 ) -> HttpResponse {
     if person(&req).is_none() {
-        return HttpResponse::Unauthorized().json(serde_json::json!({ "error": "signedOut" }));
+        return Refusal::signed_out();
     }
     let folder = folder.into_inner();
     let sessions = sessions.into_inner();
@@ -264,8 +228,8 @@ async fn files_handler(
         Ok(Ok(files)) => HttpResponse::Ok().json(serde_json::json!({ "files": files })),
         Ok(Err(e)) => {
             tracing::warn!(error = %e, "office list failed");
-            HttpResponse::InternalServerError().json(serde_json::json!({ "error": "store" }))
+            Refusal::broken()
         }
-        Err(_) => HttpResponse::InternalServerError().json(serde_json::json!({"error":"store"})),
+        Err(_) => Refusal::broken(),
     }
 }

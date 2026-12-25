@@ -19,7 +19,7 @@
       "path": "backend",
       "fmt": true,
       "test": true,
-      "why": "lososd, the control plane, and losos-ctl, its command half. Depends on access, edge-path and several plugins by path."
+      "why": "lososd, the control plane, and losos-ctl, its command half. Depends on access, db, edge-path and several plugins by path."
     },
     {
       "path": "backend/access",
@@ -32,6 +32,30 @@
       "fmt": true,
       "test": true,
       "why": "The rules under backend/access, no_std + alloc: tokens, the sealed call's shape and freshness, and a gateway's TPM, certificate, boot log and fee checks. backend/access re-exports them, so nothing else depends on it."
+    },
+    {
+      "path": "backend/ai-core",
+      "fmt": true,
+      "test": true,
+      "why": "The rules of the AI switches, Build with AI and LosOS Tag, no_std. backend reads it by path."
+    },
+    {
+      "path": "backend/chat-core",
+      "fmt": true,
+      "test": true,
+      "why": "The rules of LosOS Chat, moderation and app sign-in, no_std. backend reads it by path."
+    },
+    {
+      "path": "backend/mail-core",
+      "fmt": true,
+      "test": true,
+      "why": "The rules of LosOS Mail: JMAP, drafts, setup and key discovery, no_std. backend reads it by path."
+    },
+    {
+      "path": "backend/visibility",
+      "fmt": true,
+      "test": true,
+      "why": "Private, internal or public, the word Repos, wikis and LosOS Tag share, no_std. backend and ai-core read it by path."
     },
     {
       "path": "backend/calls-core",
@@ -58,10 +82,58 @@
       "why": "losos-db: how the box's services keep their tables, a blocking API over Turso's embedded engine, the take-over of files SQLite wrote and the copy a backup takes."
     },
     {
+      "path": "backend/documents-core",
+      "fmt": true,
+      "test": true,
+      "why": "The rules of calendars, contacts, small apps, pins, password rules, picture settings and profiles, no_std + alloc, which lososd and LosOS Cloud call with the file's text and the time."
+    },
+    {
       "path": "backend/edge-path",
       "fmt": true,
       "test": true,
       "why": "lososd's edge path rule, which LosOS Desktop's network machine reads by git too."
+    },
+    {
+      "path": "backend/edge-core",
+      "fmt": true,
+      "test": true,
+      "why": "lososd's rules about edges: what resolved's answers mean, the sharing, market and management gates, the pause rule and the path file. no_std + alloc; lososd does the I/O."
+    },
+    {
+      "path": "backend/market-core",
+      "fmt": true,
+      "test": true,
+      "why": "The box's half of the market: every operation lososd relays to an edge, checked before it leaves, and the escrow, Monero and Zcash keys. no_std + alloc."
+    },
+    {
+      "path": "backend/mesh-core",
+      "fmt": true,
+      "test": true,
+      "why": "What boxes sign for each other: the mesh's configuration mirror, its folder's wire format and vouched identities. no_std + alloc."
+    },
+    {
+      "path": "backend/agents-core",
+      "fmt": true,
+      "test": true,
+      "why": "The box's API as MCP tools: the catalogue, each tool's input schema and the grants. no_std + alloc; lososd keeps the grants file."
+    },
+    {
+      "path": "backend/owner-core",
+      "fmt": true,
+      "test": true,
+      "why": "What the box keeps for its owner: schizo mode with its wipe orders, and the claim's receipt. no_std + alloc; lososd does the files, hashing and clock."
+    },
+    {
+      "path": "backend/forge-core",
+      "fmt": true,
+      "test": true,
+      "why": "The rules of LosOS Repos, its wikis and its issue tracker, no_std: records, names, permissions, git's output, pull requests and references. backend's losos-repos is the server around them."
+    },
+    {
+      "path": "backend/forum-core",
+      "fmt": true,
+      "test": true,
+      "why": "The rules of LosOS Forum and the blogs, no_std: records, checks, ActivityPub documents and HTTP signatures. backend's losos-forum is the server around them."
     },
     {
       "path": "backend/graph",
@@ -112,6 +184,48 @@
       "why": "The losos-hivemind service: sealed object files, the embedded Turso index, pairing and the hybrid-signed link between boxes. Its own crate so lososd's build carries none of Turso."
     },
     {
+      "path": "backend/apps-core",
+      "fmt": true,
+      "test": true,
+      "why": "Apps as data: a Compose file shaped for this box, the Swarm stack it becomes, an app's name, port and record, and what its repository holds. no_std + alloc; backend reads and writes the files."
+    },
+    {
+      "path": "backend/store-core",
+      "fmt": true,
+      "test": true,
+      "why": "The Store as data: its catalogues and shelves, the templates of its services, and what an install writes. no_std + alloc; backend does the lookups and the installs."
+    },
+    {
+      "path": "backend/docker-core",
+      "fmt": true,
+      "test": true,
+      "why": "The Docker Swarm rules: who joins, who manages, what a node is offered for, when the lock turns and what is pruned. no_std + alloc; backend calls the daemons."
+    },
+    {
+      "path": "backend/windows-core",
+      "fmt": true,
+      "test": true,
+      "why": "The box in File Explorer as data: Samba's shares, name map, password lines and account records. no_std + alloc; backend writes Samba's files."
+    },
+    {
+      "path": "backend/secure-chat-core",
+      "fmt": true,
+      "test": true,
+      "why": "The end-to-end encrypted chat bridge as data: what a person asks of it, checked, and what it answers. no_std + alloc; backend talks to the helper."
+    },
+    {
+      "path": "backend/hivemind-server-core",
+      "fmt": true,
+      "test": true,
+      "why": "What losos-hivemind decides, with no I/O: the control socket's commands, a link's frames and who may send which, the pairing proofs and what the edge is told. no_std + alloc."
+    },
+    {
+      "path": "backend/installer-core",
+      "fmt": true,
+      "test": true,
+      "why": "The installer's rules with no I/O: the boot screen's rows, the ways to unlock the disk, install-target.nix and what a browser watching is told. Pure and no_std; losos-ctl reads, runs and draws."
+    },
+    {
       "path": "backend/jobs",
       "fmt": true,
       "test": true,
@@ -121,7 +235,7 @@
       "path": "backend/states",
       "fmt": true,
       "test": true,
-      "why": "The state and status words LosOS and Docker use, as one enum of one byte. no_std, no alloc; backend, backend/ci-core, the assistant, basic and problems plugins and edge/registrar depend on it by path."
+      "why": "The state and status words LosOS and Docker use, as one enum of one byte. no_std, no alloc; backend, backend/state-core, backend/ci-core, the assistant, basic and problems plugins and edge/registrar depend on it by path."
     },
     {
       "path": "backend/machine",
@@ -130,10 +244,22 @@
       "why": "losos-machine, the one process of a rented virtual machine's container: fetches its disk, writes its cloud-init seed, runs QEMU and shuts it down cleanly."
     },
     {
+      "path": "backend/docker-ports",
+      "fmt": true,
+      "test": true,
+      "why": "losos-docker-ports, one static program with two halves: the managed Docker plugin that reports published ports, and the root service that opens them on the box's firewall."
+    },
+    {
       "path": "backend/machine-core",
       "fmt": true,
       "test": true,
       "why": "What losos-machine decides: the spec it is given, its programs' command lines, QEMU's messages, and when a disk may be made. Pure and no_std; the files, sockets and processes stay in backend/machine."
+    },
+    {
+      "path": "backend/state-core",
+      "fmt": true,
+      "test": true,
+      "why": "The rules behind a box's state, settings, options, disks, backups, erase, recovery code, mesh configuration and configuration repository. Pure and no_std; backend does the I/O."
     },
     {
       "path": "backend/people-core",
@@ -154,6 +280,12 @@
       "why": "Volumes for Docker with copies on several paired boxes: the copy store losos-hivemind answers from, the writer that waits for a majority, and losos-volumes, the root service that is Docker's volume plugin and serves each mounted volume as a disk. Its own crate so the root service carries nothing else."
     },
     {
+      "path": "backend/volumes-core",
+      "fmt": true,
+      "test": true,
+      "why": "What losos-volumes decides, with no I/O: the messages about a volume's copies, when a write is safe, who may take a volume over, where a new one goes and the disk protocol's bytes. no_std + alloc."
+    },
+    {
       "path": "backend/wit-bindgen",
       "fmt": true,
       "test": true,
@@ -170,6 +302,12 @@
       "fmt": true,
       "test": true,
       "why": "lososd's plugins (backend/plugins/README.md): the SDK and one crate per area, natively here; backend's tests build them for wasm32 to run the daemon."
+    },
+    {
+      "path": "edge/graph",
+      "fmt": true,
+      "test": true,
+      "why": "The edge's GraphQL schema: the registrar serves it and the boxes ask it, so both sides read one set of files."
     },
     {
       "path": "edge/registrar",

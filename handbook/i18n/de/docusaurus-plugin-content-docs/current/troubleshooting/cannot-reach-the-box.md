@@ -32,14 +32,14 @@ endlos. Nichts auf der Box antwortet.
    ein oder an einen anderen Port des Routers. Die Box hat keine
    WLAN-Einrichtung. Der Bildschirm aktualisiert sich von selbst, sobald
    das Kabel eine Verbindung hat.
-4. **Kein Banner, schwarzer Bildschirm.** Gib ihr nach dem Einschalten zwei
+4. **Kein Banner, schwarzer Bildschirm.** Warte nach dem Einschalten zwei
    Minuten. Bleibt der Bildschirm schwarz, prüf die Betriebsleuchte und den
    Eingang des Monitors. Eine Login-Eingabe im Textmodus statt des Banners
    ist der eine Zustand, den der nächtliche Neustart behebt. Warte bis
    00:07 oder zieh den Stecker.
-5. **Nur eine Seite ist weg.** `http://<address>/api/health` antwortet,
-   LosOS Cloud aber nicht. Entweder startet die App noch, was nach jedem
-   Neustart ein paar Minuten dauert, oder siehe
+5. **Nur eine Seite funktioniert nicht.** `http://<address>/api/health`
+   antwortet, LosOS Cloud aber nicht. Entweder startet die App noch, was nach
+   jedem Neustart ein paar Minuten dauert, oder siehe
    [Eine App-Kachel liefert 404](app-tile-404).
 
 ## Von außerhalb des LAN \{#from-outside-the-lan}

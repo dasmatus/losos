@@ -19,6 +19,10 @@ use std::path::Path;
 use std::process::{Child, Command, Stdio};
 use std::time::{Duration, Instant};
 
+mod repos_graph;
+use repos_graph::Question;
+use serde_json::{json, Value};
+
 struct Server(Child);
 
 impl Drop for Server {
@@ -59,29 +63,27 @@ fn start(state: &Path) -> (u16, Server) {
     panic!("losos-repos did not start on any of five ports");
 }
 
-fn http(port: u16, method: &str, path: &str, token: &str, body: Option<&str>) -> (u16, String) {
+/// Asks LosOS Repos for one field over GraphQL; status and value.
+fn ask(port: u16, field: &str, token: &str, given: Value) -> (u16, Value) {
+    let question = Question { field, given };
+    let body = question.body();
+
     let mut req = format!(
-        "{method} {path} HTTP/1.0\r\nHost: 127.0.0.1:{port}\r\nAuthorization: token {token}\r\n"
+        "POST /api/graphql HTTP/1.0\r\nHost: 127.0.0.1:{port}\r\nAuthorization: token {token}\r\n"
     );
-    if let Some(b) = body {
-        let _ = write!(
-            req,
-            "Content-Type: application/json\r\nContent-Length: {}\r\n",
-            b.len()
-        );
-    }
-    req.push_str("\r\n");
-    req.push_str(body.unwrap_or(""));
+    let _ = write!(
+        req,
+        "Content-Type: application/json\r\nContent-Length: {}\r\n\r\n{body}",
+        body.len()
+    );
     let mut s = TcpStream::connect(("127.0.0.1", port)).unwrap();
     s.write_all(req.as_bytes()).unwrap();
     let mut out = Vec::new();
     s.read_to_end(&mut out).unwrap();
     let text = String::from_utf8_lossy(&out).into_owned();
     let status = text[9..12].parse().unwrap();
-    let body = text
-        .split_once("\r\n\r\n")
-        .map_or_default(|(_, b)| b.to_string());
-    (status, body)
+    let (_, body) = text.split_once("\r\n\r\n").unwrap();
+    question.answer(status, body)
 }
 
 /// `git` as the owner runs it in their clone.
@@ -118,12 +120,11 @@ fn an_app_lives_in_a_private_repository_and_takes_what_its_owner_pushes() {
         .unwrap()
         .trim()
         .to_string();
-    let (status, body) = http(
+    let (status, body) = ask(
         port,
-        "PUT",
-        "/api/v1/admin/users/notshared",
+        "adminAccountEnsure",
         &admin,
-        Some(r#"{"full_name": "Owner", "email": ""}"#),
+        json!({ "login": "notshared", "input": { "full_name": "Owner", "email": "" } }),
     );
     assert!(status < 300, "{status} {body}");
 
@@ -144,16 +145,14 @@ fn an_app_lives_in_a_private_repository_and_takes_what_its_owner_pushes() {
     let out = cmd_sync(&mut l).unwrap();
     assert_eq!(out["apps"][0]["repo"]["state"], "synced", "{out}");
     assert_eq!(out["apps"][0]["repo"]["name"], "notshared/app-chores");
-    let (status, body) = http(
+    let (status, body) = ask(
         port,
-        "GET",
-        "/api/v1/repos/notshared/app-chores",
+        "repo",
         &admin,
-        None,
+        json!({ "owner": "notshared", "repo": "app-chores" }),
     );
     assert_eq!(status, 200, "{body}");
-    let repo: serde_json::Value = serde_json::from_str(&body).unwrap();
-    assert_eq!(repo["private"], true, "{repo}");
+    assert_eq!(body["private"], true, "{body}");
 
     // The owner clones it.
     let url = format!("http://losos:{admin}@127.0.0.1:{port}/notshared/app-chores.git");

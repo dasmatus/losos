@@ -1,0 +1,23 @@
+{
+  "backend/volumes/src/docker.rs": {
+    "open-field": 1
+  },
+  "backend/volumes/src/mounts.rs": {
+    "open-field": 12
+  },
+  "backend/volumes/src/plugin.rs": {
+    "open-field": 2
+  },
+  "backend/volumes/src/relay.rs": {
+    "open-field": 1
+  },
+  "backend/volumes/src/shelf.rs": {
+    "open-field": 7
+  },
+  "backend/volumes/src/store.rs": {
+    "open-field": 5
+  },
+  "backend/volumes/src/writer.rs": {
+    "open-field": 4
+  }
+}

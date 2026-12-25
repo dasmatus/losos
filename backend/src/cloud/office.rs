@@ -13,6 +13,7 @@ use crate::cloud::store::{self, Entry, StoreError as CloudError};
 use crate::cloud::Cloud;
 use crate::office::actix::{extensions_answer, open_answer, Sessions};
 use crate::office::import::{self, CreateError, ImportError, MAX_MDX};
+use crate::office::refusal::Refusal;
 use crate::office::store::{valid_name, CreateMode, FileInfo, OfficeStore, StoreError};
 use crate::office::Person;
 use actix_web::http::StatusCode;
@@ -27,53 +28,6 @@ use std::time::{Duration, UNIX_EPOCH};
 /// route reads its own body with a bound that matches the import caps instead
 /// of loosening the whole API.
 const MAX_CREATE_JSON: usize = 96 * 1024 * 1024;
-
-pub(crate) fn import_error(e: &ImportError) -> HttpResponse {
-    let status = match e {
-        ImportError::PackageTooLarge
-        | ImportError::TooManyEntries
-        | ImportError::PartTooLarge(_)
-        | ImportError::MediaTooLarge(_)
-        | ImportError::MediaTotalTooLarge
-        | ImportError::ExpandsTooFar
-        | ImportError::SuspiciousRatio(_)
-        | ImportError::HtmlTooLarge
-        | ImportError::BodyTooLarge => StatusCode::PAYLOAD_TOO_LARGE,
-        ImportError::Unsupported(_) => StatusCode::UNPROCESSABLE_ENTITY,
-        ImportError::InvalidMediaName(_)
-        | ImportError::InvalidMedia(_)
-        | ImportError::EmptyBody
-        | ImportError::RawMarkup
-        | ImportError::LossyNotice
-        | ImportError::BadPackage(_)
-        | ImportError::BadPart(_)
-        | ImportError::MissingPart(_) => StatusCode::BAD_REQUEST,
-    };
-    HttpResponse::build(status).json(e.answer())
-}
-
-pub(crate) fn create_error(e: CreateError) -> HttpResponse {
-    match e {
-        CreateError::Import(e) => import_error(&e),
-        CreateError::Store(StoreError::NotFound | StoreError::Forbidden) => {
-            HttpResponse::NotFound().json(serde_json::json!({"error":"notFound"}))
-        }
-        CreateError::Store(StoreError::Exists) => {
-            HttpResponse::Conflict().json(serde_json::json!({"error":"exists"}))
-        }
-        CreateError::Store(StoreError::InvalidName) => {
-            HttpResponse::BadRequest().json(serde_json::json!({"error":"invalidName"}))
-        }
-        CreateError::Store(e) => {
-            tracing::warn!(error=%e, "office import create failed");
-            HttpResponse::InternalServerError().json(serde_json::json!({"error":"store"}))
-        }
-        CreateError::Archive(e) => {
-            tracing::warn!(error=%e, "office import pack failed");
-            HttpResponse::BadRequest().json(serde_json::json!({"error":"invalidName"}))
-        }
-    }
-}
 
 pub struct CloudFiles {
     pub cloud: Arc<Cloud>,
@@ -262,137 +216,6 @@ async fn extensions(_who: Who, sessions: web::Data<Sessions>) -> HttpResponse {
     extensions_answer(sessions.into_inner()).await
 }
 
-/// The single-call import older clients still send: `{fileId}` alone. The
-/// web app uses the two-step prepare/create flow, but a bookmarked or cached
-/// page keeps working and gets a best-effort native copy.
-#[derive(Deserialize)]
-#[serde(rename_all = "camelCase")]
-struct ImportBody {
-    file_id: String,
-}
-
-fn escape_mdx(text: &str) -> String {
-    text.replace('\\', "\\\\")
-        .replace('{', "\\{")
-        .replace('}', "\\}")
-        .replace('<', "&lt;")
-        .replace('>', "&gt;")
-}
-
-fn extract_text(name: &str, bytes: &[u8]) -> String {
-    let ext = name.rsplit('.').next().unwrap_or("").to_ascii_lowercase();
-    if matches!(ext.as_str(), "txt" | "csv" | "md" | "markdown") {
-        return String::from_utf8_lossy(bytes).into_owned();
-    }
-    if let Ok(mut zip) = zip::ZipArchive::new(std::io::Cursor::new(bytes)) {
-        let mut out = String::new();
-        let targets: &[&str] = match ext.as_str() {
-            "odt" | "odp" | "ods" => &["content.xml"],
-            "docx" => &["word/document.xml"],
-            "pptx" => &[
-                "ppt/slides/slide1.xml",
-                "ppt/slides/slide2.xml",
-                "ppt/slides/slide3.xml",
-            ],
-            "xlsx" => &["xl/sharedStrings.xml"],
-            _ => &[],
-        };
-        for target in targets {
-            if let Ok(mut f) = zip.by_name(target) {
-                let mut xml = String::new();
-                if std::io::Read::read_to_string(&mut f, &mut xml).is_ok() {
-                    // Very rough text extraction: strip tags, collapse whitespace.
-                    let mut text = String::with_capacity(xml.len() / 2);
-                    let mut in_tag = false;
-                    for c in xml.chars() {
-                        match c {
-                            '<' => in_tag = true,
-                            '>' => {
-                                in_tag = false;
-                                text.push(' ');
-                            }
-                            _ if !in_tag => text.push(c),
-                            _ => {}
-                        }
-                    }
-                    let collapsed = text.split_whitespace().collect::<Vec<_>>().join(" ");
-                    if !collapsed.is_empty() {
-                        if !out.is_empty() {
-                            out.push_str("\n\n");
-                        }
-                        out.push_str(&collapsed);
-                    }
-                }
-            }
-        }
-        if !out.is_empty() {
-            return out;
-        }
-    }
-    format!("Imported from {name}. Formatting was not preserved.")
-}
-
-fn native_body(name: &str, text: &str, target: &str) -> (String, String) {
-    let stem = name.rsplit_once('.').map_or(name, |(s, _)| s);
-    let safe = escape_mdx(text);
-    let title = escape_mdx(stem);
-    if target == "slides" {
-        (format!("{stem}.slides"), format!("# {title}\n\n{safe}\n"))
-    } else {
-        (format!("{stem}.paper"), format!("# {title}\n\n{safe}\n"))
-    }
-}
-
-async fn import_legacy(
-    req: HttpRequest,
-    who: Who,
-    body: web::Json<ImportBody>,
-    sessions: web::Data<Sessions>,
-) -> HttpResponse {
-    if crate::cloud::server::cross_site(&req) {
-        return crate::cloud::api::error(
-            actix_web::http::StatusCode::FORBIDDEN,
-            "crossSite",
-            "a request from another site",
-        );
-    }
-    let sessions = sessions.into_inner();
-    let login = who.login.clone();
-    let file_id = body.into_inner().file_id;
-    let result = web::block(move || -> Result<serde_json::Value, StoreError> {
-        let info = sessions.store.stat(&login, &file_id)?;
-        let bytes = sessions.store.read(&login, &file_id)?;
-        let text = extract_text(&info.name, &bytes);
-        let ext = crate::office::extension(&info.name).unwrap_or_default();
-        let target = sessions
-            .capabilities
-            .action(&ext)
-            .and_then(|a| a.import_target)
-            .unwrap_or("paper");
-        let (new_name, body) = native_body(&info.name, &text, target);
-        let (id, info) = sessions.store.create(
-            &login,
-            &file_id,
-            &new_name,
-            body.as_bytes(),
-            CreateMode::Unique,
-        )?;
-        Ok(serde_json::json!({ "id": id.parse::<i64>().unwrap_or(0), "name": info.name, "kind": target }))
-    })
-    .await;
-    match result {
-        Ok(Ok(v)) => HttpResponse::Ok().json(v),
-        Ok(Err(StoreError::NotFound | StoreError::Forbidden)) => {
-            HttpResponse::NotFound().json(serde_json::json!({"error":"notFound"}))
-        }
-        Ok(Err(e)) => {
-            tracing::warn!(error=%e, "office import failed");
-            HttpResponse::InternalServerError().json(serde_json::json!({"error":"store"}))
-        }
-        Err(_) => HttpResponse::InternalServerError().finish(),
-    }
-}
-
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
 struct CreateBody {
@@ -431,8 +254,8 @@ async fn prepare(
     .await;
     match result {
         Ok(Ok(v)) => HttpResponse::Ok().json(v),
-        Ok(Err(e)) => create_error(e),
-        Err(_) => HttpResponse::InternalServerError().json(serde_json::json!({"error":"store"})),
+        Ok(Err(e)) => e.refusal(),
+        Err(_) => Refusal::broken(),
     }
 }
 
@@ -460,7 +283,7 @@ async fn create(
         }
     };
     if input.body.len() > MAX_MDX {
-        return import_error(&ImportError::BodyTooLarge);
+        return ImportError::BodyTooLarge.refusal();
     }
     let sessions = sessions.into_inner();
     let login = who.login.clone();
@@ -485,8 +308,8 @@ async fn create(
     .await;
     match result {
         Ok(Ok(v)) => HttpResponse::Ok().json(v),
-        Ok(Err(e)) => create_error(e),
-        Err(_) => HttpResponse::InternalServerError().json(serde_json::json!({"error":"store"})),
+        Ok(Err(e)) => e.refusal(),
+        Err(_) => Refusal::broken(),
     }
 }
 
@@ -495,7 +318,6 @@ pub fn scope() -> Scope {
     web::scope("/cloud/api/office")
         .route("/open", web::post().to(open))
         .route("/extensions", web::get().to(extensions))
-        .route("/import", web::post().to(import_legacy))
         .route("/import/prepare", web::post().to(prepare))
         .route("/import/create", web::post().to(create))
         .route("/media/{id}/{name}", web::get().to(media_get))
@@ -503,18 +325,13 @@ pub fn scope() -> Scope {
         .route("/convert", web::post().to(convert))
 }
 
-/// 404 `{"error":"notFound"}`.
-fn not_found() -> HttpResponse {
-    HttpResponse::NotFound().json(serde_json::json!({"error":"notFound"}))
-}
-
-/// Store error mapping shared with `create_error`.
+/// A store failure as the picture routes answer it.
 fn store_error(e: StoreError) -> HttpResponse {
     match e {
-        StoreError::NotFound | StoreError::Forbidden => not_found(),
+        StoreError::NotFound | StoreError::Forbidden => Refusal::not_found(),
         e => {
             tracing::warn!(error=%e, "office store failed");
-            HttpResponse::InternalServerError().json(serde_json::json!({"error":"store"}))
+            Refusal::broken()
         }
     }
 }
@@ -565,7 +382,7 @@ async fn media_get(
             .insert_header(("Content-Security-Policy", "sandbox"))
             .insert_header(("Cache-Control", "private, max-age=0, must-revalidate"))
             .body(answer.bytes),
-        Ok(Ok(None)) => not_found(),
+        Ok(Ok(None)) => Refusal::not_found(),
         Ok(Err(e)) => store_error(e),
         Err(_) => HttpResponse::InternalServerError().finish(),
     }
@@ -590,7 +407,7 @@ async fn media_put(
     }
     let (id, name) = path.into_inner();
     if !crate::office::archive::valid_media_name(&name) {
-        return HttpResponse::BadRequest().json(serde_json::json!({"error":"invalidName"}));
+        return Refusal::named(StatusCode::BAD_REQUEST, "invalidName");
     }
     let body =
         match crate::cloud::dav::read_body(body, crate::office::archive::MAX_MEDIA.index() + 1)
@@ -600,7 +417,7 @@ async fn media_put(
             Err(response) => return *response,
         };
     if body.len() as u64 > crate::office::archive::MAX_MEDIA {
-        return HttpResponse::PayloadTooLarge().json(serde_json::json!({"error":"tooLarge"}));
+        return Refusal::named(StatusCode::PAYLOAD_TOO_LARGE, "tooLarge");
     }
     let sessions = sessions.into_inner();
     let login = who.login.clone();
@@ -634,10 +451,10 @@ async fn media_put(
     match result {
         Ok(Ok(())) => HttpResponse::Ok().json(serde_json::json!({ "name": json_name })),
         Ok(Err(MediaPutError::Store(e))) => store_error(e),
-        Ok(Err(MediaPutError::NotPacked)) => not_found(),
+        Ok(Err(MediaPutError::NotPacked)) => Refusal::not_found(),
         Ok(Err(MediaPutError::Archive(e))) => {
             tracing::warn!(error=%e, "office media pack failed");
-            HttpResponse::BadRequest().json(serde_json::json!({"error":"invalidName"}))
+            Refusal::named(StatusCode::BAD_REQUEST, "invalidName")
         }
         Err(_) => HttpResponse::InternalServerError().finish(),
     }
@@ -731,105 +548,18 @@ pub(crate) fn convert_plain(
     Ok((id, created))
 }
 
-/// `ConvertError` to an HTTP response, reusing `create_error` for store
-/// failures.
+/// `ConvertError` to an HTTP response.
 fn convert_error(e: ConvertError) -> HttpResponse {
     match e {
-        ConvertError::Store(e) => create_error(CreateError::Store(e)),
-        ConvertError::Unsupported => {
-            HttpResponse::BadRequest().json(serde_json::json!({"error":"unsupported"}))
-        }
-        ConvertError::NotUtf8 => {
-            HttpResponse::BadRequest().json(serde_json::json!({"error":"notUtf8"}))
-        }
+        ConvertError::Store(e) => CreateError::Store(e).refusal(),
+        ConvertError::Unsupported => Refusal::named(StatusCode::BAD_REQUEST, "unsupported"),
+        ConvertError::NotUtf8 => Refusal::named(StatusCode::BAD_REQUEST, "notUtf8"),
         ConvertError::Archive(e) => {
             tracing::warn!(error=%e, "office convert pack failed");
-            HttpResponse::InternalServerError().json(serde_json::json!({"error":"store"}))
+            Refusal::broken()
         }
     }
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-    use crate::cloud::Config;
-
-    fn files() -> (tempfile::TempDir, CloudFiles, Entry) {
-        let dir = tempfile::tempdir().unwrap();
-        let cloud = Arc::new(Cloud::open(dir.path(), Config::default()).unwrap());
-        cloud.store.ensure_home("matus").unwrap();
-        cloud.store.mkdir("matus", "Trips").unwrap();
-        let e = cloud
-            .store
-            .write_bytes("matus", "Trips/Plan.docx", b"one")
-            .unwrap()
-            .entry;
-        (dir, CloudFiles { cloud }, e)
-    }
-
-    #[test]
-    fn a_file_is_its_owners_by_id_and_nobody_elses() {
-        let (_dir, files, e) = files();
-        let id = e.id.to_string();
-        let info = files.stat("matus", &id).unwrap();
-        assert_eq!(info.name, "Plan.docx");
-        assert_eq!(files.stat("eva", &id), Err(StoreError::NotFound));
-    }
-
-    fn xz_available() -> bool {
-        std::process::Command::new("xz")
-            .arg("--version")
-            .output()
-            .is_ok()
-    }
-
-    #[test]
-    fn convert_plain_pulls_in_sibling_image_and_leaves_original_untouched() {
-        if !xz_available() {
-            return;
-        }
-        let dir = tempfile::tempdir().unwrap();
-        let cloud = Arc::new(Cloud::open(dir.path(), Config::default()).unwrap());
-        cloud.store.ensure_home("matus").unwrap();
-        cloud.store.mkdir("matus", "Trips").unwrap();
-        let original = "# Trip\n\n<img src=\"tent.png\"/>\n";
-        let e = cloud
-            .store
-            .write_bytes("matus", "Trips/X.paper", original.as_bytes())
-            .unwrap()
-            .entry;
-        cloud
-            .store
-            .write_bytes("matus", "Trips/tent.png", b"PNGDATA")
-            .unwrap();
-        let files = CloudFiles { cloud };
-        let id = e.id.to_string();
-        let (new_id, info) = convert_plain(&files, "matus", &id).unwrap();
-        assert_eq!(info.name, "X.paperx");
-        // A sibling image is pulled in.
-        let created = files.read("matus", &new_id).unwrap();
-        let package = crate::office::archive::unpack(&created).unwrap();
-        assert!(
-            package
-                .media
-                .iter()
-                .any(|(n, d)| n == "tent.png" && d.as_slice() == b"PNGDATA"),
-            "{package:?}"
-        );
-        // The document is unchanged.
-        assert_eq!(package.document, original);
-        // The original is untouched.
-        assert_eq!(files.read("matus", &id).unwrap(), original.as_bytes());
-    }
-
-    #[test]
-    fn convert_plain_refuses_non_plain() {
-        let (_dir, files, e) = files();
-        // `Plan.docx` is not a plain `.paper`/`.slides`/`.tmplt`.
-        let id = e.id.to_string();
-        assert!(matches!(
-            convert_plain(&files, "matus", &id),
-            Err(ConvertError::Unsupported)
-        ));
-    }
-}
+mod tests;

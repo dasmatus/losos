@@ -38,12 +38,12 @@ bot:
 - prehľad toho, čo pull request robí;
 - tabuľku zmenených súborov, pri každom jednu vetu o tom, čo sa zmenilo;
 - komentáre k jednotlivým riadkom, kde našiel problém. Keď ho opraví jeden
-  zmenený riadok, komentár nesie tento riadok ako návrh.
+  zmenený riadok, komentár obsahuje tento riadok ako návrh.
 
 Iba komentuje. Nikdy neschvaľuje, nežiada zmeny, nepushuje ani nezlučuje.
 
 Na jeho komentáre odpovedáte a vyriešite ich ako komentáre kohokoľvek
-iného. Ak chcete, aby sa pozrel znova, vyberte **LosOS Reviewer** v časti
+iného. Ak chcete, aby ho skontroloval znova, vyberte **LosOS Reviewer** v časti
 **Kontrolóri** na pull requeste, aj keď ho už raz skontroloval. Môže to
 urobiť každý, kto smie na pull requeste žiadať o kontrolu.
 
@@ -58,12 +58,12 @@ počet komentárov.
 Každý zmenený súbor sa číta po častiach s najviac 80 riadkami. Pri každej
 časti sa stanú dve veci:
 
-- Zariadenie skontroluje nové riadky na krátky zoznam chýb, ktorými si
-  môže byť isté: SQL poskladané z hodnôt, premenné shellu bez úvodzoviek v
-  príkazoch, ktoré menia súbory, kľúče a tokeny zapísané v kóde, spoločný
-  predvolený zoznam v Pythone, rozsah o krok za koncom v Ruste, `==` v
-  JavaScripte a TypeScripte, efekt v Reacte bez zoznamu závislostí a názov
-  súboru, z ktorého sa už neodstraňujú priečinky.
+- Zariadenie skontroluje nové riadky na krátky zoznam chýb, ktoré zistí bez
+  modelu: SQL poskladané z hodnôt, premenné shellu bez úvodzoviek v príkazoch,
+  ktoré menia súbory, kľúče a tokeny zapísané v kóde, spoločný predvolený
+  zoznam v Pythone, rozsah o krok za koncom v Ruste, `==` v JavaScripte a
+  TypeScripte, efekt v Reacte bez zoznamu závislostí a názov súboru, z ktorého
+  sa už neodstraňujú priečinky.
 - Model dostane otázku, či nové riadky obsahujú chybu. Komentár modelu
   zostane, len ak menuje riadok, ktorý pull request pridáva, a cituje kód
   na tomto riadku. Všetko ostatné, čo povie, sa zahodí.

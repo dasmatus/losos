@@ -165,8 +165,8 @@ assert must
   )
   "LosOS Repos is not on the box: no /repos/ route (or its legacy /git/ twin) on the front vhost or no losos-repos.service, so the configuration repository has nowhere to go and the nightly update stops following main";
 assert must (mesh.losos.docker.enable && mesh.systemd.services ? losos-mesh-join
-  && mesh.losos.cluster.serverAddr == "https://edge.losos.cfd:2377")
-  "a mesh box must enable losos.docker, provide losos-mesh-join.service, and default serverAddr to the edge Swarm manager on :2377";
+  && mesh.losos.cluster.serverAddr == "https://edge.losos.cfd:2377" && !(lib.hasInfix " mesh" mesh.systemd.services.losos-docker-ports.serviceConfig.ExecStart))
+  "a mesh box must enable losos.docker, provide losos-mesh-join.service, default serverAddr to the edge Swarm manager on :2377, and open no port an edge's Swarm publishes (modules/docker/ports.nix)";
 assert must (lib.elem 2377 mesh.networking.firewall.allowedTCPPorts
   && lib.elem 7946 mesh.networking.firewall.allowedTCPPorts && lib.elem 7946 mesh.networking.firewall.allowedUDPPorts
   && lib.elem 4790 mesh.networking.firewall.allowedUDPPorts
@@ -188,7 +188,7 @@ assert must
   "lososd's audit.log or moderation.log has no logrotate rule: each is appended to for the life of the box (modules/logs.nix)";
 assert import ./invariants/hardening.nix { inherit lib config must; };
 assert import ./invariants/flake-sources.nix { inherit lib config must self pkgs; };
-assert import ./invariants/machines.nix { inherit lib mesh must; };
+assert import ./invariants/machines.nix { inherit lib mesh must self; };
 assert import ./invariants/storage.nix { inherit lib mesh must; };
 assert import ./invariants/udev-rules.nix { inherit lib config must; };
 # GRUB's limit is only set under `losos.bios`, which the published flake has

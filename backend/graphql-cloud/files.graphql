@@ -1,0 +1,101 @@
+extend type Query {
+  "A folder of the person's files and what is in it. The home folder is the empty path."
+  folder(path: String!): Folder! @route(is: "GET /cloud/api/files")
+  "One file or folder by its id, which stays the same when it moves."
+  fileById(id: Int!): Entry! @route(is: "GET /cloud/api/files/by-id/{id}")
+  "The files changed last."
+  filesRecent: Entries! @route(is: "GET /cloud/api/files/recent")
+  "The files the person starred."
+  filesFavorite: Entries! @route(is: "GET /cloud/api/files/favorites")
+  "Files and folders whose name holds `q`, 200 at most."
+  filesSearch(q: String!, limit: Int): Entries! @route(is: "GET /cloud/api/files/search")
+  "Pictures, films or recordings: `kind` is image, video or audio."
+  filesMedia(kind: String, limit: Int): Entries! @route(is: "GET /cloud/api/files/media")
+  "The earlier versions of a file."
+  fileVersions(path: String!): FileVersions! @route(is: "GET /cloud/api/files/versions")
+}
+
+extend type Mutation {
+  "Makes a folder."
+  folderCreate(input: FolderCreateInput!): Entry! @route(is: "POST /cloud/api/files/folder")
+  "Moves or renames a file or folder."
+  fileMove(input: FileMoveInput!): Entry! @route(is: "POST /cloud/api/files/move")
+  "Copies a file or folder."
+  fileCopy(input: FileMoveInput!): Entry! @route(is: "POST /cloud/api/files/copy")
+  "Puts files and folders in the trash."
+  filesDelete(input: FilesDeleteInput!): FilesDeleted! @route(is: "POST /cloud/api/files/delete")
+  "Stars a file, or takes the star away."
+  fileFavorite(input: FileFavoriteInput!): Entry! @route(is: "POST /cloud/api/files/favorite")
+  "Brings an earlier version of a file back."
+  fileVersionRestore(input: FileVersionRestoreInput!): Entry! @route(is: "POST /cloud/api/files/versions/restore")
+}
+
+type Folder {
+  folder: Entry!
+  entries: [Entry!]!
+}
+
+type Entries {
+  entries: [Entry!]!
+}
+
+"A file or a folder."
+type Entry {
+  id: Int!
+  "From the person's home, without a leading slash."
+  path: String!
+  name: String!
+  dir: Boolean!
+  "Bytes."
+  size: Float!
+  "Unix seconds."
+  mtime: Float!
+  etag: String!
+  mime: String!
+  "`SHA1:<hex>`, for a file written through LosOS Cloud."
+  checksum: String
+  favorite: Boolean!
+}
+
+type FileVersions {
+  versions: [FileVersion!]!
+}
+
+type FileVersion {
+  "Unix seconds. It also names the version."
+  mtime: Float!
+  "Bytes."
+  size: Float!
+  "The id of the file it is a version of."
+  file: Int!
+}
+
+type FilesDeleted {
+  trashed: [Trashed!]!
+}
+
+input FolderCreateInput {
+  path: String!
+}
+
+input FileMoveInput {
+  from: String!
+  to: String!
+  "Replace what is at `to`."
+  overwrite: Boolean
+}
+
+input FilesDeleteInput {
+  paths: [String!]!
+}
+
+input FileFavoriteInput {
+  path: String!
+  favorite: Boolean!
+}
+
+input FileVersionRestoreInput {
+  id: Int!
+  "The version's own time, as `fileVersions` gives it."
+  mtime: Float!
+}

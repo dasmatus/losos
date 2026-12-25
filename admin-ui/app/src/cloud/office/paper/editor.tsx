@@ -38,6 +38,7 @@ import { intlTag } from "@/lib/i18n";
 import { cn, setCssVar } from "@/lib/utils";
 import { schema } from "@/mdx/schema";
 import { loadMdx, type Resolver } from "@/mdx/wasm";
+import { officeConvert } from "@/graph/cloud/office";
 import { cloud, CloudError, contentUrl, joinPath, parentOf, upload, type Entry } from "../../api";
 import { collab, type DocMeta } from "../../collab/api";
 import type { Connection, Presence } from "../../collab/editor";
@@ -594,15 +595,9 @@ export function PaperOffice({ entry: first, onClose }: { entry: Entry; onClose: 
   const packDocument = async () => {
     setPictureError(null);
     try {
-      const res = await fetch("/cloud/api/office/convert", {
-        method: "POST",
-        credentials: "same-origin",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ fileId: String(entry.id) }),
-      });
-      if (!res.ok) throw new Error(String(res.status));
-      const made = (await res.json()) as { id?: string | number };
-      if (made.id !== undefined) navigate(`/office/${made.id}`);
+      // Quiet, since a reload would lose what is not saved yet.
+      const made = await officeConvert({ input: { fileId: String(entry.id) } }, { quiet: true });
+      navigate(`/office/${made.id}`);
     } catch (err) {
       setPictureError(`${t("paper.packFailed")}: ${explain(err)}`);
     }

@@ -4,9 +4,8 @@
 //! box's, keeps the fresh ones a trusted key signed, and acts on them.
 
 use super::mesh::Mesh;
-use super::offer::Step;
-use super::{Account, Daemon, Engine, Swarm};
-use crate::autoprovision::{Mesh as Mirror, MIRROR_BOX_ENV, MIRROR_KEYS_ENV};
+use super::{Account, Daemon, Engine, Step, Swarm};
+use crate::autoprovision::{Mesh as Mirror, MeshVar};
 use crate::mesh_folder::MeshFolder;
 use crate::mesh_sign::MeshKey;
 use anyhow::Context as _;
@@ -35,12 +34,6 @@ impl HiveSwarm {
         "LOSOS_SWARM_HIVEMIND"
     }
 
-    /// How long an offer counts after it was signed: boxes write theirs
-    /// every pass, so an older one is from a box that went away.
-    fn fresh_secs() -> i64 {
-        180
-    }
-
     /// How often a pass runs.
     fn every() -> std::time::Duration {
         std::time::Duration::from_secs(20)
@@ -57,11 +50,13 @@ impl HiveSwarm {
         let key_file = std::env::var_os("LOSOS_MESH_KEY_FILE")
             .context("the Swarm exchange needs the mesh key (LOSOS_MESH_KEY_FILE)")?;
         let key = MeshKey::from_hex(&std::fs::read_to_string(key_file)?)?;
-        let mut trusted = Mirror::keys_from(std::env::var(MIRROR_KEYS_ENV).ok().as_deref());
+        let mut trusted = Mirror::keys_from(MeshVar::TrustedKeys.value().as_deref());
         trusted.push(key.public());
         Ok(Some(Self {
             folder: MeshFolder::named(socket, "losos swarm folder v1", "losos swarm key v1"),
-            box_name: std::env::var(MIRROR_BOX_ENV).unwrap_or_else(|_| "mesh-box".into()),
+            box_name: MeshVar::BoxName
+                .value()
+                .unwrap_or_else(|| "mesh-box".into()),
             key,
             trusted,
             engine: Daemon::of(Account::Mesh),
@@ -136,44 +131,32 @@ impl HiveSwarm {
         if let (Step::Stay, Swarm::Other { word }) = (&step, &swarm) {
             return Ok(format!("not in the Swarm yet, Docker says {word}"));
         }
-        self.act(step, heard.len())
+        self.act(&step, heard.len())
     }
 
     /// Do what the plan says, and say what was done.
-    fn act(&self, step: Step, heard: usize) -> anyhow::Result<String> {
+    fn act(&self, step: &Step, heard: usize) -> anyhow::Result<String> {
         let advertise = Mesh::detect_advertise_addr().context("no LAN address to advertise")?;
-        let (managers, token, as_manager, moved) = match step {
-            Step::Stay => return Ok(format!("in the Swarm ({heard} boxes heard)")),
-            Step::Wait { starter } => {
-                return Ok(format!("waiting for {starter} to start the Swarm"))
-            }
-            Step::Init => {
-                self.engine.swarm_init(&advertise)?;
-                return Ok(format!("started a Swarm, advertising {advertise}"));
-            }
+        match step {
+            Step::Stay | Step::Wait { .. } => {}
+            Step::Init => self.engine.swarm_init(&advertise)?,
             Step::Join {
-                managers,
-                token,
-                as_manager,
-            } => (managers, token, as_manager, false),
+                managers, token, ..
+            } => self.join(managers, token, &advertise)?,
             Step::Move {
-                managers,
-                token,
-                as_manager,
-            } => (managers, token, as_manager, true),
-        };
-        if moved {
-            self.engine.leave_mesh()?;
+                managers, token, ..
+            } => {
+                self.engine.leave_mesh()?;
+                self.join(managers, token, &advertise)?;
+            }
         }
+        Ok(step.said(heard, &advertise))
+    }
+
+    /// Join, and take note when Docker answers with an error.
+    fn join(&self, managers: &[String], token: &str, advertise: &str) -> anyhow::Result<()> {
         self.engine
-            .swarm_join_token(&managers, &token, &advertise)
-            .inspect_err(|_| self.unfinished.join_failed())?;
-        let role = if as_manager { "manager" } else { "worker" };
-        let left = moved.then_some("left its own Swarm and ");
-        let left = left.unwrap_or_default();
-        Ok(format!(
-            "{left}joined the Swarm at {} as a {role}",
-            managers.join(",")
-        ))
+            .swarm_join_token(managers, token, advertise)
+            .inspect_err(|_| self.unfinished.join_failed())
     }
 }

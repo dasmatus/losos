@@ -22,6 +22,9 @@ tomto zariadení. Repliky predáva a služby vytvára `losos-registrar` na
 okrajovom serveri; vlastník robí všetko na stránke **Stroje** v administrácii
 (v bočnom paneli pod **Mesh**, na adrese `/machines`).
 
+Na tej istej stránke sú aj stroje, ktoré zariadenie spúšťa pre svojho vlastníka
+a v ktorých beží [T3 Code](/in-depth/t3-code.md).
+
 ## Kto to môže používať {#who-can-use-it}
 
 Stroje, na prenájom aj na hosťovanie, sa ponúkajú len zariadeniu, ktoré
@@ -85,7 +88,7 @@ zámku a edge gateway ho kontroluje už počas prenosu:
 - musí začínať hlavičkou QCOW2, inak odpovie 415;
 - musí sa zmestiť do limitu (`losos.edgeGateway.vms.uploadMaxGiB`, predvolene
   32 GiB), inak 413, a jeho virtuálny disk môže mať najviac 512 GiB;
-- musí sa hýbať, pretože minúta bez jediného bajtu prenos ukončí.
+- údaje musia stále prichádzať: po minúte bez jediného bajtu sa prenos zruší.
 
 Zariadenie si môže ponechať tri obrazy. Každý je uložený na okrajovom serveri
 v `/var/lib/losos-registrar/vm-images/` s právami 0600 a každá replika, ktorá
@@ -103,15 +106,15 @@ vyššie. Zariadenie kopíruje vždy jeden obraz a robí to samo, takže stránk
 môžete zavrieť. **Zastaviť** kopírovanie zruší a okrajový server zmaže časť,
 ktorú už prijal. Hotová kópia sa objaví medzi vašimi ostatnými obrazmi. Súbor v
 LosOS Cloud zostane, aký bol, a jeho neskoršie zmeny sa do kópie nedostanú.
-Kopírovanie neprežije reštart zariadenia ani prestavbu systému, napríklad nočnú
-aktualizáciu: potom ho spustite znova.
+Reštart zariadenia alebo prestavba systému, napríklad nočná aktualizácia,
+kopírovanie ukončí: potom ho spustite znova.
 
 ## Repliky a cena {#replicas-and-the-price}
 
-Hosťujúce zariadenie ponúka stroje s cenou **za repliku na mesiac** a s
-počtom replík, ktoré je ochotné spustiť (najviac 16). Kupujúci vyberie systém,
-názov, ponuku hostiteľa a počet replík (najviac 10 a nie viac, než má
-hostiteľ voľných) a zaplatí faktúru v USDC z peňaženky na paneli Trh.
+Hosťujúce zariadenie ponúka stroje s cenou **za repliku na mesiac** a s počtom
+replík, ktoré ponúka (najviac 16). Kupujúci vyberie systém, názov, ponuku
+hostiteľa a počet replík (najviac 10 a nie viac, než má hostiteľ voľných) a
+zaplatí faktúru v USDC z peňaženky na paneli Trh.
 
 Všetky repliky na jednom okrajovom serveri majú rovnakú veľkosť:
 `losos.edgeGateway.vms.cpu` vCPU, `memoryMiB` pamäte a `diskGiB` disku (predvolene 1,
@@ -157,13 +160,13 @@ hosťujúceho zariadenia na okrajový server, takže zariadenie pre ne neotvára
 
 Stránka Stroje ukazuje každý stroj so stavom každej repliky (beží, pripravuje
 sa, zastavený alebo zlyhal) a jeho adresu a kým sa
-niektorá replika ešte rozbieha, pýta sa znova každých 15 sekúnd.
+niektorá replika ešte spúšťa, pýta sa znova každých 15 sekúnd.
 
-**Keď mesiac uplynie**, každá replika sa škáluje na nulu (hosťovi sa
-stlačí vypínač a čaká sa 80 sekúnd). Keď je hosť vypnutý, jej miesto sa vráti
-do ponuky hostiteľa. Disky zostávajú. Obsahujú dáta
-kupujúceho a ich odstránenie je rozhodnutím prevádzkovateľa, rovnako ako pri
-zväzku objednávky úložiska.
+**Keď mesiac uplynie**, každá replika sa škáluje na nulu (hosťovi sa pošle
+signál vypínača a čaká sa 80 sekúnd). Keď je hosť vypnutý, jej miesto sa vráti
+do ponuky hostiteľa. Disky zostávajú. Obsahujú dáta kupujúceho a ich
+odstránenie je rozhodnutím prevádzkovateľa, rovnako ako pri zväzku objednávky
+úložiska.
 
 ## Hosťovanie strojov {#hosting-machines}
 
@@ -179,10 +182,10 @@ Vypnutie ktoréhokoľvek z týchto nastavení zastaví iba nové prenájmy. Už
 prenajaté stroje bežia ďalej a zostanú dostupné, kým sa ich prenájom neskončí.
 
 :::warning[Stroje ignorujú výpočtové okno]
-Stroje bežia nepretržite. Ich služby nežiadajú štítok uzla pre výpočtové okno,
+Stroje bežia nepretržite. Ich služby nevyžadujú štítok uzla pre výpočtové okno,
 pretože stroj kúpený na mesiac sa nemôže každé ráno zastaviť. Ponúknite len
-toľko replík, koľko zariadenie unesie popri vlastnej práci: Swarm odmietne
-repliku, na ktorú zariadeniu nezostáva pamäť.
+toľko replík, koľko zariadenie dokáže spustiť popri vlastnej práci: Swarm
+odmietne repliku, na ktorú zariadeniu nezostáva pamäť.
 :::
 
 ### Vnorená virtualizácia {#nested-virtualisation}
@@ -212,8 +215,8 @@ losos.edge = {
 };
 ```
 
-Samotný okrajový server žiadny stroj nespúšťa. Registrátor hovorí s jeho
-démonom `docker-mesh`, správcom Swarmu, cez jeho Unixový socket.
+Samotný okrajový server žiadny stroj nespúšťa. Registrátor sa pripája k jeho
+démonovi `docker-mesh`, správcovi Swarmu, cez jeho Unixový socket.
 
 Pre `domain` nasmerujte na edge gateway záznam DNS so zástupným znakom
 (`*.vms.example.net`). Kým sú stroje zapnuté, časový limit čítania na verejnom
@@ -222,22 +225,24 @@ neprerušilo.
 
 ## API {#api}
 
-Na zariadení (s Bearer tokenom, za ochranou len pre LAN):
+Na zariadení sú to polia [jeho API](../reference/api.md):
 
-| Cesta                              | Robí                                           |
+| Pole                               | Robí                                           |
 | ---------------------------------- | ---------------------------------------------- |
-| `GET /api/vms`                     | Katalóg, ponuky, účet, stavy strojov           |
-| `POST /api/vms/orders`             | `{listing_id, quantity, image, name, user_data?}` |
-| `POST /api/vms/listings`           | `{unit_price, capacity}`, za repliku na mesiac |
-| `POST /api/vms/listings/close`     | `{listing_id}`                                 |
-| `PUT /api/vms/images?name=&efi=1`  | Nahrá QCOW2 (telo je súbor)                    |
-| `POST /api/vms/images/remove`      | `{upload_id}`                                  |
-| `POST /api/vms/images/cloud`       | `{path, name, efi?}`, skopíruje súbor volajúceho z LosOS Cloud |
-| `GET /api/vms/images/cloud`        | Ako ďaleko je kopírovanie na zariadení         |
-| `DELETE /api/vms/images/cloud?id=` | Zastaví toto kopírovanie alebo skryje skončené |
+| `vms`                              | Katalóg, ponuky, účet, stavy strojov           |
+| `vmOrder(input: …)`                | `{listing_id, quantity, image, name, user_data?}` |
+| `vmListingCreate(input: …)`        | `{unit_price, capacity}`, za repliku na mesiac |
+| `vmListingClose(input: …)`         | `{listing_id}`                                 |
+| `vmImageRemove(input: …)`          | `{upload_id}`                                  |
+| `vmImageCopyStart(input: …)`       | `{path, name, efi?}`, skopíruje súbor volajúceho z LosOS Cloud |
+| `vmImageCopy`                      | Ako ďaleko je kopírovanie na zariadení         |
+| `vmImageCopyStop(id: …)`           | Zastaví toto kopírovanie alebo skryje skončené |
+
+QCOW2 sa nahráva cez `PUT /api/vms/images?name=&efi=1`, telom požiadavky je
+súbor. Prijíma ten istý token ako API.
 
 Na okrajovom serveri vedľa zvyšku `/market/*`: `GET /market/vm-images`
-(verejné, ako ponuka), `POST /market/vms/status`,
+(verejné, ako zoznam ponúk), `POST /market/vms/status`,
 `POST /market/vm-images/ticket`, `POST /market/vm-images/remove` a dve cesty
 na prenos `PUT /market/vm-images/upload/<ticket>` a
 `GET /market/vm-images/fetch/<token>`, ktoré namiesto tokenu nájomníka
@@ -267,7 +272,7 @@ prijímajú oprávnenia a naraz zvládnu najviac štyri prenosy.
 - Lístok na nahranie sa do curl dostane v dočasnom súbore, nie v príkazovom
   riadku.
 - Nič, čo registrátor robí, nezmaže disk kupujúceho.
-- Hosť je ohradený dvakrát: cez KVM a cez kontajner s koreňom len na čítanie,
+- Hosť je izolovaný dvakrát: cez KVM a cez kontajner s koreňom len na čítanie,
   v ktorom QEMU nemá žiadnu capability, má vlastný filter systémových volaní a
   používateľa, ktorého nemá žiadny iný proces.
 - Hosť sa dostane na internet, ale nie na hosťujúce zariadenie, do jeho domácej
@@ -278,8 +283,8 @@ prijímajú oprávnenia a naraz zvládnu najviac štyri prenosy.
   Dostane sa k nemu len vlastný tunel zariadenia.
 - Cloud-init kupujúceho sa na hosťujúce zariadenie dostane ako tajomstvo
   Swarmu, držané v pamäti. Pred vlastníkom zariadenia ho to neskryje, pretože
-  ten má v rukách disk aj pamäť stroja: do prenajatého stroja nedávajte nič, čo
-  jeho hostiteľ nesmie vidieť.
+  ten má prístup k disku aj pamäti stroja: do prenajatého stroja nedávajte nič,
+  čo jeho hostiteľ nesmie vidieť.
 
 ## Čo nie je pokryté {#not-covered}
 

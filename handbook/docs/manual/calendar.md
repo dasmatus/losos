@@ -34,10 +34,9 @@ you to sign in with your own account.
 
 **Today**, and the arrows beside it, move through the weeks or months.
 
-The column on the left lists **Your calendars** and **Subscriptions**. Click
-a calendar's colour to hide its events or show them again. The page
-remembers which ones you hid. The **…** button beside a calendar opens its
-settings.
+The column on the left lists **Your calendars** and **Subscriptions**. Click a
+calendar's colour to hide its events or show them again. The page saves which
+ones you hid. The **…** button beside a calendar opens its settings.
 
 Times are shown in your browser's time zone. An event made in another zone,
 such as an invitation from abroad, keeps its own and is shown at the right
@@ -85,11 +84,12 @@ cancelled in your calendar.
 
 ## Reminders
 
-A reminder shows on whichever admin page you have open: the event's name,
-when it starts, and an icon that starts the call, or opens the event when
-there is none. The bell at the foot of the sidebar keeps it too. If you allowed notifications in your browser, it also shows as a
-notification while the tab is in the background. Reminders show only
-while a page of the box is open somewhere.
+A reminder shows on whichever admin page you have open: the event's name, when
+it starts, and an icon that starts the call, or opens the event when there is
+none. The bell at the bottom of the sidebar keeps it too. If you allowed
+notifications in your browser, it also shows as a notification while the tab
+is in the background. Reminders show only while a page of the box is open
+somewhere.
 
 ## Subscriptions
 

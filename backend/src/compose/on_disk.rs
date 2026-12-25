@@ -1,11 +1,11 @@
 //! Writing an app's stack to disk, as root.
 //!
-//! What a stack is deployed from is root's, in [`super::STACKS_ROOT`]. The
+//! What a stack is deployed from is root's, in [`StackPlace::root`]. The
 //! app's data is in the account's home, where any part can become a symlink
 //! at any moment, so each level is opened in turn without following links.
 
 use super::mounted_files::MountedFiles;
-use super::{held_dir, AccessList, Image, Project, Stack, Tree};
+use super::{AccessGrant, Image, Project, Stack, StackPlace, Tree};
 use crate::apps::RunAs;
 use rustix::fs::{fchmod, fchown, fstat, mkdirat, Gid, Mode, Uid, CWD};
 use rustix::io::Errno;
@@ -60,7 +60,7 @@ impl<'a> OnDisk<'a> {
     /// What the deploy script reads: `stack.json` and its secrets and
     /// configs, `archives.txt` to load and `images.txt` to have.
     fn keep_held(&self, project: &Project, stack: &Stack) -> std::io::Result<()> {
-        let held = PathBuf::from(held_dir(self.release));
+        let held = PathBuf::from(StackPlace::of(self.release).held());
         if held.exists() {
             std::fs::remove_dir_all(&held)?;
         }
@@ -90,10 +90,14 @@ impl<'a> OnDisk<'a> {
         let apps_root = PathBuf::from(self.run_as.apps_root());
         let home = PathBuf::from("/home").join(self.run_as.as_str());
         if let Some(daemon) = self.daemon {
+            let search = AccessGrant {
+                uid: daemon,
+                perm: 1,
+            };
             let mut at = Tree::open_dir(CWD, &home)?;
-            AccessList::grant(&at, fstat(&at)?.st_mode, daemon, 1)?;
+            search.put_on(&at, fstat(&at)?.st_mode)?;
             at = Tree::open_dir(&at, Path::new("data"))?;
-            AccessList::grant(&at, fstat(&at)?.st_mode, daemon, 1)?;
+            search.put_on(&at, fstat(&at)?.st_mode)?;
         }
         self.make_owned(&apps_root, dir)
     }
@@ -142,10 +146,9 @@ impl<'a> OnDisk<'a> {
             };
             fchown(&at, Some(Uid::from_raw(owner)), Some(Gid::from_raw(owner)))?;
             fchmod(&at, mode)?;
-            match self.daemon {
-                Some(_) if is_data => AccessList::grant(&at, 0o750, account, 5)?,
-                Some(daemon) => AccessList::grant(&at, 0o750, daemon, 1)?,
-                None => {}
+            if let Some(daemon) = self.daemon {
+                let (uid, perm) = if is_data { (account, 5) } else { (daemon, 1) };
+                AccessGrant { uid, perm }.put_on(&at, 0o750)?;
             }
         }
         Ok(())

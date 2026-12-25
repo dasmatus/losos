@@ -1,5 +1,5 @@
 # nixos-test-vms pictures of the Mesh page while the box has paused sharing
-# because no edge answered (backend/src/edge.rs, `sharing_step`; the pause
+# because no edge answered (backend/edge-core/src/pause.rs; the pause
 # and the resume themselves run against a real edge in edge-lan.nix).
 #
 # A box with the real lososd, nginx, LosOS Login and the built admin UI, and

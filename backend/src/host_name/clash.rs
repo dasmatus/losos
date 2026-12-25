@@ -103,11 +103,11 @@ impl Sighting {
 mod tests {
     use super::*;
     use crate::fake::FakeLosos;
-    use crate::overrides::DEFAULT_OVERRIDES_NIX;
+    use crate::overrides::Overrides;
 
     fn named(name: &str) -> FakeLosos {
         let mut f = FakeLosos::new();
-        let text = HostName(name.to_string()).write_into(DEFAULT_OVERRIDES_NIX);
+        let text = HostName(name.to_string()).write_into(Overrides::shipped());
         f.config = text.lines().map(str::to_string).collect();
         f
     }

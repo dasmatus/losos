@@ -15,38 +15,16 @@
 //! named collections of objects (`useCollection` in the frame) and named
 //! values (`useStored`). Everyone who may open the app shares its data, as a
 //! family shares a shopping list. Every write is one operation ([`DataOp`])
-//! applied under lososd's lock and saved atomically, and the limits below
-//! keep one app from filling `/persist`.
-
-use std::collections::BTreeMap;
+//! applied under lososd's lock and saved atomically, and the limits
+//! ([`Limit`]) keep one app from filling `/persist`. Those rules are
+//! `losos_documents_core::user_apps`; the commands are here.
 
 use serde::{Deserialize, Serialize};
-use serde_json::{json, Map, Value};
+use serde_json::{json, Value};
 
 use crate::losos::Losos;
 
-/// A request the owner can fix by sending a different one; the HTTP layer
-/// answers it as a 400 carrying the sentence.
-#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
-#[error("{0}")]
-pub struct Invalid(pub String);
-
-/// Apps a box keeps.
-pub const MAX_APPS: usize = 24;
-/// Longest app name, in characters.
-pub const MAX_NAME_CHARS: usize = 60;
-/// Longest summary, in characters.
-pub const MAX_SUMMARY_CHARS: usize = 600;
-/// Largest source, in bytes.
-pub const MAX_SOURCE_BYTES: usize = 64 * 1024;
-/// Largest data document of one app, in bytes, as JSON.
-pub const MAX_DATA_BYTES: usize = 2 * 1024 * 1024;
-/// Largest single object or value, in bytes, as JSON.
-pub const MAX_ITEM_BYTES: usize = 32 * 1024;
-/// Collections and values one app may name, each.
-pub const MAX_NAMES: usize = 32;
-/// Longest collection or value name.
-pub const MAX_KEY_CHARS: usize = 40;
+pub use losos_documents_core::user_apps::{AppData, DataOp, Draft, Invalid, Limit, Name};
 
 /// One app.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -93,149 +71,8 @@ impl Default for UserApps {
     }
 }
 
-impl Default for AppData {
-    fn default() -> Self {
-        AppData {
-            collections: BTreeMap::new(),
-            stored: BTreeMap::new(),
-            next_id: 1,
-        }
-    }
-}
-
-/// What one app keeps.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-pub struct AppData {
-    /// Collections by name; every object has a string `id`.
-    #[serde(default)]
-    pub collections: BTreeMap<String, Vec<Map<String, Value>>>,
-    /// Values by name.
-    #[serde(default)]
-    pub stored: BTreeMap<String, Value>,
-    #[serde(default = "one", rename = "nextId")]
-    pub next_id: u64,
-}
-
-/// A new app, or a new version of one.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Draft {
-    pub id: Option<String>,
-    pub name: String,
-    pub summary: Option<String>,
-    pub prompt: Option<String>,
-    pub source: String,
-}
-
-/// One write to an app's data.
-#[derive(Debug, Clone, PartialEq)]
-pub enum DataOp {
-    /// Add an object to a collection; the box gives it its `id`.
-    Add {
-        collection: String,
-        value: Map<String, Value>,
-    },
-    /// Change some fields of one object.
-    Update {
-        collection: String,
-        id: String,
-        value: Map<String, Value>,
-    },
-    /// Delete one object.
-    Remove { collection: String, id: String },
-    /// Put a whole list in a collection's place, keeping the ids it has and
-    /// giving the rest new ones.
-    Replace {
-        collection: String,
-        items: Vec<Map<String, Value>>,
-    },
-    /// Keep one value.
-    Set { key: String, value: Value },
-}
-
 fn invalid<T>(message: impl Into<String>) -> anyhow::Result<T> {
     Err(anyhow::Error::new(Invalid(message.into())))
-}
-
-/// An id this module made: `u` and digits.
-#[must_use]
-pub fn is_app_id(id: &str) -> bool {
-    id.len() > 1
-        && id.len() <= 20
-        && id.starts_with('u')
-        && id[1..].bytes().all(|b| b.is_ascii_digit())
-}
-
-/// A collection or value name: letters, digits, `-` and `_`.
-#[must_use]
-pub fn is_key(name: &str) -> bool {
-    !name.is_empty()
-        && name.chars().count() <= MAX_KEY_CHARS
-        && name
-            .chars()
-            .all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_')
-}
-
-fn text(doc: &Value, key: &str) -> Option<String> {
-    doc.get(key)
-        .and_then(Value::as_str)
-        .map(str::trim)
-        .filter(|s| !s.is_empty())
-        .map(str::to_string)
-}
-
-/// Read `{"id"?, "name", "summary"?, "prompt"?, "source"}`.
-#[must_use]
-pub fn parse_draft(doc: &Value) -> Option<Draft> {
-    Some(Draft {
-        id: text(doc, "id"),
-        name: doc.get("name")?.as_str()?.trim().to_string(),
-        summary: text(doc, "summary"),
-        prompt: text(doc, "prompt"),
-        source: doc.get("source")?.as_str()?.to_string(),
-    })
-}
-
-fn object(value: Option<&Value>) -> Option<Map<String, Value>> {
-    match value {
-        Some(Value::Object(map)) => Some(map.clone()),
-        _ => None,
-    }
-}
-
-/// Read one data operation: `{"op": "add" | "update" | "remove" | "replace"
-/// | "set", ...}`.
-#[must_use]
-pub fn parse_op(doc: &Value) -> Option<DataOp> {
-    let collection = || text(doc, "collection");
-    Some(match doc.get("op")?.as_str()? {
-        "add" => DataOp::Add {
-            collection: collection()?,
-            value: object(doc.get("value"))?,
-        },
-        "update" => DataOp::Update {
-            collection: collection()?,
-            id: text(doc, "id")?,
-            value: object(doc.get("value"))?,
-        },
-        "remove" => DataOp::Remove {
-            collection: collection()?,
-            id: text(doc, "id")?,
-        },
-        "replace" => DataOp::Replace {
-            collection: collection()?,
-            items: doc
-                .get("items")?
-                .as_array()?
-                .iter()
-                .map(|v| object(Some(v)))
-                .collect::<Option<Vec<_>>>()?,
-        },
-        "set" => DataOp::Set {
-            key: text(doc, "key")?,
-            value: doc.get("value")?.clone(),
-        },
-        _ => return None,
-    })
 }
 
 fn listed(app: &UserApp) -> Value {
@@ -248,21 +85,12 @@ fn listed(app: &UserApp) -> Value {
     })
 }
 
-fn limits() -> Value {
-    json!({
-        "apps": MAX_APPS,
-        "nameChars": MAX_NAME_CHARS,
-        "sourceBytes": MAX_SOURCE_BYTES,
-        "dataBytes": MAX_DATA_BYTES,
-    })
-}
-
 /// `GET /api/user-apps`: the apps, without their code.
 pub(crate) fn cmd_list<L: Losos>(l: &mut L) -> anyhow::Result<Value> {
     let apps = l.load_user_apps()?;
     Ok(json!({
         "apps": apps.apps.iter().map(listed).collect::<Vec<_>>(),
-        "limits": limits(),
+        "limits": Limit::shown(),
     }))
 }
 
@@ -279,12 +107,7 @@ pub(crate) fn cmd_get<L: Losos>(l: &mut L, id: &str) -> anyhow::Result<Option<Va
 /// `POST /api/user-apps/check`: what [`crate::jsx::check`] says of a source,
 /// and the script it makes. Saves nothing.
 pub(crate) fn cmd_check(source: &str) -> anyhow::Result<Value> {
-    if source.len() > MAX_SOURCE_BYTES {
-        return invalid(format!(
-            "the app is larger than {} KiB",
-            MAX_SOURCE_BYTES / 1024
-        ));
-    }
+    Draft::check_size(source)?;
     let checked = crate::jsx::check(source);
     Ok(json!({ "code": checked.code, "problems": checked.problems }))
 }
@@ -292,23 +115,7 @@ pub(crate) fn cmd_check(source: &str) -> anyhow::Result<Value> {
 /// What a save or a pushed version must pass: a name, a size, and a source
 /// that compiles. The sentence is what the owner reads.
 fn validate(name: &str, source: &str) -> Result<crate::jsx::Checked, String> {
-    if name.is_empty() {
-        return Err("give the app a name".to_string());
-    }
-    if name.chars().count() > MAX_NAME_CHARS {
-        return Err(format!(
-            "the name is longer than {MAX_NAME_CHARS} characters"
-        ));
-    }
-    if name.chars().any(char::is_control) {
-        return Err("the name has a control character in it".to_string());
-    }
-    if source.len() > MAX_SOURCE_BYTES {
-        return Err(format!(
-            "the app is larger than {} KiB",
-            MAX_SOURCE_BYTES / 1024
-        ));
-    }
+    Draft::check(name, source).map_err(|refused| refused.0)?;
     let checked = crate::jsx::check(source);
     if checked.code.is_none() {
         let first = checked.problems.first().cloned().unwrap_or_default();
@@ -332,12 +139,12 @@ pub fn cmd_put<L: Losos>(l: &mut L, draft: &Draft) -> anyhow::Result<Value> {
     let summary = draft
         .summary
         .as_deref()
-        .and_then(crate::builder::clean_summary)
-        .map(|s| s.chars().take(MAX_SUMMARY_CHARS).collect());
+        .and_then(crate::builder::Summary::clean)
+        .map(|s| s.chars().take(Limit::SummaryChars.size()).collect());
     let prompt = draft
         .prompt
         .as_ref()
-        .map(|p| p.chars().take(crate::builder::MAX_PROMPT_CHARS).collect());
+        .map(|p| crate::builder::Limit::PromptChars.cut(p));
     let now = l.now();
     let mut apps = l.load_user_apps()?;
     let app = if let Some(id) = &draft.id {
@@ -356,8 +163,9 @@ pub fn cmd_put<L: Losos>(l: &mut L, draft: &Draft) -> anyhow::Result<Value> {
         existing.updated_at = now;
         existing.clone()
     } else {
-        if apps.apps.len() >= MAX_APPS {
-            return invalid(format!("this box keeps at most {MAX_APPS} apps"));
+        let most = Limit::Apps.size();
+        if apps.apps.len() >= most {
+            return invalid(format!("this box keeps at most {most} apps"));
         }
         let app = UserApp {
             id: format!("u{}", apps.next_id),
@@ -389,7 +197,7 @@ pub fn cmd_put<L: Losos>(l: &mut L, draft: &Draft) -> anyhow::Result<Value> {
 /// # Errors
 /// When the app or its data cannot be removed.
 pub fn cmd_delete<L: Losos>(l: &mut L, id: &str) -> anyhow::Result<Value> {
-    if !is_app_id(id) {
+    if !Name(id).is_app_id() {
         return invalid("that is not an app id");
     }
     let mut apps = l.load_user_apps()?;
@@ -411,12 +219,9 @@ pub fn cmd_delete<L: Losos>(l: &mut L, id: &str) -> anyhow::Result<Value> {
 /// Commit a save to the app's repository: its first version gets the README.
 fn commit_save<L: Losos>(l: &mut L, app: &UserApp, problems: &[String]) -> anyhow::Result<()> {
     let first = l.app_repo_head(&app.id)?.is_none();
-    let (subject, body) = crate::app_repo::save_message(app, first, problems);
-    let files = if first {
-        crate::app_repo::first_files(app)
-    } else {
-        crate::app_repo::files(app)
-    };
+    let version = crate::app_repo::AppVersion::of(app);
+    let (subject, body) = version.save_message(first, problems);
+    let files = version.commit_files(first);
     l.app_repo_commit(&app.id, &files, &subject, &body)?;
     Ok(())
 }
@@ -465,17 +270,14 @@ fn sync_one<L: Losos>(
     remote: Option<&crate::config_repo::RepoConfig>,
     taken: &mut Option<Vec<String>>,
 ) -> anyhow::Result<()> {
-    use crate::app_repo::{Plan, RepoState};
+    use crate::app_repo::{AppVersion, Plan, RepoState};
 
     // The box's own copy first: an app from before its repository, or one a
     // failed commit left behind, gets its version now.
     let first = l.app_repo_head(&app.id)?.is_none();
-    let (subject, body) = crate::app_repo::sync_message(app, first);
-    let files = if first {
-        crate::app_repo::first_files(app)
-    } else {
-        crate::app_repo::files(app)
-    };
+    let version = AppVersion::of(app);
+    let (subject, body) = version.sync_message(first);
+    let files = version.commit_files(first);
     l.app_repo_commit(&app.id, &files, &subject, &body)?;
 
     let Some(remote) = remote else {
@@ -506,7 +308,7 @@ fn sync_one<L: Losos>(
         _ => (false, false),
     };
     let was = app.repo.clone();
-    let state = match crate::app_repo::plan(&local, fetched.as_deref(), remote_ahead, local_ahead) {
+    let state = match Plan::of(&local, fetched.as_deref(), remote_ahead, local_ahead) {
         // A refusal stays on the page until the next version lands.
         Plan::Nothing => match was {
             Some(r) if r.state == "refused" => r,
@@ -534,14 +336,14 @@ fn make_repo<L: Losos>(
     remote: &crate::config_repo::RepoConfig,
     taken: &mut Option<Vec<String>>,
 ) -> anyhow::Result<String> {
-    use crate::config_repo::{classify, Answer, GitOp, NotUp};
+    use crate::config_repo::{Answer, GitOp, NotUp};
 
     if taken.is_none() {
         crate::losos::ensure_owner(l, remote)?;
         let (status, body) = l.git_request(&GitOp::ListRepos {
             login: remote.owner.clone(),
         })?;
-        let names = match classify(status, &body) {
+        let names = match Answer::read(status, &body) {
             Answer::Ok(Value::Array(repos)) => repos
                 .iter()
                 .filter_map(|r| r.get("name").and_then(Value::as_str))
@@ -560,12 +362,12 @@ fn make_repo<L: Losos>(
         *taken = Some(names);
     }
     let names = taken.as_mut().expect("filled above");
-    let short = crate::app_repo::repo_name(&app.name, names);
+    let short = crate::app_repo::RepoName::of(&app.name, names);
     let (status, body) = l.git_request(&GitOp::EnsureAppRepo {
         owner: remote.owner.clone(),
         name: short.clone(),
     })?;
-    match classify(status, &body) {
+    match Answer::read(status, &body) {
         Answer::Ok(_) | Answer::Exists => {}
         Answer::Missing => {
             return Err(NotUp("The owner's account on LosOS Repos is not made yet".into()).into())
@@ -587,11 +389,11 @@ fn take<L: Losos>(
     url: &str,
     name: String,
 ) -> anyhow::Result<crate::app_repo::RepoState> {
-    use crate::app_repo::RepoState;
+    use crate::app_repo::{AppVersion, Kept, Pushed, RepoState};
 
-    let source = l.app_repo_show(&app.id, sha, crate::app_repo::SOURCE_FILE)?;
-    let meta = l.app_repo_show(&app.id, sha, crate::app_repo::META_FILE)?;
-    let verdict = crate::app_repo::read_pushed(app, source, meta).and_then(|pushed| {
+    let source = l.app_repo_show(&app.id, sha, Kept::Source.as_str())?;
+    let meta = l.app_repo_show(&app.id, sha, Kept::Meta.as_str())?;
+    let verdict = Pushed::read(&AppVersion::of(app), source, meta).and_then(|pushed| {
         let trimmed = pushed.name.trim().to_string();
         validate(&trimmed, &pushed.source).map(|checked| (pushed, trimmed, checked))
     });
@@ -602,19 +404,20 @@ fn take<L: Losos>(
             app.summary = pushed
                 .summary
                 .as_deref()
-                .and_then(crate::builder::clean_summary)
-                .map(|s| s.chars().take(MAX_SUMMARY_CHARS).collect());
+                .and_then(crate::builder::Summary::clean)
+                .map(|s| s.chars().take(Limit::SummaryChars.size()).collect());
             app.prompt = pushed
                 .prompt
-                .map(|p| p.chars().take(crate::builder::MAX_PROMPT_CHARS).collect());
+                .map(|p| crate::builder::Limit::PromptChars.cut(&p));
             app.source = pushed.source;
             app.code = checked.code.unwrap_or_default();
             app.updated_at = l.now();
             tracing::info!(app = %app.id, sha, "took a version pushed to the app's repository");
             // The box writes losos-app.json its own way; when that differs
             // from what was pushed, it says so in a commit and pushes it.
-            let (subject, body) = crate::app_repo::sync_message(app, false);
-            if l.app_repo_commit(&app.id, &crate::app_repo::files(app), &subject, &body)?
+            let version = AppVersion::of(app);
+            let (subject, body) = version.sync_message(false);
+            if l.app_repo_commit(&app.id, &version.files(), &subject, &body)?
                 .is_some()
             {
                 l.app_repo_push(&app.id, url)?;
@@ -622,8 +425,9 @@ fn take<L: Losos>(
             Ok(RepoState::new(Some(name), "synced", ""))
         }
         Err(why) => {
-            let (subject, body) = crate::app_repo::refused_message(app, sha, &why);
-            l.app_repo_commit(&app.id, &crate::app_repo::files(app), &subject, &body)?;
+            let version = AppVersion::of(app);
+            let (subject, body) = version.refused_message(sha, &why);
+            l.app_repo_commit(&app.id, &version.files(), &subject, &body)?;
             l.app_repo_push(&app.id, url)?;
             let short: String = sha.chars().take(7).collect();
             Ok(RepoState::new(
@@ -636,7 +440,7 @@ fn take<L: Losos>(
 }
 
 fn known<L: Losos>(l: &mut L, id: &str) -> anyhow::Result<bool> {
-    Ok(is_app_id(id) && l.load_user_apps()?.apps.iter().any(|a| a.id == id))
+    Ok(Name(id).is_app_id() && l.load_user_apps()?.apps.iter().any(|a| a.id == id))
 }
 
 /// `GET /api/user-apps/{id}/data`: everything the app keeps, or `None` for
@@ -654,38 +458,6 @@ pub fn cmd_data<L: Losos>(l: &mut L, id: &str) -> anyhow::Result<Option<Value>> 
     })))
 }
 
-fn size(value: &impl Serialize) -> usize {
-    serde_json::to_vec(value).map_or(usize::MAX, |v| v.len())
-}
-
-fn check_item(value: &impl Serialize) -> anyhow::Result<()> {
-    if size(value) > MAX_ITEM_BYTES {
-        return invalid(format!(
-            "one entry may be at most {} KiB",
-            MAX_ITEM_BYTES / 1024
-        ));
-    }
-    Ok(())
-}
-
-fn check_key(name: &str, names: usize, exists: bool) -> anyhow::Result<()> {
-    if !is_key(name) {
-        return invalid("a collection or value name is letters, digits, - and _, at most 40");
-    }
-    if !exists && names >= MAX_NAMES {
-        return invalid(format!(
-            "an app keeps at most {MAX_NAMES} collections and {MAX_NAMES} values"
-        ));
-    }
-    Ok(())
-}
-
-fn new_id(data: &mut AppData) -> String {
-    let id = format!("i{}", data.next_id);
-    data.next_id += 1;
-    id
-}
-
 /// `POST /api/user-apps/{id}/data`: one write. Answers with what changed:
 /// the object added or updated, or the collection or value as it now is.
 /// `None` for an app the box does not have.
@@ -696,88 +468,7 @@ pub fn cmd_data_op<L: Losos>(l: &mut L, id: &str, op: &DataOp) -> anyhow::Result
         return Ok(None);
     }
     let mut data = l.load_app_data(id)?;
-    let collections = data.collections.len();
-    let answer = match op {
-        DataOp::Add { collection, value } => {
-            check_key(
-                collection,
-                collections,
-                data.collections.contains_key(collection),
-            )?;
-            check_item(value)?;
-            let mut item = value.clone();
-            item.insert("id".into(), Value::String(new_id(&mut data)));
-            item.insert("createdAt".into(), json!(l.now() * 1000));
-            data.collections
-                .entry(collection.clone())
-                .or_default()
-                .push(item.clone());
-            json!({ "item": item })
-        }
-        DataOp::Update {
-            collection,
-            id,
-            value,
-        } => {
-            check_item(value)?;
-            let Some(item) = data.collections.get_mut(collection).and_then(|items| {
-                items
-                    .iter_mut()
-                    .find(|i| i.get("id").and_then(Value::as_str) == Some(id))
-            }) else {
-                return invalid("there is no such entry; it may have been deleted");
-            };
-            for (k, v) in value {
-                if k != "id" {
-                    item.insert(k.clone(), v.clone());
-                }
-            }
-            check_item(item)?;
-            json!({ "item": item })
-        }
-        DataOp::Remove { collection, id } => {
-            let removed = data.collections.get_mut(collection).is_some_and(|items| {
-                let before = items.len();
-                items.retain(|i| i.get("id").and_then(Value::as_str) != Some(id));
-                items.len() != before
-            });
-            json!({ "removed": removed })
-        }
-        DataOp::Replace { collection, items } => {
-            check_key(
-                collection,
-                collections,
-                data.collections.contains_key(collection),
-            )?;
-            let mut kept = Vec::with_capacity(items.len());
-            for item in items {
-                check_item(item)?;
-                let mut item = item.clone();
-                let has_id = item
-                    .get("id")
-                    .and_then(Value::as_str)
-                    .is_some_and(|i| !i.is_empty());
-                if !has_id {
-                    item.insert("id".into(), Value::String(new_id(&mut data)));
-                }
-                kept.push(item);
-            }
-            data.collections.insert(collection.clone(), kept.clone());
-            json!({ "items": kept })
-        }
-        DataOp::Set { key, value } => {
-            check_key(key, data.stored.len(), data.stored.contains_key(key))?;
-            check_item(value)?;
-            data.stored.insert(key.clone(), value.clone());
-            json!({ "value": value })
-        }
-    };
-    if size(&data) > MAX_DATA_BYTES {
-        return invalid(format!(
-            "the app keeps at most {} MiB; delete something first",
-            MAX_DATA_BYTES / (1024 * 1024)
-        ));
-    }
+    let answer = data.apply(op, l.now())?;
     l.save_app_data(id, &data)?;
     Ok(Some(answer))
 }
@@ -810,12 +501,12 @@ mod tests {
         let mut l = FakeLosos::default().with_config_repo();
         let repos: Vec<Value> = existing.iter().map(|n| json!({ "name": n })).collect();
         l.git_routes.insert(
-            "GET /api/v1/users/notshared/repos".to_string(),
+            "accountRepos notshared".to_string(),
             (200, Value::Array(repos).to_string()),
         );
         for name in ["app-notes", "app-notes-2", "app-chores"] {
             l.git_routes.insert(
-                format!("PUT /api/v1/admin/users/notshared/repos/{name}"),
+                format!("adminRepoEnsure notshared/{name}"),
                 (201, format!(r#"{{"name": "{name}"}}"#)),
             );
         }
@@ -876,7 +567,7 @@ mod tests {
         );
         assert!(l
             .git_calls
-            .contains(&"PUT /api/v1/admin/users/notshared/repos/app-notes-2".to_string()));
+            .contains(&"adminRepoEnsure notshared/app-notes-2".to_string()));
         assert_eq!(l.app_remotes[URL], l.app_heads["u1"]);
         // Kept: the next sync neither lists nor makes anything, nor pushes.
         let calls = l.git_calls.len();
@@ -1006,7 +697,7 @@ mod tests {
         assert_eq!(
             l.git_calls
                 .iter()
-                .filter(|c| c.starts_with("PUT /api/v1/admin/users/notshared/repos/app-"))
+                .filter(|c| c.starts_with("adminRepoEnsure notshared/app-"))
                 .count(),
             1,
             "the repository is made once"
@@ -1045,8 +736,9 @@ mod tests {
     fn a_new_version_keeps_the_id_and_the_data() {
         let mut l = FakeLosos::default();
         cmd_put(&mut l, &draft("Notes", SOURCE)).unwrap();
-        let add = parse_op(&json!({"op": "add", "collection": "notes", "value": {"text": "milk"}}))
-            .unwrap();
+        let add =
+            DataOp::parse(&json!({"op": "add", "collection": "notes", "value": {"text": "milk"}}))
+                .unwrap();
         cmd_data_op(&mut l, "u1", &add).unwrap();
         let mut next = draft("Notes 2", SOURCE);
         next.id = Some("u1".into());
@@ -1101,7 +793,7 @@ mod tests {
             message(&cmd_put(&mut l, &draft(" ", SOURCE)).unwrap_err()),
             "give the app a name"
         );
-        for i in 0..MAX_APPS {
+        for i in 0..Limit::Apps.size() {
             cmd_put(&mut l, &draft(&format!("App {i}"), SOURCE)).unwrap();
         }
         let e = cmd_put(&mut l, &draft("One more", SOURCE)).unwrap_err();
@@ -1113,7 +805,7 @@ mod tests {
         let mut l = FakeLosos::default();
         cmd_put(&mut l, &draft("A", SOURCE)).unwrap();
         cmd_put(&mut l, &draft("B", SOURCE)).unwrap();
-        let op = |doc: Value| parse_op(&doc).unwrap();
+        let op = |doc: Value| DataOp::parse(&doc).unwrap();
         let added = cmd_data_op(&mut l, "u1", &op(json!({"op": "add", "collection": "notes", "value": {"text": "milk", "done": false}}))).unwrap().unwrap();
         let id = added["item"]["id"].as_str().unwrap().to_string();
         assert!(added["item"]["createdAt"].is_u64());
@@ -1156,7 +848,7 @@ mod tests {
     #[test]
     fn data_of_an_app_the_box_does_not_have_is_none_and_deleting_drops_it() {
         let mut l = FakeLosos::default();
-        let add = parse_op(&json!({"op": "add", "collection": "notes", "value": {}})).unwrap();
+        let add = DataOp::parse(&json!({"op": "add", "collection": "notes", "value": {}})).unwrap();
         assert!(cmd_data_op(&mut l, "u1", &add).unwrap().is_none());
         cmd_put(&mut l, &draft("A", SOURCE)).unwrap();
         cmd_data_op(&mut l, "u1", &add).unwrap();

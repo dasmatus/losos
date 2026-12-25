@@ -7,13 +7,14 @@ sidebar_position: 1
 
 ## On the box
 
-![Inside a box: nginx holds ports 80 and 443 and routes by path to the admin pages, the control API, LosOS Cloud, LosOS Repos and this handbook.](../img/box-architecture.svg)
+![Inside a box: nginx listens on ports 80 and 443 and routes by path to the admin pages, the control API, LosOS Cloud, LosOS Repos and this handbook.](../img/box-architecture.svg)
 
 | Path                          | What                                               | Who may open it                     |
 | ----------------------------- | -------------------------------------------------- | ----------------------------------- |
 | `/`                           | The admin pages                                     | the local network only              |
 | `/handbook/`                  | This handbook                                       | the local network only              |
-| `/api/…`                      | The box's control API (JSON, needs the admin key)   | the local network only              |
+| `/api/graphql`                | [The box's API](api.md), with a sign-in or the spare admin key | the local network only   |
+| `/api/…`                      | What the admin pages call, with the same sign-in    | the local network only              |
 | `/api/health`                 | `{"ok":true}` when the control daemon is up         | the local network only, no key      |
 | `/setup/state.json`           | Name, address, HTTPS, certificate fingerprint       | the local network only              |
 | `/setup/losos-ca.crt`         | The box's certificate                               | the local network only              |
@@ -38,7 +39,7 @@ arriving through an edge's tunnel, gets **403**.
 | 5353    | mDNS     | Announcing `<name>.local`, and the box as a `_losos._tcp` service |
 | 445     | SMB      | Each person's LosOS Cloud files as a Windows network share (`losos.cloud.windows.enable`, on by default); the local network only |
 | 3702 (UDP), 5357 | WS-Discovery | Listing the box under Network in Windows' File Explorer, while the share is on |
-| 5355    | LLMNR    | Answering Windows when it asks for the box by its bare name, while the share is on |
+| 5355    | LLMNR    | Answering Windows when it asks for the box by its name without `.local`, while the share is on |
 | 8082    | HTTP     | The control API, on the box's loopback only; nginx proxies `/api/` to it |
 | 8480, 8443 | HTTP, HTTPS | What Tor and I2P deliver for the box's own addresses (`losos.hidden.tor.enable`, `losos.hidden.i2p.enable`), on the box's loopback only. See [Tor and I2P](../manual/tor-and-i2p.md) |
 | 8790    | HTTP     | The local copy of the binary caches, on loopback; on the local network only with `losos.cache.local.shareOnLan` |
@@ -46,16 +47,17 @@ arriving through an edge's tunnel, gets **403**.
 While the share is on, the mDNS entry for LosOS Cloud is the SMB share
 (`_smb._tcp`), so Finder and Linux file managers list the box once.
 
-Nothing else is open. The box reaches the mesh and the edge outwards. It
-opens the tunnel and joins the cluster itself, so you open no inbound port
-at home.
+Beyond these, the box opens only the ports
+[containers publish](../in-depth/docker.md#published-ports), for the local
+network. The box makes outgoing connections to the mesh and the edge. It opens
+the tunnel and joins the cluster itself, so you open no inbound port at home.
 
 ## On an edge
 
 | Port         | Protocol | What                                                    |
 | ------------ | -------- | ------------------------------------------------------- |
 | 80, 443      | HTTP(S)  | Traefik: every box's public name                         |
-| 2333 (UDP)   | QUIC     | The tunnel boxes dial (`losos.edgeGateway.tunnelBindPort`)      |
+| 2333 (UDP)   | QUIC     | The tunnel boxes connect to (`losos.edgeGateway.tunnelBindPort`)      |
 | 2333 (TCP)   | TLS      | The same tunnel, for boxes on a network that drops UDP   |
 | 7883 (UDP)   | QUIC     | The calls relay (`losos.edgeGateway.calls.relay.port`)          |
 

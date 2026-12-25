@@ -1,11 +1,10 @@
 # lososd plugins
 
-lososd is a small host. It owns the loopback API listener, the D-Bus name,
-who a caller is (the spare key, LosOS Login's `Remote-User`, a managing
-edge) and which section of `backend/sections.json` a route sits in. The
-work behind a route is done by a plugin: a WebAssembly component that
-answers the routes its manifest lists and reaches the box only through the
-host's imports.
+lososd is a small host. It owns the loopback API listener, the D-Bus name, who
+a caller is (the spare key, LosOS Login's `Remote-User`, a managing edge) and
+which section of `backend/sections.json` a route belongs to. The work behind a
+route is done by a plugin: a WebAssembly component that answers the routes its
+manifest lists and reaches the box only through the host's imports.
 
 | Path | What it is |
 |---|---|
@@ -16,17 +15,18 @@ host's imports.
 | `pins/` | What the owner pinned to the sidebar (`/api/pins`). |
 | `pages/` | The pages as MDX: an administrator's changes and stylesheet, each save a commit in `/var/lib/losos/pages` (`/api/pages*`). |
 | `swarmnet/` | Swarm networking on rootless Docker: the peers of the encrypted data path between boxes (`/api/swarm/net`). |
-| `probe/` | A test plugin that tries every import and misbehaves on request. Never shipped. |
+| `t3code/` | The T3 Code runner: where each copy stands, its sign-in code, and the disks it left (`/api/t3code*`). |
+| `probe/` | A test plugin that tries every import, and loops, uses up its memory or panics when a test asks for it. Never shipped. |
 | `../src/plugin/` | Where lososd loads plugins from, and its name. |
 
-The host itself (loading, trust, manifests, the imports, limits), the
-contract (`wit/`, `losos:plugin@0.1.0`) and the SDK every plugin here is
-written against (`losos-plugin`) are
+The host itself (loading, trust, manifests, the imports, limits), the contract
+(`wit/`, `losos:plugin@0.1.0`) and the SDK every plugin here is written against
+(`losos-plugin`) are
 [losos-project/common](https://github.com/losos-project/common)'s
-`crates/plugin-host`, `wit/` and `crates/plugin-sdk`, shared with LosOS
-Desktop and taken as git dependencies pinned to a commit. lososd answers
-for what is its own through `plugin::Host` in `src/http.rs`: the section
-check a dispatched call goes through, and its own routes.
+`crates/plugin-host`, `wit/` and `crates/plugin-sdk`, shared with LosOS Desktop
+and taken as git dependencies pinned to a commit. lososd supplies its own parts
+through `plugin::Host` in `src/http.rs`: the section check a dispatched call
+goes through, and its own routes.
 
 ## Where plugins load from
 
@@ -36,15 +36,15 @@ is two files, `<name>.wasm` and its manifest `<name>.json`. lososd refuses
 to start when the directory, or any file in it after links are followed:
 
 - is outside `/nix/store`,
-- has a write bit for anyone, or sits in a directory that does,
+- has a write bit for anyone, or is in a directory that does,
 - is not owned by root,
 - is on a filesystem mounted read-write (the store is a read-only mount).
 
-So nobody on a running box can change what lososd runs. A new plugin
-arrives the same way as a new lososd: a rebuild. A debug build also takes
-`LOSOS_PLUGIN_TRUST_ROOT`, a stand-in for the store without the mount and
-owner checks, which is what `tests/plugins.rs` uses. A release build never
-reads it.
+So nobody on a running box can change what lososd runs. A new plugin is
+installed the same way as a new lososd: by a rebuild. A debug build also takes
+`LOSOS_PLUGIN_TRUST_ROOT`, a directory used in place of the store, without the
+mount and owner checks, which is what `tests/plugins.rs` uses. A release build
+never reads it.
 
 ## The sandbox
 
@@ -57,10 +57,11 @@ is answered `denied`. `wasm-tools component wit <name>.wasm` lists the
 imports a plugin actually uses.
 
 Each call runs in a fresh instance with the manifest's memory cap and wall
-clock. A plugin that loops, runs out of memory or panics gets the caller a
-500 and a line in the journal; lososd and the other plugins carry on.
-Nothing in a plugin's memory outlives the call: what must is a file, an
-entry in `cache` (lososd's memory, per plugin, gone at restart) or a job.
+clock. A plugin that loops, runs out of memory or panics gets the caller a 500
+and a line in the journal; lososd and the other plugins keep running. Nothing
+in a plugin's memory is kept after the call. Data that must be kept goes into a
+file, an entry in `cache` (lososd's memory, per plugin, gone at restart) or a
+job.
 
 ## The manifest
 
@@ -89,17 +90,16 @@ entry in `cache` (lososd's memory, per plugin, gone at restart) or a job.
 ```
 
 - `name` matches the file name: `look.json` beside `look.wasm`.
-- `routes`: `/api/` or `/internal/` paths, `{name}` for a segment. Two
-  plugins may not claim the same route; the more literal pattern wins
-  between `/items/new` and `/items/{id}`. `maxBody` defaults to 256 KiB
-  (ceiling 64 MiB). `unguarded` is for a `GET` the browser loads without a
-  token, like an `<img>`; nginx still checks the person.
-- Every route needs a line in `backend/sections.json`, or only an
-  administrator reaches it. A lososd test fails on a route the table does
-  not know.
-- `files`: roots, `ro` or `rw`, a file or a directory, with `chown` listing
-  the uids a write may hand a file to. The longest matching root wins, so
-  an `ro` inside an `rw` holds. Below a root needs the root to be a
+- `routes`: `/api/` or `/internal/` paths, `{name}` for a segment. Two plugins
+  may not claim the same route; the more literal pattern is used between
+  `/items/new` and `/items/{id}`. `maxBody` defaults to 256 KiB (ceiling 64
+  MiB). `unguarded` is for a `GET` the browser loads without a token, like an
+  `<img>`; nginx still checks the person.
+- Every route needs a line in `backend/sections.json`, or only an administrator
+  reaches it. A lososd test fails on a route that is not in the table.
+- `files`: roots, `ro` or `rw`, a file or a directory, with `chown` listing the
+  uids a write may give a file to. The longest matching root applies, so an
+  `ro` inside an `rw` stays read-only. Below a root needs the root to be a
   directory already (`create-dir` it first).
 - `exec`: bare names (resolved on lososd's `PATH`) or absolute paths, with
   `uids` a program may run as. Shells, `sudo`, `systemd-run` and the like

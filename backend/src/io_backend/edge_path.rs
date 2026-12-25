@@ -48,7 +48,7 @@ impl EdgePathFiles {
     pub(super) fn tell_units(&self, verb: &str, next: Option<&str>) {
         let out = std::process::Command::new("systemctl")
             .args([verb, "--no-block"])
-            .args(crate::edge::PATH_UNITS)
+            .args(crate::edge::Units::Path.names())
             .output();
         let done = match out {
             Ok(output) if output.status.success() => true,
@@ -80,10 +80,4 @@ impl EdgePathFiles {
 }
 
 #[cfg(test)]
-impl super::IoLosos {
-    /// Take `status` for what the last scan found, for a test with no LAN.
-    pub(crate) fn seen_edges(&self, status: crate::edge::EdgeStatus) {
-        let mut edges = self.edge.lock().unwrap();
-        *edges = Some(status);
-    }
-}
+mod seen;

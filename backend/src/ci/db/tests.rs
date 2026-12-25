@@ -2,6 +2,14 @@
 
 use super::*;
 
+mod older;
+
+impl Store {
+    pub(crate) fn in_memory() -> anyhow::Result<Store> {
+        Self::migrate(losos_db::Connection::open_in_memory()?)
+    }
+}
+
 fn new_run<'a>() -> NewRun<'a> {
     NewRun {
         owner: "matus",

@@ -622,7 +622,7 @@
             # Office documents in the browser: the native LosOS Office
             # editors and their import path (backend/src/office/).
             ./modules/office.nix
-            # LosOS Sheets: libSQL-backed workbooks with MDX cells, at /sheets.
+            # LosOS Sheets: workbooks on Turso's engine with MDX cells, at /sheets.
             ./modules/sheets.nix
             # LosOS Forum and everyone's blog, at /forum/ and /blog/.
             ./modules/forum.nix
@@ -935,9 +935,8 @@
           screens = true;
         };
         losos-cloud = import ./nix/tests/cloud.nix { inherit pkgs; };
-        # One frame across the admin pages, LosOS Cloud and its documents,
-        # the palette's keys on all of them, uploads from the browser and a
-        # 4.5 GiB copy over WebDAV (nix/tests/cloud-shell.nix).
+        # One frame across the admin pages, LosOS Cloud and its documents, the
+        # palette's keys, browser uploads and a 4.5 GiB copy over WebDAV.
         losos-cloud-shell = import ./nix/tests/cloud-shell.nix { inherit pkgs; };
         losos-live-edge-proof = import ./nix/demo/live-edge/proof.nix { inherit pkgs; };
         # How fast LosOS Cloud and LosOS Repos take files in on a two-core,
@@ -948,6 +947,7 @@
         losos-context-menu = import ./nix/tests/context-menu.nix { inherit pkgs; };
         # Photos: camera details and faces, read on the box (nix/tests/cloud-photos.nix).
         losos-cloud-photos = import ./nix/tests/cloud-photos.nix { inherit pkgs; };
+        losos-cloud-old-tables = import ./nix/tests/cloud-old-tables.nix { inherit pkgs; };
         # Notes on a kitchen garden vault, and the folder published as a
         # knowledge base, on and off the mesh (nix/tests/notes.nix).
         losos-notes = import ./nix/tests/notes.nix { inherit pkgs; };
@@ -959,8 +959,7 @@
         losos-ask-ai = import ./nix/tests/ask-ai.nix { inherit pkgs; };
         losos-tag-ask = import ./nix/tests/tag-ask.nix { inherit pkgs; };
         losos-chat-bots = import ./nix/tests/chat-bots.nix { inherit pkgs; };
-        # Two boxes sharing a note and editing it together, apart and
-        # together again (nix/tests/mesh-collab.nix).
+        # Two boxes sharing a note, editing it together, apart and together again.
         losos-mesh-collab = import ./nix/tests/mesh-collab.nix { inherit pkgs; };
         losos-windows = import ./nix/tests/windows.nix { inherit pkgs; };
         # Apps as Swarm stacks of notshared's Docker, with no cluster: the
@@ -989,14 +988,15 @@
         losos-power-cut-secrets = import ./nix/tests/power-cut-secrets.nix { inherit pkgs; };
         # hivemind: three boxes pair, a candidate reads lazily, drops its copy.
         losos-hivemind = import ./nix/tests/hivemind.nix { inherit pkgs; };
-        # Rootless Docker per account, its limits, its AppArmor profiles, Swarms, their networks and volumes.
         losos-docker-accounts = import ./nix/tests/docker-accounts.nix { inherit pkgs; };
         losos-docker-limits = import ./nix/tests/docker-limits.nix { inherit pkgs; };
         losos-docker-apparmor = import ./nix/tests/docker-apparmor.nix { inherit pkgs; commonHardening = common.nixosModules.hardening; };
+        losos-docker-ports = import ./nix/tests/docker-ports.nix { inherit pkgs; };
         losos-swarm-hivemind = import ./nix/tests/swarm-hivemind.nix { inherit pkgs; };
         losos-swarm-net = import ./nix/tests/swarm-net.nix { inherit pkgs; };
         losos-swarm-jobs = import ./nix/tests/swarm-jobs.nix { inherit pkgs; };
         losos-swarm-machines = import ./nix/tests/swarm-machines.nix { inherit pkgs; };
+        losos-t3code = import ./nix/tests/t3code.nix { inherit pkgs; };
         losos-cloud-image = import ./nix/tests/cloud-image.nix { inherit pkgs; };
         losos-swarm-lock = import ./nix/tests/swarm-lock.nix { inherit pkgs; };
         losos-swarm-move = import ./nix/tests/swarm-move.nix { inherit pkgs; };
@@ -1005,7 +1005,7 @@
         losos-edge-swarm-join = import ./nix/tests/edge-swarm-join.nix { inherit pkgs; };
         losos-shared-storage = import ./nix/demo/shared-storage/demo.nix { inherit pkgs; };
         losos-erase = import ./nix/tests/erase.nix { inherit pkgs common; };
-        # Backups on storage bought on the mesh, ciphertext only on the edge.
+        losos-copy-db = import ./nix/tests/copy-db.nix { inherit pkgs; };
         losos-mesh-backup = import ./nix/tests/mesh-backup.nix { inherit pkgs common; };
         # Two appliances join one Swarm through an edge; no volume moves between them.
         losos-mesh-storage = import ./nix/tests/mesh-storage.nix { inherit pkgs; };
@@ -1015,13 +1015,13 @@
         # Not a VM: the Sheets module's service, socket and nginx route.
         losos-sheets = import ./nix/tests/sheets.nix {
           inherit pkgs;
-          inherit (nixpkgs) lib;
           inherit (self.nixosConfigurations.install) config;
         };
+        losos-sheets-carry = import ./nix/tests/sheets-carry.nix { inherit pkgs; };
         # LosOS Forum and the blogs, with a fediverse server of the test's own.
         losos-forum = import ./nix/tests/forum.nix { inherit pkgs; };
-        # Not a VM: the browser package of the Sheets formula engine, loaded
-        # the way the CSR page loads it (nix/tests/sheets-wasm.nix).
+        losos-older-tables = import ./nix/tests/older-tables.nix { inherit pkgs; };
+        # Not a VM: the Sheets formula engine, loaded the way the CSR page does.
         losos-sheets-wasm = import ./nix/tests/sheets-wasm.nix {
           inherit pkgs;
           sheetsWasm = self.packages.${system}.losos-sheets-wasm;

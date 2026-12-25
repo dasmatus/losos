@@ -27,9 +27,9 @@ Služby na tom istom hostiteľovi:
 | [Diagramy](/in-depth/diagrams.md) | `<host>.local/diagrams/` |
 
 IP adresa zariadenia (tá z bannera na tty1) a jeho holé meno fungujú všade
-namiesto `<host>.local`, LosOS Cloud nevynímajúc. Tak sa dostanete dnu z
-libvirt VM, ktorá mDNS meno nedostane. LosOS Cloud nevedie zoznam dôveryhodných
-mien, takže odpovie na tej adrese, na ktorú požiadavka prišla.
+namiesto `<host>.local`, LosOS Cloud nevynímajúc. Použite ich z libvirt VM,
+ktorá mDNS meno nedostane. LosOS Cloud nevedie zoznam dôveryhodných mien, takže
+odpovie na tej adrese, na ktorú požiadavka prišla.
 
 `losos.tls.enable` (predvolene zapnuté) pridáva HTTPS na :443 s certifikátom,
 ktorý si zariadenie vygeneruje samo, s platnosťou dva roky. Obyčajné HTTP na
@@ -49,20 +49,19 @@ bez prestavby.
 
 ### Pozadie {#background}
 
-Každý si vyberá vlastné a sprevádza ho v každom prehliadači, kde sa
-prihlási; voľba nikoho iného jeho stránku nezmení. Kým si nevyberie, sú to
-*Pixely*, pole pohybujúcich sa štvorčekov vo farbe daného človeka. Namiesto
-nich vyberte jeden z troch dodaných obrázkov alebo nahrajte GIF, PNG, JPEG
-alebo WebP do 24 MiB. GIF sa prehráva, okrem prehliadača, ktorý žiada menej
-pohybu; ten ukáže jeho prvú snímku. Posuvník **Závoj** kladie farbu stránky cez obrázok, od 20 % do
-90 %, aby text zostal čitateľný vo svetlej aj tmavej téme. *Bez obrázka*
-obrázok opäť odstráni. LosOS Cloud a LosOS Repos ho ukazujú za svojimi
-stránkami tiež.
+Každý si vyberá vlastné a zobrazí sa mu v každom prehliadači, kde sa prihlási;
+voľba nikoho iného jeho stránku nezmení. Kým si nevyberie, sú to *Pixely*, pole
+pohybujúcich sa štvorčekov vo farbe daného človeka. Namiesto nich vyberte jeden
+z troch dodaných obrázkov alebo nahrajte GIF, PNG, JPEG alebo WebP do 24 MiB.
+GIF sa prehráva, okrem prehliadača, ktorý žiada menej pohybu; ten ukáže jeho
+prvú snímku. Posuvník **Závoj** kladie farbu stránky cez obrázok, od 20 % do 90
+%, aby text zostal čitateľný vo svetlej aj tmavej téme. *Bez obrázka* obrázok
+opäť odstráni. LosOS Cloud a LosOS Repos ho ukazujú za svojimi stránkami tiež.
 
-Náhradný kľúč nie je nikto, preto vidí a nastavuje vlastné pozadie
-zariadenia. Na zariadení, ktoré malo pozadie ešte predtým, ako sa pozadia
-stali osobnými, je to pozadie zariadenia a vlastník dostane jeho kópiu pri
-prvom prihlásení. Odstránením človeka sa odstráni aj jeho pozadie.
+Náhradný kľúč nepatrí žiadnemu človeku, preto s ním vidíte a nastavujete
+vlastné pozadie zariadenia. Na zariadení, ktoré malo pozadie ešte predtým, ako
+sa pozadia stali osobnými, je to pozadie zariadenia a vlastník dostane jeho
+kópiu pri prvom prihlásení. Odstránením človeka sa odstráni aj jeho pozadie.
 
 :::note[Kto môže obrázok čítať]
 Nahraný obrázok človeka servíruje lososd na `/api/look/background/<meno>`
@@ -103,7 +102,7 @@ komunikuje cez malý objekt `losos`, ktorý rámec poskytuje:
 | `losos.theme`, `losos.lang`    | `light`/`dark` a jazyk, v ktorom je administrátorská stránka.        |
 | `losos.palette`                | Farby zariadenia, nastavené aj ako CSS premenné (`var(--accent)` funguje). |
 | `losos.onTheme(fn)`            | Volá sa vždy, keď vlastník prepne tému.                               |
-| `losos.resize()`               | Požiada nástenku, aby dlaždicu znovu premerala po zmene, ktorú nevidí. |
+| `losos.resize()`               | Požiada nástenku, aby dlaždicu znovu premerala po zmene, ktorú nezistí. |
 | `losos.files`                  | Mená súborov widgetu.                                                 |
 | `losos.file(name)`             | Jeden zo súborov widgetu ako text.                                    |
 | `losos.asset(name)`            | Jeden zo súborov widgetu ako `data:` URL, pre obrázok nastavený zo skriptu. |
@@ -120,11 +119,11 @@ a tvorba nič nestojí; pozri [Vytvoriť s AI](widget-builder.md).
 
 ## Admin token {#admin-token}
 
-Zariadenie pri prvom štarte vytvorí náhodný token so 64 hexadecimálnymi
-znakmi a uchová ho zapečatený vo svojom úložisku prihlasovacích údajov ako
+Zariadenie pri prvom štarte vytvorí náhodný token so 64 hexadecimálnymi znakmi
+a uchová ho zapečatený vo svojom úložisku prihlasovacích údajov ako
 `admin-token` (pozrite [Prihlasovacie údaje](../reference/credentials.md));
-`lososd` ho číta zo svojho vlastného adresára prihlasovacích údajov. Token
-môže zmeniť akékoľvek nastavenie, takže je to root.
+`lososd` ho číta zo svojho vlastného adresára prihlasovacích údajov. Token môže
+zmeniť akékoľvek nastavenie, takže kto ho má, môže to isté čo root.
 
 Na novom, neprivlastnenom zariadení prvý volajúci z LAN, ktorý pošle
 `POST /api/setup/claim`, nastaví heslo vlastníka, stane sa prvým človekom,
@@ -140,67 +139,65 @@ pokračuje hneď. Požiadavka, ktorá potrebuje službu ešte na jej prvom štar
 (napríklad LosOS Repos), odpovie `503` s `{"error": …, "ready": false,
 "waitingFor": …}` a `Retry-After` a nič nezmení.
 
-Tým volajúcim je sprievodca prvým spustením. Po ňom sa ľudia prihlasujú v
-LosOS Login, prihlasovacej stránke zariadenia na
-`https://<zariadenie>/auth/`, každý vlastným prihlasovacím menom a heslom.
-LosOS Login je open-source prihlasovací server, ktorý beží na zariadení.
-lososd vedie súbor ľudí, ktorý LosOS Login číta, s každým heslom ako hashom
-argon2id, a LosOS Login jeho zmenu prevezme hneď. nginx sa LosOS Login pýta
-na každú požiadavku na `/api/` a meno človeka odovzdá lososd, ktorý otvorí
-časti, ktoré povoľujú jeho skupiny. Prvý človek je vždy správca. Vlastné
-heslo si človek zmení cez `POST /api/set-password` a vlastníkovi to zmení aj
-heslo do LosOS Cloud. Všetkých ostatných pridáva, mení a odstraňuje správca
-na paneli Používatelia cez `GET` a `POST /api/people` a
+Tým volajúcim je sprievodca prvým spustením. Po ňom sa ľudia prihlasujú v LosOS
+Login, prihlasovacej stránke zariadenia na `https://<zariadenie>/auth/`, každý
+vlastným prihlasovacím menom a heslom. LosOS Login je open-source prihlasovací
+server, ktorý beží na zariadení. lososd vedie súbor ľudí, ktorý LosOS Login
+číta, s každým heslom ako hashom argon2id, a LosOS Login jeho zmenu prevezme
+hneď. nginx sa LosOS Login pýta na každú požiadavku na `/api/` a meno človeka
+odovzdá lososd, ktorý otvorí časti, ktoré povoľujú jeho skupiny. Prvý človek je
+vždy správca. Vlastné heslo si človek zmení cez `POST /api/set-password` a
+vlastníkovi to zmení aj heslo do LosOS Cloud. Všetkých ostatných pridáva, mení
+a odstraňuje správca na paneli Používatelia cez `GET` a `POST /api/people` a
 `POST /api/people/{access,password,remove}`. Panel je tam iba vtedy, keď
-zariadenie prihlasuje ľudí samo (`standalone` v `GET /api/me`). lososd
-odmietne siahnuť na vlastníka, na vlastný účet volajúceho aj na posledného
-správcu. LosOS Login si človeka vyhľadá znova pri každej požiadavke, takže
-odstránenie alebo zmenená skupina sa do aplikácií dostane tiež pri ďalšom
-kliknutí. Prihlásenia sú v rqlite, vlastnej databáze LosOS Login. Odpovedá iba
-na samotnom zariadení, cez TLS a s heslom, ktoré si zariadenie vytvorí samo.
-Reštart LosOS Login ani nočný reštart nikoho neodhlási.
+zariadenie prihlasuje ľudí samo (`standalone` v `GET /api/me`). lososd odmietne
+zmeniť vlastníka, vlastný účet volajúceho aj posledného správcu. LosOS Login si
+človeka vyhľadá znova pri každej požiadavke, takže odstránenie alebo zmenená
+skupina sa do aplikácií dostane tiež pri ďalšom kliknutí. Prihlásenia sú v
+rqlite, vlastnej databáze LosOS Login. Odpovedá iba na samotnom zariadení, cez
+TLS a s heslom, ktoré si zariadenie vytvorí samo. Reštart LosOS Login ani nočný
+reštart nikoho neodhlási.
 
-LosOS Cloud a LosOS Repos prihlasujú ľudí rovnako. nginx sa spýta LosOS Login
-a pošle človeka ďalej v troch hlavičkách, `X-Losos-Cloud-User`, `-Name` a
+LosOS Cloud a LosOS Repos prihlasujú ľudí rovnako. nginx sa spýta LosOS Login a
+pošle človeka ďalej v troch hlavičkách, `X-Losos-Cloud-User`, `-Name` a
 `-Email`, ktoré nastaví pri každej požiadavke na niektorú z aplikácií, takže
-žiadny klient nepošle vlastné. Vlastník, v skupine `losos-owner`, príde do
-oboch ako účet `notshared`; ktokoľvek iný pod svojím prihlasovacím menom.
-LosOS Cloud (`backend/src/cloud/auth.rs`) aj LosOS Repos
-(`backend/src/forge/auth.rs`) čítajú hlavičky samy a každá pri prvej
-návšteve vytvorí účet; lososd potom drží meno a adresu v oboch aplikáciách
-v súlade so súborom ľudí. Na požiadavku do LosOS Repos, ktorá prinesie vlastný
-token v `Authorization` (git, API), sa nginx nepýta. Človeka, ktorého LosOS Login
-nepozná, pošle nginx tam, z LAN aj cez edge gateway; žiadna aplikácia
-neukazuje vlastnú prihlasovaciu stránku. Cez edge gateway tunel doručuje
-z loopbacku s `X-Forwarded-Proto: https`, čomu nginx verí iba z loopbacku, a
-lososd pridá každé verejné meno, na ktorom zariadenie odpovedá, medzi domény
-cookies LosOS Login. Kým sa LosOS Login spúšťa, aplikácie odpovedajú 503 so
-stránkou, ktorá to skúša znova sama. Obe aplikácie čítajú hlavičky iba na
-svojich unixových socketoch, `/run/losos-cloud/http.sock` a
-`/run/losos-repos/http.sock`, ktoré smie otvoriť iba root a nginx; port LosOS
-Git na loopbacku, `127.0.0.1:3000`, berie tokeny a hlavičky nikdy. Takže nič
-na zariadení nemôže ani jednej aplikácii pomenovať človeka. Mená
-`notshared`, `shared` a `losos` sú vyhradené pre vlastné účty zariadenia.
+žiadny klient nepošle vlastné. Vlastník, v skupine `losos-owner`, má v oboch
+účet `notshared`; ktokoľvek iný má účet so svojím prihlasovacím menom. LosOS
+Cloud (`backend/src/cloud/auth.rs`) aj LosOS Repos
+(`backend/src/forge/auth.rs`) čítajú hlavičky samy a každá pri prvej návšteve
+vytvorí účet; lososd potom drží meno a adresu v oboch aplikáciách v súlade so
+súborom ľudí. Na požiadavku do LosOS Repos, ktorá prinesie vlastný token v
+`Authorization` (git, API), sa nginx nepýta. Človeka, ktorého LosOS Login
+nepozná, pošle nginx tam, z LAN aj cez edge gateway; žiadna aplikácia neukazuje
+vlastnú prihlasovaciu stránku. Cez edge gateway tunel doručuje z loopbacku s
+`X-Forwarded-Proto: https`, čomu nginx verí iba z loopbacku, a lososd pridá
+každé verejné meno, na ktorom zariadenie odpovedá, medzi domény cookies LosOS
+Login. Kým sa LosOS Login spúšťa, aplikácie odpovedajú 503 so stránkou, ktorá
+to skúša znova sama. Obe aplikácie čítajú hlavičky iba na svojich unixových
+socketoch, `/run/losos-cloud/http.sock` a `/run/losos-repos/http.sock`, ktoré
+smie otvoriť iba root a nginx; port LosOS Git na loopbacku, `127.0.0.1:3000`,
+berie tokeny a hlavičky nikdy. Takže nič na zariadení nemôže ani jednej
+aplikácii pomenovať človeka. Mená `notshared`, `shared` a `losos` sú vyhradené
+pre vlastné účty zariadenia.
 
-Každý človek so skupinou `losos-account` (Vlastný účet na paneli
-Používatelia) si spravuje vlastné meno a heslo cez `GET` a
-`POST /api/account`. E-mailovú adresu, `<meno>@` a za tým
-`losos.mail.domain`, mu vytvorí lososd a pri každom štarte ju znova zapíše do
-súboru ľudí. Overovaciu aplikáciu a prístupové kľúče drží LosOS Login,
-vlastná prihlasovacia služba zariadenia, vo svojej databáze v
+Každý človek so skupinou `losos-account` (Vlastný účet na paneli Používatelia)
+si spravuje vlastné meno a heslo cez `GET` a `POST /api/account`. E-mailovú
+adresu, `<meno>@` a za tým `losos.mail.domain`, mu vytvorí lososd a pri každom
+štarte ju znova zapíše do súboru ľudí. Overovaciu aplikáciu a prístupové kľúče
+drží LosOS Login, vlastná prihlasovacia služba zariadenia, vo svojej databáze v
 `/var/lib/losos-login-rqlite` a tajomstvo každej aplikácie zapečatí kľúčom z
 úložiska prihlasovacích údajov. Panel Váš účet ich pridáva a odstraňuje cez
-vlastné API LosOS Login, keď daný človek znova zadá svoje heslo; to platí
-päť minút. Správca
-nastavuje dve pravidlá cez `POST /api/people/rules`: dvojstupňové
-prihlásenie pre všetkých a heslá, ktoré po určitom počte dní vypršia. lososd
-označí súbor ľudí dvoma skupinami: `losos-two-factor` pre každého s druhým
-faktorom, ktorý si LosOS Login pýta pri každom prihlásení, a `losos-locked`
-pre každého, koho zachytí pravidlo. LosOS Login takého človeka nepustí do
-LosOS Cloud ani LosOS Repos a lososd mu odpovedá iba na jeho účet (`locked` v
-`GET /api/me`). lososd odmietne pravidlo dvojstupňového prihlásenia, kým ho
-nastavujúci správca nemá druhý faktor, a náhradný kľúč nie je zadržaný
-nikdy. `POST /api/people/two-factor/reset` odstráni druhé faktory človeka.
+vlastné API LosOS Login, keď daný človek znova zadá svoje heslo; to platí päť
+minút. Správca nastavuje dve pravidlá cez `POST /api/people/rules`:
+dvojstupňové prihlásenie pre všetkých a heslá, ktoré po určitom počte dní
+vypršia. lososd označí súbor ľudí dvoma skupinami: `losos-two-factor` pre
+každého s druhým faktorom, ktorý si LosOS Login pýta pri každom prihlásení, a
+`losos-locked` pre každého, na koho sa pravidlo vzťahuje. LosOS Login takého
+človeka nepustí do LosOS Cloud ani LosOS Repos a lososd mu odpovedá iba na jeho
+účet (`locked` v `GET /api/me`). lososd odmietne pravidlo dvojstupňového
+prihlásenia, kým ho nastavujúci správca nemá druhý faktor, a náhradný kľúč sa
+nikdy nezamkne. `POST /api/people/two-factor/reset` odstráni druhé faktory
+človeka.
 
 Samotný token sa po nastavení hesla stále raz zobrazí ako **náhradný
 správcovský kľúč**, s tlačidlami Kopírovať a Tlačiť. Požiadavka, ktorá ho
@@ -214,15 +211,15 @@ Nové heslo musí mať aspoň 12 znakov s malým písmenom, veľkým písmenom,
 číslicou a symbolom, napríklad `-` alebo `!`. Sprievodca počas písania
 ukazuje štyri pravidlá, každé s fajkou.
 
-Správca pridáva vlastné pravidlá zariadenia cez
-`POST /api/people/password-rules`. Uložené sú v `password-rules.json` vedľa
-súboru ľudí a každý prihlásený ich číta cez `GET /api/password-rules`.
-Pravidlo sú údaje, kontrola s jej číslami alebo slovami, takže nič, čo správca
-napíše, sa nespúšťa ako kód; regulárny výraz beží v lineárnom čase. Požiadavka
-nesie vzorové heslo, ktoré musí spĺňať každé pravidlo. lososd ho overí a
-zahodí, takže nesplniteľné pravidlá odmietne. `POST /api/people`,
-`POST /api/people/password` a `POST /api/set-password` podľa nich merajú každé
-nové heslo. `losos-ctl set-password`, ktorý na zariadení môže spustiť iba root,
+Správca pridáva vlastné pravidlá zariadenia cez `POST
+/api/people/password-rules`. Uložené sú v `password-rules.json` vedľa súboru
+ľudí a každý prihlásený ich číta cez `GET /api/password-rules`. Pravidlo sú
+údaje, kontrola s jej číslami alebo slovami, takže nič, čo správca napíše, sa
+nespúšťa ako kód; regulárny výraz beží v lineárnom čase. Požiadavka nesie
+vzorové heslo, ktoré musí spĺňať každé pravidlo. lososd ho overí a zahodí,
+takže nesplniteľné pravidlá odmietne. `POST /api/people`, `POST
+/api/people/password` a `POST /api/set-password` podľa nich overujú každé nové
+heslo. `losos-ctl set-password`, ktorý na zariadení môže spustiť iba root,
 overuje len štyri vstavané pravidlá.
 
 :::warning[Stratené heslo aj náhradný kľúč]
@@ -259,19 +256,18 @@ riadok pre zoznam.
 - Voľba, ktorú už upravuje jeden z ostatných panelov (meno, nastavenia
   mesh, prepínače hardeningu), sa zobrazí so svojou hodnotou a odkazom
   na ten panel, aby bolo jedno miesto, kde ju zmeniť.
-- Tri voľby, ktoré zapisuje inštalátor (`targetDrives`, `tpm.enable`,
-  `bios`), a balíky, ktoré vyberá zostavenie, sú len na čítanie. Riadok pre
-  niektorú z nich v `overrides.nix` by zhodil ďalšiu prestavbu.
+- Tri voľby, ktoré zapisuje inštalátor (`targetDrives`, `tpm.enable`, `bios`),
+  a balíky, ktoré vyberá zostavenie, sú len na čítanie. Riadok pre niektorú z
+  nich v `overrides.nix` by spôsobil zlyhanie ďalšej prestavby.
 - Voľby označené **Opatrne** (`admin.*`, `cluster.*`, `hostName`,
   `storage.*`, `tls.*`, `upgradeFlakeUri`, …) sa pred prvou zmenou raz
   opýtajú. Nesprávna hodnota zanechá zariadenie bez shellu, z ktorého by sa
   to dalo opraviť.
 - **Použiť predvolené** riadok odstráni namiesto zapísania predvolenej hodnoty,
-  takže predvolenú hodnotu, ktorá sa s aktualizáciou posunie, zariadenie
-  nasleduje.
+  takže keď aktualizácia predvolenú hodnotu zmení, zariadenie použije novú.
 - Riadok v `overrides.nix`, pre ktorý zariadenie nemá voľbu (preklep,
   nastavenie z inej verzie), sa zobrazí vo vlastnej skupine a blokuje Použiť,
-  kým sa neodstráni. Takéto telo odmietne aj lososd (`backend/src/options.rs`,
+  kým sa neodstráni. Takéto telo odmietne aj lososd (`backend/state-core/src/options.rs`,
   `check_body`). Kontroluje každý riadok apply voči dokumentu: deklarovaný,
   nie len na čítanie, hodnota správneho druhu, žiadne `${`.
 
@@ -315,12 +311,11 @@ každých 30 s:
 - kým beží prestavba, push čaká na ďalší tik.
 
 **Synchronizovať teraz** na paneli História spustí jeden tik okamžite, vo
-webovom rozhraní aj v termináli klientom `losos`.
-Tajomstvá sa do repozitára nikdy nedostanú. `overrides.nix` nesie iba
-hodnoty volieb a token, ktorým sa lososd autentifikuje voči LosOS Repos, je
-admin token, ktorý LosOS Repos zapíše pri prvom štarte,
-`/var/lib/losos-repos/admin-token`, mimo `/etc/nixos`. Nestojí za tým žiadny
-CI runner. Zariadenie sa periodicky dotazuje.
+webovom rozhraní aj v termináli klientom `losos`. Tajomstvá sa do repozitára
+nikdy nedostanú. `overrides.nix` nesie iba hodnoty volieb a token, ktorým sa
+lososd autentifikuje voči LosOS Repos, je admin token, ktorý LosOS Repos zapíše
+pri prvom štarte, `/var/lib/losos-repos/admin-token`, mimo `/etc/nixos`.
+Nepoužíva sa na to žiadny CI runner. Zariadenie sa periodicky dotazuje.
 
 Adresa na klonovanie je zobrazená na paneli (`http://<box>/git/<owner>/
 losos-config.git`). Repozitár je súkromný, takže počítač potrebuje vlastný
@@ -330,13 +325,13 @@ kde ide o volanie vlastníka, koná za neho s `X-Losos-As`.
 
 ### Nastavenia aplikácií pre celé zariadenie {#box-wide-app-settings}
 
-Panel Obchod nesie nastavenia, ktoré platia pre všetkých v LosOS Cloud a
+Panel Obchod obsahuje nastavenia, ktoré platia pre všetkých v LosOS Cloud a
 LosOS Repos, teda tie, ktoré si inak každá aplikácia drží na vlastných
-stránkach správy. Každé pole je voľba, `losos.cloud.trashDays` alebo jedna
-pod `losos.repos.site.*`, takže ide cez Použiť, bránu, Históriu a repozitár
+stránkach správy. Každé pole je voľba, `losos.cloud.trashDays` alebo jedna pod
+`losos.repos.site.*`, takže ide cez Použiť, jeho kontroly, Históriu a repozitár
 konfigurácie ako každé iné nastavenie. Panel Rozšírené ukazuje ich hodnoty a
-odkazuje na sekciu aplikácie na paneli Obchod (`/apps#cloud`,
-`/apps#git`), namiesto toho aby kreslil druhý editor (`ON_PANE` v
+odkazuje na sekciu aplikácie na paneli Obchod (`/apps#cloud`, `/apps#git`),
+namiesto toho aby kreslil druhý editor (`ON_PANE` v
 `admin-ui/app/src/lib/option-value.ts`).
 
 | Voľba | Čo nastaví v aplikácii |
@@ -373,9 +368,10 @@ požiadanie ukáže; bez neho nikto zálohu neotvorí.
 
 Záloha obsahuje:
 
-- `/var/lib/losos-cloud` a `/var/lib/losos-repos`, pričom databázy SQLite
-  LosOS Cloud a LosOS Repos najprv skopíruje vlastná záloha SQLite, aby ich
-  zápis počas kopírovania nemohol roztrhnúť;
+- `/var/lib/losos-cloud` a `/var/lib/losos-repos`, pričom databázy
+  LosOS Cloud a LosOS Repos sa najprv skopírujú, každú skopíruje jej vlastný
+  databázový engine, aby ich zápis počas kopírovania nemohol zanechať
+  v nekonzistentnom stave;
 - zdieľaný priečinok. Keď je zdieľanie zapnuté, je to politika fscrypt a
   Linux pre zamknutý súbor fscrypt nedáva šifrovaný text, takže skript
   politiku na kopírovanie odomkne a potom ju znova zamkne. V buckete ho
@@ -387,12 +383,11 @@ Na adrese `amazonaws.com` si vlastník môže vybrať triedu úložiska: Glacier
 Instant Retrieval, Glacier Flexible Retrieval alebo Glacier Deep Archive.
 restic dá do tejto triedy iba dátové balíky a vlastné metadáta drží v S3
 Standard, takže kontrola kódu a upratovanie zostávajú okamžité. Obnova z
-Flexible Retrieval alebo Deep Archive zapne funkciu resticu `s3-restore`,
-ktorá požiada AWS o rozmrazenie balíkov a čaká až 48 hodín; upratovanie tam
-nikdy neprebaľuje (`--max-repack-size 0`), pretože prebalenie by tiež
-vyžadovalo rozmrazenie. Pravidlo životného cyklu, ktoré presunie bucket do
-Glacier, by so sebou vzalo aj metadáta resticu, preto sa trieda vyberá na
-paneli.
+Flexible Retrieval alebo Deep Archive zapne funkciu resticu `s3-restore`, ktorá
+požiada AWS o načítanie balíkov z archívu a čaká až 48 hodín; upratovanie tam
+nikdy neprebaľuje (`--max-repack-size 0`), pretože prebalenie by vyžadovalo to
+isté načítanie. Pravidlo životného cyklu, ktoré presunie bucket do Glacier, by
+tam presunulo aj metadáta resticu, preto sa trieda vyberá na paneli.
 
 Panel ponúka aj každú objednávku úložiska, ktorú zariadenie kúpilo na
 [trhu](/in-depth/market.md), keď je jej zväzok pripravený. Zálohy potom idú
@@ -410,16 +405,15 @@ prechodnú jednotku `losos-backup-<job>`, spustenú systemd mimo sandboxu
 prihlasovacích údajov a k jednotke sa dostanú cez `LoadCredentialEncrypted=`,
 nikdy nie na príkazovom riadku ani v obyčajnom súbore.
 
-**Obnova** si vyžaduje kód na obnovu zariadenia, ktoré zálohu vytvorilo.
-Vráti sa najnovší snapshot: aplikácie sa zastavia, súbory sa synchronizujú
-späť, databázy sa načítajú (na zariadení, ktoré ešte používa PostgreSQL, cez
-`pg_restore --clean`), aplikácie sa spustia a
-obnovené `overrides.nix` sa skontroluje ako každé apply a prestavia sa. Kód,
-ktorý zálohu otvoril, sa stane kódom na obnovu tohto zariadenia. Na
-vymazanom alebo preinštalovanom zariadení spustite sprievodcu, nastavte ten
-istý bucket a potom obnovte.
+**Obnova** si vyžaduje kód na obnovu zariadenia, ktoré zálohu vytvorilo. Obnoví
+sa najnovší snapshot: aplikácie sa zastavia, súbory sa synchronizujú späť,
+databázy sa načítajú (na zariadení, ktoré ešte používa PostgreSQL, cez
+`pg_restore --clean`), aplikácie sa spustia a obnovené `overrides.nix` sa
+skontroluje ako každé apply a prestavia sa. Kód, ktorý zálohu otvoril, sa stane
+kódom na obnovu tohto zariadenia. Na vymazanom alebo preinštalovanom zariadení
+spustite sprievodcu, nastavte ten istý bucket a potom obnovte.
 
-**Nastavenia, Reset, Vymazať** vymaže dáta aj nastavenia. lososd ho vedie vo
+**Nastavenia, Reset, Vymazať** vymaže dáta aj nastavenia. lososd ho vykonáva vo
 fázach uložených v `state.json`, takže pokračuje aj bez otvorenej karty:
 
 1. voliteľná záloha. Ak zlyhá, vymazanie sa zastaví a nič sa nezmení;
@@ -435,21 +429,21 @@ fázach uložených v `state.json`, takže pokračuje aj bez otvorenej karty:
    `sysinit.target` a pred akoukoľvek službou, ktorá vlastní dáta, a vymaže
    všetko pod `/var` na `/persist`: dáta a databázy každej aplikácie, stav
    rootless Dockeru a Docker Swarmu, súbor ľudí, hashe hesiel zdieľaní pre
-   Windows, kľúče onion adries, tajomstvá, logy a cache. Ponechá iba to, čo
-   nič od vlastníka neobsahuje: UID účtov, správu o vymazaní, ktorý slot
-   kľúča disku drží kód na obnovenie (aby sa starý kód odstránil, keď
-   pribudne nový) a stiahnuté váhy modelov. Vymaže metadáta fscrypt,
-   vyprázdni dátové domovy a úložisko poverení a históriu `/etc/nixos`
-   začne odznova jedným commitom, tak ako ju necháva inštalátor. Potom
-   raz zaplní voľné miesto disku, aby sa vymazané súbory nedali vytiahnuť
-   z voľných blokov. Na veľkom disku to môže trvať niekoľko minút. Značka
-   ide posledná, takže prerušené mazanie sa spustí znova.
+   Windows, kľúče onion adries, tajomstvá, logy a cache. Ponechá iba to, čo nič
+   od vlastníka neobsahuje: UID účtov, správu o vymazaní, ktorý slot kľúča
+   disku drží kód na obnovenie (aby sa starý kód odstránil, keď pribudne nový)
+   a stiahnuté váhy modelov. Vymaže metadáta fscrypt, vyprázdni dátové domovy a
+   úložisko poverení a históriu `/etc/nixos` začne odznova jedným commitom, tak
+   ako ju necháva inštalátor. Potom raz zaplní voľné miesto disku, aby sa
+   vymazané súbory nedali obnoviť z voľných blokov. Na veľkom disku to môže
+   trvať niekoľko minút. Značka sa odstráni ako posledná, takže prerušené
+   mazanie sa spustí znova.
 
 :::danger[Zrušiť sa dajú iba prvé dva kroky]
-Zrušiť sa dá iba v krokoch 1 a 2. `/nix`, `/etc/nixos` a kľúčový súbor
-disku zostanú, takže LosOS je stále nainštalovaný a zariadenie otvorí
-sprievodcu nastavením. `/var/lib/losos-erase/report.json` uchováva, čoho sa
-vymazanie vzdalo mimo zariadenia, ako počty, a Nastavenia, Reset to ukazuje.
+Zrušiť sa dá iba v krokoch 1 a 2. `/nix`, `/etc/nixos` a kľúčový súbor disku
+zostanú, takže LosOS je stále nainštalovaný a zariadenie otvorí sprievodcu
+nastavením. `/var/lib/losos-erase/report.json` uchováva, čo vymazanie
+odstránilo mimo zariadenia, ako počty, a Nastavenia, Reset to ukazuje.
 `nix/tests/erase.nix` prebehne celý cyklus voči bucketu RustFS v jednej VM.
 :::
 
@@ -479,9 +473,9 @@ nemôže čítať súbory toho druhého. `nix/tests/impermanence.nix` to kontrol
   `losos`, spustí tento krok hneď a potom prestavbu, ak krok priniesol novšiu
   verziu.
 - **00:07.** `midnight-reboot.timer` reštartuje bezpodmienečne
-  (`Persistent=true`, takže zariadenie, ktoré bolo vypnuté, to dobehne).
-  Keďže sa koreň pri štarte zostavuje nanovo, reštart je spôsob, akým sa
-  zariadenie samo opravuje.
+  (`Persistent=true`, takže zariadenie, ktoré bolo vypnuté, sa reštartuje po
+  zapnutí). Keďže sa koreň pri štarte zostavuje nanovo, reštart je spôsob, akým
+  sa zariadenie samo opravuje.
 
 ### Kanály vydaní {#release-channels}
 
@@ -501,18 +495,17 @@ zariadenie sleduje denný kanál, potom týždenný. „Každá zmena“ (`main`
 sleduje samotnú vetvu `main`, skontrolovanú alebo nie, a slúži na testovanie
 LosOS.
 
-Pull request s menovkou `hotfix` sa dostane do každého kanála v ten istý
-deň. Po jeho zlúčení ho bot prenesie (cherry-pick) do každého kanála, ktorý
-ho ešte nemá, na výsledku prebehne CI a nahranie do cache a kanál sa posunie,
-keď prejdú. Zariadenia si ho vezmú pri najbližšej aktualizácii o 03:00.
-Hotfix nesie to, čo je v tomto repozitári: vlastný kód LosOS, jeho závislosti
-z Rustu a npm a nastavenia modulov. Oprava vnútri samotného NixOS, napríklad
-v nginx alebo v jadre, prichádza cez pin nixpkgs ako každá iná zmena.
+Pull request s menovkou `hotfix` sa dostane do každého kanála v ten istý deň.
+Po jeho zlúčení ho bot prenesie (cherry-pick) do každého kanála, ktorý ho ešte
+nemá, na výsledku prebehne CI a nahranie do cache a kanál sa posunie, keď
+prejdú. Zariadenia si ho vezmú pri najbližšej aktualizácii o 03:00. Hotfix
+obsahuje to, čo je v tomto repozitári: vlastný kód LosOS, jeho závislosti z
+Rustu a npm a nastavenia modulov. Oprava vnútri samotného NixOS, napríklad v
+nginx alebo v jadre, prichádza cez pin nixpkgs ako každá iná zmena.
 
-Prechod na pomalší kanál zariadenie nikdy nevráti späť. Každý commit v
-kanáli uvádza commit vetvy `main`, z ktorého vznikol (riadok
-`Channel-Base:`), a zariadenie si ponechá svoju verziu, kým ju kanál
-nedobehne; panel História medzitým ukazuje „Čaká sa na kanál“.
-Posuny a hotfixy robia `.github/workflows/channels.yml` a
-`.github/scripts/channels.py` a žiadny kanál sa nikdy neprepisuje vynúteným
-pushom.
+Prechod na pomalší kanál nikdy nenainštaluje staršiu verziu. Každý commit v
+kanáli uvádza commit vetvy `main`, z ktorého vznikol (riadok `Channel-Base:`),
+a zariadenie si ponechá svoju verziu, kým kanál nemá novšiu; panel História
+medzitým ukazuje „Čaká sa na kanál“. Posuny a hotfixy robia
+`.github/workflows/channels.yml` a `.github/scripts/channels.py` a žiadny kanál
+sa nikdy neprepisuje vynúteným pushom.

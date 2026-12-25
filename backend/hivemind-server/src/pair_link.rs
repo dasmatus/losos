@@ -6,39 +6,23 @@
 
 use std::time::{Duration, Instant};
 
-use losos_hivemind::codec::{Reader, Writer};
-use losos_hivemind::hybrid::SignPublic;
 use losos_hivemind::Error;
+use losos_hivemind_server_core::exchange::Introduction;
 use tokio::io::{AsyncRead, AsyncWrite};
 use tokio::sync::Mutex;
 use tokio_tungstenite::WebSocketStream;
 
 use crate::link::Session;
-use crate::pairing::{Claim, Code, Offer};
+use crate::pairing::Code;
 use crate::peers::Peer;
-use crate::public::PublicBytes;
+
+pub use losos_hivemind_server_core::exchange::Card;
 
 /// How long a shown code works.
 #[derive(Debug, Clone, Copy)]
 #[repr(u64)]
 enum Lifetime {
     Seconds = 600,
-}
-
-/// This box as the other side of a pairing learns it.
-pub struct Card<'a> {
-    pub name: &'a str,
-    pub url: &'a str,
-    pub public: &'a SignPublic,
-}
-
-impl Card<'_> {
-    fn claim(&self) -> Claim<'_> {
-        Claim {
-            name: self.name,
-            url: self.url,
-        }
-    }
 }
 
 /// The code this box is showing, if any.
@@ -81,16 +65,9 @@ impl Pairing {
         let Some((code, _)) = shown.filter(|(_, until)| Instant::now() < *until) else {
             return Err(Error::WrongId);
         };
-        let (name, url, offer) = Self::read(&asked)?;
-        let public = code.accept(Self::claim(&name, &url), &offer, false)?;
-        let mine = code.shown_offer(me.claim(), me.public.clone());
-        let reply = Self::write(me.name, me.url, &mine);
-        Session::put(&mut ws, reply).await?;
-        Ok(Peer {
-            name,
-            public: PublicBytes::encode(&public),
-            url,
-        })
+        let peer = Introduction::decode(&asked)?.accept(&code, false)?;
+        Session::put(&mut ws, me.shown(&code).encode()).await?;
+        Ok(peer)
     }
 
     /// Type `code` toward a box that shows it; the peer to pin.
@@ -102,40 +79,7 @@ impl Pairing {
         me: &Card<'_>,
         code: &Code,
     ) -> Result<Peer, Error> {
-        let ask = Self::write(
-            me.name,
-            me.url,
-            &code.typed_offer(me.claim(), me.public.clone()),
-        );
-        Session::put(&mut ws, ask).await?;
-        let (name, url, offer) = Self::read(&Session::take(&mut ws).await?)?;
-        let public = code.accept(Self::claim(&name, &url), &offer, true)?;
-        Ok(Peer {
-            name,
-            public: PublicBytes::encode(&public),
-            url,
-        })
-    }
-
-    fn claim<'a>(name: &'a str, url: &'a str) -> Claim<'a> {
-        Claim { name, url }
-    }
-
-    fn write(name: &str, url: &str, offer: &Offer) -> Vec<u8> {
-        let mut w = Writer::default();
-        w.bytes(name.as_bytes());
-        w.bytes(url.as_bytes());
-        w.bytes(&offer.encode());
-        w.0
-    }
-
-    fn read(bytes: &[u8]) -> Result<(String, String, Offer), Error> {
-        let mut r = Reader(bytes);
-        let text = |b: &[u8]| String::from_utf8(b.to_vec()).map_err(|_| Error::Malformed);
-        let name = text(r.bytes()?)?;
-        let url = text(r.bytes()?)?;
-        let offer = Offer::decode(r.bytes()?)?;
-        r.end()?;
-        Ok((name, url, offer))
+        Session::put(&mut ws, me.typed(code).encode()).await?;
+        Introduction::decode(&Session::take(&mut ws).await?)?.accept(code, true)
     }
 }

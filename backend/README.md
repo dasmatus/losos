@@ -15,9 +15,7 @@ it and this README disagree, `schema.json` and the code are right.
 ```
 src/
   lib.rs          crate docs and module wiring
-  model.rs        Mode, RebuildState, Rebuild, State, Settings
   losos.rs        the Losos effect trait + generic command handlers
-  overrides.rs    parsing and rendering the two Nix files (pure)
   fake.rs         in-memory Losos, for tests
   io_backend.rs   the real Losos: files, environment, paths
   supervisor.rs   rebuild spawning, polling and outcome recording
@@ -28,16 +26,24 @@ src/
   installer_io.rs the installer's effects, and its entry point
   plugin/         where the plugins load from; the host is common's losos-plugin-host
   bin/            the two binaries
+state-core/       the state, settings, storage and configuration rules (no_std)
+states/           every state and status word as one enum (no_std)
+installer-core/   the installer's rules with no I/O: screens, unlock, target file (no_std)
+edge-core/        what the box concludes about edges, and what needs one (no_std)
+market-core/      the box's half of the market, and its escrow and coin keys (no_std)
+mesh-core/        the seals on the mesh's configuration, and vouched people (no_std)
+agents-core/      the API as MCP tools, and what each agent was granted (no_std)
+owner-core/       schizo mode's wipe orders, and the claim's receipt (no_std)
 plugins/          lososd's plugins (their SDK and the WIT contract are common's)
 ```
 
 The `cmd_*` handlers in `losos.rs` (state, change, status, settings, apply,
-claim, grow, password, recovery, app search) are generic over the `Losos`
-trait and know nothing about paths, systemd, D-Bus or HTTP. `io_backend`
-implements the trait for real; `fake` implements it in memory for tests. The
-installer follows the same pattern with `Install`, `plan_install` and
-`execute`: the plan is data, so tests check the order of destructive steps
-without touching a disk.
+claim, grow, password, recovery, app search) are generic over the `Losos` trait
+and contain no code for paths, systemd, D-Bus or HTTP. `io_backend` implements
+the trait for real; `fake` implements it in memory for tests. The installer
+follows the same pattern with `Install`, `plan_install` and `execute`: the plan
+is data, so tests check the order of destructive steps without writing to a
+disk.
 
 ## Build and test
 
@@ -47,7 +53,7 @@ cargo clippy --manifest-path backend/Cargo.toml --all-targets -- -D warnings
 nix build .#losos-ctl               # doCheck = false: builds only, no tests
 ```
 
-The VM tests are the acceptance gate. CI cannot run them, so run them locally
+The VM tests must pass before a change is accepted. CI cannot run them, so run them locally
 before changing the daemon or the installer:
 
 ```sh
@@ -86,7 +92,7 @@ directory.
 - **`disko` runs with `--yes-wipe-all-disks`.** Otherwise it prompts on stdin,
   reads EOF and aborts.
 - **The installer deletes `.git` from its flake clone.** Nix's git fetcher only
-  sees tracked files, and `install-target.nix` is written into the clone
+  reads tracked files, and `install-target.nix` is written into the clone
   afterwards. With `.git` present it would be ignored and the install would
   target the default disk.
 - **The keyfile is copied to `/mnt/etc/keys` before `nixos-install`.** The

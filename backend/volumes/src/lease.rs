@@ -2,36 +2,14 @@
 //! them go. A copy counts its writer as gone once it has not heard from it
 //! for the lease, so this waits neither for a catch-up nor for a flush.
 
-use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Duration;
 
 use futures_util::future::join_all;
+use losos_volumes_core::clock::Clock as _;
 
 use crate::link::Link;
-use crate::message::{Holder, Request};
+use crate::message::Request;
 use crate::writer::Writer;
-
-/// Who writes the volume and since which epoch. Clones share it, so what
-/// keeps the lease has a new epoch as soon as the writer moves to it.
-#[derive(Debug, Clone)]
-pub(crate) struct Claim(Arc<Mutex<Holder>>);
-
-impl Claim {
-    pub(crate) fn new(holder: Holder) -> Self {
-        Self(Arc::new(Mutex::new(holder)))
-    }
-
-    pub(crate) fn get(&self) -> Holder {
-        let holder = self.0.lock().unwrap_or_else(PoisonError::into_inner);
-        holder.clone()
-    }
-
-    /// Move to `epoch`, before any copy is asked to promise it.
-    pub(crate) fn raise(&self, epoch: u32) {
-        let mut holder = self.0.lock().unwrap_or_else(PoisonError::into_inner);
-        holder.epoch = epoch;
-    }
-}
 
 impl<Port: Link> Writer<Port> {
     /// Keep the lease and the copies, each every `pause`, until the volume
@@ -39,13 +17,13 @@ impl<Port: Link> Writer<Port> {
     pub async fn keep(&self, pause: Duration) {
         let tending = async {
             loop {
-                tokio::time::sleep(pause).await;
+                Port::Clock::rest(pause).await;
                 self.tend().await;
             }
         };
         let renewing = async {
             while !self.is_over() {
-                tokio::time::sleep(pause).await;
+                Port::Clock::rest(pause).await;
                 self.renew().await;
             }
         };

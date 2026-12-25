@@ -240,13 +240,8 @@ impl Hub {
                     self.merge_outside(&doc, &mut sync, &etag).await;
                 }
                 () = idle => {
-                    if doc.room.peers() == 0 {
-                        let mut docs = self.docs();
-                        // Nobody joined between the check and the lock.
-                        if doc.room.peers() == 0 {
-                            docs.remove(&doc.key);
-                            break;
-                        }
+                    if self.close_if_empty(&doc) {
+                        break;
                     }
                 }
             }
@@ -259,7 +254,8 @@ impl Hub {
         let hub = self.clone();
         let key = doc.key.clone();
         let Some(s) = sync.as_mut() else {
-            let _ = tokio::task::spawn_blocking(move || hub.write_state(&key, &state, None)).await;
+            let copy = doc.clone();
+            let _ = tokio::task::spawn_blocking(move || hub.save_copy(&copy, &state)).await;
             return;
         };
         if text == s.text {
@@ -351,34 +347,6 @@ impl Hub {
         }
         Ok(())
     }
-
-    /// The owner's file ids of every copy this box keeps for a share.
-    pub fn copies_of(&self, share: &str) -> Vec<FileId> {
-        let Ok(entries) = std::fs::read_dir(&self.dir) else {
-            return Vec::new();
-        };
-        entries
-            .filter_map(Result::ok)
-            .filter_map(|e| DocKey::copy_named(share, e.file_name().to_str()?))
-            .collect()
-    }
-
-    /// Forget every copy of a share: it was taken back. What was in them is
-    /// gone from this box.
-    pub fn drop_copies(&self, share: &str) {
-        let mut files = self.copies_of(share);
-        files.extend(self.docs().keys().filter_map(|k| match k {
-            DocKey::Copy(s, f) if s == share => Some(*f),
-            _ => None,
-        }));
-        for f in files {
-            let key = DocKey::Copy(share.to_string(), f);
-            if let Some(doc) = self.docs().remove(&key) {
-                doc.room.close_all();
-            }
-            let _ = std::fs::remove_file(self.path(&key, "ydoc"));
-        }
-    }
 }
 
 fn atomic_write(path: &Path, bytes: &[u8]) -> io::Result<()> {
@@ -386,6 +354,9 @@ fn atomic_write(path: &Path, bytes: &[u8]) -> io::Result<()> {
     std::fs::write(&tmp, bytes)?;
     std::fs::rename(tmp, path)
 }
+
+mod closing;
+mod copies;
 
 #[cfg(test)]
 mod tests;

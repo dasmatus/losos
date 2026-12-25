@@ -12,7 +12,6 @@
 //! to link it and to write it to close it. The work runs on a thread of its
 //! own: a push never waits for it.
 
-use super::refs::{references, Reference, Target};
 use super::store::{Actor, Change, Mention, Ticket};
 use super::Category;
 use crate::forge::auth::Caller;
@@ -20,6 +19,8 @@ use crate::forge::db::{Permission, Repo, User};
 use crate::forge::events::{self, Event};
 use crate::forge::server::State;
 use actix_web::web;
+use losos_forge_core::tracker::records::WorkflowState;
+use losos_forge_core::tracker::refs::{Reference, Target};
 use std::sync::mpsc;
 
 /// How many commits of one push are read for references.
@@ -110,14 +111,9 @@ fn close(state: &State, t: &Ticket, actor: &Actor) -> anyhow::Result<bool> {
     let Some(done) = state.store.first_state(t.project_id, Category::Done)? else {
         return Ok(false);
     };
-    state.store.change_ticket(
-        t.id,
-        &Change {
-            state_id: Some(done.id),
-            ..Change::default()
-        },
-        actor,
-    )?;
+    state
+        .store
+        .change_ticket(t.id, &Change::to_state(done.id), actor)?;
     super::announce(&state.store, t, "closed", &actor.name);
     Ok(true)
 }
@@ -136,7 +132,7 @@ fn pushed(
     let on_default = branch == repo.default_branch;
     let dir = state.config.repo_path(&repo.owner, &repo.name);
     // A new branch: only what the default branch does not have yet.
-    let from = match (before != events::ZERO).then_some(before) {
+    let from = match (before != losos_forge_core::paths::CommitId::none()).then_some(before) {
         Some(f) => Some(f.to_string()),
         None if !on_default => state
             .git
@@ -149,7 +145,7 @@ fn pushed(
     // Oldest first, so the history reads in the order things happened.
     for c in commits.iter().rev() {
         let message = format!("{}\n\n{}", c.subject, c.body);
-        for Reference { target, closes } in references(&message) {
+        for Reference { target, closes } in Reference::all_in(&message) {
             let Some((t, p)) = resolve(state, repo, &target, &caller)? else {
                 continue;
             };
@@ -188,23 +184,7 @@ fn pull(state: &State, repo: &Repo, action: &str, number: i64) -> anyhow::Result
     let actor = Actor::of(&author);
     match action {
         "opened" | "reopened" | "synchronize" | "edited" => {
-            let mut refs = references(&format!("{}\n\n{}", pr.title, pr.body));
-            // `los-12-backup` and `matus/LOS-12` name an issue too.
-            if let Some(branch) = pr.head_branch.as_deref() {
-                let leaf = branch.rsplit(['/', ':']).next().unwrap_or(branch);
-                let mut parts = leaf.split(['-', '_']);
-                if let (Some(k), Some(n)) = (parts.next(), parts.next()) {
-                    if let Some((k, n)) = super::parse_key(&format!("{k}-{n}")) {
-                        let t = Target::Key(k, n);
-                        if !refs.iter().any(|r| r.target == t) {
-                            refs.push(Reference {
-                                target: t,
-                                closes: false,
-                            });
-                        }
-                    }
-                }
-            }
+            let refs = Reference::of_pull(&pr.title, &pr.body, pr.head_branch.as_deref());
             let mut linked = false;
             for Reference { target, closes } in refs {
                 let Some((t, p)) = resolve(state, repo, &target, &caller)? else {
@@ -223,26 +203,12 @@ fn pull(state: &State, repo: &Repo, action: &str, number: i64) -> anyhow::Result
                     },
                     &actor,
                 )?;
-                if p >= Permission::Write
-                    && matches!(t.state.category, Category::Backlog | Category::Unstarted)
-                {
+                if p >= Permission::Write && t.state.category.waits() {
                     let flow = state.store.workflow(t.project_id)?;
-                    let review = flow
-                        .iter()
-                        .find(|s| {
-                            s.category == Category::Started
-                                && s.name.eq_ignore_ascii_case("in review")
-                        })
-                        .or_else(|| flow.iter().find(|s| s.category == Category::Started));
-                    if let Some(review) = review {
-                        state.store.change_ticket(
-                            t.id,
-                            &Change {
-                                state_id: Some(review.id),
-                                ..Change::default()
-                            },
-                            &actor,
-                        )?;
+                    if let Some(review) = WorkflowState::review(&flow) {
+                        state
+                            .store
+                            .change_ticket(t.id, &Change::to_state(review.id), &actor)?;
                     }
                 }
             }

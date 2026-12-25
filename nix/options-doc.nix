@@ -12,7 +12,7 @@
 #   * modules/config-repo.nix evaluates it against the box's own
 #     configuration and writes /etc/losos/options.json, which lososd serves
 #     at GET /api/options with the current overrides.nix assignments joined
-#     in (backend/src/options.rs). The document therefore describes the
+#     in (backend/state-core/src/options.rs). The document therefore describes the
 #     modules the box actually runs, and `current` is what the last rebuild
 #     merged.
 #   * flake.nix evaluates it against the published `install` configuration,
@@ -134,12 +134,12 @@ let
 
   isDangerous = name: lib.any (p: name == p || lib.hasPrefix "${p}." name) dangerous;
 
-  # Options that take effect only while another (a bool) is on. The pane
-  # greys the row and says so while that one is off in the draft. The value
-  # still saves; it just does nothing until the gate opens. Each pair is
-  # enforced in the modules, not here (modules/cluster.nix for the first).
+  # Options that take effect only while another (a bool) is on. The pane greys
+  # the row and says so while that one is off in the draft. The value still
+  # saves. The modules enforce each pair (modules/cluster.nix for the first).
   needs = {
     "vms.host" = "sharingMyStorage";
+    "t3code.enable" = "vms.host";
     "inference.lend.enable" = "edgeGateway.tunnel.enable";
     # The Order button buys from the official edge's catalogue.
     "lab.ordering.enable" = "edgeGateway.tunnel.enable";

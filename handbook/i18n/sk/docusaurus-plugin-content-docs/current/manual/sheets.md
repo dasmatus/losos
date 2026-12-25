@@ -9,18 +9,23 @@ slug: /manual/sheets
 LosOS Sheets je tabuľka, ktorá je zároveň databázou. V LosOS Cloude
 na `https://<adresa>/cloud/files` vyberte v ponuke **Nové** položku **Nový zošit**; otvorí sa na
 `/sheets` s novým zošitom vybratým. Vyhľadávanie v boxe nájde LosOS Sheets a
-vaše zošity podľa mena. Úprava v tabuľke je zápis do databázy a zmena
-v súbore sa v tabuľke ukáže pri ďalšom načítaní.
+vaše zošity podľa mena. Úprava v tabuľke je zápis do databázy a ostatní
+ju uvidia, keď tabuľku nabudúce načítajú.
 
 ![LosOS Sheets s otvoreným zošitom "Household budget" na liste "Costs"; karty pásu Súbor, Domov, Upraviť, Vložiť, Formát, Dáta, Zobrazenie a Pomoc sú nad mriežkou so stĺpcami Item (text), Qty (number), Price (number) a Subtotal (formula), šiestimi riadkami nákladov a riadkom Total. Vybraná je bunka Subtotal prvého riadku a Formulačný riadok ukazuje =Qty*Price.](@site/docs/img/sheets-grid-sk.png)
 
 ## Zošity, listy a stĺpce
 
-Zošit je databáza SQLite (čitateľná pre libSQL) v
+Zošit je jeden databázový súbor vo formáte SQLite, uložený v
 `/var/lib/losos-sheets`. Každý list v ňom je skutočná SQL tabuľka: stĺpce sú
 typované polia a riadky sú záznamy. Pole môže byť `text`, `number`,
 `boolean`, `date`, `formula` alebo `mdx`. Názvy, ktoré poliam dáte, sú len
 dáta; SQL stĺpce mají vygenerované názvy, aby sa z názvu nemohol stať príkaz.
+
+Zošity na zariadení číta a zapisuje databázový engine od firmy Turso. Beží
+priamo v LosOS Sheets a firme Turso nič neposiela. Zošit, ktorý staršia
+verzia vytvorila pomocou SQLite, sa prevezme, keď ho LosOS Sheets prvýkrát
+načíta. Starý súbor zostane vedľa neho ako `<workbook-id>.db.before-turso`.
 
 Použite **New workbook**, **Add sheet** a **Add column**. Bunka sa uloží,
 keď opustíte jej pole.
@@ -53,7 +58,7 @@ Vzorec `.xls` sa importuje ako uložená hodnota, lebo tento formát ukladá
 tokeny namiesto zdroja; uložte ako `.xlsx`, aby sa vzorce previedli. Súbor
 s viac ako 2 000 000 bunkami alebo s viac ako 256 MB po rozbalení sa odmietne.
 
-Rovnaká cesta je aj príkaz na zariadení:
+Rovnaký import je aj príkaz na zariadení:
 
 ```sh
 losos-sheets import-excel budget.xlsx --root /var/lib/losos-sheets --name Budget
@@ -91,7 +96,7 @@ načíta späť. Súbor `.sheets` je archív `tar.xz` s tromi položkami:
 | Položka | Obsah |
 | ------- | ----- |
 | `manifest.json` | verzia formátu, názov zošita a id listov |
-| `workbook.db` | databáza SQLite/libSQL |
+| `workbook.db` | databáza, ktorú otvorí aj SQLite |
 | `document.mdx` | všetky bunky MDX s listom, stĺpcom a riadkom |
 
 Na zariadení:
@@ -101,11 +106,18 @@ losos-sheets export <id-zošita> --root /var/lib/losos-sheets --out budget.sheet
 losos-sheets import-sheets budget.sheets --root /var/lib/losos-sheets
 ```
 
-Import je zámerne úzky. Archív sa odmietne, ak položka nemá jedno z troch
-mien, je absolútna alebo obsahuje `..`, nie je bežný súbor alebo prekročí
-limity veľkosti a počtu položiek. Databáza sa pred zápisom skontroluje na
-hlavičku SQLite a každá bunka MDX prejde sanitizérom. Nič zo súboru sa
-nespustí.
+Import zámerne prijíma len archívy v tejto podobe. Archív sa odmietne, ak
+položka nemá jedno z troch mien, je absolútna alebo obsahuje `..`, nie je
+bežný súbor alebo prekročí limity veľkosti a počtu položiek. Databáza sa pred
+zápisom skontroluje na hlavičku SQLite a každá bunka MDX prejde sanitizérom.
+Nič zo súboru sa nespustí. Poškodená databáza alebo databáza, ktorú iný
+program vytvoril s `auto_vacuum`, sa odmietne a žiadny zošit z nej nevznikne.
+
+Bunku MDX skontrolujete v termináli takto:
+
+```sh
+losos-sheets render-mdx cell.mdx
+```
 
 Modul je predvolene zapnutý (`losos.sheets.enable`). Beží ako neprivilegovaný
 používateľ `losos-sheets` na Unix sokete, ktorý vie otvoriť len skupina nginx,

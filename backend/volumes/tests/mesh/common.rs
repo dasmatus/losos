@@ -12,6 +12,7 @@ use losos_volumes::message::{Holder, Message, Reply, Request};
 use losos_volumes::record::Record;
 use losos_volumes::shelf::Shelf;
 use losos_volumes::store::Store;
+use losos_volumes::timer::Timer;
 use losos_volumes::writer::Writer;
 
 /// One box: its copies, and whether it is off.
@@ -45,6 +46,8 @@ impl Wire {
 }
 
 impl Link for Wire {
+    type Clock = Timer;
+
     fn box_name(&self) -> &str {
         &self.to.name
     }
@@ -112,15 +115,13 @@ impl Mesh {
         self.dir.path()
     }
 
-    /// The stamp and place of every block the copy on `name` has, read from
-    /// its files as a power cut would leave them: the shelf keeps them open.
+    /// The stamp and place of every block in the copy's files on `name`.
     pub(crate) fn stamps(&self, name: &str) -> Vec<(Version, u64)> {
         let left = tempfile::tempdir().expect("dir");
         for file in ["db.volume", "db.volume-wal"] {
             let from = self.folder().join(name).join(file);
-            if from.exists() {
-                std::fs::copy(from, left.path().join(file)).expect("its files");
-            }
+            // There may be no log; without its tables the copy will not open.
+            std::fs::copy(from, left.path().join(file)).ok();
         }
         let mut store = Store::open(&left.path().join("db.volume")).expect("a copy");
         store.be_whole().expect("all of it");
@@ -185,7 +186,7 @@ impl Mesh {
 }
 
 impl Host {
-    fn at(dir: &Path, at: usize, lease: Duration) -> Arc<Self> {
+    pub(crate) fn at(dir: &Path, at: usize, lease: Duration) -> Arc<Self> {
         let name = format!("box{at}");
         let root = dir.join(&name);
         std::fs::create_dir(&root).expect("folder");

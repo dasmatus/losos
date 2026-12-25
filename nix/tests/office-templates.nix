@@ -1,5 +1,5 @@
 # nixos-test-vms config for the store's document templates
-# (backend/src/store/templates.rs, admin-ui/app/src/store/templates-page.tsx)
+# (backend/store-core/src/templates.rs, admin-ui/app/src/store/templates-page.tsx)
 # and the letter blocks LosOS Office places by the template's `letter:` keys
 # (admin-ui/app/src/cloud/office/paper/letter.ts).
 #
@@ -26,7 +26,7 @@ let
   lososPkgs = import ../packages.nix { inherit pkgs; };
   screens = import ./screens { inherit pkgs; };
   after = before == null;
-  templates = ../../backend/src/store/templates;
+  templates = ../../backend/store-core/src/templates;
 
   ui = import ./admin-ui-without-lab.nix (
     lososPkgs.losos-admin-ui.overrideAttrs (_: lib.optionalAttrs (!after) { src = before; })

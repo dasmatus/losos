@@ -134,7 +134,7 @@ async function window(browser, who: { base: string; name: string; password: stri
     colorScheme: "dark",
     locale: "en-US",
     timezoneId: "Europe/Bratislava",
-    reducedMotion: "reduce",
+    reducedMotion: "reduce", ignoreHTTPSErrors: true, // the boxes signed their own
   });
   // An emulated laptop loading the whole bundle takes longer than
   // Playwright's 30 s default for a page load.
@@ -418,7 +418,7 @@ const cfg = {
 };
 const strict = phase !== "before";
 const browser = await chromium.launch({
-  args: [`--ignore-certificate-errors-spki-list=${cfg.certs.map(spkiPin).join(",")}`],
+  args: [`--ignore-certificate-errors-spki-list=${(await Promise.all(cfg.certs.map(spkiPin))).join(",")}`],
 });
 const problems: string[] = [];
 const s = await Shots.open(out, { commit: cfg.commit ?? "", test: cfg.test ?? "" });

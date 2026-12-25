@@ -14,9 +14,10 @@
 //! Ollama on loopback), so the code never leaves the box and no second
 //! model takes memory. A 4 GiB box runs Qwen2.5-Coder 1.5B, which reads a
 //! diff well enough to describe it but cannot tell a bug from a good line
-//! on its own, so the review is driven by the box: [`checks`] points out
-//! the bug shapes it can be sure of, the model is asked short questions
-//! with a fixed answer shape ([`review`]), and whatever the model says
+//! on its own, so the review is driven by the box
+//! (`losos_forge_core::reviewer`): its checks point out the bug shapes
+//! it can be sure of, the model is asked short questions
+//! with a fixed answer shape, and whatever the model says
 //! about a line that the diff does not show is dropped. A larger model
 //! (7B on 8 GiB) finds bugs of its own through the same questions.
 //!
@@ -24,10 +25,7 @@
 //! people's boxes.
 
 pub mod api;
-pub mod checks;
 pub mod jobs;
 pub mod model;
-pub mod patch;
-pub mod review;
 pub mod think;
 pub mod worker;

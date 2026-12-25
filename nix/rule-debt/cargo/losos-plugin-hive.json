@@ -1,0 +1,8 @@
+{
+  "backend/plugins/hive/src/typed.rs": {
+    "open-field": 2
+  },
+  "backend/plugins/hive/src/view.rs": {
+    "open-field": 8
+  }
+}
