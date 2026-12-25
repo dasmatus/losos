@@ -55,14 +55,16 @@ export interface LookLimitsVeil {
 }
 
 export interface LookPatchInput {
+  /** The one there now stays when left out. */
   background?: LookPatchBackgroundInput | null;
+  /** 20 to 90: percent of the theme's ground colour over the picture. The one there now stays when left out. */
   veil?: number | null;
 }
 
 export interface LookPatchBackgroundInput {
   /** none or shipped. */
   kind: string;
-  /** Which shipped picture. */
+  /** For shipped: tide, grid, dusk or pixels. */
   name?: string | null;
 }
 

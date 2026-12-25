@@ -7,6 +7,7 @@ export interface Pins {
 }
 
 export interface Pin {
+  /** tile, app, file, repo, issue or project. The keys of the other kinds are null. */
   kind: string;
   app: string | null;
   release: string | null;

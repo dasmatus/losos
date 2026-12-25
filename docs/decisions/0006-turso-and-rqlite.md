@@ -24,29 +24,55 @@ link.
 
 - An existing file is taken over where it lies: the format is the same.
   `Open::carry` keeps the old file as `<file>.before-turso` first and has
-  the engine check the original before anything is written.
+  the engine check the original before anything is written. A file taken
+  over again, after a restore, is kept beside the first under a number.
 - The engine damages a file made with `auto_vacuum` when it writes to it,
   so `losos-db` opens one for reading only. Its rows go into a new file.
 - The engine has no FTS3, FTS4 or FTS5. A file with such a table cannot be
   used, and text search needs Turso's own index (the feature `search`).
 - One process owns a file unless all of them open it with `Open::shared`.
   SQLite and Turso must not have one file open together, so a backup is
-  taken with `losos-db copy` and not with `sqlite3`.
+  taken with `losos-db copy` and not with `sqlite3`. SQLite would delete
+  the log, new rows and all, when it closes. So `Open::shared` holds a lock
+  SQLite waits for, and neither it nor `Open::carry` starts while another
+  process has the file open with SQLite (`backend/db/tests/sqlite_at_work.rs`).
+- A box may go back to an older version, whose SQLite writes a log of its
+  own, and forward again. The engine's note about the log (`-tshm`) then
+  describes the wrong one, and by it the engine drops the older version's
+  rows. So the first to open a file throws the note away
+  (`backend/db/tests/rollback.rs`).
 - `VACUUM INTO` beside another process that writes can mix two moments:
-  one table without a change, a later one with it. `Open::copy` reads the
-  bytes under the write lock instead and runs the command on those. A 1 GB
-  file holds writers up for under a second. A file its service opened
-  without `Open::shared` is refused.
+  one table without a change, a later one with it. It also stops at a page
+  or a table the engine cannot read. `Open::copy` reads the bytes under the
+  write lock and folds the log in itself, so a damaged file is copied as it
+  is, and `losos-db copy` says so and ends with 3, so that a backup can keep
+  its older snapshots. A 1 GB file holds writers up for under a
+  second. A file its service opened without `Open::shared` is refused.
 - Processes that share a file open it one at a time, under a lock on its
   folder, and the first gives a new file its first page. Without that the
   engine can call the file damaged, or lose rows kept while two processes
   each made a first page (`backend/db/tests/crowd.rs`).
+- The engine syncs a file and its log but not their folder, so a power cut
+  could take a new file with its rows. Every open that may write ends by
+  syncing the folder (`backend/db/tests/names.rs`).
 - Tables are opened by the account that owns them, never by root. The
   backup starts as root, so it copies through `losos-copy-db`
   (`nix/copy-db.nix`), which reads the file as its owner.
-- A transaction that will write starts with
-  `TransactionBehavior::Immediate`. One that reads first and writes later
-  fails at once if another process wrote in between, however long the wait.
+- A transaction that will write starts with `Connection::write`. One that
+  reads first and writes later fails at once if another process wrote in
+  between, however long the wait. `CREATE TABLE IF NOT EXISTS` is a write
+  even when the table is there.
+- A program opens a file it keeps for itself once: a second connection is
+  refused, because closing it would drop the engine's lock. One that needs
+  more connections uses `Open::shared`.
+- Services keep their connections open. Many threads of two processes that
+  open and close one file all the time made the engine abort in 1 of 24
+  runs, with no rows lost.
+- The log is only emptied by a connection that stays open. A service that
+  opens one per request lets it grow, to 20 MB after 5,000 edits in a test,
+  so it keeps one open or empties the log itself.
+- A read-only connection makes every other connection of the same process to
+  that file read-only while it is open.
 - The engine is before 1.0, and sharing a file is experimental in it. Its
   version is pinned exactly, and `backend/db/tests/killed.rs` kills
   writers in the middle of their work to check that nothing kept is lost.

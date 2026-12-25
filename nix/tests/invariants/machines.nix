@@ -9,7 +9,7 @@
 }:
 
 let
-  places = lib.count (lib.hasInfix ":vm-") (lib.splitString "\n" mesh.lososInternal.machineTunnels);
+  places = lib.count (lib.hasInfix ":vm-") (lib.splitString "\n" mesh.lososInternal.tunnelEntries);
 in
 assert must (!mesh.lososInternal.vmHost)
   "the mesh box of this check offers machines, so it no longer shows what a box with sharing off does";

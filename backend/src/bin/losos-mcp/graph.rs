@@ -1,44 +1,41 @@
-//! One call of the box's GraphQL API, or of the log reader, as the token's
-//! person.
+//! One call of the box's GraphQL API, as the person of the token.
 
 use std::io::Write;
 use std::process::{Command, Stdio};
+use std::time::Duration;
 
 use losos_ctl::graph_text::GraphText;
+use losos_ctl::patience::Patience;
 use losos_graph::Operations;
 use serde_json::{json, Map, Value};
 
-/// Why a call has no answer.
-#[derive(Debug, Clone, PartialEq)]
-pub(crate) enum Trouble {
-    /// Nothing was asked, or nobody answered.
-    Unreached(String),
-    /// The box refused, with its status and its own words.
-    Refused { code: u16, answer: Value },
-}
+use crate::request::Request;
+use crate::trouble::Trouble;
 
-impl Trouble {
-    /// The reason, as one sentence.
-    pub(crate) fn sentence(&self) -> String {
-        match self {
-            Trouble::Unreached(why) => why.clone(),
-            Trouble::Refused { code, answer } => answer["error"]
-                .as_str()
-                .map_or_else(|| format!("HTTP {code}"), str::to_string),
-        }
-    }
+/// How much longer than the box this server waits.
+enum Slack {
+    Seconds = 15,
 }
 
 /// The box, asked as the person of a token.
+#[derive(Clone)]
 pub(crate) struct Graph {
+    /// Where it answers, as `http://<host>:<port>`.
+    address: String,
     token: String,
     operations: Operations,
 }
 
 impl Graph {
-    /// The box as `token`'s person.
+    /// This box as `token`'s person.
     pub(crate) fn with(token: &str) -> Graph {
+        Graph::at("http://127.0.0.1:8082", token)
+    }
+
+    /// The box at `address` as `token`'s person.
+    pub(crate) fn at(address: &str, token: &str) -> Graph {
         Graph {
+            address: address.to_string(),
             token: token.trim().to_string(),
             operations: GraphText::operations(),
         }
@@ -60,15 +57,23 @@ impl Graph {
 
     /// The whole answer of the field called `name`.
     pub(crate) fn field(&self, name: &str, args: &Value) -> Result<Value, Trouble> {
-        let (document, variables) = self
+        let request = self
             .operation(name, args)
             .ok_or_else(|| Trouble::Unreached(format!("the box has no field {name}")))?;
-        self.document(&document, &variables, None)
+        self.document(&request)
     }
 
-    /// The document of the field called `name`, and `args` as its variables:
+    /// The answer of a field that takes nothing and that the box has at hand.
+    pub(crate) fn briefly(&self, name: &str) -> Result<Value, Trouble> {
+        let missing = || Trouble::Unreached(format!("the box has no field {name}"));
+        let mut request = self.operation(name, &json!({})).ok_or_else(missing)?;
+        request.patience = Patience::Brief;
+        self.document(&request)
+    }
+
+    /// The request for the field called `name`, with `args` as its variables:
     /// whole as `input` where it takes one, else those it knows by name.
-    pub(crate) fn operation(&self, name: &str, args: &Value) -> Option<(String, Value)> {
+    pub(crate) fn operation(&self, name: &str, args: &Value) -> Option<Request> {
         let operation = self.operations.get(name)?;
         let known = &operation.arguments["properties"];
         let variables = if known.get("input").is_some() {
@@ -81,39 +86,29 @@ impl Graph {
                 .collect::<Map<_, _>>()
                 .into()
         };
-        Some((operation.document.clone(), variables))
+        Some(Request {
+            document: operation.document.clone(),
+            variables,
+            confirm: None,
+            patience: Patience::Usual,
+        })
     }
 
-    /// The answer of the one field `document` asks for; `confirm` is the
-    /// name of a destructive tool the person agreed to.
-    pub(crate) fn document(
-        &self,
-        document: &str,
-        variables: &Value,
-        confirm: Option<&str>,
-    ) -> Result<Value, Trouble> {
-        let body = json!({ "query": document, "variables": variables });
-        let mut call = self.curl("/api/graphql");
+    /// The answer of the one field `request` asks for.
+    pub(crate) fn document(&self, request: &Request) -> Result<Value, Trouble> {
+        let body = json!({ "query": request.document, "variables": request.variables });
+        let mut call = self.curl(request.patience);
         call.args([
             "-H",
             "Content-Type: application/json",
             "--data-binary",
             "@-",
         ]);
-        if let Some(name) = confirm {
+        if let Some(name) = &request.confirm {
             call.args(["-H", &format!("X-Losos-Confirm: {name}")]);
         }
-        let (code, answer) = Graph::send(call, &body.to_string())?;
+        let (code, answer) = Graph::send(call, &body.to_string(), request.writes())?;
         Graph::unwrap(code, answer)
-    }
-
-    /// The log reader's JSON answer to a GET of `path`.
-    pub(crate) fn logs(&self, path: &str) -> Result<Value, Trouble> {
-        let (code, answer) = Graph::send(self.curl(path), "")?;
-        if (200..300).contains(&code) {
-            return Ok(answer);
-        }
-        Err(Graph::refused(code, answer))
     }
 
     /// The value of the answer's one field, or its first error.
@@ -152,18 +147,22 @@ impl Graph {
         Trouble::Refused { code, answer }
     }
 
-    fn curl(&self, path: &str) -> Command {
+    /// A call that waits longer than the box does itself, so
+    /// that a slow answer is the box's own.
+    fn curl(&self, patience: Patience) -> Command {
+        let limit = patience.limit() + Duration::from_secs(Slack::Seconds as u64);
         let mut call = Command::new("curl");
-        call.args(["-sS", "--max-time", "30", "-w", "\n%{http_code}"])
+        call.args(["-sS", "-w", "\n%{http_code}"])
+            .args(["--max-time", &limit.as_secs().to_string()])
             .args(["-H", &format!("Authorization: Bearer {}", self.token)])
-            .arg(format!("http://127.0.0.1:8082{path}"));
+            .arg(format!("{}/api/graphql", self.address));
         call
     }
 
     /// Runs `call` with `body` on its standard input: the status code and
-    /// the answer, JSON or text.
-    fn send(mut call: Command, body: &str) -> Result<(u16, Value), Trouble> {
-        let silent = |why: &str| Trouble::Unreached(format!("the box did not answer: {why}"));
+    /// the answer, JSON or text. `writes` when it may change something.
+    fn send(mut call: Command, body: &str, writes: bool) -> Result<(u16, Value), Trouble> {
+        let silent = |why: &str| Trouble::silent(None, why);
         let mut running = call
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
@@ -179,7 +178,8 @@ impl Graph {
             .map_err(|why| silent(&why.to_string()))?;
         if !out.status.success() {
             let why = String::from_utf8_lossy(&out.stderr);
-            return Err(silent(&why.chars().take(200).collect::<String>()));
+            let ended = out.status.code().filter(|_| writes);
+            return Err(Trouble::silent(ended, &why));
         }
         let text = String::from_utf8_lossy(&out.stdout);
         let (body, code) = text.rsplit_once('\n').unwrap_or(("", &text));

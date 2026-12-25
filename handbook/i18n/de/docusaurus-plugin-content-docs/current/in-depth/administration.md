@@ -171,9 +171,10 @@ weigert sich, den Eigentümer, das eigene Konto des Aufrufers oder den letzten
 Administrator anzufassen. LosOS Login schlägt jede Person bei jeder Anfrage
 neu nach, daher erreicht eine Entfernung oder eine geänderte Gruppe auch die
 Apps beim nächsten Klick.
-Die Anmeldungen liegen in einem eigenen Redis von LosOS Login, auf einem
-Socket, den nur es öffnet, daher meldet weder ein Neustart von LosOS Login
-noch der nächtliche Neustart jemanden ab.
+Die Anmeldungen liegen in rqlite, der eigenen Datenbank von LosOS Login. Sie
+antwortet nur auf der Box selbst, über TLS und mit einem Passwort, das die Box
+sich selbst erzeugt. Weder ein Neustart von LosOS Login noch der nächtliche
+Neustart meldet jemanden ab.
 
 LosOS Cloud und LosOS Repos melden Menschen genauso an. nginx fragt LosOS
 Login und gibt die Person in drei Headern weiter, `X-Losos-Cloud-User`,
@@ -205,7 +206,7 @@ Benutzer) pflegt ihren eigenen Namen und ihr Passwort über `GET` und
 `losos.mail.domain`, macht lososd und schreibt sie bei jedem Start neu in die
 Personendatei. Authenticator-App und Passkeys hält
 LosOS Login, der eigene Anmeldedienst der Box, in seiner Datenbank unter
-`/var/lib/losos-login`, und das Geheimnis jeder App versiegelt es mit einem
+`/var/lib/losos-login-rqlite`, und das Geheimnis jeder App versiegelt es mit einem
 Schlüssel aus dem Speicher der Zugangsdaten. Der Bereich Dein Konto fügt sie
 über die eigene API von LosOS Login hinzu oder entfernt sie, nachdem die
 Person ihr Passwort noch einmal eingibt; das gilt fünf Minuten. Ein
@@ -431,16 +432,15 @@ würde restics Metadaten mitnehmen, daher wird die Klasse stattdessen im
 Bereich gewählt.
 
 Die Seite bietet auch jede Speicherbestellung an, die die Box auf dem
-[Marktplatz](/in-depth/market.md) gekauft hat, sobald ihr Volume gebunden
-ist. Backups gehen dann über die Edge, die sie verkauft hat, per restics
+[Marktplatz](/in-depth/market.md) gekauft hat, sobald ihr Volume bereit ist.
+Backups gehen dann über die Edge, die sie verkauft hat, per restics
 REST-Protokoll an `/market/storage/<order>/`, mit derselben Verschlüsselung
-wie bei einem Bucket. Die Edge öffnet das Volume nur für einen Schlüssel,
-den die Box aus ihrem Wiederherstellungscode und der Bestell-ID macht
-(`POST /api/backup/target/bought`). Weder die Edge noch die Boxen mit den
-Replikaten des Volumes können also ein Backup lesen, und eine neue Box mit
-demselben Code kann daraus wiederherstellen. Die Box speichert für dieses
-Ziel kein Geheimnis: Der Backup-Job macht den Schlüssel jedes Mal neu aus
-dem Code.
+wie bei einem Bucket. Die Edge öffnet das Volume nur für einen Schlüssel, den
+die Box aus ihrem Wiederherstellungscode und der Bestell-ID macht
+(`POST /api/backup/target/bought`). Weder die Edge noch die Box mit dem Volume
+kann also ein Backup lesen, und eine neue Box mit demselben Code kann daraus
+wiederherstellen. Die Box speichert für dieses Ziel kein Geheimnis: Der
+Backup-Job macht den Schlüssel jedes Mal neu aus dem Code.
 
 Der Bucket behält die letzten sieben. lososd führt jedes Backup und jede
 Wiederherstellung als transiente Unit `losos-backup-<job>` aus, die systemd

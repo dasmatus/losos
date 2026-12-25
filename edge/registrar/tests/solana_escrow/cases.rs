@@ -4,7 +4,7 @@
 
 use serde_json::{json, Value};
 
-use super::common::{Edge, KubeStub, GOOD_TOKEN, OTHER_TOKEN};
+use super::common::{Edge, Mesh, GOOD_TOKEN, OTHER_TOKEN};
 use super::{
     auth, check_final, confirm, initialize, mesh, order, parse, pay, pay_into, purchase,
     register_boxes, rpc, set_payout, start, validator, with, Wallet, CLONE, PROGRAM, RELEASER_KEY,
@@ -21,18 +21,18 @@ pub(super) struct World<'a> {
     pub(super) buyer: &'a Wallet,
     pub(super) seller: &'a Wallet,
     pub(super) treasury: &'a Wallet,
-    pub(super) kube: &'static KubeStub,
+    pub(super) swarm: &'static Mesh,
 }
 
 impl World<'_> {
-    pub(super) async fn start(&self, tag: &str, state: Option<&Value>, kube: &KubeStub) -> Edge {
+    pub(super) async fn start(&self, tag: &str, state: Option<&Value>, swarm: &Mesh) -> Edge {
         start(
             tag,
             &self.url,
             &self.genesis,
             &self.treasury_address,
             state,
-            kube,
+            swarm,
         )
         .await
     }
@@ -77,7 +77,7 @@ async fn only_a_final_program(world: &World<'_>) {
 /// Until the treasury makes its config, the program takes no deposit, and
 /// an order needs both boxes' escrow keys first. The edge and the invoice.
 async fn no_deposit_without_config(world: &World<'_>, releaser: &[u8; 32]) -> (Edge, Value) {
-    let edge = world.start("sol-escrow", None, world.kube).await;
+    let edge = world.start("sol-escrow", None, world.swarm).await;
     set_payout(&edge, world.seller).await;
     let listing = json!({ "kind": "storage", "unit_price": 5, "capacity": 100 });
     let (status, body) = edge
@@ -165,7 +165,7 @@ async fn usdc_on_solana_is_held_in_the_escrow_program() {
         buyer: &buyer,
         seller: &seller,
         treasury: &treasury,
-        kube: mesh().await,
+        swarm: mesh().await,
     };
     only_a_final_program(&world).await;
     let (edge, invoice) = no_deposit_without_config(&world, &releaser.address()).await;

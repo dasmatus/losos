@@ -3,6 +3,8 @@
 //! engine's reading of it is checked before anything is written.
 
 use crate::beside::Beside;
+use crate::idle::Idle;
+use crate::kept::Kept;
 use crate::{Open, Result};
 use std::fs::{self, File};
 use std::io::Write as _;
@@ -25,13 +27,13 @@ impl Open {
     /// calls this first; one does the work and the others wait.
     ///
     /// # Errors
-    /// No room to keep the old file, or one [`Open::at`] refuses, left as is.
+    /// No room for the copy, SQLite still at work, or a file refused.
     pub fn carry(&self, path: &Path) -> Result<Carried> {
         let name = Beside::of(path).named(".turso");
         if fs::metadata(&name).is_ok_and(|mark| mark.len() > 0) {
             return Ok(Carried::Already);
         }
-        Self::refuse_shrinking(path)?;
+        Self::refuse_kinds(path)?;
         // The mark is the lock too: empty until the work is done.
         let mut mark = File::options().create(true).append(true).open(&name)?;
         mark.lock()?;
@@ -40,9 +42,16 @@ impl Open {
         }
         let found = path.exists();
         if found {
+            // Nobody else here opens the file and, by closing it, gives up
+            // the lock that keeps SQLite out until the copy is whole.
+            let turn = Beside::of(path).folder()?;
+            turn.lock()?;
             Beside::of(path).give_back()?;
-            Self::keep(path)?;
-            self.clone().read_only().at(path)?.check(path)?;
+            let tables = Idle(path).hold(self.patience())?;
+            Kept::keep(&tables, path)?;
+            drop((tables, turn));
+            let look = Self::new().read_only().wait(self.patience());
+            look.at(path)?.check(path)?;
             Beside::of(path).give_back()?;
         }
         mark.write_all(b"turso\n")?;
@@ -51,20 +60,15 @@ impl Open {
         Ok(if found { Carried::Over } else { Carried::New })
     }
 
-    /// Copy the file and its log beside it. Each copy takes its name only
-    /// once it is whole.
-    fn keep(path: &Path) -> Result<()> {
-        let beside = Beside::of(path);
-        for (from, to) in [("-wal", ".before-turso-wal"), ("", ".before-turso")] {
-            let (from, to) = (beside.named(from), beside.named(to));
-            if to.exists() || !from.exists() {
-                continue;
-            }
-            let part = Beside::of(&to).named(".part");
-            fs::copy(&from, &part)?;
-            File::open(&part)?.sync_all()?;
-            fs::rename(&part, &to)?;
+    /// Look at the file before anything is made beside it. Others in this
+    /// program wait, since closing it gives their locks up as well.
+    fn refuse_kinds(path: &Path) -> Result<()> {
+        let turn = Beside::of(path).folder()?;
+        turn.lock()?;
+        Idle(path).refuse_kept_here()?;
+        if path.exists() {
+            Self::refuse_shrinking(&File::open(path)?, path)?;
         }
-        Ok(beside.folder()?.sync_all()?)
+        Ok(())
     }
 }

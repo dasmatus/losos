@@ -9,7 +9,7 @@ extend type Query {
 
 extend type Mutation {
   "Send a problem report off the box to LosOS's developers."
-  problemSend(id: String!, input: ProblemSendInput): ProblemSending! @route(is: "POST /api/problems/{id}/send")
+  problemSend(id: String!, input: ProblemSendInput!): ProblemSending! @route(is: "POST /api/problems/{id}/send")
   "Cancel sending a problem report."
   problemCancel(id: String!): ProblemSending! @route(is: "POST /api/problems/{id}/cancel")
   "Dismiss a problem."
@@ -93,5 +93,6 @@ type ProblemSending {
 input ProblemSendInput {
   "The digest of the report the person read; nothing else is sent in its place."
   digest: String!
+  "A note in the person's own words, sent with the report."
   note: String
 }
