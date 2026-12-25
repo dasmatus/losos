@@ -6,6 +6,24 @@ use crate::moment::Moment;
 use crate::refusal::Refusal;
 
 impl<Now: Moment> Calls<Now> {
+    /// `pid`, who must be `user`, starts (`on`) or stops streaming call `id`.
+    /// Stopping is never refused, and a stop from anyone else changes nothing.
+    /// # Errors
+    /// Why the call does not go live.
+    pub fn stream(
+        &mut self,
+        id: &CallId,
+        pid: ParticipantId,
+        user: &UserId,
+        on: bool,
+    ) -> Result<(), Refusal> {
+        if on {
+            return self.go_live(id, pid, user);
+        }
+        self.end_live(id, pid);
+        Ok(())
+    }
+
     /// Mark `pid`, who must be `user` in call `id`, as streaming the call.
     /// # Errors
     /// Among others, when a second member asks before the first stops.

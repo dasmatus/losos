@@ -34,10 +34,7 @@ impl Progress<'_> {
         std::thread::spawn(move || {
             while !done.load(Ordering::Relaxed) {
                 std::thread::sleep(Duration::from_secs(2));
-                let sent = Report {
-                    log: take_chunk(&buf),
-                    ..Report::default()
-                };
+                let sent = Report::piece(take_chunk(&buf));
                 match report(&socket, &kind, &id, &sent) {
                     Ok(true) => stop.store(true, Ordering::Relaxed),
                     Ok(false) => {}
@@ -52,11 +49,10 @@ impl Progress<'_> {
         loop {
             let chunk = take_chunk(buf);
             let last = buf.lock().map_or(true, |left| left.is_empty());
-            let end = Report {
-                log: chunk,
-                state: last.then_some(state),
-                exit_code: last.then_some(i64::from(state != State::Success)),
-                outputs: last.then(|| outputs.clone()),
+            let end = if last {
+                Report::last(chunk, state, outputs)
+            } else {
+                Report::piece(chunk)
             };
             let mut tries = 0;
             while let Err(err) = report(self.socket, &self.work.kind, &self.work.id, &end) {

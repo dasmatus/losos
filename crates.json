@@ -49,7 +49,7 @@
       "path": "backend/logs-core",
       "fmt": true,
       "test": true,
-      "why": "The log reader's rules: who may read, and what lososd answered. no_std + alloc; backend/src/logs does the I/O."
+      "why": "The log reader's question to lososd and how it reads the answer. no_std + alloc; backend/src/logs does the I/O."
     },
     {
       "path": "backend/db",

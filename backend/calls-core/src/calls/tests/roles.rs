@@ -106,3 +106,39 @@ fn one_member_streams_a_call_at_a_time() {
     calls.leave(2, now);
     assert_eq!(calls.get(&Sample::call(1)).unwrap().live, None);
 }
+
+#[test]
+fn a_stop_from_someone_else_leaves_the_stream_on() {
+    let mut calls = Sample::book("b");
+    let (call, eva, jan) = (
+        Sample::call(1),
+        Sample::user("@eva:b"),
+        Sample::user("@jan:b"),
+    );
+    calls
+        .create(
+            call.clone(),
+            eva.clone(),
+            Sample::home(),
+            Sample::people(&["@jan:b"]),
+            true,
+            Sample::now(),
+        )
+        .unwrap();
+    for (pid, user) in [(1, &eva), (2, &jan)] {
+        calls
+            .admit(&call, pid, user.clone(), "D", Sample::now())
+            .unwrap();
+    }
+    assert_eq!(calls.stream(&call, 1, &eva, true), Ok(()));
+    assert_eq!(
+        calls.stream(&call, 2, &jan, true),
+        Err(Refusal::AlreadyLive)
+    );
+    assert_eq!(calls.stream(&call, 2, &jan, false), Ok(()));
+    assert_eq!(calls.get(&call).unwrap().live, Some(1));
+    assert_eq!(calls.stream(&call, 1, &eva, false), Ok(()));
+    assert_eq!(calls.get(&call).unwrap().live, None);
+    let gone = Sample::call(2);
+    assert_eq!(calls.stream(&gone, 1, &eva, false), Ok(()));
+}

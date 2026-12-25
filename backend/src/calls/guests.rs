@@ -17,10 +17,10 @@
 //! The edge knows enough to knock on the call, never enough to hear it.
 
 use anyhow::Context;
+use losos_calls_core::guest_ask::GuestAsk;
 use losos_calls_core::guest_link::GuestLink;
 use std::path::PathBuf;
 use std::process::Stdio;
-use std::time::Duration;
 use tokio::io::AsyncWriteExt;
 
 /// The edge this box tunnels through, as the SFU talks to it.
@@ -33,33 +33,21 @@ pub struct Edge {
     pub curl: PathBuf,
 }
 
-const ASK_WITHIN: Duration = Duration::from_secs(20);
-
 impl Edge {
     /// The link a guest opens for `invite` into `call`, as the edge made it.
     pub(crate) async fn link(&self, call: &str, invite: &str) -> anyhow::Result<String> {
         let token = tokio::fs::read_to_string(&self.token_file)
             .await
             .with_context(|| format!("reading {}", self.token_file.display()))?;
-        let body = serde_json::json!({
-            "appliance_id": self.id,
-            "token": token.trim(),
-            "call": call,
-            "invite": invite,
-        });
-        // The token goes on stdin, never on a command line.
+        let link = GuestLink { call, invite };
+        let ask = GuestAsk {
+            registrar: &self.registrar,
+            id: &self.id,
+            token: &token,
+            link: &link,
+        };
         let mut child = tokio::process::Command::new(&self.curl)
-            .args(["-sS", "--max-time", "15", "-w", "\n%{http_code}"])
-            .args([
-                "-H",
-                "Content-Type: application/json",
-                "--data-binary",
-                "@-",
-            ])
-            .arg(format!(
-                "{}/calls/guest-link",
-                self.registrar.trim_end_matches('/')
-            ))
+            .args(ask.curl_args())
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
             .stderr(Stdio::piped())
@@ -67,16 +55,14 @@ impl Edge {
             .spawn()
             .context("starting curl")?;
         if let Some(mut stdin) = child.stdin.take() {
-            stdin.write_all(body.to_string().as_bytes()).await?;
+            stdin.write_all(ask.body().as_bytes()).await?;
         }
-        let out = tokio::time::timeout(ASK_WITHIN, child.wait_with_output())
+        let out = tokio::time::timeout(GuestAsk::within(), child.wait_with_output())
             .await
             .context("the edge did not answer")??;
         let text = String::from_utf8_lossy(&out.stdout);
         let errors = String::from_utf8_lossy(&out.stderr);
-        GuestLink { call, invite }
-            .read(&text, &errors)
-            .map_err(anyhow::Error::msg)
+        link.read(&text, &errors).map_err(anyhow::Error::msg)
     }
 }
 

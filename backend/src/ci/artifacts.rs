@@ -2,9 +2,9 @@
 //!
 //! Each is one gzipped tar in `artifacts/<job>/<name>.tar.gz` on the box
 //! that owns the run, whichever box built it. A later job gets them back
-//! in its commit archive, under [`Bundle::dir`], for `download-artifact`.
+//! in its commit archive, under [`Room::dir`], for `download-artifact`.
 
-pub use losos_ci_core::artifact::{Artifact, Limit};
+pub use losos_ci_core::artifact::{Artifact, Limit, Room};
 
 use std::io::Write;
 use std::path::{Path, PathBuf};
@@ -33,8 +33,12 @@ impl Store {
         if !Artifact::valid_name(name) {
             return None;
         }
-        let p = self.job_dir(job).join(Artifact::file(name));
-        p.is_file().then_some(p)
+        let kept = self
+            .list(&[job])
+            .into_iter()
+            .find(|kept| kept.name == name)?;
+        let file = self.job_dir(job).join(Artifact::file(&kept.name));
+        file.is_file().then_some(file)
     }
 
     /// Keep `data` as `name` of `job`. `taken` is every name the run
@@ -85,12 +89,6 @@ impl Store {
 pub struct Bundle;
 
 impl Bundle {
-    /// Where they land in the job's archive; the runner moves them out.
-    #[must_use]
-    pub fn dir() -> &'static str {
-        ".losos-artifacts"
-    }
-
     /// `archive` with a second gzip member holding `artifacts`, as long as
     /// the whole stays within [`Limit::Bytes`]; what does not fit is named.
     pub fn append(store: &Store, archive: &[u8], artifacts: &[Artifact]) -> (Vec<u8>, Vec<String>) {
@@ -100,21 +98,23 @@ impl Bundle {
             Vec::new(),
             flate2::Compression::none(),
         ));
-        let mut size = archive.len();
+        let mut room = Room::beside(archive.len());
         for a in artifacts {
-            let fits = usize::try_from(a.size).is_ok_and(|s| size + s + 1024 <= Limit::Bytes.get());
+            let fits = room.fits(a.size);
             let data = store
                 .path(a.job, &a.name)
                 .and_then(|p| std::fs::read(p).ok());
             match data.filter(|_| fits) {
                 Some(data) => {
-                    size += data.len() + 1024;
+                    room.take(data.len());
                     let mut h = tar::Header::new_gnu();
                     h.set_size(data.len() as u64);
                     h.set_mode(0o644);
                     h.set_cksum();
-                    let path = format!("{}/{}", Bundle::dir(), Artifact::file(&a.name));
-                    if tar.append_data(&mut h, path, data.as_slice()).is_err() {
+                    if tar
+                        .append_data(&mut h, Room::path(&a.name), data.as_slice())
+                        .is_err()
+                    {
                         left_out.push(a.name.clone());
                     }
                 }

@@ -7,7 +7,7 @@ use super::sandbox::Dirs;
 use rustix::fs::{Mode, OFlags, ResolveFlags};
 use std::fs::File;
 use std::io::{self, Read, Write};
-use std::os::fd::OwnedFd;
+use std::os::fd::{AsRawFd as _, OwnedFd};
 use std::path::{Component, Path, PathBuf};
 
 mod tree;
@@ -106,6 +106,18 @@ impl Beneath {
         self.open(path, &Open::Write)?.write_all(bytes)
     }
 
+    /// Remove the folder `path` and all in it, without following a link on
+    /// the way there or below it.
+    pub(crate) fn remove_dir_all(&self, path: &Path) -> io::Result<()> {
+        let at = self.root.join(self.inside(path)?);
+        let (Some(parent), Some(name)) = (at.parent(), at.file_name()) else {
+            return Err(io::ErrorKind::InvalidInput.into());
+        };
+        let parent = self.folder(parent)?;
+        let held = PathBuf::from(format!("/proc/self/fd/{}", parent.as_raw_fd()));
+        std::fs::remove_dir_all(held.join(name))
+    }
+
     /// Make `path` and the folders before it, one name at a time, each
     /// opened without following a link, so none of them can lead outside.
     pub(crate) fn create_dir_all(&self, path: &Path) -> io::Result<()> {
@@ -159,6 +171,11 @@ mod tests {
             std::fs::read_to_string(outside.join("mail")).unwrap(),
             "secret"
         );
+        assert!(b.remove_dir_all(&outside).is_err());
+        std::fs::create_dir_all(outside.join("kept")).unwrap();
+        assert!(b.remove_dir_all(&job.join("away/kept")).is_err());
+        let _ = b.remove_dir_all(&job.join("away"));
+        assert!(outside.join("kept").exists() && outside.join("mail").exists());
         assert!(!outside.join("done").exists() && !outside.join("steps").exists());
 
         b.create_dir_all(&job.join("steps/2")).unwrap();
@@ -168,6 +185,8 @@ mod tests {
             b.read_to_string(&job.join("steps/2/run.sh")).unwrap(),
             "true\n"
         );
+        b.remove_dir_all(&job.join("steps/2")).unwrap();
+        assert!(!job.join("steps/2").exists());
         let _ = std::fs::remove_dir_all(root);
     }
 }

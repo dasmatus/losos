@@ -21,12 +21,15 @@ impl Cli {
                 (Some(addr), Some(cert_sha256), Some(id), Some(token_file)) => {
                     let token = std::fs::read_to_string(token_file)
                         .with_context(|| format!("reading {}", token_file.display()))?;
-                    let (link, incoming) = rt.block_on(relay::connect(relay::Edge {
-                        addr,
-                        cert_sha256,
-                        id,
-                        token: token.trim(),
-                    }))?;
+                    let (link, incoming) = rt.block_on(
+                        relay::Edge {
+                            addr,
+                            cert_sha256,
+                            id,
+                            token: token.trim(),
+                        }
+                        .connect(),
+                    )?;
                     for a in link.addresses() {
                         tracing::info!("media through the edge at {addr}, offered as {a}");
                     }

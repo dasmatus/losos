@@ -49,6 +49,26 @@ impl Names {
         Self::container(job, &Self::service_key(name))
     }
 
+    /// The job's `number`th container action, as its log file is called.
+    #[must_use]
+    pub fn action(number: u32) -> String {
+        format!("a{number}")
+    }
+
+    /// The image built for that action.
+    #[must_use]
+    pub fn image(job: &str, number: u32) -> String {
+        format!("localhost/{}", Self::container(job, &Self::action(number)))
+    }
+
+    /// The jobs' containers among those the plugin lists, one a line.
+    pub fn of_jobs(listed: &str) -> impl Iterator<Item = &str> {
+        listed
+            .lines()
+            .map(str::trim)
+            .filter(|name| name.starts_with("lci-"))
+    }
+
     /// The container called `what` of the job named `job`.
     #[must_use]
     pub fn container(job: &str, what: &str) -> String {

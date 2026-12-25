@@ -6,9 +6,12 @@ extern crate alloc;
 #[cfg(test)]
 extern crate std;
 
+pub mod addresses;
 pub mod calls;
+pub mod guest_ask;
 pub mod guest_link;
 pub mod ids;
+pub mod lost;
 pub mod member;
 pub mod moment;
 pub mod person;
@@ -17,7 +20,9 @@ pub mod relay;
 pub mod rings;
 pub mod rings_wire;
 pub mod rooms;
+pub mod seat;
 pub mod sign;
 pub mod stream;
 pub mod tap;
+pub mod tracks;
 pub mod wire;

@@ -15,6 +15,13 @@ pub enum Answer {
 }
 
 impl Answer {
+    /// The most of an answer read, in bytes. JSON cut short there does not
+    /// parse and reads as a status.
+    #[must_use]
+    pub const fn max_len() -> u64 {
+        1 << 20
+    }
+
     /// An HTTP/1.x answer.
     #[must_use]
     pub fn read(raw: &[u8]) -> Self {
@@ -53,5 +60,18 @@ mod tests {
             Answer::Status(401)
         );
         assert_eq!(Answer::read(b"garbage"), Answer::Down);
+    }
+
+    #[test]
+    fn json_cut_short_is_only_a_status() {
+        let cut = b"HTTP/1.0 200 OK\r\n\r\n{\"a\":";
+        assert_eq!(Answer::read(cut), Answer::Status(200));
+    }
+
+    #[test]
+    fn what_is_not_an_http_1_status_line_is_no_answer() {
+        assert_eq!(Answer::read(b"SSH-2.0-x 200\r\n\r\n{}"), Answer::Down);
+        assert_eq!(Answer::read(b"HTTP/1.0 fine\r\n\r\n{}"), Answer::Down);
+        assert_eq!(Answer::read(b""), Answer::Down);
     }
 }

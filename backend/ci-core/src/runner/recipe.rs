@@ -4,6 +4,7 @@
 use crate::expr::Loose;
 use alloc::format;
 use alloc::string::{String, ToString};
+use alloc::vec;
 use alloc::vec::Vec;
 use serde_json::{Map, Value};
 
@@ -57,6 +58,16 @@ impl Request {
         Ok(())
     }
 
+    /// pm's arguments for it. Its own plugins stay out of a job's build.
+    #[must_use]
+    pub fn arguments(&self) -> Vec<&str> {
+        let mut arguments = vec!["--no-plugins", &self.command, &self.recipe];
+        if self.permissive {
+            arguments.push("--permissive");
+        }
+        arguments
+    }
+
     /// A trusted key as pm names its file.
     /// # Errors
     /// When it is not 64 hex digits.
@@ -106,5 +117,11 @@ mod tests {
         assert_eq!(asked.trust, ["aa", "bb", "cc"]);
         assert!(asked.permissive);
         assert_eq!(asked.command, "build");
+        assert_eq!(
+            asked.arguments(),
+            ["--no-plugins", "build", "", "--permissive"]
+        );
+        let explain = request(&json!({ "command": "explain", "recipe": "x.rhai" }));
+        assert_eq!(explain.arguments(), ["--no-plugins", "explain", "x.rhai"]);
     }
 }

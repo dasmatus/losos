@@ -1,9 +1,9 @@
 //! In-memory stand-ins for the edge and the forge, for the dispatch tests.
 
-use super::super::net::{EdgeJob, RepoInfo};
-use super::*;
-use serde_json::Map;
-use std::sync::Arc;
+use crate::ci::net::{Claimed, EdgeJob, EdgeSpec, Forge, Mesh, RepoInfo, Report};
+use losos_states::State;
+use serde_json::{Map, Value};
+use std::sync::{Arc, Mutex};
 
 /// id, spec, state, outputs.
 pub(super) type EdgeRow = (String, EdgeSpec, State, Option<Map<String, Value>>);
