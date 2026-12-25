@@ -3,7 +3,7 @@
 //! `losos_ci_core::workflow`, here by the names the service calls it.
 
 use losos_ci_core::expr::Loose;
-use serde_json::{json, Map, Value};
+use serde_json::{json, Value};
 
 pub use losos_ci_core::workflow::{Event, Planned, RunInfo, Trigger, Workflow};
 
@@ -49,27 +49,9 @@ pub(crate) fn parse(file: &str, text: &str) -> Result<Workflow, String> {
     Workflow::from_document(file, yaml_to_json(&yaml))
 }
 
-/// `needs:` of one job.
-pub(crate) fn needs_of(job: &Value) -> Vec<String> {
-    Workflow::needs_of(job)
-}
-
 /// The `github` context of a run (the job's id is filled in per job).
 pub(crate) fn github_context(run: &RunInfo<'_>) -> Value {
     run.github_context()
-}
-
-/// Plan job `id` now that its needs are done.
-/// `Ok(None)`: its `if` says no (skipped).
-pub(crate) fn plan_job(
-    wf: &Workflow,
-    id: &str,
-    github: &Value,
-    needs: &Map<String, Value>,
-    needs_failed: bool,
-    cancelled: bool,
-) -> Result<Option<Vec<Planned>>, String> {
-    wf.plan_job(id, github, needs, needs_failed, cancelled)
 }
 
 /// Every workflow file in a commit's archive (`.github/workflows/*.yml`

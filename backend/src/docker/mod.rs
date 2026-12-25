@@ -10,6 +10,7 @@ mod call;
 mod daemon;
 mod engine;
 mod hive;
+mod leave;
 mod lock;
 mod lock_state;
 pub mod mesh;

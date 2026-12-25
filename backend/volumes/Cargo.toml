@@ -32,7 +32,7 @@ axum = "0.8"
 futures-util = { version = "0.3", default-features = false, features = ["std", "async-await"] }
 tokio = { version = "1", features = ["rt-multi-thread", "macros", "fs", "net", "sync", "time", "io-util", "signal", "process"] }
 tracing = "0.1"
-losos-trace = { git = "https://github.com/losos-project/common", rev = "3f38aa1b1040a428c37cf07f2204f33283270a61" }
+losos-trace = { git = "https://github.com/losos-project/common", rev = "d5448c258469e595719a6d8dd10d40a5e120f255" }
 
 [dev-dependencies]
 tempfile = "3"

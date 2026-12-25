@@ -10,7 +10,8 @@ import {
 } from "@/lib/api";
 import { toast } from "@/components/ui/toast";
 import { t } from "@/lib/i18n";
-import { authedGet, byteCount, isRecord, notPresent } from "./http";
+import { storage as storageReading } from "@/graph/box/box";
+import { byteCount, isRecord, notPresent } from "./http";
 import { formatBytes } from "./format";
 
 /* Storage: what the box says about its disk, and claiming the reserve.
@@ -41,8 +42,6 @@ import { formatBytes } from "./format";
  * second browser sees a claimed reserve as claimed. 404 still means a box
  * too old to serve the route, and the meter says so.
  */
-
-export const STORAGE_URL = "/api/storage";
 
 export interface StorageFacts {
   totalBytes: number | null;
@@ -109,7 +108,7 @@ export function useStorage(): Storage {
 
     void (async () => {
       try {
-        const body = await authedGet(STORAGE_URL, { signal: controller.signal });
+        const body = await storageReading<unknown>({ signal: controller.signal });
         if (cancelled) return;
         setFacts(parseFacts(body));
         setSource("box");

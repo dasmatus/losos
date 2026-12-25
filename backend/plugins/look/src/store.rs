@@ -22,7 +22,7 @@ impl FileStore {
     }
 
     /// A person's file, `<name>.json` or `<name>.img`; the name has passed
-    /// [`model::is_person_name`].
+    /// [`crate::model::is_person_name`].
     fn person_file(&self, name: &str, ext: &str) -> String {
         Fs::join(&self.looks, &format!("{name}.{ext}"))
     }
