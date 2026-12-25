@@ -32,8 +32,8 @@ Zeichen.
 
 Ein Administrator wählt die Rolle unter **Einstellungen > Benutzer**, beim
 Hinzufügen oder mit **Zugriff** in der Zeile der Person. Die Tabelle **Was
-jede Rolle darf** im selben Bereich zeigt App für App, wie weit die fünf
-Rollen reichen.
+jede Rolle darf** im selben Bereich zeigt App für App, was die fünf Rollen
+nutzen dürfen.
 
 ![Die Tabelle im Bereich Benutzer: was jede Rolle darf.](@site/docs/img/settings-roles-de.png)
 
@@ -87,8 +87,8 @@ eingreifen.
 
 - **Stummschalten** hindert jemanden daran, Mail zu senden, in LosOS Chat zu
   schreiben und das Profil zu ändern. Lesen kann die Person weiter alles, was sie vorher lesen konnte.
-- **Sperren** lässt LosOS Login die Person ab ihrem nächsten Klick nicht mehr
-  hinein. Ihre Dateien, Mails und Konten bleiben auf der Box.
+- **Sperren** bewirkt, dass LosOS Login die Person ab ihrem nächsten Klick
+  abweist. Ihre Dateien, Mails und Konten bleiben auf der Box.
 
 Beides fragt, wie lange: eine Stunde, einen Tag, eine Woche, 30 Tage oder
 bis zur Aufhebung. Eine befristete Sperre endet von selbst. Der Grund, den

@@ -37,7 +37,7 @@ Jede Box veröffentlicht ihren Namen, `<hostName>.local`, und den Dienst
 edgelosen Box ist mDNS immer an, sodass eine Box im selben Netz immer über
 ihren Namen gefunden werden kann. Boxen erreichen einander unter
 `https://<name>.local/mesh/v1/link`. Jede Box hat einen eigenen Schlüssel:
-Beim ersten Gespräch merkt sich jede den Schlüssel der anderen und weist
+Bei der ersten Verbindung speichert jede den Schlüssel der anderen und weist
 danach eine Box ab, die unter demselben Namen mit einem anderen Schlüssel
 kommt. Das ist dieselbe Verbindung, die LosOS Cloud mit einer Edge nutzt,
 also funktionieren Dateifreigabe und gemeinsames Bearbeiten genauso. Auf
@@ -48,17 +48,17 @@ einer edgelosen Box ist sie standardmäßig an (`losos.cloud.mesh.enable`).
 ## Der Schalter
 
 Eine Option schaltet die Edge ab: `losos.edgeless`. Sie ist standardmäßig
-aus. Eingeschaltet hält sie alles ab, was nur eine Edge leisten kann, egal
-was die anderen Einstellungen sagen: `losos.edgeGateway.tunnel.enable`,
-`losos.sharingMyStorage`, `losos.sharingLocally` und
-`losos.inference.lend.enable`. Das Docker-Swarm-Mesh wird nicht abgehalten:
-Eine Box kann im LAN weiterhin einen Swarm starten oder ihm beitreten. Eine
-Konfiguration, die die Festplatte an einen Tang-Server der Edge bindet, wird
-schon beim Auswerten abgelehnt, nicht erst beim ersten Start, der die Edge
-nicht erreicht.
+aus. Eingeschaltet lässt sie alles ausgeschaltet, was nur eine Edge leisten
+kann, egal was die anderen Einstellungen sagen:
+`losos.edgeGateway.tunnel.enable`, `losos.sharingMyStorage`,
+`losos.sharingLocally` und `losos.inference.lend.enable`. Das Docker-Swarm-Mesh
+wird nicht ausgeschaltet: Eine Box kann im LAN weiterhin einen Swarm starten
+oder ihm beitreten. Eine Konfiguration, die die Festplatte an einen Tang-Server
+der Edge bindet, wird schon beim Auswerten abgelehnt, nicht erst beim ersten
+Start, der die Edge nicht erreicht.
 
-`lososd` erfährt es über `LOSOS_EDGELESS=1`. Es prüft dann keinen Registrar
-und sucht im Netz nach keiner Edge, `GET /api/edge` meldet
+`lososd` bekommt diese Einstellung als `LOSOS_EDGELESS=1`. Es prüft dann keinen
+Registrar und sucht im Netz nach keiner Edge, `GET /api/edge` meldet
 `edgeless: true`, und das Einschalten einer Einstellung, die nur eine Edge
 leisten kann, wird mit einem Satz abgelehnt, der den Grund nennt. Das Starten
 oder Beitreten eines Swarm über **Einstellungen → Mesh → Docker Swarm** oder
@@ -75,8 +75,8 @@ nix build .#nixosConfigurations.install-edgeless.config.system.build.toplevel
 
 Die erste ist der edgelose Installationsstick mit der Bezeichnung
 `LOSOS_EDGELESS`. Seine Installation läuft mit `--edgeless`, sodass die
-installierte Box `losos.edgeless = true;` in
-`modules/install-target.nix` trägt und jeder spätere Neuaufbau der Box das
+installierte Box `losos.edgeless = true;` in `modules/install-target.nix` hat
+und jeder spätere Neuaufbau der Box das
 behält. `--edgeless` kannst du `losos-install` auch selbst auf jedem
 Installationsstick mitgeben. Es lässt sich nicht mit `--tang-edge`
 kombinieren.
@@ -117,7 +117,7 @@ curl -fsSL https://raw.githubusercontent.com/dasmatus/losos/main/nix/demo/edgele
 Füge `--pause` nach dem letzten `-` hinzu, um bei jedem Schritt auf die
 Eingabetaste zu warten. Die Demo leitet die beiden Boxen an
 `https://127.0.0.1:18081/` und `https://127.0.0.1:18082/` weiter und
-schreibt ihre wegwerfbaren Zugangsdaten sowie Hinweise für die Präsentation.
+schreibt ihre temporären Zugangsdaten sowie Hinweise für die Präsentation.
 Mit `--host-mdns` kommt der Host optional in VLAN 77, damit er `boxa.local`
 und `boxb.local` öffnen kann. Nur das Anlegen dieses Taps benötigt Root.
 Der normale Flake-Check öffnet keine Host-Ports.

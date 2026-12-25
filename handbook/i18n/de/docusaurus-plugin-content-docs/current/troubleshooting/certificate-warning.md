@@ -20,7 +20,7 @@ Die Box signiert ihr Zertifikat selbst, weil keine öffentliche Stelle eines
 für einen `.local`-Namen ausstellen kann. Bis du deinem Browser sagst, dass
 er diesem Zertifikat vertrauen soll, warnt jede `https://`-Seite. Einfaches
 `http://<address>` warnt nie und ist in deinem eigenen LAN in Ordnung. HTTPS
-ist wichtig für Passkeys, und es verhindert, dass das Passwort im Klartext
+ist wichtig für Passkeys, und es verhindert, dass das Passwort unverschlüsselt
 durchs Netzwerk geht.
 
 ## Die Lösung: das Zertifikat einmal pro Rechner installieren \{#the-fix-install-the-certificate-once-per-computer}

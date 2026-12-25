@@ -21,7 +21,7 @@ pane. The lines say a lot about everyone who uses the box.
 
 The pane opens on the control service's lines since the box last started,
 newest at the bottom. Each line shows the time, how severe it is, the
-service that wrote it and what it said. Hover over the service to see its
+service that wrote it and the message. Hover over the service to see its
 full unit name and process number.
 
 The filter above the lines picks:
@@ -33,18 +33,18 @@ The filter above the lines picks:
 - **Since.** This start, the start before, the last hour, day or week.
 - **Containing.** Only lines with this text, in any case.
 
-**Show older lines** at the top brings in the lines before the first one on
+**Show older lines** at the top loads the lines before the first one on
 screen. **Follow** keeps adding new lines as the services write them, until
 you press **Stop following**. **Download** saves up to 5000 lines of the
 current filter as a text file, for a bug report.
 
-The address carries the filter, so a link such as
+The address contains the filter, so a link such as
 `https://<address>/settings/logs?unit=lososd&priority=3` opens on the
 control service's errors.
 
 ## What is hidden
 
-Before a line leaves the journal, the box hides anything that looks like a
+Before it shows a line, the box hides anything that looks like a
 secret and shows `[hidden]` in its place: passwords and tokens written as
 `password=…` or `"token": "…"`, the credentials in an `Authorization` or
 `Cookie` header, a password in an address, private keys, known token
@@ -53,13 +53,13 @@ like. The spare admin key is hidden wherever it appears. The same applies
 to the search and to the download, so neither can find a secret by its
 letters.
 
-It errs on the side of hiding: a long checksum is hidden too.
+It can also hide text that is not a secret, such as a long checksum.
 
 ## When the admin pages do not load
 
-The logs come from a small reader of their own, not from the control
-service, so the pane keeps working when the control service has stopped
-or is restarting. That is often the moment you need it.
+The logs come from a small separate service, not from the control service, so
+the pane keeps working when the control service has stopped or is restarting.
+That is often the moment you need it.
 
 If the other pages wait or show an error, open
 `https://<address>/basic/settings/logs`. That page needs no JavaScript and

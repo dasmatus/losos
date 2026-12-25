@@ -41,7 +41,7 @@ losos_pat_<id: 8 hex>_<secret: 40 hex>
 
 The box stores `{id, name, fingerprint, scope, created, expires, lastUsed,
 sha256, owner}` in `/var/lib/losos/access/tokens.json` (mode 0600, under `/var`, so
-it survives the nightly reboot). `scope` is `read` (GET only) or `full`.
+it is kept across the nightly reboot). `scope` is `read` (GET only) or `full`.
 `expires` is a Unix time or `null`. At most 32 tokens.
 
 ## Keys
@@ -214,9 +214,9 @@ API directly and stay on its LAN.
 ## The TLS certificate
 
 A box answers HTTPS with its own self-signed certificate, which no public
-authority vouches for. The envelope already protects every call, but the
+authority has signed. The envelope already protects every call, but the
 client still checks the transport. At `losos login` it accepts the
-certificate it is shown, and when no public authority vouches for it, keeps
+certificate it is shown, and when no public authority has signed it, keeps
 its SHA-256 (of the DER) as `tlsPin` in the host record. Every later call
 accepts that exact certificate or one the web trusts, and nothing else. A
 different certificate stops the call with a warning, and `losos login` again
@@ -244,7 +244,7 @@ client `losos-tui` (`modules/identity.nix`), the same flow as the companion:
    introspects it (`backend/src/companion.rs`). A live token issued to
    `losos-tui` is the person it names, as `Principal::Person`, so
    `backend/sections.json` applies: an administrator, a member's sections, a
-   guest, a muted person and a person a rule holds are all the same as in
+   guest, a muted person and a person blocked by a rule are all the same as in
    the admin pages. `whoami` is how the client learns the name, the
    role and which panes to show.
 5. An access token within a minute of `expiresAt`, or a 401, is refreshed
@@ -268,7 +268,7 @@ line, `event` naming it (`admin-ui/tui/src/commands/event.rs`).
 1. `losos auth status --json`, and without a sign-in `losos auth login
    --json`. The `approve` event's link opens in the app's window, only when
    it is on the box itself.
-2. `losos auth token --json` hands the app the access token. It stays in the
+2. `losos auth token --json` gives the app the access token. It stays in the
    app's Rust side; no page, the app's own included, is given it.
 3. `POST /auth/api/oidc/session` with that token as the Bearer answers
    `Set-Cookie: losos_session=…`, which the app puts in its web view. The
@@ -283,7 +283,7 @@ the window does. Each one is in the audit log as `token-signed-in`. A box
 without the route answers 404 and LosOS Login asks in the window instead.
 
 The box's pages see `window.__LOSOS_APP__` in the app and may link to
-`/losos-app/setup`, which the app takes as the way to its setup page
+`/losos-app/setup`, which the app opens as its setup page
 (`bridge.rs`). Nothing runs until the person presses the button there.
 
 The window has no title bar. The app's user agent ends in `LosOSApp/<version>
@@ -291,16 +291,17 @@ The window has no title bar. The app's user agent ends in `LosOSApp/<version>
 the cookie `losos_app` (`modules/app-window.nix`), which makes the web UI keep
 places for the app (`src/components/app-slots.tsx`): the window's buttons in
 the top right corner, macOS's own over the sidebar, the app's actions on the
-Overview and the state of syncing at the sidebar's foot. `frame.js` fills only
+Overview and the state of syncing at the bottom of the sidebar. `frame.js` fills only
 those. A page without them gets the buttons in the same corner.
 
-On Linux the desktop decides (`src-tauri/src/titlebar/desktop.rs`). GTK's
-`gtk-decoration-layout` gives the buttons, their order and their side, so the
-user agent can also say `(left)`, `(both)` or `(none)`, and the icon theme
-draws them. On Wayland `compositor.rs` first asks for client-side decorations
-with a window that is never shown. A compositor that answers `server_side`, as
-LosOS Desktop, sway and dwl do, keeps the buttons, and the page shows none.
-The user agent and the cookie change the layout and open nothing.
+On Linux the desktop's settings decide this
+(`src-tauri/src/titlebar/desktop.rs`). GTK's `gtk-decoration-layout` gives the
+buttons, their order and their side, so the user agent can also say `(left)`,
+`(both)` or `(none)`, and the icon theme draws them. On Wayland `compositor.rs`
+first asks for client-side decorations with a window that is never shown. A
+compositor that answers `server_side`, as LosOS Desktop, sway and dwl do, keeps
+the buttons, and the page shows none. The user agent and the cookie change the
+layout and give no access.
 
 On macOS the app's actions are in the menu bar (`src-tauri/src/menu/`)
 instead. The page sends it the sidebar's entries and the actions the open app
@@ -313,7 +314,7 @@ size by themselves, so there the app sets only the window's size and the
 person's zoom. An iPhone's web view ignores a zoom, so `frame.js` measures the
 body text there and sets `-webkit-text-size-adjust`, up to twice the usual
 size. On macOS 26 and later the window has an `NSGlassEffectView` under a
-sidebar that lets it through, and `window/glass.rs` hands the page the slider,
+see-through sidebar, and `window/glass.rs` passes the page the value of the slider,
 which macOS keeps in the undocumented `NSGlassTintAmount`.
 
 ### Syncing
@@ -334,14 +335,14 @@ in the Credential Manager, the Keychain, or on Android in the app's
 private files. On Windows the folder is a sync root of the Cloud Files API while it is
 watched (`sync/explorer/`): files are whole by default, one that is freed is
 fetched again when it is opened, in the version the record names, and the
-folder is let go only when every file is back. On Android it is a
-`DocumentsProvider` (`LososFiles.kt`), on iOS the app's own folder in Files.
-There is no File Provider extension for Apple systems: it needs a signed app
-with a developer team, and the app is not signed.
+folder stops being a sync root only when every file is downloaded again. On
+Android it is a `DocumentsProvider` (`LososFiles.kt`), on iOS the app's own
+folder in Files. There is no File Provider extension for Apple systems: it
+needs a signed app with a developer team, and the app is not signed.
 
 LosOS Cloud replaces a computer's app password when the same
 computer asks again, so each has one entry under Devices. A phone has no name
-to go by, so the app adds a number it makes once (`app/syncing/phone.rs`).
+to identify it by, so the app adds a number it makes once (`app/syncing/phone.rs`).
 
 ## The AI agent companion
 
@@ -349,16 +350,16 @@ to go by, so the app adds a number it makes once (`app/syncing/phone.rs`).
 tools (handbook: AI tools on your computer). The companion uses no key and
 no access token of the person's. It signs in to LosOS Login with OAuth 2.0
 device authorization (RFC 8628) as the public client `losos-companion`
-(`modules/identity.nix`). On a computer where `losos` is signed in, it trades
-that token for the companion's (RFC 8693 token exchange, `vouches_for` in the
-clients file, `oauth/exchange.rs`) and nobody is asked. Otherwise a POST to
-`/auth/api/oidc/device-authorization` gives a link with the code in it, the person approves on LosOS Login's
-consent page after the usual sign-in (password, and the second factor of a
-person in `losos-two-factor`; `losos-locked` is denied), and the client
-polls `/auth/api/oidc/token` for an access token (an hour) and a refresh
-token (30 days from its last use, rotated at every refresh). Both go into
-the `companion` keychain item and nowhere else; no AI tool's settings hold
-them.
+(`modules/identity.nix`). On a computer where `losos` is signed in, it
+exchanges that token for the companion's (RFC 8693 token exchange,
+`vouches_for` in the clients file, `oauth/exchange.rs`) and nobody is asked.
+Otherwise a POST to `/auth/api/oidc/device-authorization` gives a link with the
+code in it, the person approves on LosOS Login's consent page after the usual
+sign-in (password, and the second factor of a person in `losos-two-factor`;
+`losos-locked` is denied), and the client polls `/auth/api/oidc/token` for an
+access token (an hour) and a refresh token (30 days from its last use, rotated
+at every refresh). Both go into the `companion` keychain item and nowhere else;
+no AI tool's settings hold them.
 
 `losos mcp` fetches the box's tool list from the GraphQL field `agentTools`
 (one entry per API route in `backend/agents.json`, cached in the companion's
@@ -393,8 +394,8 @@ A refresh is made under a lock file in the companion's folder, after reading
 the keychain again, because LosOS Login ends the whole sign-in when a used
 refresh token is shown twice and several tools may each run a `losos mcp`.
 A 401 refreshes once and retries. `losos agents remove`, once the companion
-is in no tool, revokes both tokens at `/auth/api/oidc/revocation` and
-forgets the item.
+is in no tool, revokes both tokens at `/auth/api/oidc/revocation` and deletes
+the item.
 
 On a computer that never ran `losos login`, `--host` names the box and the
 client pins the certificate it is shown after the person compares its
@@ -428,7 +429,7 @@ token named `LosOS on <device>` from an earlier setup is replaced, so
 setting up the same computer twice leaves one token. Its scopes are
 `write:repository` and `read:user`. `reposOff` means the box runs no LosOS
 Repos; 503 means the app cannot be asked yet; 403 with `locked` means LosOS
-Login holds the account until its rules are met. A box from before the
+Login blocks the account until its rules are met. A box from before the
 GraphQL API answers 404, and the client says it needs an update.
 
 LosOS Desktop's backups ask `POST /api/devices/backups`, the route behind

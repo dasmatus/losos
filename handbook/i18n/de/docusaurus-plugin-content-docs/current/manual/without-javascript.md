@@ -7,10 +7,10 @@ slug: /manual/without-javascript
 # Ohne JavaScript
 
 Die Admin-Seiten funktionieren auch in einem Browser mit abgeschaltetem
-JavaScript. Öffne die Box unter ihrer gewohnten Adresse, und der Browser
-wird auf dieselbe Seite unter `/basic/` geschickt: aus
+JavaScript. Öffne die Box unter ihrer gewohnten Adresse, und der Browser wird
+auf dieselbe Seite unter `/basic/` geschickt: aus
 `https://<adresse>/settings/network` wird
-`https://<adresse>/basic/settings/network`. Die Box zeichnet diese Seiten
+`https://<adresse>/basic/settings/network`. Die Box erzeugt diese Seiten
 selbst und schickt sie als fertiges HTML, mit derselben Seitenleiste,
 derselben oberen Leiste, denselben Farben und Schriften wie die gewohnten
 Seiten.
@@ -18,7 +18,7 @@ Seiten.
 Das hilft, wenn ein Browser Skripte blockiert, etwa mit NoScript oder durch
 eine Firmenrichtlinie, oder wenn die gewohnten Seiten nicht laden.
 
-![Die Übersicht mit abgeschaltetem JavaScript: die Seitenleiste, der Name der Box und die Kacheln, so wie die gewohnte Seite sie zeichnet.](@site/docs/img/without-javascript-de.png)
+![Die Übersicht mit abgeschaltetem JavaScript: die Seitenleiste, der Name der Box und die Kacheln, so wie die gewohnte Seite sie zeigt.](@site/docs/img/without-javascript-de.png)
 
 ## Eine neue Box einrichten \{#setting-up-a-new-box}
 
@@ -35,8 +35,8 @@ mit dem Knopf. Ein paar Dinge sind anders:
   hinzu.
 
 Öffne die Box wenn möglich über `https://`: Der letzte Schritt meldet dich
-dann an. Bleibst du bei `http://`, macht der Browser mit dem
-Ersatzschlüssel weiter und vergisst ihn, sobald du ihn schließt.
+dann an. Bleibst du bei `http://`, macht der Browser mit dem Ersatzschlüssel
+weiter und löscht ihn, sobald du den Browser schließt.
 
 ## Anmelden \{#signing-in}
 
@@ -52,9 +52,9 @@ Start und ein Browser, der den Ersatzschlüssel daraus noch hat.
 
 ## Was funktioniert \{#what-works}
 
-- **Übersicht.** Die Begrüßung, ob die Box antwortet, der Weg zu deinen
-  zuletzt geänderten Dateien, Repositorys und Aufgaben, und die schnelle
-  Nachricht, die LosOS Chat öffnet.
+- **Übersicht.** Die Begrüßung, ob die Box antwortet, Links zu deinen zuletzt
+  geänderten Dateien, Repositorys und Aufgaben, und die schnelle Nachricht,
+  die LosOS Chat öffnet.
 - **Speicher.** Wie viel Platz belegt und frei ist, und das Nutzen der
   Reserve, das vorher nachfragt.
 - **Netzwerk.** Der Name der Box, die Erreichbarkeit von außerhalb deines
@@ -65,33 +65,33 @@ Start und ein Browser, der den Ersatzschlüssel daraus noch hat.
 - **Aussehen.** Dein eigener Hintergrund, schlicht oder ein Bild, das die
   Box mitbringt, und der Schleier darüber. Ein eigenes Bild lädst du mit
   eingeschaltetem JavaScript hoch.
-- **Design, Sprache und die Seitenleiste.** Hell, dunkel oder wie der
-  Browser und die Sprache, in deinem Menü oben rechts, und die auf Symbole
-  eingeklappte Seitenleiste. Der Browser merkt sich das.
+- **Design, Sprache und die Seitenleiste.** Hell, dunkel oder wie der Browser
+  und die Sprache, in deinem Menü oben rechts, und die auf Symbole
+  eingeklappte Seitenleiste. Der Browser speichert das.
 
-Eine Änderung zeigt sich in der Anwenden-Leiste am Fuß des Bereichs, die die
-Änderungen zählt. **Anwenden** baut die Box neu wie auf den gewohnten
-Seiten, und die Seite lädt sich alle paar Sekunden selbst neu, bis der
-Neubau fertig ist, und sagt dann, ob er geklappt hat. **Verwerfen** setzt
-den Bereich zurück.
+Eine Änderung zeigt sich in der Anwenden-Leiste unten im Bereich, die die
+Änderungen zählt. **Anwenden** baut die Box neu wie auf den gewohnten Seiten,
+und die Seite lädt sich alle paar Sekunden selbst neu, bis der Neubau fertig
+ist, und sagt dann, ob er geklappt hat. **Verwerfen** macht die Änderungen im
+Bereich rückgängig.
 
 Seiten, die es hier noch nicht gibt, etwa Store, Mesh oder LosOS Cloud,
 sagen, dass sie JavaScript brauchen, und ändern nichts.
 
 ## Was nicht funktioniert \{#what-does-not-work}
 
-- Die Widget-Tafel auf der Übersicht. Ihre Widgets leben im Browser und
+- Die Widget-Tafel auf der Übersicht. Ihre Widgets laufen im Browser und
   brauchen ein Skript.
-- Alles, was sich vor deinen Augen aktualisiert, außer dem Neubau. Lade die
-  Seite neu, um zu sehen, was sich geändert hat.
+- Alles, was sich bei geöffneter Seite aktualisiert, außer dem Neubau. Lade
+  die Seite neu, um zu sehen, was sich geändert hat.
 
 ## Warum die Seite gleich aussieht \{#why-the-page-looks-the-same}
 
 Die Seiten ohne JavaScript nutzen das Stylesheet und die Texte der gewohnten
 Seiten. Menüs, das Einklappen der Seitenleiste und der Dialog, der vor dem
 Nutzen der Reserve nachfragt, öffnen und schließen sich allein mit CSS.
-Hinweise gleiten herein und gehen von selbst, ebenfalls mit CSS, und bleiben
-stehen, wenn dein System weniger Bewegung wünscht.
+Hinweise gleiten herein und verschwinden von selbst, ebenfalls mit CSS, und
+bleiben auf der Seite, wenn dein System auf weniger Bewegung eingestellt ist.
 
 ## Dieses Handbuch \{#this-handbook}
 

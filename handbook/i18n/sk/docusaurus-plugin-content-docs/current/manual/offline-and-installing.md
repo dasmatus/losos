@@ -21,7 +21,7 @@ otvoria aj vtedy, keď zariadenie nie je dostupné.
 - **Firefox** webové aplikácie v počítači neinštaluje. Webová aplikácia
   funguje v karte ako doteraz.
 
-Zatvorenie bannera si tento prehliadač zapamätá.
+Zatvorenie bannera sa uloží v tomto prehliadači.
 
 ## Čo funguje offline \{#what-works-offline}
 
@@ -33,8 +33,8 @@ kontroluje, či je zariadenie znova dostupné, a banner zmizne sám, keď je.
 ![Stránka Prehľad v režime offline s horným pruhom upozorňujúcim, že zariadenie nie je dostupné a uložené stránky sa stále otvárajú, tlačidlom opakovania a štítkom Offline v päte bočného panela.](@site/docs/img/offline-banner-sk.png)
 
 Offline sa webová aplikácia otvorí pre osobu, ktorá sa na tomto zariadení
-prihlásila naposledy. Pamätá si len, kto to bol, nikdy heslo ani kľúč, a
-zabudne to, keď sa odhlási. Kto sa v tomto prehliadači neprihlásil, uvidí
+prihlásila naposledy. Ukladá len to, kto to bol, nikdy heslo ani kľúč, a vymaže
+to, keď sa odhlási. Kto sa v tomto prehliadači neprihlásil, uvidí
 prihlasovaciu stránku, ktorá potrebuje zariadenie.
 
 Stránky offline ukazujú to, čo si prehliadač uložil. Všetko, čo od
@@ -85,7 +85,7 @@ stránke vydania v časti **Assets**.
 
 ### Nastavenie počítača z aplikácie \{#set-up-from-the-app}
 
-Na 64-bitovom x86 Linuxe aplikácia prinesie aj `losos`,
+Na 64-bitovom x86 Linuxe aplikácia nastaví aj `losos`,
 [terminálového klienta](terminal), a použije ho za vás. Vyberte svoje
 zariadenie, porovnajte jeho certifikát a raz sa prihláste v LosOS Login.
 Aplikácia medzitým:
@@ -121,7 +121,7 @@ pre ne zatiaľ nie je.
 udržiava priečinok `LosOS` vo vašom domovskom priečinku rovnaký ako vaše
 súbory v LosOS Cloud, oboma smermi. Funguje v Linuxe, vo Windowse aj na Macu,
 spustí sa znova po prihlásení do počítača a pokračuje aj so zatvorenou
-aplikáciou. Bočný panel ukazuje, ako na tom je, kliknutie naň otvorí
+aplikáciou. Bočný panel ukazuje stav synchronizácie, kliknutie naň otvorí
 priečinok a **Zastaviť synchronizáciu** ju ukončí a súbory nechá na mieste.
 
 Súbor zmenený na oboch stranách zostane dvakrát: ten zo zariadenia pod svojím
@@ -135,7 +135,7 @@ Iný účet na tom istom zariadení dostane vlastný priečinok, napríklad
 Vo Windowse má priečinok v Prieskumníkovi vlastnú položku **LosOS** a pri
 každom súbore je vidno, či je na zariadení rovnaký. Kliknite naň pravým
 tlačidlom a voľbou **Uvoľniť miesto** ho nechajte iba na zariadení; otvorením sa
-vráti. **Zastaviť synchronizáciu** najprv vráti všetky takéto súbory.
+znova stiahne. **Zastaviť synchronizáciu** najprv stiahne všetky takéto súbory.
 
 Každé zariadenie má v LosOS Cloud v časti **Zariadenia** jeden záznam a jeho
 zmazaním sa synchronizácia skončí. To isté urobí z terminálu

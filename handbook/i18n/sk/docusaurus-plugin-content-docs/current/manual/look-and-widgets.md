@@ -8,11 +8,11 @@ slug: /manual/look-and-widgets
 
 ## Vaša nástenka \{#your-board}
 
-Nástenka na Prehľade pojme zopár widgetov. **Pridať widget** otvorí galériu
+Nástenka na Prehľade pojme najviac 12 widgetov. **Pridať widget** otvorí galériu
 s tromi [typmi widgetov](../types/widget-types). Každú dlaždicu môžete
 posunúť dopredu alebo dozadu, prípadne ju odstrániť. Widget, ktorý zlyhá,
 ukáže chybu vo svojej dlaždici spolu s tlačidlom **Skúsiť znova**. Nástenka
-patrí prehliadaču, v ktorom ste ju usporiadali. Iný počítač vidí vlastnú
+patrí prehliadaču, v ktorom ste ju usporiadali. Iný počítač zobrazuje vlastnú
 nástenku. Pridanie vstavaného widgetu alebo widgetu zostaveného z hodnôt
 zariadenia na zariadení nič nemení a nič nespúšťa.
 
@@ -21,7 +21,7 @@ zariadenia na zariadení nič nemení a nič nespúšťa.
 ## Nastavenia → Vzhľad \{#settings--look}
 
 Tento panel má každý prihlásený. Pozadie na ňom je len vaše: každý na
-zariadení si vyberá vlastné a vaše vás sprevádza v každom prehliadači, kde
+zariadení si vyberá vlastné a vaše sa zobrazí v každom prehliadači, kde
 sa prihlásite, vrátane LosOS Cloud a LosOS Repos. Zmena platí hneď, ako ju
 uložíte, bez nového zostavenia.
 
@@ -40,7 +40,7 @@ uložíte, bez nového zostavenia.
 
 ## Červená čiara pod ošúchanými frázami \{#the-red-line-under-stock-phrases}
 
-Webové rozhranie používa písmo Slop Sans. Pozná anglické ošúchané frázy,
+Webové rozhranie používa písmo Slop Sans. Rozpoznáva anglické ošúchané frázy,
 napríklad „let that sink in“, a podčiarkne ich načerveno všade, kde sa
 objavia: v tom, čo píšete, v správach a pošte od iných aj na stránkach wiki a
 fóra, ktoré zverejníte. Robí to samo písmo, takže sa žiadny text nikam

@@ -50,22 +50,22 @@ losos
 ```
 
 `login` takes the box's address from its screen. Use `https://`. LosOS Login
-does not answer on plain `http://`; the box sends that address on to
+does not answer on plain `http://`; the box redirects that address to
 `https://`.
 
 A name ending in `.local` works on any computer, even one that cannot look
 such names up itself. `losos` asks the network for the box by that name
 first, the way the box announces itself, and asks the computer's own
-lookup only when no box answers. A name that still finds nothing says so.
-The box's address from its screen, such as `https://192.168.1.20`, works
+lookup only when no box answers. If the name is still not found, `losos` says
+so. The box's address from its screen, such as `https://192.168.1.20`, works
 too.
 
 The first time, if the box's certificate is its own, `losos` shows the
 certificate's SHA-256 fingerprint. Compare it with the one your browser
-shows for the box, and say yes if they match. From then on `losos` talks
+shows for the box, and say yes if they match. From then on `losos` connects
 only to a box with that certificate. If the box later shows a different
-certificate, `losos` stops and says so. Run `login` again once you know why
-it changed.
+certificate, `losos` stops and says so. Run `login` again once you know why it
+changed.
 
 Then `losos` signs in with LosOS Login. It prints a link and a code:
 
@@ -77,26 +77,26 @@ The page shows the code WDJBMJHT. Waiting for the approval…
 
 Open the link, sign in to LosOS Login as you always do, with your second
 step if you have one, check that the page shows the same code, and choose
-**Accept**. The terminal carries on by itself.
+**Accept**. The terminal then continues by itself.
 
 You never type your password into the terminal. LosOS Login gives it two
-tokens: one that opens the box for an hour, and one that gets a new pair
-when that runs out. If the terminal goes 30 days without being used, it has
-to sign in again. Both stay in the keychain. A second `losos` on this
+tokens: one that gives access to the box for an hour, and one that gets a new
+pair when that runs out. If the terminal goes 30 days without being used, it
+has to sign in again. Both stay in the keychain. A second `losos` on this
 computer renews them together, so one cannot sign the other out by mistake.
 
 The terminal acts as you. An administrator sees every pane it has. Anyone
 else sees the parts they were given, the same ones the admin pages show
-them, and a change they cannot make is refused. A person LosOS Login is
-holding to their own account cannot use the terminal until that is done, in
-**Your account** on the admin pages.
+them, and a change they cannot make is refused. A person whom LosOS Login lets
+open only their own account cannot use the terminal until they finish the
+required step, in **Your account** on the admin pages.
 
 ```sh
 losos logout https://mattbox.local
 ```
 
-`logout` hands both tokens back to LosOS Login and forgets them. The box
-stops taking them at once.
+`logout` returns both tokens to LosOS Login and deletes its copies. The box
+stops accepting them at once.
 
 `losos` on its own opens the full-screen view: the sidebar on the left, the
 pane on the right, the keys at the bottom. The header names who is signed
@@ -115,14 +115,15 @@ the admin pages.
 A computer that signed in before, with an access token and a GPG key, still
 has that sign-in in the keychain. `losos` does not use it. It says the
 sign-in is the old access token, and that `losos login` signs in with LosOS
-Login instead. `losos logout` removes the old sign-in. There is one way in.
+Login instead. `losos logout` removes the old sign-in. LosOS Login is the only
+way to sign in.
 
 ## On the box's own network
 
 The terminal's calls stay on the box's own network, the same as the admin
 pages. LosOS Login, LosOS Cloud and LosOS Repos answer through the internet.
-The terminal does not send its calls out that way, because those calls
-carry the sign-in.
+The terminal does not send its calls out that way, because those calls contain
+the sign-in.
 
 ## Use LosOS Cloud and LosOS Repos from this computer
 
@@ -145,7 +146,7 @@ box's own certificate when it first connects.
 
 `git setup` asks the box for a LosOS Repos token for this computer alone
 and keeps it in the keychain. git then gets it from `losos` whenever it
-talks to the box, so cloning and pushing need no password:
+connects to the box, so cloning and pushing need no password:
 
 ```sh
 git clone https://mattbox.local/repos/notshared/notes.git
@@ -169,9 +170,9 @@ losos sync background on
 
 The first makes `~/LosOS` and your files in LosOS Cloud the same once, both
 ways. The second does it from now on, in the background, after every sign-in
-to this computer. `losos sync status` says how it is doing and `losos sync
-background off` stops it. `--folder` picks another folder, and `--watch` keeps
-one `losos` running in the terminal instead.
+to this computer. `losos sync status` shows the state of the sync and `losos
+sync background off` stops it. `--folder` picks another folder, and `--watch`
+keeps one `losos` running in the terminal instead.
 
 What happens to a file changed on both sides is on
 [the app's page](offline-and-installing#sync-with-the-app). A folder or a box

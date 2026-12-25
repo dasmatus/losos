@@ -8,11 +8,11 @@ slug: /manual/look-and-widgets
 
 ## Your board
 
-The Overview's board holds up to a handful of widgets. **Add a widget** opens
+The Overview's board holds up to 12 widgets. **Add a widget** opens
 the gallery with the three [widget types](../types/widget-types). You can
 move each tile earlier or later, or remove it. A widget that fails shows the
 error in its tile, with **Try again**. The board belongs to the browser you
-arranged it in. Another computer sees its own board. Adding a built-in or a
+arranged it in. Another computer shows its own board. Adding a built-in or a
 widget built from readings changes nothing on the box and starts nothing
 running.
 
@@ -21,8 +21,8 @@ running.
 ## Settings → Look
 
 Everyone signed in has this pane. The background on it is yours alone:
-everyone on the box picks their own, and yours follows you to every browser
-you sign in to, LosOS Cloud and LosOS Repos included. A change takes effect as
+everyone on the box picks their own, and yours is shown in every browser you
+sign in to, LosOS Cloud and LosOS Repos included. A change takes effect as
 soon as you save it, with no rebuild.
 
 ![Settings, Look: the backgrounds Plain, Tide, Grid, Dusk, Pixels and your own picture or GIF, the veil slider, and the hand-written widgets kept on this box.](../img/settings-look.png)
@@ -40,8 +40,8 @@ soon as you save it, with no rebuild.
 
 ## The red line under stock phrases
 
-The web UI is set in Slop Sans. The font knows English stock phrases, such as
-"let that sink in", and draws a red line under them wherever they appear: in
+The web UI is set in Slop Sans. The font recognises English stock phrases, such
+as "let that sink in", and draws a red line under them wherever they appear: in
 what you type, in messages and mail from other people, and on the wiki and
 forum pages you publish. The font does this by itself, so no text is sent
 anywhere. The line is a hint about style, not a spelling mistake or proof of

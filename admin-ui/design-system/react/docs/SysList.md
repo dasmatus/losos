@@ -2,7 +2,7 @@
 category: Display
 ---
 
-Definition list (`dl.syslist`) of system facts, made of `SysRow`s separated by hairlines. Lives inside a `Card` or `Group`.
+Definition list (`dl.syslist`) of system facts, made of `SysRow`s separated by hairlines. Place it inside a `Card` or `Group`.
 
 ```tsx
 <SysList>

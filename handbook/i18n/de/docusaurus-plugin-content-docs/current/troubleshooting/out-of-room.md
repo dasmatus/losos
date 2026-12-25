@@ -29,7 +29,7 @@ mehr** erscheint.
 ![Reserve nutzen, das Erste, was du versuchen solltest: Der Dialog sagt, wie viel Platz es bringt.](@site/docs/img/storage-use-reserve-de.png)
 
 1. **Nimm die Reserve in Anspruch.** Bereich Speicher → **Reserve
-   nutzen**. Der Installer hat dafür 10 % der Festplatte zurückgehalten.
+   nutzen**. Der Installer hat dafür 10 % der Festplatte reserviert.
    Das dauert eine Minute und braucht keinen Neustart. Siehe
    [Festplatte vergrößern](../manual/disk-growth).
 2. **Leere den Papierkorb in LosOS Cloud.** Gelöschte Dateien liegen 30
@@ -41,7 +41,7 @@ mehr** erscheint.
    oder oft aktualisiert wurde, können das mehrere Gigabyte sein.
 4. **Lagere Daten aus**, mit dem Desktop-Client oder per Download aus LosOS
    Cloud, und lösch sie dann dort.
-5. **Teile weniger.** Eine Box, die dem Mesh Platz leiht, mit dem
+5. **Teile weniger.** Eine Box, die Platz mit dem Mesh teilt, mit dem
    Speichermodus auf geteilt, hält Kopien für andere Boxen. Schaltest du das
    Teilen aus, wird dieser Platz wieder frei, sobald der Pool die Daten neu
    repliziert hat.

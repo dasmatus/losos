@@ -82,11 +82,11 @@ Sú tu súbory a kód. Pred inštaláciou aplikácie sa opýtajte.
 <Apps hideStorage />
 ```
 
-Editor ukáže, čo je na stránke zle, s riadkom a stĺpcom, a **Uložiť** počká,
-kým nie je nič. Zariadenie kontroluje každé uloženie rovnako, takže stránka,
-ktorá sa nedá prečítať, sa nikdy neuloží. Na stránke nie je žiadny skript:
-`import`, `export` a `{výrazy}` z MDX sú odmietnuté a kreslia sa len
-uvedené značky.
+Editor ukáže, čo je na stránke zle, s riadkom a stĺpcom, a **Uložiť** je
+vypnuté, kým na nej niečo zlé je. Zariadenie kontroluje každé uloženie rovnako,
+takže stránka, ktorú nevie spracovať, sa nikdy neuloží. Na stránke nie je
+žiadny skript: `import`, `export` a `{výrazy}` z MDX sú odmietnuté a kreslia sa
+len uvedené značky.
 
 ## Tlačidlá \{#buttons}
 
@@ -100,12 +100,12 @@ nezmení.
 ## Štýly \{#the-stylesheet}
 
 Riadok **Štýly** otvorí editor CSS. Po uložení ich používa každá stránka a
-prichádzajú po štýloch LosOS, takže vaše pravidlo vyhrá nad rovnako silným.
-Každá stránka sa pomenúva na koreňovom elemente, takže
+prichádzajú po štýloch LosOS, takže z dvoch rovnako špecifických pravidiel
+platí vaše. Názov každej stránky je na koreňovom elemente, takže
 `html[data-page="overview"]` je Prehľad a `html[data-page="settings.storage"]`
 je Úložisko. Text, ktorý ste napísali, je vnútri `.mdx-page-text`. Kým je
-editor otvorený, každá stránka, ktorú navštívite, ukazuje štýly, ktoré
-práve píšete.
+editor otvorený, každá stránka, ktorú navštívite, ukazuje štýly, ktoré práve
+píšete.
 
 ## História a návrat \{#history-and-going-back}
 

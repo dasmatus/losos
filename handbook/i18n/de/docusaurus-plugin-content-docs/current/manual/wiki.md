@@ -6,10 +6,9 @@ slug: /manual/wiki
 
 # LosOS Wiki
 
-LosOS Wiki hält Dokumentation so, wie es ein Team-Wiki tut: Bereiche mit
-Seiten in einem Baum, im Browser geschrieben, und jeder Bereich zusätzlich
-als eigene Website veröffentlicht. **Wiki** in der Seitenleiste öffnet es
-unter `/wikis`.
+LosOS Wiki bewahrt Dokumentation in Bereichen auf. Ein Bereich ist ein Baum von
+Seiten, im Browser geschrieben und zusätzlich als eigene Website
+veröffentlicht. **Wiki** in der Seitenleiste öffnet es unter `/wikis`.
 
 Es ist auch das Verzeichnis der Wikis auf der Box. Eine Liste zeigt jedes
 Wiki auf der Box, das du lesen darfst:
@@ -51,11 +50,11 @@ seinem Menü.
 
 - Jede Seite ist eine Datei. „Getting started“ ist `Getting-started.md`.
 - Eine Seite unter einer anderen ist eine Datei in einem Ordner: **Neue
-  Seite unter dieser** auf `Guides` legt `Guides/<Titel>.md` an. Der Baum
-  links folgt den Ordnern.
+  Seite unter dieser** auf `Guides` legt `Guides/<Titel>.md` an. Der Baum links
+  zeigt die Ordner.
 - `Home` öffnet sich zuerst. Ohne sie öffnet sich die erste Seite.
-- `_Sidebar.md` und `_Footer.md` rahmen jede Seite neben ihnen, seitlich
-  und unten. Ein Ordner kann eigene haben.
+- `_Sidebar.md` erscheint neben jeder Seite und `_Footer.md` darunter. Ein
+  Ordner kann eigene haben.
 - `[[Seite]]` und `[[Seite|Text]]` verlinken eine Seite desselben Bereichs,
   ebenso ein einfacher Link auf `Seite` oder `Seite.md`. In einem Ordner
   beginnen Links bei diesem Ordner.
@@ -91,14 +90,13 @@ und mit Git gepushte Seiten sind dieselben Dateien.
 ![Der Bereich Salmon Linux als veröffentlichte Seite.](@site/docs/img/wiki-site-de.png)
 
 Jeder Bereich ist auch eine Website unter
-`https://<box>/wiki/<Besitzer>/<Repository>/`, wie die Seiten eines Projekts
-auf GitHub Pages: der Seitenbaum, die Seite und eine Suche im Bereich, ohne
-etwas ändern zu können. Sie ist für alle offen, die den Bereich lesen
-dürfen; ein öffentlicher Bereich lässt sich also ohne Anmeldung lesen, auch
-über eine Edge. Wer schreiben darf, sieht **Bearbeiten**, das die Seite in
-LosOS Wiki öffnet. `https://<box>/wiki/` listet alle Bereiche, die du lesen
-darfst.
+`https://<box>/wiki/<Besitzer>/<Repository>/`, mit dem Seitenbaum, der Seite
+und einer Suche im Bereich. Ändern lässt sich dort nichts. Sie ist für alle
+offen, die den Bereich lesen dürfen; ein öffentlicher Bereich lässt sich also
+ohne Anmeldung lesen, auch über eine Edge. Wer schreiben darf, sieht
+**Bearbeiten**, das die Seite in LosOS Wiki öffnet. `https://<box>/wiki/`
+listet alle Bereiche, die du lesen darfst.
 
-Hält LosOS Repos seine Seiten hinter LosOS Login
-(`losos.repos.site.requireSignIn`), liegen auch die veröffentlichten Seiten
-dahinter.
+Verlangt LosOS Repos für seine Seiten eine Anmeldung mit LosOS Login
+(`losos.repos.site.requireSignIn`), verlangen sie auch die veröffentlichten
+Seiten.

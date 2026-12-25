@@ -24,15 +24,16 @@ Git je vlastný Git server zariadenia. Človek, ktorého pozná LosOS Login, v
 pushuje s vlastným tokenom, ktorý si git pýta ako heslo: vyrobí ho
 `losos repos setup` ([Terminálový klient](terminal)). Vlastná konfigurácia
 zariadenia je súkromný repozitár `notshared/losos-config`
-([Správa](../in-depth/administration)). Adresy na klonovanie sa riadia
-adresou, cez ktorú ste sa k zariadeniu dostali. Ak zariadenie nie je na kód, vypnite LosOS Repos na paneli
-**Obchod**.
+([Správa](../in-depth/administration)). Adresy na klonovanie používajú adresu,
+na ktorej ste zariadenie otvorili. Ak zariadenie nie je na kód, vypnite LosOS
+Repos na paneli **Obchod**.
 
 ## LosOS Sheets
 
 Tabuľka, ktorá je zároveň databázou, na `https://<adresa>/sheets`. Stĺpec
-`mdx` sa vykresľuje so sanitizérom zariadenia. Excel súbory sa dajú importovať a zošit sa prenáša
-ako súbor `.sheets` (tar.xz). Viac v časti [LosOS Sheets](sheets).
+`mdx` sa vykresľuje so sanitizérom zariadenia. Excel súbory sa dajú importovať
+a zošit sa exportuje ako súbor `.sheets` (tar.xz). Viac v časti [LosOS
+Sheets](sheets).
 
 ## Panel Obchod \{#the-apps-pane}
 
@@ -79,7 +80,7 @@ vlastnom [Dockeri](../in-depth/docker.md) daného účtu. Doplnky bežia vždy a
 
 Doplnky pochádzajú od komunity, preto sa inštalujú a spúšťajú iba vtedy, keď
 sa box priamo spojí s oficiálnym edge. Za lokálnou edge bránou alebo bez edge
-si zoznam môžete prezrieť, ale **Inštalovať** počká a asistenti už
+si zoznam môžete prezrieť, ale inštalovať z neho nemôžete a asistenti už
 nainštalované doplnky nevolajú. Služby a zručnosti edge nepotrebujú.
 
 ## Nastavenia pre všetkých \{#settings-for-everyone}
@@ -149,8 +150,8 @@ ktoré opíšete a AI na zariadení napíše
 ([Vytvoriť s AI](../in-depth/widget-builder)). Sú pod **Vaše aplikácie** na
 stránke Obchod. **Vytvoriť aplikáciu** otvorí editor: aplikáciu opíšte na
 karte **Vytvoriť s AI** alebo napíšte jej kód na karte **Kód**. Náhľad vedľa
-je skutočná aplikácia, takže ju môžete používať ešte pred uložením. Čo do
-nej zadáte, zabudne; uložená aplikácia si údaje drží na zariadení.
+je skutočná aplikácia, takže ju môžete používať ešte pred uložením. Čo do nej
+zadáte, si neuloží; uložená aplikácia si údaje drží na zariadení.
 
 Každá uložená aplikácia má vlastnú stránku. Aplikácia je jeden komponent
 React zložený z komponentov LosOS, ktorý zariadenie pri uložení skontroluje

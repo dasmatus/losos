@@ -8,14 +8,14 @@ slug: /manual/files-on-your-computer
 
 Deine Dateien in LosOS Cloud sind auch ein Netzwerkordner. Jeder Computer im
 Netz der Box öffnet ihn im Dateimanager, zieht Dateien hinein und heraus und
-öffnet sie an Ort und Stelle, ohne etwas zu installieren. Es gibt zwei Wege
-hinein:
+öffnet sie an Ort und Stelle, ohne etwas zu installieren. Es gibt zwei Wege,
+ihn zu öffnen:
 
 - **Die Netzwerkfreigabe.** Im Netz der Box zeigen Windows, macOS und Linux
   die Box von selbst unter **Netzwerk**, mit deinen Dateien in einem Ordner
   mit deinem Namen.
 - **Die WebDAV-Adresse.** Sie funktioniert im Netz der Box und über das
-  Internet und ist der Weg hinein, solange die Netzwerkfreigabe aus ist.
+  Internet und du nimmst sie, solange die Netzwerkfreigabe aus ist.
 
 `<name>` unten ist der Name der Box, wie er auf ihrem Bildschirm steht.
 Beide enthalten dieselben Dateien wie Dateien in LosOS Cloud.
@@ -76,29 +76,29 @@ Adresszeilen.
 ### Wenn die Freigabe dein Passwort ablehnt \{#if-your-password-is-refused}
 
 Windows, und mit ihm die Netzwerkfreigabe, prüft ein Passwort auf seine
-eigene Art, darum muss die Box deins einmal sehen, bevor die Freigabe es
-annimmt. Sie sieht es, wenn du die Box einrichtest, wenn dein Konto angelegt
+eigene Art, darum muss die Box deins einmal bekommen, bevor die Freigabe es
+annimmt. Sie bekommt es, wenn du die Box einrichtest, wenn dein Konto angelegt
 wird, wenn du dein Passwort änderst und wenn du dich an der WebDAV-Adresse
-anmeldest. Ist nichts davon passiert, seit die Freigabe an ist, öffne in
-LosOS die Seite **Dein Konto**, such **Deine Dateien unter Windows, Mac und
-Linux**, gib dein Passwort unter **Windows dein Passwort erlauben** ein und
-klicke auf **Erlauben**.
+anmeldest. Ist nichts davon passiert, seit die Freigabe an ist, öffne in LosOS
+die Seite **Dein Konto**, such **Deine Dateien unter Windows, Mac und Linux**,
+gib dein Passwort unter **Windows dein Passwort erlauben** ein und klicke auf
+**Erlauben**.
 
-![Dein Konto: Deine Dateien unter Windows, Mac und Linux, mit der Adresse für den Explorer und Bereit, sobald die Box dein Passwort gesehen hat.](@site/docs/img/settings-account-windows-de.png)
+![Dein Konto: Deine Dateien unter Windows, Mac und Linux, mit der Adresse für den Explorer und Bereit, sobald die Box dein Passwort bekommen hat.](@site/docs/img/settings-account-windows-de.png)
 
 Meldest du dich mit einer Authenticator-App oder einem Passkey an, oder
-hält eine Regel dein Konto fest, bis du es fertig eingerichtet hast, bleibt
-die Netzwerkfreigabe für dich geschlossen. Windows kann nur ein Passwort
-prüfen, und ein Passwort allein reicht für dein Konto nicht. Die Seite
-**Dein Konto** zeigt dann **Geschlossen**. Nimm stattdessen die
+schränkt eine Regel dein Konto ein, bis du es fertig eingerichtet hast, kannst
+du die Netzwerkfreigabe nicht benutzen. Windows kann nur ein Passwort prüfen,
+und ein Passwort allein reicht für dein Konto nicht. Die Seite **Dein Konto**
+zeigt dann **Geschlossen**. Nimm stattdessen die
 [WebDAV-Adresse](#the-webdav-address) mit einem App-Passwort.
 
 ### Was die Freigabe anders macht \{#what-the-share-does-differently}
 
 Dateien, die du in der Freigabe änderst, ändern sich sofort auch in LosOS
 Cloud, im Browser und in den Apps für Computer und Handy. Eine Datei, die du
-dort löschst, ist endgültig weg: Sie landet nicht im Papierkorb von LosOS
-Cloud. Und eine Datei, die du dort überschreibst, behält keine ältere
+dort löschst, wird endgültig gelöscht: Sie kommt nicht in den Papierkorb von
+LosOS Cloud. Und eine Datei, die du dort überschreibst, behält keine ältere
 Version.
 
 ## Die WebDAV-Adresse \{#the-webdav-address}
@@ -131,7 +131,7 @@ hat (unten). Ein App-Passwort funktioniert auch im Netz der Box, und
 
 Ein Passwort allein öffnet die Freigabe nicht für ein Konto, das sich mit
 einer Authenticator-App oder einem Passkey anmeldet oder das eine Regel
-festhält, bis es fertig eingerichtet ist. Nimm dort ein App-Passwort, auch
+einschränkt, bis es fertig eingerichtet ist. Nimm dort ein App-Passwort, auch
 im Netz der Box.
 
 ### Linux \{#webdav-linux}

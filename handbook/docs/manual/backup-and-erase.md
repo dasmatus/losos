@@ -7,8 +7,8 @@ slug: /manual/backup-and-erase
 # Backup and erase
 
 A box can copy everything it holds to a storage bucket you rent, and it can
-erase itself completely. The two work together. Back up, erase, and the
-recovery code brings it all back, on the same box or on a new one.
+erase itself completely. You can use the two together. Back up, erase, and the
+recovery code restores everything, on the same box or on a new one.
 
 ## The bucket
 
@@ -41,21 +41,21 @@ and more to read back:
 | Standard | at once | backups you may need any day |
 | Glacier Instant Retrieval | at once, AWS charges per read | a cheaper copy you rarely read |
 | Glacier Flexible Retrieval | after 3 to 5 hours | a copy for when the box is gone |
-| Glacier Deep Archive | after up to 12 hours | the cheapest copy, for the worst day |
+| Glacier Deep Archive | after up to 12 hours | the cheapest copy, if you can wait 12 hours for it |
 
 ![Settings, Backup: the bucket form with Glacier Deep Archive chosen under Storage.](../img/settings-backup-glacier.png)
 
 Only the files go into Glacier. The small index that lists the backups stays
-in Standard, so the box can still check a recovery code and tidy old backups
+in Standard, so the box can still check a recovery code and delete old backups
 at once. With Flexible Retrieval and Deep Archive a restore first asks AWS to
-thaw the backup and waits; LosOS Cloud and LosOS Repos keep running until the
-files come back. AWS charges for the thaw, and Glacier classes also have a
-minimum storage time, so a backup tidied away early is still billed for it.
+make the backup readable and waits; LosOS Cloud and LosOS Repos keep running
+until the files come back. AWS charges for this, and Glacier classes also have
+a minimum storage time, so a backup deleted early is still billed for it.
 
 :::warning[No lifecycle rule on the bucket]
 Choose the class here rather than with a lifecycle rule on the bucket. A rule
-over the whole bucket moves the index into Glacier too, and then no backup
-can be listed or opened until AWS thaws it.
+over the whole bucket moves the index into Glacier too, and then no backup can
+be listed or opened until AWS makes it readable.
 :::
 
 ## The recovery code
@@ -89,8 +89,8 @@ press **Restore…**. The newest backup in the bucket comes back:
 
 - what is on the box now is replaced by what is in the backup;
 - LosOS Cloud and LosOS Repos stop while the files are put back, then start
-  again. From Glacier Flexible Retrieval or Deep Archive the backup is
-  thawed first, which takes hours;
+  again. From Glacier Flexible Retrieval or Deep Archive AWS makes the backup
+  readable first, which takes hours;
 - the box applies the settings in the backup and rebuilds;
 - the box keeps the code you typed from then on, so its next backup goes to
   the same place.
@@ -99,17 +99,17 @@ Sign in afterwards with the password you had when the backup was made. A
 wrong code fails with "the recovery code does not open this backup", and
 nothing on the box changes.
 
-:::tip[Restoring onto a fresh box]
+:::tip[Restoring onto an erased or new box]
 On a box that was erased or installed again, run the wizard first, then set
 up the same bucket under Backup and restore from there.
 :::
 
 ## Erasing the box
 
-**Settings → Reset → Erase…** deletes the owner's data, not only the
-settings: files, repositories, the shared folder, every setting, the
-password, the spare key and the recovery code. LosOS stays installed, and the
-box greets the next person with the setup wizard.
+**Settings → Reset → Erase…** deletes the owner's data, not only the settings:
+files, repositories, the shared folder, every setting, the password, the spare
+key and the recovery code. LosOS stays installed, and the box shows the next
+person the setup wizard.
 
 ![The erase dialog: what goes, what is given up outside the box, and the Back up first switch.](../img/settings-erase-dialog.png)
 
@@ -121,21 +121,21 @@ In order, the box:
    Advanced pane says otherwise.
    **Cancel erase** stops everything until the countdown ends, and nothing
    has changed by then;
-3. gives up what it holds outside itself: its custom domains, its market
-   listings and its place on the edge;
+3. gives up what is registered for it outside the box: its custom domains, its
+   market listings and its registration on the edge;
 4. puts every setting back, restarts, and deletes the data early in the next
    start, before any app is running.
 
 ![The countdown with Cancel erase.](../img/settings-erase-countdown.png)
 
-:::danger[No way back after step 3]
-From step 3 on, the erase cannot be stopped. The box notes any step the
-edge does not confirm and carries on. After the restart, Settings →
-Reset shows what the last erase gave up, as counts, and says when the edge
-did not confirm a step.
+:::danger[The erase cannot be stopped from step 3 on]
+From step 3 on, the erase cannot be stopped. The box notes any step the edge
+does not confirm and continues. After the restart, Settings → Reset shows what
+the last erase gave up, as counts, and says when the edge did not confirm a
+step.
 :::
 
-Backups already in the bucket stay there. The erase never touches the
+Backups already in the bucket stay there. The erase changes nothing in the
 bucket.
 
 ## Erase, reset or reinstall

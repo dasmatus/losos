@@ -20,22 +20,21 @@ zariadenia prestalo odpovedať.
 
 ![Čo zariadenie skúša každých 20 sekúnd: LAN cez mDNS; URL, ktorú nastavíte, je navyše; keď nič neodpovie, výsledok je Hľadajú sa okrajové brány.](@site/docs/img/edge-discovery-sk.svg)
 
-Každých 20 sekúnd zariadenie hľadá edge samo. Predvolene počúva ohlásenia
-v lokálnej sieti (`_losos-edge._tcp`), a tak nájde
-[firemný edge](../types/company-edge) v tej istej LAN, bez adresy na
-písanie. Ak nastavíte `losos.edgeGateway.registrarUrl`, pýta sa aj tej adresy, a
-tak sa dostane k [edge LosOS](../types/official-edge) alebo k firemnému edge
-inde. Predvolený hostiteľ nie je. Edge sa počíta, len čo odpovie jeho
-`/health`. Panel Mesh vypíše každú okrajovú bránu, ktorú zariadenie našlo,
-ako zoznam Wi-Fi: pripojenú navrchu, potom **Dostupné v tejto sieti**. Ak
-nenašlo žiadnu, veta pod **Hľadajú sa okrajové brány…** hovorí, čo
-zariadenie skúsilo:
+Každých 20 sekúnd zariadenie hľadá edge samo. Predvolene počúva ohlásenia v
+lokálnej sieti (`_losos-edge._tcp`), a tak nájde [firemný
+edge](../types/company-edge) v tej istej LAN, bez adresy na písanie. Ak
+nastavíte `losos.edgeGateway.registrarUrl`, pýta sa aj tej adresy, a tak sa
+dostane k [edge LosOS](../types/official-edge) alebo k firemnému edge inde.
+Predvolený hostiteľ nie je. Edge sa počíta, len čo odpovie jeho `/health`.
+Panel Mesh vypíše každú okrajovú bránu, ktorú zariadenie našlo: pripojenú
+navrchu, potom **Dostupné v tejto sieti**. Ak nenašlo žiadnu, veta pod **Hľadajú
+sa okrajové brány…** hovorí, čo zariadenie skúsilo:
 
 | Panel hlási                                                                | Význam                                                                        |
 | -------------------------------------------------------------------------- | ----------------------------------------------------------------------------- |
 | „Zariadenie prehľadalo svoju sieť a oslovilo `<address>`; nič neodpovedalo.“ | Zariadenie skúsilo oboje. Adresa je tá nastavená.                            |
 | „Zariadenie prehľadalo svoju sieť a nič neodpovedalo.“                     | Žiadna adresa nie je nastavená, takže zariadenie prehľadalo iba lokálnu sieť. |
-| „Zariadenie nemohlo prehľadať svoju sieť a inde nič neodpovedalo.“         | Služba mDNS zariadenia nebežala, takže edge v LAN by nenašlo, ani keby tam bol. Reštart službu vráti. |
+| „Zariadenie nemohlo prehľadať svoju sieť a inde nič neodpovedalo.“         | Služba mDNS zariadenia nebežala, takže edge v LAN by nenašlo, ani keby tam bol. Reštart službu znova spustí. |
 
 ## Z LAN \{#from-the-lan}
 

@@ -56,7 +56,7 @@ that format stores formula tokens rather than source text; save as `.xlsx`
 to translate them. A file with more than 2,000,000 cells, or that unpacks
 to more than 256 MB, is refused.
 
-The same path is a command on the box:
+The same import is also a command on the box:
 
 ```sh
 losos-sheets import-excel budget.xlsx --root /var/lib/losos-sheets --name Budget
@@ -92,7 +92,7 @@ The server offers the same downloads at
 .sheets** reads one back. A `.sheets` file is a `tar.xz` archive with three
 members:
 
-| Member | What it carries |
+| Member | What it contains |
 | ------ | --------------- |
 | `manifest.json` | format version, workbook name and sheet ids |
 | `workbook.db` | the SQLite/libSQL database |
@@ -105,11 +105,11 @@ losos-sheets export <workbook-id> --root /var/lib/losos-sheets --out budget.shee
 losos-sheets import-sheets budget.sheets --root /var/lib/losos-sheets
 ```
 
-Import is deliberately narrow. An archive is refused if a member is not one
-of those three names, is absolute or contains `..`, is not a regular file,
-or exceeds the size and entry-count caps. The database is checked for a
-SQLite header before it is written, and every MDX cell is passed through
-the sanitizer first. Nothing in the file is executed.
+Import deliberately accepts only archives of this form. An archive is refused
+if a member is not one of those three names, is absolute or contains `..`, is
+not a regular file, or exceeds the size and entry-count caps. The database is
+checked for a SQLite header before it is written, and every MDX cell is passed
+through the sanitizer first. Nothing in the file is executed.
 
 To check an MDX cell from a terminal:
 
@@ -118,6 +118,6 @@ losos-sheets render-mdx cell.mdx
 ```
 
 The module is on by default (`losos.sheets.enable`). It runs as the
-unprivileged `losos-sheets` user on a Unix socket that only nginx's group
-can open, behind LosOS Login. Its state lives under `/var/lib/losos-sheets`,
-which is on the encrypted persistent volume.
+unprivileged `losos-sheets` user on a Unix socket that only nginx's group can
+open, behind LosOS Login. Its state is under `/var/lib/losos-sheets`, which is
+on the encrypted persistent volume.

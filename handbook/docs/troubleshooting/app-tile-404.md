@@ -20,8 +20,8 @@ Overview, or an old bookmark, opens a "Not Found" page.
 - **The app is off.** **Files** and **Photos** open LosOS Cloud, which
   `losos.cloud.enable` on the **Advanced** pane turns on and off. **Code**
   opens LosOS Repos, which the **Store** pane turns on and off.
-- **The box has just started.** LosOS Cloud opens a few seconds after
-  the box is up. Wait and reload.
+- **The box has just started.** LosOS Cloud opens a few seconds after the box
+  has started. Wait and reload.
 
 ## "Not Found" from an old bookmark
 

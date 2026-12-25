@@ -23,8 +23,8 @@ geteilten Speicher, aber Chat liest sie nicht mehr.
 ## Wann Chat da ist
 
 Chat ist standardmäßig auf jeder Box an. Er braucht kein Mesh, keinen Edge
-und keinen geteilten Speicher: Auch eine Box, die allein auf dem Schreibtisch
-steht, hat ihn. **Chat** steht in der Seitenleiste der Verwaltungsseiten,
+und keinen geteilten Speicher: Auch eine Box, die für sich allein genutzt wird,
+hat ihn. **Chat** steht in der Seitenleiste der Verwaltungsseiten,
 sobald die Box übernommen ist.
 
 Chat gehört zum Konto des Besitzers auf der Box und speichert alles in dessen
@@ -62,8 +62,8 @@ Die Chat-Adresse aller ist `@<Anmeldename>:<name>.local`, zum Beispiel
 
 ## Nachrichtenschlüssel
 
-Deine verschlüsselten Nachrichten brauchen Schlüssel, und Chat kümmert
-sich für dich darum.
+Deine verschlüsselten Nachrichten brauchen Schlüssel, und Chat erstellt und
+speichert sie für dich.
 
 Beim ersten Öffnen bittet dich dein Browser, einen Passkey für Chat auf
 dieser Box anzulegen. Bestätige ihn so, wie du diesen Computer oder dein
@@ -98,9 +98,9 @@ Die Schaltfläche mit dem Schlüssel unter der Liste der Unterhaltungen
 öffnet jederzeit **Nachrichtenschlüssel**. Dort stehen deine Geräte, du
 kannst jedes einzelne verifizieren, und auf einem Gerät, das deine
 Nachrichten entsperrt hat, zeigt sie deinen Wiederherstellungsschlüssel.
-Bewahre ihn an einem sicheren Ort getrennt von diesem Computer auf: Er
-ist der Weg zurück, wenn du deinen Passkey verlierst. Ohne Passkey,
-Wiederherstellungsschlüssel und ein anderes Gerät kann ein neues Gerät
+Bewahre ihn an einem sicheren Ort getrennt von diesem Computer auf: Du brauchst
+ihn, um deine Nachrichten zu lesen, wenn du deinen Passkey verlierst. Ohne
+Passkey, Wiederherstellungsschlüssel und ein anderes Gerät kann ein neues Gerät
 keine Nachrichten lesen, die vor seiner Anmeldung gesendet wurden.
 Niemand kann sie für dich wiederherstellen, auch nicht die Administration
 der Box.
@@ -140,8 +140,8 @@ Nachrichtenmodus](super-duper-secure-messaging).
 
 Fahr mit dem Zeiger über eine Nachricht, um darauf zu antworten, im Thread
 zu antworten, sie zu bearbeiten oder zu löschen. Die schnellen Reaktionen
-erscheinen in einer Leiste darunter: Drück eine, um sie hinzuzufügen, und
-noch einmal, um sie zurückzunehmen. Ein
+erscheinen in einer Leiste darunter: Drück eine, um sie hinzuzufügen, und noch
+einmal, um sie zu entfernen. Ein
 Rechtsklick auf die Nachricht bietet dasselbe und dazu das Kopieren ihres
 Texts. Die
 Threads eines Raums stehen unter ihm in der Seitenleiste, der neueste
@@ -160,14 +160,14 @@ Wiedergabe drückst.
 Hat das Gerät LosOS Cloud, schickt die Wolken-Schaltfläche neben der
 Büroklammer Dateien direkt aus deiner Cloud. Eine Datei, die dir jemand
 schickt, hat auf ihrer Karte eine Wolken-Schaltfläche und im Rechtsklickmenü
-**In LosOS Cloud speichern**: Sie landet entschlüsselt im Ordner **Chat**
-deiner Cloud, und die Schaltfläche öffnet sie danach dort. Schickst du in
+**In LosOS Cloud speichern**: Sie wird entschlüsselt im Ordner **Chat** deiner
+Cloud gespeichert, und die Schaltfläche öffnet sie danach dort. Schickst du in
 LosOS Cloud eine Datei in den Chat, fragt der Chat, in welche Unterhaltung
 sie geht.
 
 ## Eine Nachricht formatieren
 
-Das Eingabefeld versteht Markdown, dieselbe Schreibweise wie Notes. Du
+Das Eingabefeld unterstützt Markdown, dieselbe Schreibweise wie Notes. Du
 siehst es schon beim Tippen: `**bold**`, `*italic*`, `~~strike~~`,
 `==highlight==`, `` `code` ``, abgegrenzte Codeblöcke, Listen,
 Aufgabenlisten `- [ ]`, Zitate `>`, Überschriften, Links, Tabellen, Mathe
@@ -191,7 +191,7 @@ Fußnoten, MDX-Komponenten und Bilder aus dem Web (als Link gezeigt).
 Gesendet wird der Markdown-Text selbst, andere Matrix-Apps zeigen ihn als
 einfachen Text.
 
-Eine kleine Reihe von Gesichtern unter einer Nachricht zeigt, wer bis dorthin
+Eine kleine Reihe von Profilbildern unter einer Nachricht zeigt, wer bis dorthin
 gelesen hat.
 
 ![Jurajs Unterhaltung mit Eva Lipková in LosOS Chat: Ihr Thread ist eine Zeile unter Evas Namen in der Seitenleiste, daneben seine bearbeitete Nachricht zu den Bootzeiten, ihre Frage mit zwei Reaktionen und einer Antwort in einem Thread, seine Antwort mit einem Bild, und die Büroklammer, die Cloud-Taste und das Mikrofon.](@site/docs/img/chat-de.png)
@@ -209,7 +209,7 @@ schalte `chat.gifs.giphy.enable` ein und wähl mit `chat.gifs.giphy.rating`
 die stärkste Altersfreigabe, die eine Suche zeigen darf (ohne Änderung `g`).
 Die GIF-Taste neben der Emoji-Taste im Eingabefeld sucht dann auf GIPHY
 oder zeigt, was gerade beliebt ist, und ein Klick sendet das GIF. Die
-Bedingungen von GIPHY wollen, dass die Suche und jedes Bild direkt vom
+Bedingungen von GIPHY verlangen, dass die Suche und jedes Bild direkt vom
 Browser zu GIPHY gehen, nie über die Box, also sieht GIPHY, wonach gesucht
 wird und welche GIFs angeschaut werden. Die Box behält keine Kopie: Die
 Nachricht enthält die ID des GIFs und einen Link darauf bei GIPHY, und
@@ -273,8 +273,8 @@ steht.
 
 ![Derselbe Raum im Chat einer zweiten Box, von kitchenbox.local aus beigetreten.](@site/docs/img/chat-other-box.png)
 
-Um auch mit Matrix-Servern im Internet zu sprechen, braucht das Gerät eine
-eigene Domain, die sie erreichen. `losos.chat.federation.enable` unter
+Um auch Leuten auf Matrix-Servern im Internet zu schreiben, braucht das Gerät
+eine eigene Domain, die sie erreichen. `losos.chat.federation.enable` unter
 **Einstellungen** > **Erweitert** schaltet die Verbindung zu anderen
 Servern ganz aus.
 

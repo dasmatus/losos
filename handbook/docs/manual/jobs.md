@@ -61,6 +61,6 @@ market and the mesh. `losos.edgeGateway.jobs.images` lists the images a job may
 run, and `losos.edgeGateway.jobs.memoryPerVcpu` caps the memory per vCPU at
 2048 MiB unless you change it.
 
-A box names itself to the Swarm. A dishonest one could claim another box's
-name and attract its jobs, so it could read their commands and their output.
-Rent for work you would show the seller.
+A box names itself to the Swarm. A modified box could use another box's name
+and be given its jobs, so it could read their commands and their output. Rent
+for work you would show the seller.

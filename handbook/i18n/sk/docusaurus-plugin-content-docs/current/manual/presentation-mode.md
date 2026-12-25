@@ -23,14 +23,14 @@ pás:
   z časti [Obrázky a nahlasovanie](pictures).
 
 Pásy kreslí váš prehliadač. Skrytý text sa nevykreslí vôbec, ani
-rozmazaný, takže ho žiadny záznam nevráti. Upozornenie na novú správu na
+rozmazaný, takže ho žiadny záznam neobsahuje. Upozornenie na novú správu na
 počítači povie len to, že prišla správa.
 
 Kým je režim zapnutý, vedľa zvončeka na spodku bočného panela je značka
 s prečiarknutým okom. Keď na ňu podržíte ukazovateľ, uvidíte, prečo je
 zapnutý.
 
-![Nastavenia Váš účet v prezentačnom režime: pole Nové heslo je zakryté pruhovanou lištou a vedľa zvončeka v päte bočného panela je ikona prečiarknutého oka.](@site/docs/img/presentation-mode-sk.png)
+![Nastavenia Váš účet v prezentačnom režime: pole Nové heslo je zakryté pruhovanou lištou a vedľa zvončeka na spodku bočného panela je ikona prečiarknutého oka.](@site/docs/img/presentation-mode-sk.png)
 
 ## Zapnutie a vypnutie
 

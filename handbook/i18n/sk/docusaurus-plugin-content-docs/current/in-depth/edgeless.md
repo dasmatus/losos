@@ -37,8 +37,8 @@ Každé zariadenie zverejňuje svoje meno, `<hostName>.local`, a službu
 edgeu je mDNS vždy zapnuté, takže zariadenie v tej istej sieti sa dá vždy
 nájsť podľa mena. Zariadenia sa spájajú na
 `https://<názov>.local/mesh/v1/link`. Každé zariadenie má vlastný kľúč: keď
-spolu dve zariadenia komunikujú prvýkrát, každé si zapamätá kľúč toho
-druhého a odvtedy odmietne zariadenie, ktoré pod tým istým menom príde s
+spolu dve zariadenia komunikujú prvýkrát, každé si uloží kľúč toho druhého a
+odvtedy odmietne zariadenie, ktoré pod tým istým menom príde s
 iným kľúčom. Je to to isté spojenie, ktoré LosOS Cloud používa s edgeom,
 takže zdieľanie súborov a spoločná úprava fungujú rovnako. Na zariadení bez
 edgeu je zapnuté predvolene (`losos.cloud.mesh.enable`).
@@ -56,7 +56,7 @@ v LAN stále spustiť alebo sa pripojiť k Swarmu. Konfigurácia, ktorá pečat�
 disk k Tang serveru edgeu, sa odmietne už pri vyhodnocovaní, nie až pri prvom
 štarte, ktorý edge nedosiahne.
 
-`lososd` sa to dozvie cez `LOSOS_EDGELESS=1`. Potom neoveruje žiadny
+`lososd` dostane toto nastavenie ako `LOSOS_EDGELESS=1`. Potom neoveruje žiadny
 registračný server ani nehľadá edge v sieti, `GET /api/edge` hlási
 `edgeless: true` a zapnutie nastavenia, ktoré vie obslúžiť iba edge, sa
 odmietne s vetou, ktorá povie prečo. Spustenie alebo pripojenie k Swarmu cez

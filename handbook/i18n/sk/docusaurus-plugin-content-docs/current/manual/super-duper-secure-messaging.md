@@ -21,14 +21,14 @@ skupinách. Zatiaľ len text: žiadne súbory; hovory zostávajú v Matrix.
 - **Predvolene Tor.** Každé spojenie s relayami SimpleX ide cez Tor; sú
   uprednostňované `.onion` adresy relayov; žiadny relay nevidí IP adresu
   zariadenia.
-- **Súkromné smerovanie správ.** Server príjemcu sa nedozvie, ktorý
-  server zariadenie kontaktuje.
+- **Súkromné smerovanie správ.** Server príjemcu nevidí, ktorý server
+  zariadenie kontaktuje.
 - **Šifrovanie v pokoji.** Databáza SimpleX na zariadení je šifrovaná
   (SQLCipher, náhodný kľúč zapečatený do TPM, bez neho vlastným kľúčom
   zariadenia, nikdy uložený ako čistý text).
-- **Obsah správ sa nezaznamenáva.** Obsah správ sa nikdy neloguje; nič sa
-  nedotýka Synapse ani Matrix; zo zariadenia neodchádza nič iné než dáta
-  šifrované pre relaye SimpleX.
+- **Obsah správ sa nezaznamenáva.** Obsah správ sa nikdy neloguje; nič
+  neprechádza cez Synapse ani Matrix; zo zariadenia neodchádza nič iné než
+  dáta šifrované pre relaye SimpleX.
 
 ## Vypnutie
 
@@ -41,7 +41,7 @@ Možnosti Nix, ktoré možno nastaviť aj v **Nastavenia** > **Rozšírené**:
 - `losos.superDuperSecureMessaging.tor.enable` posiela každé spojenie s relayami SimpleX cez Tor a uprednostňuje `.onion` adresy; je predvolene zapnuté.
 - `losos.superDuperSecureMessaging.tor.socksPort` nastavuje Tor SOCKS port zariadenia na loopbacku len pre simplex-chat; je `9065`.
 - `losos.superDuperSecureMessaging.smpServers` určuje relay servery SimpleX SMP, ktoré sa použijú namiesto predvolených serverov SimpleX; prázdny zoznam ponechá predvolené servery.
-- `losos.superDuperSecureMessaging.suggestions.enable` zobrazuje upozornenie na dôvernosť, keď sa konverzácia dotkne niečoho, čo zákon vyžaduje udržať v dôvernosti; je predvolene zapnuté.
+- `losos.superDuperSecureMessaging.suggestions.enable` zobrazuje upozornenie na dôvernosť, keď konverzácia obsahuje niečo, čo zákon vyžaduje udržať v dôvernosti; je predvolene zapnuté.
 - `losos.superDuperSecureMessaging.port` nastavuje port WebSocket API simplex-chatu na loopbacku; je `5225`.
 
 ## Vypnutie Toru
@@ -73,24 +73,25 @@ nedokážu čítať správy; skupiny sú len textové.
 
 ## Upozornenie na dôvernosť
 
-Keď sa konverzácia v Matrixe (priama správa alebo miestnosť) dotkne niečoho,
-čo zákon vyžaduje udržať v dôvernosti, nad poľom
-správy sa zobrazí upozornenie. Písať môžete ďalej, no **Odoslať**,
-priloženie súboru a nahratie hlasovej správy zostanú v tejto konverzácii
-vypnuté, kým ju neprepnete do SDSMM. Jeho nadpis znie
-„Zákon vyžaduje, aby to zostalo dôverné“ a pod ním je dôvod a zákon, ktorý
-ho určuje. Ponúka jediné tlačidlo, **Prepnúť na SDSMM**. Nedá sa zavrieť, iba prepnúť. Vypnúť sa dá jedine voľbou
+Keď sa v konverzácii v Matrixe (priama správa alebo miestnosť) objaví niečo, čo
+zákon vyžaduje udržať v dôvernosti, nad poľom správy sa zobrazí upozornenie.
+Písať môžete ďalej, no **Odoslať**, priloženie súboru a nahratie hlasovej
+správy zostanú v tejto konverzácii vypnuté, kým ju neprepnete do SDSMM. Jeho
+nadpis znie „Zákon vyžaduje, aby to zostalo dôverné“ a pod ním je dôvod a
+zákon, ktorý ho určuje. Ponúka jediné tlačidlo, **Prepnúť na SDSMM**. Nedá sa
+zavrieť, iba prepnúť. Vypnúť sa dá jedine voľbou
 `losos.superDuperSecureMessaging.suggestions.enable` v **Nastavenia** >
 **Funkcie** alebo **Nastavenia** > **Rozšírené**.
 
 Čí zákon uvádza, určuje časové pásmo prehliadača. Na Slovensku uvádza
 slovenské zákony nižšie. Inde v EHP (EÚ, Island, Lichtenštajnsko a Nórsko)
-uvádza iba právo EÚ, napríklad GDPR. Kdekoľvek inde, vrátane Švajčiarska,
-nevie, ktorý zákon platí, preto jeho nadpis znie „Toto zákon zvyčajne
-vyžaduje držať v dôvernosti“ a dôvod pomenúva povinnosť (lekárske tajomstvo,
-bankové tajomstvo, obchodné tajomstvo) bez odkazu na konkrétny predpis.
+uvádza iba právo EÚ, napríklad GDPR. Kdekoľvek inde, vrátane Švajčiarska, z
+časového pásma nevyplýva, ktorý zákon platí, preto jeho nadpis znie „Toto
+zákon zvyčajne vyžaduje držať v dôvernosti“ a dôvod pomenúva povinnosť
+(lekárske tajomstvo, bankové tajomstvo, obchodné tajomstvo) bez odkazu na
+konkrétny predpis.
 
-Dôvody, ktoré pozná, a zákon, ktorý uvádza na Slovensku:
+Dôvody, ktoré rozpoznáva, a zákon, ktorý uvádza na Slovensku:
 
 | Dôvod | Zákon, ktorý uvedie |
 | --- | --- |
@@ -105,16 +106,16 @@ Dôvody, ktoré pozná, a zákon, ktorý uvádza na Slovensku:
 | Heslá a prístupové kódy | čl. 32 GDPR; zákon o kybernetickej bezpečnosti č. 69/2018 Z. z. |
 
 Rozhoduje sa vo vašom prehliadači, nikdy na zariadení; čo píšete alebo
-dostávate, sa nikam neposiela na kontrolu. Najprv rozhodujú silné signály:
+dostávate, sa nikam neposiela na kontrolu. Najprv prebehnú presné kontroly:
 číslo karty alebo IBAN s platnými kontrolnými číslicami, platné rodné
 číslo, heslo uvedené aj s hodnotou, pomenovaná NDA. Všetko ostatné posúdi
 malý viacjazyčný model **multilingual-e5-small** (licencia MIT, 118 MB),
 ktorý si prehliadač raz stiahne zo zariadenia a ponechá. Porovná správu s
-označenými príkladmi v angličtine, nemčine a slovenčine a ozve sa, iba keď
-má správa zjavne bližšie k niektorému dôvodu než k bežnému rozhovoru. Na
-dvoch jadrách mu to trvá asi 20 ms na správu. Na testovacej sade projektu
-zachytil 98 zo 108 správ s dôvodom a označil 1 z 33 bežných. Keď je AI na
-zariadení vypnutá, rozhodujú iba silné signály.
+označenými príkladmi v angličtine, nemčine a slovenčine a upozornenie zobrazí,
+iba keď je správa zjavne podobnejšia príkladom niektorého dôvodu než bežnému
+rozhovoru. Na dvoch jadrách mu to trvá asi 20 ms na správu. Na testovacej sade
+projektu rozpoznal 98 zo 108 správ s dôvodom a označil 1 z 33 bežných. Keď je
+AI na zariadení vypnutá, prebehnú iba presné kontroly.
 
 Prepnutie nastane len kliknutím. Kliknutie pošle do konverzácie Matrix
 jednu správu s pozývacím odkazom pre ostatných; nič sa nepresúva, staré

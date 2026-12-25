@@ -25,7 +25,7 @@ losos.edge.market.usdc = {
 };
 ```
 
-Each network's HTTPS RPC URL is a secret (it usually carries an API key),
+Each network's HTTPS RPC URL is a secret (it usually contains an API key),
 sealed with systemd-creds as `usdc-rpc-<network>`; see
 [CI and releases](../../docs/ci-and-releases.md#usdc-networks). The registrar is
 the only unit that reads it, and the browser never does: chain reads are
@@ -44,8 +44,9 @@ Circle USDC:
 | OP Mainnet       | 10       | `0x0b2C639c533813f4Aa9D7837CAf62653d097Ff85` |
 | OP Sepolia       | 11155420 | `0x5fd84259d66Cd46123540766Be93DFE6D43130D7` |
 
-The edge knows these and picks the token by the network's name; the contract
-must pull the same one, which the edge checks before it counts a payment.
+The edge has these addresses built in and picks the token by the network's
+name; the contract must pull the same one, which the edge checks before it
+counts a payment.
 
 ## Wallet
 
@@ -53,7 +54,7 @@ Buyers and sellers use a BIP-39 phrase on MetaMask's path
 `m/44'/60'/0'/0/0` (the same path Rabby, Rainbow and Trust Wallet use).
 Create one in the Market pane, import an existing phrase, or connect the
 wallet already in the browser. The phrase stays in the browser, encrypted
-with a password. The box never sees it.
+with a password. The box never receives it.
 
 ## Tests
 
@@ -77,12 +78,11 @@ through `LososPay` on a fork of `https://sepolia.base.org`.
 
 # LososEscrow
 
-The held version of `LososPay`. A buyer approves USDC and calls
-`pay(orderId, seller, gross, fee, deadline, buyerBox, sellerBox)`. Instead of
-forwarding the money, the contract holds it as one deposit and emits `Held`,
-which names the two box keys. The edge keeps it there for as long as what was
-bought runs, watching that the seller delivers it, and then one of three
-moves ends it:
+The held version of `LososPay`. A buyer approves USDC and calls `pay(orderId,
+seller, gross, fee, deadline, buyerBox, sellerBox)`. Instead of forwarding the
+money, the contract holds it as one deposit and emits `Held`, which names the
+two box keys. The edge keeps it there for as long as what was bought runs,
+watching that the seller delivers it, and then one of three calls ends it:
 
 - `release(depositId, sigs)` sends the fee to `treasury` and the rest to the
   seller recorded in `pay`,
@@ -92,17 +92,17 @@ moves ends it:
   is released, with the fee scaled down to the seller's share and rounded
   down. It emits `Settled`, and the deposit ends in the `Split` state.
 
-Each move needs two of three keys: the edge's (`releaser`), the buyer's box
-(`buyerBox`) and the seller's box (`sellerBox`). The sender counts as one key
-when it is one of the three, and `sigs` carries the others: EIP-712
+Each of these calls needs two of three keys: the edge's (`releaser`), the
+buyer's box (`buyerBox`) and the seller's box (`sellerBox`). The sender counts
+as one key when it is one of the three, and `sigs` contains the others: EIP-712
 signatures of `Decision(uint256 depositId,uint256 refund)` in the domain
-`LososEscrow`, version `2`, where `refund` is 0 for a release, the gross for
-a refund and `refundAmount` for a split (`decisionDigest` computes it). A
+`LososEscrow`, version `2`, where `refund` is 0 for a release, the gross for a
+refund and `refundAmount` for a split (`decisionDigest` computes it). A
 signature is 65 bytes, `r ‖ s ‖ v`, with a low `s` and `v` 27 or 28; a
 signature from any other key reverts. The edge sends the transaction and the
-box that the move pays signs it: the seller's for a release, the buyer's for
-a refund or a split. The two boxes together can also end a deposit without
-the edge.
+box that the call pays signs it: the seller's for a release, the buyer's for a
+refund or a split. The two boxes together can also end a deposit without the
+edge.
 
 No key can change a deposit's seller, amount or payer, and `pay` refuses box
 keys that are zero, equal, or the releaser. If no two keys agree in time, the
@@ -143,12 +143,12 @@ it at once, and only to the seller the buyer named.
 The buyer or the edge can close a tap with `closeTap(key)`, once. The edge can
 still bill a closed tap for the time before it closed. To take money back the
 buyer calls `askWithdrawal(amount)`, which replaces any earlier ask, waits 48
-hours so the edge can bill the last slice, then calls `withdraw` and gets the
-amount asked for, or what is left of the balance if that is less. Withdrawing
-never needs the edge. Balances count towards `held`, so `rescue` cannot move
-them.
+hours so the edge can bill the last unbilled use, then calls `withdraw` and
+gets the amount asked for, or what is left of the balance if that is less.
+Withdrawing never needs the edge. Balances count towards `held`, so `rescue`
+cannot move them.
 
-Deploy it from a fresh key whose first transaction on every chain is this
+Deploy it from a new key whose first transaction on every chain is this
 deployment. A contract's address depends only on the deployer and its nonce,
 so the escrow then has the same address on Base, Arbitrum and OP, and USDC
 sent to it on the wrong one of those chains can be rescued. Never send any

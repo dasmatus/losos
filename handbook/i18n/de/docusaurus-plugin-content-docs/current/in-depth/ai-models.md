@@ -10,11 +10,11 @@ mdx:
 Boxen im Mesh können Sprachmodellen Arbeitsspeicher leihen, die für jede
 einzelne von ihnen zu groß sind. Der Edge fasst verleihende Boxen zu einer
 Gruppe zusammen, bis ein Modell hineinpasst, betreibt das Modell über die
-ganze Gruppe und verkauft seine Antworten pro Token. Der Käufer zahlt
-laufend in USDC, aus einem Guthaben, das der
+ganze Gruppe und verkauft seine Antworten pro Token. Der Käufer zahlt für jede
+Antwort in USDC, aus einem Guthaben, das der
 [Escrow](/in-depth/market.md#paying-with-usdc) hält; jede Rechnung wird
-zwischen den Boxen, die die Arbeit gemacht haben, und der Treasury von
-LosOS geteilt.
+zwischen den Boxen, die die Arbeit gemacht haben, und der Treasury von LosOS
+geteilt.
 
 Die Modelle laufen auf [llama.cpp](https://github.com/ggml-org/llama.cpp).
 Jede verleihende Box betreibt dessen RPC-Server, der einen Teil der
@@ -33,7 +33,7 @@ ist es der Schalter **Speicher an KI-Modelle verleihen** unter **Freier
 Speicher**, mit der Menge in GiB.
 
 - Der RPC-Server läuft als Benutzer `shared`, derselbe Benutzer wie der
-  Mesh-Speicher, und sieht die Dateien des Besitzers nie.
+  Mesh-Speicher, und liest die Dateien des Besitzers nie.
 - Er lauscht nur auf Loopback. Eine Firewall-Regel lässt nur root, der den
   Tunnel betreibt, an seinen Port; jeder andere Benutzer auf der Box wird
   abgewiesen.
@@ -65,13 +65,12 @@ selben Netz nutzen dieselbe Gruppe.
 | ----------- | ------------------------------------------------------------------------------- |
 | Lädt        | Der Server des Edge startet und schickt das Modell an die Boxen.                |
 | Bereit      | Das Modell antwortet.                                                           |
-| Ausgefallen | Eine Box ist weggefallen. Die Gruppe startet neu, sobald jede Box zurück ist.   |
+| Ausgefallen | Eine Box ist nicht mehr erreichbar. Die Gruppe startet neu, sobald jede Box zurück ist. |
 
 Eine Gruppe, die mehr als fünfmal neu startet oder länger als 30 Minuten
-zum Laden braucht, gibt der Edge auf, und ihre Boxen bleiben eine Stunde
-lang aus neuen Gruppen draußen. Fehlt eine Box länger als 15 Minuten, endet
-die Gruppe. Eine Gruppe, die eine Stunde lang niemand genutzt hat, wird
-aufgelöst.
+zum Laden braucht, beendet der Edge, und ihre Boxen kommen eine Stunde lang in
+keine neue Gruppe. Fehlt eine Box länger als 15 Minuten, endet die Gruppe. Eine
+Gruppe, die eine Stunde lang niemand genutzt hat, wird aufgelöst.
 
 Das erste Laden schickt die Schichten des Modells an jede Box. Der
 RPC-Server behält sie in seinem Cache, sodass das nächste Laden desselben
@@ -105,10 +104,11 @@ berechnet. Ein Zähler beantwortet immer nur eine Anfrage auf einmal.
 
 Vor jeder Antwort prüft der Edge, dass das Guthaben das Höchste deckt, was
 diese Antwort kosten kann, und dass jeder Tap unter seinem Stundensatz noch
-Spielraum hat. Ein neuer Tap beginnt mit einer Stunde Spielraum, sodass der
-Käufer sofort bedient wird. Solange eine Antwort läuft, bleibt das Höchste,
-was sie kosten kann, vom Guthaben zurückgelegt, sodass zwei Zähler, die aus
-einer Wallet bezahlt werden, nicht dasselbe Geld ausgeben können.
+einen ungenutzten Betrag hat. Ein neuer Tap beginnt mit dem Betrag für eine
+Stunde, sodass der Käufer sofort bedient wird. Solange eine Antwort läuft,
+bleibt das Höchste, was sie kosten kann, vom Guthaben zurückgelegt, sodass zwei
+Zähler, die aus einer Wallet bezahlt werden, nicht dasselbe Geld ausgeben
+können.
 
 ### Abrechnen {#settling}
 
@@ -127,13 +127,13 @@ Box.
 
 ### Was der Escrow durchsetzt {#what-the-escrow-enforces}
 
-Der Escrow traut dem Edge nicht mehr zu, als der Käufer erlaubt hat:
+Der Escrow lässt den Edge nicht mehr nehmen, als der Käufer erlaubt hat:
 
 - Eine Abrechnung kann nur den Verkäufer bezahlen, den der Tap nennt.
 - Sie kann höchstens den Satz des Taps für die Zeit seit der letzten
   Abrechnung abrechnen, dazu die Stunde, mit der ein neuer Tap beginnt, und
   nie mehr als sieben Tage davon auf einmal.
-- Sie kann nur abrechnen, was das Guthaben hergibt.
+- Sie kann nur abrechnen, was das Guthaben enthält.
 - Nachdem ein Tap geschlossen ist, kann sie nur die Zeit bis zum Schließen
   abrechnen.
 
@@ -147,16 +147,16 @@ seiner Wallet schließen; die Taps eines Zählers, der endet, schließt der
 Edge. Um Geld herauszunehmen, beantragt der Käufer eine Auszahlung, wartet
 48 Stunden und zahlt dann aus. In diesen 48 Stunden kann der Edge noch
 abrechnen, was genutzt wurde. Eine Auszahlung braucht den Edge nie, sodass
-ein Guthaben erreichbar bleibt, auch wenn der Edge verschwindet.
+ein Guthaben erreichbar bleibt, auch wenn der Edge endgültig abgeschaltet wird.
 
 Der Markt-Bereich warnt, wenn das Guthaben beim aktuellen Stundenlimit
 weniger als 24 Stunden deckt.
 
 ## Was es nicht kann {#what-it-cannot-do}
 
-- **Die Boxen einer Gruppe sehen die Arbeit.** Jede Box rechnet mit dem
+- **Die Boxen einer Gruppe können den Prompt lesen.** Jede Box rechnet mit dem
   Prompt, während er durch die Schichten des Modells läuft. Schick nichts,
-  was die Box eines Fremden nicht sehen darf.
+  was Fremde nicht lesen dürfen.
 - **Über Heimanschlüsse ist es langsam.** Jedes Token läuft durch jede Box
   der Gruppe, also antwortet ein Modell, das auf Boxen an Heimanschlüssen
   verteilt ist, weit langsamer als dasselbe Modell auf einem Rechner.

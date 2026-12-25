@@ -76,8 +76,8 @@ Moderation or Users, and their card opens where you are. It starts with a
 small version of their profile and then shows what you have in common:
 
 - **Chat** lists your direct messages and the rooms you are both in.
-- **Mail** lists the newest messages between you. Mail in the bin or in junk
-  stays out.
+- **Mail** lists the newest messages between you. Mail in the bin or in junk is
+  not shown.
 - **Forum** lists what they wrote on the forum and on their blog.
 
 The card shows only what you can already open yourself. An app that is not
@@ -98,14 +98,14 @@ On your page, **Arrange your page** turns on the editing:
   an emoji, what it is for, and the story if there is one. The first three
   also show on the card your name opens, so move your favourites up.
 - **In a few words** is a box for anything else, under a title you choose.
-- **Forum** and **Repositories** fill themselves in with what you wrote and
-  with your repositories in LosOS Repos. People see only the repositories
-  they may open.
+- **Forum** and **Repositories** are filled in automatically with what you
+  wrote and with your repositories in LosOS Repos. People see only the
+  repositories they may open.
 
 The arrows move a part up or down, and the crossed-out eye hides it. Hidden
-parts wait at the end of the page until you add them back. Everyone signed in
-to the box can see your page; use **Report** on someone else's page if what
-they wrote is not all right.
+parts are listed at the end of the page until you add them back. Everyone
+signed in to the box can see your page; use **Report** on someone else's page
+if what they wrote is not all right.
 
 ## Adding and editing
 
@@ -132,10 +132,10 @@ the rest of the card. They stay private to your account.
 ## Importing and exporting
 
 **Import** takes a `.vcf` file from your phone or from another address book:
-vCard 4.0, 3.0 or 2.1, with one contact or many. Photos inside the file come
-along. The import updates a contact that is already in your book rather than
-adding it twice. The file's own identifier decides when it has one, otherwise
-the name together with the first email address or phone number.
+vCard 4.0, 3.0 or 2.1, with one contact or many. Photos inside the file are
+imported too. The import updates a contact that is already in your book rather
+than adding it twice. The file's own identifier decides when it has one,
+otherwise the name together with the first email address or phone number.
 
 **Export** downloads your whole book as one `.vcf` file, in vCard 3.0 (which
 every phone reads) or 4.0. A person's page and the right-click menu also

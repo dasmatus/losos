@@ -14,7 +14,7 @@ menom a heslom v LosOS Login, prihlasovacej stránke zariadenia na
 ## Sekcie \{#the-sections}
 
 Bočný panel vľavo obsahuje všetky miesta na tejto stránke a pod nimi veci,
-ktoré ste si pripli. Zbalený sa zúži na pás ikon. Na telefóne ho nahradí lišta
+ktoré ste si pripli. Zbalený ukazuje len ikony. Na telefóne ho nahradí lišta
 pri spodnom okraji obrazovky, na dosah palca: prvé štyri miesta, ktoré môže
 táto osoba otvoriť, potom **Viac**, ktoré vysunie celý bočný panel zdola.
 Zatvoríte ho potiahnutím nadol. Chat a Pošta sú v poradí pred vlastnými
@@ -34,8 +34,8 @@ položka sa sama rozbalí, keď ste na jednej z jej podpoložiek.
 | **Dokumenty**  | Na zariadení, ktoré upravuje priečinok dokumentov, tieto dokumenty v LosOS Office.                                                |
 | **Cloud**      | LosOS Cloud, keď beží: súbory s položkami Poznámky, Nedávne, Obľúbené, Zdieľané s vami, Fotky, Kôš a Zariadenia zbalenými pod ním.  |
 | **Úložisko**   | Ako je disk plný, čo zaberá miesto a rezerva, ktorú si môžete vziať. Na zariadení v sieti mesh, ktoré je spárované s ďalšími, vidia správcovia aj ich **Spoločné úložisko**. |
-| **Mesh**       | Pripojenie k ďalším zariadeniam, spárované zariadenia (**Úľ**), hodiny, keď toto zariadenie požičiava svoj voľný čas, **Trh** so zdieľaním disku a **Stroje**.     |
-| **Diagramy**   | LosOS Diagrams: diagramy, plány a tabule ako karty na nekonečnom plátne, upravované spolu.                                         |
+| **Mesh**       | Pripojenie k ďalším zariadeniam, spárované zariadenia (**Úľ**), hodiny, v ktorých toto zariadenie môže požičať, čo nepoužíva, **Trh** so zdieľaním disku a **Stroje**.     |
+| **Diagramy**   | LosOS Diagrams: diagramy, plány a tabule ako karty na plátne bez pevnej veľkosti, upravované spolu.                                         |
 | **Wiki**       | LosOS Wiki, všetky wikiny na tomto zariadení.                                                                                     |
 | **Chat**       | LosOS Chat, keď na zariadení beží chat.                                                                                           |
 | **Pošta**      | LosOS Mail, keď zariadenie zdieľa svoje úložisko.                                                                                 |
@@ -200,9 +200,9 @@ prihlásite, ukazuje tie isté pripnuté položky.
   rohu. Pripnutá dlaždica si špendlík nechá, farebný.
 - Na stránke Obchod je pri každej nainštalovanej aplikácii **Pripnúť**.
 - Ceruzka pri **Pripnuté** otvorí celý zoznam. Tam pripnutú položku posuniete
-  vyššie alebo nižšie, odopnete ju a pripínate zo štyroch kariet: **Aplikácie**,
-  **Súbory**, ktorá prechádza priečinkami LosOS Cloud, **Repozitáre** a
-  **Úlohy**, ktorá nájde úlohu podľa slov alebo kľúča.
+  vyššie alebo nižšie, odopnete ju a pripínate zo štyroch kariet:
+  **Aplikácie**, **Súbory**, ktorá ukazuje priečinky LosOS Cloud,
+  **Repozitáre** a **Úlohy**, ktorá nájde úlohu podľa slov alebo kľúča.
 - Na úlohe alebo projekte v LosOS Repos ju pripne špendlík navrchu. Úloha je
   v bočnom paneli pod svojím názvom.
 - Ukážte na pripnutú položku v bočnom paneli a kliknutím na prečiarknutý
@@ -254,38 +254,37 @@ napríklad reset zariadenia alebo použitie rezervy, namiesto toho otvorí
 dialóg. Bezpečná voľba je v ňom prvá.
 
 Zvonček dole v bočnom paneli si necháva to, čo môžete potrebovať neskôr:
-chyby, správy, zmeškané hovory a pripomienky, koniec použitia zmien a zmeny
-v tom, kto sa môže prihlásiť, napríklad odhlásené zariadenie. Vaše vlastné
-drobné zmeny, ako uložený profil, sa ukážu len na chvíľu. Čo sa dá
-s upozornením robiť, ukazuje ikona na ňom, vpravo hore aj pod zvončekom:
+chyby, správy, zmeškané hovory a pripomienky, koniec použitia zmien a zmeny v
+tom, kto sa môže prihlásiť, napríklad odhlásené zariadenie. Vaše vlastné
+drobné zmeny, ako uložený profil, sa ukážu len na chvíľu. Čo sa dá s
+upozornením robiť, ukazuje ikona na ňom, vpravo hore aj pod zvončekom:
 odpovedať, zavolať, otvoriť alebo stránka príručky k chybe. Názov ikony
-ukáže kurzor, keď na nej postojí. Na spoločnom počítači vidí každý len
+uvidíte, keď na nej podržíte kurzor. Na spoločnom počítači vidí každý len
 svoje upozornenia.
 
 ![Panel nastavení so zmenou, ktorá ešte nie je použitá: lišta dole s tlačidlami Zahodiť a Použiť.](@site/docs/img/settings-apply-bar-sk.png)
 
 ## Hra počas čakania \{#a-game-while-you-wait}
 
-Niektoré veci trvajú minúty: použitie zmeny, prvé spustenie LosOS Cloud,
-štart LosOS Login, inštalácia aplikácie. Kým niektorá z nich beží, tlačidlo
+Niektoré veci trvajú minúty: použitie zmeny, prvé spustenie LosOS Cloud, štart
+LosOS Login, inštalácia aplikácie. Kým niektorá z nich beží, tlačidlo
 **Zahrajte si, kým čakáte** vedľa priebehu otvorí pod ním malú hru, náhodne
 jednu z piatich: Proti prúdu, Úhor, Spájanie, Tehličky a Dvojice. Priebeh
 zostáva nad hrou na obrazovke. Nič sa nezačne, kým nestlačíte kláves alebo
 neťuknete, hra nemá zvuk a pozastaví sa, keď prejdete na inú kartu. Keď
-čakanie skončí, hra sa zastaví a oznámi to a **Zavrieť hru** ju odloží. Ak
+čakanie skončí, hra sa zastaví a oznámi to a **Zavrieť hru** ju odstráni. Ak
 máte v systéme zapnuté obmedzenie pohybu, ponúknu sa len Spájanie a Dvojice,
-lebo v nich sa medzi ťahmi nič nehýbe. Najlepšie skóre každej hry si
-pamätá tento prehliadač.
+lebo v nich sa medzi ťahmi nič nehýbe. Najlepšie skóre každej hry ukladá tento
+prehliadač.
 
 ## Téma a jazyk \{#theme-and-language}
 
-Vaša ponuka vpravo hore, pod vaším menom, má **Vzhľad** („Podľa
-prehliadača“, svetlý alebo tmavý) a **Jazyk** (jazyk prehliadača,
-angličtina, slovenčina alebo nemčina). Je to tá istá ponuka na každej
-stránke zariadenia: na správcovských stránkach, v LosOS Cloud, Office,
-Mail, Chat a LosOS Repos. Stránka, na ktorú nie ste prihlásení, má obe voľby
-za jedným tlačidlom vo svojej lište. Tento prehliadač si obe voľby
-zapamätá.
+Vaša ponuka vpravo hore, pod vaším menom, má **Vzhľad** („Podľa prehliadača“,
+svetlý alebo tmavý) a **Jazyk** (jazyk prehliadača, angličtina, slovenčina
+alebo nemčina). Je to tá istá ponuka na každej stránke zariadenia: na
+správcovských stránkach, v LosOS Cloud, Office, Mail, Chat a LosOS Repos.
+Stránka, na ktorú nie ste prihlásení, má obe voľby v ponuke jedného tlačidla
+vo svojej lište. Tento prehliadač obe voľby uloží.
 
 ![Prehľad v nemčine a v tmavej téme.](@site/docs/img/overview-de-dark.png)
 
@@ -293,8 +292,8 @@ zapamätá.
 
 **Odhlásiť sa** ukončí vaše prihlásenie aj v LosOS Login, takže ďalšia
 návšteva si znova vypýta meno a heslo. Ak ste stránky otvorili náhradným
-kľúčom, zabudne namiesto toho kľúč na tejto karte a zatvorenie karty urobí
-to isté. Pozri [Prihlásenie a náhradný kľúč](sign-in-and-spare-key).
+kľúčom, vymaže namiesto toho kľúč z tejto karty a zatvorenie karty urobí to
+isté. Pozri [Prihlásenie a náhradný kľúč](sign-in-and-spare-key).
 
 ## Čo správcovské stránky nedokážu \{#what-the-admin-pages-cannot-do}
 

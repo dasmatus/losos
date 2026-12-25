@@ -6,8 +6,8 @@ Status: accepted.
 
 The services keep their tables in SQLite files, through `rusqlite` and
 SQLite's C code. LosOS Login keeps its own in rqlite, and hivemind's index
-is on Turso's engine already. Two engines for one job means two sets of
-habits, and the C library is the only unsafe code most of these services
+is on Turso's engine already. Two engines for one job means two sets of rules
+to know, and the C library is the only unsafe code most of these services
 link.
 
 ## Decision
@@ -22,7 +22,7 @@ link.
 
 ## Consequences
 
-- An existing file is taken over where it lies: the format is the same.
+- An existing file is taken over in place: the format is the same.
   `Open::carry` keeps the old file as `<file>.before-turso` first and has
   the engine check the original before anything is written. A file taken
   over again, after a restore, is kept beside the first under a number.
@@ -32,28 +32,28 @@ link.
   used, and text search needs Turso's own index (the feature `search`).
 - One process owns a file unless all of them open it with `Open::shared`.
   SQLite and Turso must not have one file open together, so a backup is
-  taken with `losos-db copy` and not with `sqlite3`. SQLite would delete
-  the log, new rows and all, when it closes. So `Open::shared` holds a lock
+  taken with `losos-db copy` and not with `sqlite3`. SQLite would delete the
+  log, with its new rows, when it closes. So `Open::shared` holds a lock
   SQLite waits for, and neither it nor `Open::carry` starts while another
   process has the file open with SQLite (`backend/db/tests/sqlite_at_work.rs`).
 - A box may go back to an older version, whose SQLite writes a log of its
-  own, and forward again. The engine's note about the log (`-tshm`) then
+  own, and forward again. The engine's record of the log (`-tshm`) then
   describes the wrong one, and by it the engine drops the older version's
-  rows. So the first to open a file throws the note away
+  rows. So the first to open a file deletes that record
   (`backend/db/tests/rollback.rs`).
-- `VACUUM INTO` beside another process that writes can mix two moments:
+- `VACUUM INTO` beside another process that writes can mix two states of the data:
   one table without a change, a later one with it. It also stops at a page
   or a table the engine cannot read. `Open::copy` reads the bytes under the
-  write lock and folds the log in itself, so a damaged file is copied as it
-  is, and `losos-db copy` says so and ends with 3, so that a backup can keep
-  its older snapshots. A 1 GB file holds writers up for under a
+  write lock and applies the log to the copy itself, so a damaged file is
+  copied as it is, and `losos-db copy` says so and ends with 3, so that a
+  backup can keep its older snapshots. A 1 GB file blocks writers for under a
   second. A file its service opened without `Open::shared` is refused.
 - Processes that share a file open it one at a time, under a lock on its
   folder, and the first gives a new file its first page. Without that the
-  engine can call the file damaged, or lose rows kept while two processes
+  engine can report the file as damaged, or lose rows kept while two processes
   each made a first page (`backend/db/tests/crowd.rs`).
 - The engine syncs a file and its log but not their folder, so a power cut
-  could take a new file with its rows. Every open that may write ends by
+  could delete a new file with its rows. Every open that may write ends by
   syncing the folder (`backend/db/tests/names.rs`).
 - Tables are opened by the account that owns them, never by root. The
   backup starts as root, so it copies through `losos-copy-db`

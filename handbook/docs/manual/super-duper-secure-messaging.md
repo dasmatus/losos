@@ -21,12 +21,12 @@ Text only for now: no files; calls stay on Matrix.
 - **Tor by default.** Every connection to SimpleX relays goes through Tor,
   preferring the relays' `.onion` addresses; no relay sees the box's IP
   address.
-- **Private message routing.** The recipient's server never learns which
-  server the box talks to.
+- **Private message routing.** The recipient's server cannot see which server
+  the box connects to.
 - **Encrypted at rest.** The SimpleX database on the box is encrypted
   (SQLCipher, with a random key sealed to the TPM, or to the box's own
   key without one, and never kept in plain text).
-- **Nothing logged.** Message contents are never logged. Nothing touches
+- **Nothing logged.** Message contents are never logged. Nothing goes through
   Synapse or Matrix; nothing leaves the box except encrypted to SimpleX
   relays.
 
@@ -41,7 +41,7 @@ The Nix options, which can also be set under **Settings** > **Advanced**:
 - `losos.superDuperSecureMessaging.tor.enable` sends every connection to SimpleX relays through Tor, preferring `.onion` addresses; it is on by default.
 - `losos.superDuperSecureMessaging.tor.socksPort` sets the box's Tor SOCKS port on the loopback interface, for simplex-chat alone; it is `9065`.
 - `losos.superDuperSecureMessaging.smpServers` lists SimpleX SMP relay servers to use instead of SimpleX's preset servers; an empty list keeps the presets.
-- `losos.superDuperSecureMessaging.suggestions.enable` shows the confidentiality notice when a conversation touches something the law requires kept confidential; it is on by default.
+- `losos.superDuperSecureMessaging.suggestions.enable` shows the confidentiality notice when a conversation contains something the law requires kept confidential; it is on by default.
 - `losos.superDuperSecureMessaging.port` sets simplex-chat's WebSocket API port on the loopback interface; it is `5225`.
 
 ## Turning Tor off
@@ -73,23 +73,24 @@ groups are text only.
 
 ## Confidentiality notice
 
-When a Matrix conversation (a direct message or a room) touches something
+When a Matrix conversation (a direct message or a room) contains something
 the law requires kept confidential, a notice appears above the
 message box. You can still type, but **Send**, attaching a
 file and recording a voice note stay disabled in that conversation until you switch it to SDSMM. Its title says
-"The law requires this to stay confidential", and below it the ground and
-the law behind it. One button, **Switch to SDSMM**, is all it offers. It cannot be dismissed, only switched. The only
-way to turn it off is `losos.superDuperSecureMessaging.suggestions.enable`,
-under **Settings** > **Features** or **Settings** > **Advanced**.
+"The law requires this to stay confidential", and below it the ground and the
+law that requires it. One button, **Switch to SDSMM**, is all it offers. It
+cannot be dismissed, only switched. The only way to turn it off is
+`losos.superDuperSecureMessaging.suggestions.enable`, under **Settings** >
+**Features** or **Settings** > **Advanced**.
 
-Whose law it names follows your browser's time zone. In Slovakia it names
+Whose law it names depends on your browser's time zone. In Slovakia it names
 the Slovak acts below. Elsewhere in the EEA (the EU, Iceland, Liechtenstein
 and Norway) it names only EU law, such as GDPR. Anywhere else, Switzerland
-included, it can't know which law applies, so its title says "This is
-usually kept confidential by law" and the reason names the duty (medical
-secrecy, banking secrecy, a trade secret) without citing a statute.
+included, the time zone does not show which law applies, so its title says
+"This is usually kept confidential by law" and the reason names the duty
+(medical secrecy, banking secrecy, a trade secret) without citing a statute.
 
-The grounds it knows, and the law it names in Slovakia:
+The grounds it recognises, and the law it names in Slovakia:
 
 | Ground | The law it names |
 | --- | --- |
@@ -104,16 +105,16 @@ The grounds it knows, and the law it names in Slovakia:
 | Passwords and access codes | GDPR Art. 32; Cybersecurity Act No. 69/2018 Coll. |
 
 The decision runs in your browser, never on the box; what you type or
-receive is not sent anywhere to check it. Strong signals decide first: a
+receive is not sent anywhere to check it. Exact checks run first: a
 card number or IBAN that passes its check digits, a valid birth number, a
 password given with its value, a named NDA. Anything else goes to a small
 multilingual model, **multilingual-e5-small** (MIT licence, 118 MB),
 fetched once from the box and kept by the browser. It compares the message
-with labelled examples in English, German and Slovak and stays quiet unless
-the message is clearly nearer a ground than everyday chat. On two cores
-it takes about 20 ms a message. On the project's test set it caught 98 of
-108 grounded messages and flagged 1 of 33 everyday ones. With AI switched
-off on the box, only the strong signals decide.
+with labelled examples in English, German and Slovak and shows no notice
+unless the message is clearly more similar to the examples of a ground than to
+everyday chat. On two cores it takes about 20 ms a message. On the project's
+test set it recognised 98 of 108 messages with a ground and flagged 1 of 33
+everyday ones. With AI switched off on the box, only the exact checks run.
 
 Switching happens only when you click. Clicking posts one message into
 the Matrix conversation with an invitation link for the others; nothing is

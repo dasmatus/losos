@@ -10,14 +10,14 @@ Open the box's address in a television's own browser and the page is the
 TV view: the whole screen, large type, and a ring around whatever the
 remote is on. A computer still gets the desk, the admin pages with the
 sidebar. The box's own screen, when it has one, keeps the address banner
-on tty1. The television is a browser pointed at the box, not that banner.
+on tty1. The television shows the box's web page in a browser, not that banner.
 
 ![The TV view on a 1080p set: the box's name, the time, whether it is answering, how full the disk is, and the apps, with the focus ring on the first tile.](../img/tv/tv-home.png)
 
 ## What you see
 
-The home screen names the box and shows the time. Two tiles sit under
-that. **The box** says whether it is answering. **Disk** says how full
+The home screen names the box and shows the time. Two tiles are under that.
+**The box** says whether it is answering. **Disk** says how full
 it is, once you are signed in. Under those are the apps that are
 actually there: Files, Photos, Code, Issues and Settings. Each tile opens
 a screen inside the TV view, not a separate page. Files lists a folder,
@@ -29,8 +29,8 @@ showing so nothing is hidden off the bottom of the screen.
 
 The disk, the desk, and the five app screens need a sign-in. Files,
 Photos, Code and Issues also read through a login session, so a visitor
-who has only a spare key sees a sign-in panel on those screens. The TV
-view stays where it is: there is no second sign-in form and no jump to
+who has only a spare key sees a sign-in panel on those screens. The TV view
+stays open: there is no second sign-in form and no jump to
 another page. Sign in on a computer, then come back.
 
 **Back** (the set's Back control or Escape) returns from an app to the
@@ -61,7 +61,7 @@ remote that never moves a pointer.
 
 ## When it opens
 
-It opens by itself when the browser looks like a television: Android
+It opens by itself when the browser identifies itself as a television's: Android
 TV, Apple TV, Fire TV, Chromecast, webOS, Tizen, and the other sets the
 box recognises. On a computer, open the person menu, then **TV layout**,
 then **On**, and you get the same view. **Auto** is the usual choice: a

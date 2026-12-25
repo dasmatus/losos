@@ -16,7 +16,7 @@ An optional marketplace where one box sells spare storage or compute and
 another buys it. Buyers pay in USDC on Solana, Base, Arbitrum or OP. The
 edge holds each
 payment until the period the buyer paid for ends, refunds the buyer when the
-seller's box stops delivering, and keeps a 4% cut to cover its running
+seller's box stops delivering, and keeps a 4% fee to cover its running
 costs. An edge can also be set to take Bitcoin, Monero and Zcash, which
 reach the seller at once and so cannot be refunded.
 
@@ -40,13 +40,14 @@ A box that never trades is unaffected. The market is a feature of the edge's
 box for the storage and compute it contributes to the mesh. It is not a
 separate product. A box can list storage only while its node is enrolled in
 the mesh, and compute only while it also shares compute
-(`losos.cluster.shareCompute`). Stop sharing and your listings leave the shelf
-at once. They return if you resume, and orders already paid are unaffected.
+(`losos.cluster.shareCompute`). If you stop sharing, the edge stops offering
+your listings at once. It offers them again if you resume, and orders already
+paid are unaffected.
 
 ## How the money moves
 
-Money never touches a LosOS box. Buyers pay in one of these ways, as the edge
-allows:
+Payments never pass through a LosOS box. Buyers pay in one of these ways, as
+the edge allows:
 
 - **USDC on Solana, Base, Arbitrum One or OP Mainnet.** The payment goes
   into an escrow: the `losos-escrow` program on Solana, the `LososEscrow`
@@ -87,15 +88,15 @@ configured value is capped at 2000 (20%).
 
 A paid order buys a period: a month of storage, compute or a machine. The
 edge holds the buyer's money for that period and watches the seller's box
-while it runs, so neither side can walk away with the other's share.
+while it runs, so neither side can keep the other's share.
 
-- **The seller cannot pull the listing.** While someone's period runs on a
+- **The seller cannot withdraw the listing.** While someone's period runs on a
   listing, Stop selling is greyed and says until when. The edge refuses to
   close it before then.
 - **The edge checks that the box is there.** It asks the mesh every
   reconcile pass whether the seller's node is `Ready`, and falls back to the
   box's heartbeat where it has no mesh to ask. Time the edge itself was down
-  or too busy to look never counts against the seller.
+  or too busy to check never counts against the seller.
 - **An offline box refunds its buyer.** If the seller's box is offline for
   24 hours in a row while the period runs, or for 48 hours in all, the
   period ends there. The buyer gets back the share of the period not
@@ -105,15 +106,15 @@ while it runs, so neither side can walk away with the other's share.
 - **A volume that stops answering refunds its buyer too.** A box can be in
   the mesh and still not serve what it sold. So the edge asks the server in
   front of the volume on every reconcile pass, with a signed request through
-  the box's tunnel, from the first time that server answered. Silent for 24
-  hours in a row, or for 48 hours in all, the period ends there and the
-  buyer is made whole the same way as with an offline box. Time in which the
-  edge could not look, because it or its own tunnel was down, counts against
-  nobody.
+  the box's tunnel, from the first time that server answered. If it does not
+  answer for 24 hours in a row, or for 48 hours in all, the period ends there
+  and the buyer gets back the share not delivered, as with an offline box. Time
+  in which the edge could not check, because it or its own tunnel was down,
+  counts against nobody.
 - **Nothing set up, nothing paid.** If what was bought is not set up within
   23 hours of payment, the buyer gets everything back.
 - **The seller is paid when the period ends.** The Market pane's Earnings
-  group shows what is held, what is ready and what is on its way. Pay out
+  group shows what is held, what is ready and what is being sent. Pay out
   sends what is ready at once and is greyed until a period ends. The edge
   also pays out by itself a day after each period ends, and always early
   enough that a USDC buyer cannot reclaim a deposit for a period that was
@@ -144,18 +145,18 @@ edge's operator has removed the order's service, because the volume still
 takes room on the seller's disk after the month ends.
 
 - **Storage.** The edge creates one Docker Swarm service per order
-  (`rest-ord-...`), held to the seller's box: restic's own `rest-server`, on a
-  new volume (`ord-...`) of the [`losos` driver](docker-volumes.md) as large
-  as what was bought, kept in one copy. This runs after every reconcile pass
-  and straight after the payment is confirmed. A box holds up to 16 storage
-  orders at a time, each of at most 4096 GiB. An order that has ended still
-  counts until the operator removes its service. The edge sells storage only
-  on a box whose owner shares storage.
+  (`rest-ord-...`), which may run only on the seller's box: restic's own
+  `rest-server`, on a new volume (`ord-...`) of the [`losos`
+  driver](docker-volumes.md) as large as what was bought, kept in one copy.
+  This runs after every reconcile pass and straight after the payment is
+  confirmed. A box holds up to 16 storage orders at a time, each of at most
+  4096 GiB. An order that has ended still counts until the operator removes its
+  service. The edge sells storage only on a box whose owner shares storage.
 
   The service runs as nobody, with a read-only system and no privileges. Its
   image is part of LosOS, so nothing is pulled. The edge reaches it through
-  the seller's tunnel, and the box opens no port for it. The one account it
-  knows is the edge's, with a password made for this order and handed over
+  the seller's tunnel, and the box opens no port for it. The only account it
+  accepts is the edge's, with a password made for this order and passed to it
   as a Swarm secret, so other boxes on the seller's network cannot open it.
 
   Swarm also accepts a service that can never start, so the order counts as
@@ -167,12 +168,12 @@ takes room on the seller's disk after the month ends.
   paid back is removed, and the seller's room is free again.
 - **Backups on bought storage.** The buyer's box can store backups on a
   storage order (Settings, Backup). It encrypts with restic locally and
-  talks to the edge's `/market/storage/<order>/` endpoint over restic's REST
-  protocol. The edge opens the path only to a key stored as a SHA-256 hash,
-  set by the buyer's box via `POST /market/storage-door` and derived from its
-  recovery code and the order id. A replacement box with the same recovery
-  code can therefore reach the same volume, and both the edge and the
-  seller's box see only restic ciphertext.
+  sends requests to the edge's `/market/storage/<order>/` endpoint over
+  restic's REST protocol. The edge opens the path only to a key stored as a
+  SHA-256 hash, set by the buyer's box via `POST /market/storage-door` and
+  derived from its recovery code and the order id. A replacement box with the
+  same recovery code can therefore reach the same volume, and both the edge and
+  the seller's box get only restic ciphertext.
 - **Compute.** A credit in vCPU-hours, listed under `entitlements`. A paid
   [job](../manual/jobs) (`POST /market/compute/rent` with `paid`) takes its
   worst case, vCPU times its time cap rounded up to whole hours, from one
@@ -185,19 +186,19 @@ takes room on the seller's disk after the month ends.
 :::note[Limits of bought storage]
 Limits to know about:
 
-- There is one copy, on the seller's box. If that disk dies, the backups on
-  it are gone, and the buyer gets back the share of the month that was not
+- There is one copy, on the seller's box. If that disk fails, the backups on it
+  are lost, and the buyer gets back the share of the month that was not
   delivered.
 - The only way to the volume is the backup path above. Nothing else mounts
   it.
-- When a month ends, the server is stopped, its password is dropped and the
-  backup door is shut. The volume stays on the seller's disk, since it holds
-  the buyer's data, and its GiB stay sold, so the same room is never sold
-  twice. The edge's operator ends that by running
+- When a month ends, the server is stopped, its password is deleted and the
+  edge refuses requests to the backup path. The volume stays on the seller's
+  disk, since it holds the buyer's data, and its GiB stay sold, so the same
+  room is never sold twice. The edge's operator ends that by running
   `DOCKER_HOST=unix:///run/losos-docker/mesh/docker.sock docker service rm rest-ord-...`
-  as root on the edge. The next reconcile pass then puts the units back on
-  sale. The volume itself is on the seller's box, and no command on the edge
-  deletes it: it goes on taking room there.
+  as root on the edge. The next reconcile pass then puts the
+  units back on sale. The volume itself is on the seller's box, and no command
+  on the edge deletes it: it goes on taking room there.
 :::
 
 ## Admin UI
@@ -206,7 +207,7 @@ The **Market** row sits under Mesh in the sidebar, and `/settings/market` opens
 it. The pane starts with the disk-sharing switch. It moved here from
 Storage because lending disk to other boxes and being paid for it are one
 decision. Below it come what the owner has bought, with expiry and volume,
-and the shelf to buy from. For selling there is payout setup (a USDC
+and the listings to buy from. For selling there is payout setup (a USDC
 address and a Bitcoin, Monero or Zcash key),
 the platform fees owed on coin sales, a listing form, and the owner's own
 listings and sales. The switch shows
@@ -218,15 +219,15 @@ setting of the box, not of the edge.
   greyed with the reason. The edge enforces the same rule, and the pane only
   explains it.
 - A listing someone has paid for says "paid for until" with the date, and
-  its Stop selling button stays greyed until then. Every order says where
-  its money stands: held, on its way to the seller, refunded, or split, with
-  the amount refunded and why.
+  its Stop selling button stays greyed until then. Every order shows the state
+  of its payment: held, being sent to the seller, refunded, or split, with the
+  amount refunded and why.
 - The Earnings group appears once any sale is held: what is held for
-  running periods, what is ready, and what is on its way, with a Pay out
+  running periods, what is ready, and what is being sent, with a Pay out
   button that is greyed until a period ends.
 - Payment never opens another page. The wallet on the pane pays the USDC
-  invoice, and lososd refuses an edge answer that tries to send the browser
-  to a page.
+  invoice, and lososd refuses an edge answer that would redirect the browser to
+  a page.
 - The pages cannot call the edge themselves, since the admin UI's CSP is
   `connect-src 'self'`. `lososd` relays instead: `GET /api/market` and
   `POST /api/market/{payout,coins/key,listings,listings/close,orders,release}`.
@@ -276,24 +277,24 @@ listing view never shows one.
 
 :::tip[Start on test networks]
 Start on the test networks (Base Sepolia, Solana Devnet). The edge's tests
-run against a stand-in for each chain; the first run on a test network shows
-what the real one accepts.
+run against a test replacement for each chain; the first run on a test network
+shows what the real one accepts.
 :::
 
 ### Test mode and live mode
 
 The edge reads the mode off its USDC networks: test networks run the market
 in test mode, live networks in live mode, and the registrar refuses a mix.
-Every market answer carries `"mode": "test"` or `"mode": "live"`.
+Every market answer contains `"mode": "test"` or `"mode": "live"`.
 
 Each mode keeps its own ledger: `market.json` for live and `market-test.json`
-beside it for test. Going live is listing the live networks. The test
-sellers, listings and orders stay in the test ledger, the live shelf starts
-empty, and each seller sets its payout address again. Listing the test
-networks brings the test ledger back as it was. The services of
-test orders stay on the sellers' boxes until the operator removes them. Remove
-them before going live: they keep places there that the live ledger does not
-know of.
+beside it for test. To switch to live mode, list the live networks. The test
+sellers, listings and orders stay in the test ledger, the live market starts
+without listings, and each seller sets its payout address again. If you list
+the test networks again, the edge uses the test ledger again, unchanged. The
+services of test orders stay on the sellers' boxes until the operator removes
+them. Remove them before you switch to live mode: they keep places there that
+the live ledger does not list.
 
 ## Safety properties
 
@@ -304,11 +305,11 @@ know of.
   seller's box and the edge's releaser. A compromised registrar can refuse
   to sign, but cannot pay anyone.
 - The edge never stores its RPC endpoints or the releaser key in plaintext.
-  They live as `systemd-creds` blobs, sealed with TPM2 where the edge has
+  They are stored as `systemd-creds` blobs, sealed with TPM2 where the edge has
   one and the host key otherwise, and reach the registrar through
-  `LoadCredentialEncrypted=`. A copy of `/var` carries ciphertext only. A
+  `LoadCredentialEncrypted=`. A copy of `/var` contains ciphertext only. A
   missing blob makes that network answer 503.
-- **The market knows the box by its UUID, not its recovery code.** The
+- **The market identifies the box by its UUID, not its recovery code.** The
   recovery code is a credential and stays on the box. The box sends a one-way
   value derived from it, the first 16 bytes of
   `SHA-256("losos-box-id-v1:" + code)` formatted as a UUID. It is stable for
@@ -316,8 +317,8 @@ know of.
   recovered from. The registrar checks that it is a canonical UUID. The
   browser cannot choose it, because lososd adds it itself.
 - `market.json` is 0600 and written atomically. A file that does not parse
-  stops the edge from starting. Treating it as empty would forget who has
-  paid for what.
+  stops the edge from starting. Treating it as empty would lose the record of
+  who has paid for what.
 - Chain and RPC errors stay in the journal; callers get a fixed message.
 
 ## Paying with USDC
@@ -338,9 +339,9 @@ offers it first. An edge without the program offers Solana only when it also
 takes direct payments, since nothing paid there could be held.
 
 An edge runs on live networks or on test networks, never both, and runs in
-the mode of its networks. The registrar refuses a mix, so a test
-payment cannot land in the live ledger. Each network has its own RPC
-endpoint, sealed with systemd-creds and read only by the registrar. The operator notes kept with
+the mode of its networks. The registrar refuses a mix, so a test payment cannot
+be recorded in the live ledger. Each network has its own RPC endpoint, sealed
+with systemd-creds and read only by the registrar. The operator notes kept with
 the source (`docs/ci-and-releases.md`) cover setting it up.
 
 ### How you pay
@@ -355,7 +356,7 @@ the source (`docs/ci-and-releases.md`) cover setting it up.
    browser. The box never receives it.
 2. The pane lists the wallet's USDC on each network, next to the coin that
    pays that network's fees: ETH, or SOL on Solana.
-3. Order from the shelf. There is no other page. The pane shows the USDC
+3. Order from the listings. There is no other page. The pane shows the USDC
    amount and asks which network to pay on. It offers Solana's escrow first,
    unless the wallet holds the USDC only on another network; then the
    network where the wallet holds enough at the lowest fee.
@@ -383,11 +384,12 @@ the source (`docs/ci-and-releases.md`) cover setting it up.
    buyer, or a split. The order shows which of these happened.
 
 Before it counts a payment on an Ethereum network, the edge checks that the
-RPC endpoint answers for that network's chain, that `LososEscrow` pulls
-Circle's USDC for that chain, pays the configured treasury and takes orders
-from the edge's own key, and that a block sits on top of the payment.
-`LososEscrow` takes at most half of a payment, the fixed split of a machine
-order; the edge checks the exact fee and refund deadline of every order.
+RPC endpoint answers for that network's chain, that `LososEscrow` collects
+Circle's USDC for that chain, pays the configured treasury and accepts
+instructions from the edge's own key, and that the chain has at least one block
+after the payment's block. `LososEscrow` takes at most half of a payment, the
+fixed split of a machine order; the edge checks the exact fee and refund
+deadline of every order.
 
 A seller's address can receive USDC when it holds no contract code on that
 network, or holds only an EIP-7702 delegation, which keeps it an account
@@ -401,17 +403,17 @@ contract directly. The edge pays out at least two days before that.
 
 ### Two of three keys
 
-A held payment moves only when two of three keys agree: the edge's, the
+A held payment moves only when two of three keys sign: the edge's, the
 buyer's box's and the seller's box's. The wallet names both boxes' keys when
 it pays, from the invoice, and the edge counts the payment only when they
 are the keys the two boxes gave it. The edge decides when a payment is
-released, refunded or split, as before, and then waits for one box to agree:
+released, refunded or split, as before, and then waits for one box to sign:
 
-- a release needs the seller's box, which agrees only to a release of one of
-  its own sales;
-- a refund or a split needs the buyer's box, which agrees only to a refund
-  or split of one of its own purchases, or to giving back whole a payment no
-  order took.
+- a release needs the seller's box, which signs only a release of one of its
+  own sales;
+- a refund or a split needs the buyer's box, which signs only a refund or split
+  of one of its own purchases, or the full refund of a payment that was counted
+  for no order.
 
 Each box checks the decision against its own account before it signs, and
 the edge's own transaction is the second key. A stolen or compelled edge key
@@ -423,14 +425,14 @@ sealed like the box's other secrets. It never leaves the box: lososd derives
 one key for the Ethereum networks and one for Solana from it, registers both
 with the edge, and checks every new invoice names its own key as the
 buyer's. A box asks the edge about once a minute for decisions waiting on
-it, so a release lands within a minute or two of the edge deciding.
+it, so a release completes within a minute or two of the edge deciding.
 
 What it does not cover:
 
 - The edge and the seller together can still release a payment for a slot
   that was never delivered, and the edge and the buyer together can still
-  refund one that was. The amount of a split is the edge's word, which the
-  buyer's box accepts.
+  refund one that was. The edge alone sets the amount of a split, and the
+  buyer's box accepts it.
 - The buyer's box cannot check the seller's key, which reaches it through
   the edge. An edge that put its own key there could release a payment to
   the recorded seller without the seller's box; the money still goes only to
@@ -458,11 +460,11 @@ their shares.
 An order holds its units for a quarter of an hour. The pane starts no payment
 in the last two minutes of that, and it keeps the transaction of a payment it
 sent until the edge has counted it, so checking again never pays twice. A
-payment that lands after the hold is still honoured while its units are free.
-If they were sold in the meantime, or another payment already paid the order,
-the edge refunds the payment from the escrow and the pane says so. A direct
-payment on Solana, without the escrow program, stays with the seller, and
-the refund has to be settled outside the market.
+payment that arrives after the hold still counts while its units are free. If
+they were sold in the meantime, or another payment already paid the order, the
+edge refunds the payment from the escrow and the pane says so. A direct payment
+on Solana, without the escrow program, stays with the seller, and the refund
+has to be settled outside the market.
 
 :::tip[Test coins come from faucets]
 For a test edge, test USDC comes from
@@ -489,7 +491,7 @@ still paid from a wallet of your own.
    address and nothing else. The edge signs the order with its partner key,
    and Binance answers with a link to its checkout.
 3. Open Binance. You sign in there, Binance checks who you are, shows its
-   rate and fee, and takes the payment. LosOS never sees your identity or
+   rate and fee, and takes the payment. LosOS never receives your identity or
    payment details.
 4. While the pane is open it asks the edge about the order every 15 seconds,
    and it picks the order up again after a reload for up to seven days. It
@@ -529,7 +531,7 @@ the same phrase into MetaMask, Rabby, Rainbow, Trust Wallet or Phantom when
 you want to spend it.
 
 :::warning[A wallet made here stays in one browser]
-A wallet created on the Market pane lives only in that browser, so the pane
+A wallet created on the Market pane is stored only in that browser, so the pane
 asks where its sales should go before you list. Sign with it as above, or
 choose "Use another wallet's address": paste the address of a wallet you keep
 elsewhere, sign the message the pane shows with that wallet, and paste the
@@ -554,7 +556,7 @@ Each order then gets a receive address from that key that no other order has
 used, so the coins go straight to your wallet and show up there like any
 other payment. Use an account you keep for these sales. Anything paid to
 its addresses after an order was given one counts toward that order.
-Wallets look about 20 unused addresses ahead; if more than 20
+Wallets check only about the next 20 unused addresses; if more than 20
 orders in a row go unpaid, raise the gap limit in your wallet to see the
 payments after them.
 
@@ -569,17 +571,17 @@ key and no USDC address can still list; buyers then pay in Bitcoin only.
 
 On the order, choose Bitcoin under "Pay with". The pane shows the amount in
 BTC, the address, a QR code and a link that opens a wallet on the computer.
-Pay from any wallet; there is nothing to report back. The edge's node sees
-the payment arrive, and the pane follows it from seen to confirmed.
+Pay from any wallet; there is nothing to report back. The edge's node detects
+the payment, and the pane shows its state from seen to confirmed.
 
 The BTC amount is a quote from price sources that agree with each other,
-good for a quarter of an hour. One confirmation counts an order up to $50,
-two up to $500, three up to $5,000 and six above that. A payment that falls
-short says how much is still due, and anything over the amount stays with
-the seller. A payment sent after the quote lapsed is measured against the
+valid for a quarter of an hour. One confirmation counts an order up to $50,
+two up to $500, three up to $5,000 and six above that. If a payment is too
+small, the pane says how much is still due, and anything over the amount stays
+with the seller. A payment sent after the quote lapsed is measured against the
 price at that moment: within 1% the order completes, otherwise the pane asks
-for the difference. The order then names Bitcoin as its network and links
-the transaction on mempool.space.
+for the difference. The order then names Bitcoin as its network and links the
+transaction on mempool.space.
 
 ## Paying with Monero
 
@@ -594,16 +596,17 @@ than the node's.
 On the Market pane, paste two things into the Monero row: your wallet's
 primary address, the one starting with 4 (5 or 9 for a test edge), and
 its private view key. Feather, Cake Wallet and the official wallets show the
-view key next to the seed, under the wallet's keys. The view key lets the
-edge see what arrives at your addresses and nothing more. It cannot spend.
-The box checks the pair before sending it and refuses the spend key by name,
-so a spend key pasted by mistake never leaves the box. Never paste the seed.
+view key next to the seed, under the wallet's keys. With the view key the edge
+can read what arrives at your addresses and nothing more. It cannot spend. The
+box checks the pair before sending it and refuses a spend key with a message
+that says what it is, so a spend key pasted by mistake never leaves the box.
+Never paste the seed.
 
 The edge keeps a view-only wallet for you and gives each order the next
 subaddress of your wallet's first account, so the coins go straight to your
-wallet. Your own wallet finds them too: it looks ahead for subaddresses it
-has not shown yet. If more than about 200 orders in a row go unpaid, raise
-the subaddress lookahead in your wallet to see the payments after them.
+wallet. Your own wallet finds them too: it also checks subaddresses it has not
+shown yet. If more than about 200 orders in a row go unpaid, raise the
+subaddress lookahead in your wallet to see the payments after them.
 
 As with Bitcoin, the seller owes the platform fee separately, and the
 whole payment reaches the seller.
@@ -624,27 +627,27 @@ shielded Zcash for the same orders. It runs no Zcash node. It asks public lightw
 compact blocks, by default four mainnet servers run by different operators,
 and decrypts them itself, so your viewing key never leaves the edge. A
 payment counts only when servers of two different operators show it in a
-block of the same hash; one server that shows something nobody else does is
-outvoted. A live edge settles on mainnet only and asks no server that says
-it follows another network; testnet and regtest are for a test edge.
+block of the same hash; what only one server shows does not count. A live edge
+settles on mainnet only and asks no server that says it follows another
+network; testnet and regtest are for a test edge.
 
 ### Selling for Zcash
 
 On the Market pane, paste your wallet's unified viewing key into the Zcash
 row: the full one, starting `uview1`, or better the incoming one, starting
-`uivk1`, which sees payments arrive and nothing you send. The key needs an
-Orchard part, which every wallet made since 2022 has. The edge keeps only
-that part's incoming viewing key, which can see what arrives and cannot
-spend. The box and the edge refuse a spending key and a seed phrase by name,
-so one pasted by mistake never leaves the box. The pane shows your wallet's
-first address back so you can tell which wallet orders pay; the key itself
-is never shown again.
+`uivk1`, which shows the payments that arrive and nothing you send. The key
+needs an Orchard part, which every wallet made since 2022 has. The edge keeps
+only that part's incoming viewing key, which can read what arrives and cannot
+spend. The box and the edge refuse a spending key and a seed phrase with a
+message that says what it is, so one pasted by mistake never leaves the box.
+The pane shows your wallet's first address back so you can tell which wallet
+orders pay; the key itself is never shown again.
 
 Each order gets a fresh shielded address of your wallet: an Orchard-only
-unified address at a diversifier index far above the ones your wallet hands
-out. Your wallet finds payments to it on its own, because it decrypts what
+unified address at a diversifier index far above the ones your wallet assigns
+itself. Your wallet finds payments to it on its own, because it decrypts what
 arrives for every address of its key. Since NU6.3 a payment to an Orchard
-address lands in the Ironwood pool, which uses the same keys; the edge reads
+address goes into the Ironwood pool, which uses the same keys; the edge reads
 both.
 
 As with Bitcoin, the seller owes the platform fee separately, and the
@@ -672,7 +675,7 @@ The edge prices the cart itself from its catalogue
 shipping address and the wallet that will pay, and answers with the
 amount and the EVM networks it takes. The page then sends one USDC
 transfer of that amount from that wallet to the edge's treasury, from the
-box's own wallet (its password opens it) or from a wallet in the browser,
+box's own wallet (its password unlocks it) or from a wallet in the browser,
 and `POST /market/hardware/pay` checks it on chain the way coin fees are
 checked. A transfer counts once, for one order. An unpaid order is dropped
 after seven days. The operator ships from the paid orders in the edge's
@@ -711,9 +714,9 @@ Solana.
 US$10 unless its operator set another, or has owed anything for more than
 30 days, buyers cannot pay that seller in Bitcoin, Monero or Zcash. A new
 order offers USDC only, and a new coin payment is refused with the reason. A
-coin payment already under way is still followed to the end. USDC keeps
-working and pays toward the debt with every sale, so coin payments come back
-once the debt is settled. A seller who takes only coins cannot be ordered
+coin payment already started is still tracked until it is complete. USDC keeps
+working and pays toward the debt with every sale, so buyers can pay in coins
+again once the debt is settled. A seller who takes only coins cannot be ordered
 from until then.
 
 ## Not covered
@@ -722,9 +725,9 @@ from until then.
   was paid is between the buyer and the seller: the escrow has already
   released the payment.
 - **Metering by the second.** A rented job is charged in whole vCPU-hours
-  from when the edge first saw it run, looking every few seconds. What the
-  edge enforces for the rest: bought storage is capped by its volume's size,
-  the backup door is shut once the paid time is over
+  from when the edge first found it running; it checks every few seconds. What
+  the edge enforces for the rest: bought storage is capped by its volume's
+  size, the edge refuses requests to the backup path once the paid time is over
   ([Fulfilment](#fulfilment) says how), and a lapsed machine's replicas are
   stopped.
 - **Tax, invoicing and seller verification.** Running a marketplace has legal duties that depend on where you

@@ -35,8 +35,8 @@ own. **It wipes every fixed disk in the machine.**
    write it to the stick with balenaEtcher, Rufus in DD mode, or `dd`.
    With [Ventoy](https://www.ventoy.net) on the stick, copy the ISO onto it
    as a file instead, then pick it in Ventoy's menu and choose
-   **Boot in normal mode**. Use Ventoy 1.1.19 or newer. The installer leaves
-   the Ventoy stick alone.
+   **Boot in normal mode**. Use Ventoy 1.1.19 or newer. The installer does not
+   erase the Ventoy stick.
 2. In the machine's firmware, either **turn Secure Boot off** or add the
    LosOS certificate next to Microsoft's, so the firmware can verify the
    stick. Don't delete Microsoft's certificates to make room.
@@ -86,7 +86,7 @@ The box runs in QEMU, virt-manager or VirtualBox. Two things to know:
 - The VM host usually does not resolve the box's `.local` name. Use the IP
   address from the banner.
   [Install in depth](/in-depth/install.md#try-it-in-a-vm-bios) has the
-  exact QEMU lines. For showing the box off there is also a ready-made demo
+  exact QEMU lines. For demonstrations there is also a ready-made demo
   disk image, `losos-disk-qcow2`, with no encryption and no installer.
 
 ### With quickemu
@@ -105,7 +105,7 @@ rebuilds itself every night onto the same disk.
    TPM state are kept in `docs/vm/losos/`, so later boots find the sealed key.
 4. When the installer says LosOS is installed, press a key to restart. The
    installer puts the box's boot loader first in the firmware's boot order,
-   so the VM comes up from its disk. Later runs of quickemu leave the ISO out,
+   so the VM starts from its disk. Later runs of quickemu leave the ISO out,
    because the disk is no longer empty.
 5. Open `http://localhost:8080` on the host. quickemu forwards port 8080 to the
    box's port 80 and 8443 to 443.

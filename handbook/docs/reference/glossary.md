@@ -5,10 +5,10 @@ sidebar_position: 5
 
 # Glossary
 
-![Where the words fit: boxes, the edge, the official LosOS edge, a company edge and the pool of the mesh.](../img/setup-types.svg)
+![What the words name: boxes, the edge, the official LosOS edge, a company edge and the pool of the mesh.](../img/setup-types.svg)
 
-**Admin pages.** The box's own web page at `/`, LAN-only, where you set up
-and look after the box. It is a single-page app the box serves itself.
+**Admin pages.** The box's own web page at `/`, LAN-only, where you set up and
+manage the box. It is a single-page app the box serves itself.
 
 **Apply.** Pressing the button that turns edited settings into a rebuild of
 the box.
@@ -25,8 +25,8 @@ else's.
 **Find my box.** The page on the LosOS edge that finds a box on your LAN
 from a Chrome browser.
 
-**Keyfile mode.** The disk unlock mode for machines without a TPM. The key
-sits on the boot partition.
+**Keyfile mode.** The disk unlock mode for machines without a TPM. The key is
+stored on the boot partition.
 
 **LosOS Cloud.** The box's own file service: files, photos, calendars,
 contacts and boards, which the LosOS app syncs with.
@@ -37,9 +37,9 @@ contacts and boards, which the LosOS app syncs with.
 Bitcoin or Monero, or by card where the edge takes cards. It runs on the
 LosOS edge only.
 
-**Mesh.** The cluster of boxes behind one edge. They pool spare disk, which
-the mesh replicates, and spare CPU, which each box lends inside its hours
-while it is idle.
+**Mesh.** The cluster of boxes connected to one edge. They pool spare disk,
+which the mesh replicates, and spare CPU, which each box lends inside its
+hours while it is idle.
 
 **Overrides.** The one file holding the settings you chose,
 `modules/overrides.nix`. The box is the LosOS source plus this file.

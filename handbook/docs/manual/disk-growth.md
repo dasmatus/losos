@@ -32,12 +32,13 @@ a disk later, connect it to the box and press **Add a diskâ€¦** on **Settings â†
 Storage**, in the web UI or in the `losos` terminal client. Only an
 administrator can do it.
 
-The box lists every disk it can see and offers only the blank ones: whole,
+The box lists every disk it detects and offers only the blank ones: whole,
 fixed disks of at least 1 GiB with no partitions, no filesystem and no other
 signature, nothing mounted, on the same kind of connection as the disk the box
 starts from. Any other disk is shown with the reason it is not offered. Type
 the disk's name to confirm, and the box checks it again before it writes
-anything. It then adds the disk to the volume group and grows into it.
+anything. It then adds the disk to the volume group and enlarges the volume by
+its space.
 
 :::danger[The disk is erased, and the box needs it afterwards]
 Everything on the chosen disk is lost. Once added, the disk is part of the

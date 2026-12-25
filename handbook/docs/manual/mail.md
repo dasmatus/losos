@@ -88,9 +88,9 @@ server, so they work while Mail is closed and nobody is signed in.
 
 - **Filters**, next to **Write**, lists them in the order they run. The
   first filter that matches a message decides what happens to it.
-- A filter looks at who the message is from, who it is to (To or Cc), or
+- A filter checks who the message is from, who it is to (To or Cc), or
   its subject, for text it contains. Letter case does not matter. It can
-  ask for every condition to match, or any one of them.
+  require every condition to match, or any one of them.
 - It then moves the message to a folder (the bin included, which is how a
   filter deletes), marks it read, flags it, or any of these together.
 - The switch beside a filter turns it off without losing it, and the arrows
@@ -123,9 +123,9 @@ of the message, not as your request.
 
 Questions about mail, files and notes go to the box's one model, the
 same one Build with AI and LosOS Reviewer use (`ai.model`, picked by the
-box's memory; see [AI](./ai.md)), which also sees pictures. The box downloads it once, the
-first time it is online, and keeps it in memory. An administrator can
-pick another model under **Settings**, **Advanced**.
+box's memory; see [AI](./ai.md)), which also takes pictures as input. The box
+downloads it once, the first time it is online, and keeps it in memory. An
+administrator can pick another model under **Settings**, **Advanced**.
 
 ## Encryption
 
@@ -155,8 +155,8 @@ where it came from:
 
 - someone on this box: the key they made here;
 - your contacts: a key saved on the contact;
-- earlier mail: a key the person sent in an Autocrypt header, learned when
-  you opened their mail;
+- earlier mail: a key the person sent in an Autocrypt header, saved when you
+  opened their mail;
 - their mail domain: the domain's Web Key Directory (WKD);
 - keys.openpgp.org, when their domain has none. An administrator can point
   this at another keyserver, or turn it off, with `losos.mail.keyserver`.
@@ -174,26 +174,25 @@ attachments.
 **Reading.** An encrypted message shows a lock in the list. Opening it
 decrypts it in your browser, and a line under the headers says how it came:
 encrypted, signed and by whom, signed by a key the box does not know, or a
-signature that does not match. A message signed by someone other than its
-sender says so. Decrypted mail is shown as text, never as the sender's
-formatting, and its attachments download like any other.
+signature that does not match. The same line says when someone other than the
+sender signed the message. Decrypted mail is shown as text, never as the
+sender's formatting, and its attachments download like any other.
 
 ![Eva reads the message: a lock in the list, and a note that it was encrypted and signed by Matus, with Matus's fingerprint.](../img/mail-pgp-opened.png)
 
 **Your public key for others.** The box publishes everyone's public key in
 its own Web Key Directory at `/.well-known/openpgpkey/`, so mail programs
-elsewhere find it from your address. Every message you send also carries it
-in an Autocrypt header.
+elsewhere find it from your address. Every message you send also has it in an
+Autocrypt header.
 
 ## Moving to Stalwart 1.0
 
 A box that had mail before this version copies it to the new server by
 itself, on the first start after the update: every person's folders,
 messages, sending addresses and filters. Mail works during the copy, and
-mail that arrives meanwhile stays. If the box stops halfway, the copy
-carries on at the next start without making doubles. The old mailboxes are
-kept beside the new ones, in a folder named `db-0.15`, and nothing in them
-is deleted.
+mail that arrives meanwhile stays. If the box stops halfway, the copy continues
+at the next start without making doubles. The old mailboxes are kept beside the
+new ones, in a folder named `db-0.15`, and nothing in them is deleted.
 
 ## Backups
 
@@ -207,4 +206,4 @@ Mail goes between the people on this box only. Mail to another domain is
 refused with a message that says so, and nothing arrives from outside.
 Receiving mail from the internet needs a public address and port 25, which
 a home connection rarely has. The box also offers no IMAP or SMTP for other
-mail apps: Mail in the admin pages is the only way in.
+mail apps: you can open your mailbox only with Mail in the admin pages.

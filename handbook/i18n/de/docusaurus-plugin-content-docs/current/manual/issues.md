@@ -17,19 +17,17 @@ LosOS Repos, in einer Liste für alle Projekte der Box. Die Adresse ist
 
 Jedes Issue gehört zu einem Projekt, und jedes Projekt hat ein kurzes
 Kürzel. Ein Issue heißt nach Kürzel und Nummer: `BT-12` ist Issue 12 des
-Projekts mit dem Kürzel `BT`. Der Name bleibt dem Issue sein Leben lang,
-du kannst ihn also ruhig in einen Commit, einen Chat oder eine Mail
-schreiben.
+Projekts mit dem Kürzel `BT`. Der Name ändert sich nie, du kannst ihn also in
+einen Commit, einen Chat oder eine Mail schreiben.
 
 Ein Repository bekommt sein eigenes Projekt, sobald jemand zum ersten Mal
 seine **Issues** öffnet. Das Kürzel entsteht aus dem Namen des Repositorys,
 und die Nummern der Issues sind die des Repositorys: `BT-12` und
-`backup-tool#12` sind dasselbe Issue. Ein Projekt kann auch für sich
-stehen, ohne Repository, für Arbeit, die kein Code ist. **Neues Projekt**
-in der Seitenleiste legt eins an. Ein Projekt ist entweder privat, offen
-nur für die Leute, die du hinzufügst, und für alle, die sein Repository
-sehen, oder offen für alle mit einem Konto auf der Box, die dann auch seine
-Issues ändern dürfen.
+`backup-tool#12` sind dasselbe Issue. Ein Projekt kann auch ohne Repository
+bestehen, für Arbeit, die kein Code ist. **Neues Projekt** in der Seitenleiste
+legt eins an. Ein Projekt ist entweder privat, offen nur für die Leute, die du
+hinzufügst, und für alle, die sein Repository sehen, oder offen für alle mit
+einem Konto auf der Box, die dann auch seine Issues ändern dürfen.
 
 ## Status, Priorität und der Rest \{#status-priority-and-the-rest}
 
@@ -119,9 +117,9 @@ Die häufigsten:
 ## Commits und Pull-Requests \{#commits-and-pull-requests}
 
 Der Name eines Issues in einer Commit-Nachricht oder einem Pull-Request
-verbindet beide: Das Issue zeigt den Commit oder Pull-Request, und der
-Posteingang sagt es allen, die dem Issue folgen. `BT-12`, `#12` und
-`owner/repo#12` funktionieren alle.
+verbindet beide: Das Issue zeigt den Commit oder Pull-Request, und alle, die
+dem Issue folgen, sehen das im Posteingang. `BT-12`, `#12` und `owner/repo#12`
+funktionieren alle.
 
 Ein Schließwort vor dem Namen erledigt das Issue auch: `close`, `closes`,
 `closed`, `fix`, `fixes`, `fixed`, `fixing`, `resolve`, `resolves` oder
@@ -197,7 +195,7 @@ Die Boards aus LosOS Cloud werden einmal übernommen, beim ersten Start mit
 Issues: Jedes Board wird ein Projekt mit seinen Spalten als Ablauf, seine
 Karten werden Issues mit Labels, Personen, Fälligkeiten und Kommentaren,
 und seine Mitglieder Mitglieder des Projekts. Ein Board, das zu einem
-Repository gehörte, füllt das Projekt dieses Repositorys, und eine Karte,
-die auf eines seiner Issues zeigte, verschiebt dieses Issue, statt ein
-zweites anzulegen. Die Kopie in LosOS Cloud bleibt, wie sie war. Was
+Repository gehörte, wird in das Projekt dieses Repositorys übernommen, und
+eine Karte, die auf eines seiner Issues verwies, verschiebt dieses Issue,
+statt ein zweites anzulegen. Die Kopie in LosOS Cloud bleibt, wie sie war. Was
 übernommen wurde, steht in `/var/lib/losos-repos/boards/import.json`.

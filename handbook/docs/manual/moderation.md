@@ -31,7 +31,7 @@ for a moderator. Members have no mark.
 
 An administrator picks the role in **Settings > Users**, when adding someone
 or with **Access** on their row. The **What each role can do** table on the
-same pane says, app by app, what the five roles reach.
+same pane says, app by app, what the five roles can use.
 
 ![The table on the Users pane of what each role can do.](../img/settings-roles.png)
 
@@ -81,8 +81,8 @@ on everyone but the owner. Nobody can act on themselves.
 
 - **Mute** stops someone sending mail, writing in LosOS Chat and changing
   their profile. They keep reading everything they could read before.
-- **Suspend** stops LosOS Login letting them in, from their next click. Their
-  files, mail and accounts stay on the box.
+- **Suspend** makes LosOS Login refuse them, from their next click.
+  Their files, mail and accounts stay on the box.
 
 Both ask how long: an hour, a day, a week, 30 days or until lifted. A timed
 hold ends by itself. The reason you type goes into the log for the other

@@ -7,9 +7,9 @@ slug: /manual/backup-and-erase
 # Záloha a vymazanie
 
 Zariadenie dokáže skopírovať všetko, čo má, do úložného bucketu, ktorý si
-prenajmete, a dokáže sa úplne vymazať. Obe funkcie spolupracujú:
-zálohujete, vymažete a kód obnovy všetko vráti, na tom istom zariadení
-alebo na novom.
+prenajmete, a dokáže sa úplne vymazať. Obe funkcie môžete použiť spolu:
+zálohujete, vymažete a kód obnovy všetko obnoví, na tom istom zariadení alebo
+na novom.
 
 ## Bucket \{#the-bucket}
 
@@ -41,18 +41,18 @@ a čítanie späť viac:
 |---|---|---|
 | Štandardné | hneď | zálohy, ktoré môžete potrebovať hocikedy |
 | Glacier Instant Retrieval | hneď, AWS si účtuje každé čítanie | lacnejšiu kópiu, ktorú čítate zriedka |
-| Glacier Flexible Retrieval | po 3 až 5 hodinách | kópiu pre prípad, že zariadenie zmizne |
-| Glacier Deep Archive | až po 12 hodinách | najlacnejšiu kópiu, na najhorší deň |
+| Glacier Flexible Retrieval | po 3 až 5 hodinách | kópiu pre prípad, že o zariadenie prídete |
+| Glacier Deep Archive | až po 12 hodinách | najlacnejšiu kópiu, ak na ňu môžete čakať 12 hodín |
 
 ![Nastavenia, Záloha: formulár bucketu s Glacier Deep Archive vybraným v poli Úložisko.](@site/docs/img/settings-backup-glacier-sk.png)
 
 Do Glacier idú iba súbory. Malý index so zoznamom záloh zostáva v triede
-Štandardné, takže zariadenie stále dokáže okamžite overiť kód obnovy a
-upratať staré zálohy. Pri Flexible Retrieval a Deep Archive obnova najprv
-požiada AWS o sprístupnenie zálohy a čaká; LosOS Cloud a LosOS Repos medzitým
-bežia, kým sa súbory nevrátia. AWS si sprístupnenie účtuje a triedy Glacier
-majú aj minimálnu dobu uloženia, takže záloha upratovaná skôr sa za ňu aj
-tak zaplatí.
+Štandardné, takže zariadenie stále dokáže okamžite overiť kód obnovy a vymazať
+staré zálohy. Pri Flexible Retrieval a Deep Archive obnova najprv požiada AWS
+o sprístupnenie zálohy a čaká; LosOS Cloud a LosOS Repos medzitým bežia, kým
+sa súbory nevrátia. AWS si sprístupnenie účtuje a triedy Glacier majú aj
+minimálnu dobu uloženia, takže za zálohu vymazanú skôr sa táto doba aj tak
+zaplatí.
 
 :::warning[Žiadne pravidlo životného cyklu na buckete]
 Triedu vyberte tu, nie pravidlom životného cyklu na buckete. Pravidlo pre
@@ -109,9 +109,9 @@ zálohu odtiaľ.
 ## Vymazanie zariadenia \{#erasing-the-box}
 
 **Nastavenia → Reset → Vymazať…** zmaže dáta vlastníka, nielen nastavenia:
-súbory, repozitáre, zdieľaný priečinok, každé nastavenie, heslo, náhradný
-kľúč a kód obnovy. LosOS zostane nainštalovaný a zariadenie privíta
-ďalšieho človeka sprievodcom nastavením.
+súbory, repozitáre, zdieľaný priečinok, každé nastavenie, heslo, náhradný kľúč
+a kód obnovy. LosOS zostane nainštalovaný a zariadenie ukáže ďalšiemu človeku
+sprievodcu nastavením.
 
 ![Dialóg vymazania: čo zmizne, čo sa mimo zariadenia uvoľní a prepínač Najprv zálohovať.](@site/docs/img/settings-erase-dialog-sk.png)
 
@@ -123,22 +123,21 @@ Zariadenie postupne:
    Rozšírené neurčuje inak.
    **Zrušiť vymazanie** všetko zastaví až do konca odpočítavania a dovtedy sa
    nič nezmenilo;
-3. uvoľní to, čo drží mimo seba: svoje vlastné domény, ponuky na trhu a
-   miesto na edge;
+3. uvoľní to, čo má registrované mimo seba: svoje vlastné domény, ponuky na
+   trhu a registráciu na edge;
 4. vráti všetky nastavenia, reštartuje sa a na začiatku ďalšieho štartu, skôr
    než beží akákoľvek aplikácia, zmaže dáta.
 
 ![Odpočítavanie s tlačidlom Zrušiť vymazanie.](@site/docs/img/settings-erase-countdown-sk.png)
 
-:::danger[Od kroku 3 niet cesty späť]
+:::danger[Od kroku 3 sa vymazanie nedá zastaviť]
 Od kroku 3 sa vymazanie zastaviť nedá. Krok, ktorý edge nepotvrdí,
 zariadenie zaznamená a vo vymazaní pokračuje. Po reštarte Nastavenia →
 Reset ukážu, čo posledné vymazanie uvoľnilo, ako počty, a povedia, kedy edge
 niektorý krok nepotvrdil.
 :::
 
-Zálohy, ktoré už sú v buckete, tam zostanú. Vymazanie sa bucketu nikdy
-nedotkne.
+Zálohy, ktoré už sú v buckete, tam zostanú. Vymazanie v buckete nič nezmení.
 
 ## Vymazanie, reset alebo preinštalovanie \{#erase-reset-or-reinstall}
 

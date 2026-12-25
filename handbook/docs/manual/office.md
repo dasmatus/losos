@@ -55,25 +55,24 @@ the whole width of the page, under the box's top bar, at
 bookmarked or sent to someone who may open the file too.
 
 Two bars sit above the document, drawn like the rest of LosOS. The first
-has the way back, the document's name and whether your changes are saved
+has a back button, the document's name and whether your changes are saved
 on the box yet, the people who are in the document with you, the zoom,
-**Download as PDF** and **Save**. The second has what you reach for most:
-undo and redo, the paragraph style and the font size, bold, italic,
-underline, lists, alignment, links, tables and comments. A presentation gets
-new slides and **Present** instead. Everything else is in the document's
-right-click menu.
+**Download as PDF** and **Save**. The second has the tools used most: undo and
+redo, the paragraph style and the font size, bold, italic, underline, lists,
+alignment, links, tables and comments. A presentation gets new slides and
+**Present** instead. Everything else is in the document's right-click menu.
 
 The bars follow the box's light or dark theme. The pages of a document stay
 white in both, as they print. A document you may only read opens with a
 **Read only** label and no formatting bar. The editor works on the box's
-https address, the same one LosOS Login uses; a page opened over http moves
-itself there first.
+https address, the same one LosOS Login uses; a page opened over http switches
+to it first.
 
 The editor saves as you work and when you leave, and **Save** writes your
 changes at once. In LosOS Cloud each save keeps the earlier contents as a
-version of the file, and your computers' sync apps pick up the new one.
+version of the file, and your computers' sync apps download the new one.
 
-![A text document open in LosOS Office: the box's bars above it with the way back, the name, the zoom, Download as PDF and Save, then the formatting bar.](../img/office-document.png)
+![A text document open in LosOS Office: the box's bars above it with the back button, the name, the zoom, Download as PDF and Save, then the formatting bar.](../img/office-document.png)
 
 ### Native documents and presentations
 
@@ -81,9 +80,9 @@ LosOS's own `.paper` documents and `.slides` presentations open in the editor th
 
 To comment on a passage, select it and press **Comment** in the bar that appears over it, then write the comment and press Enter. In a document the comment also goes to the document's room in LosOS Chat with a link back to the passage. The **Comments** panel beside the page lists every comment; **Resolve** takes one off once it is dealt with.
 
-**Publish**, beside the document's name, puts a document on your blog or starts a forum topic with it. The first heading becomes the title, and you can change it before the document goes out.
+**Publish**, beside the document's name, puts a document on your blog or starts a forum topic with it. The first heading becomes the title, and you can change it before the document is published.
 
-**Ctrl F** finds words on the page. The bar counts the matches, walks to the next or previous one and replaces one or all of them. Matches are painted on the page and are not written into the file. A strip at the bottom counts words, characters and pages or slides, and shows the current zoom. Zoom runs from 50% to 200%, and the page keeps its proportions.
+**Ctrl F** finds words on the page. The bar counts the matches, moves to the next or previous one and replaces one or all of them. Matches are highlighted on the page and are not written into the file. A strip at the bottom counts words, characters and pages or slides, and shows the current zoom. Zoom runs from 50% to 200%, and the page keeps its proportions.
 
 Marked text gets a small bar like the one in Notes: formatting, links, mentions, copy and **Ask AI** on the box, whose answer can replace the selection. Ask AI in LosOS Office is the AI feature that works; it shows once the master switch on [Settings → AI](./ai.md) is off. Right-click on the page for the same actions, plus find, page setup and print. **Ctrl /** opens the shortcut sheet. **Ctrl Alt 1** to **Ctrl Alt 4** make headings, **Ctrl 0** makes body text, **Ctrl Shift 7** and **Ctrl Shift 8** make lists, **Ctrl H** opens find and replace, **Ctrl M** makes a slide, **Ctrl Shift D** duplicates it, and **F** in the slide strip presents.
 
@@ -93,7 +92,7 @@ In a presentation, right-click a slide in the strip to make a new one, duplicate
 
 **Insert → Chart** puts a bar chart with sample values on the page. Select it and the bar under the ribbon edits it: **Values** are one entry per label, `Jan: 4; Feb: 7; Mar: 5`, with several numbers per label for several series (`Jan: 4 6`) and their names in **Series names** (`Shop; Web`). **Chart** picks bars, a line, an area, a pie or a ring. A decimal comma works like a point.
 
-A chart draws itself in when it comes on screen, and in a presentation each time its slide is shown. When you change its values it moves to the new ones. If your system asks for reduced motion, the chart appears finished and nothing moves. The box's own HTML of the document carries the finished chart, so it shows with scripts off and in an export.
+A chart appears with an animation when it comes on screen, and in a presentation each time its slide is shown. When you change its values, an animation shows the change to the new ones. If your system is set to reduced motion, the chart appears finished and nothing moves. The box's own HTML of the document contains the finished chart, so it shows with scripts off and in an export.
 
 In the file it is one line:
 
@@ -127,7 +126,7 @@ GitHub's Markdown works as written: tables, task lists (click a box to tick it),
 
 ### Footnotes and PDF
 
-**Insert → Footnote** cites a source. The citation is a small raised number, and the note's text goes at the foot of the page, under a short rule, the way Slovak papers set them ("pod čiarou"). Notes are numbered through the whole document in the order they are cited. A source cited twice gets two numbers, and its note is printed again under the second one, so every page carries the notes of its own citations. On the screen the notes stand at the end of the document under the same rule, with the same numbers; each note lists the numbers that cite it.
+**Insert → Footnote** cites a source. The citation is a small raised number, and the note's text goes at the foot of the page, under a short rule, the way Slovak papers set them ("pod čiarou"). Notes are numbered through the whole document in the order they are cited. A source cited twice gets two numbers, and its note is printed again under the second one, so every page has the notes of its own citations. On the screen the notes are at the end of the document under the same rule, with the same numbers; each note lists the numbers that cite it.
 
 In the file a citation is a GitHub footnote:
 
@@ -141,7 +140,7 @@ LosOS keeps the root in memory.[^handbook]
 
 ### Templates and the page's look
 
-A document's look lives in its properties at the top of the file: margins on each side, the font and its size, line spacing, justified or left-aligned text, paragraph indent, where the page number goes, a title page, and numbered chapters. **New template** makes a `.tmplt` file with a title page, a page break and a first chapter. Everything before the first page break is the title page: centred, its heading the largest line, and no page number on it, however many lines it gets.
+A document's look is set in its properties at the top of the file: margins on each side, the font and its size, line spacing, justified or left-aligned text, paragraph indent, where the page number goes, a title page, and numbered chapters. **New template** makes a `.tmplt` file with a title page, a page break and a first chapter. Everything before the first page break is the title page: centred, its heading the largest line, and no page number on it, however many lines it gets.
 
 ```mdx
 ---
@@ -155,7 +154,7 @@ headings:
 
 To start a document from a template, right-click the template and choose **New document from template**, or use the same item in the selection bar. An open template also offers **New document from this template** on its toolbar and in the command palette, and the **New** menu in LosOS Cloud lists templates from the current folder and the top-level `Templates` folder.
 
-The new document is packed (`.paperx`). It starts with the template's text and copies its other properties (such as language), while its look continues to follow the template. Only the properties below are read from a template; a template cannot bring a stylesheet or script.
+The new document is packed (`.paperx`). It starts with the template's text and copies its other properties (such as language), while its look continues to follow the template. Only the properties below are read from a template; a template cannot add a stylesheet or script.
 
 | Property | Values |
 | --- | --- |
@@ -174,7 +173,7 @@ A table of contents leaves the title page out and starts at the chapters, with t
 
 A document or a presentation can show issues from [LosOS Repos](issues.md) as they are now. **Insert → Issue** opens a search over the issues you may see: type a few words or a key, narrow it by project, state, person or label, and pick one. **Insert → Issue board** takes the same filters and adds every issue they match, as a list or as a column per state, with a title of your own. Select one in the page and **Change…** in the bar under the strip opens the search again.
 
-Both stay live. The page reads them again every half minute and whenever you come back to it, so a state, a title or a label changed in Repos shows without reopening the document. Each person sees them as Repos lets them: an issue you may not see shows its key and **Not available**, and nothing else of it, and a board leaves such issues out. A copy without script, such as a printout or an export, has a link to the issue or to the filtered list instead.
+Both are kept up to date. The page reads them again every half minute and whenever you come back to it, so a state, a title or a label changed in Repos shows without reopening the document. Each person sees them as Repos lets them: an issue you may not see shows its key and **Not available**, and nothing else of it, and a board leaves such issues out. A copy without script, such as a printout or an export, has a link to the issue or to the filtered list instead.
 
 In the file they are self-closing elements:
 
@@ -184,7 +183,7 @@ Waiting on <Issue id="LOS-12" />.
 <Board project="LOS" state="open" assignee="me" label="bug" layout="board" title="My bugs" />
 ```
 
-`state` takes `open`, `closed`, `backlog`, `unstarted`, `started`, `done` and `canceled`; `assignee` takes logins, `me` and `none`; `project`, `state`, `assignee` and `label` take several values separated by commas. `q` keeps search words and `limit` caps the board (50 unless it says).
+`state` takes `open`, `closed`, `backlog`, `unstarted`, `started`, `done` and `canceled`; `assignee` takes logins, `me` and `none`; `project`, `state`, `assignee` and `label` take several values separated by commas. `q` keeps search words and `limit` sets the most issues the board shows (50 by default).
 
 ## Working together
 
@@ -229,7 +228,7 @@ A presentation is a Markdown file with `slides: true` in its properties.
 Each line of `---` starts a new slide. Every slide is laid out the same
 way: the text in the middle, centred, and the pictures on the right. The
 slides are listed on the left, and the slide the cursor is in is shown on
-the right as it will look. **Present** plays it full screen; the arrow
+the right as it will look. **Present** shows it full screen; the arrow
 keys, Space and Page Down move through it and Escape ends it. The PDF
 button prints a document as pages, or a presentation one slide a page.
 
@@ -240,21 +239,21 @@ button prints a document as pages, or a presentation one slide a page.
 A document, a presentation or a template can also be kept as **one packed
 file**: `.paperx`, `.slidesx` or `.tmpltx`. It is the same document as the
 plain `.paper`, `.slides` or `.tmplt`, compressed with `xz` inside a `tar`
-archive, and it carries everything with it: the text (`document.mdx`), a
+archive, and it contains everything: the text (`document.mdx`), a
 `manifest.json` and a `mimetype` file that say what it is, and every
-picture under `media/`. Move it, share it or back it up and the pictures
-come along.
+picture under `media/`. When you move it, share it or back it up, the pictures
+are included.
 
 - **New**: New document, New presentation and New template in LosOS Cloud
   make a packed file, `Untitled document.paperx` and so on. The box packs
   the starting text, and every picture added later goes inside the file.
 - **Importing** a PowerPoint, Word or OpenDocument file from LosOS Cloud
   makes a packed file. Nothing else is written next to it, so two imports
-  that both have an `image1.png` cannot get in each other's way.
+  that both have an `image1.png` do not overwrite each other's pictures.
 - **Opening** a packed file works as for a plain one: the editor, Present and
   the PDF button are the same, and people editing together type together.
 - **Converting**: in a plain document's page menu, **Save a packed copy**
-  makes a packed file beside it and pulls in the pictures it uses from the
+  makes a packed file beside it and copies in the pictures it uses from the
   same folder. The original stays as it is. On the box,
   `losos-office --pack Trip.paper` does the same and
   `losos-office --unpack Trip.paperx` turns a packed file back into a plain

@@ -40,15 +40,15 @@ exists, so `modules/hardening.nix` sets these directly.
 
 ## The clock
 
-chrony sets the clock over NTS (Network Time Security), so the box knows
-which server answered and that nobody changed the answer. It asks five
-servers run by different organisations and needs two of them to agree. It
-never falls back to plain NTP. A network that blocks TCP port 4460 leaves the
-box on its own hardware clock, which drifts slowly.
+chrony sets the clock over NTS (Network Time Security), so the box can verify
+which server answered and that nobody changed the answer. It asks five servers
+run by different organisations and needs two of them to agree. It never falls
+back to plain NTP. A network that blocks TCP port 4460 leaves the box on its
+own hardware clock, which drifts slowly.
 
-A box whose clock battery is flat starts in the past, where no certificate is
-valid yet. Until the first update chrony skips the certificates' dates, but
-still checks their names and signatures.
+A box whose clock battery is empty starts with a date in the past, when no
+certificate is valid yet. Until the first update chrony skips the
+certificates' dates, but still checks their names and signatures.
 
 ## mDNS
 
@@ -58,9 +58,9 @@ as its own user under its upstream sandbox, and gives nothing else on the
 box a way to announce services. Its other name protocol, LLMNR, is on only
 while the Windows share is (`losos.cloud.windows.enable`), because Windows finds
 the box by a bare name and asks for its address with LLMNR.
-Avahi ran as root with a lighter sandbox, because it needed netlink to
-follow the network interfaces. It is gone, not kept beside resolved, since
-two responders on one port answer every question twice.
+Avahi ran as root with a less strict sandbox, because it needed netlink to
+detect changes to the network interfaces. It is removed, not run beside
+resolved, since two responders on one port answer every question twice.
 
 mDNS is on for every physical network interface, with no list of names,
 because the name is the only way to reach a box with no screen and no
@@ -73,8 +73,8 @@ AppArmor is always on; there is no switch for it. It puts every
 container on the box's Dockers under a profile of its own;
 [Docker per account](docker.md#apparmor) says what the profile refuses. Of
 the host's own programs, only the few that nixpkgs has a profile for are
-confined. A box installed before this follows with its next update and reboot,
-even if it had AppArmor switched off.
+confined. A box installed before this gets AppArmor with its next update and
+reboot, even if it had AppArmor switched off.
 
 ## Opt-in
 

@@ -27,7 +27,7 @@ addresses then appear on that page, each with a button that copies it.
 ![Settings, Network: Tor and I2P with both switches on, the box's own .onion and .b32.i2p addresses, and the two its edge made, each with a copy button.](../img/tor-and-i2p.png)
 
 The box keeps its addresses. Turning a network off and on again brings back
-the same one, and updates and restarts leave them alone.
+the same one, and updates and restarts do not change them.
 
 ## Opening the box at its address
 
@@ -61,7 +61,7 @@ itself, so a browser warns the first time you open one.
 
 The difference is who carries the traffic. The box's own addresses go from
 Tor or I2P straight to the box. An edge's addresses go through the edge,
-which sees the requests as it sees those for the box's public name.
+which can read the requests as it can read those for the box's public name.
 
 ## What runs on the box
 

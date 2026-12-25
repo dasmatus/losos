@@ -15,23 +15,23 @@ fehlgeschlagen. Die Box läuft mit ihren alten Einstellungen weiter.
 
 </div>
 
-![Die Übersicht nach einem fehlgeschlagenen Anwenden: Die Kachel Einstellungen trägt einen roten Punkt und Eine Änderung ist fehlgeschlagen.](@site/docs/img/overview-apply-failed-de.png)
+![Die Übersicht nach einem fehlgeschlagenen Anwenden: Die Kachel Einstellungen zeigt einen roten Punkt und Eine Änderung ist fehlgeschlagen.](@site/docs/img/overview-apply-failed-de.png)
 
 ## Was ein fehlgeschlagenes Anwenden bedeutet \{#what-a-failed-apply-means}
 
 Nichts hat sich geändert. Ein Rebuild wird entweder fertig, und die Box
 wechselt darauf, oder er schlägt fehl, und das bisherige System läuft
-weiter. Ein Rebuild berührt deine Dateien nie.
+weiter. Ein Rebuild ändert deine Dateien nie.
 
 ## Ursachen, die wahrscheinlichste zuerst \{#causes-most-likely-first}
 
 1. **Eine Box von vor dem 7. Oktober 2026.** Jedes Anwenden auf einer
    installierten Box antwortete „Das ließ sich nicht starten“, weil der
    Rebuild-Befehl nicht im Pfad des Dienstes lag. Pull Request #71 hat das
-   behoben, und das Update um 03:00 bringt die Korrektur mit. Das
-   nächtliche Update nimmt einen anderen Weg und hatte den Fehler nie. Bis
-   die Korrektur ankommt, kannst du in den Bereichen keine Einstellungen
-   ändern.
+   behoben, und das Update um 03:00 installiert die Korrektur. Das
+   nächtliche Update benutzt einen anderen Pfad und hatte den Fehler nie. Bis
+   die Korrektur installiert ist, kannst du in den Bereichen keine
+   Einstellungen ändern.
 2. **Eine Box, die schon einen Rebuild macht.** Die Benachrichtigung sagt
    das. Warte, bis der laufende Job fertig ist, was das Widget Änderungen
    zeigt, und wende dann noch einmal an.

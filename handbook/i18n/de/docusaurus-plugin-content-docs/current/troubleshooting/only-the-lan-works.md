@@ -16,10 +16,11 @@ Internet.
 
 </div>
 
-Die Box ist für genau diesen Fall gebaut. **Alles, was auf der Box lebt,
-funktioniert im lokalen Netzwerk weiter**, egal was die Verbindung nach
-außen gekappt hat. Nichts geht verloren oder wird angehalten, und wenn die
-Verbindung nach außen zurückkommt, richtest du nichts neu ein.
+Die Box ist für genau diesen Fall gebaut. **Alles, was auf der Box gespeichert
+ist oder läuft, funktioniert im lokalen Netzwerk weiter**, egal was die
+Verbindung nach außen unterbrochen hat. Nichts geht verloren oder wird
+angehalten, und wenn die Verbindung nach außen zurückkommt, richtest du nichts
+neu ein.
 
 ## Was die Ursache sein kann \{#what-can-cause-it}
 
@@ -45,23 +46,23 @@ sie behebt.
 | LosOS Cloud und LosOS Repos           | Beide laufen auf der Box, also bleiben Dateien, Kalender, Kontakte, Repositorys und die Handy-Apps im selben WLAN lokal. |
 | Deine eigenen Dateien               | Sie liegen auf der verschlüsselten Festplatte der Box, in jedem Speichermodus.                                   |
 | Lokales Teilen zwischen Leuten zu Hause | Die Box entscheidet über Freigaben, Links und Berechtigungen innerhalb von LosOS Cloud.                       |
-| Die ganze Admin-Oberfläche          | Anwenden, Einstellungen, der Bereich Aussehen, der Bereich Speicher und Neustarts sprechen alle über das LAN mit der Box. |
+| Die ganze Admin-Oberfläche          | Anwenden, Einstellungen, der Bereich Aussehen, der Bereich Speicher und Neustarts schicken ihre Anfragen alle über das LAN an die Box. |
 | Eingebaute und selbst geschriebene Widgets | Sie werden auf der Box gezeichnet, aus den eigenen Messwerten der Box. Ein selbst geschriebenes Widget, das *von sich aus* etwas aus dem Internet holt, zeigt diesen Teil leer, bis die Verbindung nach außen zurück ist, und zeichnet den Rest. |
 | Dieses Handbuch                     | Die Box liefert unter `/handbook/` eine eigene Kopie aus, mit Suche. Wenn du diese Seite über Einstellungen → Über geöffnet hast, liest du diese Kopie. |
 | Der nächtliche Neustart und das Update um 03:00 mit der Standardquelle | Die Standardquelle ist die eigene Kopie der Box von ihrer Beschreibung, auf der Festplatte. Der Rebuild läuft und wird offline fertig. |
 | Eine Firmen-Edge im selben LAN      | Ein [Einsatz in einer Firma](../types/company-edge) behält seine Edge, sein Mesh und sein Teilen im lokalen Netzwerk. Der Internetanbieter liegt nicht auf diesem Weg. |
 
-## Was auf die Verbindung nach außen wartet \{#what-waits-for-the-outside}
+## Was die Verbindung nach außen braucht \{#what-waits-for-the-outside}
 
 | Was                                         | Was du in der Zwischenzeit siehst                                                                                   |
 | ------------------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
 | Fernzugriff über die LosOS-Edge             | Die öffentliche Adresse deiner Box antwortet von außen nicht. Der Tunnel verbindet sich von selbst wieder, wenn die Verbindung nach außen zurück ist. |
 | Die [LosOS-Edge](../types/official-edge) selbst: das Mesh, das Teilen von Rechenleistung, der Markt | Der Bereich Mesh sagt, dass keine Edge gefunden wurde. Einen Schalter, der die Edge braucht, lehnt die Box mit einer Meldung ab, statt ihn halb eingeschaltet zu lassen. |
-| Platz, der **mit dem Mesh geteilt** wird    | Der Pool verteilt sich über die Boxen der Edge, also ist, was er enthält, außer Reichweite, solange die Edge es ist. Deine eigenen Dateien liegen nie im Pool. Sie bleiben unberührt auf der Box. |
+| Platz, der **mit dem Mesh geteilt** wird    | Der Pool ist auf den Boxen der Edge gespeichert, also sind seine Dateien nicht erreichbar, solange die Edge nicht erreichbar ist. Deine eigenen Dateien liegen nie im Pool. Sie bleiben unverändert auf der Box. |
 | Installieren aus dem Store                  | Die Box holt Images von Docker Hub, also schlägt eine Installation fehl, bis das Internet zurück ist. Schon installierte Apps laufen weiter. |
 | Das Update um 03:00 mit einer `github:`-Quelle | Es kann nichts herunterladen, und das Widget **Änderungen** verzeichnet den Rebuild der Nacht als fehlgeschlagen. Die Box läuft mit dem weiter, was sie hat, und versucht es in der nächsten Nacht wieder. |
-| Der Binär-Cache                             | Ein Rebuild, der neue Software braucht, baut sie stattdessen auf der Box, langsam, oder schlägt für diese Nacht fehl. Die nächste erfolgreiche Nacht holt es nach. |
-| Einen Besucher über einen öffentlichen Link hereinlassen | Öffentliche Freigabelinks laufen über die öffentliche Adresse der Box; sie funktionieren wieder, wenn die Verbindung nach außen zurück ist. |
+| Der Binär-Cache                             | Ein Rebuild, der neue Software braucht, baut sie stattdessen auf der Box, langsam, oder schlägt für diese Nacht fehl. Der nächste erfolgreiche nächtliche Rebuild installiert sie. |
+| Zugriff eines Besuchers über einen öffentlichen Link | Öffentliche Freigabelinks laufen über die öffentliche Adresse der Box; sie funktionieren wieder, wenn die Verbindung nach außen zurück ist. |
 
 ## Einen Ausfall von einem Fehler der Box unterscheiden \{#how-to-tell-an-outage-from-a-box-fault}
 
@@ -82,32 +83,32 @@ die oben aufgeführten Dinge.
    Internet eine Edge erreicht, die Box aber nicht, liegt das Problem bei
    der Edge, nicht bei der Leitung. Siehe
    [Keine Edge gefunden](/troubleshooting/edge-not-found.md).
-3. Schau nach 03:00 auf das Widget **Änderungen** in der Übersicht. Auf
-   einer Box mit einer `github:`-Updatequelle ist ein Rebuild, der während
-   eines Ausfalls fehlgeschlagen ist, der Ausfall und kein Fehler der Box.
-   Der Eintrag der nächsten Nacht zeigt das.
+3. Schau nach 03:00 auf das Widget **Änderungen** in der Übersicht. Auf einer
+   Box mit einer `github:`-Updatequelle ist ein Rebuild, der während eines
+   Ausfalls fehlgeschlagen ist, wegen des Ausfalls fehlgeschlagen und nicht
+   wegen eines Fehlers der Box. Der Eintrag der nächsten Nacht zeigt das.
 4. Öffne mit einem Handy im selben WLAN irgendeine Website. Wenn auch das
-   fehlschlägt, liegt das Problem bei der Leitung oder beim Router, und die
-   Box wartet mit dir. Wenn es funktioniert, fehlt der eigene Uplink der
-   Box oder die Edge.
+   fehlschlägt, liegt das Problem bei der Leitung oder beim Router, nicht bei
+   der Box. Wenn es funktioniert, fehlt der eigene Uplink der Box oder die
+   Edge.
 
 ## Wenn die Verbindung nach außen zurückkommt \{#when-the-outside-comes-back}
 
 Nichts zu tun. Der Tunnel zur Edge verbindet sich wieder, der geteilte Pool
-kommt zurück, der nächste Lauf um 03:00 holt, was der letzte nicht holen
-konnte, und der Bereich Mesh kehrt in seinen üblichen Zustand zurück. Du
+ist wieder verfügbar, der nächste Lauf um 03:00 holt, was der letzte nicht
+holen konnte, und der Bereich Mesh kehrt in seinen üblichen Zustand zurück. Du
 gibst nichts neu ein und startest die Box nicht neu. Wenn der Bereich Mesh
 eine Stunde, nachdem das Internet zurück ist, immer noch keine Edge zeigt,
 siehe [Keine Edge gefunden](/troubleshooting/edge-not-found.md).
 
 ## Was du während des Ausfalls lassen solltest \{#what-to-avoid-during-the-outage}
 
-- **Installier nicht neu und setz nicht auf Werkseinstellungen zurück**,
-  nur weil der Fernzugriff aufgehört hat. Keins von beiden bringt die
-  Verbindung nach außen zurück, und beide werfen lokalen Zustand weg.
-- **Schalte das Teilen nicht aus und wieder ein**, um das Mesh zu wecken.
-  Die Box lehnt das Einschalten ab, solange keine Edge antwortet, und der
-  Pool kommt von selbst zurück.
-- **Ändere die Updatequelle nicht**, um eine fehlgeschlagene Nacht zu
-  umgehen. Die Standardquelle funktioniert offline, und eine
-  `github:`-Quelle wartet.
+- **Installier nicht neu und setz nicht auf Werkseinstellungen zurück**, nur
+  weil der Fernzugriff aufgehört hat. Keins von beiden stellt die Verbindung
+  nach außen wieder her, und beide löschen lokalen Zustand.
+- **Schalte das Teilen nicht aus und wieder ein**, um das Mesh neu zu starten.
+  Die Box lehnt das Einschalten ab, solange keine Edge antwortet, und der Pool
+  ist von selbst wieder verfügbar.
+- **Ändere die Updatequelle nicht**, um eine fehlgeschlagene Nacht zu umgehen.
+  Die Standardquelle funktioniert offline, und eine `github:`-Quelle wird in
+  der nächsten Nacht wieder versucht.

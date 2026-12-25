@@ -40,7 +40,7 @@ eingebaute Festplatte im Rechner.**
    den Stick. Ist [Ventoy](https://www.ventoy.net) auf dem Stick, kopiere das
    ISO stattdessen als Datei darauf, wähle es im Menü von Ventoy aus und nimm
    **Boot in normal mode**. Nutze Ventoy 1.1.19 oder neuer. Den Ventoy-Stick
-   lässt der Installer in Ruhe.
+   löscht der Installer nicht.
 2. **Schalte Secure Boot** in der Firmware des Rechners **aus**, oder füge
    das LosOS-Zertifikat neben dem von Microsoft hinzu, damit die Firmware den
    Stick prüfen kann. Lösche dafür nicht die Zertifikate von Microsoft.

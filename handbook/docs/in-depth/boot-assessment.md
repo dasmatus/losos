@@ -36,7 +36,7 @@ itself. GRUB does this on both UEFI and BIOS machines. The module is
 | ------- | ------------ |
 | Kernel panic | `panic=10` reboots after ten seconds. The try is spent. |
 | initrd hangs or cannot mount `/persist` | The initrd watchdog reboots after ten minutes. Time a passphrase prompt is open does not count. |
-| A service fails after boot | The health gate fails and reboots while tries are left. |
+| A service fails after boot | The health check fails and the box reboots while tries are left. |
 | Power cut or reset during a start | The try was spent before the kernel started, so it counts. |
 | UEFI or BIOS | The same. GRUB keeps its environment block on the vfat ESP, which it can write from either firmware. |
 
@@ -48,13 +48,14 @@ does not start it again.
 
 `grub-editenv /boot/grub/grubenv list` shows it:
 
-- `losos_good`: the last generation that passed the health gate
+- `losos_good`: the last generation that passed the health check
 - `losos_trial`, `losos_tries`: the generation on trial and its tries left
 - `losos_fallback`: the menu entry GRUB starts when no try is left
 - `losos_failed`: a generation that ran out of tries
 
 The first generation of a new install has nothing to fall back to, so it
-is not counted. It becomes the known good one at its first healthy boot.
+is not counted. It becomes the known good one the first time it passes the
+health check.
 
 ## Boxes that booted systemd-boot
 
@@ -63,4 +64,4 @@ systemd-boot's entries for every generation but the running one, because
 both loaders' kernels do not fit in the 500 MiB ESP together. The running
 one stays until GRUB has started the box, then the rest of systemd-boot's
 files go. GRUB is also copied to `EFI/BOOT/BOOTX64.EFI`, so a firmware that
-forgets its boot entries still finds it.
+loses its boot entries still finds it.

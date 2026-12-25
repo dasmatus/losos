@@ -22,19 +22,18 @@ the Welcome page to `/welcome`. The box's copy has no landing page and keeps
 the Welcome page at its root (`docusaurus.config.ts` decides by the base).
 Its strings are `losos.home.*` in each locale's `code.json`.
 
-Pages live in `docs/`; the sidebar is generated from the folder tree, with
-`_category_.json` naming each folder. `onBrokenLinks` is `throw`, so a dead
+Pages are in `docs/`; the sidebar is generated from the folder tree, with
+`_category_.json` naming each folder. `onBrokenLinks` is `throw`, so a broken
 link fails the build. Translations go in `i18n/<locale>/`; see the handbook's
 own "For developers" page for the two commands.
 
-The layout is the LosOS web UI's own: `src/theme/Layout` puts the pages in
-the admin UI's sidebar (`admin-ui/app/src/components/ui/sidebar.tsx`, a
-bottom drawer and bottom bar on phones), and the palette, type and radii
-are its `tokens.css` and `theme.css`. `src/plugins/web-ui.ts` lets the
-handbook import those files as `@/…` and builds Tailwind for them;
-`src/web-ui/` holds the three small adapters (links, locale, strings) the
-components expect from the admin UI. Change a component or a colour there
-and the handbook moves with it.
+The layout is the LosOS web UI's own: `src/theme/Layout` puts the pages in the
+admin UI's sidebar (`admin-ui/app/src/components/ui/sidebar.tsx`, a bottom
+drawer and bottom bar on phones), and the palette, type and radii are its
+`tokens.css` and `theme.css`. `src/plugins/web-ui.ts` lets the handbook import
+those files as `@/…` and builds Tailwind for them; `src/web-ui/` holds the
+three small adapters (links, locale, strings) the components need from the
+admin UI. Change a component or a colour there and the handbook changes too.
 
 Docusaurus runs on Bun's runtime (`bunx --bun`), not Node. After changing
 the root `bun.lock` (one Bun workspace for every frontend package), refresh

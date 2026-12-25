@@ -20,7 +20,7 @@ The box signs its own certificate, because no public authority can issue
 one for a `.local` name. Until you tell your browser to trust that
 certificate, every `https://` page warns. Plain `http://<address>` never
 warns and is fine on your own LAN. HTTPS matters for passkeys, and it keeps
-the password from crossing the network in the clear.
+the password from crossing the network unencrypted.
 
 ## The fix: install the certificate once per computer
 

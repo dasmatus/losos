@@ -22,8 +22,8 @@ Wissensbasis veröffentlichen: eine Seite, die Leute im Browser lesen.
   Dateien. Er wird beim ersten Öffnen angelegt.
 - Der Pfeil neben **Notizen** in der Seitenleiste klappt den Ordner dort
   auf: seinen Graph, seine Tags, seine Ordner und seine Notizen. Das geht
-  auf jeder Seite der Box, eine Notiz ist also von überall einen Klick
-  entfernt.
+  auf jeder Seite der Box, eine Notiz lässt sich also von jeder Seite aus mit
+  einem Klick öffnen.
 - Klick in **Dateien** mit der rechten Maustaste auf einen Ordner und wähl
   **Als Notizen öffnen**.
 - Klick in **Dateien** auf eine `.note`- oder `.md`-Datei. Sie öffnet sich
@@ -53,14 +53,15 @@ Notiz verwenden, dieselben wie die Dokumente in LosOS Office:
 `<kbd>`, `<sub>`, `<sup>`, `<mark>`, `<u>`, `<s>`, `<small>`, `<abbr>` und
 `<br />` funktionieren wie in HTML.
 
-Eine Notiz führt nie Code aus. MDX würde einer Datei erlauben, JavaScript
-mitzubringen, deshalb lehnt Notizen alles davon ab: Ausdrücke in `{…}`,
+Eine Notiz führt nie Code aus. MDX würde einer Datei erlauben, JavaScript zu
+enthalten, deshalb lehnt Notizen alles davon ab: Ausdrücke in `{…}`,
 `import`- und `export`-Zeilen, `<script>`, Event-Handler wie `onClick`,
 `javascript:`-Links und jeden Tag und jede Komponente, die nicht in der
-Tabelle steht. Was eine Notiz verlangt und nicht bekommen hat, steht mit
-seiner Zeile über ihr, und der Rest der Notiz wird gezeichnet. Eine
+Tabelle steht. Was in einer Notiz abgelehnt wurde, steht mit seiner Zeile über
+ihr, und der Rest der Notiz wird gezeichnet. Eine
 `.note`, die kein gültiges MDX ist, etwa mit einer nicht geschlossenen
-Komponente, wird als Markdown gezeichnet, mit der Zeile, an der es hakt.
+Komponente, wird als Markdown gezeichnet, und die Zeile mit dem Fehler wird
+angezeigt.
 
 `.md`-Notizen bleiben Markdown und funktionieren wie bisher. **In .note
 umwandeln** über einer `.md`-Notiz macht daraus eine `.note`, die sich
@@ -76,7 +77,7 @@ in Obsidian bearbeitest, als `.md`.
 
 ![Notizen in LosOS Cloud mit der offenen Notiz Home: in der Seitenleiste unter Cloud die aufgeklappten Notizen mit Graph, Tags, Ordnern und Notizen; in der Mitte die Eigenschaften der Notiz, ein Callout, eine Checkliste This week und eine Tabelle Beds; rechts Lokaler Graph, Verlinkt hierher, Verlinkt auf, Noch nicht geschrieben und Gliederung.](@site/docs/img/notes-open-de.png)
 
-Beide Arten von Markdown, die Leute schreiben, werden verstanden, in
+Beide Arten von Markdown, die Leute schreiben, werden unterstützt, in
 `.note`- wie in `.md`-Dateien:
 
 - die von GitHub: Tabellen, Aufgabenlisten, ~~Durchstreichen~~, Fußnoten,
@@ -148,9 +149,9 @@ Wissensbasen brauchen eine Box, die teilt und in einem Mesh ist, wie Mail. Ohne 
 3. Drück **Veröffentlichen**. Das Fenster zeigt die Adresse der Seite, zum
    Beispiel `https://<name>.local/kb/kitchen-garden/`.
 
-Die Seite folgt dem Ordner: Eine Notiz, die du änderst oder hinzufügst,
-erscheint dort sofort. Jede Notiz hat ihre eigene Adresse, etwa
-`/kb/kitchen-garden/Tomatoes`. Leser bekommen dieselben Links,
+Die Seite wird aktualisiert, wenn sich der Ordner ändert: Eine Notiz, die du
+änderst oder hinzufügst, erscheint dort sofort. Jede Notiz hat ihre eigene
+Adresse, etwa `/kb/kitchen-garden/Tomatoes`. Leser bekommen dieselben Links,
 Einbettungen, Suche, Graph und Mindmap, und nichts, womit sie die Notizen
 ändern könnten.
 
@@ -162,7 +163,7 @@ Nicht auf der Seite:
 
 Um den Titel oder die Leser zu ändern, klick den Ordner wieder mit der
 rechten Maustaste an und wähl **Wissensbasis**. **Nicht mehr
-veröffentlichen** nimmt die Seite vom Netz; die Notizen bleiben in deinen
+veröffentlichen** entfernt die Seite; die Notizen bleiben in deinen
 Dateien.
 
 Hört die Box auf zu teilen oder verlässt sie das Mesh, antwortet keine

@@ -18,46 +18,44 @@ Lade das ISO und seine `.sha256` aus dem
 nix build .#nixosConfigurations.iso.config.system.build.isoImage
 ```
 
-Schreib es auf einen USB-Stick und boote den Zielrechner davon.
-Die Datenträgerbezeichnung des Sticks ist `LOSOS_INSTALLER`. Das BIOS-Bootmenü,
-der UEFI-Startbildschirm und das Konsolenbanner zeigen LosOS und den
-Release-Tag, und der Hostname ist `losos-installer`. Darunter steckt NixOS, und
-os-release sagt das auch mit `ID_LIKE=nixos`. Die installierte Box trägt
-denselben Namen und Tag in ihrem Bootmenü, ihren Konsolenbannern und in
-os-release (`NAME=LosOS`, `IMAGE_VERSION`) und behält `ID=nixos`.
+Schreib es auf einen USB-Stick und boote den Zielrechner davon. Die
+Datenträgerbezeichnung des Sticks ist `LOSOS_INSTALLER`. Das BIOS-Bootmenü, der
+UEFI-Startbildschirm und das Konsolenbanner zeigen LosOS und den Release-Tag,
+und der Hostname ist `losos-installer`. Das System ist NixOS, und os-release
+sagt das auch mit `ID_LIKE=nixos`. Die installierte Box hat denselben Namen und
+Tag in ihrem Bootmenü, ihren Konsolenbannern und in os-release (`NAME=LosOS`,
+`IMAGE_VERSION`) und behält `ID=nixos`.
 
 ## Bevor du bootest {#before-you-boot}
 
-- **Secure Boot: aus, oder das LosOS-Zertifikat einspielen.** Release-ISOs
-  sind signiert. Der UEFI-Loader des Sticks ist ein einziges Unified Kernel
-  Image (Kernel, initrd, Kommandozeile), signiert mit dem db-Zertifikat von
-  LosOS, und dieser Loader prüft den Hash des Systemabbilds, bevor er es
-  einhängt. Eine Firmware, die nur den Schlüsseln von Microsoft vertraut,
-  lehnt den Stick ab, bis das Zertifikat aus `EFI/losos/` auf dem Stick oder
-  von der Release-Seite in ihre `db` aufgenommen wurde, neben den
+- **Secure Boot: aus, oder das LosOS-Zertifikat einspielen.** Release-ISOs sind
+  signiert. Der UEFI-Loader des Sticks ist ein einziges Unified Kernel Image
+  (Kernel, initrd, Kommandozeile), signiert mit dem db-Zertifikat von LosOS,
+  und dieser Loader prüft den Hash des Systemabbilds, bevor er es einhängt.
+  Eine Firmware, die nur den Schlüsseln von Microsoft vertraut, lehnt den Stick
+  ab, bis das Zertifikat aus `EFI/losos/` auf dem Stick oder von der
+  Release-Seite in ihre `db` aufgenommen wurde, neben den
   Microsoft-Zertifikaten, nie an ihrer Stelle: Windows, der shim anderer
   Distributionen und die Option-ROMs von Grafikkarten brauchen diese. OVMF
-  zeigt "Access Denied"; andere Firmware überspringt den Stick womöglich
-  kommentarlos.
-  Der Loader der installierten Box ist nicht signiert, die Box selbst braucht
-  also abgeschaltetes Secure Boot. Die Seite *Secure Boot und signierte Medien*
-  im Handbuch enthält die Schritte und die Prüfung von `SHA256SUMS.sig`.
-  `nix/tests/secure-boot.nix` ist der Nachweis.
-- **UEFI oder BIOS, beides funktioniert.** Auf dem Installer-ISO lässt dich
-  ein Menü auf dem Startbildschirm mit den Tasten 1, 2 oder 3 BIOS, UEFI oder
-  automatische Erkennung (die Firmware, die das ISO gebootet hat) wählen.
-  Beide starten mit GRUB: UEFI aus der ESP, Legacy-BIOS aus einer 1 MiB
-  großen BIOS-Boot-Partition auf der ersten Festplatte.
-  Ohne Antwort innerhalb von 30 Sekunden wählt das Menü die automatische
-  Erkennung, sodass auch ein unbeaufsichtigter Boot installiert.
-  `losos-install --bios` und `--uefi` wählen einen Modus, ohne das Menü
-  anzuzeigen. UEFI, ob aus dem Menü oder per `--uefi`, setzt voraus, dass der
-  Stick selbst im UEFI-Modus gebootet wurde, weil die Installation von
-  GRUB den Booteintrag der Firmware schreibt. Von einem per BIOS gebooteten Stick
-  lehnt der Installer das ab, bevor er irgendeine Festplatte anfasst. BIOS
-  ist hauptsächlich zum Testen in einer VM gedacht.
-  Das Menü gibt es nur auf dem Installer-ISO. Die installierte Appliance
-  zeigt es nie.
+  zeigt "Access Denied"; andere Firmware überspringt den Stick womöglich ohne
+  Meldung. Der Loader der installierten Box ist nicht signiert, die Box selbst
+  braucht also abgeschaltetes Secure Boot. Die Seite *Secure Boot und signierte
+  Medien* im Handbuch enthält die Schritte und die Prüfung von
+  `SHA256SUMS.sig`. `nix/tests/secure-boot.nix` testet das.
+- **UEFI oder BIOS, beides funktioniert.** Auf dem Installer-ISO lässt dich ein
+  Menü auf dem Startbildschirm mit den Tasten 1, 2 oder 3 BIOS, UEFI oder
+  automatische Erkennung (die Firmware, die das ISO gebootet hat) wählen. Beide
+  starten mit GRUB: UEFI aus der ESP, Legacy-BIOS aus einer 1 MiB großen
+  BIOS-Boot-Partition auf der ersten Festplatte. Ohne Antwort innerhalb von 30
+  Sekunden wählt das Menü die automatische Erkennung, sodass auch ein
+  unbeaufsichtigter Boot installiert. `losos-install --bios` und `--uefi`
+  wählen einen Modus, ohne das Menü anzuzeigen. UEFI, ob aus dem Menü oder per
+  `--uefi`, setzt voraus, dass der Stick selbst im UEFI-Modus gebootet wurde,
+  weil die Installation von GRUB den Booteintrag der Firmware schreibt. Von
+  einem per BIOS gebooteten Stick lehnt der Installer das ab, bevor er auf
+  irgendeine Festplatte schreibt. BIOS ist hauptsächlich zum Testen in einer VM
+  gedacht. Das Menü gibt es nur auf dem Installer-ISO. Die installierte
+  Appliance zeigt es nie.
 - **Wähle, wie sich die Festplatte öffnet, oder lass den Installer wählen.**
   Auf einem Rechner mit TPM-Chip folgt ein zweites Menü: Automatic, nur der
   TPM-Chip, der Chip und ein Tang-Server zu Hause, ein Schlüssel auf der
@@ -90,20 +88,20 @@ eine Anzeige findet, gibt der Installer dasselbe als Text auf tty1 aus.
   Intel PTT oder AMD fTPM, meist eingeschaltet. Die Box bootet dann ab dem
   ersten Start unbeaufsichtigt, und auf der Boot-Partition liegt nichts
   Geheimes. Die Festplatte allein, ausgebaut oder geklont, ist unlesbar. Der
-  Schlüssel ist nicht an Firmware-Messungen (PCRs) gebunden, weil die Box
-  ihre Firmware und ihren Bootloader unbeaufsichtigt aktualisiert und keine
-  Shell hat, um sich aus einer Aussperrung zu befreien. Der Preis ist, dass
-  ein Dieb, der die ganze Box samt Chip mitnimmt, trotzdem an die Daten
-  kommt. Derselbe Zufallsschlüssel, mit dem das Volume formatiert wurde,
-  bleibt im verschlüsselten Volume unter `/etc/keys/persist-keyfile` als
+  Schlüssel ist nicht an Firmware-Messungen (PCRs) gebunden, weil die Box ihre
+  Firmware und ihren Bootloader unbeaufsichtigt aktualisiert und keine Shell
+  hat, um sich aus einer Aussperrung zu befreien. Der Nachteil ist, dass ein
+  Dieb, der die ganze Box samt Chip mitnimmt, trotzdem an die Daten kommt.
+  Derselbe Zufallsschlüssel, mit dem das Volume formatiert wurde, bleibt im
+  verschlüsselten Volume unter `/etc/keys/persist-keyfile` als
   Wiederherstellungs-Slot.
 - Ohne Chip, oder wenn auf dem Bildschirm des Installers "A key on the boot
-  partition" gewählt wird, wird diese Schlüsseldatei stattdessen in die
-  initrd eingebacken. Sie liegt dann auf der unverschlüsselten ESP, und
-  jeder, der die Festplatte mitnimmt, kann die Daten lesen. Der Bildschirm
-  zeigt dann während der Installation und an ihrem Ende eine Warnung.
-  [TPM und der Festplattenschlüssel](/reference/tpm.md) erklärt, wofür der Chip da ist
-  und worauf eine Box ohne ihn verzichtet.
+  partition" gewählt wird, wird diese Schlüsseldatei stattdessen in die initrd
+  aufgenommen. Sie liegt dann auf der unverschlüsselten ESP, und jeder, der die
+  Festplatte mitnimmt, kann die Daten lesen. Der Bildschirm zeigt dann während
+  der Installation und an ihrem Ende eine Warnung. [TPM und der
+  Festplattenschlüssel](/reference/tpm.md) erklärt, wofür der Chip da ist und
+  was einer Box ohne ihn fehlt.
 - Gib einer VM ein TPM (swtpm, siehe unten), sonst installiert sie im
   Schlüsseldatei-Modus.
 
@@ -127,11 +125,11 @@ sich, wenn sich die Adresse ändert.
 
 ### Der Name der Box
 
-Der Installer nennt jede Box `<Adjektiv>-losos`, zum Beispiel
-`quiet-losos`, gezogen aus einer Liste freundlicher englischer Wörter,
-sodass zwei Boxen in einem Netzwerk selten denselben Namen tragen. Der Name
-steht schon vor dem ersten Start in den Einstellungen der Box, also hört
-schon der erste Start auf `quiet-losos.local`, und der Bildschirm zeigt ihn.
+Der Installer nennt jede Box `<Adjektiv>-losos`, zum Beispiel `quiet-losos`,
+gezogen aus einer Liste freundlicher englischer Wörter, sodass zwei Boxen in
+einem Netzwerk selten denselben Namen tragen. Der Name steht schon vor dem
+ersten Start in den Einstellungen der Box, also antwortet die Box schon beim
+ersten Start auf `quiet-losos.local`, und der Bildschirm zeigt ihn.
 `losos-install --host-name NAME` legt den Namen fest, statt ihn zu ziehen.
 
 Hat eine andere Box im Netzwerk oder am Edge der Box den Namen schon, zieht
@@ -158,25 +156,25 @@ jede spätere Anmeldung über HTTPS laufen und dein Browser einen Passkey
 anbieten kann. Der Schritt gibt dir das Zertifikat, `losos-ca.crt`, und sagt,
 wie du es an deinem Rechner prüfst: Windows zeigt seinen SHA-1-Fingerabdruck,
 ein Mac und ein Smartphone den SHA-256-Fingerabdruck, und unter Linux gibt ihn
-`openssl x509 -in losos-ca.crt -noout -fingerprint -sha256` aus. Vergleiche
-ihn mit dem Fingerabdruck auf dem eigenen Bildschirm der Box und lösche die
-Datei, wenn die beiden nicht übereinstimmen. Die Seite selbst zeigt keinen
+`openssl x509 -in losos-ca.crt -noout -fingerprint -sha256` aus. Vergleiche ihn
+mit dem Fingerabdruck auf dem eigenen Bildschirm der Box und lösche die Datei,
+wenn die beiden nicht übereinstimmen. Die Seite selbst zeigt keinen
 Fingerabdruck: Sie kam über dasselbe unverschlüsselte HTTP wie die Datei, und
 wer das eine austauschen kann, kann auch das andere austauschen. Den
-Bildschirm der Box erreicht nichts aus dem Netzwerk. Stimmen sie überein, füge
-die Datei den vertrauenswürdigen Zertifizierungsstellen des Systems oder des
-Browsers hinzu, wie der Schritt es beschreibt.
+Fingerabdruck auf dem Bildschirm der Box kann nichts aus dem Netzwerk ändern.
+Stimmen sie überein, füge die Datei den vertrauenswürdigen
+Zertifizierungsstellen des Systems oder des Browsers hinzu, wie der Schritt es
+beschreibt.
 
 :::tip[Lass Chrome die Box finden]
-Wenn das Ablesen eines Bildschirms und das Eintippen einer Adresse der
-abschreckende Teil ist, öffne stattdessen
-[losos-edge.dasmat.us/find](https://losos-edge.dasmat.us/find) in Chrome und
-klicke auf **Find my box** (Meine Box finden). Chrome fragt einmal, ob die
-Seite nach Geräten in deinem lokalen Netzwerk suchen darf (seine Berechtigung
-*Local Network Access*, Chrome 142 oder neuer). Stimm zu, und die Seite
-findet die Box über ihren Namen und verlinkt dich zu ihrer Einrichtung. Die
-Suche läuft in deinem Browser, zwischen deinem Rechner und der Box. Die Seite
-liest `/setup/state.json` der Box, das ihren Namen und den Fingerabdruck
+Wenn du keinen Bildschirm ablesen und keine Adresse eintippen willst, öffne
+stattdessen [losos-edge.dasmat.us/find](https://losos-edge.dasmat.us/find) in
+Chrome und klicke auf **Find my box** (Meine Box finden). Chrome fragt einmal,
+ob die Seite nach Geräten in deinem lokalen Netzwerk suchen darf (seine
+Berechtigung *Local Network Access*, Chrome 142 oder neuer). Stimm zu, und die
+Seite findet die Box über ihren Namen und verlinkt dich zu ihrer Einrichtung.
+Die Suche läuft in deinem Browser, zwischen deinem Rechner und der Box. Die
+Seite liest `/setup/state.json` der Box, das ihren Namen und den Fingerabdruck
 ihres Zertifikats enthält und sonst nichts, und nichts über dein Netzwerk
 verlässt deinen Rechner. Die Box lässt nur diese eine Seite das Dokument lesen
 (`losos.setup.finderOrigins`). Firefox und Safari haben keine solche
@@ -225,16 +223,16 @@ Portweiterleitung erreichbar, öffne also `http://localhost:8080`.
 nix build .#losos-disk-iso          # or: devenv shell build-media iso
 ```
 
-Beim normalen ISO lädt und baut der Zielrechner das ganze System, etwa
-5.8 GiB. Dieses ISO bringt die gebaute Closure, ein Bare-Git-Spiegel dieses
-Baums und jeden Flake-Input mit, den der Spiegel auswertet, sodass die
-Installation ohne Netzwerk auskommt: `nixos-install` kopiert die Closure vom
-Stick und klont `file://…` statt des öffentlichen Repositories.
+Beim normalen ISO lädt und baut der Zielrechner das ganze System, etwa 5.8 GiB.
+Dieses ISO enthält die gebaute Closure, einen Bare-Git-Spiegel dieses Baums und
+jeden Flake-Input, den der Spiegel auswertet, sodass die Installation ohne
+Netzwerk auskommt: `nixos-install` kopiert die Closure vom Stick und klont
+`file://…` statt des öffentlichen Repositories.
 
 - Bau es aus dem Commit, den du wirklich installieren willst. Ein Stick aus
-  einem anderen Revision und ein Klon eines anderen weichen in den
-  Store-Pfaden ab; die mitgebrachten Kopien bleiben dann ungenutzt und der
-  Installer fällt auf Bauen zurück.
+  einem anderen Revision und ein Klon eines anderen weichen in den Store-Pfaden
+  ab; die mitgebrachten Kopien bleiben dann ungenutzt und der Installer baut
+  das System stattdessen.
 - Es ist zu groß für ein Release-Asset auf GitHub. Bau es selbst.
 
 ## Demo-Image für eine VM {#demo-image-for-a-vm}
@@ -258,8 +256,8 @@ Das führt `lvextend`, `cryptsetup resize` und `resize2fs` aus, in dieser
 Reihenfolge, bei eingehängtem `/persist`. `/persist` enthält `/nix` und füllt
 sich daher mit der Zeit.
 
-Wenn die Reserve aufgebraucht ist, schließe eine leere Festplatte an und
-drücke **Festplatte hinzufügen…** unter **Einstellungen → Speicher**. Sie wird
-in die Volume Group aufgenommen, und die Box wächst in sie hinein.
+Wenn die Reserve aufgebraucht ist, schließe eine leere Festplatte an und drücke **Festplatte
+hinzufügen…** unter **Einstellungen → Speicher**. Sie wird in die Volume Group
+aufgenommen, und das Volume wird um ihren Platz vergrößert.
 
-Das Vergrößern schlägt fehl, wenn nichts mehr zu holen ist.
+Das Vergrößern schlägt fehl, wenn in der Volume Group kein Platz mehr frei ist.

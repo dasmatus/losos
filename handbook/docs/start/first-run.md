@@ -12,11 +12,11 @@ Whoever finishes the wizard first owns the box. It also works in a browser
 
 ## Step 1: Trust this box
 
-The box serves HTTPS with a certificate it made itself. Your browser has
-never seen that certificate, so it does not trust it yet. Everything after
-this step should travel over the encrypted connection, including the password
-you are about to set. That is why the wizard asks you to install the
-certificate first.
+The box serves HTTPS with a certificate it made itself. That certificate is not
+on your browser's list of trusted certificates, so the browser does not trust it
+yet. Everything after this step should be sent over the encrypted connection,
+including the password you are about to set. That is why the wizard asks you to
+install the certificate first.
 
 <img src={require("../img/wizard-step1-trust.png").default} alt="Step 1 of the wizard: the device picker, the certificate download, and how to check the file against the box's own screen." width="520" />
 
@@ -34,8 +34,8 @@ certificate first.
 :::note[Why the screen, and not the page]
 The page and the file both reach you over a connection that is not encrypted
 yet. Anything on your network that could swap the file could also swap the
-fingerprint on the page. It cannot reach the box's screen. Plug a monitor in
-for this once if the box runs without one.
+fingerprint on the page. It cannot change what the box's screen shows. Plug a
+monitor in for this once if the box runs without one.
 :::
 
 Then restart the browser and reopen the page at `https://<name>.local` or
@@ -51,8 +51,8 @@ case. It starts with a letter, then letters, digits, `.`, `_` or `-`, at most
 letter, an upper-case letter, a digit and a symbol such as `-` or `!`. The
 wizard ticks each rule as you type. You become the box's first
 administrator, and you sign in to the admin pages on LosOS Login, the box's
-sign-in page at `https://<box>/auth/`, with this name and password. The same
-password opens LosOS Cloud and LosOS Repos.
+sign-in page at `https://<box>/auth/`, with this name and password. You sign in
+to LosOS Cloud and LosOS Repos with the same password.
 
 <img src={require("../img/wizard-step2-password.png").default} alt="Step 2 with a sign-in name and a password typed in: each of the four password rules is ticked as it is met." width="520" />
 
@@ -67,8 +67,8 @@ reason. It continues on its own.
 :::warning[The spare key is shown once]
 The page shows the **spare admin key** once: 64
 characters, with **Copy** and **Print** buttons. Print it or write it down and
-keep it away from the box. It opens the admin pages when LosOS Login is not
-answering. The page cannot show it again. See
+keep it away from the box. It signs you in to the admin pages when LosOS Login
+is not answering. The page cannot show it again. See
 [Sign-in and the spare key](../manual/sign-in-and-spare-key).
 :::
 
@@ -93,7 +93,7 @@ The wizard signs you in to LosOS Login with the name and password from
 step 2, so you type nothing more. On a new box LosOS Login starts only once
 the password is set, and the page waits for it with a note saying so. Then
 your desktop appears behind the card, already signed in: the admin pages'
-overview with your name in the top bar. **Let's go** grows it to the whole
+overview with your name in the top bar. **Let's go** enlarges it to the whole
 window. From here on, see [The admin pages](../manual/admin-pages).
 
 ![Step 5: the signed-in desktop behind the card, which says "Welcome home" and "You are signed in as matus", with Back and Let's go.](../img/wizard-step5-desktop.png)
@@ -104,16 +104,16 @@ without LosOS Login, the wizard says so and the browser stays signed in
 with the spare key instead.
 
 The first time, a short tour opens over the overview. Each step shows a
-small moving picture of the page, with the sidebar entry where that feature
-lives. Every box has six steps: LosOS Cloud's apps, adding more, storage,
+small moving picture of the page, with the sidebar entry where that feature is.
+Every box has six steps: LosOS Cloud's apps, adding more, storage,
 lending the box at night, the nightly update and where to find the tour
-again. The tour asks the box what else it has and adds a step for each:
+again. The tour checks what else the box has and adds a step for each:
 Office, LosOS Repos, lending memory to AI models, a name to be paid at,
 chat and calls, Build with AI, profile pictures and adding people.
 A box with none of these sees the six steps.
 **Skip the tour** closes it, and that browser does not open it by
-itself again. **Take the tour** under Settings, About, or in the menu under
-your name, brings it back.
+itself again. **Take the tour** under Settings, About, or in the menu under your
+name, opens it again.
 
 The people you add get a tour of their own the first time they sign in,
 with nothing about running the box: a welcome, then a step for each of

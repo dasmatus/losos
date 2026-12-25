@@ -40,19 +40,19 @@ Pre jednu službu to isté ako pripojenie:
 | `copies` | Na koľkých boxoch sa drží, od 1 do 5. | `3` |
 
 Meno znamená na každom boxe ten istý zväzok, ak ide o ten istý účet Dockeru.
-Aplikácie vlastníka aj služby siete môžu mať zväzok `db` a navzájom ich
-nevidia. Prvá kópia je na boxe, ktorý
-zväzok vytvorí, ostatné na spárovaných boxoch, ktoré zdieľajú úložisko a majú
-najviac voľného miesta. Každý z nich musí byť spárovaný so všetkými
-ostatnými. Ak je takých boxov málo, Docker ukáže dôvod a zväzok nevznikne.
-Miesto sa zaberá až so zapisovanými dátami, nie na začiatku.
+Aplikácie vlastníka aj služby siete môžu mať zväzok `db` a navzájom ich nemôžu
+použiť. Prvá kópia je na boxe, ktorý zväzok vytvorí, ostatné na spárovaných
+boxoch, ktoré zdieľajú úložisko a majú najviac voľného miesta. Každý z nich
+musí byť spárovaný so všetkými ostatnými. Ak je takých boxov málo, Docker
+ukáže dôvod a zväzok nevznikne. Miesto sa zaberá až so zapisovanými dátami,
+nie na začiatku.
 
 Vypnutý spárovaný box môže držať zväzok s menom, ktoré žiadate, a prázdny
 nový zväzok ho nesmie nahradiť. Nový zväzok preto potrebuje viac kópií
 (`copies`), než koľko spárovaných boxov neodpovedá. Inak Docker tie boxy
 vymenuje: zapnite ich, zrušte ich párovanie alebo žiadajte viac kópií.
 
-## Čo spôsobí vypnutý box
+## Čo sa stane, keď je box vypnutý
 
 Zápis, ktorý aplikácia vynútila na disk (`fsync`), je na väčšine kópií skôr,
 než aplikácia pokračuje.
@@ -64,15 +64,14 @@ než aplikácia pokračuje.
 | 5 | dva |
 
 Zväzok má pripojený vždy len jeden box. Na tom boxe ho môže používať viac
-kontajnerov. Keď ten box stratí napájanie, Swarm spustí službu inde a nový
-box prevezme zväzok, keď sa starý neozve asi 30 sekúnd. Všetko, čo bolo
-predtým vynútené na disk, tam je. Čo aplikácia zapísala a nevynútila, sa
-môže stratiť, ako keď ktorýkoľvek počítač stratí napájanie.
+kontajnerov. Keď ten box stratí napájanie, Swarm spustí službu inde a nový box
+prevezme zväzok, keď sa starý neozve asi 30 sekúnd. Všetko, čo bolo predtým
+vynútené na disk, tam je. Čo aplikácia zapísala a nevynútila, sa môže stratiť.
 
 Kým je v dosahu málo kópií, vynútený zápis čaká a aplikácia s ním. Pokračuje
 sám, keď sa vráti dosť boxov. Box, ktorý bol vypnutý, si doplní bloky, ktoré
-mu chýbajú, kým služba ďalej beží. Box, ktorý sa vráti s presvedčením, že
-zväzok ešte má, nemôže nič zmeniť: ostatné kópie jeho zápisy odmietnu.
+mu chýbajú, kým služba ďalej beží. Box, ktorý sa vráti a zväzok má stále
+pripojený, nemôže nič zmeniť: ostatné kópie jeho zápisy odmietnu.
 
 `docker volume inspect` ukáže veľkosť, boxy a na boxe, ktorý má zväzok
 pripojený, aj stav: `ready`, keď má každá kópia každý zápis, `degraded`, keď
@@ -89,15 +88,14 @@ keď má kópiu aj tento box.
 
 ![Spoločné úložisko na stránke Úložisko: súčet troch boxov ako jeden pruh, miesto na nové dáta v 3 kópiách, riadok pre každý box a zväzok s 3 z 3 kópií.](@site/docs/img/mesh-storage-sk.png)
 
-**Miesto na nové dáta** je menšie než voľné miesto všetkých boxov spolu,
-lebo každý kúsok dát je na viacerých boxoch. Pri troch kópiách na troch
-boxoch rozhoduje box s najmenším voľným miestom. Ak jeden z troch
-neodpovedá, miesto nie je žiadne, kým sa nevráti: nový zväzok by nemal svoje
-tri kópie. Zväzky, ktoré už tri kópie majú, fungujú ďalej.
-Z dvoch boxov, ktoré nie sú spárované navzájom, pridáva miesto len ten s
-väčším voľným miestom, lebo jeden zväzok nemôže byť na oboch. Nový
-zväzok má kópiu vždy aj na boxe, na ktorom vznikne, hoci ten svoje úložisko
-nezdieľa.
+**Miesto na nové dáta** je menšie než voľné miesto všetkých boxov spolu, lebo
+každý kúsok dát je na viacerých boxoch. Pri troch kópiách na troch boxoch je
+hranicou voľné miesto boxu, ktorý ho má najmenej. Ak jeden z troch neodpovedá,
+miesto nie je žiadne, kým sa nevráti: nový zväzok by nemal svoje tri kópie.
+Zväzky, ktoré už tri kópie majú, fungujú ďalej. Z dvoch boxov, ktoré nie sú
+spárované navzájom, pridáva miesto len ten s väčším voľným miestom, lebo jeden
+zväzok nemôže byť na oboch. Nový zväzok má kópiu vždy aj na boxe, na ktorom
+vznikne, hoci ten svoje úložisko nezdieľa.
 
 Zväzok ukazuje, koľko jeho kópií má všetko, čo bolo uložené. Správca si tie
 isté čísla môže prečítať ako JSON z `GET /api/hive/storage`. Každý box počíta
@@ -117,13 +115,13 @@ vypnutý, zmaže svoju kópiu sám do pár minút po návrate.
 
 ## Kto ho môže čítať
 
-Kópie idú po zapečatených linkách Hivemindu a ležia na šifrovanom disku
-každého boxu. Nie sú zapečatené pred boxmi, ktoré ich držia: spárovaný box,
-ktorý zdieľa úložisko, môže čítať zväzky, ktoré drží, a spárovaný box si môže
-vyžiadať bloky ktoréhokoľvek zväzku. Pri súboroch ľudí v úli to tak nie je.
-Párujte len boxy, ktorých majiteľom dáta služieb zveríte.
+Kópie sa posielajú po zapečatených linkách Hivemindu a sú uložené na
+šifrovanom disku každého boxu. Nie sú zapečatené pred boxmi, ktoré ich držia:
+spárovaný box, ktorý zdieľa úložisko, môže čítať zväzky, ktoré drží, a
+spárovaný box si môže vyžiadať bloky ktoréhokoľvek zväzku. Pri súboroch ľudí v
+úli to tak nie je. Párujte len boxy, ktorých majiteľom dáta služieb zveríte.
 
-Na jednom boxe je pripojený zväzok v priečinku, do ktorého smie len Docker
+Na jednom boxe je pripojený zväzok v priečinku, ktorý smie otvoriť len Docker
 jeho vlastného účtu.
 
 ## Ako to funguje
@@ -132,25 +130,25 @@ Kópie drží `losos-hivemind`, každú ako súbor SQLite v
 `/var/lib/losos-hivemind/volumes`. Spárovaným boxom o nich odpovedá na tom
 istom porte v LAN a na tých istých linkách ako zvyšok Hivemindu.
 
-`losos-volumes`, služba bežiaca ako root, je zásuvný modul zväzkov pre
-Docker. Pripojený zväzok podáva jadru boxu ako disk cez unixový soket (NBD)
-so súborovým systémom ext4. Keď súborový systém vynúti zápis, všetky bloky
-zapísané od posledného razu idú do každej kópie ako jeden krok z jednej
-verzie na ďalšiu. Kópia krok prijme celý alebo vôbec, a len keď stojí na
-verzii pred ním.
+`losos-volumes`, služba bežiaca ako root, je zásuvný modul zväzkov pre Docker.
+Pripojený zväzok podáva jadru boxu ako disk cez unixový soket (NBD) so
+súborovým systémom ext4. Keď súborový systém vynúti zápis, všetky bloky
+zapísané od posledného razu idú do každej kópie ako jedna aktualizácia z
+jednej verzie na ďalšiu. Kópia ju použije celú alebo vôbec, a len keď má
+predchádzajúcu verziu.
 
-Pred pripojením si box od kópií vypýta sľub, že neprijmú staršieho
-zapisovateľa, a potrebuje ho od väčšiny. Každé dve väčšiny majú spoločný
-box, takže jedna z tých kópií má posledný vynútený zápis. Nový zapisovateľ na
-túto verziu privedie väčšinu skôr, než sa zväzok otvorí.
+Pred pripojením box požiada kópie, aby odteraz odmietli každého staršieho
+zapisovateľa, a potrebuje potvrdenie od väčšiny. Každé dve väčšiny majú
+spoločný box, takže jedna z tých kópií má posledný vynútený zápis. Nový
+zapisovateľ na túto verziu aktualizuje väčšinu skôr, než sa zväzok otvorí.
 
-`nix/tests/swarm-volumes.nix` spustí tri boxy a službu, ktorá na takom zväzku
-počíta. Box, na ktorom beží, stratí napájanie a služba pokračuje od toho
-istého čísla na inom boxe. Prvý box sa vráti a doplní si, čo mu chýba, potom
-stratí napájanie druhý a prvý pokračuje.
+`nix/tests/swarm-volumes.nix` spustí tri boxy a službu, ktorá má na takom
+zväzku počítadlo. Box, na ktorom beží, stratí napájanie a služba pokračuje od
+toho istého čísla na inom boxe. Prvý box sa vráti a doplní si, čo mu chýba,
+potom stratí napájanie druhý a služba pokračuje na prvom.
 
-Naživo to ukáže `nix run github:dasmatus/losos#losos-demo` na počítači s Linuxom
-a Nixom. Spustí tri boxy, cez jeden z nich uloží súbory a boxu, ktorý ich
+Ukáže to `nix run github:dasmatus/losos#losos-demo` na počítači s Linuxom a
+Nixom. Spustí tri boxy, cez jeden z nich uloží súbory a boxu, ktorý ich
 poskytuje, vypne napájanie. Stránka v prehliadači pritom ukazuje, čo ešte
 dostane späť notebook v tej istej sieti. [README
 dema](https://github.com/dasmatus/losos/tree/main/nix/demo/shared-storage)
@@ -162,6 +160,6 @@ opisuje, ako ho spustiť bez siete.
   jeho kópia sa inam nepresunie.
 - Vynútený zápis aplikácie čaká na sieť. Databáza na takom zväzku je
   pomalšia než na vlastnom disku boxu.
-- Všetky kópie sú na boxoch, ktoré sa vidia v jednej LAN.
+- Všetky kópie sú na boxoch, ktoré sa navzájom dosiahnu v jednej LAN.
 - Každý účet môže mať na jednom boxe naraz pripojených najviac 16 takých
   zväzkov.

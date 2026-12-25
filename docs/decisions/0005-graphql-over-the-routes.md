@@ -11,14 +11,14 @@ A page that needs four answers makes four requests.
 
 Who may call a route is decided in one place, around the route itself:
 `backend/sections.json`, the guest and mute lists, what a person lets their
-AI tools do, schizo mode, the throttle and the audit log. An API that went
-around the routes would need all of it again.
+AI tools do, schizo mode, the throttle and the audit log. An API that bypassed
+the routes would need all of it again.
 
 ## Decision
 
 lososd serves its JSON API as one GraphQL schema, at `GET` and
-`POST /api/graphql`. `backend/graph` (`losos-graph`) is the engine and knows
-nothing about the box, so other LosOS services can use it.
+`POST /api/graphql`. `backend/graph` (`losos-graph`) is the engine and contains
+no code specific to the box, so other LosOS services can use it.
 `backend/graphql/` holds the box's schema and `backend/src/graph.rs`
 connects the two.
 
@@ -30,15 +30,15 @@ connects the two.
 - **A field calls its route, not the function behind it.** The call goes over
   loopback with the caller's own sign-in headers. A route in a WebAssembly
   plugin or a relay to the edge is called the same way as one in lososd.
-- **The checks stay on the route.** `/api/graphql` asks only whether the box
-  knows the caller. Everything else is decided when the field's route is
+- **The checks stay on the route.** `/api/graphql` checks only whether the
+  caller is signed in. Everything else is decided when the field's route is
   called, so a field can do what its route can do for that person and no
   more. A refusal comes back as an error with the route's own sentence and
   its HTTP status in `extensions.status`.
 - **The schema is built when lososd starts**, with async-graphql's dynamic
   schema. Derives would need a Rust type for each answer, and many routes
-  have none: they build JSON by hand, come from a plugin or pass on what the
-  edge said. Derives would also generate code for every type in a crate that
+  have none: they build JSON by hand, come from a plugin or pass on the edge's
+  answer. Derives would also generate code for every type in a crate that
   has to build in little memory. async-graphql still does the parsing, the
   validation, the introspection and the execution.
 
@@ -61,8 +61,8 @@ reason:
 
 One request may call 32 routes, 4 of them at once. It may select 4,000
 fields with fragments written out, 16 levels deep. The size is counted
-before validation, because a few hundred bytes of nested fragments can
-stand for millions of fields. The query may hold 64 KiB outside its strings,
+before validation, because a few hundred bytes of nested fragments can expand
+to millions of fields. The query may hold 64 KiB outside its strings,
 since the parser takes some 200 bytes of memory for each byte there. Its
 arguments may come to 64 MiB, a variable counted wherever it is named, since
 the validation copies it there. The answer has a limit of its own, a million values, because a short query inside
@@ -83,7 +83,7 @@ a mutation.
   two calls.
 - A field gets the route's whole answer and drops what was not asked for.
   GraphQL saves the caller bytes and requests. It saves the box no work.
-- The schema and the Rust can drift apart, since nothing generates one from
+- The schema and the Rust can come to differ, since nothing generates one from
   the other. lososd's tests fail when a route in `backend/sections.json` is
   neither a field nor in `kept.json`, when it has two fields, when the schema
   names an unknown route, and when a field's name differs from the AI tool's for
@@ -93,6 +93,6 @@ a mutation.
   argument needs a line in `nix/tests/graphql/asked.py`, and the test fails
   without one. It also makes about a third of the changes and reads them back
   by REST. It does not run in CI. In what it leaves out, a missing value the
-  schema promises becomes an error that names the field. Whoever changes an
+  schema marks as required becomes an error that names the field. Whoever changes an
   answer changes the `.graphql` file with it.
 - A new route needs one more line. [graphql.md](../graphql.md) says which.

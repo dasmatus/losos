@@ -24,7 +24,7 @@ Na počítači s čipom sa obrazovka inštalátora opýta, ktorú cestu použiť
 po 30 sekundách zvolí Automatic. Pri ceste so súborom s kľúčom varuje, že
 kľúč disku nedrží žiadny čip TPM. Kľúč v TPM **nie je** zámerne viazaný na merania firmvéru.
 Zariadenie si samo aktualizuje firmvér, zavádzač aj jadro a nemá shell, cez
-ktorý by sa dalo zotaviť zo zablokovania. Cena za to je, že zlodej, ktorý
+ktorý by sa dalo zotaviť zo zablokovania. Nevýhodou je, že zlodej, ktorý
 vezme celé zariadenie aj s čipom, ho stále dokáže naštartovať.
 [Bezpečnostný model](../reference/security-model) to hovorí priamo.
 [TPM a kľúč disku](../reference/tpm) vysvetľuje, čo stráca zariadenie bez
@@ -45,12 +45,11 @@ disku.
 **Autodetect** zvolí režim, v ktorom bol naštartovaný USB kľúč, a ponuka ho
 po 30 sekundách vyberie sama, takže inštalácia prebehne aj bez obsluhy. UEFI
 vyžaduje, aby bol v režime UEFI naštartovaný aj samotný USB kľúč. Na kľúči
-naštartovanom v režime BIOS inštalátor UEFI odmietne skôr, ako sa dotkne
-akéhokoľvek disku. BIOS je hlavne pre virtuálne stroje. V režime UEFI je
-USB kľúč podpísaný a firmvér so zapísaným certifikátom LosOS ho overí.
-Vlastný zavádzač nainštalovaného zariadenia podpísaný nie je, takže zariadenie
-potrebuje vypnutý Secure Boot. Pozrite si
-[Secure Boot a podpísané médiá](../start/secure-boot).
+naštartovanom v režime BIOS inštalátor UEFI odmietne skôr, ako zmení akýkoľvek
+disk. BIOS je hlavne pre virtuálne stroje. V režime UEFI je USB kľúč podpísaný
+a firmvér so zapísaným certifikátom LosOS ho overí. Vlastný zavádzač
+nainštalovaného zariadenia podpísaný nie je, takže zariadenie potrebuje vypnutý
+Secure Boot. Pozrite si [Secure Boot a podpísané médiá](../start/secure-boot).
 
 ![Ponuka firmvéru inštalátora pod lososom: 1 BIOS, 2 UEFI, 3 Autodetect, ktorá sa po 30 sekundách spustí sama.](@site/docs/img/installer-screen-menu.png)
 

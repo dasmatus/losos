@@ -21,7 +21,7 @@ an, und dein Rechner muss darauf hören. Windows, macOS, iPhones, Android und
 die meisten Linux-Desktops tun das. Diese nicht:
 
 - **Der Host einer virtuellen Maschine** in einem NAT-Netzwerk, was sowohl
-  bei libvirt als auch bei VirtualBox die Voreinstellung ist. Der Host hört
+  bei libvirt als auch bei VirtualBox die Voreinstellung ist. Der Host empfängt
   die Ankündigung des Gasts nie. Das ist der übliche Fall bei einer
   Vorführung.
 - **Ein Rechner in einem anderen Netzwerk** oder hinter einem Router, der

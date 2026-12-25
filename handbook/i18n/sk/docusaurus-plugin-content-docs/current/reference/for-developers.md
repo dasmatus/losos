@@ -17,7 +17,7 @@ LosOS opisujú dve miesta:
 
 ## Pred commitom \{#before-you-commit}
 
-Repozitár nesie v `nix/hooks/` git hooky, ktoré pred commitom alebo pushom
+Repozitár má v `nix/hooks/` git hooky, ktoré pred commitom alebo pushom
 spustia kontroly CI pre súbory, ktoré meníte. Zapne ich `devenv shell` aj
 `nix develop`. Bez nich ich vo svojom klone zapnite raz týmto príkazom:
 
@@ -25,29 +25,28 @@ spustia kontroly CI pre súbory, ktoré meníte. Zapne ich `devenv shell` aj
 bun nix/hooks/install.ts
 ```
 
-Hook pri commite naformátuje a skontroluje Rust, ktorého ste sa dotkli,
-nástrojom Cargo a vyhodnotí každý výstup flaku. Kontroluje sa iba nástrojmi
-Bun a Cargo. Hook pri pushi skontroluje každú správu commitu a spustí
-kontroly podľa zmenených súborov: testy labelera, odkazov na issue a
-vydávacích botov, testy overovateľa hook proofov, typovú kontrolu a kontroly
-príručky, Tear property sady, formátovanie LosOS app, testy Rustu, testy
-webového rozhrania v prehliadači a VM testy. Záznamy každého behu sú v
-`.git/losos-hooks/logs/`. Všetky kontroly vymenúvajú poznámky pre vývojárov
-v `docs/development.md`.
+Hook pri commite naformátuje a skontroluje Rust, ktorý ste zmenili, nástrojom
+Cargo a vyhodnotí každý výstup flaku. Kontroluje sa iba nástrojmi Bun a Cargo.
+Hook pri pushi skontroluje každú správu commitu a spustí kontroly podľa
+zmenených súborov: testy labelera, odkazov na issue a vydávacích botov, testy
+overovateľa hook proofov, typovú kontrolu a kontroly príručky, Tear property
+sady, formátovanie LosOS app, testy Rustu, testy webového rozhrania v
+prehliadači a VM testy. Záznamy každého behu sú v `.git/losos-hooks/logs/`.
+Všetky kontroly vymenúvajú poznámky pre vývojárov v `docs/development.md`.
 
 Pred commitom hook zapíše miestny záznam o tom, čo prešlo. Pri pushi
 zostaví `proof.json`, podpíše ho vaším SSH alebo OpenPGP kľúčom na
 podpisovanie z `git config gpg.format` a `user.signingkey` a miestne overí,
-či je kľúč nahratý na GitHube ako Signing key (chýbajúci kľúč jasne
-upozorní; offline sa kontrola bez problému preskočí). Dôkaz nahrá na
+či je kľúč nahratý na GitHube ako Signing key (pri chýbajúcom kľúči sa vypíše
+varovanie; offline sa táto kontrola preskočí). Dôkaz nahrá na
 `refs/hook-proofs/<sha>`, mimo vetvy a diffu pull requestu. CI ho overí voči
 pushnutému commitu a podpisovým kľúčom autora na GitHube, potom ref pred
-zlúčením pull requestu a pri jeho zatvorení zmaže. Kontrola dôkazu je
-poradná, `result` ju nevyžaduje.
+zlúčením pull requestu a pri jeho zatvorení zmaže. Kontrola dôkazu je poradná,
+`result` ju nevyžaduje.
 
 Dôkaz vytvorený na strane prispievateľa sa dá sfalšovať: hooky bežia na
-stroji prispievateľa a dôkaz sa podpisuje tam, takže je odstrašujúci
-prostriedok a viditeľný signál, nie bezpečnostná hranica.
+stroji prispievateľa a dôkaz sa podpisuje tam, takže odrádza od vynechania
+kontrol a ukazuje, čo prebehlo, ale nie je bezpečnostnou hranicou.
 
 ## Úpravy tejto príručky \{#changing-this-handbook}
 
@@ -111,13 +110,13 @@ Alt text píšte tak, aby hovoril, čo obrázok ukazuje, nie čo hovorí stránk
 
 ## Preklady \{#translating}
 
-Slovenčina a nemčina sú zapojené. Reťazce rozhrania sú
+Slovenčina a nemčina sú nastavené. Reťazce rozhrania sú
 v `handbook/i18n/<locale>/code.json`. Ak chcete preložiť stránku, skopírujte
 ju do `handbook/i18n/<locale>/docusaurus-plugin-content-docs/current/<same path>`
 a preložte kópiu. Stránka bez prekladu sa zobrazí v angličtine v preloženom
 rámci stránky, takže môžete prekladať po jednej stránke.
 
-:::tip[Držte tri jazyky v súlade]
+:::tip[Aktualizujte tri jazyky spolu]
 Každá stránka je preložená celá. Meňte všetky tri jazyky naraz.
 :::
 

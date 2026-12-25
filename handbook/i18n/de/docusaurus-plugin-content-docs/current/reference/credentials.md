@@ -35,14 +35,14 @@ Eine Datei ist an einen von zwei Schlüsseln gebunden:
   die [TPM-Seite](tpm.md) für den Festplattenschlüssel nennt: Die Box
   aktualisiert sich nachts selbst, und niemand ist da, um sie von Hand zu
   entsperren.
-- **Der eigene Schlüssel der Box**, `/var/lib/systemd/credential.secret`,
-  nur für root lesbar, wenn die Box kein TPM hat. Eine Kopie einer einzelnen
-  Datei ist allein weiterhin nutzlos, aber eine Kopie des ganzen Volumes
-  nimmt den Schlüssel mit.
+- **Der eigene Schlüssel der Box**, `/var/lib/systemd/credential.secret`, nur
+  für root lesbar, wenn die Box kein TPM hat. Eine Kopie einer einzelnen Datei
+  ist allein weiterhin nutzlos, aber eine Kopie des ganzen Volumes enthält
+  auch den Schlüssel.
 
 Der Bereich zeigt, welchen diese Box verwendet.
 
-Jede Datei trägt außerdem ihren eigenen Namen, der beim Öffnen geprüft wird.
+Jede Datei enthält außerdem ihren eigenen Namen, der beim Öffnen geprüft wird.
 Eine Datei, die über die eines anderen Zugangsdatums kopiert wurde, wird
 deshalb abgelehnt statt verwendet.
 
@@ -50,9 +50,9 @@ deshalb abgelehnt statt verwendet.
 
 Wenn ein Dienst startet, öffnet systemd die Zugangsdaten, die er bekommen
 darf, und legt sie in ein Verzeichnis nur dieses Dienstes, das nur im
-Arbeitsspeicher liegt. Der Dienst erfährt, wo er nachsehen soll, und sonst
-nichts. Wenn er stoppt, ist das Verzeichnis weg. Kein anderer Dienst und
-niemand, der an der Box angemeldet ist, kann es lesen.
+Arbeitsspeicher liegt. Der Dienst bekommt den Pfad dieses Verzeichnisses und
+sonst nichts. Wenn er stoppt, wird das Verzeichnis gelöscht. Kein anderer
+Dienst und niemand, der an der Box angemeldet ist, kann es lesen.
 
 ## Einen neuen Wert erzeugen
 
@@ -65,17 +65,17 @@ Die anderen nicht, und der Bereich sagt, warum:
 
 - Der Ersatzschlüssel: Du hast ihn beim Einrichten der Box notiert, und ein
   neuer würde dir einen Schlüssel lassen, der nicht mehr funktioniert.
-- Der Speicherschlüssel von LosOS Login: Er verschlüsselt die zweiten
-  Faktoren aller, und ein neuer würde sie verlieren.
-- Das Passwort und der Verschlüsselungsschlüssel der Datenbank von LosOS Login:
-  Boxen, die sich die Datenbank teilen, erkennen einander daran.
+- Der Speicherschlüssel von LosOS Login: Er verschlüsselt die zweiten Faktoren
+  aller, und ein neuer würde sie unlesbar machen.
+- Das Passwort und der Verschlüsselungsschlüssel der Datenbank von LosOS
+  Login: Boxen, die sich die Datenbank teilen, identifizieren einander daran.
 - Die Schlüssel, die LosOS Login dem Begleiter für KI-Werkzeuge gibt: Ein
   neuer würde jeden Begleiter abmelden.
 - Das Geheimnis von LosOS Mail: Die Verwaltung hält es vom Moment ihres
   Starts an. Das Geheimnis, mit dem die Verwaltung LosOS Login fragt, wird
   von selbst neu erzeugt, wann immer es nötig ist.
-- Der Schlüssel der Docker-Netzwerke im Mesh: Die anderen Boxen erkennen diese
-  Box daran, ein neuer würde ihre Adresse dort ändern.
+- Der Schlüssel der Docker-Netzwerke im Mesh: Die anderen Boxen identifizieren
+  diese Box daran, ein neuer würde ihre Adresse dort ändern.
 - Der Schlüssel, der den Docker Swarm des Mesh nach einem Neustart öffnet: Den
   erzeugt Docker, und jede Box, die den Swarm verwaltet, braucht denselben.
 - Die Schlüssel des Buckets: Die gibst du im Bereich Sicherung ein, auf den
@@ -87,18 +87,18 @@ Im Terminal zeigt `losos credentials list` dieselbe Liste, und
 ## Boxen, die vorher eingerichtet wurden
 
 Eine Box, die vor dem Speicher für Zugangsdaten eingerichtet wurde, hielt
-diese Geheimnisse als einfache Dateien unter `/var/secrets`. Beim ersten
-Start mit dem Speicher versiegelt sie jeden Wert so, wie er ist, damit nichts
-bricht, was ihn schon verwendet, überschreibt dann die einfache Datei und
-löscht sie. Der Bereich markiert jedes, das sie übernommen hat.
+diese Geheimnisse als einfache Dateien unter `/var/secrets`. Beim ersten Start
+mit dem Speicher versiegelt sie jeden Wert so, wie er ist, damit alles, was
+ihn schon verwendet, weiter funktioniert, überschreibt dann die einfache Datei
+und löscht sie. Der Bereich markiert jedes, das sie übernommen hat.
 
 ## Wenn sich ein Zugangsdatum nicht öffnen lässt
 
 Wurde das TPM gelöscht oder ging der eigene Schlüssel der Box verloren, lässt
-sich eine versiegelte Datei nicht mehr öffnen. Die Box legt die Datei
-beiseite, erzeugt einen neuen Wert, und der Bereich markiert ihn als beim
-Start neu erzeugt. Ein neu erzeugter Ersatzschlüssel wird nirgends angezeigt,
-melde dich also stattdessen mit deinem Passwort an.
+sich eine versiegelte Datei nicht mehr öffnen. Die Box behält die Datei unter
+einem anderen Namen, erzeugt einen neuen Wert, und der Bereich markiert ihn
+als beim Start neu erzeugt. Ein neu erzeugter Ersatzschlüssel wird nirgends
+angezeigt, melde dich also stattdessen mit deinem Passwort an.
 
 ## Wogegen es nicht schützt
 

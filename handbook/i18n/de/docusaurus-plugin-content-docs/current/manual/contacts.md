@@ -78,11 +78,11 @@ deinem Adressbuch steht, erscheint einmal, als dein Kontakt.
 Klick in Chat, Mail, Kalender, LosOS Repos, Moderation oder Benutzer auf den
 Namen oder das Bild einer Person, und ihre Karte öffnet sich an Ort und
 Stelle. Sie beginnt mit einer kleinen Fassung ihres Profils und zeigt dann, was
-euch verbindet:
+ihr gemeinsam habt:
 
 - **Chat** zeigt eure Direktnachrichten und die Räume, in denen ihr beide seid.
 - **Mail** zeigt die neuesten Nachrichten zwischen euch. Was im Papierkorb oder
-  im Spam liegt, bleibt weg.
+  im Spam liegt, wird nicht gezeigt.
 - **Forum** zeigt, was die Person im Forum und in ihrem Blog geschrieben hat.
 
 Die Karte zeigt nur, was du auch selbst öffnen kannst. Eine App, die auf der
@@ -106,12 +106,12 @@ Auf deiner Seite schaltet **Seite gestalten** das Bearbeiten ein:
   Name öffnet, also schieb deine liebsten nach oben.
 - **In eigenen Worten** ist Platz für alles andere, unter einem Titel deiner
   Wahl.
-- **Forum** und **Repositories** füllen sich von selbst mit dem, was du
+- **Forum** und **Repositories** werden automatisch gefüllt mit dem, was du
   geschrieben hast, und mit deinen Repositories in LosOS Repos. Andere sehen
   nur die Repositories, die sie öffnen dürfen.
 
 Die Pfeile schieben einen Teil nach oben oder unten, und das durchgestrichene
-Auge blendet ihn aus. Ausgeblendete Teile warten am Ende der Seite, bis du sie
+Auge blendet ihn aus. Ausgeblendete Teile stehen am Ende der Seite, bis du sie
 wieder hinzufügst. Deine Seite sehen alle, die an der Box angemeldet sind. Ist
 auf der Seite von jemand anderem etwas nicht in Ordnung, nimm **Melden**.
 
@@ -144,10 +144,10 @@ Karte auf dein Handy übertragen. Sie gehören nur deinem Konto.
 
 **Importieren** nimmt eine `.vcf`-Datei von deinem Handy oder aus einem
 anderen Adressbuch: vCard 4.0, 3.0 oder 2.1, mit einem Kontakt oder vielen.
-Fotos in der Datei kommen mit. Ein Kontakt, der schon in deinem Adressbuch
-steht, wird aktualisiert statt ein zweites Mal angelegt. Es entscheidet die
-eigene Kennung der Datei, wenn sie eine hat, sonst der Name zusammen mit der
-ersten E-Mail-Adresse oder Telefonnummer.
+Fotos in der Datei werden mit importiert. Ein Kontakt, der schon in deinem
+Adressbuch steht, wird aktualisiert statt ein zweites Mal angelegt. Es
+entscheidet die eigene Kennung der Datei, wenn sie eine hat, sonst der Name
+zusammen mit der ersten E-Mail-Adresse oder Telefonnummer.
 
 **Exportieren** lädt dein ganzes Adressbuch als eine `.vcf`-Datei herunter,
 in vCard 3.0 (das jedes Handy liest) oder 4.0. Die Seite einer Person und

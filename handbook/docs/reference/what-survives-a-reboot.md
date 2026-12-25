@@ -21,7 +21,7 @@ place:
 | `/etc/ssh`                 | Host keys, which identify the box. There is no SSH server.            |
 | `/etc/machine-id`          | The box's identity                                                    |
 
-![The system disk lives in RAM and is rebuilt every boot; eight directories are bind-mounted back from the encrypted /persist volume, and everything else is gone at the 00:07 restart.](../img/what-survives.svg)
+![The system disk is in RAM and is rebuilt every boot; eight directories are bind-mounted back from the encrypted /persist volume, and everything else is gone at the 00:07 restart.](../img/what-survives.svg)
 
 :::note[Everything else is gone at 00:07]
 Everything else, including anything an attacker or a bug wrote anywhere
@@ -37,7 +37,7 @@ either without a rebuild.
 
 ## How much room the logs take
 
-Every log under `/var` has a cap, so logs cannot fill the disk:
+Every log under `/var` has a size limit, so logs cannot fill the disk:
 
 - The system journal keeps at most 512 MB and nothing older than a month.
   `losos.logs.journalMaxUse` on the Advanced pane sets the size.

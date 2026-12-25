@@ -25,11 +25,11 @@ Auf einem Rechner mit Chip fragt der Bildschirm des Installers, welcher Weg
 gilt, und nimmt nach 30 Sekunden Automatic. Auf dem Weg mit Schlüsseldatei
 warnt er, dass kein TPM-Chip den Festplattenschlüssel hält. Der TPM-Schlüssel ist mit Absicht **nicht** an Messwerte der
 Firmware gebunden. Die Box aktualisiert Firmware, Bootloader und Kernel
-selbst und hat keine Shell, um sich aus einer Aussperrung zu befreien. Der
-Preis dafür: Ein Dieb, der die ganze Box samt Chip mitnimmt, kann sie
-trotzdem starten. Das [Sicherheitsmodell](../reference/security-model) sagt
-das offen. [TPM und der Festplattenschlüssel](../reference/tpm) erklärt,
-worauf eine Box ohne Chip verzichtet und wie du sie auf ein TPM umstellst.
+selbst und hat keine Shell, um eine Aussperrung zu beheben. Der Nachteil: Ein
+Dieb, der die ganze Box samt Chip mitnimmt, kann sie trotzdem starten. Das
+[Sicherheitsmodell](../reference/security-model) sagt das offen. [TPM und der
+Festplattenschlüssel](../reference/tpm) erklärt, worauf eine Box ohne Chip
+verzichtet und wie du sie auf ein TPM umstellst.
 
 ![Nachweis aus einer Installation in einer virtuellen Maschine mit emuliertem TPM: Das verschlüsselte Volume hat ein systemd-tpm2-Token in Schlüsselplatz 1, und die Schlüsseldatei bleibt nur auf dem verschlüsselten Volume.](@site/docs/img/install-done-tpm.png)
 
@@ -47,7 +47,7 @@ Boot-Partition auf der ersten Festplatte. **Autodetect** wählt den Modus, in de
 gestartet wurde, und das Menü nimmt ihn nach 30 Sekunden selbst, sodass ein
 Start ohne Aufsicht trotzdem installiert. UEFI setzt voraus, dass der Stick
 selbst im UEFI-Modus gestartet wurde. Auf einem im BIOS-Modus gestarteten
-Stick lehnt der Installer UEFI ab, bevor er irgendeine Festplatte anfasst.
+Stick lehnt der Installer UEFI ab, bevor er irgendeine Festplatte verändert.
 BIOS ist vor allem für virtuelle Maschinen gedacht. Unter UEFI ist der Stick
 signiert, und eine Firmware, in der das LosOS-Zertifikat hinterlegt ist,
 prüft ihn. Der eigene Bootloader der installierten Box ist nicht signiert,

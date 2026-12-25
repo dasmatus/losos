@@ -27,7 +27,7 @@ die sie installiert wurde:
 | -------------------- | ------------------------------------------------------------------------------------------------------------------------- |
 | **TPM**              | Der Chip hat den Schlüssel nicht mehr oder gibt ihn nicht mehr heraus. Das TPM der Firmware wurde gelöscht oder zurückgesetzt, der Chip wurde ersetzt, oder die Festplatte kam in einen anderen Rechner. In einer VM startete das emulierte TPM mit einem anderen Zustandsverzeichnis als bei der Installation. |
 | **Schlüsseldatei**   | Auf der Boot-Partition ist die Schlüsseldatei verloren gegangen oder beschädigt, oder die Festplatte wurde nur teilweise geklont. |
-| **Beliebig, vor dem 2. Oktober 2026** | Ein Fehler in älteren Installern formatierte das Volume mit einem Schlüssel und versuchte, es mit einem anderen zu entsperren, weil unterwegs ein einzelnes Byte verloren ging. Jede solche Box blieb beim ersten Start an dieser Abfrage hängen. Pull Request #47 hat das behoben. Installiere von einem aktuellen ISO. |
+| **Beliebig, vor dem 2. Oktober 2026** | Ein Fehler in älteren Installern formatierte das Volume mit einem Schlüssel und versuchte, es mit einem anderen zu entsperren, weil beim Übergeben des Schlüssels ein Byte entfernt wurde. Jede solche Box blieb beim ersten Start an dieser Abfrage hängen. Pull Request #47 hat das behoben. Installiere von einem aktuellen ISO. |
 
 ## Was du tun kannst \{#what-you-can-do}
 
@@ -38,15 +38,15 @@ Wiederherstellungskopie liegt *im* verschlüsselten Volume, also kann sie
 dieses Volume nicht öffnen.
 :::
 
-1. **Einmal aus- und wieder einschalten.** Ein TPM, das bei einem eiligen
-   Start nicht geantwortet hat, antwortet manchmal beim nächsten Mal.
+1. **Einmal aus- und wieder einschalten.** Ein TPM, das bei einem Start nicht
+   geantwortet hat, antwortet manchmal beim nächsten.
 2. **In einer VM** startest du das emulierte TPM mit demselben
    Zustandsverzeichnis wie bei der Installation, bevor du die VM startest.
 3. **Auf echter Hardware** prüfst du, ob das TPM der Firmware, Intel PTT
    oder AMD fTPM, noch eingeschaltet ist und ob kein Firmware-Update und
    kein „Auf Standardwerte zurücksetzen“ es gelöscht hat.
 4. Sonst **installierst du neu**. Ohne den Schlüssel sind die Daten auf
-   dem Volume unlesbar, und genau das hat die Verschlüsselung versprochen.
+   dem Volume unlesbar, und genau das ist der Zweck der Verschlüsselung.
    Deine Dateien sind in der Kopie, die du anderswo aufbewahrst.
 
 ## Damit es nicht wieder passiert \{#preventing-the-next-time}

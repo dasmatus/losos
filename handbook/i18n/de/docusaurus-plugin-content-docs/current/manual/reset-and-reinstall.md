@@ -10,13 +10,13 @@ erledigst sie an verschiedenen Stellen.
 
 ## Zurücksetzen: alle Einstellungen zurück \{#reset-put-every-setting-back}
 
-**Einstellungen → Zurücksetzen → Zurücksetzen…** setzt jede Einstellung auf
-den Zustand zurück, in dem die Box kam: den Namen, das Netzwerk, das Mesh,
-die Apps. Deine Dateien, Fotos und Repositorys rührt das nicht an. Die Box
-baut sich neu auf und kommt unter ihrem ursprünglichen Namen zurück, also
-ändert sich auch der Name, unter dem du sie erreichst, wieder zurück. Die
-IP-Adresse bleibt gleich. Der Dialog listet, was geht und was bleibt, und du
-musst ein zweites Mal drücken.
+**Einstellungen → Zurücksetzen → Zurücksetzen…** setzt jede Einstellung auf den
+Stand nach der Installation zurück: den Namen, das Netzwerk, das Mesh, die
+Apps. Deine Dateien, Fotos und Repositorys ändert das nicht. Die Box baut sich
+neu auf und hat wieder ihren ursprünglichen Namen, also ändert sich auch der
+Name, unter dem du sie erreichst, wieder zurück. Die IP-Adresse bleibt gleich.
+Der Dialog listet, was geht und was bleibt, und du musst ein zweites Mal
+drücken.
 
 ![Der Dialog zum Zurücksetzen: Er sagt genau, was zurückgesetzt wird und was bleibt, mit Einstellungen behalten an erster Stelle.](@site/docs/img/settings-reset-dialog-de.png)
 
@@ -29,17 +29,18 @@ wieder.
 :::
 
 Um auch die Daten zu löschen, verwende **Löschen…** darunter auf demselben
-Bildschirm. [Sicherung und Löschen](./backup-and-erase) erklärt das, und
-auch, wie eine Sicherung danach alles zurückholt.
+Bildschirm. [Sicherung und Löschen](./backup-and-erase) erklärt das, und auch,
+wie eine Sicherung danach alles wiederherstellt.
 
 ## Neuinstallation: alles löschen und neu anfangen \{#reinstall-wipe-and-start-over}
 
 :::danger[Eine Neuinstallation löscht jede Festplatte]
-Startest du den Installations-Stick erneut, installiert er von Grund auf
-neu. Dabei **löscht er jede Festplatte**, samt deinen Dateien, dem Passwort,
-dem Ersatzschlüssel, der Identität der Box im Mesh und ihren Schlüsseln. Eine
-Option „meine Daten behalten“ gibt es bewusst nicht. Die Box ist eine Kopie,
-und deine andere Kopie ist der Ort, an dem deine Daten sicher sind.
+Startest du den Installations-Stick erneut, führt er die ganze Installation
+noch einmal aus. Dabei **löscht er jede Festplatte**, samt deinen Dateien, dem
+Passwort, dem Ersatzschlüssel, der Identität der Box im Mesh und ihren
+Schlüsseln. Eine Option „meine Daten behalten“ gibt es bewusst nicht. Die Box
+ist eine Kopie, und deine andere Kopie ist der Ort, an dem deine Daten sicher
+sind.
 :::
 
 Nach einer Neuinstallation ist die Box eine neue Box. Führe den Assistenten

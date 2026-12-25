@@ -13,8 +13,8 @@ Dostanete sa k nemu dvoma spôsobmi:
 
 - **Sieťové zdieľanie.** V sieti zariadenia ho Windows, macOS aj Linux samy
   ukážu v časti **Sieť**, s vašimi súbormi v priečinku s vaším menom.
-- **Adresa WebDAV.** Funguje v sieti zariadenia aj cez internet a je
-  cestou dnu, kým je sieťové zdieľanie vypnuté.
+- **Adresa WebDAV.** Funguje v sieti zariadenia aj cez internet a použijete ju,
+  kým je sieťové zdieľanie vypnuté.
 
 `<name>` nižšie je meno zariadenia, také ako na jeho obrazovke. V oboch sú tie
 isté súbory ako v aplikácii Súbory v LosOS Cloud.
@@ -69,26 +69,26 @@ Adresa `smb://<name>.local/<vaše meno>` funguje v riadku s adresou v oboch.
 ### Ak zdieľanie heslo odmietne \{#if-your-password-is-refused}
 
 Windows, a sieťové zdieľanie s ním, overuje heslo po svojom, takže zariadenie
-musí to vaše raz vidieť, kým ho zdieľanie prijme. Vidí ho, keď zariadenie
+musí to vaše raz dostať, kým ho zdieľanie prijme. Dostane ho, keď zariadenie
 nastavujete, keď vám vznikne účet, keď si heslo zmeníte a keď sa prihlásite
 na adresu WebDAV. Ak sa nič z toho od zapnutia zdieľania nestalo, otvorte v
 LosOS stránku **Váš účet**, nájdite **Vaše súbory vo Windows, Macu a Linuxe**,
 zadajte heslo pod **Povoliť Windows vaše heslo** a kliknite na **Povoliť**.
 
-![Váš účet: Vaše súbory vo Windows, Macu a Linuxe, s adresou pre Prieskumníka a Pripravené, keď zariadenie vaše heslo už videlo.](@site/docs/img/settings-account-windows-sk.png)
+![Váš účet: Vaše súbory vo Windows, Macu a Linuxe, s adresou pre Prieskumníka a Pripravené, keď zariadenie vaše heslo už dostalo.](@site/docs/img/settings-account-windows-sk.png)
 
 Ak sa prihlasujete overovacou aplikáciou alebo prístupovým kľúčom, alebo
-pravidlo drží váš účet, kým ho nedokončíte, sieťové zdieľanie vám zostane
-zatvorené. Windows vie overiť iba heslo a samotné heslo vášmu účtu
-nestačí. Stránka **Váš účet** potom ukáže **Zatvorené**. Použite namiesto
-toho [adresu WebDAV](#the-webdav-address) s heslom aplikácie.
+pravidlo obmedzuje váš účet, kým nedokončíte jeho nastavenie, sieťové zdieľanie
+použiť nemôžete. Windows vie overiť iba heslo a samotné heslo vášmu účtu
+nestačí. Stránka **Váš účet** potom ukáže **Zatvorené**. Použite namiesto toho
+[adresu WebDAV](#the-webdav-address) s heslom aplikácie.
 
 ### Čím sa zdieľanie líši \{#what-the-share-does-differently}
 
 Súbory, ktoré v zdieľaní zmeníte, sa hneď zmenia aj v LosOS Cloud, v
-prehliadači aj v aplikáciách pre počítač a telefón. Súbor, ktorý tam
-vymažete, zmizne natrvalo: obíde kôš LosOS Cloud. A súbor, ktorý tam
-prepíšete, si nenechá staršiu verziu.
+prehliadači aj v aplikáciách pre počítač a telefón. Súbor, ktorý tam vymažete,
+sa vymaže natrvalo: nejde do koša LosOS Cloud. A súbor, ktorý tam prepíšete, si
+nenechá staršiu verziu.
 
 ## Adresa WebDAV \{#the-webdav-address}
 
@@ -119,8 +119,9 @@ aplikácie funguje aj v sieti zariadenia a **Zariadenia** v LosOS Cloud ho
 samostatne odhlásia.
 
 Samotné heslo neotvorí zdieľanie účtu, ktorý sa prihlasuje overovacou
-aplikáciou alebo prístupovým kľúčom, ani účtu, ktorý pravidlo drží, kým ho
-nedokončíte. Tam použite heslo aplikácie, aj v sieti zariadenia.
+aplikáciou alebo prístupovým kľúčom, ani účtu, ktorý pravidlo obmedzuje, kým
+nedokončíte jeho nastavenie. Tam použite heslo aplikácie, aj v sieti
+zariadenia.
 
 ### Linux \{#webdav-linux}
 

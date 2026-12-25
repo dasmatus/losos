@@ -88,7 +88,7 @@ das LosOS-Zertifikat zur `db` der Firmware hinzu, neben das von Microsoft:
 
 Füge LosOS zur Liste hinzu. Ersetze die Liste nicht durch LosOS. Drei Dinge
 auf einem normalen PC sind unter den Zertifikaten von Microsoft signiert und
-starten nicht mehr, sobald diese Zertifikate aus der `db` verschwinden:
+starten nicht mehr, sobald diese Zertifikate aus der `db` entfernt werden:
 
 - Der eigene Bootmanager von Windows.
 - Andere Linux-Distributionen, deren Bootloader der ersten Stufe (shim)
@@ -108,8 +108,8 @@ LosOS-Zertifikat hinzu.
 Aus einem laufenden Linux im Modus *Setup* fügt `efi-updatevar -a -c
 losos-secure-boot-db.pem db` aus efitools das Zertifikat hinzu. Gib sbctl
 `--microsoft` mit: `sbctl enroll-keys --microsoft` behält die Zertifikate von
-Microsoft neben denen, die sbctl einträgt, und ohne den Schalter wirft es sie
-hinaus. Füge dann das LosOS-Zertifikat zur db von sbctl hinzu.
+Microsoft neben denen, die sbctl einträgt, und ohne den Schalter entfernt es
+sie. Füge dann das LosOS-Zertifikat zur db von sbctl hinzu.
 
 Die Testsuite prüft genau diesen Zustand. Ihre Firmware enthält das
 LosOS-Zertifikat neben den fünf `db`-Zertifikaten und zwei `KEK`-Zertifikaten
@@ -159,17 +159,17 @@ mit `nix/keys/secure-boot-db.pem` im Repository. Alle drei sind dieselbe Datei.
 
 Der private Schlüssel kommt nie in einen Nix-Build oder auf eine Box. Der
 Projektinhaber erzeugt ihn einmal auf seinem eigenen Rechner mit
-`docs/provisioning/secure-boot/keygen.ts` und bewahrt ihn offline auf. Die einzige
-andere Kopie ist das Repository-Secret, mit dem CI signiert. Das Zertifikat
-liegt im Repository als `nix/keys/secure-boot-db.pem`. Solange diese Datei keins
-enthält, steht bei Releases *Not signed*, und der Stick braucht
-ausgeschaltetes Secure Boot. Die Testsuite prüft den Mechanismus mit einem
-Wegwerfschlüssel, den sie erzeugt und wieder verwirft.
+`docs/provisioning/secure-boot/keygen.ts` und bewahrt ihn offline auf. Die
+einzige andere Kopie ist das Repository-Secret, mit dem CI signiert. Das
+Zertifikat liegt im Repository als `nix/keys/secure-boot-db.pem`. Solange
+diese Datei keins enthält, steht bei Releases *Not signed*, und der Stick
+braucht ausgeschaltetes Secure Boot. Die Testsuite prüft den Mechanismus mit
+einem temporären Schlüssel, den sie erzeugt und wieder löscht.
 `nix/tests/secure-boot.nix` startet das signierte Medium unter dem
 Secure-Boot-Build von OVMF und zeigt von innen das eigene Flag *enabled* der
 Firmware. Die Firmware in diesem Test enthält die Zertifikate von Microsoft
-neben dem Testschlüssel, und ein von Microsoft signierter shim startet
-darauf weiterhin. Der Test sieht außerdem zu, wie die Firmware dasselbe
-Medium unter reinen Microsoft-Schlüsseln ablehnt, ebenso eine manipulierte
-Kopie und den unsignierten Build, und wie sie den shim ablehnt, sobald die
-Zertifikate von Microsoft weg sind.
+neben dem Testschlüssel, und ein von Microsoft signierter shim startet darauf
+weiterhin. Der Test prüft außerdem, dass die Firmware dasselbe Medium unter
+reinen Microsoft-Schlüsseln ablehnt, ebenso eine manipulierte Kopie und den
+unsignierten Build, und dass sie den shim ablehnt, sobald die Zertifikate von
+Microsoft entfernt sind.

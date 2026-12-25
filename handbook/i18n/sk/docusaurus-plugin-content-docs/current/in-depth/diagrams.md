@@ -14,9 +14,9 @@ tabule a nákresy sietí, písané ako karty a šípky. Jeho súbory sú JSON
 Canvas, formát, ktorý používa Obsidian Canvas, takže súbor `.canvas` prejde
 medzi nimi bez straty. Je to obrazovka administračného rozhrania na
 `/diagrams`, v bočnom paneli pod položkou **Diagramy**, a vyplní celé
-okno: lišta hore, vrstvy vľavo, plátno v strede s nástrojmi plávajúcimi pri
-jeho spodku a vlastnosti vpravo. Ako zvyšok administračného rozhrania
-odpovedá iba v miestnej sieti. Stará adresa `/lab/` vás pošle na novú.
+okno: lišta hore, vrstvy vľavo, plátno v strede s nástrojmi pri jeho spodnom
+okraji a vlastnosti vpravo. Ako zvyšok administračného rozhrania odpovedá iba
+v miestnej sieti. Stará adresa `/lab/` vás pošle na novú.
 
 ## Plátno
 
@@ -28,9 +28,9 @@ odpovedá iba v miestnej sieti. Stará adresa `/lab/` vás pošle na novú.
 - **Nástroje.** Lišta pri spodku plátna určuje, čo urobí kliknutie:
   **Vybrať** (V), **Posúvať pohľad** (H), **Text** (T), **Poznámka** (N),
   **Tvary** (R), **Rám** (G) pre skupinu, **Webová stránka** (L), **Súbor z
-  LosOS Cloud**, **Zariadenie**, **Stroj** a **Šablóna**. Nástroj ostane pripravený
-  na jednu kartu; Escape ho odloží. Dvojklik na prázdne plátno vytvorí
-  textovú kartu.
+  LosOS Cloud**, **Zariadenie**, **Stroj** a **Šablóna**. Nástroj ostane
+  vybraný na jednu kartu; Escape jeho výber zruší. Dvojklik na prázdne plátno
+  vytvorí textovú kartu.
 - **Karty.** Text karty je Markdown: nadpisy, zoznamy a zoznamy úloh,
   citácie a upozornenia, kód, odkazy, `**tučné**`, `*kurzíva*`,
   `~~prečiarknuté~~` a `==zvýraznené==`. Do karty píšete po dvojkliku alebo
@@ -83,19 +83,19 @@ Cloud na zariadení v ňom diagramy aj otvára a ukladá a súbor `.canvas` v
 LosOS Cloud sa otvorí v Diagramoch. Uloženie späť uvádza verziu, ktorú
 prečítalo, takže ak sa súbor medzitým zmenil, uloženie sa odmietne a nič
 sa neprepíše. Ctrl+S uloží tam, odkiaľ diagram prišiel. Diagram, ktorý nie
-je v LosOS Cloud, si prehliadač pamätá, kým nezačnete iný.
+je v LosOS Cloud, uchováva prehliadač, kým nezačnete iný.
 
 ## Spoločná úprava
 
 Diagram otvorený z LosOS Cloud je živý: otvorte ten istý súbor v inej
 karte alebo na inom počítači a všetci upravujú jeden diagram. LosOS Cloud
 ho drží v tej istej živej miestnosti ako textový súbor a každú zmenu o
-chvíľu zapíše do súboru, takže nie je čo ukladať. Tváre všetkých, ktorí
-ho majú otvorený, sú v hornej lište. Ukazovateľ každého človeka sa hýbe na
-plátne ostatných s jeho profilovým obrázkom a menom vedľa a jeho výber je
-orámovaný jeho farbou. Človek z iného zariadenia má namiesto obrázka
-iniciály, pretože stránka načítava obrázky iba zo svojho zariadenia.
-Späť vráti vaše vlastné zmeny, nie zmeny niekoho iného.
+chvíľu zapíše do súboru, takže nie je čo ukladať. Profilové obrázky všetkých,
+ktorí ho majú otvorený, sú v hornej lište. Ukazovateľ každého človeka sa hýbe
+na plátne ostatných s jeho profilovým obrázkom a menom vedľa a jeho výber je
+orámovaný jeho farbou. Človek z iného zariadenia má namiesto obrázka iniciály,
+pretože stránka načítava obrázky iba zo svojho zariadenia. Späť vráti vaše
+vlastné zmeny, nie zmeny niekoho iného.
 
 Zdieľajte súbor `.canvas` s niekým na inom zariadení a otvorí sa mu v
 Diagramoch z **Zdieľané s vami**, v tej istej miestnosti. Zdieľanie iba na
@@ -117,7 +117,7 @@ istej chvíli, ostanú obe zmeny.
 ## Ako je postavený
 
 Diagramy sú súčasťou administračného rozhrania: `src/lab/app.tsx` je
-obrazovka, vlastný kus kódu, stiahnutý pri prvom otvorení, a postavený z
+obrazovka, samostatný súbor kódu, stiahnutý pri prvom otvorení, a postavený z
 tých istých komponentov, paliet, ikon a jazykov ako každý panel. Dokument,
 jeho úpravy, Späť a šablóny sú Rust crate `admin-ui/lab/core`
 (`losos-lab-core`), ktorý nix zostaví pre wasm32 pred zostavením samotného
@@ -141,4 +141,4 @@ vlastných súborov zariadenia. Stránka kreslí plátno ako SVG.
   `nix/tests/diagrams.nix` spustí zariadenie a urobí snímky obrazovky a
   `nix/tests/diagrams-together.nix` spustí dve zariadenia, zdieľa diagram z
   jedného na druhé a nechá oboch ľudí v ňom kresliť.
-- Zmluva jadra je `admin-ui/lab/core/README.md`.
+- Rozhranie jadra opisuje `admin-ui/lab/core/README.md`.

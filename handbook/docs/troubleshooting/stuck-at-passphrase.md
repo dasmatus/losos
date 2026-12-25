@@ -26,25 +26,25 @@ unlock it:
 | -------------------- | ------------------------------------------------------------------------------------------------------------------------- |
 | **TPM**              | The chip no longer holds the key, or no longer releases it. The firmware's TPM was cleared or reset, the chip was replaced, or the disk was moved to another machine. In a VM, the emulated TPM started with a different state directory than at install time. |
 | **Keyfile**          | The boot partition lost or damaged the key file, or the disk was partially cloned.                                         |
-| **Any, before 2 October 2026** | A bug in older installers formatted the volume with one key and tried to unlock it with another, because a stray byte was stripped on the way in. Every such box stopped at this prompt on its first boot. Pull request #47 fixed it. Install from a current ISO. |
+| **Any, before 2 October 2026** | A bug in older installers formatted the volume with one key and tried to unlock it with another, because one byte was removed when the key was passed in. Every such box stopped at this prompt on its first boot. Pull request #47 fixed it. Install from a current ISO. |
 
 ## What you can do
 
 :::note[No passphrase to type]
 There is no passphrase to type. The key is a random 4096-character string
-that no one has ever seen. The recovery copy lives *inside* the encrypted
+that no one has ever seen. The recovery copy is stored *inside* the encrypted
 volume, so it cannot open that volume.
 :::
 
-1. **Power off and on once.** A TPM that failed to answer during a hurried
-   boot sometimes answers the next time.
+1. **Power off and on once.** A TPM that did not answer during one boot
+   sometimes answers during the next.
 2. **In a VM**, start the emulated TPM with the same state directory used
    at install time, before starting the VM.
 3. **On hardware**, check that the firmware's TPM, Intel PTT or AMD fTPM,
    is still enabled, and that no firmware update or "reset to defaults"
    cleared it.
 4. Otherwise, **reinstall**. Without the key the data on the volume is
-   unreadable, which is what the encryption promised. Your files are in the
+   unreadable, which is the purpose of the encryption. Your files are in the
    copy you keep elsewhere.
 
 ## Preventing the next time

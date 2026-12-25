@@ -1,21 +1,21 @@
 # The map
 
-One page of "what lives where", for the first hour in this tree. The
-details live in [development.md](development.md), the recorded decisions
+One page that says what is where, for the first hour in this tree. The
+details are in [development.md](development.md), the recorded decisions
 in [decisions/](decisions/), the box's trust boundaries in
-[security-model.md](security-model.md); this page only says where things
-are and which gate is theirs.
+[security-model.md](security-model.md); this page only says where things are
+and which gate checks them.
 
 ## The two systems
 
 `flake.nix` builds the NixOS configurations out of the modules in
 `modules/`:
 
-- `install` (and its `iso` twin): the appliance on the mini-PC. No SSH and
-  no login shell; lososd is the control plane, and every change an owner
+- `install` (and `iso`, its installer medium): the appliance on the mini-PC. No
+  SSH and no login shell; lososd is the control plane, and every change an owner
   makes ends in `POST /api/apply`, which writes Nix and rebuilds.
-- `edge-gateway`: the edge VPS side — the registrar's mesh, the tunnel's
-  far end.
+- `edge-gateway`: the edge VPS side — the registrar's mesh, the server end of
+  the tunnel.
 
 The VM tests under `nix/tests/` boot both for real; the flake exports them
 as `checks`, and `devenv shell vm-tests` runs them.
@@ -27,11 +27,11 @@ One Cargo workspace ([why](decisions/0003-one-cargo-workspace.md));
 devenv and the git hooks take their crate lists from it. CI keeps its own
 list in `ci.yml`.
 
-| Crate | Is | Eaten by |
+| Crate | Is | Used by |
 |---|---|---|
-| `backend` | `lososd`, the control plane; `losos-ctl`, its command half | the appliance |
+| `backend` | `lososd`, the control plane; `losos-ctl`, its command-line program | the appliance |
 | `backend/access` | the terminal envelope: OpenPGP, signed calls, tokens | `backend`, `edge/registrar`, `edge/vercel`, `admin-ui/tui`, LosOS Desktop (by git) |
-| `backend/access-core` | the rules under it, `no_std`: tokens, the sealed call, a gateway's checks | `backend/access`, which re-exports them |
+| `backend/access-core` | the rules it uses, `no_std`: tokens, the sealed call, a gateway's checks | `backend/access`, which re-exports them |
 | `backend/cloud-core` | LosOS Cloud's rules, `no_std`: WebDAV, CalDAV, search, notes, photos, the link between boxes | `backend` |
 | `backend/convert` | number conversions without `as`, `no_std` | `backend`, `backend/cloud-core` |
 | `backend/db` | the tables of the box's services on Turso's engine, and the copy a backup takes | `backend`, the backup |
@@ -49,7 +49,7 @@ list in `ci.yml`.
 | `admin-ui/app/src-tauri` | the LosOS app's Tauri 2 desktop shell | built by `.github/workflows/native-app.yml` |
 
 losos-mdx (Markdown and MDX to sanitized HTML) and losos-sheets-core (the
-Sheets formula grammar) live in losos-project/common (`crates/mdx`,
+Sheets formula grammar) are in losos-project/common (`crates/mdx`,
 `crates/sheets-core`) and are taken by git; their browser builds are
 `.#losos-mdx-wasm` and `.#losos-sheets-wasm`.
 
@@ -57,9 +57,9 @@ The Sheets data model, the `.sheets` format and why the local store uses
 SQLite rather than a Turso client are recorded in
 [decision 0002](decisions/0002-sheets-data-model.md).
 
-## Where a change lands
+## Where to make a change
 
-| You are changing | It lives in | Its gate |
+| You are changing | It is in | Its gate |
 |---|---|---|
 | an appliance service or option | `modules/*.nix` | the VM test that boots it (`nix/tests/`), `check-eval` |
 | a lososd route ([steps](graphql.md#add-a-lososd-route)) | `backend/src/`, permissions in `backend/sections.json`, its GraphQL field in `backend/graphql/` | `backend`'s tests, the `discovery` and admin VM tests |
@@ -70,7 +70,7 @@ SQLite rather than a Turso client are recorded in
 | the edge | `edge/registrar/`, `modules/edge*.nix` | the registrar's regtest suites, the gateway tests |
 | the escrow | `edge/contracts/` | `test-solana-escrow`, `test-evm-escrow` |
 | the handbook an owner reads | `handbook/docs/` | the handbook build, the `handbook` lane |
-| developer notes | `docs/` | nothing builds it; the review does |
+| developer notes | `docs/` | nothing builds it; only the review checks it |
 
 The lane table is `.github/scripts/ci-changes.ts`; the git hooks pick the
 same lanes for the files you touch, so what passes locally is what CI
@@ -79,8 +79,8 @@ runs.
 ## The habits
 
 - Comments explain why, not what; the gotchas in
-  [development.md](development.md) each carry the test that goes red when
-  someone "simplifies" them away.
+  [development.md](development.md) each name the test that fails when someone
+  "simplifies" them away.
 - A regression gets a VM test, the way the `notshared`/`shared` boundary
   got `nix/tests/impermanence.nix`.
 - The lists a gate iterates are read from the thing they iterate

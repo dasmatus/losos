@@ -62,7 +62,7 @@ their replies to a post arrive as comments under it, and a reply its author
 deletes goes away here too.
 
 Every request between servers is signed. The box accepts an activity only
-when its signature matches the key of the account it claims to come from,
+when its signature matches the key of the account named as its sender,
 and it never fetches addresses on your own network on someone else's
 behalf.
 

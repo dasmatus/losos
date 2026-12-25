@@ -16,11 +16,11 @@ box writes it. Two places have a **Build with AI** tab:
   **Write**;
 - **Your apps** on the Store page, under **Make an app**.
 
-What the model writes lands in the editor and the preview, where you can
-read it, use it and change it. Nothing is saved until you press Save. A
-widget the model wrote runs in the same sandboxed frame as one written by
-hand (see [Administration](administration.md#widgets-written-by-hand)), and
-an app runs in its own sandboxed frame in your browser, never on the box.
+What the model writes appears in the editor and the preview, where you can read
+it, use it and change it. Nothing is saved until you press Save. A widget the
+model wrote runs in the same sandboxed frame as one written by hand (see
+[Administration](administration.md#widgets-written-by-hand)), and an app runs
+in its own sandboxed frame in your browser, never on the box.
 
 ## How a build goes
 
@@ -32,32 +32,31 @@ A build is a short loop that the box runs and the tab shows step by step:
    that makes it, a script that looks for an element the widget does not
    have, code that does not compile, or an example from its instructions
    sent back instead of what you asked for.
-3. **Try** (apps only). The preview in your browser runs the app the way a
-   person would: it fills in every field, presses the first button and
-   looks at what the app kept. When nothing was kept and the app has a
-   list to pick from, it picks another entry and presses again. It also
-   notes anything the app threw on start or on the press.
-4. **Fix.** When the check or the try found something, the box tells the
-   model what, in words, and the model writes the whole thing again. An app
-   gets up to three fixes, a widget one.
+3. **Try** (apps only). The preview in your browser runs the app and uses it:
+   it fills in every field, presses the first button and checks what the app
+   saved. When nothing was saved and the app has a list to pick from, it picks
+   another entry and presses again. It also notes anything the app threw on
+   start or on the press.
+4. **Fix.** When the check or the try found something, the box sends the model
+   a description of it in words, and the model writes the whole thing again. An
+   app gets up to three fixes, a widget one.
 
-Each step shows what it found. You can stop a build at any step. When the
-loop ends, the best version lands in the editor: one that compiles and has
-the fewest problems left. If problems remain, the tab lists them, so you
-know what to look at in the preview.
+Each step shows what it found. You can stop a build at any step. When the loop
+ends, the best version appears in the editor: one that compiles and has the
+fewest problems left. If problems remain, the tab lists them, so you know what
+to look at in the preview.
 
 The try needs the page open. If you close the window, the build carries on
 and the steps say the app was not tried.
 
 ## It runs on the box
 
-The model is the box's one model (`ai.model`): Qwen 3.5 0.8B under 8 GiB
-of memory and Qwen 3.5 2B from 8 GiB, unless the owner names another,
-from the Qwen team at Alibaba Cloud, served by [Ollama](https://ollama.com)
-on the box itself. It writes straight away, without thinking first: the
-box's own checks are the second look. What you
-type and the widget or app you ask to change never leave the box, and a
-build costs nothing.
+The model is the box's one model (`ai.model`): Qwen 3.5 0.8B under 8 GiB of
+memory and Qwen 3.5 2B from 8 GiB, unless the owner names another, from the
+Qwen team at Alibaba Cloud, served by [Ollama](https://ollama.com) on the box
+itself. It writes straight away, with its thinking mode off: the box's own
+checks look for mistakes instead. What you type and the widget or app you ask
+to change never leave the box, and a build costs nothing.
 
 The box downloads the model, about 1.3 GB, once, the first time it is online
 after the install. Until then the tab says the model is still downloading.
@@ -71,9 +70,8 @@ two processor cores, no graphics card, with LosOS Cloud and LosOS Repos
 running beside it. A larger model would not fit there, or would take most
 of an hour per app.
 
-A small model makes more mistakes, and that is what the loop is for. Most
-of what it gets wrong is caught by the check or the try and fixed in the
-next turn.
+A small model makes more mistakes, and that is what the loop is for. Most of
+what it gets wrong is found by the check or the try and fixed in the next turn.
 
 On a box with 8 GiB of memory or more to spare, a larger model writes
 better apps on the first try. Set `losos.ai.model` to `qwen3.5:4b` in
@@ -88,11 +86,10 @@ An older or busier processor can take twice that.
 The tab shows how many lines the model has written so far.
 
 :::tip[Ask for one thing]
-The model is small. It does best with one clear thing: a shopping list, a
-notes page, a habit tracker, a clock, the disk as a bar. Say what goes in,
-in a sentence or two. Then use the result in the preview before you save
-it. When something is off, build again, ask for a change, or edit the
-code by hand.
+The model is small. It does best with one clear thing: a shopping list, a notes
+page, a habit tracker, a clock, the disk as a bar. Say what goes in, in a
+sentence or two. Then use the result in the preview before you save it. When
+something is wrong, build again, ask for a change, or edit the code by hand.
 :::
 
 ## Memory

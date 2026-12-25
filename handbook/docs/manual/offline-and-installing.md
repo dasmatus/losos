@@ -21,7 +21,7 @@ cannot be reached.
 - **Firefox** does not install web apps on the desktop. The web app works
   in a tab as before.
 
-Dismissing the banner is remembered in that browser.
+That browser saves that you dismissed the banner.
 
 ## What works offline
 
@@ -34,8 +34,8 @@ once it can.
 ![The Overview page offline, with an Offline banner at the top saying the box cannot be reached and saved pages still open, a Try again button, and an Offline badge at the foot of the sidebar.](../img/offline-banner.png)
 
 Offline, the web app opens for the person who was signed in on this box
-last. It remembers only who that was, never a password or a key, and
-forgets it when they sign out. Someone who has not signed in on this
+last. It stores only who that was, never a password or a key, and deletes it
+when they sign out. Someone who has not signed in on this
 browser sees the sign-in page, which needs the box.
 
 What the pages show offline is what the browser saved. Anything that asks
@@ -56,14 +56,14 @@ not overwritten. Your offline version is saved beside it under a new name
 like `name (offline copy from <date>).ext`. Nothing already on the box is
 deleted.
 
-When you sign out, saved documents and unsent changes are wiped from this
+When you sign out, saved documents and unsent changes are deleted from this
 browser.
 
 ## The installed web app and the LosOS app
 
 The installed web app and a browser tab are the same web app, with the same
 offline pages. The LosOS app is for anyone who also wants sync while working:
-it keeps files in step with the box through `losos`.
+it keeps files in sync with the box through `losos`.
 
 ## The LosOS app on a computer
 
@@ -84,7 +84,7 @@ Each release carries the LosOS app for Linux, Windows and Mac, under
 
 ### Set up the computer from the app \{#set-up-from-the-app}
 
-On 64-bit x86 Linux the app also brings `losos`,
+On 64-bit x86 Linux the app also sets up `losos`,
 [the terminal client](terminal), and uses it for you. Pick your box, compare
 its certificate and sign in at LosOS Login once. The app then has:
 
@@ -117,7 +117,7 @@ On Windows and Mac the app always opens the box that way, since there is no
 **Sync files to this device**, at the foot of the sidebar in the app, keeps a
 `LosOS` folder in your home folder the same as your files in LosOS Cloud, both
 ways. It works on Linux, Windows and Mac, starts again when you sign in to the
-computer, and goes on with the app closed. The sidebar shows how it is doing,
+computer, and goes on with the app closed. The sidebar shows the sync status,
 a click on that opens the folder, and **Stop syncing** ends it and leaves the
 files where they are.
 
@@ -131,14 +131,14 @@ Another account of the same box gets a folder of its own, such as
 
 On Windows the folder has its own **LosOS** entry in File Explorer, and every
 file shows whether it is the same on the box. Right-click a file and choose
-**Free up space** to keep it only on the box; opening it brings it back.
-**Stop syncing** brings back every such file first.
+**Free up space** to keep it only on the box; opening it downloads it again.
+**Stop syncing** downloads every such file first.
 
 Each device has one entry under **Devices** in LosOS Cloud, and deleting it
 there ends the syncing. [`losos sync`](terminal#keep-a-folder-in-sync) does the
 same from a terminal.
 
-![The LosOS app: the window's buttons in its top right corner, and how syncing is doing at the foot of the sidebar.](../img/app-sync.png)
+![The LosOS app: the window's buttons in its top right corner, and the sync status at the foot of the sidebar.](../img/app-sync.png)
 
 ### The app's window \{#the-apps-window}
 

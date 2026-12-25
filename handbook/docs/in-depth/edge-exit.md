@@ -23,21 +23,20 @@ losos.edgeGateway.tenants.alice.exit = true;
 
 ## How a computer joins
 
-A tenant enrols a WireGuard key with `POST /exit`, sending its id, its
-token and the key, and optionally `preshared_key`: 32 random bytes in
-standard base64, which the edge puts on the peer as its WireGuard preshared
-key. The key is mixed into every handshake, so a recording of the tunnel
-stays closed even to someone who later breaks X25519; it travels over the
-edge's TLS, whose key exchange is the X25519MLKEM768 hybrid. The edge
-answers with:
+A tenant enrols a WireGuard key with `POST /exit`, sending its id, its token
+and the key, and optionally `preshared_key`: 32 random bytes in standard
+base64, which the edge puts on the peer as its WireGuard preshared key. The
+key is mixed into every handshake, so a recording of the tunnel cannot be
+decrypted even by someone who later breaks X25519; it is sent over the edge's
+TLS, whose key exchange is the X25519MLKEM768 hybrid. The edge answers with:
 
 | Field | What it is |
 | --- | --- |
 | `address` | the computer's one address on the edge's `losos-exit` interface, kept for as long as the id stays |
-| `server_public_key`, `endpoint` | the edge's WireGuard key and where to dial it (`losos.edgeGateway.exit.endpoint`, by default the public domain on UDP 51820) |
+| `server_public_key`, `endpoint` | the edge's WireGuard key and the address to connect to (`losos.edgeGateway.exit.endpoint`, by default the public domain on UDP 51820) |
 | `allowed_ips` | `0.0.0.0/0` and `::/0`: everything goes into the tunnel |
-| `onion`, `onion_port` | the edge's own onion address for the SOCKS door below, when it has one |
-| `socks_username`, `socks_password` | the credentials for that door; the password is new on every enrolment |
+| `onion`, `onion_port` | the edge's own onion address for the SOCKS server below, when it has one |
+| `socks_username`, `socks_password` | the credentials for that server; the password is new on every enrolment |
 | `preshared` | `true` when the edge put the preshared key on the peer; an older edge leaves it out, and the computer must then set none, or no handshake completes |
 
 `POST /exit/leave` takes the computer off again. A tenant without `exit`
@@ -61,11 +60,11 @@ out and nothing of it is forwarded.
 
 ## Through Tor first
 
-With `losos.edgeGateway.exit.onion.enable`, the same enrolment also opens a SOCKS5
-server, `exit-socks`, behind an onion service of the edge's own. It is for
-a computer whose traffic already goes through Tor (LosOS Desktop's schizo
-mode): Tor carries the connection to the edge, and the edge makes it. The
-site sees the edge, and the edge sees only Tor.
+With `losos.edgeGateway.exit.onion.enable`, the same enrolment also opens a
+SOCKS5 server, `exit-socks`, behind an onion service of the edge's own. It is
+for a computer whose traffic already goes through Tor (LosOS Desktop's schizo
+mode): Tor forwards the connection to the edge, and the edge connects to the
+site. The site sees the edge, and the edge sees only Tor.
 
 The server asks for the username and password from the enrolment and
 compares the password against a SHA-256 digest; the file holds nothing

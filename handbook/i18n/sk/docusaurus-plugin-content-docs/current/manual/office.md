@@ -51,26 +51,25 @@ V LosOS Cloud kliknite na názov dokumentu. Otvorí sa v LosOS Office na celú
 s číslom súboru, takže si ju môžete uložiť medzi záložky alebo poslať
 niekomu, kto súbor tiež smie otvoriť.
 
-Nad dokumentom sú dve lišty, nakreslené ako zvyšok LosOS. Na prvej je cesta
-späť, názov dokumentu a či sú vaše zmeny už uložené v zariadení, ľudia,
-ktorí sú v dokumente s vami, priblíženie, **Stiahnuť ako PDF** a
-**Uložiť**. Na druhej je to, po čom siahate najčastejšie: späť a znova,
-štýl odseku a veľkosť písma, tučné, kurzíva, podčiarknuté, zoznamy,
-zarovnanie, odkazy, tabuľky a komentáre. Prezentácia má nové snímky a
-**Prezentovať**. Všetko ostatné je v ponuke po kliknutí pravým tlačidlom v
-dokumente.
+Nad dokumentom sú dve lišty, nakreslené ako zvyšok LosOS. Na prvej je tlačidlo
+späť, názov dokumentu a či sú vaše zmeny už uložené v zariadení, ľudia, ktorí
+sú v dokumente s vami, priblíženie, **Stiahnuť ako PDF** a **Uložiť**. Na
+druhej sú najčastejšie používané nástroje: späť a znova, štýl odseku a veľkosť
+písma, tučné, kurzíva, podčiarknuté, zoznamy, zarovnanie, odkazy, tabuľky a
+komentáre. Prezentácia má nové snímky a **Prezentovať**. Všetko ostatné je v
+ponuke po kliknutí pravým tlačidlom v dokumente.
 
 Lišty sa riadia svetlou alebo tmavou témou zariadenia. Strany dokumentu
 zostávajú v oboch biele, tak ako sa vytlačia. Dokument, ktorý smiete iba
 čítať, sa otvorí so štítkom **Len na čítanie** a bez lišty formátovania.
 Editor funguje na adrese https zariadenia, tej istej, ktorú používa LosOS
-Login; stránka otvorená cez http sa tam najprv sama presunie.
+Login; stránka otvorená cez http na ňu najprv sama prejde.
 
 Editor ukladá priebežne a aj keď odídete, a **Uložiť** zapíše vaše zmeny
 hneď. V LosOS Cloud každé uloženie zachová predchádzajúci obsah ako verziu
-súboru a aplikácie na synchronizáciu vo vašich počítačoch si vezmú nový.
+súboru a aplikácie na synchronizáciu vo vašich počítačoch stiahnu nový.
 
-![Textový dokument otvorený v LosOS Office: nad ním lišty zariadenia s cestou späť, názvom, priblížením, stiahnutím ako PDF a uložením, pod nimi lišta formátovania.](@site/docs/img/office-document-sk.png)
+![Textový dokument otvorený v LosOS Office: nad ním lišty zariadenia s tlačidlom späť, názvom, priblížením, stiahnutím ako PDF a uložením, pod nimi lišta formátovania.](@site/docs/img/office-document-sk.png)
 
 ### Vlastné dokumenty a prezentácie
 
@@ -90,7 +89,7 @@ V prezentácii kliknite pravým tlačidlom na snímku v páse a vytvoríte novú
 
 **Vložiť → Graf** vloží na stranu stĺpcový graf s ukážkovými hodnotami. Označte ho a lišta pod pásom ho upravuje: **Hodnoty** sú jedna položka na označenie, `Jan: 4; Feb: 7; Mar: 5`, s viacerými číslami na označenie pre viac radov (`Jan: 4 6`) a ich mená v **Názvy radov** (`Obchod; Web`). **Graf** vyberie stĺpce, čiaru, plochu, koláč alebo prstenec. Desatinná čiarka funguje ako bodka.
 
-Graf sa nakreslí, keď sa objaví na obrazovke, a v prezentácii vždy, keď sa ukáže jeho snímka. Keď zmeníte jeho hodnoty, presunie sa na nové. Ak váš systém žiada obmedzený pohyb, graf sa ukáže hotový a nič sa nehýbe. HTML dokumentu zo zariadenia nesie hotový graf, takže sa ukáže aj bez skriptov a v exporte.
+Graf sa zobrazí s animáciou, keď sa dostane na obrazovku, a v prezentácii vždy, keď sa ukáže jeho snímka. Keď zmeníte jeho hodnoty, animácia ukáže prechod na nové. Ak je vo vašom systéme nastavený obmedzený pohyb, graf sa ukáže hotový a nič sa nehýbe. HTML dokumentu zo zariadenia obsahuje hotový graf, takže sa ukáže aj bez skriptov a v exporte.
 
 V súbore je to jeden riadok:
 
@@ -124,7 +123,7 @@ Markdown z GitHubu funguje tak, ako je napísaný: tabuľky, zoznamy úloh (pol�
 
 ### Poznámky pod čiarou a PDF
 
-**Vložiť → Poznámka pod čiarou** cituje zdroj. Citácia je malé číslo nad riadkom a text poznámky ide na spodok strany pod krátku čiaru, ako ich sádzajú slovenské práce („pod čiarou“). Poznámky sú číslované v celom dokumente v poradí, v akom sú citované. Zdroj citovaný dvakrát dostane dve čísla a jeho poznámka sa pod druhým vytlačí znova, takže každá strana nesie poznámky svojich vlastných citácií. Na obrazovke stoja poznámky na konci dokumentu pod tou istou čiarou a s tými istými číslami; každá poznámka uvádza čísla, ktoré ju citujú.
+**Vložiť → Poznámka pod čiarou** cituje zdroj. Citácia je malé číslo nad riadkom a text poznámky ide na spodok strany pod krátku čiaru, ako ich sádzajú slovenské práce („pod čiarou“). Poznámky sú číslované v celom dokumente v poradí, v akom sú citované. Zdroj citovaný dvakrát dostane dve čísla a jeho poznámka sa pod druhým vytlačí znova, takže každá strana má poznámky svojich vlastných citácií. Na obrazovke sú poznámky na konci dokumentu pod tou istou čiarou a s tými istými číslami; každá poznámka uvádza čísla, ktoré ju citujú.
 
 V súbore je citácia poznámka pod čiarou z GitHubu:
 
@@ -148,7 +147,7 @@ headings:
 ---
 ```
 
-`template` pomenúva vzhľad zabudovaný v LosOS Office (`stn-01-6910`, slovenské pravidlá písania písomností) alebo súbor šablóny v LosOS Cloud, cestou z priečinka dokumentu alebo, s úvodným `/`, od začiatku. Vlastnosti šablóny platia prvé a vlastnosti dokumentu majú prednosť, takže dokument si môže nechať okraje šablóny a zmeniť len písmo. Pravým klikom na šablónu a voľbou **Nový dokument zo šablóny** vznikne vedľa nej dokument, ktorý ju pomenúva. Rovnaká položka je aj v lište, ktorá sa ukáže pri vybranej šablóne, otvorená šablóna má **Nový dokument z tejto šablóny** v paneli nástrojov aj v palete príkazov a ponuka **Nové** v LosOS Cloud ukáže šablóny v otvorenom priečinku a v priečinku `Templates` na najvyššej úrovni. Nový dokument je zbalený (`.paperx`), začína textom šablóny a preberá jej ostatné vlastnosti, napríklad jazyk, kým jeho vzhľad sa naďalej riadi šablónou. Zo šablóny sa čítajú len tieto vlastnosti; šablóna nemôže priniesť štýly ani skript.
+`template` pomenúva vzhľad zabudovaný v LosOS Office (`stn-01-6910`, slovenské pravidlá písania písomností) alebo súbor šablóny v LosOS Cloud, cestou z priečinka dokumentu alebo, s úvodným `/`, od začiatku. Vlastnosti šablóny platia prvé a vlastnosti dokumentu majú prednosť, takže dokument si môže nechať okraje šablóny a zmeniť len písmo. Pravým klikom na šablónu a voľbou **Nový dokument zo šablóny** vznikne vedľa nej dokument, ktorý ju pomenúva. Rovnaká položka je aj v lište, ktorá sa ukáže pri vybranej šablóne, otvorená šablóna má **Nový dokument z tejto šablóny** v paneli nástrojov aj v palete príkazov a ponuka **Nové** v LosOS Cloud ukáže šablóny v otvorenom priečinku a v priečinku `Templates` na najvyššej úrovni. Nový dokument je zbalený (`.paperx`), začína textom šablóny a preberá jej ostatné vlastnosti, napríklad jazyk, kým jeho vzhľad sa naďalej riadi šablónou. Zo šablóny sa čítajú len tieto vlastnosti; šablóna nemôže pridať štýly ani skript.
 
 | Vlastnosť | Hodnoty |
 | --- | --- |
@@ -166,7 +165,7 @@ Obsah vynechá titulnú stranu a začína kapitolami, s ich číslami, ak sú č
 
 Dokument aj prezentácia môžu ukázať úlohy z [LosOS Repos](issues.md) tak, ako práve sú. **Vložiť → Úloha** otvorí hľadanie v úlohách, ktoré smiete vidieť: napíšte pár slov alebo kľúč, zúžte ho podľa projektu, stavu, človeka alebo štítku a jednu vyberte. **Vložiť → Tabuľa úloh** vezme tie isté filtre a pridá všetky úlohy, ktoré im zodpovedajú, ako zoznam alebo ako stĺpec pre každý stav, s vlastným názvom. Keď ju na stránke vyberiete, **Zmeniť…** v lište pod hlavnou lištou otvorí hľadanie znova.
 
-Obe zostávajú živé. Stránka ich načíta znova každú pol minútu a vždy, keď sa k nej vrátite, takže stav, názov alebo štítok zmenený v Repos sa ukáže bez znovuotvorenia dokumentu. Každý ich vidí tak, ako mu to Repos dovolí: úloha, ktorú nesmiete vidieť, ukáže svoj kľúč a **Nedostupné** a nič viac, a tabuľa také úlohy vynechá. Kópia bez skriptu, napríklad výtlačok alebo export, má namiesto nich odkaz na úlohu alebo na vyfiltrovaný zoznam.
+Obe sa priebežne aktualizujú. Stránka ich načíta znova každú pol minútu a vždy, keď sa k nej vrátite, takže stav, názov alebo štítok zmenený v Repos sa ukáže bez znovuotvorenia dokumentu. Každý ich vidí tak, ako mu to Repos dovolí: úloha, ktorú nesmiete vidieť, ukáže svoj kľúč a **Nedostupné** a nič viac, a tabuľa také úlohy vynechá. Kópia bez skriptu, napríklad výtlačok alebo export, má namiesto nich odkaz na úlohu alebo na vyfiltrovaný zoznam.
 
 V súbore sú to samouzatváracie prvky:
 
@@ -176,7 +175,7 @@ V súbore sú to samouzatváracie prvky:
 <Board project="LOS" state="open" assignee="me" label="bug" layout="board" title="Moje chyby" />
 ```
 
-`state` berie `open`, `closed`, `backlog`, `unstarted`, `started`, `done` a `canceled`; `assignee` berie prihlasovacie mená, `me` a `none`; `project`, `state`, `assignee` a `label` berú viac hodnôt oddelených čiarkami. `q` uchová hľadané slová a `limit` obmedzí tabuľu (50, ak neurčí inak).
+`state` berie `open`, `closed`, `backlog`, `unstarted`, `started`, `done` a `canceled`; `assignee` berie prihlasovacie mená, `me` a `none`; `project`, `state`, `assignee` a `label` berú viac hodnôt oddelených čiarkami. `q` uchová hľadané slová a `limit` určí najvyšší počet úloh v tabuli (predvolene 50).
 
 ## Spoločná práca \{#working-together}
 
@@ -220,10 +219,10 @@ písanie prestane.
 Prezentácia je súbor Markdown s `slides: true` vo vlastnostiach. Každý
 riadok `---` začína novú snímku. Každá snímka má rovnaké rozloženie: text v
 strede, vycentrovaný, a obrázky vpravo. Snímky sú vypísané vľavo a snímka,
-v ktorej je kurzor, sa vpravo ukazuje tak, ako bude vyzerať. **Prezentovať**
-ju prehrá na celú obrazovku; šípky, medzerník a Page Down ňou posúvajú a
-Escape ju ukončí. Tlačidlo PDF vytlačí dokument ako strany a prezentáciu po
-jednej snímke na stranu.
+v ktorej je kurzor, sa vpravo ukazuje tak, ako bude vyzerať. **Prezentovať** ju
+zobrazí na celú obrazovku; šípky, medzerník a Page Down ňou posúvajú a Escape
+ju ukončí. Tlačidlo PDF vytlačí dokument ako strany a prezentáciu po jednej
+snímke na stranu.
 
 ![Prezentácia v Office: vľavo snímky, v strede Markdown, vpravo aktuálna snímka a tlačidlo Prezentovať](@site/docs/img/office-slides-sk.png)
 
@@ -232,20 +231,20 @@ jednej snímke na stranu.
 Dokument, prezentáciu alebo šablónu možno uložiť aj ako **jeden zbalený
 súbor**: `.paperx`, `.slidesx` alebo `.tmpltx`. Je to ten istý dokument ako
 obyčajný `.paper`, `.slides` alebo `.tmplt`, skomprimovaný pomocou `xz`
-v archíve `tar`, a nesie so sebou všetko: text (`document.mdx`), súbory
+v archíve `tar`, a obsahuje všetko: text (`document.mdx`), súbory
 `manifest.json` a `mimetype`, ktoré hovoria, o čo ide, a každý obrázok
-v `media/`. Keď súbor presuniete, zdieľate alebo zálohujete, obrázky idú s ním.
+v `media/`. Keď súbor presuniete, zdieľate alebo zálohujete, obrázky sú v ňom.
 
 - **Nový**: Nový dokument, Nová prezentácia a Nová šablóna v LosOS Cloud
   vytvoria zbalený súbor, `Dokument bez názvu.paperx` a podobne. Box zbalí
   úvodný text a každý neskôr pridaný obrázok ide dovnútra súboru.
 - **Import** súboru PowerPoint, Word alebo OpenDocument z LosOS Cloud
   vytvorí zbalený súbor. Vedľa neho sa nezapíše nič ďalšie, takže dva
-  importy s rovnakým `image1.png` si neprekážajú.
+  importy s rovnakým `image1.png` si obrázky navzájom neprepíšu.
 - **Otvorenie** zbaleného súboru funguje ako pri obyčajnom: rovnaký editor,
   Prezentovať aj tlačidlo PDF a ľudia spolu píšu naraz.
 - **Prevod**: v ponuke stránky obyčajného dokumentu **Uložiť zbalenú kópiu**
-  vytvorí vedľa neho zbalený súbor a pritiahne obrázky z rovnakého
+  vytvorí vedľa neho zbalený súbor a skopíruje doň obrázky z rovnakého
   priečinka. Originál ostane nezmenený. Na zariadení to isté urobí
   `losos-office --pack Trip.paper` a `losos-office --unpack Trip.paperx`
   zbalený súbor vráti na obyčajný aj s obrázkami vedľa. Nič neprepíšu.

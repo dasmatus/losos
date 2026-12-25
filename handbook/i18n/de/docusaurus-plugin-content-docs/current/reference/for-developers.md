@@ -17,7 +17,7 @@ Der größte Teil dieses Handbuchs ist für Besitzer. LosOS bauen, testen und
 
 ## Vor dem Commit \{#before-you-commit}
 
-Das Repository bringt in `nix/hooks/` Git-Hooks mit, die vor einem Commit
+Das Repository hat in `nix/hooks/` Git-Hooks, die vor einem Commit
 oder Push die Prüfungen der CI für die Dateien ausführen, die du änderst.
 `devenv shell` und `nix develop` schalten sie ein. Ohne beides führst du in
 deinem Klon einmal Folgendes aus:
@@ -26,7 +26,7 @@ deinem Klon einmal Folgendes aus:
 bun nix/hooks/install.ts
 ```
 
-Der Commit-Hook formatiert und prüft das Rust, das du angefasst hast, mit
+Der Commit-Hook formatiert und prüft das Rust, das du geändert hast, mit
 Cargo und wertet jede Ausgabe des Flakes aus. Geprüft wird nur mit Bun und
 Cargo. Der Push-Hook prüft jede Commit-Nachricht und führt die
 diffabhängigen Prüfungen für deine Dateien aus: die Tests für Labeler,
@@ -40,16 +40,17 @@ Vor einem Commit schreibt der Hook einen lokalen Datensatz dessen, was
 bestanden hat. Beim Push baut er `proof.json`, signiert es mit deinem
 SSH- oder OpenPGP-Signaturschlüssel aus `git config gpg.format` und
 `user.signingkey` und prüft lokal, ob der Schlüssel auf GitHub als
-Signaturschlüssel hochgeladen ist (ein fehlender Schlüssel warnt deutlich;
-offline wird die Prüfung sauber übersprungen). Es lädt den Proof nach
-`refs/hook-proofs/<sha>`, außerhalb des Zweigs und des Pull-Request-Diffs.
-CI prüft ihn gegen den gepushten Commit und die GitHub-Signaturschlüssel
-des Autors und löscht die Ref dann vor dem Merge des Pull Requests sowie
-beim Schließen. Die Proof-Prüfung ist beratend, `result` verlangt sie nicht.
+Signaturschlüssel hochgeladen ist (bei fehlendem Schlüssel wird eine Warnung
+ausgegeben; offline wird diese Prüfung übersprungen). Es lädt den Proof nach
+`refs/hook-proofs/<sha>`, außerhalb des Zweigs und des Pull-Request-Diffs. CI
+prüft ihn gegen den gepushten Commit und die GitHub-Signaturschlüssel des
+Autors und löscht die Ref dann vor dem Merge des Pull Requests sowie beim
+Schließen. Die Proof-Prüfung ist beratend, `result` verlangt sie nicht.
 
 Ein clientseitiger Proof lässt sich fälschen: Die Hooks laufen auf dem
-Rechner des Beitragenden und der Proof wird dort signiert, also ist er eine
-Abschreckung und ein sichtbares Signal, keine Sicherheitsgrenze.
+Rechner des Beitragenden und der Proof wird dort signiert, also hält er davon
+ab, Prüfungen auszulassen, und zeigt, was gelaufen ist, ist aber keine
+Sicherheitsgrenze.
 
 ## Dieses Handbuch ändern \{#changing-this-handbook}
 
@@ -123,7 +124,7 @@ und übersetze die Kopie. Eine Seite ohne Übersetzung erscheint auf Englisch
 innerhalb der übersetzten Oberfläche, du kannst also eine Seite nach der
 anderen übersetzen.
 
-:::tip[Halte die drei Sprachen im Gleichschritt]
+:::tip[Aktualisiere die drei Sprachen zusammen]
 Jede Seite ist vollständig übersetzt. Ändere alle drei Sprachen zusammen.
 :::
 

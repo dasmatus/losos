@@ -9,8 +9,8 @@ sidebar_label: Willkommen
 # LosOS-Handbuch
 
 LosOS ist eine kleine Box für dein Zuhause oder deine Firma. Sie verwahrt
-deine Dateien, Fotos, deinen Kalender und deinen Code und kümmert sich um
-sich selbst. Sie hat keinen Bildschirm zum Anmelden, keine Shell und kein
+deine Dateien, Fotos, deinen Kalender und deinen Code und aktualisiert sich
+selbst. Sie hat keinen Bildschirm zum Anmelden, keine Shell und kein
 SSH. Du erreichst sie aus einem Webbrowser im selben Netzwerk, und einmal pro
 Nacht baut sie sich neu und startet neu.
 
@@ -32,10 +32,10 @@ Release erstellt, liest das Kapitel [Im Detail](/in-depth/index.md).
 
 ## Hier anfangen \{#start-here}
 
-- Neue Box in der Hand: [Was LosOS ist](/start/what-is-losos.md), danach
+- Du hast eine neue Box: [Was LosOS ist](/start/what-is-losos.md), danach
   [Installation](/start/install.md) und [Der erste Start](/start/first-run.md).
 - Du überlegst, wie du sie einsetzt: [Arten der Einrichtung](/types/index.md)
-  führt jede Form auf, die eine LosOS-Installation annehmen kann, von einer
+  führt jede Art auf, LosOS einzurichten, von einer
   Box im Heimnetz bis zu einer Firma mit eigener Edge.
 - Etwas stimmt nicht, und du hast nur das lokale Netzwerk:
   [Wenn etwas nicht funktioniert](/troubleshooting/index.md) ist danach
@@ -55,5 +55,5 @@ In diesem Handbuch steht `<address>` für die IP-Adresse auf dem Bildschirm
 der Box, etwa `192.168.1.23`, und `<name>` für den Namen, den du der Box bei
 der Einrichtung gegeben hast. Die Box antwortet sowohl unter
 `http://<address>` als auch unter `http://<name>.local`. Nur Rechner, die
-mDNS-Namen auflösen, finden die zweite, also ist die Adresse immer die
-sichere Wahl. Siehe [Die Box erreichen](/start/reaching-the-box.md).
+mDNS-Namen auflösen, finden die zweite, also nimm die Adresse, wenn du nicht
+sicher bist. Siehe [Die Box erreichen](/start/reaching-the-box.md).

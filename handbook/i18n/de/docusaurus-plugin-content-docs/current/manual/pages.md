@@ -87,11 +87,11 @@ Hier liegen Dateien und Code. Frag, bevor du eine App installierst.
 ```
 
 Der Editor zeigt, was an einer Seite falsch ist, mit Zeile und Spalte, und
-**Speichern** wartet, bis nichts mehr falsch ist. Die Box prüft jedes
-Speichern genauso, eine Seite, die sich nicht lesen lässt, wird also nie
+**Speichern** bleibt deaktiviert, bis nichts mehr falsch ist. Die Box prüft
+jedes Speichern genauso, eine Seite, die sich nicht parsen lässt, wird also nie
 gespeichert. Auf einer Seite gibt es kein Script: `import`, `export` und
-`{Ausdrücke}` aus MDX werden abgelehnt, und gezeichnet werden nur die
-genannten Tags.
+`{Ausdrücke}` aus MDX werden abgelehnt, und gezeichnet werden nur die genannten
+Tags.
 
 ## Schaltflächen \{#buttons}
 
@@ -105,12 +105,12 @@ Seite und ändert von sich aus nichts.
 ## Das Stylesheet \{#the-stylesheet}
 
 Die Zeile **Stylesheet** öffnet einen CSS-Editor. Sobald du es speicherst,
-verwendet jede Seite das Stylesheet, und es kommt nach dem von LosOS, eine
-Regel von dir gewinnt also gegen eine gleich starke. Jede Seite benennt
-sich am Wurzelelement, `html[data-page="overview"]` ist also die Übersicht
-und `html[data-page="settings.storage"]` Speicher. Text, den du geschrieben
-hast, steht in `.mdx-page-text`. Solange der Editor offen ist, zeigt jede
-Seite, die du besuchst, das Stylesheet, das du gerade tippst.
+verwendet jede Seite das Stylesheet, und es kommt nach dem von LosOS, von zwei
+gleich spezifischen Regeln gilt also deine. Der Name jeder Seite steht am
+Wurzelelement, `html[data-page="overview"]` ist also die Übersicht und
+`html[data-page="settings.storage"]` Speicher. Text, den du geschrieben hast,
+steht in `.mdx-page-text`. Solange der Editor offen ist, zeigt jede Seite, die
+du besuchst, das Stylesheet, das du gerade tippst.
 
 ## Verlauf und zurück \{#history-and-going-back}
 

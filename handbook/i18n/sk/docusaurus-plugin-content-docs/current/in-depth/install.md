@@ -18,40 +18,40 @@ Stiahnite si ISO a jeho `.sha256` z
 nix build .#nixosConfigurations.iso.config.system.build.isoImage
 ```
 
-Zapíšte ho na USB kľúč a nabootujte z neho cieľový počítač. Menovka zväzku
-na kľúči je `LOSOS_INSTALLER`. Bootovacie menu BIOS-u, úvodná obrazovka UEFI
-a banner na konzole ukazujú LosOS a značku vydania a názov hostiteľa je
-`losos-installer`. Pod tým je NixOS a os-release to aj uvádza cez
-`ID_LIKE=nixos`. Nainštalované zariadenie nesie rovnaký názov a značku vo svojom
+Zapíšte ho na USB kľúč a nabootujte z neho cieľový počítač. Menovka zväzku na
+kľúči je `LOSOS_INSTALLER`. Bootovacie menu BIOS-u, úvodná obrazovka UEFI a
+banner na konzole ukazujú LosOS a značku vydania a názov hostiteľa je
+`losos-installer`. Systém je NixOS a os-release to aj uvádza cez
+`ID_LIKE=nixos`. Nainštalované zariadenie má rovnaký názov a značku vo svojom
 bootovacom menu, v bannerch na konzole aj v os-release (`NAME=LosOS`,
 `IMAGE_VERSION`) a ponecháva si `ID=nixos`.
 
 ## Skôr než nabootujete {#before-you-boot}
 
-- **Secure Boot: vypnite ho, alebo zaregistrujte certifikát LosOS.** ISO
-  vydaní sú podpísané. UEFI zavádzač na kľúči je jeden zjednotený obraz jadra
-  (jadro, initrd, príkazový riadok) podpísaný db certifikátom LosOS a tento
-  zavádzač pred pripojením obrazu systému overí jeho hash. Firmvér, ktorý
-  dôveruje iba kľúčom Microsoftu, kľúč odmietne, kým do jeho `db` nepridáte
-  certifikát z adresára `EFI/losos/` na kľúči alebo zo stránky vydania, a to
-  vedľa certifikátov Microsoftu, nikdy namiesto nich: potrebuje ich Windows,
-  shim iných distribúcií aj option ROM grafických kariet. OVMF zobrazí
-  "Access Denied"; iný firmvér môže kľúč bez slova preskočiť.
-  Zavádzač nainštalovaného zariadenia podpísaný nie je, takže samotné zariadenie potrebuje
-  Secure Boot vypnutý. Postup a kontrolu `SHA256SUMS.sig` nájdete na stránke
-  príručky *Secure Boot a podpísané médiá*. Dôkazom je `nix/tests/secure-boot.nix`.
-- **UEFI aj BIOS, funguje oboje.** Na inštalačnom ISO vám menu na
-  úvodnej obrazovke umožní zvoliť BIOS, UEFI alebo autodetekciu (firmvér,
-  ktorý ISO nabootoval) klávesom 1, 2 alebo 3. Oba štartujú cez GRUB: UEFI z ESP, starší BIOS
-  z 1 MiB bootovacieho oddielu BIOS na prvom disku. Ak do 30 sekúnd neodpoviete, menu
-  zvolí autodetekciu, takže aj bezobslužné bootovanie nainštaluje systém.
-  `losos-install --bios` a `--uefi` zvolia režim bez zobrazenia menu. UEFI,
-  z menu aj cez `--uefi`, vyžaduje, aby bol samotný kľúč nabootovaný v režime
-  UEFI, pretože inštalácia GRUB zapisuje bootovaciu položku firmvéru. Z kľúča
-  nabootovaného cez BIOS to inštalátor odmietne skôr, než sa dotkne
-  akéhokoľvek disku. BIOS slúži hlavne na testovanie vo VM.
-  Menu je súčasťou iba inštalačného ISO. Nainštalované zariadenie ho nikdy
-  nezobrazí.
+- **Secure Boot: vypnite ho, alebo zaregistrujte certifikát LosOS.** ISO vydaní
+  sú podpísané. UEFI zavádzač na kľúči je jeden zjednotený obraz jadra (jadro,
+  initrd, príkazový riadok) podpísaný db certifikátom LosOS a tento zavádzač
+  pred pripojením obrazu systému overí jeho hash. Firmvér, ktorý dôveruje iba
+  kľúčom Microsoftu, kľúč odmietne, kým do jeho `db` nepridáte certifikát z
+  adresára `EFI/losos/` na kľúči alebo zo stránky vydania, a to vedľa
+  certifikátov Microsoftu, nikdy namiesto nich: potrebuje ich Windows, shim
+  iných distribúcií aj option ROM grafických kariet. OVMF zobrazí "Access
+  Denied"; iný firmvér môže kľúč preskočiť bez hlásenia. Zavádzač
+  nainštalovaného zariadenia podpísaný nie je, takže samotné zariadenie
+  potrebuje Secure Boot vypnutý. Postup a kontrolu `SHA256SUMS.sig` nájdete na
+  stránke príručky *Secure Boot a podpísané médiá*. Testuje to
+  `nix/tests/secure-boot.nix`.
+- **UEFI aj BIOS, funguje oboje.** Na inštalačnom ISO vám menu na úvodnej
+  obrazovke umožní zvoliť BIOS, UEFI alebo autodetekciu (firmvér, ktorý ISO
+  nabootoval) klávesom 1, 2 alebo 3. Oba štartujú cez GRUB: UEFI z ESP, starší
+  BIOS z 1 MiB bootovacieho oddielu BIOS na prvom disku. Ak do 30 sekúnd
+  neodpoviete, menu zvolí autodetekciu, takže aj bezobslužné bootovanie
+  nainštaluje systém. `losos-install --bios` a `--uefi` zvolia režim bez
+  zobrazenia menu. UEFI, z menu aj cez `--uefi`, vyžaduje, aby bol samotný kľúč
+  nabootovaný v režime UEFI, pretože inštalácia GRUB zapisuje bootovaciu
+  položku firmvéru. Z kľúča nabootovaného cez BIOS to inštalátor odmietne skôr,
+  než na akýkoľvek disk zapíše. BIOS slúži hlavne na testovanie vo VM. Menu je
+  súčasťou iba inštalačného ISO. Nainštalované zariadenie ho nikdy nezobrazí.
 - **Zvoľte, ako sa disk otvára, alebo to nechajte na inštalátor.** Na
   počítači s čipom TPM nasleduje druhé menu: Automatic, iba čip TPM, čip a
   server Tang doma, kľúč na bootovacom oddiele a na médiu pripravenom pre
@@ -81,17 +81,18 @@ nenájde displej včas, inštalátor vypíše to isté na tty1 ako text.
   Intel PTT alebo AMD fTPM, zvyčajne zapnutý. Zariadenie potom od prvého štartu
   bootuje bez obsluhy a na bootovacom oddiele nie je nič tajné. Samotný disk,
   vytiahnutý alebo naklonovaný, sa nedá prečítať. Kľúč nie je viazaný na
-  merania firmvéru (PCR), pretože zariadenie aktualizuje svoj firmvér aj zavádzač
-  bez obsluhy a nemá shell, z ktorého by sa dalo zotaviť po zablokovaní.
-  Cenou je, že zlodej, ktorý vezme celé zariadenie aj s čipom, sa k dátam stále
-  dostane. Ten istý náhodný kľúč, ktorým bol zväzok naformátovaný, zostáva
-  vnútri šifrovaného zväzku v `/etc/keys/persist-keyfile` ako záchranný slot.
+  merania firmvéru (PCR), pretože zariadenie aktualizuje svoj firmvér aj
+  zavádzač bez obsluhy a nemá shell, z ktorého by sa dalo zotaviť po
+  zablokovaní. Nevýhodou je, že zlodej, ktorý vezme celé zariadenie aj s čipom,
+  sa k dátam stále dostane. Ten istý náhodný kľúč, ktorým bol zväzok
+  naformátovaný, zostáva vnútri šifrovaného zväzku v
+  `/etc/keys/persist-keyfile` ako záchranný slot.
 - Bez čipu, alebo keď na obrazovke inštalátora zvolíte "A key on the boot
-  partition", sa namiesto toho tento súbor s kľúčom zapečie do initrd. Leží
-  potom na nešifrovanom ESP a ktokoľvek, kto vezme disk, si dáta prečíta.
-  Obrazovka potom ukáže upozornenie počas inštalácie aj na jej konci.
-  [TPM a kľúč disku](/reference/tpm.md) vysvetľuje, na čo čip slúži a čoho sa zariadenie
-  bez neho vzdáva.
+  partition", sa namiesto toho tento súbor s kľúčom vloží do initrd. Leží potom
+  na nešifrovanom ESP a ktokoľvek, kto vezme disk, si dáta prečíta. Obrazovka
+  potom ukáže upozornenie počas inštalácie aj na jej konci. [TPM a kľúč
+  disku](/reference/tpm.md) vysvetľuje, na čo čip slúži a čo zariadeniu bez
+  neho chýba.
 - Vo VM mu dajte TPM (swtpm, pozri nižšie), inak sa nainštaluje v režime so
   súborom s kľúčom.
 
@@ -135,30 +136,30 @@ takže zmeňte záložky a uložené adresy a prihláste sa znova, lebo
 prihlásenie do LosOS Login patrí k starému menu. Terminálového klienta
 `losos` a všetko ostatné nastavené na starú adresu nastavte znova.
 
-Prvá stránka je sprievodca nastavením. Jeho prvým krokom je dôverovať
-vlastnému certifikátu zariadenia, aby zvyšok nastavenia aj každé neskoršie
-prihlásenie šli cez HTTPS a váš prehliadač mohol ponúknuť passkey. Krok vám
-dá certifikát, `losos-ca.crt`, a povie, ako ho na vašom počítači skontrolovať:
-Windows ukazuje jeho odtlačok SHA-1, Mac a telefón odtlačok SHA-256 a na Linuxe
-ho vypíše `openssl x509 -in losos-ca.crt -noout -fingerprint -sha256`.
-Porovnajte ho s odtlačkom na vlastnej obrazovke zariadenia, a ak sa líšia,
-súbor vymažte. Samotná stránka odtlačok neukazuje: prišla tým istým
-nešifrovaným HTTP ako súbor, takže kto by vymenil jedno, vymení aj druhé. Na
-obrazovku zariadenia zo siete nič nedosiahne. Ak sa zhodujú, pridajte súbor
-medzi dôveryhodné autority systému alebo prehliadača, ako krok opisuje.
+Prvá stránka je sprievodca nastavením. Jeho prvým krokom je dôverovať vlastnému
+certifikátu zariadenia, aby zvyšok nastavenia aj každé neskoršie prihlásenie
+šli cez HTTPS a váš prehliadač mohol ponúknuť passkey. Krok vám dá certifikát,
+`losos-ca.crt`, a povie, ako ho na vašom počítači skontrolovať: Windows ukazuje
+jeho odtlačok SHA-1, Mac a telefón odtlačok SHA-256 a na Linuxe ho vypíše
+`openssl x509 -in losos-ca.crt -noout -fingerprint -sha256`. Porovnajte ho s
+odtlačkom na vlastnej obrazovke zariadenia, a ak sa líšia, súbor vymažte.
+Samotná stránka odtlačok neukazuje: prišla tým istým nešifrovaným HTTP ako
+súbor, takže kto by vymenil jedno, vymení aj druhé. Odtlačok na obrazovke
+zariadenia nemôže zo siete nič zmeniť. Ak sa zhodujú, pridajte súbor medzi
+dôveryhodné autority systému alebo prehliadača, ako krok opisuje.
 
 :::tip[Nech zariadenie nájde Chrome]
-Ak je strašidelnou časťou čítanie obrazovky a písanie adresy, otvorte radšej
+Ak nechcete čítať obrazovku a písať adresu, otvorte namiesto toho
 [losos-edge.dasmat.us/find](https://losos-edge.dasmat.us/find) v Chrome a
-stlačte **Find my box** (Nájsť moje zariadenie). Chrome sa raz opýta, či stránka smie
-hľadať zariadenia vo vašej lokálnej sieti (jeho povolenie *Local Network
-Access*, Chrome 142 alebo novší). Povoľte to a stránka nájde zariadenie podľa mena a
-nasmeruje vás na jeho nastavenie. Vyhľadávanie beží vo vašom prehliadači,
-medzi vaším počítačom a zariadením. Stránka číta `/setup/state.json` zariadenia, ktorý
-obsahuje jeho meno a odtlačok certifikátu a nič viac, a nič o vašej sieti
-neopustí váš počítač. Zariadenie dovolí čítať tento dokument iba tejto jednej stránke
-(`losos.setup.finderOrigins`). Firefox a Safari také povolenie nemajú a
-dostanú namiesto toho návod s písaním adresy.
+stlačte **Find my box** (Nájsť moje zariadenie). Chrome sa raz opýta, či
+stránka smie hľadať zariadenia vo vašej lokálnej sieti (jeho povolenie *Local
+Network Access*, Chrome 142 alebo novší). Povoľte to a stránka nájde zariadenie
+podľa mena a nasmeruje vás na jeho nastavenie. Vyhľadávanie beží vo vašom
+prehliadači, medzi vaším počítačom a zariadením. Stránka číta
+`/setup/state.json` zariadenia, ktorý obsahuje jeho meno a odtlačok certifikátu
+a nič viac, a nič o vašej sieti neopustí váš počítač. Zariadenie dovolí čítať
+tento dokument iba tejto jednej stránke (`losos.setup.finderOrigins`). Firefox
+a Safari také povolenie nemajú a dostanú namiesto toho návod s písaním adresy.
 :::
 
 ## Vyskúšajte to vo VM (BIOS) {#try-it-in-a-vm-bios}
@@ -203,14 +204,14 @@ nix build .#losos-disk-iso          # or: devenv shell build-media iso
 ```
 
 Bežné ISO necháva cieľový počítač stiahnuť a zostaviť celý systém, približne
-5.8 GiB. Toto ISO nesie zostavený closure, holé git zrkadlo tohto stromu a
-všetky vstupy flaku, proti ktorým to zrkadlo vyhodnocuje, takže inštalácia
-môže bežať bez siete: `nixos-install` skopíruje closure z kľúča a klonuje
-`file://…` namiesto verejného repozitára.
+5.8 GiB. Toto ISO obsahuje zostavený closure, holé git zrkadlo tohto stromu a
+všetky vstupy flaku, proti ktorým to zrkadlo vyhodnocuje, takže inštalácia môže
+bežať bez siete: `nixos-install` skopíruje closure z kľúča a klonuje `file://…`
+namiesto verejného repozitára.
 
 - Zostavte ho z commitu, ktorý naozaj chcete nainštalovať. Kľúč z jednej
-  revízie a klon inej dajú iné cesty v store; prenesené kópie sa nepoužijú a
-  inštalátor sa vráti k zostavovaniu.
+  revízie a klon inej dajú iné cesty v store; priložené kópie sa nepoužijú a
+  inštalátor namiesto toho systém zostaví.
 - Je príliš veľké na asset vydania na GitHube. Zostavte si ho sami.
 
 ## Demo obraz pre VM {#demo-image-for-a-vm}
@@ -232,8 +233,8 @@ Ak chcete využiť zvyšok, stlačte **Použiť rezervu…** v **Nastavenia →
 Toto spustí `lvextend`, `cryptsetup resize` a `resize2fs`, v tomto poradí, s
 pripojeným `/persist`. `/persist` obsahuje `/nix`, takže sa časom zapĺňa.
 
-Keď sa rezerva minie, pripojte prázdny disk a stlačte **Pridať disk…** v
-**Nastavenia → Úložisko**. Disk sa pridá do skupiny zväzkov a zariadenie sa
-doň zväčší.
+Keď sa rezerva minie, pripojte prázdny disk a stlačte **Pridať disk…** v **Nastavenia
+→ Úložisko**. Disk sa pridá do skupiny zväzkov a zväzok sa zväčší o jeho
+miesto.
 
-Zväčšenie zlyhá, ak už nie je čo zabrať.
+Zväčšenie zlyhá, ak v skupine zväzkov už nie je voľné miesto.

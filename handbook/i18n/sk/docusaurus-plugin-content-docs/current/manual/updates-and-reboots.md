@@ -86,14 +86,15 @@ Aj tieto sú v **Nastavenia → Rozšírené**:
 | Nastavenie                      | Predvolené | Čo                                                   |
 | ------------------------------- | ---------- | ---------------------------------------------------- |
 | `losos.cache.local.enable`      | zapnuté    | Kópiu uchovávať                                      |
-| `losos.cache.local.maxSize`     | `8g`       | Najviac miesta; ako prvé idú najdlhšie nepoužité     |
+| `losos.cache.local.maxSize`     | `8g`       | Najviac miesta; najdlhšie nepoužité sa mažú ako prvé     |
 | `losos.cache.local.minFree`     | `4g`       | Voľné miesto, ktoré vždy nechá pre vaše súbory       |
 | `losos.cache.local.shareOnLan`  | vypnuté    | Kópiu môžu používať iné zariadenia vo vašej sieti    |
 | `losos.cache.local.peers`       | žiadne     | Kópie iných zariadení, ktoré sa spýta ako prvé       |
 
-Ak máte doma viac zariadení, zapnite `shareOnLan` na jednom a na ostatných
-ho uveďte v `peers` ako `http://<name>.local:8790`. Každú aktualizáciu potom
-stiahnu z internetu spolu iba raz. Pustí len adresy z vašej vlastnej siete.
+Ak máte doma viac zariadení, zapnite `shareOnLan` na jednom a na ostatných ho
+uveďte v `peers` ako `http://<name>.local:8790`. Každú aktualizáciu potom
+stiahnu z internetu spolu iba raz. Pripojiť sa môžu len adresy z vašej vlastnej
+siete.
 
 ## Keď je zariadenie vypnuté \{#when-the-box-is-off}
 

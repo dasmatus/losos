@@ -14,8 +14,8 @@ status page an audience can watch. It is **not** a replacement for the edge VPS
 | `losos-registrar serve`: `/register`, `/heartbeat`, `/deregister`, `/health` | yes | **yes, unmodified** |
 | Tenant whitelist + token check | `losos.edge.tenants` → `tenants.json` + `/var/secrets` files | the same files, written from `LOSOS_TENANTS` |
 | Registry persistence | `registry.json` on disk | one `jsonb` row in a Neon Postgres, over TLS; memory only if none is configured |
-| Reconciler (prune by TTL, Traefik routes, tunnel config file) | timer, every 15 s | runs once per request; the tunnel file lands on the function's scratch disk and `/status/traefik` shows the routes Traefik's HTTP provider would read |
-| Tunnel server (`:2333`, QUIC with a TCP fallback) | yes | **no** — a listener holding long-lived connections has no serverless shape |
+| Reconciler (prune by TTL, Traefik routes, tunnel config file) | timer, every 15 s | runs once per request; the tunnel file is written to the function's scratch disk and `/status/traefik` shows the routes Traefik's HTTP provider would read |
+| Tunnel server (`:2333`, QUIC with a TCP fallback) | yes | **no** — a Vercel Function cannot be a listener that holds long-lived connections |
 | Traefik, per-tenant TLS, `*.publicDomain` routing | yes | **no** — nothing to forward to without the tunnel |
 | Docker Swarm mesh control plane, `/cluster/join` | optional | **no** (`/cluster/join` → 503, as on a proxy-only edge) |
 | Market (USDC and coins), `/market/*` | optional | **no** (`/market/*` → 503, as on an edge with the market off) |
@@ -37,10 +37,10 @@ one).
 This puts the registrar on a third party's platform and makes its registry
 readable at `/status` by anyone who has the URL: appliance ids, the hostnames
 the operator whitelisted, tunnel ports, last-seen ages and idle flags. The
-tokens never leave the environment variables and the function's scratch
-disk, are never written to the database, and are never shown by any route — but a
-production edge deliberately exposes none of this, which is why this host is
-a separate crate meant to be torn down after the demonstration.
+tokens never leave the environment variables and the function's scratch disk,
+are never written to the database, and are never shown by any route — but a
+production edge deliberately exposes none of this, which is why this host is a
+separate crate meant to be deleted after the demonstration.
 
 ## Deploy
 
@@ -71,32 +71,32 @@ a separate crate meant to be torn down after the demonstration.
    its one table, `losos_edge_registry`, on first use, and keeps the whole
    registry as one `jsonb` row under the key `LOSOS_STATE_KEY` (default
    `losos:edge:registry`). Pick the same region for the function and the
-   database. The connection string must be `postgres://…`; `sslmode` is
-   forced to `require` unless the string says otherwise, so the registry
-   never crosses the internet in the clear. Without a database the registry
-   lives in one function instance's memory: fine for a five-minute demo, but
-   a cold start forgets every box and two instances can disagree.
-4. **Domain**: Settings → Domains → add the name this demo should answer
-   on (the origin the box lets read its setup document,
-   `losos.setup.finderOrigins`). A stock box does not dial this host:
-   `losos.proxy.registrarUrl` is unset, and discovery is mDNS. Set the
-   option on a box that should use this demo. If that name is under
-   `dasmat.us`, it uses third-party nameservers, so it needs a CNAME to
-   `cname.vercel-dns.com` there; Vercel shows the exact record. (Not
-   `proxy.losos.dasmat.us`: that one is the Nix cache proxy.) Until the
-   domain resolves the deployment is reachable at its
-   `https://<project>.vercel.app` URL, and the box needs `registrarUrl` and
-   `finderOrigins` set to that instead.
+   database. The connection string must be `postgres://…`; `sslmode` is forced
+   to `require` unless the string says otherwise, so the registry never crosses
+   the internet unencrypted. Without a database the registry is kept in one
+   function instance's memory: enough for a five-minute demo, but a cold start
+   loses every box and two instances can hold different
+   registries.
+4. **Domain**: Settings → Domains → add the name this demo should answer on
+   (the origin the box lets read its setup document,
+   `losos.setup.finderOrigins`). A stock box does not connect to this host:
+   `losos.proxy.registrarUrl` is unset, and discovery is mDNS. Set the option
+   on a box that should use this demo. If that name is under `dasmat.us`, it
+   uses third-party nameservers, so it needs a CNAME to `cname.vercel-dns.com`
+   there; Vercel shows the exact record. (Not `proxy.losos.dasmat.us`: that one
+   is the Nix cache proxy.) Until the domain resolves the deployment is
+   reachable at its `https://<project>.vercel.app` URL, and the box needs
+   `registrarUrl` and `finderOrigins` set to that instead.
 5. Deploy. `https://losos-edge.dasmat.us/health` answers `ok`, `/` shows the
    page, `/status` the JSON.
 
-Vercel deploys every push of every branch by default, and the free plan
-allows 100 deployments a day, which a busy afternoon of pull requests used
-up ("Resource is limited - try again in 24 hours"). `ignoreCommand` in
-`vercel.json` runs in this directory before each build and skips it when
-neither this crate nor `../registrar` changed since the previous
-commit: exit 0 skips, exit 1 builds. A pull request that touches only the
-appliance therefore makes no deployment and no Vercel check.
+Vercel deploys every push of every branch by default, and the free plan allows
+100 deployments a day, which one afternoon of pull requests used up ("Resource
+is limited - try again in 24 hours"). `ignoreCommand` in `vercel.json` runs in
+this directory before each build and skips it when neither this crate nor
+`../registrar` changed since the previous commit: exit 0 skips, exit 1 builds.
+A pull request that touches only the appliance therefore makes no deployment
+and no Vercel check.
 
 The appliance token is the same value on both sides: whatever is in
 `LOSOS_TENANTS` for an id must be the content of that box's
@@ -104,20 +104,21 @@ The appliance token is the same value on both sides: whatever is in
 
 ## Find my box (`/find`)
 
-`public/find.html` is a second static page: the gentle way for an owner to
-reach a new box. Chrome's **Local Network Access** permission (Chrome 142+;
-Chromium 141 with `--enable-features=LocalNetworkAccessChecks`) lets a page on
-a public HTTPS origin fetch from the local network after the person says yes
-once, so the page asks `http://<name>.local/setup/state.json` — the document
-the first-run wizard already publishes — with `targetAddressSpace: 'local'`,
-and on an answer shows a link to the box. The box has to allow this origin to
-read that document cross-origin: `losos.setup.finderOrigins`, whose default
-is this host's address, and whose nginx map `nix/tests/setup.nix` asserts. The
-lookup never touches the function; nothing about the owner's network reaches
-Vercel. Browsers without the permission get the typed-address instructions.
+`public/find.html` is a second static page: a way for an owner to reach a new
+box without typing its address. Chrome's **Local Network Access** permission
+(Chrome 142+; Chromium 141 with `--enable-features=LocalNetworkAccessChecks`)
+lets a page on a public HTTPS origin fetch from the local network after the
+person allows it once, so the page asks `http://<name>.local/setup/state.json`
+— the document the first-run wizard already publishes — with
+`targetAddressSpace: 'local'`, and on an answer shows a link to the box. The
+box has to allow this origin to read that document cross-origin:
+`losos.setup.finderOrigins`, whose default is this host's address, and whose
+nginx map `nix/tests/setup.nix` asserts. The lookup never goes through the
+function; nothing about the owner's network reaches Vercel. Browsers without
+the permission get the typed-address instructions.
 
 To exercise it without a box: serve `public/` over HTTPS on an address Chrome
-counts as public, stand up anything that answers `/setup/state.json` with
+counts as public, start any server that answers `/setup/state.json` with
 `Access-Control-Allow-Origin: <that origin>` on a private address, start
 Chromium with `--host-resolver-rules="MAP mattbox.local <that address>"`, and
 grant `local-network-access` for the origin over CDP (`Browser.setPermission`)
@@ -139,8 +140,8 @@ losos-registrar announce --registrar-url https://losos-edge.dasmat.us \
   --token-file /tmp/demo.token --heartbeat-interval 10s
 ```
 
-Then open `https://losos-edge.dasmat.us/`: the box appears within a second,
-its *last seen* resets on every heartbeat, and it drops off `LOSOS_HEARTBEAT_TTL`
+Then open `https://losos-edge.dasmat.us/`: the box appears within a second, its
+*last seen* resets on every heartbeat, and it is removed `LOSOS_HEARTBEAT_TTL`
 after the client is stopped (the page reloads `/status` every five seconds;
 pruning happens on whichever request comes next).
 
@@ -152,10 +153,10 @@ cargo clippy --all-targets -- -D warnings
 cargo fmt --check
 ```
 
-`devenv test` and CI run the same three for this crate alongside the other
-two. The Postgres store has its own suite, `tests/postgres.rs`, gated on
-`LOSOS_TEST_DATABASE_URL` so a laptop without a database still passes; CI's
-test job starts a Postgres service and sets it. Locally:
+`devenv test` and CI run the same three for this crate alongside the other two.
+The Postgres store has its own suite, `tests/postgres.rs`, gated on
+`LOSOS_TEST_DATABASE_URL` so the tests still pass on a computer without a
+database; CI's test job starts a Postgres service and sets it. Locally:
 
 ```sh
 docker run -d --name losos-pg -e POSTGRES_USER=losos -e POSTGRES_PASSWORD=losos \
@@ -177,12 +178,11 @@ it behind any static server that proxies the other paths to the binary.
 
 ## How it is kept apart
 
-`edge/registrar` gained two things for this host, both additive and used
-by nothing on the VPS: `server::build` (the router and reconciler without the
+`edge/registrar` gained two things for this host, both additive and used by
+nothing on the VPS: `server::build` (the router and reconciler without the
 listener and the timer, which `serve` now calls) and
 `Registry::{export,import}` (a snapshot with ages instead of monotonic
-instants, so the registry can travel between processes). Everything
-Vercel-specific — the bridge, the environment handling, the Postgres store,
-the status routes and the page — is in this crate, which `nix build` never
-sees.
+instants, so the registry can be moved between processes). Everything
+Vercel-specific — the bridge, the environment handling, the Postgres store, the
+status routes and the page — is in this crate, which `nix build` does not build.
 Removing the Vercel deployment later is deleting this directory.

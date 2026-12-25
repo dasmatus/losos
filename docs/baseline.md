@@ -31,7 +31,7 @@ dependency did.
 
 **The appliance did not build.** `tahoe-lafs` failed its own test suite
 because twisted 26.4.0 removed `failUnlessRaises`. That broke `system-path`
-and the whole system closure. CI did not notice because it never built a
+and the whole system closure. CI did not detect this because it never built a
 system closure, and `nix flake check` only evaluates it.
 
 **`losos-ds-render`** failed downloading
@@ -40,9 +40,9 @@ but not confirmed by a re-run. The test depends on the npm registry at build
 time.
 
 **`losos-edge-proxy`** never ran its script; only "1 dependency failed".
-Either a cascade from the npm failure or a concurrent change to the
-registrar endpoints the test used. The cause was not isolated.
+Either this followed from the npm failure, or it came from a concurrent change
+to the registrar endpoints the test used. The cause was not isolated.
 
-**Lint had never run.** `edge/registrar` had drifted from rustfmt and
-clippy while CI stayed green, because CI only ran `nix build`, and `doCheck`
+**Lint had never run.** `edge/registrar` no longer passed rustfmt and clippy
+while CI still passed, because CI only ran `nix build`, and `doCheck`
 runs tests, not linters.

@@ -2,12 +2,12 @@
 
 CI is `.github/workflows/ci.yml`. It runs the same commands as the devenv
 scripts, written out directly, because running jobs through `devenv shell`
-was too slow. Keep the two in step by hand.
+was too slow. After a change to one, change the other by hand.
 
 `.github/actions/setup-nix` installs Nix and writes the substituters to
 `/etc/nix/nix.conf` before the daemon starts. Nix ignores `NIX_CONFIG` from
 untrusted clients, and a build that misses the cache compiles from source
-without saying so.
+without printing a message.
 
 ## Jobs
 
@@ -25,10 +25,10 @@ without saying so.
   with its own tools whether it lists the box once (Avahi, Bonjour, File
   Explorer's Network view), mounts the owner's SMB share and LosOS Cloud's
   WebDAV address, and reads and writes a file through both. Then it switches
-  the share off over the box's serial console and checks that the WebDAV
-  entry takes the SMB one's place. Windows Server's WebDAV redirector needs
-  a restart to install, so where it is missing the Windows leg checks WebDAV
-  over HTTP and says so. `devenv shell discovery` runs the Linux leg locally.
+  the share off over the box's serial console and checks that the WebDAV entry
+  replaces the SMB one. Windows Server's WebDAV redirector needs
+  a restart to install, so where it is missing the Windows job checks WebDAV
+  over HTTP and says so. `devenv shell discovery` runs the Linux job locally.
 - `losos-registrar` for the dev machine, a static musl build pushed to GHCR
   on every push to main and every tag and served by the proxy (below)
 
@@ -50,7 +50,7 @@ lanes, one per group of jobs:
 | `tui` | the static `losos` client | `admin-ui/tui/` and what its build reads |
 | `images` | the OCI image that serves sold storage | `nix/images.nix` |
 | `mail` | LosOS Mail's server | `nix/stalwart.nix` |
-| `iso` | the ISO and its boot legs | the modules the ISO imports, the installer, the signing tool |
+| `iso` | the ISO and its boot tests | the modules the ISO imports, the installer, the signing tool |
 | `install` | install from the medium and boot the installed disk | the modules the installed system imports, the installer, the signing tool |
 | `discovery` | the discovery box and its three runners | the modules `nix/tests/discovery/box.nix` imports, LosOS Cloud, the Windows share |
 
@@ -70,7 +70,7 @@ passes when every job that ran passed, so it is the one check worth
 requiring on `main`.
 
 Matrices are sharded to keep the job count low: `clippy` runs 3 shards
-for the twelve crates, `test` runs 3 shards, `clippy-wasm` runs 1 leg.
+for the twelve crates, `test` runs 3 shards, `clippy-wasm` runs 1 job.
 A backend source pull request runs 10 runner jobs; a `ci: full` pull
 request runs 27.
 
@@ -92,7 +92,7 @@ Beside `ci.yml`, `dependency-hashes.yml` keeps the Nix hashes of the lock
 files current. On a pull request from a branch of this repository that
 changes a `Cargo.lock` or `bun.lock`, Dependabot's included, it runs
 `.github/scripts/fix-hashes.py`, which vendors each changed lock file with a
-placeholder hash so no cache can answer for it, and pushes the real hashes
+placeholder hash so no cache holds a result for it, and pushes the real hashes
 back to the branch as one commit. It runs as `pull_request_target`, so a
 Dependabot branch gets a token that can push, and for the same reason it
 never takes a fork's branch. With the `LOCKFILE_UPDATE_TOKEN` secret its
@@ -101,7 +101,7 @@ push starts CI on the branch like any other; without it the job starts
 before it opens its pull request. Run it by hand from the Actions tab with a
 branch name, and tick `all` to check every lock file.
 
-A pull request can still bring a stale hash to `main`: it was merged while
+A pull request can still put a stale hash on `main`: it was merged while
 its run waited for a runner, or the lock file changed in the merge. So the
 same workflow also runs on every push to `main` that touches a lock file,
 checks the lock files changed in the last five merges, and when one is stale
@@ -114,27 +114,28 @@ any branch whose last commit is older than 30 days (the `STALE_BRANCH_DAYS`
 repository variable overrides it), except the default branch, `gh-pages`,
 `release/*`, the release channels `channel/*`, and branches that are the
 head or base of an open pull request.
-Each deletion is leased to the tip it judged, so a branch pushed to during
-the run survives. The job summary lists what went, with the
+Each deletion applies only while the branch still has the tip the run checked,
+so a branch pushed to during the run is kept. The job summary lists the deleted
+branches, with the
 `git push origin <hash>:refs/heads/<branch>` line that restores each one. Run
 it by hand from the Actions tab for a dry run.
 
 `failed-runs.yml` deletes unsuccessful workflow runs every day: any completed
 run that ended in failure, cancelled, timed out or failed to start, unless its
-commit is still live, the tip of a branch or the head of an open pull request,
-so a red `main` or a red PR keeps the run that says why. One pass deletes at
-most 800 (`GITHUB_TOKEN` has 1000 calls an hour) and the next day takes the
-rest. A deleted run's logs and artifacts are gone for good; the job summary
+commit is the tip of a branch or the head of an open pull request, so a failing
+`main` or a failing PR keeps the run that says why. One pass deletes at
+most 800 (`GITHUB_TOKEN` has 1000 calls an hour) and the next day's run deletes
+the rest. A deleted run's logs and artifacts cannot be recovered; the job summary
 lists each one. Run it by hand from the Actions tab for a dry run, or untick
-`dry_run` to clear the backlog at once.
+`dry_run` to delete the runs immediately.
 
 ## Release channels
 
 Boxes follow `channel/daily`, `channel/weekly` or `channel/monthly`
 (`losos.updates.channel`), never `main` unless the owner picks "Every
-change". `channels.yml` moves them and `.github/scripts/channels.py` holds
-the logic; its header is the long form of this section, and the handbook's
-Administration page is the owner's.
+change". `channels.yml` moves them and `.github/scripts/channels.py` contains
+the logic; its header describes this section in more detail, and the handbook's
+Administration page is for the owner.
 
 - **Cuts**, at 00:17 UTC: daily every night, weekly on Mondays, monthly on
   the 1st. A cut takes the newest `main` commit whose `ci` run passed with
@@ -159,7 +160,7 @@ Administration page is the owner's.
 
 Local hooks (`nix/hooks`, see [Development](development.md#git-hooks)) can
 be skipped with `--no-verify`, and a pull request can be merged while its
-run is still going. What actually holds is a ruleset on `main`, set once
+run is still going. What enforces the checks is a ruleset on `main`, set once
 under Settings, Rules, Rulesets, New branch ruleset:
 
 - Target: the default branch. Enforcement: Active.
@@ -167,13 +168,13 @@ under Settings, Rules, Rulesets, New branch ruleset:
   `result: every job this change needs passed`, with "Require branches to
   be up to date before merging" ticked. The `result` job sums up the run,
   so one required check covers every lane, skipped ones included, and the
-  up-to-date rule makes a pull request run against the `main` it lands on.
+  up-to-date rule makes a pull request run against the `main` it is merged into.
   The Rust gates block: a failed or cancelled `test` (cargo test),
   `clippy` (cargo clippy -D warnings, and cargo fmt --check on pull
-  requests) or `clippy-wasm` turns `result` red. A pull request run that
+  requests) or `clippy-wasm` makes `result` fail. A pull request run that
   GitHub cancelled because a newer push superseded it does not run
-  `result` at all (`if: always() && !cancelled()`), so it does not leave
-  a red required check. Every other lane is reported as a warning only,
+  `result` at all (`if: always() && !cancelled()`), so it does not leave a
+  failed required check. Every other lane is reported as a warning only,
   and the screenshot and handbook lanes run with
   `continue-on-error: true`.
   Two pull requests that each pass alone can still break `main` together
@@ -185,23 +186,22 @@ under Settings, Rules, Rulesets, New branch ruleset:
   a pull request instead of pushing to `main`.
 
 With many pull requests open, "up to date" means merging `main` into each
-before it can land. A merge queue does that merging itself: tick "Require
+before it can be merged. A merge queue does that merging itself: tick "Require
 merge queue" instead. `ci.yml` already runs on `merge_group`, every lane,
 so the queue's runs report `result`. GitHub offers merge queues only to
 repositories an organisation owns, so on a personal repository
 `branch-update.yml` does the merging instead.
 
-`branch-update.yml` merges `main` into every open pull request that has
-fallen behind, after each history-scrub run (so after every push to
-`main`), after each `ci` run and hourly. It leaves a branch alone while
-any check on its head commit is still running, because the update would
-cancel that run, and it skips drafts, forks and pull requests labelled
-`no-branch-update`, such as a stack that must keep a linear history. A
-branch that conflicts
+`branch-update.yml` merges `main` into every open pull request that is behind
+it, after each history-scrub run (so after every push to
+`main`), after each `ci` run and hourly. It does not update a branch while any
+check on its head commit is still running, because the update would cancel that
+run, and it skips drafts, forks and pull requests labelled `no-branch-update`,
+such as a stack that must keep a linear history. A branch that conflicts
 gets one comment per head commit. Stacked pull requests are visited
 bottom up and get the branch below merged in, not `main`. The merge is
 made on GitHub's side with the subject `Merge branch '<base>'`, which the
-history scrub leaves alone; the Update branch button's subject names the
+history scrub does not change; the Update branch button's subject names the
 `claude/` head, so the scrub rewrites it and restarts the branch's CI.
 It merges with the `BRANCH_UPDATE_TOKEN` secret (or
 `LOCKFILE_UPDATE_TOKEN`): a fine-grained token for this repository with
@@ -220,10 +220,10 @@ machine's managed config), and no plugins. `bun.lock` and `Cargo.lock` are
 not given to it: the base's copy is regenerated from the merged manifests
 and `fix-hashes.py` refreshes the Nix hashes. Nothing is pushed unless no
 conflict marker is left, nothing either side added was lost
-(`merge-conflicts-keep.ts`), and no other file changed. The merge goes up
-as `Merge branch '<base>'` with `LOCKFILE_UPDATE_TOKEN`, so CI runs, and a
+(`merge-conflicts-keep.ts`), and no other file changed. The merge is pushed as
+`Merge branch '<base>'` with `LOCKFILE_UPDATE_TOKEN`, so CI runs, and a
 comment names the files OpenCode wrote, for the reviewer. The label
-`no-conflict-bot` keeps it off a pull request.
+`no-conflict-bot` makes it skip a pull request.
 
 `dependency-hashes.yml` and `channels.yml` start on `pull_request_target`,
 which GitHub blocks on public repositories until the owner allows it in
@@ -242,11 +242,11 @@ os-release, the console banners and `losos --version` show
 
 - `version.yml` opens a pull request that moves `nix/version.nix` to the
   newest `v*` tag when a tag is pushed, and again on any push to main that
-  finds the file behind. The branch is `bot/version-<tag>`, auto-merge lands
+  finds the file behind. The branch is `bot/version-<tag>`, auto-merge merges
   it once main's ruleset is satisfied (`result`, CodeQL), and a newer tag's
   pull request closes an older one. Installed boxes build from their release
   channel, so they show the new version once the channel takes that merge.
-  A file already ahead of every tag is left alone. A commit straight onto
+  A file already ahead of every tag is not changed. A commit straight onto
   main cannot carry the status check and the CodeQL result the ruleset asks
   for, which is why the bot does not commit there.
   `.github/scripts/sync-version.ts --dry-run` shows the change it would open.
@@ -257,8 +257,8 @@ os-release, the console banners and `losos --version` show
   variable names) that moves its pin of this repository,
   `nixos/pkgs/losos-pin.nix`, to the tag. The desktop builds `losos` from
   that commit and boots a box from it beside the desktop in its
-  `losos-box` VM test, so the pull request's CI is where a change here
-  that breaks the desktop shows up. `.github/scripts/desktop-pin.ts TAG
+  `losos-box` VM test, so the pull request's CI fails when a change here breaks
+  the desktop. `.github/scripts/desktop-pin.ts TAG
   DIR` rewrites the file in a checkout of the desktop, hashes included.
   Opening the pull request needs the `DESKTOP_PIN_TOKEN` secret, a
   fine-grained token for the desktop repository with Contents and Pull
@@ -299,16 +299,17 @@ with the `LOSOS_ABRT_VAR` repository variable in their environment. It holds
 the client ID of the GitHub App that problem reports sign in with, and it
 is never written in the tree. `flake.nix` reads it into the medium's
 `losos.report.clientId`, and the installer unit gets it as the systemd
-credential `report-client-id`. The installer hands it to the box it
-installs, and on first boot the box seals it into
-`/etc/credstore.encrypted`. A medium built without the variable, such as a
-local build or a fork's pull request, offers no report.
+credential `report-client-id`. The installer passes it to the box it installs,
+and on first boot the box seals it into `/etc/credstore.encrypted`. A medium
+built without the variable, such as a local build or a fork's pull request,
+offers no report.
 
-The `iso` job on main does the same signing before its boot legs. OVMF with
+The `iso` job on main does the same signing before its boot tests. OVMF with
 Microsoft's keys must refuse the medium, and the same OVMF store with the
 committed certificate added beside Microsoft's must boot it (`nix/tests/iso-boot.py --firmware
 uefi-sb-ms|uefi-sb`). A fork's pull request has no key, so it boots unsigned
-and skips the enrolled leg, and so does a run where signing failed. The key is made once on the owner's machine with
+and skips the test with the enrolled certificate, and so does a run where
+signing failed. The key is made once on the owner's machine with
 `docs/provisioning/secure-boot/keygen.ts`.
 
 Your release notes are kept. The download section goes between two marker
@@ -412,7 +413,7 @@ both carry the GHCR proxy alone. The repository's Pages source must be
 `flake.nix` carries the cache in its `nixConfig`, and Nix asks y/N for each of
 those settings the first time it evaluates the flake — defaulting to no, which
 drops the substituter and builds the install closure from source. The appliance
-and the installer medium answer it once and for all with `accept-flake-config =
+and the installer medium answer it in advance with `accept-flake-config =
 true` (modules/cache.nix), which also makes the flake's settings apply to every
 user, including those Nix would otherwise answer with "ignoring untrusted flake
 configuration setting". `trusted-substituters` names the same proxy so an
@@ -430,7 +431,7 @@ pushes it to GHCR as the OCI artifact
 `losos-registrar`, `losos` (the terminal client, `.#losos-static`, built
 the same way by the `tui` job), its `install.mjs` (the bundle CI builds from
 `admin-ui/tui/install.ts` with `bun build --target=node`), and `SHA256SUMS`
-over all three. That is the shape the proxy's
+over all three. That is the layout the proxy's
 `/updates/<channel>/<arch>/<file>` route serves. It picks the layer whose
 title is the file name and redirects to GHCR's storage, except `SHA256SUMS`,
 which it serves inline. LosOS Desktop's sysupdate reads the same route. The
@@ -505,7 +506,7 @@ losos edge escrow releaser --new    # prints the address, never the key
 losos edge escrow releaser          # the address, its ETH and whether each escrow takes it
 ```
 
-The registrar draws the key from the system's CSPRNG, pipes it to
+The registrar generates the key with the system's CSPRNG, pipes it to
 `losos-seal-credential` on stdin as `usdc-releaser-key`
 (`/var/secrets/losos-usdc-releaser-key.cred`, `releaserKeySealed`) and
 answers only the address. `losos edge secret set usdc-releaser-key` is
@@ -564,11 +565,11 @@ losos edge secret set binance-connect-key < binance-connect.pem
 losos edge secret set binance-connect-token
 ```
 
-The key lands in `/var/secrets/losos-binance-connect-key.cred`
+The key is stored in `/var/secrets/losos-binance-connect-key.cred`
 (`keySealed`) and the token in `/var/secrets/losos-binance-connect-token.cred`
 (`tokenSealed`); delete the PEM from the operator's machine once Binance has
 the public half, or keep it offline. Until both are sealed the boxes are not
-offered the purchase and the routes answer 503. Orders live in
+offered the purchase and the routes answer 503. Orders are stored in
 `/var/lib/losos-registrar/onramp.json`, keyed by the 32-hex id the edge sends
 Binance as `externalOrderId`; a box can read only its own.
 
@@ -613,10 +614,10 @@ This starts `bitcoind-losos.service`, a pruned node with RPC on
 is nothing to seal: the cookie changes each time the node starts and the
 registrar reads it on every call. The registrar makes a watch-only,
 private-key-free wallet `losos-watch` on first use and imports each order's
-address into it. Before it takes a seller's key or hands out an address it
-checks that the node's chain fits the market's mode, and refuses
-otherwise. Until the node has caught
-up with the chain, payments show up late, so let it sync before listing.
+address into it. Before it takes a seller's key or issues an address it checks
+that the node's chain fits the market's mode, and refuses
+otherwise. Until the node has downloaded the whole chain, payments appear late,
+so let it sync before listing.
 
 ### Monero orders
 
@@ -637,7 +638,7 @@ seal: the wallet service writes a random `user:password` to
 `/var/lib/losos-monero-wallet/rpc-login` on its first start and puts it in
 its own config file, never on the command line, and the registrar reads the
 same file on every call (`--market-xmr-login-file`). Before it takes a
-seller's key or hands out a subaddress, the registrar checks that the node's
+seller's key or issues a subaddress, the registrar checks that the node's
 network fits the market's mode and that the seller's address is for that
 network. As with Bitcoin, let the node sync before listing.
 
@@ -661,8 +662,8 @@ viewing keys stay in the market ledger on the edge. Each server must report
 `chainName` `main` on a live edge or it is not asked, and a payment counts
 only when servers of two operators (told apart by domain) show it in a block
 of the same hash. The registrar refuses a list of fewer than two operators at
-start. Before it takes a seller's key or hands out an address it checks that
-the network fits the market's mode, that the key is for that network,
+start. Before it takes a seller's key or issues an address it checks that the
+network fits the market's mode, that the key is for that network,
 and that two operators answer. The default servers came from
 hosh.zec.rocks/zec; replace one that goes away. There is nothing to seal and
 nothing to sync.
@@ -670,14 +671,14 @@ nothing to sync.
 `edge/registrar/tests/zcash.rs` runs in every `cargo test`, with no node:
 stand-in lightwalletd servers in the test process serve compact blocks whose
 payments are real Orchard and Ironwood notes encrypted to the order's
-address, one of them lying.
+address. One of the servers reports a forged payment.
 
 ### Platform fees on coin sales
 
 Bitcoin, Monero and Zcash payments go whole to the seller, so the market's
 fee on them is a debt in the ledger (`coin_sellers.<appliance>.fees_owed`,
 with `owed_since` and `fee_credit`), settled in USDC (handbook, Market,
-"Platform fees on coin sales"). One knob:
+"Platform fees on coin sales"). One option sets the limit:
 
 ```nix
 losos.edge.market.coinFeeLimit = 1000;  # the default: US$10, in cents
@@ -687,7 +688,7 @@ It reaches the registrar as `--market-coin-fee-limit` (0 to 100000). While a
 seller owes more than that, or has owed anything for 30 days (fixed), the
 edge drops coins from that seller's new orders and refuses new coin
 payments. 0 stops coin payments at the first cent owed. A ledger from before
-this kept no start date. The first read stamps one, and the edge writes it
+this kept no start date. The first read sets one, and the edge writes it
 with the next change to the ledger.
 
 Two things move USDC to the treasury for it, both into

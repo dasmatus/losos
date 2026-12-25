@@ -7,9 +7,9 @@ slug: /types
 
 # Arten der Einrichtung
 
-„Welches LosOS habe ich?“ hat fünf Antworten zugleich, weil sich eine Box
-entlang fünf voneinander unabhängiger Linien unterscheidet. Diese Seite fasst
-jede Linie zusammen und verweist auf ihre eigene Seite.
+„Welches LosOS habe ich?“ hat fünf Antworten zugleich, weil sich Boxen in fünf
+voneinander unabhängigen Punkten unterscheiden. Diese Seite fasst jeden Punkt
+zusammen und verweist auf seine eigene Seite.
 
 ![Die drei Arten der Bereitstellung nebeneinander: eine Box allein in einem Heimnetz; eine Box, die einen Tunnel zur offiziellen LosOS-Edge öffnet; mehrere Boxen in einem Büronetz, die über die eigene Edge der Firma einen gemeinsamen Pool teilen.](@site/docs/img/setup-types-de.svg)
 
@@ -57,6 +57,6 @@ Widgets, die in einer Sandbox laufen.
 
 ## Und die drei Namen \{#and-the-three-names}
 
-Egal welche Art, dir begegnen drei Namen. LosOS Cloud enthält Dateien, Fotos
-und Kalender. LosOS Repos enthält Repositorys. Mit den Admin-Seiten steuerst du
+Egal welche Art, du siehst drei Namen. LosOS Cloud enthält Dateien, Fotos und
+Kalender. LosOS Repos enthält Repositorys. Mit den Admin-Seiten steuerst du
 die Box selbst. Das [Glossar](/reference/glossary.md) erklärt den Rest.

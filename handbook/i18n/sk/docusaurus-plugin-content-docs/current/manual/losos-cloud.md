@@ -20,8 +20,8 @@ vlastníka.
 
 ## V prehliadači \{#in-the-browser}
 
-LosOS Cloud je v tom istom rámci ako ostatné stránky zariadenia: rovnaký
-pruh hore aj rovnaký bočný panel, jeho miesta sú pod položkou **Cloud**.
+LosOS Cloud má rovnaké rozloženie ako ostatné stránky zariadenia: rovnaký pruh
+hore aj rovnaký bočný panel, jeho miesta sú pod položkou **Cloud**.
 
 - **Súbory** zobrazujú vaše priečinky. Súbory alebo celé priečinky
   nahráte tak, že ich pustíte na stránku, alebo cez **Nahrať**. Súbor
@@ -53,10 +53,10 @@ pruh hore aj rovnaký bočný panel, jeho miesta sú pod položkou **Cloud**.
 - Kliknite pravým tlačidlom na súbor, priečinok alebo miesto okolo nich a
   uvidíte, čo s nimi môžete urobiť; pozrite
   [ponuku pravého tlačidla](admin-pages#the-right-click-menu).
-- Ponuka pravého tlačidla na súbore ho podá aj ďalším aplikáciám: **Poslať
-  e-mailom** a **Poslať v chate**, kým má zariadenie Mail a Chat, a
-  **Opýtať sa AI na toto** pri textovom súbore na zariadení s jazykovým
-  modelom. AI beží na zariadení a číta len súbor, ktorý ste vybrali.
+- Ponuka pravého tlačidla na súbore ho pošle aj ďalším aplikáciám: **Poslať
+  e-mailom** a **Poslať v chate**, kým má zariadenie Mail a Chat, a **Opýtať
+  sa AI na toto** pri textovom súbore na zariadení s jazykovým modelom. AI
+  beží na zariadení a číta len súbor, ktorý ste vybrali.
 
 ## Fotky \{#photos}
 

@@ -21,10 +21,9 @@ So zariadením prichádza päť widgetov. **Odpovedá** vytieňuje dni roka pod�
 toho, akú časť každého dňa zariadenie odpovedalo. **Miesto** ukazuje použitý
 disk a rezervu. **Zdieľanie** porovnáva požičané hodiny s ponechanými.
 **Aplikácie** ukazuje, ktoré aplikácie práve odpovedali. **Zmeny** vypisuje
-použité zmeny nastavení, od najnovšej. Každý sa vykresľuje v jednom zo
-štyroch tvarov: teplotná mapa, číslo, pruh alebo zoznam. Vstavané widgety sú
-súčasťou vlastného kódu admin stránky a prichádzajú so systémovými
-aktualizáciami.
+použité zmeny nastavení, od najnovšej. Každý sa vykresľuje v jednom zo štyroch
+tvarov: teplotná mapa, číslo, pruh alebo zoznam. Vstavané widgety sú súčasťou
+vlastného kódu admin stránky a aktualizujú sa so systémom.
 
 ![Galéria widgetov: vstavané widgety, Zostaviť a Napísať.](@site/docs/img/widget-gallery-sk.png)
 
@@ -33,11 +32,11 @@ aktualizáciami.
 **Zostaviť** vytvorí widget bez kódu. Vyberiete údaj, ktorý zariadenie
 zverejňuje, napríklad miesto na disku, okno mesh alebo nastavenia, a tvar.
 Potom napíšete, čo sa má zobraziť, krátkymi výrazmi ako `m.free / m.total`.
-**Zostaviť** widget pred uložením skontroluje a ukáže jeho náhľad. Widget
-je uložený v prehliadači, v ktorom ste ho vytvorili. Na zariadení nič
-nemení a nedostane sa do siete, na stránku ani k ničomu inému než k svojmu
-jedinému údaju. To ho zároveň obmedzuje: nedokáže sa vetviť podľa viacerých
-údajov, opakovať v cykle ani si medzi spusteniami nič pamätať.
+**Zostaviť** widget pred uložením skontroluje a ukáže jeho náhľad. Widget je
+uložený v prehliadači, v ktorom ste ho vytvorili. Na zariadení nič nemení a
+nedostane sa do siete, na stránku ani k ničomu inému než k svojmu jedinému
+údaju. To ho zároveň obmedzuje: nedokáže sa vetviť podľa viacerých údajov,
+opakovať v cykle ani uchovať hodnotu medzi spusteniami.
 
 ![Zostaviť: údaj, tvar, výraz na zobrazenie a náhľad dlaždice.](@site/docs/img/widget-build-one-sk.png)
 
@@ -45,15 +44,15 @@ jedinému údaju. To ho zároveň obmedzuje: nedokáže sa vetviť podľa viacer
 
 **Napísať** prijme vlastné HTML, štýly a skript v niekoľkých súboroch:
 `index.html` a štýly, skripty, obrázky a dáta, na ktoré odkazuje menom.
-Zariadenie widget uloží, takže ho vidí každý prehliadač, ktorý zariadenie
-otvorí. Je uvedený v **Nastavenia → Vzhľad**, kde ho môžete upraviť
-a odstrániť.
+Zariadenie widget uloží, takže ho ukáže každý prehliadač, ktorý zariadenie
+otvorí. Je uvedený v **Nastavenia → Vzhľad**, kde ho môžete upraviť a
+odstrániť.
 
 ![Napísať: zdrojový kód ručne napísaného widgetu vedľa jeho živého náhľadu v sandboxovanom rámci.](@site/docs/img/widget-write-one-sk.png)
 
-Ručne napísaný widget beží v sandboxovanom rámci. Rámec má vlastný origin,
-bez prístupu k admin stránkam, admin kľúču a API zariadenia. Widget sa so
-zariadením dorozumieva cez malý objekt `losos`, ktorý mu rámec poskytuje:
+Ručne napísaný widget beží v sandboxovanom rámci. Rámec má vlastný origin, bez
+prístupu k admin stránkam, admin kľúču a API zariadenia. Widget posiela
+požiadavky zariadeniu cez malý objekt `losos`, ktorý mu rámec poskytuje:
 
 | Volanie                     | Čo poskytuje                                                                  |
 | --------------------------- | ----------------------------------------------------------------------------- |

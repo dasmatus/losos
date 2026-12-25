@@ -9,20 +9,20 @@ slug: /manual/issues
 ![The salmon-linux project in LosOS Repos: its issues grouped by status, each with its key, priority, labels, due date and assignee, and Inbox, My issues and the projects in the sidebar.](../img/git-issues.png)
 
 LosOS Repos keeps the box's issues: bugs, tasks and ideas, for code and for
-anything else. They live at **Issues** in LosOS Repos's sidebar, at
+anything else. They are at **Issues** in LosOS Repos's sidebar, at
 `https://<box>.local/repos/issues`, in one list for every project on the box.
 
 ## Projects and keys
 
 Every issue belongs to a project, and every project has a short key. An
 issue is named by the key and a number: `BT-12` is issue 12 of the project
-with the key `BT`. The name stays the same for the issue's whole life, so it
-is safe to write it in a commit, a chat or a mail.
+with the key `BT`. The name never changes, so you can write it in a commit, a
+chat or a mail.
 
 A repository gets its own project the first time someone opens its
 **Issues**. LosOS Repos makes the key from the repository's name, and the project's
 issue numbers are the repository's: `BT-12` and `backup-tool#12` are the same
-issue. A project can also stand alone, without a repository, for work that
+issue. A project can also exist without a repository, for work that
 is not code. **New project** in the sidebar makes one. A project is either
 private, open only to the people added to it and to whoever may see its
 repository, or open to everyone with an account on the box, who may then
@@ -40,7 +40,7 @@ Besides its status an issue has:
 
 - a priority: Urgent, High, Medium, Low or none;
 - one person it is given to;
-- labels, made on the spot by typing a new name;
+- labels; typing a new name creates one;
 - an estimate in points (1, 2, 3, 5, 8, 13 or 21);
 - a due date;
 - a cycle (see below);
@@ -77,7 +77,7 @@ the status, priority, person or labels of all of them at once.
 
 ## Cycles
 
-A cycle is a stretch of time, usually one or two weeks, with the issues
+A cycle is a period of time, usually one or two weeks, with the issues
 meant for it. **Cycles** on a project lists them with how many of their
 issues are done, and **This cycle** shows the issues of the cycle that runs
 today.
@@ -111,8 +111,8 @@ list. The ones used most:
 ## Commits and pull requests
 
 An issue's name in a commit message or a pull request links the two. The
-issue lists the commit or pull request, and the inbox tells the people who
-follow it. `BT-12`, `#12` and `owner/repo#12` all work.
+issue lists the commit or pull request, and the people who follow it see that
+in their inbox. `BT-12`, `#12` and `owner/repo#12` all work.
 
 A closing word before the name also finishes the issue: `close`, `closes`,
 `closed`, `fix`, `fixes`, `fixed`, `fixing`, `resolve`, `resolves` or
@@ -179,10 +179,10 @@ administrators change its workflow, labels, cycles and members.
 
 ## A box that had LosOS Cloud boards
 
-LosOS Repos takes in the boards of LosOS Cloud once, on the first start with
+LosOS Repos imports the boards of LosOS Cloud once, on the first start with
 issues. Each board becomes a project with its columns as the workflow, its cards as
 issues with their labels, people, due dates and comments, and its members
-as the project's members. A board that belonged to a repository fills that
-repository's project, and a card that pointed at one of its issues moves
-that issue instead of making a second one. LosOS Cloud's own copy stays as
-it was. `/var/lib/losos-repos/boards/import.json` lists what came over.
+as the project's members. A board that belonged to a repository is imported
+into that repository's project, and a card that linked to one of its issues
+moves that issue instead of making a second one. LosOS Cloud's own copy stays
+as it was. `/var/lib/losos-repos/boards/import.json` lists what was imported.

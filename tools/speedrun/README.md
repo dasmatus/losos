@@ -1,10 +1,10 @@
 # speedrun
 
-A faster git replacement, built from scratch in Rust for this repository:
-chunked content addressing instead of monolithic blobs, workspaces with
-auto-commits instead of branches and a staging area, sync that transfers
-only missing chunks, and `check` that autodetects and runs only the test
-suites and linters the changed files need.
+A faster git replacement, written in Rust for this repository: chunked content
+addressing instead of whole-file blobs, workspaces with auto-commits instead
+of branches and a staging area, sync that transfers only missing chunks, and
+`check` that autodetects and runs only the test suites and linters the changed
+files need.
 
 ```
 tools/speedrun/
@@ -21,36 +21,33 @@ tools/speedrun/
 
 ## How it works
 
-Files are split into **content-defined chunks** (gear rolling hash,
-1–16 KiB, awaited out at the same bytes on every machine). A one-line
-insertion therefore disturbs only the chunks near the edit — the hash
-resynchronises — and blobs are just chunk lists, deduplicated across
-files, workspaces and clones for free. Objects are BLAKE3-addressed
-(tag byte included in the hash), trees are nested sorted entries, and a
-snapshot is a commit whose parents are the previous snapshot of the
-same workspace, plus a second parent for merges.
+Files are split into **content-defined chunks** (gear rolling hash, 1–16 KiB,
+cut at the same bytes on every machine). A one-line insertion therefore
+changes only the chunks near the edit — the hash resynchronises — and blobs
+are just chunk lists, deduplicated across files, workspaces and clones.
+Objects are BLAKE3-addressed (tag byte included in the hash), trees are nested
+sorted entries, and a snapshot is a commit whose parents are the previous
+snapshot of the same workspace, plus a second parent for merges.
 
 **Workspaces** are linked worktrees over one shared object store —
-`.speedrun/workspaces/<name>/` state, `.workspaces/<name>/` trees — and
-each one **auto-commits**: the next speedrun command that looks at the
-worktree (status, snapshot, merge, sync) snapshots whatever changed
-since its head; `log` and `diff` only read the history already recorded,
-the way `git log` and `git show` do.
-There is no staging area, no branch bookkeeping, and no watcher daemon
-by default: a stat-cache makes the unchanged check a parallel `stat`
-walk, and it keeps the tree it last recorded, so an unchanged worktree
-is never rehashed.
+`.speedrun/workspaces/<name>/` state, `.workspaces/<name>/` trees — and each
+one **auto-commits**: the next speedrun command that reads the worktree
+(status, snapshot, merge, sync) snapshots whatever changed since its head;
+`log` and `diff` only read the history already recorded, the way `git log` and
+`git show` do. There is no staging area, no branch to manage, and no watcher
+daemon by default: a stat-cache makes the unchanged check a parallel `stat`
+walk, and it keeps the tree it last recorded, so an unchanged worktree is
+never rehashed.
 
-**The watcher** is opt-in. `speedrun watch --background` watches the
-worktree with inotify, and each command asks it over a socket which
-paths changed since that command's last run, so it reads only the
-folders around them instead of every file's inode; on a cold disk that
-is most of a command's time. Each answer is ordered after the asking
-command's own writes by a cookie file the watcher writes and sees come
-back. A watcher that is stopped, restarted, too slow, or lost events
-(a queue overflow) makes the next command walk everything, as without
-one. `speedrun watch --stop` stops it, and `SPEEDRUN_WATCH=off` skips it
-for one command.
+**The watcher** is opt-in. `speedrun watch --background` watches the worktree
+with inotify, and each command asks it over a socket which paths changed since
+that command's last run, so it reads only the folders around them instead of
+every file's inode; on a cold disk that is most of a command's time. Each
+answer is ordered after the asking command's own writes by a cookie file: the
+watcher writes it, then waits for the inotify event for it. A watcher that is
+stopped, restarted, too slow, or lost events (a queue overflow) makes the next
+command walk everything, as without one. `speedrun watch --stop` stops it, and
+`SPEEDRUN_WATCH=off` skips it for one command.
 
 **Merges** are three-way at path, chunk and line granularity. Disjoint
 edits merge by construction, identical edits merge once, and only
@@ -65,56 +62,55 @@ Nothing is snapshotted while a marker is left; once they are edited
 away, the next command's auto-snapshot records the merge with both
 parents. `speedrun merge --abort` drops it instead.
 
-**Sync** plans against the far side's reachable set: objects it already
-stores — from any workspace, any earlier push — are never resent, so a
-small edit syncs as the touched chunks, their blob, the trees on the
-path and the snapshot. Pushes must fast-forward; pulls fetch then merge.
+**Sync** plans against the remote's reachable set: objects it already stores —
+from any workspace, any earlier push — are never resent, so a small edit sends
+only the changed chunks, their blob, the trees on the path and the snapshot.
+Pushes must fast-forward; pulls fetch then merge.
 
-**Git compatibility** goes through git's own fast-import/export stream
-format: `import-git` turns branches into workspaces (the checked-out
-branch becomes `main`), `export-git` turns workspaces back into
-branches, and `sync push-git` pushes that export with git itself. The
-branch↔workspace mapping persists in `.speedrun/git-map` (branch names
-may contain `/`; workspace names may not). History — parents, messages,
-authors, times, modes — survives; hashes change (BLAKE3 here, SHA-1
-there). Git is needed only for these commands.
+**Git compatibility** goes through git's own fast-import/export stream format:
+`import-git` turns branches into workspaces (the checked-out branch becomes
+`main`), `export-git` turns workspaces back into branches, and `sync push-git`
+pushes that export with git itself. The branch↔workspace mapping persists in
+`.speedrun/git-map` (branch names may contain `/`; workspace names may not).
+History — parents, messages, authors, times, modes — is kept; hashes change
+(BLAKE3 here, SHA-1 there). Git is needed only for these commands.
 
 ## LosOS integration
 
 speedrun is three more crates in `crates.json`, so `devenv`'s fmt/lint/test
-lanes cover it like every other crate (the suite is `speedrun-tests`,
-which CI runs in its tear job), and `speedrun check` inside this
-tree detects the package a change belongs to and runs that package's
-suite in its own directory.
+jobs cover it like every other crate (the suite is `speedrun-tests`, which CI
+runs in its tear job), and `speedrun check` inside this tree detects the
+package a change belongs to and runs that package's suite in its own
+directory.
 
-On a mesh, bare speedrun remotes can live on shared storage and be named
-once (`speedrun remote add meshstore /path/on/mesh-storage`, then
-`speedrun sync push mesh:meshstore` from any box that mounts it). To
-publish where LosOS Repos and Mesh CI can see it, `speedrun sync
-push-git <target>` exports and pushes with git — a push to LosOS Repos
-is what triggers Mesh CI. Remote targets may be URLs in the remotes
-file, e.g. `remote add lososrepos https://<box>.local/repos/<owner>/<repo>`.
+On a mesh, bare speedrun remotes can be on shared storage and be named once
+(`speedrun remote add meshstore /path/on/mesh-storage`, then `speedrun sync
+push mesh:meshstore` from any box that mounts it). To publish where LosOS
+Repos and Mesh CI can read it, `speedrun sync push-git <target>` exports and
+pushes with git — a push to LosOS Repos is what triggers Mesh CI. Remote
+targets may be URLs in the remotes file, e.g. `remote add lososrepos
+https://<box>.local/repos/<owner>/<repo>`.
 
 LosOS Repos keeps every repository as a speedrun store,
-`<owner>/<name>.speedrun` beside `<owner>/<name>.git`, and the store is
-the copy that counts: the `.git` is served from an export of it.
+`<owner>/<name>.speedrun` beside `<owner>/<name>.git`, and the store is the
+authoritative copy: the `.git` is served from an export of it.
 
-- `speedrun mirror import --store S G` takes in what is new in the git
+- `speedrun mirror import --store S G` imports what is new in the git
   repository `G`, object by object from `git cat-file --batch`. Commits keep
-  their raw git header (`Commit.git`) and annotated tags are their own
-  object, so `speedrun mirror export --store S G` writes them back as one
-  pack through `git index-pack` with the same SHA-1s, signatures included.
-  Refs live under `refs/git/<full ref>`; `git/s2g` and `git/g2s` map ids
-  both ways, so a pass that finds nothing new costs milliseconds.
+  their raw git header (`Commit.git`) and annotated tags are their own object,
+  so `speedrun mirror export --store S G` writes them back as one pack through
+  `git index-pack` with the same SHA-1s, signatures included. Refs are under
+  `refs/git/<full ref>`; `git/s2g` and `git/g2s` map ids both ways, so a pass
+  that finds nothing new takes milliseconds.
 - A push with git runs a `reference-transaction` hook that imports in the
-  background; a push with speedrun lands in the store and is exported before
-  the answer, under one lock, and a push that is not a fast-forward is
+  background; a push with speedrun is written to the store and is exported
+  before the answer, under one lock, and a push that is not a fast-forward is
   refused.
-- `speedrun serve refs|upload|receive --store S [--git-dir G]` is the
-  server half of sync over HTTP, stdin to stdout, which LosOS Repos pipes
-  at `/<owner>/<name>/speedrun/{refs,upload,receive}`. `speedrun clone`,
-  `sync push` and `sync pull` take that address, with the token in
-  `SPEEDRUN_TOKEN` or from `git credential`.
+- `speedrun serve refs|upload|receive --store S [--git-dir G]` is the server
+  part of sync over HTTP, stdin to stdout, which LosOS Repos pipes at
+  `/<owner>/<name>/speedrun/{refs,upload,receive}`. `speedrun clone`, `sync
+  push` and `sync pull` take that address, with the token in `SPEEDRUN_TOKEN`
+  or from `git credential`.
 
 ### The git mirror
 
@@ -130,9 +126,9 @@ git/g2s/ab/cd…      git SHA-1 -> speedrun id
 git/lock            held while importing or exporting
 ```
 
-`refs/git` is the truth. An import makes it match the git repository; an
-export first folds workspaces that a speedrun push moved into it, then makes
-the git repository match it.
+`refs/git` is authoritative. An import makes it match the git repository; an
+export first updates it from the workspaces that a speedrun push moved, then
+makes the git repository match it.
 
 ### Sync over HTTP
 
@@ -151,24 +147,23 @@ certificates are curl's.
 
 ## Artifact caching
 
-Caches are heavy and layered, all under `.speedrun/cache/` (shared by
-workspaces, never snapshotted):
+There are three caches, all under `.speedrun/cache/` (shared by workspaces,
+never snapshotted):
 
-- **Check results.** Green deterministic jobs (clippy, fmt, vet, ruff,
-  mypy, shellcheck, nixfmt, lint/typecheck) are cached per-key in
-  immutable files, keyed by a versioned structured hash of program,
-  argv, working directory, tool version (`rustc -vV` for cargo), the
-  relevant environment allowlist, and the blob ids of the job's full
-  input set for that package — and verified against the live tree
-  after the run, so a mid-run edit is never cached under a stale key.
-  A hit replays the stored output. Test-execution results are
-  deliberately **not** replayed (tests can depend on time and the
-  network); their reruns are made cheap instead by the layer below.
+- **Check results.** Passing deterministic jobs (clippy, fmt, vet, ruff, mypy,
+  shellcheck, nixfmt, lint/typecheck) are cached per-key in immutable files,
+  keyed by a versioned structured hash of program, argv, working directory,
+  tool version (`rustc -vV` for cargo), the relevant environment allowlist,
+  and the blob ids of the job's full input set for that package — and verified
+  against the current tree after the run, so a mid-run edit is never cached
+  under a stale key. A hit replays the stored output. Test-execution results
+  are deliberately **not** replayed (tests can depend on time and the
+  network); their reruns are made faster instead by the Cargo target cache.
 - **Cargo targets.** `cargo test`/`clippy` jobs run with a persistent
-  per-package `CARGO_TARGET_DIR`, namespaced by worktree × package ×
-  mode × toolchain (sharing one target dir across worktrees would
-  anchor cargo's dep-info to the first worktree's paths), with
-  `sccache` as `RUSTC_WRAPPER` when present.
+  per-package `CARGO_TARGET_DIR`, namespaced by worktree × package × mode ×
+  toolchain (sharing one target dir across worktrees would leave the first
+  worktree's paths in cargo's dep-info), with `sccache` as `RUSTC_WRAPPER`
+  when present.
 - **Generic artifacts.** `cache put NAME --key MATERIAL PATH…` stores
   any directory as a GC-pinned tree in the chunk store, write-once per
   key; `cache get` restores it, `cache key` hashes files or stdin so a

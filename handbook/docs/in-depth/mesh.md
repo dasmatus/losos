@@ -11,7 +11,7 @@ mdx:
 
 A box can lend spare disk and CPU to other LosOS boxes. Joining is off by
 default. The Mesh pane has two switches: join the mesh, and share compute. The
-third switch, sharing this box's disk, sits on the [Market](market.md) pane,
+third switch, sharing this box's disk, is on the [Market](market.md) pane,
 because lending disk and being paid for it are one decision. The switch works
 whether or not the edge offers the market to this box.
 
@@ -23,8 +23,8 @@ orchestration layer, replacing Kubernetes, k3s, rke2, kubectl, Helm and
 KubeVirt. The box's own apps run on its local rootless daemons; the mesh is
 the Swarm layer boxes join to share storage and compute.
 
-Docker Swarm brings the mesh's plumbing itself, with no separate Kubernetes
-control plane:
+Docker Swarm provides the mesh's infrastructure itself, with no separate
+Kubernetes control plane:
 
 |                     | Docker Swarm mesh                                         |
 | ------------------- | --------------------------------------------------------- |
@@ -67,29 +67,27 @@ time zone.
 
 Edge-routed sharing needs an edge in reach. The Docker Swarm mesh on the LAN
 works without one (see above), but a box with no edge in reach cannot use the
-edge's registrar or market, whatever its switches say, so `lososd` looks for
-one every 20 seconds:
+edge's registrar or market, whatever its switches are set to, so `lososd` looks
+for one every 20 seconds:
 
 - **on the local network**, by DNS-SD, with nothing configured. An edge
   with `losos.edgeGateway.lan.advertise = true` publishes `_losos-edge._tcp` over
   mDNS with a `url=` record naming its registrar API, and the box finds it
   through systemd-resolved. This is the default.
-- **at an address you set**, `losos.edgeGateway.registrarUrl`, only as an opt-in
-  override when the edge is not on that LAN. Unset by default; there is no
-  baked-in host. The box probes it whether or not the tunnel is
-  switched on.
+- **at an address you set**, `losos.edgeGateway.registrarUrl`, only as an
+  opt-in override when the edge is not on that LAN. Unset by default; there is
+  no default host. The box probes it whether or not the tunnel is switched on.
 
-A candidate counts only once its `/health` answers. Several can be in reach
-at once, say a company's edge on the LAN and the public one over the
-internet. `GET /api/edge` lists them all, LAN first, and the Mesh pane shows
-them like a Wi-Fi list: the connected edge gateway at the top with a
-checkmark, then **Available on this network** for the rest, or
-"Searching for edge gateways…" with when it last looked. The list updates
-as gateways appear or vanish. Sharing is allowed while any of them answers.
-Growing a box's own disk needs no edge at all, and a LAN Swarm does not either.
-An edge is still needed for the internet tunnel and edge-routed sharing. On a
-LAN with no internet, that edge is one always-on PC running the edge module,
-see [Edge gateway, Edge on the same
+A candidate counts only once its `/health` answers. Several can be in reach at
+once, say a company's edge on the LAN and the public one over the internet.
+`GET /api/edge` lists them all, LAN first, and the Mesh pane shows them as a
+list: the connected edge gateway at the top with a checkmark, then **Available
+on this network** for the rest, or "Searching for edge gateways…" with when it
+last looked. The list updates as gateways appear or vanish. Sharing is allowed
+while any of them answers. Growing a box's own disk needs no edge at all, and a
+LAN Swarm does not either. An edge is still needed for the internet tunnel and
+edge-routed sharing. On a LAN with no internet, that edge is one always-on PC
+running the edge module, see [Edge gateway, Edge on the same
 LAN](master-proxy.md#edge-on-the-same-lan).
 
 ![The Mesh pane searching for edge gateways.](../img/mesh-searching.png)
@@ -109,46 +107,44 @@ sharing back on. It undoes only its own pause: if you switch sharing on or
 off in the meantime, your choice stays. `losos.edgeGateway.pauseSharingAfter` sets
 the wait in seconds, and `0` turns the pause off.
 
-Finding an edge and trusting it with money are two different questions. Any
-edge that answers opens sharing. Trading on the market is allowed only
-through an **official** edge, a gateway that passes the box's checks: its
-owner's signed passport, a TPM that shows a published LosOS edge gateway image
-booted untouched, and LosOS's fee addresses. The box checks this on every
-scan. Each edge's row carries a sign beside its name, a check for a checked
-gateway and a warning for any other. The warning's tooltip lists what
-that edge cannot do for this box: buying on the market, and selling this
-box's spare storage and compute. A company's own edge wears the warning, and
-that is not a fault. See [Edge gateway, Official
-edges](master-proxy.md#official-edges).
+The box checks different things for sharing and for trading. Any edge that
+answers is enough for sharing. Trading on the market is allowed only through an **official**
+edge, a gateway that passes the box's checks: its owner's signed passport, a
+TPM that shows a published LosOS edge gateway image booted unmodified, and
+LosOS's fee addresses. The box checks this on every scan. Each edge's row has a
+sign beside its name, a check for a checked gateway and a warning for any
+other. The warning's tooltip lists what that edge cannot do for this box:
+buying on the market, and selling this box's spare storage and compute. A
+company's own edge has the warning, and that is not a fault. See [Edge gateway,
+Official edges](master-proxy.md#official-edges).
 
 :::note[Try it on virtual machines]
-`nix/demo/edge-lan/run.ts` boots two boxes and an edge on one virtual network and
-walks through exactly this in the order of the verification checklist
+`nix/demo/edge-lan/run.ts` boots two boxes and an edge on one virtual network
+and tests exactly this in the order of the verification checklist
 (`nix/demo/edge-lan/CHECKLIST.md`). First with no edge anywhere: nothing found,
-sharing refused, local use intact, a reboot changes nothing. Then with the
-edge on: found on both boxes within a scan, allowed, edge gone, refused,
-back. `bun nix/demo/edge-lan/record-driver.ts` records the same walk from the boxes' admin
-UI.
+sharing refused, local use still works, a reboot changes nothing. Then with the
+edge on: found on both boxes within a scan, allowed, edge gone, refused, back.
+`bun nix/demo/edge-lan/record-driver.ts` records the same run from the boxes'
+admin UI.
 :::
 
 ## Sharing storage
 
-Contributed storage lives in the `shared` user's home under an fscrypt
-policy. The key is sealed to the TPM. When sharing is off, the key is not
-loaded and the directory is unreadable, even to root on the running box. LUKS
-protects the box while it is off; fscrypt protects this directory while it is
-on.
+Contributed storage is in the `shared` user's home under an fscrypt policy. The
+key is sealed to the TPM. When sharing is off, the key is not loaded and the
+directory is unreadable, even to root on the running box. LUKS protects the box
+while it is off; fscrypt protects this directory while it is on.
 
 Contributed files are namespaced per machine.
 
 Storage sold on the market is a Docker volume on the seller's own box, made by
-the [`losos` volume driver](docker-volumes.md) and as large as what was
-bought. It is kept under `/var/lib/losos-hivemind/volumes`, not in the
-`shared` home, so turning sharing off does not lock it. The same driver keeps
-a service's volume in several copies on paired boxes when asked to. The box's
-disk is encrypted, but its key lives on that box, so a lender can read what is
-stored there. A buyer's backups on such a volume are therefore encrypted on
-the buyer's box first, with restic and the buyer's recovery code
+the [`losos` volume driver](docker-volumes.md) and as large as what was bought.
+It is kept under `/var/lib/losos-hivemind/volumes`, not in the `shared` home,
+so turning sharing off does not lock it. The same driver keeps a service's
+volume in several copies on paired boxes when asked to. The box's disk is
+encrypted, but its key is on that box, so a lender can read what is stored
+there. A buyer's backups on such a volume are therefore encrypted on the
+buyer's box first, with restic and the buyer's recovery code
 ([Market](/in-depth/market.md)).
 
 ## Selling
@@ -161,7 +157,7 @@ official LosOS edge is in reach. See [Market](market.md).
 ## Persistence
 
 Docker Swarm keeps its node state in the daemon's state directory under
-`/var/lib/losos-docker/notshared`, and the worker join token lives at
+`/var/lib/losos-docker/notshared`, and the worker join token is at
 `/var/secrets/losos-mesh-token`. `/var` is in the persistence list, so the box
-stays a Swarm member across reboots; without it, the next reboot would drop
-the box out of the mesh.
+stays a Swarm member across reboots; without it, the box would no longer be a
+member after the next reboot.
