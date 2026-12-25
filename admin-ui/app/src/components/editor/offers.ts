@@ -21,8 +21,10 @@ interface Offer {
   about: string | null;
 }
 
-/** The sentence kept under a key; nothing for a name that has none. */
-export const meaning = (about: string | null): string => (about === null ? "" : t(about as MessageKey));
+/** The sentence kept under a key; nothing for a name that has none. A
+ *  setting is described by the words of its declaration, which have spaces. */
+export const meaning = (about: string | null): string =>
+  about === null ? "" : /\s/.test(about) ? about : t(about as MessageKey);
 
 /** Writes a snippet, and where it stops in empty quotes, or after a key of a
  *  language that has `keys`, opens the list again: what fits there is known.

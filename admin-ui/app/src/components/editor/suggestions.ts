@@ -7,7 +7,7 @@ import {
   type Completion,
 } from "@codemirror/autocomplete";
 import { Prec, type Extension } from "@codemirror/state";
-import { EditorView, keymap } from "@codemirror/view";
+import { EditorView, keymap, tooltips } from "@codemirror/view";
 import { suggestionIcon } from "./suggestion-icon";
 
 /* The list of suggestions as Visual Studio Code draws it: an icon for what
@@ -71,6 +71,13 @@ const look = EditorView.theme({
   ".cm-describe p": { margin: "4px 0 0", fontFamily: "var(--font-ui, system-ui)" },
 });
 
+/** Where a list may stand: a dialog cuts what goes over its edge. */
+function space(view: EditorView): { top: number; left: number; bottom: number; right: number } {
+  const root = view.dom.getRootNode();
+  const dialog = (root instanceof ShadowRoot ? root.host : view.dom).closest("dialog");
+  return dialog?.getBoundingClientRect() ?? { top: 0, left: 0, bottom: window.innerHeight, right: window.innerWidth };
+}
+
 /** Enter after a word that is already whole breaks the line. */
 function passWhole(view: EditorView): boolean {
   const chosen = selectedCompletion(view.state);
@@ -90,6 +97,7 @@ export function suggestions(): Extension {
     }),
     // Before the keys that indent and break lines.
     Prec.highest(keymap.of([{ key: "Enter", run: passWhole }, ...completionKeymap, { key: "Tab", run: acceptCompletion }])),
+    tooltips({ tooltipSpace: space }),
     look,
   ];
 }

@@ -9,8 +9,9 @@ slug: /reference/code-editors
 The editors on the box work as the one in Visual Studio Code does, for
 [password rules](password-rules.md), [widgets](../manual/look-and-widgets.md#writing-a-widget),
 [your apps](../manual/apps.md#your-apps), [the pages](../manual/pages.md),
-the cloud-init of a [machine](../in-depth/virtual-machines.md) and
-[YAML files in LosOS Cloud](../manual/sharing-and-editing-together.md#open-a-file-to-edit-it).
+the cloud-init of a [machine](../in-depth/virtual-machines.md), the box's
+[settings as text](../in-depth/administration.md#advanced), the command of a
+[job](../manual/jobs.md) and [YAML, JSON and shell files in LosOS Cloud](../manual/sharing-and-editing-together.md#open-a-file-to-edit-it).
 
 | What you do | What it shows |
 | --- | --- |
@@ -36,8 +37,13 @@ the list.
 | A [Mesh CI](../manual/mesh-ci.md) workflow | The keys at each level and their values, the actions Mesh CI has and what they take, the jobs in `needs`, and the contexts and functions in `${{ }}` with your own jobs, steps and outputs |
 | A Compose file | The keys the [app format](../in-depth/app-format.md) reads, and the file's own services, volumes, networks, configs and secrets |
 | cloud-init | The keys of a `#cloud-config` file and their values |
+| The box's settings | Every option by its name, with its default, and the values it takes |
+| A JSON file | The names and values that other objects of the file use |
+| A shell command | The words of `sh`, common programs, and the variables set above |
+| A setting of a service from the Store | The settings its image reads |
 
-In YAML a key that the box refuses or does not read is marked too.
+In YAML a key that the box refuses or does not read is marked too. So is a
+setting whose value the box would refuse, and a name that a JSON object has twice.
 
 Ordinary text on a page gets no suggestions, and neither do code samples in it.
 
@@ -59,6 +65,9 @@ It goes by the ending of a file's name:
 | `.rhai` | Password rules |
 | `.yml`, `.yaml` | A workflow in `.github/workflows/` or with `on:` and `jobs:` in it, a Compose file when it is called `compose.yaml` or `docker-compose.yml` or has `services:`, and cloud-init when it starts with `#cloud-config` |
 | `user-data` | cloud-init |
+| `.json`, `.canvas` | JSON |
+| `.sh` | A script for `sh` |
+| `overrides.nix` | The box's settings, held to what the box takes. In any other `.nix` file only the `losos.*` options are suggested. |
 
 [Install the client](../manual/terminal.md) and tell the editor about the
 server. Do it for the folder you write in and not for every folder, because the
@@ -71,7 +80,7 @@ Neovim, in `init.lua`. The server starts in folders with a file called
 vim.filetype.add({ extension = { rhai = "rhai", mdx = "markdown" } })
 vim.lsp.config("losos", {
   cmd = { "losos", "lsp" },
-  filetypes = { "rhai", "javascriptreact", "markdown", "javascript", "html", "css", "yaml" },
+  filetypes = { "rhai", "javascriptreact", "markdown", "javascript", "html", "css", "yaml", "json", "sh", "nix" },
   root_markers = { ".losos" },
   workspace_required = true,
 })
@@ -79,7 +88,7 @@ vim.lsp.enable("losos")
 ```
 
 Helix, in `.helix/languages.toml` in the folder. Add an entry like the one for
-`jsx` for `html`, `css`, `javascript`, `markdown` or `yaml` when you need it:
+`jsx` for `html`, `css`, `javascript`, `markdown`, `yaml`, `json`, `bash` or `nix` when you need it:
 
 ```toml
 [language-server.losos]
@@ -114,7 +123,7 @@ Visual Studio Code starts a language server only through an extension. Install
 
 The extension serves one language in a folder. `glspc.languageId` is
 `javascriptreact` for an app, `html`, `css` or `javascript` for a widget,
-`markdown` for pages, `yaml` for YAML files and `rust` for password rules,
+`markdown` for pages, `yaml` for YAML files, `json`, `shellscript` or `nix` for those, and `rust` for password rules,
 whose syntax is close to that of Rust.
 
 An app or a workflow is on the box once you push it. Copy a widget, a page or the password

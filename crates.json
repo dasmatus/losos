@@ -322,6 +322,12 @@
       "why": "Help while Mesh CI workflows, Compose files and cloud-init are written. no_std; losos lsp links it, and the admin pages get it through code-help-core."
     },
     {
+      "path": "backend/settings-help-core",
+      "fmt": true,
+      "test": true,
+      "why": "Help while Nix settings, JSON files and shell commands are written. no_std; losos lsp links it, and the admin pages run it as WebAssembly (feature web)."
+    },
+    {
       "path": "backend/people-core",
       "fmt": true,
       "test": true,

@@ -7,6 +7,7 @@ use crate::common::Client;
 use losos::i18n;
 use losos_code_help_core::Keys;
 use losos_password_rules_core::Word;
+use losos_settings_help_core::Keys as SettingsKeys;
 use serde_json::{json, Value};
 
 /// The messages an editor sends, framed.
@@ -123,6 +124,7 @@ fn everything_the_languages_describe_has_words_in_every_language() {
     let words = Word::all().map(|word| format!("passwordRules.word.{}", word.name()));
     for key in words
         .chain(Keys::all())
+        .chain(SettingsKeys::all())
         .chain(losos_yaml_help_core::Keys::all())
     {
         for locale in i18n::Locale::ALL {
@@ -164,4 +166,14 @@ fn a_file_is_read_by_its_name_with_the_files_beside_it() {
     assert_eq!(flaw["message"], "theem does not exist here.");
     let heard = ask("overview.mdx", "<Disk />", 0);
     assert_ne!(heard[1]["params"]["diagnostics"], json!([]));
+    assert_eq!(first(&ask("a.json", "[{\"kind\": 1}, {}]", 15)), "\"kind\"");
+    assert_eq!(first(&ask("run.sh", "ec", 2)), "if");
+    let whole = "{ losos.gpu.enable = 1; }";
+    let flaws = |name: &str| ask(name, whole, 0)[1]["params"]["diagnostics"].clone();
+    assert_eq!(
+        flaws("overrides.nix")[0]["message"],
+        "Must be true or false."
+    );
+    assert_eq!(flaws("other.nix"), json!([]));
+    assert_eq!(first(&ask("overrides.nix", whole, 21)), "false");
 }

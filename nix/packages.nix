@@ -196,7 +196,7 @@ let
     chmod -R u+w src/sheets/pkg
   '';
 
-  inherit (import ./languages-wasm.nix { inherit labWasm; }) losos-password-rules-wasm losos-code-help-wasm languagePkgs;
+  inherit (import ./languages-wasm.nix { inherit labWasm; }) losos-password-rules-wasm losos-code-help-wasm losos-settings-help-wasm languagePkgs;
 
   # lososd's plugins (backend/plugins/README.md), all but the test-only probe,
   # which `names` adds: a component beside each manifest. lososd loads nothing
@@ -301,7 +301,7 @@ images
 // {
   inherit losos-image-ci-base;
   inherit losos-basic-classes;
-  inherit losos-lab-core losos-mdx-wasm losos-sheets-wasm losos-password-rules-wasm losos-code-help-wasm;
+  inherit losos-lab-core losos-mdx-wasm losos-sheets-wasm losos-password-rules-wasm losos-code-help-wasm losos-settings-help-wasm;
 
   losos-admin-ui = pkgs.stdenvNoCC.mkDerivation {
     pname = "losos-admin-ui";

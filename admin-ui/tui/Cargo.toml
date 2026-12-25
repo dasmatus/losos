@@ -65,6 +65,8 @@ losos-password-rules-core = { path = "../../backend/password-rules-core" }
 losos-lsp-core = { path = "../../backend/lsp-core" }
 losos-editor-core = { path = "../../backend/editor-core" }
 losos-code-help-core = { path = "../../backend/code-help-core" }
+losos-settings-help-core = { path = "../../backend/settings-help-core" }
+losos-state-core = { path = "../../backend/state-core" }
 losos-yaml-help-core = { path = "../../backend/yaml-help-core" }
 # aws-lc-rs offers the X25519MLKEM768 hybrid first, so a recorded session
 # with a box stays closed to a later quantum computer. ring has no ML-KEM.

@@ -60,7 +60,7 @@ path rule, also read by LosOS Desktop's network machine), `backend/documents-cor
 and profiles, `no_std`), `backend/password-rules-core` (the language of an
 administrator's password rules on Rhai, `no_std`, also built for wasm32) with
 `backend/editor-core` (what a code editor asks of a language), `backend/script-check-core` (the mistakes in a mini-app, with oxc), `backend/code-help-core`
-(help while widgets, mini-apps and pages are written, also built for wasm32), `backend/yaml-help-core` (the same for Mesh CI workflows, Compose files and cloud-init) and `backend/lsp-core` (the language server over them, run by `losos lsp`), `backend/{agents,edge,
+(help while widgets, mini-apps and pages are written, also built for wasm32), `backend/yaml-help-core` (the same for Mesh CI workflows, Compose files and cloud-init), `backend/settings-help-core` (the same for settings in Nix, JSON and `sh`, also built for wasm32) and `backend/lsp-core` (the language server over them, run by `losos lsp`), `backend/{agents,edge,
 market,mcp,mesh,owner}-core` (lososd's rules with no I/O, and `losos-mcp`'s in
 `mcp-core`, `no_std`; `backend/src/` does the files, sockets and clocks around them), `backend/{cloud,office,
 workbook,search}-core` (the `no_std` rules of LosOS Cloud, Office, Sheets and

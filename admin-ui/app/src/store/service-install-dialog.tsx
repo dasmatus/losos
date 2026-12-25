@@ -8,7 +8,7 @@ import { useT } from "@/lib/i18n-react";
 import { changesToValues } from "@/screens/settings/values-form";
 import type { InstallDialogProps } from "./assistant-install-dialog";
 import { StoreRunAsField } from "./run-as-field";
-import { rowsToChanges, ServiceConfigForm, type ConfigRow } from "./service-config-form";
+import { rowsFit, rowsToChanges, ServiceConfigForm, type ConfigRow } from "./service-config-form";
 import { useShop } from "./shop";
 
 /* A service's one dialog: its name on this box, the account it runs as and
@@ -61,10 +61,11 @@ export function ServiceInstallDialog({
 
   const shown = item ?? kept;
   const valid = isServiceName(name);
+  const ready = valid && rowsFit(rows);
   const busy = sending || shop.disabled;
 
   const install = async (): Promise<void> => {
-    if (shown === null || !valid) return;
+    if (shown === null || !ready) return;
     const values = { ...changesToValues(rowsToChanges(rows)), release: name };
     if (await onInstall(shown, { itemId: shown.id, target: "box", values, runAs })) onClose();
   };
@@ -99,13 +100,13 @@ export function ServiceInstallDialog({
           <FieldDescription>{t("storeServices.install.nameHint")}</FieldDescription>
         </Field>
         <StoreRunAsField open={open} value={runAs} disabled={busy} onChange={setRunAs} />
-        <ServiceConfigForm rows={rows} onChange={setRows} disabled={busy} />
+        <ServiceConfigForm installRef={shown?.installRef ?? ""} rows={rows} onChange={setRows} disabled={busy} />
       </DialogBody>
       <DialogFooter>
         <Button variant="ghost" disabled={sending} onClick={onClose}>
           {t("store.cancel")}
         </Button>
-        <Button disabled={busy || !valid} onClick={() => void install()} data-testid="store-service-confirm">
+        <Button disabled={busy || !ready} onClick={() => void install()} data-testid="store-service-confirm">
           {t(sending ? "store.installing" : "store.install")}
         </Button>
       </DialogFooter>

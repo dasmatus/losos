@@ -352,8 +352,10 @@ stdout (handbook: Help while you write code). It is the one command besides
 `backend/lsp-core` holds the messages. A language is the `Language` trait of
 `backend/editor-core`: `backend/password-rules-core/src/assist/` for password
 rules, `backend/code-help-core` for widgets, mini-apps and pages,
-`backend/yaml-help-core` for workflows, Compose files and cloud-init. The keys
-of those three are in its `api/*.json`. The editors of the web UI ask the same
+`backend/yaml-help-core` for workflows, Compose files and cloud-init, whose keys
+are in its `api/*.json`, and `backend/settings-help-core` for the box's settings
+in Nix, JSON and `sh`. `losos lsp` knows the settings from
+`admin-ui/app/tests/fixtures/options.json`, the web UI from the box. The editors of the web UI ask the same
 crates as WebAssembly. The descriptions are the web catalogue's
 `passwordRules.word.*`, `codeHelp.*` and `pages.block.*`.
 
