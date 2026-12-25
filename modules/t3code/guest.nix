@@ -51,6 +51,7 @@ let
     User=coder
     WorkingDirectory=~
     Environment=BUN_INSTALL=/home/coder/.local
+    Environment=PATH=/opt/losos/bin:/usr/bin:/bin
     ExecStart=/opt/losos/bin/bun add --global --trust @anthropic-ai/claude-code
     Restart=on-failure
     RestartSec=60
@@ -90,6 +91,7 @@ pkgs.writeText "losos-t3code-user-data" (
     ];
     runcmd = [
       # On the path of every shell and service, after what `coder` installs.
+      # Not Bun's `node`: t3os brings Node.js and npx only where it finds none.
       [
         "ln"
         "-sfn"
@@ -97,7 +99,6 @@ pkgs.writeText "losos-t3code-user-data" (
         "/opt/losos/bin/opencode"
         "/opt/losos/bin/bun"
         "/opt/losos/bin/bunx"
-        "/opt/losos/bin/node"
         "/home/coder/.local/bin/claude"
         "/usr/local/bin/"
       ]
