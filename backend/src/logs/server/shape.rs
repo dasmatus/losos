@@ -9,13 +9,19 @@ use losos_page::logs::{Filter, Line};
 impl Reader {
     /// `req` as the common reader reads it.
     pub(super) fn request_of(req: &HttpRequest) -> Request {
-        req.headers().iter().fold(
-            Request::new(req.query_string()),
-            |r, (name, value)| match value.to_str() {
-                Ok(v) => r.with_header(name.as_str(), v),
-                Err(_) => r,
-            },
-        )
+        Self::headers_of(req)
+            .iter()
+            .fold(Request::new(req.query_string()), |r, (name, value)| {
+                r.with_header(name, value)
+            })
+    }
+
+    /// The headers of `req` that are text.
+    pub(in crate::logs) fn headers_of(req: &HttpRequest) -> Vec<(String, String)> {
+        req.headers()
+            .iter()
+            .filter_map(|(name, value)| Some((name.to_string(), value.to_str().ok()?.to_string())))
+            .collect()
     }
 
     /// `reply` as actix sends it.

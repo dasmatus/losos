@@ -6,10 +6,9 @@ slug: /manual/wiki
 
 # LosOS Wiki
 
-LosOS Wiki uchováva dokumentáciu tak ako tímová wiki: priestory so
-stránkami v strome, písané v prehliadači, a každý priestor zverejnený aj
-ako samostatná stránka. **Wiki** v bočnom paneli ju otvorí na adrese
-`/wikis`.
+LosOS Wiki uchováva dokumentáciu v priestoroch. Priestor je strom stránok,
+ktoré sa píšu v prehliadači a zverejňujú aj ako samostatný web. **Wiki** v
+bočnom paneli ju otvorí na adrese `/wikis`.
 
 Je to aj zoznam všetkých wiki na boxe. Jeden zoznam ukazuje každú wiki na
 boxe, ktorú smiete čítať:
@@ -49,11 +48,11 @@ otvorte ho v LosOS Repos a v jeho ponuke zvoľte **Wiki**.
 
 - Každá stránka je jeden súbor. „Getting started“ je `Getting-started.md`.
 - Stránka pod inou stránkou je súbor v priečinku: **Nová stránka pod touto**
-  na stránke `Guides` vytvorí `Guides/<názov>.md`. Strom vľavo sleduje
+  na stránke `Guides` vytvorí `Guides/<názov>.md`. Strom vľavo zobrazuje
   priečinky.
 - Ako prvá sa otvorí `Home`. Ak chýba, otvorí sa prvá stránka.
-- `_Sidebar.md` a `_Footer.md` lemujú každú stránku vedľa nich, z boku a
-  zdola. Priečinok môže mať vlastné.
+- `_Sidebar.md` sa zobrazuje vedľa každej stránky a `_Footer.md` pod ňou.
+  Priečinok môže mať vlastné.
 - `[[Stránka]]` a `[[Stránka|text]]` odkazujú na stránku toho istého
   priestoru, rovnako ako obyčajný odkaz na `Stránka` alebo `Stránka.md`. V
   priečinku sa odkazy počítajú od toho priečinka.
@@ -87,12 +86,11 @@ poslané Gitom sú tie isté súbory.
 ![Priestor Salmon Linux ako zverejnená stránka.](@site/docs/img/wiki-site-sk.png)
 
 Každý priestor je aj stránka na adrese
-`https://<box>/wiki/<vlastník>/<repozitár>/`, podobne ako stránky projektu
-na GitHub Pages: strom stránok, stránka a hľadanie v priestore, bez
-možnosti niečo zmeniť. Je otvorená každému, kto smie priestor čítať, takže
-verejný priestor sa dá čítať bez prihlásenia, aj cez edge. Kto smie písať,
-vidí **Upraviť**, ktoré stránku otvorí v LosOS Wiki.
+`https://<box>/wiki/<vlastník>/<repozitár>/`, so stromom stránok, stránkou a
+hľadaním v priestore. Nič sa na nej nedá upraviť. Je otvorená každému, kto smie
+priestor čítať, takže verejný priestor sa dá čítať bez prihlásenia, aj cez
+edge. Kto smie písať, vidí **Upraviť**, ktoré stránku otvorí v LosOS Wiki.
 `https://<box>/wiki/` vypíše všetky priestory, ktoré smiete čítať.
 
-Keď LosOS Repos drží svoje stránky za LosOS Login
-(`losos.repos.site.requireSignIn`), sú za ním aj zverejnené stránky.
+Keď LosOS Repos vyžaduje pre svoje stránky prihlásenie cez LosOS Login
+(`losos.repos.site.requireSignIn`), vyžadujú ho aj zverejnené stránky.

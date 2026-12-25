@@ -1,0 +1,23 @@
+{
+  "backend/tests/admin_api.rs": {
+    "em-dash": 3
+  },
+  "backend/tests/admin_token.rs": {
+    "em-dash": 2
+  },
+  "backend/tests/config_repo_git.rs": {
+    "em-dash": 1
+  },
+  "backend/tests/rebuild_log_tail.rs": {
+    "em-dash": 3
+  },
+  "backend/tests/rebuild_supervisor.rs": {
+    "em-dash": 1
+  },
+  "backend/tests/recovery.rs": {
+    "em-dash": 3
+  },
+  "backend/tests/state_writes.rs": {
+    "em-dash": 3
+  }
+}

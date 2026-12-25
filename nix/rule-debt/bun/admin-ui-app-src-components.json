@@ -1,0 +1,80 @@
+{
+  "admin-ui/app/src/components/AppGrid.tsx": {
+    "em-dash": 2
+  },
+  "admin-ui/app/src/components/AppTile.tsx": {
+    "em-dash": 3
+  },
+  "admin-ui/app/src/components/app-sidebar.tsx": {
+    "em-dash": 1
+  },
+  "admin-ui/app/src/components/ask-ai.tsx": {
+    "lint-silencer": 1
+  },
+  "admin-ui/app/src/components/live-markdown.ts": {
+    "open-field": 6
+  },
+  "admin-ui/app/src/components/notification-center.tsx": {
+    "em-dash": 1
+  },
+  "admin-ui/app/src/components/preferences-menu.tsx": {
+    "em-dash": 1
+  },
+  "admin-ui/app/src/components/quick-actions.tsx": {
+    "lint-silencer": 1
+  },
+  "admin-ui/app/src/components/rich-composer.tsx": {
+    "lint-silencer": 1
+  },
+  "admin-ui/app/src/components/ui/badge.tsx": {
+    "em-dash": 1
+  },
+  "admin-ui/app/src/components/ui/button.tsx": {
+    "em-dash": 1
+  },
+  "admin-ui/app/src/components/ui/dialog.tsx": {
+    "em-dash": 4
+  },
+  "admin-ui/app/src/components/ui/field.tsx": {
+    "em-dash": 1
+  },
+  "admin-ui/app/src/components/ui/input-group.tsx": {
+    "em-dash": 1
+  },
+  "admin-ui/app/src/components/ui/item.tsx": {
+    "em-dash": 1
+  },
+  "admin-ui/app/src/components/ui/language-picker.tsx": {
+    "em-dash": 1
+  },
+  "admin-ui/app/src/components/ui/opaline/glass-refraction.ts": {
+    "em-dash": 3
+  },
+  "admin-ui/app/src/components/ui/opaline/liquid-glass.tsx": {
+    "em-dash": 1
+  },
+  "admin-ui/app/src/components/ui/opaline/use-active-indicator.ts": {
+    "em-dash": 1
+  },
+  "admin-ui/app/src/components/ui/progress.tsx": {
+    "em-dash": 2
+  },
+  "admin-ui/app/src/components/ui/scroll-area.tsx": {
+    "em-dash": 1
+  },
+  "admin-ui/app/src/components/ui/spinner.tsx": {
+    "em-dash": 1
+  },
+  "admin-ui/app/src/components/ui/table.tsx": {
+    "em-dash": 1
+  },
+  "admin-ui/app/src/components/ui/theme-toggle.tsx": {
+    "em-dash": 1
+  },
+  "admin-ui/app/src/components/ui/toast.tsx": {
+    "em-dash": 2
+  },
+  "admin-ui/app/src/components/ui/toggle-group.tsx": {
+    "em-dash": 2
+  }
+}

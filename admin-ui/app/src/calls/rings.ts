@@ -1,4 +1,6 @@
 import * as React from "react";
+import { callsReady } from "@/calls/ready";
+import { declineCall } from "@/graph/sfu/calls";
 
 /* The calls that ring this person, as the box's call service tells every
  * page (GET /calls/api/rings, backend/src/calls/rings.rs). Only a document
@@ -69,12 +71,10 @@ class RingWatch {
   }
 
   private async dial(): Promise<void> {
-    // A box without calls answers with the admin page, or with nobody.
-    const health = await fetch("/calls/api/health", { credentials: "same-origin" }).catch(() => null);
-    const said = health?.ok === true ? await health.text().catch(() => "") : "";
+    const ready = await callsReady().catch(() => null);
     if (this.users === 0 || this.socket !== null) return;
-    if (said !== "ok") {
-      if (health === null || health.status >= 500) this.again();
+    if (ready !== true) {
+      if (ready === null) this.again();
       return;
     }
     const socket = new WebSocket(`${location.protocol === "https:" ? "wss" : "ws"}://${location.host}/calls/api/rings`);
@@ -147,10 +147,5 @@ export function dropRing(call: string): void {
  *  people in it are told. */
 export function declineRing(call: string): void {
   watch.drop(call);
-  void fetch("/calls/api/decline", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    credentials: "same-origin",
-    body: JSON.stringify({ call }),
-  }).catch(() => undefined);
+  void declineCall({ input: { call } }).catch(() => undefined);
 }

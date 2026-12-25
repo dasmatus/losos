@@ -9,11 +9,11 @@ slug: /manual/sharing-and-editing-together
 ![Súbory v LosOS Cloud.](@site/docs/img/cloud-files-sk.png)
 
 V [LosOS Cloud](losos-cloud) sa textové súbory otvárajú v editore, do
-ktorého môže písať viac ľudí naraz. Každý vidí hore tváre ostatných, ich
-kurzory v ich vlastnej farbe s menom vedľa a pod textom, kto ho upravil
-naposledy. Takto sa otvára obyčajný text: `.txt`, `.csv`, `.json`, `.yaml`
-a podobné. Súbor Markdown sa otvorí v
-[Poznámkach](notes-and-knowledge-bases) a ich **Upraviť** vás privedie sem.
+ktorého môže písať viac ľudí naraz. Každý vidí hore obrázky alebo iniciály
+ostatných, ich kurzory v ich vlastnej farbe s menom vedľa a pod textom, kto ho
+upravil naposledy. Takto sa otvára obyčajný text: `.txt`, `.csv`, `.json`,
+`.yaml` a podobné. Súbor Markdown sa otvorí v
+[Poznámkach](notes-and-knowledge-bases) a ich **Upraviť** otvorí tento editor.
 
 Na jednom zariadení to funguje pre každého, kto môže súbor otvoriť. Keď je
 zariadenie v sieti zariadení (mesh), môžete súbor alebo priečinok zdieľať aj
@@ -23,7 +23,7 @@ s človekom na inom zariadení a písať doň spolu na oboch zariadeniach.
 
 V časti **Súbory** kliknite na textový súbor. Editor ukazuje:
 
-- ľudí, ktorí sú práve v súbore, ako okrúhle tváre;
+- ľudí, ktorí majú súbor práve otvorený, ako okrúhle obrázky alebo iniciály;
 - **Naživo**, kým je váš prehliadač pripojený k zariadeniu;
 - kto súbor naposledy zmenil a kedy.
 
@@ -59,18 +59,18 @@ Súbory zdieľané s vami sú v časti **Zdieľané s vami**. Nový čaká, kým
 - každý iný súbor sa stiahne.
 
 Súbor zostáva na zariadení vlastníka. Vaše zariadenie si drží kópiu
-textového súboru, ktorý upravujete, takže môžete písať ďalej, aj keď je
-druhé zariadenie mimo dosahu. Editor to vtedy povie a **Zdieľané s vami**
-ukáže, že vaše zmeny čakajú. Keď sa zariadenia znova spoja, zmeny z oboch
-strán sa spoja bez toho, aby sa stratil čo i len riadok.
+textového súboru, ktorý upravujete, takže môžete písať ďalej, aj keď je druhé
+zariadenie nedostupné. Editor to vtedy povie a **Zdieľané s vami** ukáže, že
+vaše zmeny čakajú. Keď sa zariadenia znova spoja, zmeny z oboch zariadení sa
+zlúčia a žiadny riadok sa nestratí.
 
 ## Ako sa zariadenia nájdu \{#how-boxes-find-each-other}
 
 Zariadenie odpovedá iným zariadeniam na `https://<name>.local/mesh/v1/link`
 alebo na verejnom mene, ktoré mu dá edge. Každé zariadenie má vlastný kľúč.
-Keď sa dve zariadenia ozvú prvýkrát, každé si zapamätá kľúč druhého a odvtedy
-odmietne zariadenie, ktoré pod tým istým menom príde s iným. Na tejto adrese
-sa nikto neprihlasuje; o tom, kto hovorí, rozhodujú kľúče.
+Keď sa dve zariadenia spoja prvýkrát, každé si uloží kľúč druhého a odvtedy
+odmietne zariadenie, ktoré pod tým istým menom použije iný. Na tejto adrese sa
+nikto neprihlasuje; každé zariadenie sa identifikuje svojím kľúčom.
 
 ## Nastavenia \{#settings}
 
@@ -81,9 +81,9 @@ Sú na paneli **Rozšírené**:
   sieťou. Spoločné úpravy na jednom zariadení fungujú v oboch prípadoch.
 - `losos.cloud.mesh.name` je meno, na ktorom iné zariadenia toto zariadenie
   zastihnú, časť za `@` v adresách ľudí. V sieti zariadenia je to
-  `<name>.local`, cez edge je to meno, ktoré zariadeniu dá edge. Iné
-  zariadenia si kľúč tohto zariadenia pamätajú pod týmto menom, takže nové
-  meno znamená zdieľať znova.
+  `<name>.local`, cez edge je to meno, ktoré zariadeniu dá edge. Iné zariadenia
+  majú kľúč tohto zariadenia uložený pod týmto menom, takže nové meno znamená
+  zdieľať znova.
 - `losos.cloud.mesh.selfSigned` dovolí zariadeniu prijať certifikát iného
   zariadenia, ktorý si podpísalo samo. Je zapnuté, pokiaľ zariadenie nie je
   dostupné cez edge.

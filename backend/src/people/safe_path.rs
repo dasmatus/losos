@@ -66,7 +66,7 @@ impl People {
             .components()
             .any(|c| matches!(c, Component::ParentDir | Component::CurDir))
         {
-            anyhow::bail!("refusing to write people file outside base directory");
+            anyhow::bail!("refusing a people file outside base directory");
         }
         let file_name = candidate
             .file_name()
@@ -77,7 +77,7 @@ impl People {
         let safe_name = match name {
             "users.yml" => "users.yml",
             "users.json" => "users.json",
-            _ => anyhow::bail!("refusing to write unexpected people file name: {name}"),
+            _ => anyhow::bail!("refusing an unexpected people file name: {name}"),
         };
         let base_real = std::fs::canonicalize(&base).unwrap_or(base.clone());
         let parent = candidate
@@ -114,7 +114,7 @@ impl People {
                 }
             }
         }
-        anyhow::bail!("refusing to write people file outside base directory");
+        anyhow::bail!("refusing a people file outside base directory");
     }
 
     pub(super) fn checked_group(group: &str) -> anyhow::Result<String> {

@@ -1,0 +1,23 @@
+{
+  "CONTRIBUTING.md": {
+    "em-dash": 4
+  },
+  "LAWS.bend": {
+    "em-dash": 2
+  },
+  "PROOF.bend": {
+    "em-dash": 2
+  },
+  "SECURITY.md": {
+    "em-dash": 5
+  },
+  "devenv.nix": {
+    "em-dash": 11
+  },
+  "devenv.yaml": {
+    "em-dash": 1
+  },
+  "flake.nix": {
+    "em-dash": 24
+  }
+}
