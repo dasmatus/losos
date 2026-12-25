@@ -6,7 +6,7 @@
 
 use std::path::PathBuf;
 
-use super::clash::Sighting;
+use super::Sighting;
 
 /// The scanner thread's view: one system bus connection kept between scans,
 /// and the file the edge's refusals land in.
@@ -29,15 +29,10 @@ impl Look {
 
     /// What the box sees of its name now.
     pub fn sight(&mut self) -> Sighting {
-        Sighting {
-            running: std::fs::read_to_string("/etc/hostname")
-                .map_or_default(|h| h.trim().to_string()),
-            published: self.published(),
-            refused: std::fs::read_to_string(&self.refused_file)
-                .ok()
-                .map(|r| r.trim().to_string())
-                .filter(|r| !r.is_empty()),
-        }
+        let hostname = std::fs::read_to_string("/etc/hostname").ok();
+        let published = self.published();
+        let refusal = std::fs::read_to_string(&self.refused_file).ok();
+        Sighting::read(hostname.as_deref(), published, refusal.as_deref())
     }
 
     /// The edge's refusal is handled (or was of a name the box no longer
