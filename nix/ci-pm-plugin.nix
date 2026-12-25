@@ -27,8 +27,7 @@
 
 pkgs.rustPlatform.buildRustPackage {
   pname = "losos-ci-pm-plugin";
-  version = "0.1.0";
-  inherit (rustWorkspace) src cargoDeps dontCargoUseSystemLibs;
+  inherit (rustWorkspace) src cargoDeps version dontCargoUseSystemLibs;
   nativeBuildInputs = [
     pkgs.wasm-tools
     pkgs.lld

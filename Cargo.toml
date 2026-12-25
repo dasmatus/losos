@@ -68,9 +68,11 @@ default-members = [
   "tools/speedrun/speedrun-core",
   "tools/speedrun/speedrun-tests",
 ]
-# What the plugins inherit (`version.workspace = true` and the rest).
+# What the crates inherit (`version.workspace = true` and the rest). The
+# version is the release in nix/version.nix; version.yml moves both, and
+# nix/check-crates.ts refuses a crate with a version of its own.
 [workspace.package]
-version = "0.1.0"
+version = "0.8.0"
 edition = "2021"
 publish = false
 authors = ["Matus Mastena <shadiness9530+ou1rlygj@pm.me>"]

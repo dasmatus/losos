@@ -638,8 +638,10 @@ one hash, `installFor "<package>"`, the `nodeModules` passthru); `nix/tests/admi
   pictures (losos-project/common's `branding` module, drawn from the
   salmon), os-release, the console palette and banners. The installed box keeps `ID=nixos`. Nobody bumps the
   file: `version.yml` opens a `bot/version-<tag>` pull request that moves it
-  to the newest tag, and the release and `tui` jobs stamp the tag over it
-  before they build.
+  to the newest tag, and the jobs that build a release stamp the tag over it
+  first (`.github/actions/stamp-release`). Every crate has the same version
+  (`version.workspace = true`; `nix/check-crates.ts` holds it), so a new crate
+  names none of its own.
 - `splash.nix` (both systems, `losos.splash.enable`): Plymouth with the
   LosOS theme in `modules/splash/losos.script`. `console.nix` sends it the
   tty1 rows (`plymouth update --status=losos:…`) and keeps drawing the text

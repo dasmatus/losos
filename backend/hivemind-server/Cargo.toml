@@ -3,7 +3,7 @@
 # lososd's build and process carry none of it (Turso alone is ~300 crates).
 [package]
 name = "losos-hivemind-server"
-version = "0.1.0"
+version.workspace = true
 edition = "2021"
 publish = false
 authors = ["Matus Mastena <shadiness9530+ou1rlygj@pm.me>"]

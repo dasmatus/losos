@@ -62,19 +62,14 @@ jobs:
         with:
           path: .ci
           sparse-checkout: |
+            .github/actions
             .github/scripts
             admin-ui/tui
       - uses: ./.github/actions/setup-nix
       # `losos --version` names the tag, as the `tui` job's build does.
-      - name: stamp the release tag
-        run: |
-          set -euo pipefail
-          if ! printf '%s' "$TAG" | grep -Eq '^v[0-9]+(\.[0-9]+)*$'; then
-            echo "::notice::${TAG} is not a release tag; losos says what nix/version.nix says"
-            exit 0
-          fi
-          sed -i "s/^\".*\"\$/\"${TAG}\"/" nix/version.nix
-          git add nix/version.nix
+      - uses: ./.ci/.github/actions/stamp-release
+        with:
+          tag: ${{ inputs.tag }}
       - name: build losos-static
         run: nix build .#losos-static -o result-tui -L
       - name: the static binary runs and links nothing

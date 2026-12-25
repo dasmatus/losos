@@ -14,8 +14,7 @@ let
     name: folder:
     buildRustPackage {
       pname = name;
-      version = "0.1.0";
-      inherit (rustWorkspace) src cargoDeps dontCargoUseSystemLibs;
+      inherit (rustWorkspace) src cargoDeps version dontCargoUseSystemLibs;
       buildAndTestSubdir = folder;
       doCheck = false;
       meta.mainProgram = name;

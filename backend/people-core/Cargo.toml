@@ -3,7 +3,7 @@
 # bytes are the caller's (backend/src/people.rs and its neighbours).
 [package]
 name = "losos-people-core"
-version = "0.1.0"
+version.workspace = true
 edition = "2021"
 publish = false
 authors.workspace = true

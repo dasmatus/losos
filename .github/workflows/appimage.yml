@@ -83,6 +83,7 @@ jobs:
         with:
           path: .ci
           sparse-checkout: |
+            .github/actions
             .github/scripts
             admin-ui/app/scripts
       - uses: oven-sh/setup-bun@v2
@@ -103,6 +104,11 @@ jobs:
             target
           key: appimage-${{ hashFiles('Cargo.lock', 'admin-ui/app/src-tauri/Cargo.lock') }}
           restore-keys: appimage-
+      # The crates' version is part of the build: the app sends its own in its
+      # user agent.
+      - uses: ./.ci/.github/actions/stamp-release
+        with:
+          tag: ${{ inputs.tag }}
       - name: the AppImage
         id: build
         working-directory: admin-ui/app

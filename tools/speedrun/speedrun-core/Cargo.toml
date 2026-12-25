@@ -4,7 +4,7 @@
 # halves live in the `speedrun` CLI crate, which is the only std part.
 [package]
 name = "speedrun-core"
-version = "0.1.0"
+version.workspace = true
 edition = "2021"
 publish = false
 authors = ["Matus Mastena <shadiness9530+ou1rlygj@pm.me>"]

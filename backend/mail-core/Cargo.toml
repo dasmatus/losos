@@ -4,7 +4,7 @@
 # I/O, and rPGP reads the keys there.
 [package]
 name = "losos-mail-core"
-version = "0.1.0"
+version.workspace = true
 edition = "2021"
 publish = false
 authors = ["Matus Mastena <shadiness9530+ou1rlygj@pm.me>"]

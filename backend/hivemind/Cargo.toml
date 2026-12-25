@@ -4,7 +4,7 @@
 # No I/O and no network; lososd and the registrar do that.
 [package]
 name = "losos-hivemind"
-version = "0.1.0"
+version.workspace = true
 edition = "2021"
 publish = false
 authors = ["Matus Mastena <shadiness9530+ou1rlygj@pm.me>"]

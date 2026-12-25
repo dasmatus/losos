@@ -68,10 +68,9 @@
 #                nix/tests/secure-boot.nix with a throwaway key.
 {
   pkgs,
-  # nix/version.nix, the release tag. Only the terminal client carries
-  # it; the crates, the SPA and the handbook keep their own package
-  # versions, so a release does not rebuild what the release job imports
-  # from its sibling jobs. flake.nix passes it; the tests that import this
+  # nix/version.nix, the release tag. The crates carry the same version in
+  # Cargo.toml (rust-workspace.nix); the SPA and the handbook keep their
+  # own package versions. flake.nix passes it; the tests that import this
   # file directly get the same file.
   version ? import ./version.nix,
   # losos-project/pm's source (the flake's `pm` input). The tests that
@@ -127,8 +126,7 @@ let
     }:
     pkgs.rustPlatform.buildRustPackage {
       inherit pname;
-      version = "0.1.0";
-      inherit (rustWorkspace) src cargoDeps dontCargoUseSystemLibs;
+      inherit (rustWorkspace) src cargoDeps version dontCargoUseSystemLibs;
       nativeBuildInputs = [
         (import ./wasm-bindgen.nix { inherit pkgs; lockFile = ../Cargo.lock; })
         pkgs.lld
@@ -223,8 +221,7 @@ let
     }:
     pkgs.rustPlatform.buildRustPackage {
       inherit pname;
-      version = "0.1.0";
-      inherit (rustWorkspace) src cargoDeps dontCargoUseSystemLibs;
+      inherit (rustWorkspace) src cargoDeps version dontCargoUseSystemLibs;
       nativeBuildInputs = [ pkgs.wasm-tools pkgs.lld ];
       env = pluginProfile;
       buildPhase = ''
@@ -443,8 +440,7 @@ images
 
   losos-ctl = buildRustPackage {
     pname = "losos-ctl";
-    version = "0.1.0";
-    inherit (rustWorkspace) src cargoDeps dontCargoUseSystemLibs;
+    inherit (rustWorkspace) src cargoDeps version dontCargoUseSystemLibs;
     buildAndTestSubdir = "backend";
     # No system deps: zbus speaks the D-Bus wire protocol natively, so there is
     # no libdbus to link against.
@@ -467,8 +463,7 @@ images
 
   losos-registrar = buildRustPackage {
     pname = "losos-registrar";
-    version = "0.1.0";
-    inherit (rustWorkspace) src cargoDeps dontCargoUseSystemLibs;
+    inherit (rustWorkspace) src cargoDeps version dontCargoUseSystemLibs;
     buildAndTestSubdir = "edge/registrar";
     # No system deps: rustls on aws-lc-rs builds its own C through the vendored
     # cmake crate, and nothing links openssl.
@@ -493,8 +488,7 @@ images
   # depend on the target, so it builds from the same workspace vendor.
   losos-registrar-static = pkgs.pkgsStatic.rustPlatform.buildRustPackage {
     pname = "losos-registrar-static";
-    version = "0.1.0";
-    inherit (rustWorkspace) src cargoDeps dontCargoUseSystemLibs;
+    inherit (rustWorkspace) src cargoDeps version dontCargoUseSystemLibs;
     buildAndTestSubdir = "edge/registrar";
     doCheck = false;
   };
@@ -504,8 +498,7 @@ images
   # (crates.json lists both speedrun crates), not inside this derivation.
   speedrun = buildRustPackage {
     pname = "speedrun";
-    version = "0.1.0";
-    inherit (rustWorkspace) src cargoDeps dontCargoUseSystemLibs;
+    inherit (rustWorkspace) src cargoDeps version dontCargoUseSystemLibs;
     buildAndTestSubdir = "tools/speedrun/speedrun";
     # Its release build as before the workspace: fat LTO and abort on panic,
     # which the workspace's profile cannot set for one package.
@@ -527,11 +520,10 @@ images
   # terminal) run via cargo test in CI's test job, as with the crates above.
   losos = buildRustPackage {
     pname = "losos";
-    version = "0.1.0";
-    inherit (rustWorkspace) src cargoDeps dontCargoUseSystemLibs;
+    inherit (rustWorkspace) src cargoDeps version dontCargoUseSystemLibs;
     buildAndTestSubdir = "admin-ui/tui";
     # `losos --version` and the About pane say the release (VERSION in
-    # admin-ui/tui/src/tui/panes.rs); without it they would say 0.1.0.
+    # admin-ui/tui/src/tui/panes.rs); without it they would lack the tag's v.
     env.LOSOS_VERSION = version;
     doCheck = false;
     # `bfs` is `losos bfs` (admin-ui/tui/src/main.rs reads the name it was
@@ -546,8 +538,7 @@ images
   # install line puts it: musl, no dynamic library.
   losos-static = pkgs.pkgsStatic.rustPlatform.buildRustPackage {
     pname = "losos-static";
-    version = "0.1.0";
-    inherit (rustWorkspace) src cargoDeps dontCargoUseSystemLibs;
+    inherit (rustWorkspace) src cargoDeps version dontCargoUseSystemLibs;
     buildAndTestSubdir = "admin-ui/tui";
     env.LOSOS_VERSION = version;
     doCheck = false;

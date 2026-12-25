@@ -1,7 +1,7 @@
 //! The version stamping contract, anchored against the tree.
 //!
 //! `backend/build.rs` reads the tag from `nix/version.nix` (or the
-//! `LOSOS_VERSION` environment, or Cargo.toml's counter when no nix tree is
+//! `LOSOS_VERSION` environment, or Cargo.toml's version when no nix tree is
 //! there) and generates `OUT_DIR/version.rs`, which src/version.rs includes
 //! as `VERSION`. This test re-parses `nix/version.nix` itself and demands
 //! the constant agree, so a build script that starts inventing versions or
