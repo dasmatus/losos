@@ -4,8 +4,12 @@ use crate::spec::Spec;
 use alloc::{format, string::String};
 
 fn line(efi: bool, engine: Engine) -> String {
+    line_of(efi, engine, r#","port":22201"#)
+}
+
+fn line_of(efi: bool, engine: Engine, port: &str) -> String {
     let text = format!(
-        r#"{{"name":"vm-1","source":{{"http":"https://a.example/x"}},"cpus":2,"memory_mib":2048,"disk_gib":20,"efi":{efi},"port":22201}}"#
+        r#"{{"name":"vm-1","source":{{"http":"https://a.example/x"}},"cpus":2,"memory_mib":2048,"disk_gib":20,"efi":{efi}{port}}}"#
     );
     let spec = Spec::parse(&text).expect("a spec");
     let paths = Paths::in_container();
@@ -41,6 +45,24 @@ fn a_machine_has_its_size_its_disks_and_one_way_in() {
     }
     assert_eq!(line.matches("hostfwd").count(), 1);
     assert!(!line.contains("pflash"));
+}
+
+#[test]
+fn a_machine_without_a_port_has_no_way_in() {
+    let line = line_of(false, Engine::Kvm, "");
+    assert!(!line.contains("hostfwd"), "{line}");
+    assert!(
+        line.contains("user,id=net,ipv6=off,net=10.0.3.0/24 -device"),
+        "{line}"
+    );
+}
+
+#[test]
+fn only_a_machine_that_asks_has_a_disk_of_tools_and_cannot_write_it() {
+    let with = line_of(false, Engine::Kvm, r#","tools":true"#);
+    let last = "seed.img -drive if=virtio,format=raw,readonly=on,file=/run/tools.img -netdev";
+    assert!(with.contains(last), "{with}");
+    assert!(!line(false, Engine::Kvm).contains("tools"));
 }
 
 #[test]

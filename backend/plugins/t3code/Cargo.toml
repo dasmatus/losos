@@ -1,0 +1,23 @@
+[package]
+name = "losos-plugin-t3code"
+description = "lososd plugin: the T3 Code runner's copies, the sign-in each waits for and the disks it left"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+authors.workspace = true
+license.workspace = true
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+losos-plugin.workspace = true
+losos-states.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+
+[package.metadata.losos]
+std-dependency = "losos-plugin, the SDK, links std"
+
+[lints]
+workspace = true

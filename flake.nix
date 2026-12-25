@@ -959,8 +959,7 @@
         losos-ask-ai = import ./nix/tests/ask-ai.nix { inherit pkgs; };
         losos-tag-ask = import ./nix/tests/tag-ask.nix { inherit pkgs; };
         losos-chat-bots = import ./nix/tests/chat-bots.nix { inherit pkgs; };
-        # Two boxes sharing a note and editing it together, apart and
-        # together again (nix/tests/mesh-collab.nix).
+        # Two boxes sharing a note, editing it together, apart and together again.
         losos-mesh-collab = import ./nix/tests/mesh-collab.nix { inherit pkgs; };
         losos-windows = import ./nix/tests/windows.nix { inherit pkgs; };
         # Apps as Swarm stacks of notshared's Docker, with no cluster: the
@@ -997,6 +996,7 @@
         losos-swarm-net = import ./nix/tests/swarm-net.nix { inherit pkgs; };
         losos-swarm-jobs = import ./nix/tests/swarm-jobs.nix { inherit pkgs; };
         losos-swarm-machines = import ./nix/tests/swarm-machines.nix { inherit pkgs; };
+        losos-t3code = import ./nix/tests/t3code.nix { inherit pkgs; };
         losos-cloud-image = import ./nix/tests/cloud-image.nix { inherit pkgs; };
         losos-swarm-lock = import ./nix/tests/swarm-lock.nix { inherit pkgs; };
         losos-swarm-move = import ./nix/tests/swarm-move.nix { inherit pkgs; };

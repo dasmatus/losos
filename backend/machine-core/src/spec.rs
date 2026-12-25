@@ -27,8 +27,14 @@ pub struct Spec {
     pub disk_gib: u64,
     #[serde(default)]
     pub efi: bool,
-    /// The port on this side that leads to the machine's port 80.
-    pub port: u16,
+    /// The port on this side that leads to the machine's port 80. Without
+    /// one there is no way in from here.
+    #[serde(default)]
+    port: Option<u16>,
+    /// Whether the box gives it a disk of tools, read-only
+    /// ([`crate::Paths::tools`]). Only the box itself asks for one.
+    #[serde(default)]
+    tools: bool,
     /// Run in software where there is no KVM. Slow; for trying it out.
     #[serde(default)]
     pub emulate: bool,
@@ -53,10 +59,21 @@ impl Spec {
         };
         ensure!(from.starts_with(scheme), "the image must be at {scheme}");
         ensure!(
-            spec.cpus > 0 && spec.memory_mib > 0 && spec.disk_gib > 0 && spec.port > 0,
-            "a machine needs a processor, memory, a disk and a port"
+            spec.cpus > 0 && spec.memory_mib > 0 && spec.disk_gib > 0,
+            "a machine needs a processor, memory and a disk"
         );
+        ensure!(spec.port != Some(0), "0 is no port");
         Ok(spec)
+    }
+
+    #[must_use]
+    pub fn port(&self) -> Option<u16> {
+        self.port
+    }
+
+    #[must_use]
+    pub fn tools(&self) -> bool {
+        self.tools
     }
 }
 

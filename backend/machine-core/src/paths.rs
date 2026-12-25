@@ -11,6 +11,7 @@ pub struct Paths {
     /// In memory, gone with the container.
     run: String,
     secret: String,
+    tools: String,
     firmware: String,
 }
 
@@ -22,6 +23,7 @@ impl Paths {
             disk: "/disk".into(),
             run: "/run/machine".into(),
             secret: "/run/secrets/user-data".into(),
+            tools: "/run/tools.img".into(),
             firmware: "/share/firmware".into(),
         }
     }
@@ -43,6 +45,12 @@ impl Paths {
     #[must_use]
     pub fn run(&self) -> &str {
         &self.run
+    }
+
+    /// The disk of tools of a machine that has one ([`crate::Spec::tools`]).
+    #[must_use]
+    pub fn tools(&self) -> &str {
+        &self.tools
     }
 
     /// The machine's disk, there once its image is fetched and checked.

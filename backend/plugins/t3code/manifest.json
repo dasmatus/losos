@@ -1,0 +1,15 @@
+{
+  "name": "t3code",
+  "description": "The T3 Code runner: where each copy stands, the code that signs it in, and the disks of copies the box no longer runs.",
+  "routes": [
+    { "method": "GET", "path": "/api/t3code" },
+    { "method": "POST", "path": "/api/t3code/remove", "maxBody": 1024 }
+  ],
+  "http": ["unix:${LOSOS_DOCKER_DIR:-/run/losos-docker}/mesh/docker.sock"],
+  "limits": { "memoryMiB": 64, "timeoutSecs": 60 },
+  "config": {
+    "machines": "${LOSOS_T3CODE_MACHINES:-}",
+    "blocked": "${LOSOS_T3CODE_BLOCKED:-}",
+    "docker": "${LOSOS_DOCKER_DIR:-/run/losos-docker}"
+  }
+}

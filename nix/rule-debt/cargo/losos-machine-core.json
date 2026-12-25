@@ -18,6 +18,6 @@
     "open-field": 2
   },
   "backend/machine-core/src/spec.rs": {
-    "open-field": 8
+    "open-field": 7
   }
 }

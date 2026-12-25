@@ -1,0 +1,40 @@
+extend type Query {
+  "The T3 Code runner: where each copy stands, the code that signs it in, and the disks it left."
+  t3code: T3Code! @route(is: "GET /api/t3code")
+}
+
+extend type Mutation {
+  "Delete the disk of a T3 Code copy the box no longer runs."
+  t3codeRemove(input: T3CodeRemoveInput!): T3CodeRemoved! @route(is: "POST /api/t3code/remove")
+}
+
+type T3Code {
+  enabled: Boolean!
+  "Why no copy runs: `sharing` when the box runs no machines, `mesh` when it is not in the mesh."
+  blocked: String
+  "Empty while the runner is off or blocked."
+  machines: [T3CodeMachine!]!
+  "The numbers of copies that left a disk here and are not set to run."
+  kept: [Int!]!
+}
+
+type T3CodeMachine {
+  number: Int!
+  "`starting`, `waiting` for a person to sign it in, `ready`, `failed` or `unavailable`."
+  state: String!
+  "The code to sign in with, while it waits."
+  code: String
+  "Where the code goes, already filled in."
+  url: String
+  "The last thing a copy that failed said."
+  problem: String
+}
+
+type T3CodeRemoved {
+  "The copy whose disk is gone."
+  removed: Int!
+}
+
+input T3CodeRemoveInput {
+  number: Int!
+}

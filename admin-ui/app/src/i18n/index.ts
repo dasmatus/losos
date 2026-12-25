@@ -50,8 +50,7 @@ import diagramsProps from "./diagrams-props";
 import look from "./look";
 import mail from "./mail";
 import mention from "./mention";
-import machineImages from "./machine-images";
-import machines from "./machines";
+import machines from "./machines-all";
 import manage from "./manage";
 import menu from "./menu";
 import moderation from "./moderation";
@@ -132,7 +131,7 @@ export const MESSAGES = {
   ...agents,
   ...details,
   ...report,
-  ...machineImages, ...machines,
+  ...machines,
   ...advanced,
   ...access,
   ...credentials,

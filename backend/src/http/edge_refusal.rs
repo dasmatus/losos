@@ -23,6 +23,20 @@ impl Refusal<'_> {
                 })),
             );
         }
+        // A feature that works only through an edge (`crate::edge::EdgeOnly`).
+        if let Some(why) = error.downcast_ref::<crate::edge::EdgeOnlyRefused>() {
+            tracing::warn!(
+                setting = why.setting(),
+                "refused: no edge gateway reachable"
+            );
+            return Some(
+                HttpResponse::build(StatusCode::CONFLICT).json(serde_json::json!({
+                    "error": why.to_string(),
+                    "edgeRequired": true,
+                    "setting": why.setting(),
+                })),
+            );
+        }
         // A setting only an edge serves, on a box built edgeless.
         if let Some(why) = error.downcast_ref::<crate::edge::EdgelessRefusal>() {
             tracing::warn!(setting = why.setting, "refused: this box is edgeless");

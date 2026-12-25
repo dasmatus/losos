@@ -6,6 +6,7 @@ mod browse;
 mod clusters;
 mod described;
 mod domain;
+mod edge_only;
 mod edgeless;
 mod gates;
 mod hold;
