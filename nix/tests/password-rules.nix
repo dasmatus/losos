@@ -14,17 +14,9 @@
 #   * a browser on the LAN shows them to the administrator and to whoever
 #     chooses a password, on a desktop and a phone, with nothing refused by
 #     the page's policy.
-#
-# With `before` (the admin pages and lososd from before a change, built by
-# the caller) the specialisation `before` runs them on the same box, for the
-# pull request's "before" pictures; the flake's check leaves it out.
-{
-  pkgs,
-  before ? null,
-}:
+{ pkgs }:
 
 let
-  inherit (pkgs) lib;
   lososPkgs = import ../packages.nix { inherit pkgs; };
   noLab = import ./admin-ui-without-lab.nix;
   screens = import ./screens { inherit pkgs; };
@@ -49,12 +41,6 @@ pkgs.testers.nixosTest {
           lososCtl = lososPkgs.losos-ctl;
         })
       ];
-      specialisation = lib.optionalAttrs (before != null) {
-        before.configuration.losos = {
-          admin.ui = lib.mkOverride 40 (noLab before.losos-admin-ui);
-          backend.package = lib.mkOverride 40 before.losos-ctl;
-        };
-      };
     };
 
     # A computer on the LAN. The browser runs in the test driver and reaches
@@ -89,7 +75,6 @@ pkgs.testers.nixosTest {
   };
 
   testScript = ''
-    BEFORE = ${if before == null then "False" else "True"}
     CAPTURE = "${capture}/bin/losos-capture"
   ''
   + withEmoji screens.handbookScript

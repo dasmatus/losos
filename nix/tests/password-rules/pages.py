@@ -59,26 +59,3 @@ if os.environ.get("LOSOS_HANDBOOK_SHOTS") == "1":
         call(SAVE, matus, wanted(script(*words), KEEPS))
         handbook_pictures(laptop, BASE, *MATUS, [rules_shot("password-rules", example(KEEPS))], proxy=PROXY)
     call(SAVE, matus, wanted(RULES, KEEPS))
-
-if BEFORE:
-    with subtest("the same pages from before this change"):
-        # The old pages read the old form, which the new box no longer sends.
-        box.succeed("/run/booted-system/specialisation/before/bin/switch-to-configuration test >&2")
-        box.succeed(f"printf %s {shlex.quote(json.dumps(OLD))} > {KEPT} && systemctl restart lososd.service")
-        box.wait_for_open_port(8082)
-        laptop.wait_until_succeeds(f"curl -sfk {BASE}/api/setup/claim", timeout=300)
-        capture("before", [
-            shot("rules", "/settings/users", "password-rule", [
-                {"click": at("password-rules-presets")},
-                {"waitFor": at("password-rules-preset-list")},
-                {"click": {"selector": "[data-testid=password-rules-preset-list] [data-option=prime] [data-slot=switch]"}},
-                {"click": at("password-rules-presets-done")},
-                {"click": at("password-rules-example")},
-                {"type": "Salmon-in-may-997"},
-                {"scroll": at("password-rules-save")},
-            ]),
-            shot("examples", "/settings/users", "password-rule", [
-                {"click": at("password-rules-presets")},
-                {"waitFor": at("password-rules-preset-list")},
-            ]),
-        ], MATUS)
