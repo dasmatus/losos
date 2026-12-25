@@ -76,7 +76,7 @@ cloud images have no stable address or come in an archive the importer cannot re
 
 A cloud image reads **cloud-init**, so the order form takes an optional
 `#cloud-config` document or script (up to 16 KiB) that the machine runs on its
-first start, for example to install an SSH key. The registrar never echoes it
+first start, for example to install an SSH key. The registrar never sends it
 back, since it may hold a password.
 
 ### Your own QCOW2
@@ -88,7 +88,8 @@ lock, and the edge checks it as it arrives:
 - it must start with the QCOW2 header, or the edge answers 415;
 - it must fit the edge's limit (`losos.edgeGateway.vms.uploadMaxGiB`, 32 GiB by
   default), or 413, and its virtual disk may be at most 512 GiB;
-- it must keep moving, since a minute without a byte drops it.
+- data must keep arriving: after a minute without a byte the upload is
+  cancelled.
 
 A box may keep three images. Each is stored on the edge under
 `/var/lib/losos-registrar/vm-images/`, mode 0600, and each replica that starts
@@ -103,18 +104,18 @@ firmware; Secure Boot is off either way.
 files there. The page says who will be able to read the image, and once you
 agree the box sends a copy to the edge, where the checks above apply to it.
 The box copies one image at a time and does so by itself, so you can close the
-page. **Stop** calls the copy off, and the edge deletes the part it had
+page. **Stop** cancels the copy, and the edge deletes the part it had
 received. When the copy is complete, the image is listed with your other
 images. The file in LosOS Cloud stays as it was, and later changes to it do
-not reach the copy. A copy does not survive a restart of the box or a rebuild,
-such as the nightly update: start it again afterwards.
+not reach the copy. A restart of the box or a rebuild, such as the nightly
+update, ends a copy: start it again afterwards.
 
 ## Replicas and the price
 
 A hosting box lists machines priced **per replica-month**, with the number of
-replicas it is willing to run (at most 16). A buyer picks a system, a name, a
-host's offer and a number of replicas (at most 10, and no more than the host
-has free), and pays the USDC invoice from the wallet on the Market pane.
+replicas it offers (at most 16). A buyer picks a system, a name, a host's offer
+and a number of replicas (at most 10, and no more than the host has free), and
+pays the USDC invoice from the wallet on the Market pane.
 
 Every replica on one edge has the same size: `losos.edgeGateway.vms.cpu` vCPU,
 `memoryMiB` of memory and `diskGiB` of disk (1, 2048 and 20 by default), or
@@ -152,19 +153,19 @@ is paid back.
 
 With `losos.edgeGateway.vms.domain` set, the edge's Traefik serves port 80 of the
 machines at `https://vm-<order>.<domain>`, spread over the replicas, with a
-certificate from Let's Encrypt. The requests travel through the hosting box's
+certificate from Let's Encrypt. The requests go through the hosting box's
 own tunnel to the edge, so the box opens no port for them. Without a domain
 the machines have no address.
 
 The Machines page shows each machine with the state of every replica
 (running, getting ready, stopped or failed) and its address, and asks again
-every 15 seconds while a replica is still on its way up.
+every 15 seconds while a replica is still starting.
 
 **When the month runs out** the edge scales every replica to zero
-(which presses the guest's power button and waits 80 seconds). Once the guest
-is off, its place goes back to the host's listing. The disks stay. They hold the buyer's data,
-and removing them is the operator's decision, as it is for a storage order's
-volume.
+(which sends the guest a power-button signal and waits 80 seconds). Once the
+guest is off, its place goes back to the host's listing. The disks stay. They
+hold the buyer's data, and removing them is the operator's decision, as it is
+for a storage order's volume.
 
 ## Hosting machines
 
@@ -179,10 +180,10 @@ Turning either switch off stops new rentals only. Machines that are already
 rented keep running and stay reachable until their rental ends.
 
 :::warning[Machines ignore the compute window]
-Machines run around the clock. Their services do not ask for the compute
+Machines run 24 hours a day. Their services do not require the compute
 window's node label, because a machine bought for a month cannot stop each
-morning. Offer only as many replicas as the box can carry next to its own
-work: Swarm refuses one that the box has no memory left for.
+morning. Offer only as many replicas as the box can run next to its own work:
+Swarm refuses one that the box has no memory left for.
 :::
 
 ### Nested virtualisation
@@ -211,7 +212,7 @@ losos.edge = {
 };
 ```
 
-The edge itself runs no machine. The registrar talks to the edge's own
+The edge itself runs no machine. The registrar connects to the edge's own
 `docker-mesh` daemon, the Swarm's manager, over its Unix socket.
 
 For `domain`, point a wildcard DNS record (`*.vms.example.net`) at the edge.
@@ -235,11 +236,11 @@ On the box (Bearer-authed, behind the LAN-only guard):
 | `DELETE /api/vms/images/cloud?id=` | Stop that copy, or dismiss it once it ended    |
 
 On the edge, beside the rest of `/market/*`: `GET /market/vm-images` (public,
-like the shelf), `POST /market/vms/status`, `POST /market/vm-images/ticket`,
-`POST /market/vm-images/remove`, and the two transfer routes
-`PUT /market/vm-images/upload/<ticket>` and
-`GET /market/vm-images/fetch/<token>`, which take capabilities rather than a
-tenant token and are limited to four transfers at a time.
+like the list of offers), `POST /market/vms/status`, `POST
+/market/vm-images/ticket`, `POST /market/vm-images/remove`, and the two
+transfer routes `PUT /market/vm-images/upload/<ticket>` and `GET
+/market/vm-images/fetch/<token>`, which take capabilities rather than a tenant
+token and are limited to four transfers at a time.
 
 ## Safety properties
 
@@ -260,10 +261,10 @@ tenant token and are limited to four transfers at a time.
   everyone who may use the Machines page sees its name and can stop the copy.
 - An image goes only to the edge that proved itself to the box: the box checks
   the edge's TLS key again on every upload.
-- The upload ticket travels to curl in a temporary file, not on its command
+- The upload ticket is passed to curl in a temporary file, not on its command
   line.
 - Nothing the registrar does deletes a buyer's disk.
-- The guest is walled in twice: by KVM, and by a container with a read-only
+- The guest is isolated twice: by KVM, and by a container with a read-only
   root, where QEMU has no capability, its own system call filter and a user no
   other process has.
 - A guest reaches the internet and not the hosting box, its home network or
@@ -282,4 +283,4 @@ tenant token and are limited to four transfers at a time.
   what cloud-init sets up.
 - No live migration: a replica runs on the box it was sold on.
 - No snapshots, no resizing a running machine, no choice of size per order.
-- No way for two replicas of one order to talk to each other.
+- No way for two replicas of one order to connect to each other.

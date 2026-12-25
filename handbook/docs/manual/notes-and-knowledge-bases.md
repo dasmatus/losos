@@ -20,7 +20,7 @@ published as a knowledge base: a site that people read in a browser.
   made the first time you open it.
 - The arrow beside **Notes** in the sidebar unfolds the folder there: its
   graph, its tags, its folders and its notes. It is on every page of the
-  box, so a note is one click away from anywhere.
+  box, so you can open a note from any page with one click.
 - Right-click any folder in **Files** and choose **Open as notes**.
 - Click a `.note` or `.md` file in **Files**. It opens in its vault: the nearest folder
   above it with an `.obsidian` folder inside, as Obsidian finds a vault, or
@@ -48,13 +48,13 @@ same as in LosOS Office's documents:
 `<kbd>`, `<sub>`, `<sup>`, `<mark>`, `<u>`, `<s>`, `<small>`, `<abbr>` and
 `<br />` work as in HTML.
 
-A note never runs code. MDX would let a file carry JavaScript, so Notes
+A note never runs code. MDX would let a file contain JavaScript, so Notes
 refuses all of it: `{…}` expressions, `import` and `export` lines,
 `<script>`, event handlers such as `onClick`, `javascript:` links, and any
-tag or component not in the table. What a note asked for and did not get
-is listed above it with its line, and the rest of the note is drawn. A
+tag or component not in the table. What Notes refused in a note is listed above
+it with its line, and the rest of the note is drawn. A
 `.note` that is not valid MDX, such as one with a component left open, is
-drawn as Markdown with the line that broke it.
+drawn as Markdown, and the line with the error is shown.
 
 `.md` notes stay Markdown and keep working as before. **Convert to .note**,
 above a `.md` note, makes it a `.note` that reads the same: braces and
@@ -68,7 +68,7 @@ name a note without its ending, so they keep working. Obsidian opens only
 
 ![LosOS Cloud Notes with the note Home open: Notes unfolded under Cloud in the sidebar, with the graph, the tags, the folders and the notes; in the middle the note's properties, a callout, a This week checklist and a Beds table; on the right the local graph, Linked here, Links to, Not written yet and Outline.](../img/notes-open.png)
 
-Both kinds of Markdown people write are understood, in `.note` and `.md`
+Both kinds of Markdown people write are supported, in `.note` and `.md`
 files alike:
 
 - GitHub's: tables, task lists, ~~strikethrough~~, footnotes, links that
@@ -132,10 +132,10 @@ does. Without both, the menu item is not there and the sites are off.
 3. Press **Publish**. The window shows the site's address, for example
    `https://<name>.local/kb/kitchen-garden/`.
 
-The site follows the folder. A note you change or add shows there at once.
-Each note gets its own address, such as `/kb/kitchen-garden/Tomatoes`.
-Readers get the same links, embeds, search, graph and mind map, and nothing
-to change the notes with.
+The site updates when the folder changes. A note you change or add shows
+there at once. Each note gets its own address, such as
+`/kb/kitchen-garden/Tomatoes`. Readers get the same links, embeds, search, graph
+and mind map, and nothing to change the notes with.
 
 Left out of the site:
 
@@ -144,7 +144,7 @@ Left out of the site:
 - anything outside the folder.
 
 To change the title or who can read it, right-click the folder again and
-choose **Knowledge base**. **Stop publishing** takes the site down; the
+choose **Knowledge base**. **Stop publishing** removes the site; the
 notes stay in your files.
 
 If the box stops sharing or leaves the mesh, every site stops answering.

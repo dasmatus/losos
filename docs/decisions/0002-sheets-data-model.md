@@ -4,12 +4,11 @@ Status: accepted
 
 ## Context
 
-LosOS Sheets is meant to remove the line between a spreadsheet and a
-database: editing a cell is a database write, and a database change is
-visible in the grid. It needs an MDX cell type, an Excel import path and a
-single file an owner can move between boxes. The appliance builds offline
-from one lockfile per crate, has little memory for builds, and treats every
-document from outside as hostile.
+LosOS Sheets is meant to be a spreadsheet and a database at once: editing a
+cell is a database write, and a database change is visible in the grid. It
+needs an MDX cell type, an Excel import path and a single file an owner can
+move between boxes. The appliance builds offline from one lockfile per crate,
+has little memory for builds, and treats every document from outside as untrusted.
 
 The `libsql` and `turso` crates are in no lockfile and no local cargo cache
 in this tree. Bundled `rusqlite` 0.42 already writes the SQLite file format
@@ -47,19 +46,19 @@ local gain.
 - "Turso-based" here means the on-disk libSQL/SQLite format, not a Turso
   network client. A remote sync would be an additional transport beside
   this store, not a change to the file format.
-- A new Rust crate (`backend/sheets-core`) joins `crates.json`, with its
+- A new Rust crate (`backend/sheets-core`) is added to `crates.json`, with its
   own lock and Nix wasm package. `losos-sheets` itself is a second binary
   of the existing `backend` crate, so the service ships with lososd and
   adds no second vendored dependency set.
 - `.xls` formulas arrive as cached values. Owners who need the formulas
   translated save the file as `.xlsx` before importing.
 - Every workbook write is a SQL statement with bound parameters; the
-  limits on rows, fields, cell size and import size are part of the
-  service's security surface and are asserted in tests.
+  limits on rows, fields, cell size and import size are part of the service's
+  security and are asserted in tests.
 
 ## What would change it
 
 A locally vendored `libsql` crate with a small build could replace
 `rusqlite` without changing the file format. A second, distinct MDX
-sanitizer in JavaScript would break the one-sanitizer promise and should
+sanitizer in JavaScript would mean two sanitizers instead of one and should
 not be added.

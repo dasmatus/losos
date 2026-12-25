@@ -30,11 +30,11 @@ pub struct Spec {
     /// The port on this side that leads to the machine's port 80. Without
     /// one there is no way in from here.
     #[serde(default)]
-    pub port: Option<u16>,
+    port: Option<u16>,
     /// Whether the box gives it a disk of tools, read-only
     /// ([`crate::Paths::tools`]). Only the box itself asks for one.
     #[serde(default)]
-    pub tools: bool,
+    tools: bool,
     /// Run in software where there is no KVM. Slow; for trying it out.
     #[serde(default)]
     pub emulate: bool,
@@ -64,6 +64,16 @@ impl Spec {
         );
         ensure!(spec.port != Some(0), "0 is no port");
         Ok(spec)
+    }
+
+    #[must_use]
+    pub fn port(&self) -> Option<u16> {
+        self.port
+    }
+
+    #[must_use]
+    pub fn tools(&self) -> bool {
+        self.tools
     }
 }
 

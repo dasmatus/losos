@@ -9,7 +9,7 @@ The overview page has a **board** of widgets, small tiles that each show
 one thing about the box. **Add a widget** opens the gallery, which has
 three kinds.
 
-| Kind                     | Where it lives     | Can it run code?                 | How it gets the box's readings                       |
+| Kind                     | Where it is stored     | Can it run code?                 | How it gets the box's readings                       |
 | ------------------------ | ------------------ | -------------------------------- | ---------------------------------------------------- |
 | **Built-in**             | in the system      | yes, compiled into the admin page | directly                                             |
 | **Built from readings**  | in this browser    | no                               | one reading, a few expressions in a small language    |
@@ -19,11 +19,11 @@ three kinds.
 
 Five ship with the box. **Answering** shades a year of days by how much of
 each day the box answered. **Room** shows disk in use and the reserve.
-**Sharing** sets hours lent against hours kept. **Apps** shows which apps
+**Sharing** compares hours lent with hours kept. **Apps** shows which apps
 answered just now. **Changes** lists the settings changes applied, newest
 first. Each draws in one of four shapes: heatmap, number, bar or list.
-Built-ins are part of the admin page's own code and arrive with system
-updates.
+Built-ins are part of the admin page's own code and are updated with the
+system.
 
 ![The widget gallery: the built-in widgets, Build one and Write one.](../img/widget-gallery.png)
 
@@ -33,27 +33,26 @@ updates.
 publishes, such as room on the disk, the mesh window or the settings, and a
 shape. Then you write what to show with short expressions such as
 `m.free / m.total`. **Build one** checks and previews the widget before you
-keep it. The widget lives in the browser you made it in. It changes nothing
-on the box and cannot reach the network, the page or anything but its one
-reading. That also limits it. It cannot branch across readings, loop, or
-remember anything between runs.
+keep it. The widget is stored in the browser you made it in. It changes
+nothing on the box and cannot reach the network, the page or anything but its
+one reading. That also limits it. It cannot branch across readings, loop, or
+keep a value between runs.
 
 ![Build one: a reading, a shape, the expression to show and a preview of the tile.](../img/widget-build-one.png)
 
 ## Written by hand
 
 **Write one** takes HTML, style and script of your own, in a few files:
-`index.html` and the stylesheets, scripts, pictures and data it links by
-name. The box stores the widget, so every browser that opens the box sees
-it. It is listed on
-**Settings → Look**, where you can edit and delete it.
+`index.html` and the stylesheets, scripts, pictures and data it links by name.
+The box stores the widget, so every browser that opens the box shows it. It is
+listed on **Settings → Look**, where you can edit and delete it.
 
 ![Write one: the source of a hand-written widget beside its live preview in the sandboxed frame.](../img/widget-write-one.png)
 
-A hand-written widget runs inside a sandboxed frame. The frame is an origin
-of its own, with no access to the admin pages, the admin key or the box's
-API. The widget talks to the box through a small `losos` object the frame
-provides:
+A hand-written widget runs inside a sandboxed frame. The frame is an origin of
+its own, with no access to the admin pages, the admin key or the box's API.
+The widget sends its requests to the box through a small `losos` object the
+frame provides:
 
 | Call                        | What it gives                                                                 |
 | --------------------------- | ----------------------------------------------------------------------------- |

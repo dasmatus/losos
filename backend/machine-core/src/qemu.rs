@@ -82,7 +82,7 @@ impl Qemu<'_> {
         let seed = self.paths.seed();
         let drive = format!("if=virtio,format=raw,readonly=on,file={seed}");
         add(["-drive".into(), drive]);
-        if self.spec.tools {
+        if self.spec.tools() {
             // The third, so /dev/vdc in the guest. As a `-device` it would
             // come first, and the firmware would try to boot from it.
             let file = self.paths.tools();
@@ -94,7 +94,7 @@ impl Qemu<'_> {
         // LAN, so only the box's own tunnel gets through.
         // The guest's network is not QEMU's usual 10.0.2.0/24: that is pasta's,
         // and a guest would look for whoever calls from there beside itself.
-        let way_in = self.spec.port.map_or_else(String::new, |port| {
+        let way_in = self.spec.port().map_or_else(String::new, |port| {
             format!(",hostfwd=tcp:0.0.0.0:{port}-:80")
         });
         let net = format!("user,id=net,ipv6=off,net=10.0.3.0/24{way_in}");
