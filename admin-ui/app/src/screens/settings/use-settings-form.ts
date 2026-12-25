@@ -587,7 +587,7 @@ export function useSettingsForm(): SettingsForm {
     void runRebuild(() => postApply(body), "settings.form.applyingYours", (error) =>
       error instanceof ApiError && error.status === 409 && error.edgeless
         ? "edgeless"
-        : turnsOnMesh && error instanceof ApiError && error.status === 409
+        : error instanceof ApiError && error.status === 409 && (turnsOnMesh || error.edgeRequired)
           ? "sharing-refused"
           : "apply-fails",
     );

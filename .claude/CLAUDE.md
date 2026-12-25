@@ -821,6 +821,21 @@ one hash, `installFor "<package>"`, the `nodeModules` passthru); `nix/tests/admi
   at a time, and the edge keeps it unencrypted.
   `nix/tests/cloud-image.nix` boots an edge and a box for it.
   `nix/tests/swarm-machines.nix` boots one and tries to get out of it.
+- T3 Code (`modules/t3code.nix`, `modules/t3code/`, `losos.t3code.*`, off by
+  default): the same runner for the owner's own machines, `losos.t3code.machines`
+  of them, each a unit `losos-t3code-<n>` that is a `docker run` on
+  docker-mesh and not a Swarm service, since a worker cannot make one. Needs
+  `vmHost` and the mesh, and an edge in reach to be turned on
+  (`backend/edge-core/src/edge_only.rs`, 409 `edgeRequired`). The guest is Debian 13's cloud image, fetched at the
+  first start, whose cloud-init runs `npx t3 connect` as `coder`; Codex and
+  OpenCode come on a read-only disk (`modules/t3code/tools.nix`), and Claude
+  Code, which LosOS may not carry, is downloaded at each boot. The runner
+  gets no `port`, so nothing reaches in. The sign-in code is on the guest's
+  console: it stays in Docker's log and the unit's stdout is null, or it
+  would be in the journal. `backend/plugins/t3code` (`/api/t3code`) reads it
+  there, takes only `XXXX-XXXX` from the untrusted guest and makes the URL
+  itself, and deletes the disk of a machine no longer configured; nothing
+  else ever does. `nix/tests/t3code.nix` boots two with a stand-in guest.
 - `nix/fast-build.nix`: every Rust binary links with lld and compiles
   through ccache and sccache, in shells and in `nix build` alike.
 - CI is `.github/workflows/ci.yml`, kept in step with `devenv.nix` by hand.
