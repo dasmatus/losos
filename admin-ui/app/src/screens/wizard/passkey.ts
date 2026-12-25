@@ -188,11 +188,8 @@ export interface PasskeyFinishResponse {
 
 // ── Transport ─────────────────────────────────────────────────────────────
 
-/* The same rules as ./api.ts' `authedJson`, and for the same reason: a 401
- * evicts the stored admin token so the shell's unlock dialog reappears.
- * Duplicated rather than imported because ./api.ts keeps its transport
- * private, and both files are small enough that a shared one would be a third
- * file to keep in step. */
+/* A 401 evicts the stored admin token, so the shell's unlock dialog
+ * reappears. */
 async function authedJson<T>(path: string, body: unknown, signal?: AbortSignal): Promise<T> {
   const headers: Record<string, string> = { "Content-Type": "application/json" };
   const token = getToken();

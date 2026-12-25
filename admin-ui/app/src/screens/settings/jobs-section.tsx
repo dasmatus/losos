@@ -42,7 +42,7 @@ export function JobsSection({ locked }: { locked: boolean }) {
 
   if (own === null) return null;
   const view = { boxes: own.boxes, rules: rented?.rules ?? null };
-  const jobs = [...own.jobs, ...(rented?.jobs ?? [])].sort((one, other) => other.createdAt - one.createdAt);
+  const jobs = [...(own.jobs ?? []), ...(rented?.jobs ?? [])].sort((one, other) => other.createdAt - one.createdAt);
   const none = (view.boxes ?? []).length === 0 && view.rules === null;
   // The edge may still be about to say that it runs jobs.
   const nowhere = none && rented !== null;

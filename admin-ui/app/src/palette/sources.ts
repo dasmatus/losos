@@ -2,7 +2,8 @@ import * as React from "react";
 import { isAbort, isUnauthorized } from "@/lib/api";
 import { isNote } from "@/notes/links";
 import { listWorkbooks, type Workbook } from "@/sheets/api";
-import { authedGet, isRecord, nonEmptyString, notPresent } from "@/screens/settings/http";
+import { cloudListFolder, cloudSearchText, reposList, reposSearchCode } from "@/graph/box/search";
+import { isRecord, nonEmptyString, notPresent } from "@/screens/settings/http";
 
 export { issueHref, searchIssues, type TrackerIssue } from "@/lib/issues";
 
@@ -77,7 +78,7 @@ function blockedReason(value: unknown): Blocked {
 
 /** GET /api/cloud/files?q= : `{available, reason, entries: [...]}`. */
 export async function searchFiles(query: string, signal: AbortSignal): Promise<Answer<CloudFile>> {
-  const body = await authedGet(`/api/cloud/files?q=${encodeURIComponent(query)}`, { signal });
+  const body = await cloudListFolder<unknown>({ q: query }, { signal });
   if (!isRecord(body)) return { items: [] };
   if (body["available"] === false) return { blocked: blockedReason(body["reason"]) };
   const items: CloudFile[] = [];
@@ -94,8 +95,7 @@ export async function searchFiles(query: string, signal: AbortSignal): Promise<A
 
 /** GET /api/repos/repos?q= : `{available, reason, repos: [...]}`. */
 export async function searchRepos(query: string, signal: AbortSignal): Promise<Answer<GitRepo>> {
-  const url = query.length > 0 ? `/api/repos/repos?q=${encodeURIComponent(query)}` : "/api/repos/repos";
-  const body = await authedGet(url, { signal });
+  const body = await reposList<unknown>(query.length > 0 ? { q: query } : {}, { signal });
   if (!isRecord(body)) return { items: [] };
   if (body["available"] === false) return { blocked: blockedReason(body["reason"]) };
   const items: GitRepo[] = [];
@@ -117,7 +117,7 @@ function snippetOf(value: unknown): string[] {
 
 /** GET /api/cloud/text?q= : `{available, reason, partial, hits: [...]}`. */
 export async function searchCloudText(query: string, signal: AbortSignal): Promise<Answer<CloudText>> {
-  const body = await authedGet(`/api/cloud/text?q=${encodeURIComponent(query)}`, { signal });
+  const body = await cloudSearchText<unknown>({ q: query }, { signal });
   if (!isRecord(body)) return { items: [] };
   if (body["available"] === false) return { blocked: blockedReason(body["reason"]) };
   const items: CloudText[] = [];
@@ -132,7 +132,7 @@ export async function searchCloudText(query: string, signal: AbortSignal): Promi
 
 /** GET /api/repos/text?q= : `{available, reason, hits: [...]}`. */
 export async function searchGitText(query: string, signal: AbortSignal): Promise<Answer<GitText>> {
-  const body = await authedGet(`/api/repos/text?q=${encodeURIComponent(query)}`, { signal });
+  const body = await reposSearchCode<unknown>({ q: query }, { signal });
   if (!isRecord(body)) return { items: [] };
   if (body["available"] === false) return { blocked: blockedReason(body["reason"]) };
   const items: GitText[] = [];

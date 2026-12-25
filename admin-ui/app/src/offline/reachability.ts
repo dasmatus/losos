@@ -2,7 +2,7 @@
  *
  * navigator.onLine only says whether the device has a network; a laptop on a
  * Wi-Fi without the box, or a box that is off, still reads online. So the box
- * is asked: GET /api/me with cache: no-store. Any HTTP answer, even a 401,
+ * is asked: GET /api/health with cache: no-store. Any HTTP answer, even a 401,
  * means the box is reachable. Only a failed request (or none within the
  * timeout) means it is not.
  *
@@ -12,7 +12,7 @@
 
 export type Reach = "unknown" | "online" | "offline";
 
-const PROBE = "/api/me";
+const PROBE = "/api/health";
 const TIMEOUT_MS = 4000;
 const RETRY_MS = 30_000;
 

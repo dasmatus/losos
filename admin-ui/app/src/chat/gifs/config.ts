@@ -3,6 +3,7 @@
  * once per page; every message and the composer read the same answer. */
 
 import * as React from "react";
+import { chatStatus } from "@/graph/box/chat";
 
 export interface GiphySettings {
   key: string;
@@ -22,8 +23,8 @@ let asked: Promise<ChatGifs> | null = null;
 
 /** The box's GIF settings; none when chat cannot say. */
 export function chatGifs(): Promise<ChatGifs> {
-  asked ??= fetch("/api/chat", { cache: "no-store", credentials: "same-origin" })
-    .then(async (response) => (response.ok ? ((await response.json()) as { gifs?: ChatGifs }).gifs ?? none() : none()))
+  asked ??= chatStatus<{ gifs?: ChatGifs | null }>({ anonymous: true })
+    .then((view) => view.gifs ?? none())
     .catch(() => none());
   return asked;
 }

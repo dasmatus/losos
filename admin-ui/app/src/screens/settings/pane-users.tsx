@@ -202,10 +202,10 @@ export function UsersPane({ locked }: { locked: boolean }) {
     <>
       <PeopleSection view={state.view} people={people} disabled={locked || people.busy} />
       <RoleTableSection />
-      {state.view.roles !== undefined && (
+      {state.view.roles != null && (
         <CustomRolesSection view={state.view} people={people} disabled={locked || people.busy} />
       )}
-      {state.view.rules !== undefined && (
+      {state.view.rules != null && (
         <RulesSection rules={state.view.rules} people={people} disabled={locked || people.busy} />
       )}
       <PasswordRulesSection disabled={locked || people.busy} />
@@ -354,13 +354,11 @@ function PeopleSection({
                   </Button>
                 </div>
               )}
-              {"age" in person && (
-                <div className="flex flex-wrap justify-end gap-2 pt-0.5">
-                  <Button size="sm" variant="ghost" disabled={disabled} data-testid="users-age-edit" onClick={() => setAging(person)}>
-                    {t("pictures.age.edit")}
-                  </Button>
-                </div>
-              )}
+              <div className="flex flex-wrap justify-end gap-2 pt-0.5">
+                <Button size="sm" variant="ghost" disabled={disabled} data-testid="users-age-edit" onClick={() => setAging(person)}>
+                  {t("pictures.age.edit")}
+                </Button>
+              </div>
               {!you && (person.picture != null || person.banner != null) && (
                 <div className="flex flex-wrap justify-end gap-2 pt-0.5">
                   {(["picture", "banner"] as const)

@@ -4,7 +4,7 @@
 
 import assert from './assert.ts';
 import type { Page } from 'playwright';
-import { launch, runner, serve, SHELL_ME, shellRoutes } from './harness.ts';
+import { launch, runner, serve, shellRoutes } from './harness.ts';
 
 const { origin, close: closeServer } = await serve({ csp: true });
 const browser = await launch();
@@ -45,16 +45,16 @@ await check('an answer that lands after the network went leaves the banner up', 
   await page.waitForLoadState('networkidle');
   // The network comes back, which asks the box, and goes before it answers.
   const late = Promise.withResolvers<void>();
-  await page.route('**/api/me', async (route) => {
+  await page.route('**/api/health', async (route) => {
     await late.promise;
-    await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(SHELL_ME) });
+    await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ok: true }) });
   });
-  const asked = page.waitForRequest('**/api/me');
+  const asked = page.waitForRequest('**/api/health');
   await plug(page, true);
   await asked;
   await plug(page, false);
   await banner(page).waitFor();
-  const answered = page.waitForResponse('**/api/me');
+  const answered = page.waitForResponse('**/api/health');
   late.resolve();
   await answered;
   await page.waitForTimeout(300);

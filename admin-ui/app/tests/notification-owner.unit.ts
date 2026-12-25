@@ -6,6 +6,7 @@
  */
 
 import assert from './assert.ts';
+import { bridgeFetch } from './graph-bridge.ts';
 
 class Shelf {
   readonly kept = new Map<string, string>();
@@ -26,6 +27,7 @@ Object.assign(globalThis, {
       ? Response.json({ error: 'unauthorized' }, { status: 401 })
       : Response.json({ name: here, displayName: here, groups: [], admin: false, spareKey: false, sections: [] }),
 });
+await bridgeFetch(fetch);
 local.setItem('losos.notificationCentre.v1', JSON.stringify({ dnd: false, entries: [] }));
 
 const { loadMe, saveToken, signOut } = await import('../src/lib/api.ts');

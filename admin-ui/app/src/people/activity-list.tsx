@@ -35,7 +35,7 @@ function Line({ item }: { item: Happening }) {
           <span className="min-w-0 flex-1 truncate text-[13px]">{item.title}</span>
           {item.at !== null && <span className="shrink-0 text-[11.5px] text-muted">{ago(item.at, locale)}</span>}
         </span>
-        {item.detail !== undefined && <span className="block truncate text-[12px] text-muted">{item.detail}</span>}
+        {item.detail != null && <span className="block truncate text-[12px] text-muted">{item.detail}</span>}
       </a>
     </li>
   );

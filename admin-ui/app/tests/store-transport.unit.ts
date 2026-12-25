@@ -1,6 +1,7 @@
 /* The app-store typed client must use lososd, not invented fixture data. */
 
 import assert from './assert.ts';
+import { bridgeFetch } from './graph-bridge.ts';
 import { listStoreMcps } from '../src/store/api.ts';
 
 let requested = false;
@@ -21,7 +22,7 @@ const fetchStub: typeof fetch = (input, init) => {
   );
 };
 
-globalThis.fetch = fetchStub;
+await bridgeFetch(fetchStub);
 
 const result = await listStoreMcps();
 

@@ -30,7 +30,7 @@ export const DOMAINS_RECHECK_MS = 30000;
 
 export type DomainsState =
   | { kind: "loading" }
-  | { kind: "unavailable"; reason?: "noOfficialEdge" }
+  | { kind: "unavailable"; reason?: "noOfficialEdge" | null }
   | { kind: "failed"; message: string }
   | {
       kind: "ready";
@@ -100,7 +100,7 @@ export function useDomains(enabled: boolean): DomainsData {
   const waiting =
     state.kind === "ready" &&
     (state.domains.some((d) => d.status === "waiting" || (state.wallet !== null && d.wallet === null)) ||
-      (state.wallet?.published !== undefined &&
+      (state.wallet?.published != null &&
         state.names.some((name) => state.wallet?.published?.[name] !== "found")));
   React.useEffect(() => {
     if (!enabled || !waiting) return;

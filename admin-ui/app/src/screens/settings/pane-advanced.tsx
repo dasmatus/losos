@@ -314,7 +314,7 @@ function OptionRow({
   const onPane = ON_PANE[option.name];
   const elsewhere = onPane !== undefined || featurePaneOwns(option);
   const editable = !option.readOnly && owned === undefined && !elsewhere;
-  const gated = option.needs !== undefined && !draftOn(form, option.needs);
+  const gated = option.needs != null && !draftOn(form, option.needs);
 
   const badges = (
     <span className="mt-1 flex flex-wrap gap-1.5">
@@ -342,7 +342,7 @@ function OptionRow({
         {" · "}
         {t("advanced.row.running", { text: describe(option.editor, option.current, t) })}
       </span>
-      {gated && option.needs !== undefined && (
+      {gated && option.needs != null && (
         <span className="mt-1 block text-[12.5px] text-warn" data-testid="option-needs">
           {option.needs === "sharingMyStorage"
             ? t("advanced.needs.sharingMyStorage")

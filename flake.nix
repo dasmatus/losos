@@ -895,8 +895,7 @@
         # commits, drawn with JavaScript on and off, and the editor beside
         # the page, with the pull request's pictures (nix/tests/pages.nix).
         losos-pages = import ./nix/tests/pages.nix { inherit pkgs; };
-        # Settings › Logs: the journal, its redaction and the page that works
-        # while lososd is down (nix/tests/logs.nix).
+        # Settings › Logs: the redacted journal, also while lososd is down.
         losos-logs = import ./nix/tests/logs.nix { inherit pkgs; };
         # The Mesh page while the box has paused sharing for want of an edge,
         # with the pull request's pictures (nix/tests/sharing-pause.nix).
@@ -913,6 +912,7 @@
         losos-network-wait = import ./nix/tests/network-wait.nix { inherit pkgs; };
         losos-app-sign-in = import ./nix/tests/app-sign-in.nix { inherit pkgs; };
         losos-graphql = import ./nix/tests/graphql.nix { inherit pkgs; };
+        losos-graphql-pages = import ./nix/tests/graphql-pages.nix { inherit pkgs; };
         # Your apps: Chromium on a laptop asks the box for an app, watches it
         # written, uses it and saves it, keeps every screen (app-builder.nix).
         losos-app-builder = import ./nix/tests/app-builder.nix { inherit pkgs; };

@@ -32,14 +32,14 @@ export interface StoreItem {
   /** Who published it. */
   publisher: string;
   /** True when the source has checked it; absent or false when nobody has. */
-  verified?: boolean;
+  verified?: boolean | null;
   /** Free-form grouping ("productivity", "databases", …), when the source has one. */
-  category?: string;
+  category?: string | null;
   /** What installing needs: a package reference, repo URL, image reference, …
    *  Passed back in StoreInstallRequest.itemId context to the backend. */
   installRef: string;
   /** Icon to show, when the source has one. */
-  iconUrl?: string;
+  iconUrl?: string | null;
 }
 
 // ── Lists ──────────────────────────────────────────────────────────────────
@@ -47,18 +47,18 @@ export interface StoreItem {
 /** A list answer from GET /api/store/{mcps,services,skills}. */
 export interface StoreList {
   /** Which catalog this list is from; absent on a merged list. */
-  kind?: StoreKind;
+  kind?: StoreKind | null;
   items: StoreItem[];
   /** Total matches before paging; items.length when nothing pages. */
   total: number;
   /** More sources are still being read in the background: ask again. */
-  refreshing?: boolean;
+  refreshing?: boolean | null;
   /** The sources that did not load, by name. */
-  unread?: string[];
+  unread?: string[] | null;
   /** On the MCP list: the connection gate add-ons need. */
-  gate?: import("./gate").StoreGate;
+  gate?: import("./gate").StoreGate | null;
   /** On the services list: the accounts a service may run as now. */
-  runAs?: import("@/lib/api").AppRunAs[];
+  runAs?: import("@/lib/api").AppRunAs[] | null;
 }
 
 // ── Installing ─────────────────────────────────────────────────────────────
@@ -99,19 +99,19 @@ export interface StoreInstalled {
   installRef: string;
   target: StoreInstallTarget;
   /** Which assistant, when target is "assistant". */
-  assistantSlug?: string;
+  assistantSlug?: string | null;
   /** Values it was installed with. */
   values?: Record<string, unknown>;
   /** ISO-8601 time it was installed. */
   installedAt: string;
   /** A template's LosOS Cloud account; the box lists it only to them. */
-  cloudUser?: string;
+  cloudUser?: string | null;
   /** A template's copy in LosOS Cloud, from the install's answer. */
   cloudPath?: string;
   /** Whether a copy was there already and was kept. */
   keptExisting?: boolean;
   /** The account a service runs as; absent on anything else. */
-  runAs?: import("@/lib/api").AppRunAs;
+  runAs?: import("@/lib/api").AppRunAs | null;
 }
 
 /** Answer from GET /api/store/installed. */

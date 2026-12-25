@@ -768,7 +768,7 @@ function ModelRow({
         <div className="flex shrink-0 items-center gap-2">
           {status}
           {!running && (
-            <Button size="sm" variant={open ? "secondary" : "primary"} disabled={locked || (!enough && model.group === undefined)} onClick={onOpen}>
+            <Button size="sm" variant={open ? "secondary" : "primary"} disabled={locked || (!enough && model.group == null)} onClick={onOpen}>
               {open ? t("panes.market.ai.cancel") : t("panes.market.ai.start")}
             </Button>
           )}
@@ -848,7 +848,7 @@ function BalanceRow({
     ? due
       ? t("panes.market.ai.withdraw.ready", { amount })
       : t("panes.market.ai.withdraw.asked", { amount, when: formatWhen(wallet.notBefore) })
-    : wallet.runwaySecs === undefined
+    : wallet.runwaySecs == null
       ? t("panes.market.ai.balance.idle")
       : t(wallet.low ? "panes.market.ai.balance.low" : "panes.market.ai.balance.runway", { time: formatSpan(wallet.runwaySecs) });
   return (
@@ -992,7 +992,7 @@ function ChatBox({
               {t("panes.market.ai.chat.send")}
             </Button>
           </div>
-          {meter.group !== undefined && meter.group !== "ready" && (
+          {meter.group != null && meter.group !== "ready" && (
             <p className="text-[12.5px] text-muted">{t("panes.market.ai.chat.notReady")}</p>
           )}
         </StackRow>
@@ -1100,9 +1100,9 @@ export function LendSection({
             <Row>
               <RowText title={t("panes.market.lend.serving")} />
               <RowValue>
-                {lending.model === undefined
+                {lending.model == null
                   ? t("panes.market.lend.servingNone")
-                  : `${models.find((m) => m.id === lending.model)?.name ?? lending.model}${lending.lentMib !== undefined ? ` · ${gib(lending.lentMib)}` : ""}${groupState ? ` · ${groupState}` : ""}`}
+                  : `${models.find((m) => m.id === lending.model)?.name ?? lending.model}${lending.lentMib != null ? ` · ${gib(lending.lentMib)}` : ""}${groupState ? ` · ${groupState}` : ""}`}
               </RowValue>
             </Row>
             <Row>

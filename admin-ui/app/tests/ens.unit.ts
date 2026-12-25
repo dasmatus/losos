@@ -16,6 +16,7 @@
  */
 
 import assert from './assert.ts';
+import { bridgeFetch } from './graph-bridge.ts';
 
 const chains = await import('../src/wallet/chains.ts');
 
@@ -45,8 +46,7 @@ async function upstream({ method, params }: { network: string; method: string; p
 }
 
 const realFetch = globalThis.fetch;
-globalThis.window = { sessionStorage: { getItem: () => null } } as unknown as Window & typeof globalThis;
-globalThis.fetch = (async (path: string, init: RequestInit) => {
+await bridgeFetch((async (path: string, init: RequestInit) => {
   if (path !== '/api/market/rpc') return realFetch(path, init);
   const call = JSON.parse(init.body as string);
   // Only the ENS endpoint: a name lookup never touches a payment network.
@@ -57,7 +57,7 @@ globalThis.fetch = (async (path: string, init: RequestInit) => {
   const answer = answers[key];
   assert.ok(answer, `no recorded answer for ${key.slice(0, 160)}`);
   return new Response(JSON.stringify(answer));
-}) as unknown as typeof fetch;
+}) as unknown as typeof fetch);
 
 // A DNS name with the edge's record: an eth_call that asks for an offchain
 // answer, the gateway's DNSSEC proof through the relay, then the address.

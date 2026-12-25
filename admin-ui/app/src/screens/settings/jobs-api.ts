@@ -2,7 +2,7 @@
  * Swarm (backend/src/http/routes_jobs.rs) and, through the box, the edge
  * the mesh's rented jobs run by (backend/src/http/market_jobs.rs). */
 
-import { swarmCall } from "./swarm-api";
+import { jobLogs, jobStart, jobStop, jobs, marketJobLogs, marketJobStart, marketJobStop, marketJobs } from "@/graph/box/jobs";
 
 export type JobState = "queued" | "running" | "done" | "failed" | "interrupted";
 
@@ -24,9 +24,9 @@ export interface Job extends JobAsk {
   exitCode: number | null;
   why: string | null;
   /** The box it runs on; the edge never says which one a rented job got. */
-  node?: string;
+  node?: string | null;
   vcpuHoursCharged?: number | null;
-  logs?: string;
+  logs?: string | null;
 }
 
 export interface JobBox {
@@ -48,13 +48,13 @@ export type JobPlace = { kind: "box"; node: string } | { kind: "mesh"; paid: boo
 /** The box's own jobs; `boxes` is null when it manages no Swarm. */
 export interface OwnJobs {
   boxes: JobBox[] | null;
-  jobs: Job[];
+  jobs: Job[] | null;
 }
 
 /** The jobs rented through the edge; `rules` is null when none runs jobs. */
 export interface RentedJobs {
   rules: JobRules | null;
-  jobs: Job[];
+  jobs: Job[] | null;
 }
 
 export interface JobsView {
@@ -63,29 +63,29 @@ export interface JobsView {
 }
 
 export async function getOwnJobs(signal: AbortSignal): Promise<OwnJobs> {
-  const own = await swarmCall<Partial<OwnJobs>>("/api/jobs", { method: "GET", signal });
+  const own = await jobs<Partial<OwnJobs>>({ signal });
   return { boxes: own.boxes ?? null, jobs: own.jobs ?? [] };
 }
 
 export async function getRentedJobs(signal: AbortSignal): Promise<RentedJobs> {
-  const rented = await swarmCall<Partial<RentedJobs>>("/api/market/jobs", { method: "GET", signal });
+  const rented = await marketJobs<Partial<RentedJobs>>({ signal });
   return { rules: rented.rules ?? null, jobs: rented.jobs ?? [] };
 }
 
 export function startJob(place: JobPlace, ask: JobAsk): Promise<Job> {
   return place.kind === "box"
-    ? swarmCall<Job>("/api/jobs", { method: "POST", body: { node: place.node, ...ask } })
-    : swarmCall<Job>("/api/market/jobs", { method: "POST", body: { paid: place.paid, ...ask } });
+    ? jobStart<Job>({ input: { node: place.node, ...ask } })
+    : marketJobStart<Job>({ input: { paid: place.paid, ...ask } });
 }
 
 export function readJob(job: Job, signal: AbortSignal): Promise<Job> {
-  return job.node !== undefined
-    ? swarmCall<Job>(`/api/jobs/${job.id}/logs`, { method: "GET", signal })
-    : swarmCall<Job>("/api/market/jobs/logs", { method: "POST", body: { job: job.id }, signal });
+  return job.node != null
+    ? jobLogs<Job>({ id: job.id }, { signal })
+    : marketJobLogs<Job>({ input: { job: job.id } }, { signal });
 }
 
 export function stopJob(job: Job): Promise<Job> {
-  return job.node !== undefined
-    ? swarmCall<Job>(`/api/jobs/${job.id}/stop`, { method: "POST", body: {} })
-    : swarmCall<Job>("/api/market/jobs/stop", { method: "POST", body: { job: job.id } });
+  return job.node != null
+    ? jobStop<Job>({ id: job.id })
+    : marketJobStop<Job>({ input: { job: job.id } });
 }

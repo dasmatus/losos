@@ -1,11 +1,6 @@
-import {
-  ApiError,
-  call,
-  dropToken,
-  getToken,
-  type MarketActionResponse,
-  type RequestOptions,
-} from "@/lib/api";
+import { vmImageCopy, vmImageCopyStart, vmImageCopyStop, vmImageRemove } from "@/graph/box/machines";
+import type { VmImageCopy } from "@/graph/box/machines-types";
+import { ApiError, dropToken, getToken, type MarketActionResponse, type RequestOptions } from "@/lib/api";
 
 /* This box's own disk images on the edge (lososd's /api/vms/images): sent
  * from this tab, or copied out of LosOS Cloud by the box itself. */
@@ -15,12 +10,7 @@ export function postVmImageRemove(
   uploadId: string,
   options: RequestOptions = {},
 ): Promise<MarketActionResponse> {
-  return call<MarketActionResponse>("/api/vms/images/remove", {
-    ...options,
-    method: "POST",
-    contentType: "application/json",
-    body: JSON.stringify({ upload_id: uploadId }),
-  });
+  return vmImageRemove<MarketActionResponse>({ input: { upload_id: uploadId } }, options);
 }
 
 export interface VmImageStored {
@@ -94,23 +84,22 @@ export interface CloudImage {
   efi: boolean;
 }
 
+function asImageCopy(copy: VmImageCopy | null): ImageCopy | null {
+  return copy as ImageCopy | null;
+}
+
 /** GET /api/vms/images/cloud: the running copy, or the last one. */
 export async function getImageCopy(options: RequestOptions = {}): Promise<ImageCopy | null> {
-  return (await call<{ copy: ImageCopy | null }>("/api/vms/images/cloud", options)).copy;
+  return asImageCopy((await vmImageCopy(options)).copy);
 }
 
 /** POST /api/vms/images/cloud: have the box copy a file. The answer comes
  *  once the copy has started, and it goes on without this page. */
 export async function postImageCopy(image: CloudImage): Promise<ImageCopy | null> {
-  const reply = await call<{ copy: ImageCopy | null }>("/api/vms/images/cloud", {
-    method: "POST",
-    contentType: "application/json",
-    body: JSON.stringify(image),
-  });
-  return reply.copy;
+  return asImageCopy((await vmImageCopyStart({ input: image })).copy);
 }
 
 /** DELETE /api/vms/images/cloud: stop the copy, or dismiss an ended one. */
 export async function deleteImageCopy(): Promise<void> {
-  await call("/api/vms/images/cloud", { method: "DELETE" });
+  await vmImageCopyStop();
 }

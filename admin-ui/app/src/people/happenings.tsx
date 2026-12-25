@@ -19,7 +19,7 @@ export function roomLines(rooms: readonly SharedRoom[], t: T): Happening[] {
     key: room.id,
     href: `/chat/#/room/${encodeURIComponent(room.id)}`,
     title: room.direct ? t("profile.card.direct") : (room.name ?? t("shell.nav.chat")),
-    ...(room.said === undefined ? {} : { detail: <Masked text={room.said} still /> }),
+    ...(room.said == null ? {} : { detail: <Masked text={room.said} still /> }),
     at: room.at,
   }));
 }

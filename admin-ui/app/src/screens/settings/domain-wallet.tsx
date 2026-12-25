@@ -31,7 +31,7 @@ interface Injected {
  * in public DNS. An edge that predates that look says only what the name
  * does once it is found. */
 function publishedDetail(t: ReturnType<typeof useT>, wallet: BoundWallet, name: string): string {
-  if (wallet.published === undefined) return t("panes.network.wallet.paysTo");
+  if (wallet.published == null) return t("panes.network.wallet.paysTo");
   switch (wallet.published[name]) {
     case "found":
       return t("panes.network.wallet.published.found");

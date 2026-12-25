@@ -60,7 +60,7 @@ function Recommended({ make }: { make: (() => void) | null }) {
   const t = useT();
   const shop = useShop();
   const catalogue = useCatalogue(!shop.active ? null : shop.admin ? listStoreServices : listStoreMcps);
-  const installer = useInstaller(catalogue.answer?.runAs);
+  const installer = useInstaller(catalogue.answer?.runAs ?? undefined);
   const [offered, setOffered] = React.useState<readonly StoreItem[] | null>(null);
   const { items } = catalogue;
   const ready = shop.installed !== null || shop.installedFailed;

@@ -19,7 +19,7 @@ import { SwarmStates } from "./swarm-state";
 export function SwarmSection({ locked }: { locked: boolean }) {
   const t = useT();
   const me = useMe();
-  const admin = me === null || me.admin;
+  const admin = me === null || me.admin === true;
   const [view, setView] = React.useState<SwarmStatus | null>(null);
   const [busy, setBusy] = React.useState<string | null>(null);
   const [open, setOpen] = React.useState(false);

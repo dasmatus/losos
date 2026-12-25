@@ -725,7 +725,7 @@ function RestoreSection({
             <Spinner size={16} />
           </Row>
         )}
-        {job?.state === "done" && job.finishedAt !== undefined && (
+        {job?.state === "done" && job.finishedAt != null && (
           <Row data-testid="restore-done">
             <RowText
               title={t("panes.backup.restore.done")}

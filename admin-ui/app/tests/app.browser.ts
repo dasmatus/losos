@@ -1731,7 +1731,7 @@ await check('a paid period greys Stop selling, and Pay out sends what is ready',
   await page.getByRole('button', { name: 'Pay out' }).click();
   await sent;
   await page.locator('[data-toast]').filter({ hasText: '€9.60 is on its way to you.' }).waitFor();
-  assert.deepEqual(marketPosts, [['/api/market/release', {}]]);
+  assert.deepEqual(marketPosts, [['/api/market/release', null]]);
   assert.deepEqual(errors, []);
   await page.close();
 });

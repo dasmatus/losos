@@ -473,7 +473,7 @@ async function people(emails: string[], before: CalendarPerson[]): Promise<Calen
         return {
           email,
           ...(found !== undefined ? { name: found.name } : known?.name !== undefined ? { name: known.name } : {}),
-          ...(found?.matrixId !== undefined ? { matrix: found.matrixId } : {}),
+          ...(found?.matrixId != null ? { matrix: found.matrixId } : {}),
         };
       } catch {
         return known ?? { email };

@@ -135,7 +135,7 @@ export interface FeeEstimate {
 }
 
 /** Fee-coin prices from the edge, micro-dollars per whole coin as text. */
-export type Prices = Partial<Record<"eth" | "sol", string>>;
+export type Prices = Partial<Record<"eth" | "sol", string | null>> | null;
 
 export interface FeeQuestion {
   /** A payment through the pay contract, or a plain USDC send. */
@@ -149,7 +149,7 @@ export interface FeeQuestion {
   recipients?: string[];
 }
 
-function usd(native: bigint, decimals: number, price: string | undefined): bigint | null {
+function usd(native: bigint, decimals: number, price: string | null | undefined): bigint | null {
   if (!price || !/^\d+$/.test(price)) return null;
   return (native * BigInt(price)) / 10n ** BigInt(decimals);
 }
@@ -176,7 +176,7 @@ export async function estimateFee(
         native,
         symbol: "SOL",
         decimals: 9,
-        usdMicros: usd(LAMPORTS_PER_SIGNATURE, 9, prices.sol),
+        usdMicros: usd(LAMPORTS_PER_SIGNATURE, 9, prices?.sol),
       };
     }
     if (chain.family === "solana") {
@@ -199,7 +199,7 @@ export async function estimateFee(
               await solanaRpc<number>(chain.network, "getMinimumBalanceForRentExemption", [TOKEN_ACCOUNT_BYTES]),
             );
       const native = LAMPORTS_PER_SIGNATURE + opens * rent;
-      return { network: chain.network, native, symbol: "SOL", decimals: 9, usdMicros: usd(native, 9, prices.sol) };
+      return { network: chain.network, native, symbol: "SOL", decimals: 9, usdMicros: usd(native, 9, prices?.sol) };
     }
 
     const client = evmClient(chain.network);
@@ -220,7 +220,7 @@ export async function estimateFee(
       .catch(() => client.getGasPrice());
     let native = gas * gasPrice;
     native += await dataFee(chain, bytes, gasPrice, approve ? 2n : 1n).catch(() => 0n);
-    return { network: chain.network, native, symbol: "ETH", decimals: 18, usdMicros: usd(native, 18, prices.eth) };
+    return { network: chain.network, native, symbol: "ETH", decimals: 18, usdMicros: usd(native, 18, prices?.eth) };
   } catch {
     return null;
   }

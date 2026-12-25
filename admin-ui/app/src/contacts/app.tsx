@@ -292,7 +292,7 @@ function Book({ contacts, onContacts }: { contacts: Contact[]; onContacts: (cont
       initial: {
         name: p.name,
         emails: p.emails.map((value) => ({ value, label: "" })),
-        ...(p.matrixId !== undefined ? { matrix: p.matrixId } : {}),
+        ...(p.matrixId != null ? { matrix: p.matrixId } : {}),
       },
     });
 
