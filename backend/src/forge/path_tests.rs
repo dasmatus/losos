@@ -9,7 +9,7 @@ use std::path::Path;
 
 use super::api::create_repo;
 use super::db::{User, Visibility};
-use super::server::{self, State};
+use super::server::State;
 use super::test_box::{admin_token, state_at};
 
 /// Names a path must never be built from.
@@ -129,7 +129,8 @@ async fn routes_refuse_hostile_names_before_the_disk() {
     let app = call::init_service(
         App::new()
             .app_data(web::Data::new(state))
-            .configure(server::routes),
+            .configure(super::api::routes)
+            .configure(super::transport::routes),
     )
     .await;
     let auth = format!("token {}", admin_token());

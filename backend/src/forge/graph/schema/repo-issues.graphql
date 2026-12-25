@@ -1,0 +1,71 @@
+# A repository's own numbers, issues and pull requests alike. The tracker
+# (tracker*.graphql) is where issues are written.
+
+extend type Query {
+  "The issues and pull requests of a repository. `type` is `issues` or `pulls`."
+  repoIssues(owner: String!, repo: String!, state: String, type: String): [RepoIssue!]! @route(is: "GET /api/v1/repos/{owner}/{repo}/issues")
+  "One issue or pull request, with its files."
+  repoIssue(owner: String!, repo: String!, number: Int!): RepoIssue! @route(is: "GET /api/v1/repos/{owner}/{repo}/issues/{number}")
+  "What people wrote under it."
+  repoComments(owner: String!, repo: String!, number: Int!): [RepoComment!]! @route(is: "GET /api/v1/repos/{owner}/{repo}/issues/{number}/comments")
+  "The repository's labels."
+  repoLabels(owner: String!, repo: String!): [RepoLabel!]! @route(is: "GET /api/v1/repos/{owner}/{repo}/labels")
+}
+
+extend type Mutation {
+  "Writes under an issue or a pull request."
+  repoCommentCreate(owner: String!, repo: String!, number: Int!, input: RepoCommentInput!): RepoComment! @route(is: "POST /api/v1/repos/{owner}/{repo}/issues/{number}/comments")
+}
+
+type RepoIssue {
+  number: Int!
+  title: String!
+  body: String!
+  user: Login!
+  "`open` or `closed`."
+  state: String!
+  labels: [RepoLabel!]!
+  assignees: [Login!]!
+  created_at: String!
+  updated_at: String!
+  closed_at: String
+  html_url: String!
+  assets: [Asset!]!
+  "Set when it is a pull request."
+  pull_request: PullSummary
+}
+
+type PullSummary {
+  head: String
+  base: String
+  merged: Boolean!
+  merge_commit_sha: String
+}
+
+type RepoLabel {
+  id: Int!
+  name: String!
+  color: String!
+  description: String!
+}
+
+"A file attached to an issue."
+type Asset {
+  uuid: String!
+  name: String!
+  size: Float!
+  created_at: String!
+  browser_download_url: String!
+}
+
+type RepoComment {
+  id: Int!
+  user: Login!
+  body: String!
+  created_at: String!
+  updated_at: String!
+}
+
+input RepoCommentInput {
+  body: String!
+}
