@@ -11,7 +11,7 @@
     "unix:${LOSOS_DOCKER_DIR:-/run/losos-docker}/mesh/docker.sock"
   ],
   "timers": [{ "name": "start" }, { "name": "sync", "every": 3 }],
-  "limits": { "memoryMiB": 64, "timeoutSecs": 60 },
+  "limits": { "memoryMiB": 64, "timeoutSecs": 120 },
   "config": {
     "dir": "${LOSOS_SWARM_NET_DIR:-/run/losos-swarm-net}",
     "docker": "${LOSOS_DOCKER_DIR:-/run/losos-docker}"
