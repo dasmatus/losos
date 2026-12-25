@@ -61,8 +61,7 @@ impl Shelves {
                 .0;
         }
         kept.get(wanted)
-            .map(|state| state.shown(self.started.elapsed()))
-            .unwrap_or_default()
+            .map_or_default(|state| state.shown(self.started.elapsed()))
     }
 
     /// A kept row by its id, whichever shelf it is on: a skill from a
