@@ -56,6 +56,7 @@ export const HANDBOOK_ENTRIES = {
   hivemind: "in-depth/hivemind/",
   tpm: "reference/tpm/",
   credentials: "reference/credentials/",
+  "password-rules": "reference/password-rules/",
   "problem-reports": "manual/problem-reports/",
   wiki: "manual/wiki/",
   logs: "manual/logs/",

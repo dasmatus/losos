@@ -1,0 +1,1 @@
+    password.times("🐛") >= 3

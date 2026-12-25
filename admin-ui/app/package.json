@@ -17,6 +17,7 @@
     "lab:render": "bun scripts/lab-core.ts render",
     "mdx": "bun scripts/lab-core.ts mdx",
     "sheets": "bun scripts/lab-core.ts sheets",
+    "rules": "bun scripts/lab-core.ts rules",
     "test:browser": "bun tests/suite.ts"
   },
   "dependencies": {

@@ -1,0 +1,35 @@
+# The language an administrator writes password rules in: Rhai with a few
+# words of its own. lososd holds new passwords to the rules with this crate,
+# and the admin pages run the same code as WebAssembly (feature `web`).
+# `wasm-bindgen` is pinned exactly, as in admin-ui/lab/core.
+[package]
+name = "losos-password-rules-core"
+version.workspace = true
+edition = "2021"
+publish = false
+authors.workspace = true
+description = "The language of a LosOS box's own password rules, on Rhai"
+license = "AGPL-3.0-or-later"
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[features]
+# The face the admin pages load.
+web = ["dep:wasm-bindgen", "rhai/wasm-bindgen"]
+
+[dependencies]
+losos-people-core = { path = "../people-core" }
+regex = { version = "1", default-features = false, features = ["unicode"] }
+# Its default `std` seeds its hash tables at run time; without it the seed is
+# drawn at build time and no build comes out the same twice.
+rhai = { version = "1.27", features = ["no_closure", "no_float", "no_function", "no_module", "no_time"] }
+serde = { workspace = true }
+serde_json = { workspace = true }
+wasm-bindgen = { version = "=0.2.127", optional = true }
+
+[package.metadata.losos]
+std-dependency = "rhai, whose reproducible hash seed needs std, and wasm-bindgen, whose glue links it"
+
+[lints]
+workspace = true

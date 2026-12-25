@@ -196,6 +196,8 @@ let
     chmod -R u+w src/sheets/pkg
   '';
 
+  inherit (import ./password-rules-wasm.nix { inherit labWasm; }) losos-password-rules-wasm rulesPkg;
+
   # lososd's plugins (backend/plugins/README.md), all but the test-only probe,
   # which `names` adds: a component beside each manifest. lososd loads nothing
   # else (losos.backend.plugins). Plain rustPlatform: rust-lld links wasm32.
@@ -299,9 +301,7 @@ images
 // {
   inherit losos-image-ci-base;
   inherit losos-basic-classes;
-  inherit losos-lab-core;
-  inherit losos-mdx-wasm;
-  inherit losos-sheets-wasm;
+  inherit losos-lab-core losos-mdx-wasm losos-sheets-wasm losos-password-rules-wasm;
 
   losos-admin-ui = pkgs.stdenvNoCC.mkDerivation {
     pname = "losos-admin-ui";
@@ -355,8 +355,7 @@ images
     # Diagrams replaces preBuild, and with the copy there its stylesheet
     # lost every class only those pages use.
     preConfigure =
-      mdxPkg
-      + sheetsPkg
+      mdxPkg + sheetsPkg + rulesPkg
       + ''
         mkdir -p src/styles
         cp ${losos-basic-classes}/basic-classes.txt src/styles/basic-classes.txt
@@ -388,6 +387,7 @@ images
         labCorePkg
         mdxPkg
         sheetsPkg
+        rulesPkg
         ;
       # nix/tests/admin-ui.nix and the VM tests' Playwright reuse it. After a
       # change to bun.lock, `nix build .#losos-admin-ui.nodeModules` prints
