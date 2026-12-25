@@ -20,7 +20,7 @@ name: handbook
 # (scripts/altstore-source.ts), built from the releases' .ipa assets.
 #
 # The box's own copy at /handbook/ is a separate build of the same source
-# (nix/packages.nix, losos-handbook), built by ci.yml's registrar-and-ui
+# (handbook/package.nix, losos-handbook), built by ci.yml's registrar-and-ui
 # job on every push and pull request, next to the admin UI; this workflow is
 # only the public site.
 
@@ -36,7 +36,7 @@ on:
       - "bunfig.toml"
       # What the handbook reads from the admin UI: the error map
       # (check:links), and the components and palette its layout is drawn
-      # with (handbook/src/plugins/web-ui.ts, nix/packages.nix's list).
+      # with (handbook/src/plugins/web-ui.ts, handbook/package.nix's list).
       - "admin-ui/app/src/lib/handbook.ts"
       - "admin-ui/app/src/components/ui/**"
       - "admin-ui/app/src/components/hint.tsx"
@@ -47,6 +47,8 @@ on:
       - "admin-ui/app/src/lib/utils.ts"
       - "admin-ui/app/src/styles/tokens.css"
       - "admin-ui/app/src/styles/theme.css"
+      - "admin-ui/app/src/palette/**"
+      - "admin-ui/app/src/styles/dialog.css"
       - "admin-ui/app/src/styles/hint-cursor.css"
       # The app the AltStore source names (scripts/altstore-source.test.ts).
       - "admin-ui/app/src-tauri/tauri.conf.json"
@@ -67,6 +69,8 @@ on:
       - "admin-ui/app/src/lib/utils.ts"
       - "admin-ui/app/src/styles/tokens.css"
       - "admin-ui/app/src/styles/theme.css"
+      - "admin-ui/app/src/palette/**"
+      - "admin-ui/app/src/styles/dialog.css"
       - "admin-ui/app/src/styles/hint-cursor.css"
       - "admin-ui/app/src-tauri/tauri.conf.json"
   # Picks up the cache copy a ci run on main just published.

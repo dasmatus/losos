@@ -1,26 +1,24 @@
+import { passwordRules, passwordRulesSet } from "@/graph/box/sign-in-rules";
+import { present } from "@/graph/present";
 import * as React from "react";
-import { ApiError, call, isUnauthorized, useMe } from "@/lib/api";
+import { ApiError, isUnauthorized, useMe } from "@/lib/api";
 import type { Rule } from "./types";
 
 interface Kept {
-  rules?: Rule[];
+  rules?: Rule[] | null;
 }
 
 /** GET /api/password-rules: the box's own rules for new passwords. */
 async function getPasswordRules(signal: AbortSignal): Promise<Rule[]> {
-  const kept = await call<Kept>("/api/password-rules", { signal });
-  return Array.isArray(kept.rules) ? kept.rules : [];
+  const kept = await passwordRules<Kept>({ signal });
+  return Array.isArray(kept.rules) ? present(kept.rules) : [];
 }
 
 /** POST /api/people/password-rules: all of them, with an example password
  *  that keeps them, which the box checks and forgets. */
 export async function postPasswordRules(rules: Rule[], example: string): Promise<Rule[]> {
-  const kept = await call<Kept>("/api/people/password-rules", {
-    method: "POST",
-    contentType: "application/json",
-    body: JSON.stringify({ rules: { rules }, example }),
-  });
-  return kept.rules ?? [];
+  const kept = await passwordRulesSet<Kept>({ input: { rules: { rules }, example } });
+  return present(kept.rules ?? []);
 }
 
 /* Every form on a page that asks for a new password shares one copy, so a

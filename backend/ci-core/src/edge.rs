@@ -1,11 +1,14 @@
 //! What crosses the wire between a box, the edge's job queue and LosOS Repos.
 
+mod answer;
 mod base64;
 mod http;
 mod path;
+mod progress;
 mod request;
 
 pub use self::base64::Base64;
+pub use answer::Answer;
 pub use http::Head;
 pub use path::{EdgeUrl, ForgePath};
 pub use request::Request;
@@ -70,18 +73,6 @@ pub struct Report {
     pub exit_code: Option<i64>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub outputs: Option<Map<String, Value>>,
-}
-
-impl Report {
-    /// The state the job ended in, once this report says it did. Any other
-    /// word is an error: the runner is done, whatever it calls it.
-    #[must_use]
-    pub fn ended(&self) -> Option<State> {
-        self.state.map(|state| match state {
-            State::Success | State::Failure | State::Cancelled => state,
-            _ => State::Error,
-        })
-    }
 }
 
 /// A repository as LosOS Repos describes it to Mesh CI.

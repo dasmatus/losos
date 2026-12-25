@@ -1,5 +1,6 @@
 //! The boxes in reach, and finding the volumes they hold copies of.
 
+use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
 use anyhow::{bail, ensure};
@@ -30,7 +31,9 @@ impl Places {
         let me = Self::about(&Relay::here(socket)).await?;
         let asks = me.peers.iter().map(|name| async {
             let about = Self::about(&Relay::to(socket, name, &me.name)).await;
-            about.map_err(|_| name.clone())
+            // One that answers as another box is none to count on.
+            let itself = about.ok().filter(|about| about.name == *name);
+            itself.ok_or_else(|| name.clone())
         });
         let (mut others, mut away) = (Vec::new(), Vec::new());
         for answer in join_all(asks).await {
@@ -86,8 +89,8 @@ impl Places {
         std::iter::once(&self.me).chain(&self.others)
     }
 
-    /// The volume called `name`, and the boxes that did not say if they
-    /// have it. A copy that outlived its volume's delete is deleted now.
+    /// The volume called `name`, and the boxes that did not say if they have
+    /// it. A copy that outlived its delete goes now, only where it was found.
     ///
     /// # Errors
     /// Two volumes have this name.
@@ -95,22 +98,24 @@ impl Places {
         ensure!(Record::valid_name(name), "{name:?} cannot name a volume");
         let asks = self.reached().map(|about| async {
             let state = self.state(&about.name, name).await;
-            state.map_err(|_| about.name.clone())
+            state
+                .map(|state| Some((state?.record, about.name.clone())))
+                .map_err(|_| about.name.clone())
         });
-        let (mut found, mut silent) = (Vec::new(), self.away.clone());
+        let mut found: BTreeMap<Record, Vec<String>> = BTreeMap::new();
+        let mut silent = self.away.clone();
         for answer in join_all(asks).await {
             match answer {
-                Ok(state) => found.extend(state.map(|state| state.record)),
+                Ok(Some((record, at))) => found.entry(record).or_default().push(at),
+                Ok(None) => {}
                 Err(name) => silent.push(name),
             }
         }
-        found.sort_by(|one, two| one.id.cmp(&two.id));
-        found.dedup();
         let mut alive = Vec::new();
-        for record in found {
+        for (record, told_by) in found {
             if self.was_deleted(&record).await {
                 tracing::info!("{name}: clearing a copy of a deleted volume");
-                self.drop_copies(&record).await;
+                self.drop_on(&record, &told_by).await;
             } else {
                 alive.push(record);
             }
@@ -122,10 +127,15 @@ impl Places {
 
     /// The copy of `name` the box `at` holds, if it holds one.
     pub(crate) async fn state(&self, at: &str, name: &str) -> anyhow::Result<Option<State>> {
-        let name = name.to_string();
-        let find = Request::Find { name };
+        let find = Request::Find {
+            name: name.to_string(),
+        };
         match self.link(at).ask_soon(find).await?.head {
-            Reply::Found { state } => Ok(state),
+            Reply::Found { state } => {
+                let sound = |state: &State| state.record.valid() && state.record.name == name;
+                ensure!(state.iter().all(sound), "{at}: not a record of {name}");
+                Ok(state)
+            }
             other => bail!("{at}: {other:?}"),
         }
     }

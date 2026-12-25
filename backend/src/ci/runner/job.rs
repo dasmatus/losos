@@ -15,9 +15,9 @@ pub use losos_ci_core::runner::outcome::Outcome;
 use super::beneath::Beneath;
 use super::commands::{self, Command, Masks, Pairs};
 use super::sandbox::{Dirs, Exec, Exit, Sandbox};
+use hashed::Hashed;
 use losos_ci_core::expr::{Loose, Scope};
 use losos_ci_core::runner::contexts::Contexts;
-use losos_ci_core::runner::hashing::HashPatterns;
 use losos_ci_core::runner::outcome::Post;
 use losos_ci_core::runner::recipe::Request;
 use losos_ci_core::runner::shell::Shell;
@@ -25,7 +25,6 @@ use losos_ci_core::runner::step::{Step, StepResult};
 use losos_states::State;
 use serde_json::{json, Map, Value};
 use std::collections::BTreeMap;
-use std::fmt::Write as _;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
@@ -58,43 +57,6 @@ struct Engine<'j, 'a> {
     posts: Vec<Post>,
     counter: u32,
     parser: commands::Parser,
-}
-
-/// GitHub's `hashFiles`: SHA-256 over the SHA-256 of each matching file,
-/// in path order; empty when nothing matches.
-fn hash_files(workspace: &Path, patterns: &[String]) -> String {
-    let mut files: Vec<(String, PathBuf)> = walkdir::WalkDir::new(workspace)
-        .into_iter()
-        .filter_map(Result::ok)
-        .filter(|e| e.file_type().is_file())
-        .filter_map(|e| {
-            let rel = e
-                .path()
-                .strip_prefix(workspace)
-                .ok()?
-                .to_string_lossy()
-                .into_owned();
-            Some((rel, e.path().to_path_buf()))
-        })
-        .filter(|(rel, _)| HashPatterns(patterns).take(rel))
-        .collect();
-    if files.is_empty() {
-        return String::new();
-    }
-    files.sort();
-    let mut all = ring::digest::Context::new(&ring::digest::SHA256);
-    for (_, path) in files {
-        if let Ok(bytes) = Beneath::new(workspace).read(&path) {
-            all.update(ring::digest::digest(&ring::digest::SHA256, &bytes).as_ref());
-        }
-    }
-    all.finish()
-        .as_ref()
-        .iter()
-        .fold(String::new(), |mut out, b| {
-            let _ = write!(out, "{b:02x}");
-            out
-        })
 }
 
 /// `name<<DELIMITER` pairs and plain ones, from a file command's file.
@@ -210,7 +172,9 @@ impl Engine<'_, '_> {
                 _ => {}
             }
         }
-        let (jail, mut log) = (self.job.dirs.beneath(), |l: &str| (self.job.log)(l));
+        let (jail, mut log) = (self.job.dirs.beneath(), |l: &str| {
+            (self.job.log)(&self.masks.hide(l));
+        });
         for (k, v) in read_pairs(&jail, &env_host, &mut log) {
             if Pairs::may_set(&k, &v) {
                 self.env.insert(k, v);
@@ -266,7 +230,7 @@ impl Engine<'_, '_> {
             }
             let any_failed = failed || (!composite && self.failed);
             let workspace = self.job.dirs.workspace.clone();
-            let hasher = move |p: &[String]| hash_files(&workspace, p);
+            let hasher = move |p: &[String]| Hashed(&workspace).files(p);
             let before = Scope {
                 failed: any_failed,
                 cancelled: (self.job.stop)(),
@@ -278,6 +242,7 @@ impl Engine<'_, '_> {
                 Err(why) => {
                     self.log(&format!("##[error]{why}"));
                     failed = true;
+                    self.failed |= !composite;
                     steps.insert(id, StepResult::of(State::Failure).context(State::Failure));
                     continue;
                 }
@@ -508,11 +473,14 @@ pub fn run(job: &mut Job<'_>) -> Outcome {
 
 mod actions;
 mod find;
+mod hashed;
 mod uses;
 
 /// Tells the tests' job directories apart.
 #[cfg(test)]
 static TEST_DIRS: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
 
+#[cfg(test)]
+mod guard_tests;
 #[cfg(test)]
 mod tests;

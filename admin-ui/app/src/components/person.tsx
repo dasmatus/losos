@@ -25,8 +25,8 @@ export interface PersonLike {
   name: string;
   displayName: string;
   picture?: string | null | undefined;
-  accent?: Accent | undefined;
-  role?: Role | undefined;
+  accent?: Accent | null | undefined;
+  role?: Role | null | undefined;
   /** The custom role they hold, by its name. */
   roleName?: string | null | undefined;
 }
@@ -74,7 +74,7 @@ export function PersonAvatar({
   const picture = person.picture ?? null;
   const [failed, setFailed] = React.useState<string | null>(null);
   const showPicture = picture !== null && failed !== picture;
-  const mark = showRole && person.role !== undefined ? ROLE_MARKS[person.role] : undefined;
+  const mark = showRole && person.role != null ? ROLE_MARKS[person.role] : undefined;
   const avatar = (
     <span
       data-accent={person.accent}
@@ -100,7 +100,7 @@ export function PersonAvatar({
       )}
     </span>
   );
-  if (mark === undefined || person.role === undefined) return avatar;
+  if (mark === undefined || person.role == null) return avatar;
   const label = t(`roles.${person.role}`);
   return (
     <span data-slot="avatar-with-role" className="relative inline-flex shrink-0">
@@ -132,7 +132,7 @@ export function RoleBadge({
   "children"
 >) {
   const t = useT();
-  if (person.role === undefined) return null;
+  if (person.role == null) return null;
   const named = (person.roleName ?? "").length > 0 ? person.roleName : null;
   const strong = person.role === "owner" || person.role === "admin" || person.role === "moderator";
   return (
