@@ -55,7 +55,11 @@ impl TestBox {
                 .configure(Routes::chat)
                 .default_service(web::route().to(plugin_route::PluginRoute::serve))
         });
-        actix_web::rt::spawn(server.workers(2).listen(listener).unwrap().run());
+        // As lososd has it: a check of a password holds a worker for seconds.
+        let server = server
+            .client_request_timeout(std::time::Duration::from_secs(120))
+            .workers(2);
+        actix_web::rt::spawn(server.listen(listener).unwrap().run());
         TestBox { port, dir, api }
     }
 
