@@ -10,8 +10,10 @@ with subtest("a blog post, found on the fediverse"):
     assert "Not mine" not in call("/blog/matus")[1]
     code, page = call("/blog/matus/hello-fediverse")
     assert code == 200 and "<strong>blog</strong>" in page, page[:3000]
-    status = box.succeed(f"curl -s --unix-socket {SOCKET} http://forum/api/forum/status")
-    assert json.loads(status)["federating"], status
+    status = box.succeed(
+        f"curl -s --unix-socket {SOCKET} -G --data-urlencode 'query={{ status {{ federating }} }}' http://forum{API}"
+    )
+    assert json.loads(status)["data"]["status"]["federating"], status
     out = social.succeed(
         "curl -sk -w '\\n%{http_code}' 'https://mattbox.test/.well-known/webfinger?resource=acct:matus@mattbox.test'"
     )
@@ -85,13 +87,12 @@ with subtest("zoe's reply is a comment, and her Delete takes it away"):
     code, page = call("/blog/matus/hello-fediverse")
     assert "Congratulations" in page and "on the new blog!" in page, page[-4000:]
     assert "alert(1)</script>" not in page, "the remote script came through"
-    code, body = call("/api/forum/comments?ref=blog:matus/hello-fediverse")
-    posts = json.loads(body)["posts"]
+    posts = comments("blog:matus/hello-fediverse")
     assert [p["author"] for p in posts] == ["@zoe@social.test"], posts
     # Eva comments from the page's own form too.
     code, _ = form("/blog/matus/hello-fediverse/comments", EVA, {"body": "Welcome to the blogs."})
     assert code == 303, code
-    posts = json.loads(call("/api/forum/comments?ref=blog:matus/hello-fediverse")[1])["posts"]
+    posts = comments("blog:matus/hello-fediverse")
     assert len(posts) == 2, posts
 
     delete = {
@@ -103,7 +104,7 @@ with subtest("zoe's reply is a comment, and her Delete takes it away"):
     social.succeed(f"echo {shlex.quote(json.dumps(delete))} > /tmp/delete.json")
     out = social.succeed("forum-social send https://mattbox.test/blog/matus/inbox /tmp/delete.json /var/lib/social").strip()
     assert out == "202", out
-    posts = json.loads(call("/api/forum/comments?ref=blog:matus/hello-fediverse")[1])["posts"]
+    posts = comments("blog:matus/hello-fediverse")
     assert [p["author"] for p in posts] == ["eva"], posts
 
     # Put zoe's comment back for the pictures.
@@ -115,16 +116,17 @@ with subtest("zoe's reply is a comment, and her Delete takes it away"):
     assert out == "202", out
 
 with subtest("the comment contract other apps use"):
-    body = json.dumps({"ref": "office:doc/42", "title": "Budget 2027", "url": "/office/42", "body": "Looks right."})
-    code, out = call("/api/forum/comments", f"-H 'Cookie: {EVA}' -H 'Content-Type: application/json' -d '{body}'")
-    assert code == 200, (code, out)
-    topic = json.loads(out)["topic"]
+    say = "mutation($input: CommentInput!) { comment(input: $input) { topic { category ref } } }"
+    said = {"ref": "office:doc/42", "title": "Budget 2027", "url": "/office/42", "body": "Looks right."}
+    data, error = graph(say, {"input": said}, f"-H 'Cookie: {EVA}'")
+    assert error is None, error
+    topic = data["comment"]["topic"]
     assert topic["category"] == "blog-comments" and topic["ref"] == "office:doc/42", topic
-    body = json.dumps({"ref": "office:doc/42", "title": "Budget 2027", "body": "x", "author": "matus"})
-    code, _ = call("/api/forum/comments", f"-H 'Cookie: {EVA}' -H 'Content-Type: application/json' -d '{body}'")
-    assert code == 403, code
-    code, _ = call("/api/forum/comments", "-H 'Content-Type: application/json' -d '{}'")
-    assert code in (400, 401), code
+    _, error = graph(say, {"input": {**said, "author": "matus"}}, f"-H 'Cookie: {EVA}'")
+    assert error["extensions"]["status"] == 403, error
+    _, error = graph(say, {"input": said})
+    assert error["extensions"]["status"] == 401, error
+    assert [p["author"] for p in comments("office:doc/42")] == ["eva"]
 
 with subtest("pictures"):
     capture("signed-in", who=(USER, PASSWORD))

@@ -178,3 +178,6 @@ or change them.
 Files and pictures go over their own addresses, and so do live updates.
 LosOS Cloud answers WebDAV and CalDAV, and LosOS Repos answers Git. See
 [Addresses and ports](addresses-and-ports.md).
+
+LosOS Forum and the blogs have a GraphQL address of their own: see
+[Other apps](../manual/forum.md#other-apps).

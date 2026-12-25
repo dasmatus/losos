@@ -92,6 +92,7 @@ fn main() -> Result<()> {
                     timeout: Duration::from_secs(10),
                 }),
                 office,
+                graph: server::Graph::schema()?,
             });
             let worker = forum.clone();
             std::thread::Builder::new()

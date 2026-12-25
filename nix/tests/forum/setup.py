@@ -4,6 +4,7 @@ import shlex
 
 BOX = "192.168.1.1"
 SOCKET = "/run/losos-forum/http.sock"
+API = "/api/forum/graphql"
 
 start_all()
 box.wait_for_unit("lososd.service")
@@ -21,6 +22,19 @@ def call(path, extra=""):
     out = curl(f"-w '\\n%{{http_code}}' {extra} 'https://{BOX}{path}'")
     body, code = out.rsplit("\n", 1)
     return int(code), body
+
+def graph(query, variables=None, extra=""):
+    """The data, and the first error or None."""
+    asked = shlex.quote(json.dumps({"query": query, "variables": variables or {}}))
+    code, body = call(API, f"{extra} -H 'Content-Type: application/json' --data-binary {asked}")
+    assert code == 200, (code, body)
+    answer = json.loads(body)
+    return answer.get("data"), next(iter(answer.get("errors", [])), None)
+
+def comments(ref):
+    data, error = graph("query($ref: String!) { comments(ref: $ref) { posts { author } } }", {"ref": ref})
+    assert error is None, error
+    return data["comments"]["posts"]
 
 def sign_in(name, password):
     body = json.dumps({"username": name, "password": password})

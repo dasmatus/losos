@@ -56,7 +56,7 @@ async function open(path: string, mine: Kept = blank(), viewport = { width: 1280
   await page.route('**/api/contacts/suggest?*', (route) => json(route, 200, { contacts: [{ key: 'box:eva', source: 'box', name: 'Eva', emails: [] }] }));
   await page.route('**/cloud/api/contacts', (route) => json(route, 200, { contacts: [] }));
   await page.route('**/api/forum/people/*', (route) =>
-    json(route, 200, { items: [{ kind: 'topic', title: 'Who has the ladder?', excerpt: 'It was in the shed.', url: '/forum/t/4', at: 1_765_000_000 }] }),
+    json(route, 200, [{ kind: 'topic', title: 'Who has the ladder?', excerpt: 'It was in the shed.', url: '/forum/t/4', at: 1_765_000_000 }]),
   );
   await page.route('**/repos/api/v1/user/repos', (route) => json(route, 200, []));
   await page.goto(origin + path, { waitUntil: 'networkidle' });

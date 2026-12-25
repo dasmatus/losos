@@ -61,6 +61,7 @@ fn rig() -> Rig {
         net: Box::new(Arc::clone(&net)),
         lososd: None,
         office: false,
+        graph: Graph::schema().unwrap(),
     };
     Rig {
         forum: web::Data::new(forum),
@@ -99,9 +100,12 @@ async fn body_text(res: actix_web::dev::ServiceResponse) -> String {
     String::from_utf8(test::read_body(res).await.to_vec()).unwrap()
 }
 
+mod asking;
 mod blog;
 mod board;
 mod federation;
 mod forgery;
+mod graph;
 mod person;
 mod publish;
+mod writes;

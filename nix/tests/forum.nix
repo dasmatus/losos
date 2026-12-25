@@ -22,7 +22,8 @@
 #     refused, the box answers with a signed Accept and sends the next post
 #     to zoe's inbox signed with matus's key, zoe's reply lands under the
 #     post as a comment (its script gone) and her Delete takes it away;
-#   * the comment contract other apps use (/api/forum/comments);
+#   * the comment contract other apps use (/api/forum/graphql),
+#     which refuses another site's mutation, and no older route answers;
 #   * the pictures, with and without JavaScript, on a desktop and a phone.
 { pkgs }:
 
@@ -178,8 +179,8 @@ pkgs.testers.nixosTest {
   };
 
   # The script is in ./forum: setup.py (the box, the people, the
-  # service), board.py (reading, writing, the gate) and fediverse.py
-  # (blogs, ActivityPub, comments, pictures).
+  # service), board.py (reading, writing, the gate), api.py (what
+  # GraphQL refuses) and fediverse.py (blogs, ActivityPub, comments, pictures).
   testScript = ''
     USER = "${user}"
     PASSWORD = "${password}"
@@ -189,6 +190,7 @@ pkgs.testers.nixosTest {
   + lib.concatMapStrings (f: builtins.readFile f + "\n") [
     ./forum/setup.py
     ./forum/board.py
+    ./forum/api.py
     ./forum/fediverse.py
   ];
 }

@@ -12,10 +12,12 @@ with subtest("the box says what the two share, to the one who asks"):
     # Eva's own mailbox answers Eva: she sent both and binned neither.
     theirs = call("/api/mail/with?person=matus", eva)["messages"]
     assert {m["subject"] for m in theirs} == {"Plan for the lake", "Old plan"}, theirs
-    wrote = call("/api/forum/people/eva", matus)["items"]
+    written = '{ writtenBy(name: "eva") { kind title } }'
+    wrote = graph(written, matus)[0]["writtenBy"]
     assert [(i["kind"], i["title"]) for i in wrote] == [("topic", "Who has the big ladder?")], wrote
-    for path in ("/api/chat/rooms?with=eva", "/api/mail/with?person=eva", "/api/forum/people/eva"):
+    for path in ("/api/chat/rooms?with=eva", "/api/mail/with?person=eva"):
         assert ask(path)[0] == 401, path
+    assert graph(written)[1]["extensions"]["status"] == 401
 
 with subtest("Eva's page is hers to write, and an administrator can take it down"):
     page = call("/api/profiles/eva", matus)["page"]

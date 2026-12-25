@@ -1,7 +1,7 @@
 //! The HTTP side on the Unix socket only nginx's group may open: the pages
 //! under `/forum/` and `/blog/` (a changing form answers 303), `ActivityPub`
-//! and `WebFinger` for the blogs, and `/api/forum/…` as JSON, the comment
-//! contract among it. Who asks comes from nginx's `X-Losos-Forum-*`
+//! and `WebFinger` for the blogs, and GraphQL at `/api/forum/graphql`, the
+//! comment contract among it. Who asks comes from nginx's `X-Losos-Forum-*`
 //! headers; a form another site sent is refused.
 
 use super::activitypub::{self as ap, Actor, Net};
@@ -38,6 +38,8 @@ pub struct Forum {
     pub lososd: Option<Lososd>,
     /// The sidebar has Office.
     pub office: bool,
+    /// [`Graph::schema`].
+    pub graph: losos_graph::Schema,
 }
 
 impl Forum {
@@ -115,15 +117,18 @@ mod ctx;
 mod deliver;
 mod forms;
 mod frame;
+mod given;
+mod graph;
 mod inbox;
 mod person;
 mod publish;
+mod refusal;
 mod request;
 mod routes;
 mod save;
 mod views;
 mod write;
-use api::Api;
+use api::{Api, Route};
 use articles::Articles;
 use blogs::Blogs;
 use board::Board;
@@ -132,8 +137,12 @@ use ctx::Ctx;
 pub use deliver::*;
 use forms::{ArticleForm, BodyForm, CategoryForm, Forms, ModerateForm, TopicForm};
 use frame::Frames;
+use given::Given;
+pub use graph::Graph;
 use inbox::Inbox;
 use person::PersonActivity;
+use publish::Publishing;
+use refusal::{Caller, Refusal, Reply};
 pub use request::*;
 pub use routes::*;
 use save::Saving;

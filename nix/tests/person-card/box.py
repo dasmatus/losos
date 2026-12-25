@@ -43,6 +43,11 @@ def call(path, cookie=None, **kw):
     assert code < 300, (path, code, body)
     return json.loads(body) if body.strip().startswith(("{", "[")) else None
 
+def graph(query, cookie=None):
+    """The Forum's answer: its data, and the first error or None."""
+    answer = call("/api/forum/graphql", cookie, method="POST", data={"query": query})
+    return answer.get("data"), next(iter(answer.get("errors", [])), None)
+
 def sign_in(name, password):
     laptop.succeed(f"printf %s {shlex.quote(json.dumps({'username': name, 'password': password}))} > /tmp/login")
     head = laptop.wait_until_succeeds(

@@ -1,0 +1,37 @@
+extend type Mutation {
+  """
+  Publish MDX on the signed-in person's blog and tell their followers. With the slug of a
+  post that is already there, it replaces that post.
+  """
+  publishArticle(input: ArticleInput!): Published! @route(is: "POST /api/forum/articles")
+}
+
+type Published {
+  article: Article!
+  "Where the post is read."
+  url: String!
+}
+
+type Article {
+  id: Int!
+  author: String!
+  slug: String!
+  title: String!
+  summary: String!
+  "The MDX as it was written."
+  body: String!
+  "The post as the page shows it."
+  html: String!
+  "In seconds."
+  published: Float!
+  "In seconds."
+  updated: Float
+}
+
+input ArticleInput {
+  title: String!
+  "Left out, the box makes one from the title."
+  slug: String
+  summary: String
+  body: String!
+}

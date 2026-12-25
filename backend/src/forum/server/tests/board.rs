@@ -1,3 +1,4 @@
+use super::asking::{ask, refused};
 use super::*;
 
 #[actix_web::test]
@@ -129,27 +130,14 @@ pub(super) async fn a_closed_gate_leaves_the_forum_readable_only() {
     assert_eq!(res.status(), StatusCode::OK);
     assert!(body_text(res).await.contains("data-forum-closed"));
 
-    let res = test::call_service(
-        &app,
-        as_person(test::TestRequest::post().uri("/api/forum/topics"), "ana")
-            .set_json(json!({ "category": "general", "title": "x", "body": "y" }))
-            .to_request(),
-    )
-    .await;
-    assert_eq!(res.status(), StatusCode::CONFLICT);
-    let v: Value = test::read_body_json(res).await;
-    assert_eq!(v["reason"], "secondaryPath");
+    let topic = "mutation { startTopic(input: { category: \"general\", title: \"x\", body: \"y\" }) { id } }";
+    let answer = ask(&r, Some("ana"), topic, json!({})).await;
+    assert_eq!(*refused(&answer), 409);
+    assert_eq!(answer["errors"][0]["extensions"]["reason"], "secondaryPath");
 
-    let res = test::call_service(
-        &app,
-        test::TestRequest::get()
-            .uri("/api/forum/status")
-            .to_request(),
-    )
-    .await;
-    let v: Value = test::read_body_json(res).await;
-    assert_eq!(v["open"], false);
-    assert_eq!(v["federating"], false);
+    let answer = ask(&r, None, "{ status { open federating } }", json!({})).await;
+    let closed = json!({ "open": false, "federating": false });
+    assert_eq!(answer["data"]["status"], closed);
 }
 
 #[actix_web::test]
