@@ -62,22 +62,19 @@ fn a_file_left_on_the_box_comes_back_when_it_is_opened() {
         .try_init();
     let pair = Pair::beside(&std::env::current_dir().unwrap());
     pair.set("notes.txt", "from the box");
-    pair.cloud.shelf().put("Plans", Ok(None));
+    pair.cloud().shelf().put("Plans", Ok(None));
     pair.set("Plans/trip.txt", "tea and bread");
     let folder = pair.folder();
     folder.want(true).unwrap();
     let ends = AtomicBool::new(false);
     std::thread::scope(|scope| {
         let watching = scope.spawn(|| {
-            Watch {
-                pass: Pass {
-                    folder: &folder,
-                    credential: &pair.cloud.credential(),
-                    pin: None,
-                    device: "thinkpad",
-                },
-            }
-            .run(|| !ends.load(Ordering::SeqCst), |_| {})
+            let credential = pair.cloud().credential();
+            let pass = Pass::build()
+                .folder(&folder)
+                .credential(&credential)
+                .pin(None);
+            Watch::new(pass.device("thinkpad").done()).run(|| !ends.load(Ordering::SeqCst), |_| {})
         });
         let _ends = Ends(&ends);
         let (notes, trip) = (pair.at("notes.txt"), pair.at("Plans/trip.txt"));
