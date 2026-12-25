@@ -12,6 +12,7 @@ mod promote_tests;
 mod prune_tests;
 mod swarm_init_tests;
 mod tend_tests;
+mod unfinished_tests;
 /// A stand-in daemon: answers each request in turn with the next canned
 /// `(status, body)` and sends back the request line and body it got.
 fn fake(
