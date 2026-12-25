@@ -57,7 +57,7 @@ export function hookCratesFor(files: string): string[] {
       for (const c of ["backend", "edge/registrar", "edge/vercel"]) want.add(c);
     }
     if (f.startsWith("backend/machine-core/")) want.add("backend/machine");
-    if (f.startsWith("backend/people-core/")) for (const c of ["backend/sign-in-core", "backend"]) want.add(c);
+    if (f.startsWith("backend/people-core/") || f === "backend/sections.json") for (const c of ["backend/people-core", "backend/sign-in-core", "backend"]) want.add(c);
     if (f.startsWith("backend/sign-in-core/")) want.add("backend");
     if (f.startsWith("backend/plugins/")) want.add("backend");
     if (f === "Cargo.toml" || f === "Cargo.lock") for (const c of hookCrates()) want.add(c); // the workspace's

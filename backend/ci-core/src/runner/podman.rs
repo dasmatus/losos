@@ -1,5 +1,6 @@
 //! What Podman and Mesh CI's pm plugin print about a container.
 
+use alloc::format;
 use alloc::string::String;
 use serde_json::{Map, Value};
 
@@ -34,6 +35,32 @@ impl Podman {
         let code = state.strip_prefix("exited ")?;
         let code = code.split_whitespace().next().unwrap_or("-1");
         Some(code.parse().unwrap_or(-1))
+    }
+
+    /// The state in what the plugin printed: its last line.
+    #[must_use]
+    pub fn last_line(printed: &str) -> &str {
+        printed.lines().last().unwrap_or("")
+    }
+
+    /// Whether the container ran and ended.
+    #[must_use]
+    pub fn exited(state: &str) -> bool {
+        state.starts_with("exited")
+    }
+
+    /// Whether the container is known not to run. An empty state says
+    /// nothing: the plugin could not be asked.
+    #[must_use]
+    pub fn down(state: &str) -> bool {
+        !state.is_empty() && !state.starts_with("running")
+    }
+
+    /// Why `pm container <request>` failed: the last line it complained in.
+    #[must_use]
+    pub fn failure(request: &str, complaint: &str) -> String {
+        let why = complaint.trim().lines().last().unwrap_or("failed");
+        format!("pm container {request}: {why}")
     }
 
     /// Whether a state such as `running healthy` says healthy.
@@ -84,5 +111,19 @@ mod tests {
         assert_eq!(Podman::exit_code("running healthy"), None);
         assert!(Podman::healthy("running healthy"));
         assert!(!Podman::healthy("running starting"));
+        assert!(Podman::exited("exited 0") && !Podman::exited("running"));
+        assert!(Podman::down("exited 0") && Podman::down("created"));
+        assert!(!Podman::down("running healthy") && !Podman::down(""));
+        assert_eq!(Podman::last_line("a warning\nrunning"), "running");
+        assert_eq!(Podman::last_line(""), "");
+    }
+
+    #[test]
+    fn a_failure_is_the_last_line_of_the_complaint() {
+        assert_eq!(
+            Podman::failure("up", "pulling\nno such image\n"),
+            "pm container up: no such image"
+        );
+        assert_eq!(Podman::failure("", " \n"), "pm container : failed");
     }
 }

@@ -10,7 +10,7 @@ pub use git::Git;
 pub use losos_ci_core::edge::{Claimed, EdgeJob, EdgeSpec, RepoInfo, Report};
 
 use anyhow::Context;
-use losos_ci_core::edge::{EdgeUrl, Head, Request};
+use losos_ci_core::edge::{Answer, EdgeUrl, Head, Request};
 use serde::Deserialize;
 use serde_json::{json, Value};
 use std::io::{Read, Write};
@@ -134,7 +134,7 @@ const MAX_EDGE_ANSWER: usize = 34 * 1024 * 1024;
 impl Edge {
     /// One POST of `body` plus the credentials. The body goes to curl on
     /// stdin, so the token is never in an argument vector.
-    fn post(&self, path: &str, mut body: Value, timeout: u32) -> anyhow::Result<(u16, Vec<u8>)> {
+    fn post(&self, path: &str, mut body: Value, timeout: u32) -> anyhow::Result<Answer> {
         let url = self.config.url().context("no edge in reach")?;
         let token = self.config.token().context("this box has no edge token")?;
         body["appliance_id"] = json!(self.config.appliance_id);
@@ -166,28 +166,15 @@ impl Edge {
                 String::from_utf8_lossy(&out.stderr).trim()
             );
         }
-        let mut raw = out.stdout;
-        let cut = raw
-            .iter()
-            .rposition(|b| *b == b'\n')
-            .context("curl gave no status")?;
-        let code = std::str::from_utf8(&raw[cut + 1..])?.trim().parse()?;
-        raw.truncate(cut);
-        Ok((code, raw))
+        Answer::of_curl(out.stdout).map_err(anyhow::Error::msg)
     }
 
     fn ok(&self, path: &str, body: Value, timeout: u32) -> anyhow::Result<Vec<u8>> {
-        let (code, raw) = self.post(path, body, timeout)?;
-        if !(200..300).contains(&code) {
-            anyhow::bail!(
-                "the edge answered {code} to {path}: {}",
-                String::from_utf8_lossy(&raw)
-                    .chars()
-                    .take(300)
-                    .collect::<String>()
-            );
+        let answer = self.post(path, body, timeout)?;
+        if !answer.is_success() {
+            anyhow::bail!(answer.refusal(path));
         }
-        Ok(raw)
+        Ok(answer.body)
     }
 }
 
@@ -215,35 +202,30 @@ impl Mesh for Edge {
     }
 
     fn cancel(&self, id: &str) -> anyhow::Result<()> {
-        let (code, raw) = self.post("/ci/cancel", json!({ "id": id }), 30)?;
+        let answer = self.post("/ci/cancel", json!({ "id": id }), 30)?;
         // Gone already is cancelled enough.
-        if (200..300).contains(&code) || code == 404 {
+        if answer.is_success() || answer.code == 404 {
             Ok(())
         } else {
             anyhow::bail!(
-                "the edge answered {code}: {}",
-                String::from_utf8_lossy(&raw)
+                "the edge answered {}: {}",
+                answer.code,
+                String::from_utf8_lossy(&answer.body)
             )
         }
     }
 
     fn claim(&self, foreign: bool, wait_secs: u32) -> anyhow::Result<Option<Claimed>> {
         let wait = Request::claim_wait(wait_secs);
-        let (code, raw) = self.post(
+        let answer = self.post(
             "/ci/claim",
             json!({ "foreign": foreign, "wait": wait }),
             wait + 60,
         )?;
-        match code {
+        match answer.code {
             204 => Ok(None),
-            200 => Ok(Some(serde_json::from_slice(&raw)?)),
-            _ => anyhow::bail!(
-                "the edge answered {code} to a claim: {}",
-                String::from_utf8_lossy(&raw)
-                    .chars()
-                    .take(300)
-                    .collect::<String>()
-            ),
+            200 => Ok(Some(serde_json::from_slice(&answer.body)?)),
+            _ => anyhow::bail!(answer.refusal("a claim")),
         }
     }
 
@@ -300,21 +282,7 @@ pub(crate) fn unix_http_with(
     stream.write_all(body)?;
     let mut raw = Vec::new();
     (&mut stream).take(max + 64 * 1024).read_to_end(&mut raw)?;
-    let end = raw
-        .windows(4)
-        .position(|w| w == b"\r\n\r\n")
-        .context("no end of headers")?;
-    let status_line = std::str::from_utf8(&raw[..end])?
-        .lines()
-        .next()
-        .unwrap_or_default()
-        .to_string();
-    let code = status_line
-        .split_whitespace()
-        .nth(1)
-        .context("no status")?
-        .parse()?;
-    let body = raw.split_off(end + 4);
+    let Answer { code, body } = Answer::of_http(raw).map_err(anyhow::Error::msg)?;
     if body.len() as u64 > max {
         return Err(std::io::Error::from(std::io::ErrorKind::FileTooLarge).into());
     }
