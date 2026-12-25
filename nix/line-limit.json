@@ -37,7 +37,7 @@
     "admin-ui/app/src/apps/app-frame.tsx": 255,
     "admin-ui/app/src/apps/screens.tsx": 486,
     "admin-ui/app/src/calendar/app.tsx": 869,
-    "admin-ui/app/src/calendar/event.tsx": 756,
+    "admin-ui/app/src/calendar/event.tsx": 728,
     "admin-ui/app/src/calendar/settings.tsx": 521,
     "admin-ui/app/src/calls/e2ee.ts": 343,
     "admin-ui/app/src/calls/guest-page.tsx": 316,

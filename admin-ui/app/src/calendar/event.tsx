@@ -42,7 +42,6 @@ import {
   type CalendarFreq,
   type CalendarInfo,
   type CalendarPerson,
-  type CalendarRepeat,
 } from "@/lib/api";
 import { useLocale, useT } from "@/lib/i18n-react";
 import type { MessageKey } from "@/lib/i18n";
@@ -50,7 +49,8 @@ import { chatWithHref, composeMailHref } from "@/lib/intents";
 import { cn } from "@/lib/utils";
 import { PeopleField } from "@/contacts/suggest";
 import { colorProps } from "./colors";
-import { WEEKDAYS, addDays, dayDate, instant, localInput, offsetOn, span, viewerZone, weekdayCode } from "./time";
+import { repeatOf, repeatText } from "./repeat";
+import { WEEKDAYS, addDays, dayDate, instant, localInput, span, viewerZone, weekdayCode } from "./time";
 import { Alert as AlertIcon, Bell, Calendar, Clock, Delete, Mail, MapPin, Message, Pen, Repeat, Send, StickyNote, Users, Video } from "@keyline-icons/react";
 
 export type T = ReturnType<typeof useT>;
@@ -105,26 +105,6 @@ export function whenText(e: { start: string; end: string; zone?: string; allDay:
     new Date(a),
     new Date(b),
   );
-}
-
-/** How an event repeats, in a few words. */
-export function repeatText(r: CalendarRepeat | undefined, repeats: boolean, locale: string, t: T): string | null {
-  if (r === undefined) return repeats ? t("calendar.repeat.custom") : null;
-  const every = t(`calendar.repeat.every.${r.freq}` as MessageKey, { count: r.interval ?? 1 });
-  const names = new Intl.DateTimeFormat(locale, { weekday: "short" });
-  const days =
-    r.freq === "weekly" && (r.days?.length ?? 0) > 0
-      ? ` (${WEEKDAYS.filter((d) => r.days?.includes(d))
-          .map((d) => names.format(new Date(2026, 9, 19 + WEEKDAYS.indexOf(d))))
-          .join(", ")})`
-      : "";
-  const until =
-    r.until !== undefined
-      ? `, ${t("calendar.repeat.untilText", { day: new Intl.DateTimeFormat(locale, { dateStyle: "medium" }).format(dayDate(r.until)) })}`
-      : r.count !== undefined
-        ? `, ${t("calendar.repeat.countText", { count: r.count })}`
-        : "";
-  return `${every}${days}${until}`;
 }
 
 function statusBadge(status: string | undefined, t: T) {
@@ -520,15 +500,7 @@ export function EventEditor({
     setProblem(null);
     try {
       const zone = viewerZone();
-      let repeat: CalendarRepeat | undefined;
-      if (form.freq !== "none") {
-        repeat = { freq: form.freq, interval: 1 };
-        if (form.freq === "weekly") repeat.days = form.days.length > 0 ? form.days : [weekdayCode(form.startDay)];
-        if (form.until !== "") {
-          repeat.until = form.until;
-          repeat.offset = offsetOn(form.until);
-        }
-      }
+      const repeat = repeatOf(form, editing?.repeat);
       const attendees = await people(guestList, before);
       const fields: CalendarEventFields & { keepRepeat?: boolean } = {
         calendar: form.calendar,
