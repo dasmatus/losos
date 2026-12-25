@@ -77,14 +77,19 @@ impl AppState {
         }
     }
 
-    /// A box hosting rented machines gets a tunnel service for each.
-    pub(super) async fn assign_machines(&self, live: &mut [TenantView]) {
+    /// A box gets a tunnel service for each machine it hosts and each
+    /// storage order it sold.
+    pub(super) async fn assign_rented(&self, live: &mut [TenantView]) {
         let Some(market) = &self.market else {
             return;
         };
-        for (host, place) in market.machine_places().await {
+        let machines = market.machine_places().await.into_iter();
+        let machines = machines.map(|(host, place)| (place.tunnel_service(&host), place, host));
+        let storage = market.storage_berths().await.into_iter();
+        let storage = storage.map(|(host, berth)| (berth.tunnel_service(&host), berth.0, host));
+        for (service, place, host) in machines.chain(storage) {
             if let Some(t) = live.iter_mut().find(|t| t.id == host) {
-                t.machines.push(place);
+                t.rented.push((service, place.edge_port));
             }
         }
     }
