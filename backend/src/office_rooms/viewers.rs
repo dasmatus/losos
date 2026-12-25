@@ -29,9 +29,9 @@ enum Answer {
 /// A document, and whom its owner's accepted shares let in.
 #[derive(Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Viewers {
-    pub name: String,
+    name: String,
     /// `eva@other.example`, or a login of this box.
-    pub recipients: BTreeSet<String>,
+    recipients: BTreeSet<String>,
 }
 
 /// An accepted share of a file or a folder.
@@ -129,6 +129,12 @@ impl Viewers {
             Answer::Found(viewers) => Ok(viewers),
             Answer::Failed(why) => Err(anyhow::Error::msg(why)),
         }
+    }
+
+    /// The document's name.
+    #[must_use]
+    pub fn into_name(self) -> String {
+        self.name
     }
 
     /// Their Matrix ids with the owner's, `eva@other.example` being

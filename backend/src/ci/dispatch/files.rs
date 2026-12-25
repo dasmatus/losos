@@ -2,7 +2,7 @@
 
 use super::{Cap, Ci};
 use crate::ci::db::Run;
-use std::io::{Read, Seek, SeekFrom, Write};
+use std::io::Write;
 use std::path::PathBuf;
 
 impl Ci {
@@ -44,16 +44,5 @@ impl Ci {
                 let _ = file.write_all(Cap::cut_note().as_bytes());
             }
         }
-    }
-
-    /// A job's log from byte `from`.
-    pub fn read_log(&self, job: i64, from: u64) -> String {
-        let Ok(mut file) = std::fs::File::open(self.log_path(job)) else {
-            return String::new();
-        };
-        let _ = file.seek(SeekFrom::Start(from));
-        let mut text = Vec::new();
-        let _ = file.read_to_end(&mut text);
-        String::from_utf8_lossy(&text).into_owned()
     }
 }

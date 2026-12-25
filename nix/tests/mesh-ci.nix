@@ -605,12 +605,7 @@ let
     # lososd keeps its admin token in the credential store.
     ADMIN_TOKEN = "systemd-creds decrypt --name=admin-token /etc/credstore.encrypted/admin-token -"
 
-    def api(b, method, path, body=None):
-        token = b.succeed(ADMIN_TOKEN).strip()
-        args = f"-fsS -X {method} -H 'Authorization: Bearer {token}'"
-        if body is not None:
-            args += f" -H 'Content-Type: application/json' -d '{json.dumps(body)}'"
-        return json.loads(b.succeed(f"curl {args} 127.0.0.1:8082{path}"))
+    ${builtins.readFile ./mesh-ci/graph.py}
 
     def forge(b, method, path, body=None, token=None):
         token = token or b.succeed("cat /var/lib/losos-repos/admin-token").strip()
@@ -632,21 +627,17 @@ let
         try:
             return wait_run(b, run_id, timeout)
         except Exception:
-            print(json.dumps(api(b, "GET", f"/api/ci/runs/{run_id}"), indent=1))
+            print(json.dumps(ask(b, RUN, id=run_id), indent=1))
             diagnose()
             raise
 
     def wait_run(b, run_id, timeout):
         b.wait_until_succeeds(
-            "curl -fsS -H \"Authorization: Bearer $(" + ADMIN_TOKEN + ")\""
-            f" 127.0.0.1:8082/api/ci/runs/{run_id}"
-            " | jq -e '.state as $s | [\"success\",\"failure\",\"cancelled\",\"error\"] | index($s)'",
+            asking(RUN, id=run_id) +
+            " | jq -e '.data.ciRunRead.state as $s | [\"success\",\"failure\",\"cancelled\",\"error\"] | index($s)'",
             timeout=timeout,
         )
-        return api(b, "GET", f"/api/ci/runs/{run_id}")
-
-    def log_of(b, job_id):
-        return api(b, "GET", f"/api/ci/jobs/{job_id}/log")["text"]
+        return ask(b, RUN, id=run_id)
 
     with subtest("pm loads Mesh CI's signed plugin and nothing else"):
         plugins = boxa.succeed(
@@ -668,10 +659,10 @@ let
         boxa.fail("XDG_CONFIG_HOME=/tmp/unsigned ${pm}/bin/pm plugins")
 
     for name, b in BOXES.items():
-        assert api(b, "PUT", "/api/ci/runner", {"lend": "always"})["lend"] == "always"
+        lent = ask(b, 'mutation { ciRunnerLend(input: { lend: "always" }) { lend } }')
+        assert lent["lend"] == "always", lent
         b.wait_until_succeeds(
-            "curl -fsS -H \"Authorization: Bearer $(" + ADMIN_TOKEN + ")\""
-            " 127.0.0.1:8082/api/ci | jq -e '.mesh == true'",
+            asking("{ ciOverview { mesh } }") + " | jq -e '.data.ciOverview.mesh == true'",
             timeout=180,
         )
 
@@ -702,11 +693,10 @@ let
     with subtest("a push runs the workflow's jobs on both boxes of the mesh"):
         sha = push("salmon-linux")
         boxa.wait_until_succeeds(
-            "curl -fsS -H \"Authorization: Bearer $(" + ADMIN_TOKEN + ")\""
-            " '127.0.0.1:8082/api/ci/runs?owner=juraj&repo=salmon-linux' | jq -e '.runs | length == 1'",
+            asking(RUNS, repo="salmon-linux") + " | jq -e '.data.ciRuns.runs | length == 1'",
             timeout=300,
         )
-        run_id = api(boxa, "GET", "/api/ci/runs?owner=juraj&repo=salmon-linux")["runs"][0]["id"]
+        run_id = ask(boxa, RUNS, repo="salmon-linux")["runs"][0]["id"]
         site_run = run_id
         run = run_done(boxa, run_id)
         logs = {j["name"]: log_of(boxa, j["id"]) for j in run["jobs"]}
@@ -736,11 +726,10 @@ let
     with subtest("a private repository's job stays on its own box"):
         push("price-offers")
         boxa.wait_until_succeeds(
-            "curl -fsS -H \"Authorization: Bearer $(" + ADMIN_TOKEN + ")\""
-            " '127.0.0.1:8082/api/ci/runs?owner=juraj&repo=price-offers' | jq -e '.runs | length == 1'",
+            asking(RUNS, repo="price-offers") + " | jq -e '.data.ciRuns.runs | length == 1'",
             timeout=300,
         )
-        run_id = api(boxa, "GET", "/api/ci/runs?owner=juraj&repo=price-offers")["runs"][0]["id"]
+        run_id = ask(boxa, RUNS, repo="price-offers")["runs"][0]["id"]
         run = run_done(boxa, run_id, timeout=900)
         assert run["state"] == "success", run
         job = run["jobs"][0]
@@ -754,8 +743,7 @@ let
                 "echo canary-secret > /home/shared/data/canary",
                 "chown shared:shared /home/shared/data/canary",
             )
-        run_id = api(boxa, "POST", "/api/ci/dispatch",
-                     {"owner": "juraj", "repo": "salmon-linux", "workflow": ".github/workflows/symlinks.yml"})["id"]
+        run_id = start(boxa, "symlinks")
         run = run_done(boxa, run_id, timeout=900)
         job = run["jobs"][0]
         text = log_of(boxa, job["id"])
@@ -769,14 +757,12 @@ let
             assert b.succeed("stat -c %a /home/shared/data/canary").strip() == "644"
 
     with subtest("a run started by hand is cancelled, and its containers go"):
-        run_id = api(boxa, "POST", "/api/ci/dispatch",
-                     {"owner": "juraj", "repo": "salmon-linux", "workflow": ".github/workflows/slow.yml"})["id"]
+        run_id = start(boxa, "slow")
         boxa.wait_until_succeeds(
-            "curl -fsS -H \"Authorization: Bearer $(" + ADMIN_TOKEN + ")\""
-            f" 127.0.0.1:8082/api/ci/runs/{run_id} | jq -e '.jobs[0].state == \"running\"'",
+            asking(RUN, id=run_id) + " | jq -e '.data.ciRunRead.jobs[0].state == \"running\"'",
             timeout=900,
         )
-        job = api(boxa, "GET", f"/api/ci/runs/{run_id}")["jobs"][0]
+        job = ask(boxa, RUN, id=run_id)["jobs"][0]
         where = BOXES[job["runner"]]
         where.wait_until_succeeds(
             "runuser -u shared -- env XDG_CONFIG_HOME=${lososPkgs.losos-ci-pm-plugin}"
@@ -784,7 +770,7 @@ let
             " ${pm}/bin/pm container list | grep -q lci-",
             timeout=300,
         )
-        api(boxa, "POST", f"/api/ci/runs/{run_id}/cancel")
+        ask(boxa, "mutation($id: Int!) { ciRunCancel(id: $id) { id } }", id=run_id)
         run = run_done(boxa, run_id, timeout=300)
         assert run["state"] == "cancelled", run
         where.wait_until_succeeds(

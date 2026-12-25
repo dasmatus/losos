@@ -11,7 +11,7 @@ Seite die TV-Ansicht: der ganze Bildschirm, große Schrift und ein Ring
 um das, worauf die Fernbedienung steht. Ein Computer bekommt weiter den
 Schreibtisch, die Admin-Seiten mit der Seitenleiste. Der eigene
 Bildschirm der Box, wenn sie einen hat, zeigt weiter das Adressbanner
-auf tty1. Der Fernseher ist ein Browser, der auf die Box zeigt, nicht
+auf tty1. Der Fernseher zeigt die Webseite der Box in einem Browser, nicht
 dieses Banner.
 
 ![Die TV-Ansicht auf einem 1080p-Gerät: der Name der Box, die Uhrzeit, ob sie antwortet, wie voll die Platte ist, und die Apps, mit dem Fokusring auf der ersten Kachel.](@site/docs/img/tv/tv-home-de.png)
@@ -33,7 +33,7 @@ damit nichts unter dem unteren Rand verschwindet.
 Platte, Schreibtisch und die fünf App-Ansichten brauchen eine Anmeldung.
 Dateien, Fotos, Code und Issues lesen zusätzlich über eine Anmeldesitzung,
 deshalb sieht ein Besucher mit nur einem Ersatzschlüssel auf diesen
-Ansichten ein Anmeldefeld. Die TV-Ansicht bleibt stehen: es gibt kein
+Ansichten ein Anmeldefeld. Die TV-Ansicht bleibt geöffnet: es gibt kein
 zweites Anmeldeformular und keinen Sprung auf eine andere Seite. Melde
 dich an einem Computer an und komm dann zurück.
 
@@ -67,8 +67,8 @@ Fernbedienung, die nie einen Zeiger bewegt.
 
 ## Wann sie sich öffnet
 
-Sie öffnet sich von selbst, wenn der Browser wie ein Fernseher aussieht:
-Android TV, Apple TV, Fire TV, Chromecast, webOS, Tizen und die anderen
+Sie öffnet sich von selbst, wenn sich der Browser als Browser eines Fernsehers
+meldet: Android TV, Apple TV, Fire TV, Chromecast, webOS, Tizen und die anderen
 Geräte, die die Box erkennt. An einem Computer öffnest du das Menü der
 Person, dann **TV-Layout**, dann **Ein**, und du siehst dieselbe
 Ansicht. **Wenn der Browser wie ein TV wirkt** ist die übliche Wahl:

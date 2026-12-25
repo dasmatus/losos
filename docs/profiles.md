@@ -27,16 +27,16 @@ for the box's own apps.
 ```
 
 - `name` is the sign-in name, the key everywhere. Show it beside the picture
-  (`@eva`), so a picture never stands in for who someone is.
+  (`@eva`), so a picture is never the only sign of who someone is.
 - `displayName` comes from the people file; it falls back to `name`.
 - `accent` is one of `teal`, `blue`, `violet`, `rose`, `amber`, `green`.
-  When the person has not picked one (`accentChosen: false`) it is the colour
-  their name gives them, the same on every page. Draw it with the tokens
+  When the person has not picked one (`accentChosen: false`) it is a colour
+  computed from their name, the same on every page. Draw it with the tokens
   `--person-<accent>` (initials, rings) and `--person-<accent>-wash`
-  (initials' ground, a missing banner) from `tokens.css`, which has light
-  and dark values for each.
+  (the background of the initials, a missing banner) from `tokens.css`, which
+  has light and dark values for each.
 - `picture` and `banner` are URLs on the box's own origin, or `null`. A new
-  picture is a new `?v=`, so the bytes can be cached for good. Versions are
+  picture is a new `?v=`, so the bytes can be cached permanently. Versions are
   never reused on the box, not even when a name is removed and added again,
   and any `?v=` but the current one answers 404.
 - `page` is what `/people/<name>` draws (`backend/src/profiles/page.rs`):
@@ -56,7 +56,7 @@ both and is the reference.
 | Route | Who | Answer |
 |---|---|---|
 | `GET /api/profiles` | anyone signed in | `{"people": [profile, ...]}`, everyone LosOS Login lets in |
-| `GET /api/profiles/{name}` | anyone signed in | one profile, 404 for nobody |
+| `GET /api/profiles/{name}` | anyone signed in | one profile, 404 when the name does not exist |
 | `GET /api/profiles/{name}/picture?v=N` | anyone signed in | the picture's bytes |
 | `GET /api/profiles/{name}/banner?v=N` | anyone signed in | the banner's bytes |
 | `GET /api/me` | the person | carries `picture` and `accent` too |
@@ -73,8 +73,8 @@ pixels.
 
 ## Changing
 
-Only the person changes their own profile, and only an administrator takes
-someone else's picture down.
+Only the person changes their own profile, and only an administrator removes
+someone else's picture.
 
 | Route | Body | Answer |
 |---|---|---|
@@ -92,7 +92,7 @@ pixels on a side, pronouns over 40 characters, a line over 160.
 
 lososd never keeps an upload as it arrived. It decodes it, turns it upright
 by its orientation tag, crops the middle to the shape, scales it down and
-encodes it again. The camera's tags, the place a photo was taken among
-them, do not survive.
+encodes it again. The camera's tags, the place a photo was taken among them,
+are removed.
 
 A person taken off the box loses their profile with their account.

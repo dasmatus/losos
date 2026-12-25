@@ -11,5 +11,6 @@
 //! losos-project/common. It asks lososd who is signed in with [`lososd`]
 //! when lososd answers. [`server`] is the HTTP side and LosOS's sign-in.
 
+pub mod graph;
 pub mod lososd;
 pub mod server;

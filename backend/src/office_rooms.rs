@@ -102,7 +102,7 @@ pub fn access(
     );
     let viewers = Viewers::ask(&socket, file_id)?;
     let ids = viewers.ids(owner_id, server);
-    Ok((viewers.name, ids))
+    Ok((viewers.into_name(), ids))
 }
 
 /// A mark id is made in the page and only ever travels in a hash and a

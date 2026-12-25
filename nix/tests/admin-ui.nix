@@ -94,6 +94,8 @@ ui.overrideAttrs (old: {
           fileset = lib.fileset.unions [
             ../../backend/graphql
             ../../backend/src/forum/graph
+            ../../backend/src/logs/logs.graphql
+            ../../backend/src/calls/calls.graphql
           ];
         }
       }";

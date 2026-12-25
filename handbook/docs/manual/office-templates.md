@@ -6,14 +6,14 @@ slug: /manual/office-templates
 
 # Document templates
 
-**Store › Templates** offers LosOS Office templates for
-letters, academic papers and company paperwork, each laid out after a national standard or
-the style guide people in that country are asked to follow, and, for
-companies, the details each country's law asks for. **Install**
-puts a copy (`.tmplt`) in **Templates/&lt;country&gt;** in your LosOS
-Cloud, where LosOS Office opens it. Installing again keeps the copy you
-have, so your changes to a template are never overwritten. The templates
-come with the box; listing and installing them reaches nothing outside it.
+**Store › Templates** offers LosOS Office templates for letters, academic
+papers and company paperwork, each laid out after a national standard or the
+style guide people in that country are asked to follow, and, for companies, the
+details each country's law requires. **Install** puts a copy (`.tmplt`) in **Templates/&lt;country&gt;**
+in your LosOS Cloud, where LosOS Office opens it. Installing again keeps the
+copy you have, so your changes to a template are never overwritten. The
+templates come with the box; listing and installing them connects to nothing
+outside it.
 
 ![Store, Templates showing Letters and applications with DIN 5008 Form B, Uradny list STN 01 6910 and ONORM A 1080 alongside Install buttons, plus Academic work and For companies sections.](../img/store-templates.png)
 
@@ -41,18 +41,18 @@ come with the box; listing and installing them reaches nothing outside it.
 | Paper, MLA 9 | United States | US Letter; one-inch margins; double spaced; surname and page number top right; heading block on the first page instead of a title page; Works Cited. |
 
 A university or office may set rules of its own on top of a standard; where
-they differ, theirs win. The figures in the tables are part of each
-template's front matter (`page:`, `headings:` and, for letters,
-`letter:`), so a copy can be changed to match.
+they differ, theirs apply. The figures in the tables are part of each
+template's front matter (`page:`, `headings:` and, for letters, `letter:`), so
+a copy can be changed to match.
 
 ## For companies
 
-Invoices and company letters carry the details the law asks a company to
-print. The figures in each invoice are an example and add up; replace them
-with yours. Where VAT is not charged, the invoice names the line the law
-wants instead (reverse charge, exempt supply).
+Invoices and company letters contain the details the law requires a company to
+print. The figures in each invoice are an example and add up; replace them with
+yours. Where VAT is not charged, the invoice has the line the law requires
+instead (reverse charge, exempt supply).
 
-| Template | Country | What it carries |
+| Template | Country | What it contains |
 |---|---|---|
 | Faktúra | Slovakia | Every item of § 74 (1) of Act 222/2004 on VAT: both parties' names, addresses and VAT numbers, serial number, dates of issue and supply, quantity and kind, unit price without VAT, discounts, tax base, rate and VAT in euros; the register entry of § 3a of the Commercial Code. |
 | Faktura – daňový doklad | Czechia | The items of § 29 of Act 235/2004 on VAT: both parties and their tax numbers, document number, dates of issue and taxable supply, scope, unit price, base, rate and tax; the register entry of § 435 of the Civil Code. |
@@ -71,12 +71,11 @@ current text before relying on a template, or ask your accountant.
 
 ## Letter blocks
 
-A letter template places its address window, information block and sender
-line with `<LetterPart part="…">` blocks. Where each one sits comes from the
-template's `letter:` key, measured from the edge of the sheet, so the
-address lands in the window of a DL or C6/5 envelope when the page is
-printed at 100 %. The fold and hole marks are drawn on the page and printed
-at the left edge.
+A letter template places its address window, information block and sender line
+with `<LetterPart part="…">` blocks. The template's `letter:` key sets where
+each one is, measured from the edge of the sheet, so the address is in the
+window of a DL or C6/5 envelope when the page is printed at 100 %. The fold and
+hole marks are drawn on the page and printed at the left edge.
 
 ## Sources
 
