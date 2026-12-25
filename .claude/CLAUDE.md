@@ -465,9 +465,11 @@ one hash, `installFor "<package>"`, the `nodeModules` passthru); `nix/tests/admi
   box (`local_only`). `nix/tests/mail.nix` boots it; `losos-mail-screens`
   is the same run with the real UI and Chromium, for screenshots.
 - `search.nix` + `backend/src/textsearch/` (`losos-search`): text inside
-  files for the palette. A timer pass keeps an SQLite FTS5 index of the
-  owner's cloud files in `/var/lib/losos-search` as `losos-cloud` (only what
-  changed is re-read); Git is `git grep` per query as `losos-repos`. Both answer
+  files for the palette. A timer pass keeps an index of the words in the
+  owner's cloud files (`losos-db`, not Turso's own full-text index; blocks
+  written once and merged, as FTS5 does) in `/var/lib/losos-search` as
+  `losos-cloud` (only what changed is re-read);
+  Git is `git grep` per query as `losos-repos`. Both answer
   on Accept=yes sockets under `/run/losos-search` that only root (lososd's
   `/api/{cloud,git}/text`) can open. `nix/tests/search.nix` boots it.
 - `tag.nix` + `backend/src/tag.rs` + `backend/src/tag/queue.rs`
@@ -491,7 +493,7 @@ one hash, `installFor "<package>"`, the `nodeModules` passthru); `nix/tests/admi
   answers the same prompt. User-defined confidentiality levels grade areas
   (cloud paths, repos, rooms, mailboxes, units); a tag reads an area only
   at or above its clearance, and `GET /api/search` is the unified search
-  (cloud FTS + git grep + the person's JMAP + the ring), every hit
+  (cloud words + git grep + the person's JMAP + the ring), every hit
   graded. No-gos are a guard, not a prompt alone: no sudo/shell, no
   market or storage trades, nothing on disk in `notshared`'s
   directories. `losos-mcp` (`backend/src/bin/losos-mcp.rs`) exposes the
