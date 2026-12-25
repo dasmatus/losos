@@ -45,7 +45,9 @@ on:
 # ruleset. TAGS are outside a branch-target ruleset, so they are pushed with
 # GITHUB_TOKEN — on purpose: a push made with GITHUB_TOKEN starts no workflow
 # runs, while one made with a deploy key does, and tags moved with the key
-# would fire the release-media job once per tag. The deploy-key push of main
+# would fire the release-media job once per tag. Checkout refuses a run of a
+# commit its tag has left, so the last step starts a moved tag's unfinished
+# release runs again. The deploy-key push of main
 # does start ci.yml once more, on the rewritten tip, and this workflow once
 # more, which then finds nothing to do. ci.yml's concurrency group does not
 # cancel a push run, so the new run would wait behind the old tip's run, an
@@ -80,7 +82,7 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: write
-      # Cancelling the ci runs of the replaced commits.
+      # Cancelling the replaced commits' runs, starting a moved tag's again.
       actions: write
     env:
       DRY_RUN: ${{ inputs.dry_run == true }}
@@ -185,8 +187,10 @@ jobs:
       # still building it only holds up the run of the new tip in ci.yml's
       # concurrency group. Pull request runs need nothing here: their group
       # cancels the old run on the new push by itself.
-      - name: cancel the ci runs of the replaced commits
+      - name: cancel the replaced commits' runs, start a moved tag's again
         if: env.DRY_RUN != 'true'
         env:
           GH_TOKEN: ${{ github.token }}
-        run: bun .github/scripts/cancel-replaced-runs.ts moved-refs
+        run: |
+          bun .github/scripts/cancel-replaced-runs.ts moved-refs
+          bun .github/scripts/moved-tag-releases.ts moved-refs
