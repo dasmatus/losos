@@ -6,7 +6,7 @@
   lib,
   domains,
   mail,
-  cloudDb,
+  cloudTables,
   gitDb,
   forumDb,
   mailStore,
@@ -30,6 +30,9 @@ in
   inherit sides;
 
   stopUnits = [
+    # The photo pass opens Cloud's tables too; its timer first.
+    "losos-cloud-photos.timer"
+    "losos-cloud-photos.service"
     "losos-cloud.service"
     "losos-repos.service"
     "losos-sheets.service"
@@ -54,12 +57,14 @@ in
   '';
 
   putBack = ''
-    if [ -f "$staged/databases/cloud.db" ]; then
-      echo "restore: putting back LosOS Cloud's database"
-      rm -f ${cloudDb}-wal ${cloudDb}-shm
-      install -m 0600 "$staged/databases/cloud.db" ${cloudDb}
-      chown --reference=/var/lib/losos-cloud ${cloudDb}
-    fi
+    ${lib.concatMapStrings (db: ''
+      if [ -f "$staged/databases/${baseNameOf db}" ]; then
+        echo "restore: putting back LosOS Cloud's ${baseNameOf db}"
+        rm -f ${toString (map (end: db + end) sides)}
+        install -m 0600 "$staged/databases/${baseNameOf db}" ${db}
+        chown --reference=/var/lib/losos-cloud ${db}
+      fi
+    '') cloudTables}
 
     if [ -s "$staged/git/git.db" ]; then
       echo "restore: putting back LosOS Repos's records"

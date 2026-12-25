@@ -22,7 +22,7 @@
 # in every repository it finds without a record.
 # Issues are the tracker's (backend/src/forge/tracker/): every repository
 # issue becomes one on start, and LosOS Cloud's boards are taken in once
-# (modules/repos-boards.nix).
+# (modules/repos-boards-import.nix).
 #
 # /var/lib is on /persist through impermanence's whole-/var entry, so
 # nothing else is listed for it.
@@ -88,9 +88,10 @@ let
       chown -R ${toString id}:${toString id} -- ${stateDir}/repositories
     fi
   '';
-  importBoards = import ./repos-boards.nix { inherit pkgs pkg stateDir; };
 in
 {
+  imports = [ ./repos-boards-import.nix ];
+
   config = lib.mkIf on {
     users.groups.losos-repos.gid = id;
     users.groups.losos-repos-peers = { };
@@ -114,20 +115,6 @@ in
       serviceConfig = {
         Type = "oneshot";
         ExecStart = "${moveStateDir}";
-        UMask = "0077";
-      };
-    };
-
-    systemd.services.losos-repos-boards-import = {
-      description = "Carry LosOS Cloud's boards into LosOS Repos's issues";
-      wantedBy = [ "multi-user.target" ];
-      # The records may still be in the old folder.
-      after = [ "losos-repos-migrate.service" ];
-      before = [ "losos-repos.service" ];
-      unitConfig.ConditionPathExists = "/var/lib/losos-cloud/cloud.db";
-      serviceConfig = {
-        Type = "oneshot";
-        ExecStart = lib.getExe importBoards;
         UMask = "0077";
       };
     };

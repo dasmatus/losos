@@ -935,9 +935,8 @@
           screens = true;
         };
         losos-cloud = import ./nix/tests/cloud.nix { inherit pkgs; };
-        # One frame across the admin pages, LosOS Cloud and its documents,
-        # the palette's keys on all of them, uploads from the browser and a
-        # 4.5 GiB copy over WebDAV (nix/tests/cloud-shell.nix).
+        # One frame across the admin pages, LosOS Cloud and its documents, the
+        # palette's keys, browser uploads and a 4.5 GiB copy over WebDAV.
         losos-cloud-shell = import ./nix/tests/cloud-shell.nix { inherit pkgs; };
         losos-live-edge-proof = import ./nix/demo/live-edge/proof.nix { inherit pkgs; };
         # How fast LosOS Cloud and LosOS Repos take files in on a two-core,
@@ -948,6 +947,7 @@
         losos-context-menu = import ./nix/tests/context-menu.nix { inherit pkgs; };
         # Photos: camera details and faces, read on the box (nix/tests/cloud-photos.nix).
         losos-cloud-photos = import ./nix/tests/cloud-photos.nix { inherit pkgs; };
+        losos-cloud-old-tables = import ./nix/tests/cloud-old-tables.nix { inherit pkgs; };
         # Notes on a kitchen garden vault, and the folder published as a
         # knowledge base, on and off the mesh (nix/tests/notes.nix).
         losos-notes = import ./nix/tests/notes.nix { inherit pkgs; };

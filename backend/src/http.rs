@@ -2939,17 +2939,16 @@ fn office_want(
 fn office_access(
     api: &Api,
     file_id: i64,
-) -> Result<(String, String, std::collections::BTreeSet<String>), (StatusCode, String)> {
+) -> Result<(String, std::collections::BTreeSet<String>), (StatusCode, String)> {
     let owner = office_owner_id(api)?;
     let server = api.chat.server_name().unwrap_or_default();
-    crate::office_rooms::access(&crate::office_rooms::cloud_root(), file_id, &owner, server)
-        .map_err(|e| {
-            tracing::warn!(error = ?e, file_id, "a document's access could not be read");
-            (
-                StatusCode::NOT_FOUND,
-                "No such document is kept on this box.".to_string(),
-            )
-        })
+    crate::office_rooms::access(file_id, &owner, server).map_err(|e| {
+        tracing::warn!(error = ?e, file_id, "a document's access could not be read");
+        (
+            StatusCode::NOT_FOUND,
+            "No such document is kept on this box.".to_string(),
+        )
+    })
 }
 
 /// Make the room of a document the caller may see, or give back the one
@@ -2963,7 +2962,7 @@ fn office_room_for(
         return Err(office_error(&crate::chat::ChatError::Off));
     }
     let owner = office_owner_id(api)?;
-    let (name, _path, members) = office_access(api, file_id)?;
+    let (name, members) = office_access(api, file_id)?;
     let want = office_want(api, &owner, &members);
     let caller = api
         .chat
@@ -3043,12 +3042,7 @@ fn office_sync_all(api: &Api) -> Result<usize, (StatusCode, String)> {
     let server = api.chat.server_name().unwrap_or_default();
     let mut synced = 0;
     for (file_id, room) in api.office_rooms.all() {
-        let Ok((_, _, members)) = crate::office_rooms::access(
-            &crate::office_rooms::cloud_root(),
-            file_id,
-            &owner,
-            server,
-        ) else {
+        let Ok((_, members)) = crate::office_rooms::access(file_id, &owner, server) else {
             tracing::warn!(file_id, "a document's room was left as it was");
             continue;
         };

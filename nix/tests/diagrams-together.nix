@@ -51,7 +51,7 @@ let
       environment.systemPackages = [
         pkgs.jq
         pkgs.curl
-        pkgs.sqlite
+        (import ./cloud-tables.nix { inherit pkgs; inherit (lososPkgs) losos-copy-db; })
       ];
       virtualisation = {
         memorySize = 2048;
@@ -172,7 +172,7 @@ pkgs.testers.nixosTest {
         curl(f"-f -u 'juraj:{password}' -X MKCOL '{dav}/Diagrams'")
         curl(f"-f -u 'juraj:{password}' -T /etc/losos-test/launch.canvas '{dav}/Diagrams/launch.canvas'")
         file_id = int(teambox.succeed(
-            "sqlite3 /var/lib/losos-cloud/cloud.db"
+            "cloud-tables cloud.db"
             " \"select id from files where owner='notshared' and path='Diagrams/launch.canvas'\""
         ).strip())
         config = {

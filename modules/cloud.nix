@@ -133,6 +133,7 @@ let
   '';
 in
 {
+  imports = [ ./cloud-viewers.nix ];
   config = lib.mkIf enabled {
     users.groups.losos-cloud = { };
     users.users.losos-cloud = {
@@ -147,9 +148,6 @@ in
     # lososd lists it in /api/me and asks the book for the people pickers.
     systemd.services.lososd.environment = {
       LOSOS_CLOUD_CONTACTS = "1";
-      # lososd reads the file store and the mesh shares to keep a document's
-      # chat room in step with who may see the document (office-rooms.rs).
-      LOSOS_CLOUD_ROOT = stateDir;
     };
 
     systemd.services.losos-cloud = {

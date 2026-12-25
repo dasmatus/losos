@@ -90,6 +90,7 @@ export function hookCratesFor(files: string): string[] {
       want.add("tools/speedrun/speedrun-tests");
     }
     if (f === "modules/overrides.nix") for (const c of ["backend", "backend/state-core"]) want.add(c);
+    if (f.startsWith("nix/tests/cloud-old-tables/")) want.add("backend");
     if (
       f.startsWith("admin-ui/app/src/i18n/") ||
       f === "admin-ui/app/src/styles/tokens.css" ||

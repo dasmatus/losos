@@ -134,7 +134,7 @@ async function window(browser, who: { base: string; name: string; password: stri
     colorScheme: "dark",
     locale: "en-US",
     timezoneId: "Europe/Bratislava",
-    reducedMotion: "reduce",
+    reducedMotion: "reduce", ignoreHTTPSErrors: true, // the boxes signed their own
   });
   // An emulated laptop loading the whole bundle takes longer than
   // Playwright's 30 s default for a page load.

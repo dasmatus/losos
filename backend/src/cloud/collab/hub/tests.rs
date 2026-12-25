@@ -2,6 +2,8 @@ use super::*;
 use crate::cloud::collab::room::{Access, MAX_TEXT};
 use crate::cloud::collab::store::MemStore;
 
+mod copies;
+
 fn hub(store: &Arc<MemStore>, dir: &Path) -> Arc<Hub> {
     Hub::with_timing(
         store.clone() as Arc<dyn CollabStore>,
@@ -171,21 +173,6 @@ async fn a_packed_document_is_held_to_its_text_not_its_pictures() {
     store.report_size(paper, MAX_TEXT as u64 + 1);
     let doc = hub(&store, &dir).open(DocKey::File(paper)).await;
     assert_eq!(doc.ok().map(|d| d.room.text()), Some("# Talk\n".into()));
-}
-
-#[tokio::test]
-async fn a_copy_keeps_its_state_with_no_file() {
-    let dir = tempdir();
-    let store = Arc::new(MemStore::new());
-    let h = hub(&store, &dir);
-    let key = DocKey::Copy("abc123".into(), 7);
-    let doc = h.open(key.clone()).await.unwrap();
-    doc.room.replace_text("typed offline\n");
-    settle().await;
-    drop(doc);
-    settle().await;
-    let doc = h.open(key).await.unwrap();
-    assert_eq!(doc.room.text(), "typed offline\n");
 }
 
 fn tempdir() -> PathBuf {

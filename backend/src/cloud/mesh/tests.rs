@@ -2,17 +2,17 @@
 //! people on two boxes editing one file, with the cable between them cut
 //! and put back.
 
-use std::collections::HashMap;
-use std::sync::{Arc, Mutex, Weak};
-use std::time::Duration;
-
-use tokio::sync::{mpsc, watch};
+mod copies;
 
 use super::link::{Frame, Wire};
 use super::*;
 use crate::cloud::collab::hub::Hub;
 use crate::cloud::collab::room::Room;
 use crate::cloud::collab::store::{CollabStore, MemStore};
+use std::collections::HashMap;
+use std::sync::{Arc, Mutex, Weak};
+use std::time::Duration;
+use tokio::sync::{mpsc, watch};
 
 /// Someone signed in whose cloud login is their LosOS Login name.
 fn p(login: &str) -> Person {

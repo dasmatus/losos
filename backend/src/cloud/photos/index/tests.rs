@@ -35,7 +35,7 @@ fn groups(s: &Store) -> Vec<Vec<i64>> {
 
 fn regroup(s: &Store) -> usize {
     s.with_db(|db| {
-        let tx = db.transaction()?;
+        let tx = crate::cloud::tables::Tables::begin(db)?;
         let n = group(&tx, "ana")?;
         tx.commit()?;
         Ok(n)

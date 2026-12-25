@@ -59,17 +59,15 @@ pkgs.testers.nixosTest {
       };
 
       losos.backend.package = lososPkgs.losos-ctl;
-      # Sharing on, so the fscrypt unit opens the domain at boot and the
-      # test can write into it; the test locks it again by hand before the
-      # backup, which is the case the backup has to handle.
+      # Sharing on, so the domain is open at boot and the test can write into
+      # it, then lock it by hand: the backup has to handle a locked one.
       losos.sharingMyStorage = true;
       # And sharing with the local gateways, so kindashared's domain is a
       # second real policy with a key of its own.
       losos.sharingLocally = true;
       # No TPM in this VM: the keyfile path, a supported configuration.
       losos.tpm.enable = false;
-      # There is no LosOS Cloud service in this VM, so the
-      # restore's stop and start of the apps find nothing to do.
+      # No LosOS Cloud in this VM: `shared` stands in for its user.
       losos.reset.graceMinutes = 1;
       losos.gpu.enable = false;
 
@@ -168,6 +166,7 @@ pkgs.testers.nixosTest {
     KINDA_NOTE = "lent to this network only, kept in its own fscrypt"
     ROW = "a row the database must keep"
     EVENT = "a calendar entry LosOS Cloud must keep"
+    CLOUD = ("/var/lib/losos-cloud/cloud.db", "/var/lib/losos-cloud/.mesh/mesh.db")
     TRACE = "a trace of the old owner, 7f3c"
 
     def token():
@@ -223,9 +222,9 @@ pkgs.testers.nixosTest {
         machine.succeed(
             "rc alias set local http://127.0.0.1:9000 boxbackup boxbackup-secret-123",
             "rc bucket create local/box-backups",
-            "install -d /var/lib/losos-cloud/notshared/files",
+            "install -d -o shared /var/lib/losos-cloud /var/lib/losos-cloud/.mesh /var/lib/losos-cloud/notshared/files",
             f"echo '{NOTE}' > /var/lib/losos-cloud/notshared/files/note.txt",
-            f"sqlite3 /var/lib/losos-cloud/cloud.db \"create table events (body text); insert into events values ('{EVENT}');\"",
+            *(f"runuser -u shared -- sqlite3 {db} \"create table events (body text); insert into events values ('{EVENT}');\"" for db in CLOUD),
             "install -d /var/lib/losos-repos",
             f"sqlite3 /var/lib/losos-repos/git.db \"create table notes (body text); insert into notes values ('{ROW}');\" && chown 1003:1003 /var/lib/losos-repos/git.db",
         )
@@ -359,7 +358,7 @@ pkgs.testers.nixosTest {
         claim = machine.succeed("curl -fsS 127.0.0.1:8082/api/setup/claim")
         assert '"claimed":false' in claim.replace(" ", ""), claim
         machine.fail(f"test -e /var/lib/losos-repos/git.db -o -e {FORUM}")
-        machine.fail("test -e /var/lib/losos-cloud/cloud.db")
+        machine.fail("test -e " + " -o -e ".join(CLOUD))
         machine.wait_for_unit("losos-fscrypt-shared.service")
         machine.fail(f"test -e {policy()}/lent.txt")
         machine.wait_for_unit("losos-fscrypt-kindashared.service")
@@ -416,8 +415,8 @@ pkgs.testers.nixosTest {
         row = machine.succeed("sqlite3 /var/lib/losos-repos/git.db 'select body from notes'")
         assert row.strip() == ROW, row
         forum_came_back()
-        event = machine.succeed("sqlite3 /var/lib/losos-cloud/cloud.db 'select body from events'")
-        assert event.strip() == EVENT, event
+        for db in CLOUD:
+            assert machine.succeed(f"sqlite3 {db} 'select body from events'").strip() == EVENT, db
         p = policy()
         machine.succeed(f"fscrypt status {p} | grep -c '^Unlocked: *Yes'")
         machine.succeed(f"grep -qF '{SHARED_NOTE}' {p}/lent.txt")

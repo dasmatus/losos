@@ -68,11 +68,10 @@ let
   # it happened.
   eraseDir = "/var/lib/losos-erase";
 
-  # LosOS Cloud's database (modules/cloud.nix). SQLite in WAL mode: the live
-  # file is copied with SQLite's own backup into the staging folder, and the
-  # three files restic would read mid-write are left out of the copy.
-  cloudDb = "/var/lib/losos-cloud/cloud.db";
-  # LosOS Repos's records (modules/repos.nix), copied by losos-copy-db.
+  # LosOS Cloud's tables (modules/cloud.nix), copied into the staging folder
+  # as Cloud's own user; restic would read the live files mid-write.
+  cloudTables = map (name: "/var/lib/losos-cloud/${name}") [ "cloud.db" ".mesh/mesh.db" ];
+  # LosOS Repos's records (modules/repos.nix), copied whole the same way.
   gitDb = "/var/lib/losos-repos/git.db";
   # LosOS Forum's boards, blogs and their keys (modules/forum.nix), copied
   # as the Forum's own user.
@@ -183,7 +182,7 @@ let
       lib
       domains
       mail
-      cloudDb
+      cloudTables
       gitDb
       forumDb
       mailStore
@@ -197,10 +196,10 @@ let
   prepare = import ./backup-tables.nix + ''
     mkdir -p "$stage/databases" "$stage/settings" "$stage/look" "$stage/identity" "$stage/git"
 
-    if [ -f ${cloudDb} ]; then
-      echo "backup: copying LosOS Cloud's database"
-      sqlite3 ${cloudDb} ".backup '$stage/databases/cloud.db'"
-    fi
+    for db in ${toString cloudTables}; do
+      [ -f "$db" ] || continue
+      copy_tables "$db" "$stage/databases/''${db##*/}" "LosOS Cloud (''${db##*/})"
+    done
 
     if [ -f ${gitDb} ]; then
       copy_tables ${gitDb} "$stage/git/git.db" "LosOS Repos"
@@ -276,10 +275,7 @@ in
         "/var/lib/losos-sheets"
         "/var/lib/losos-forum"
       ];
-      exclude = [
-        cloudDb
-        "${cloudDb}-wal"
-        "${cloudDb}-shm"
+      exclude = lib.concatMap (db: map (end: db + end) restore.sides) cloudTables ++ [
         "${gitDb}-*"
         "${gitDb}.turso"
         "/var/lib/losos-cloud/.previews"

@@ -6,8 +6,9 @@
 //! of it. [`crate::cloud::caldav`] serves this over `CalDAV` and `CardDAV`.
 
 use crate::cloud::store::{Result, Store, StoreError};
+use crate::cloud::tables::Tables;
 use crate::cloud::util::{now, sha1_hex};
-use rusqlite::{params, OptionalExtension};
+use losos_db::{params, OptionalExtension};
 
 pub const SCHEMA: &str = r"
 CREATE TABLE IF NOT EXISTS dav_collection (
@@ -121,7 +122,7 @@ pub struct CollectionFields {
 const COLS: &str =
     "id, owner, kind, uri, name, description, color, components, timezone, position, sync";
 
-fn collection_row(r: &rusqlite::Row) -> rusqlite::Result<Collection> {
+fn collection_row(r: &losos_db::Row) -> losos_db::Result<Collection> {
     Ok(Collection {
         id: r.get(0)?,
         owner: r.get(1)?,
@@ -139,7 +140,7 @@ fn collection_row(r: &rusqlite::Row) -> rusqlite::Result<Collection> {
 
 const OBJ_COLS: &str = "id, uri, data, etag, component, uid, first, last, modified";
 
-fn object_row(r: &rusqlite::Row) -> rusqlite::Result<Object> {
+fn object_row(r: &losos_db::Row) -> losos_db::Result<Object> {
     Ok(Object {
         id: r.get(0)?,
         uri: r.get(1)?,
@@ -175,7 +176,7 @@ pub(crate) fn collections(store: &Store, owner: &str, kind: Kind) -> Result<Vec<
             "SELECT {COLS} FROM dav_collection WHERE owner = ?1 AND kind = ?2 ORDER BY position, id"
         ))?;
         let rows = st.query_map(params![owner, kind.as_str()], collection_row)?;
-        Ok(rows.collect::<rusqlite::Result<Vec<_>>>()?)
+        Ok(rows.collect::<losos_db::Result<Vec<_>>>()?)
     })
 }
 
@@ -252,11 +253,7 @@ pub(crate) fn create(
             ],
         )
         .map_err(|e| match e {
-            rusqlite::Error::SqliteFailure(ref s, _)
-                if s.code == rusqlite::ErrorCode::ConstraintViolation =>
-            {
-                StoreError::Exists
-            }
+            clash if clash.is_constraint() => StoreError::Exists,
             e => e.into(),
         })
     });
@@ -266,7 +263,7 @@ pub(crate) fn create(
 
 pub(crate) fn update(store: &Store, c: &Collection, f: &CollectionFields) -> Result<()> {
     store.with_db(|db| {
-        let tx = db.transaction()?;
+        let tx = Tables::begin(db)?;
         if let Some(v) = &f.name {
             tx.execute(
                 "UPDATE dav_collection SET name = ?1 WHERE id = ?2",
@@ -322,7 +319,7 @@ pub(crate) fn objects(store: &Store, c: &Collection) -> Result<Vec<Object>> {
             "SELECT {OBJ_COLS} FROM dav_object WHERE collection = ?1 ORDER BY uri"
         ))?;
         let rows = st.query_map(params![c.id], object_row)?;
-        Ok(rows.collect::<rusqlite::Result<Vec<_>>>()?)
+        Ok(rows.collect::<losos_db::Result<Vec<_>>>()?)
     })
 }
 
@@ -396,7 +393,7 @@ pub(crate) fn put(
     }
     let etag = format!("\"{}\"", sha1_hex(data.as_bytes()));
     let created = store.with_db(|db| {
-        let tx = db.transaction()?;
+        let tx = Tables::begin(db)?;
         let existing: Option<String> = tx
             .query_row(
                 "SELECT etag FROM dav_object WHERE collection = ?1 AND uri = ?2",
@@ -461,7 +458,7 @@ pub(crate) fn delete_object(
     if_match: Option<&str>,
 ) -> Result<()> {
     store.with_db(|db| {
-        let tx = db.transaction()?;
+        let tx = Tables::begin(db)?;
         let have: Option<String> = tx
             .query_row(
                 "SELECT etag FROM dav_object WHERE collection = ?1 AND uri = ?2",
@@ -493,12 +490,12 @@ pub(crate) fn delete_object(
 }
 
 fn log_change(
-    tx: &rusqlite::Transaction,
+    tx: &losos_db::Transaction,
     collection: i64,
     sync: i64,
     uri: &str,
     deleted: bool,
-) -> rusqlite::Result<()> {
+) -> losos_db::Result<()> {
     tx.execute(
         "INSERT OR REPLACE INTO dav_change (collection, sync, uri, deleted) VALUES (?1, ?2, ?3, ?4)",
         params![collection, sync, uri, deleted],

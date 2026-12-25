@@ -38,7 +38,7 @@ use crate::cloud::util::{now, random_token, sha1_hex};
 use crate::cloud::{webcal, Cloud};
 use crate::ical::{self, Event, Fields, Person, Repeat, Time};
 use actix_web::http::StatusCode;
-use rusqlite::{params, OptionalExtension};
+use losos_db::{params, OptionalExtension};
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 
@@ -673,7 +673,7 @@ pub fn refresh_due(cloud: &Cloud) -> usize {
                  WHERE f.fetched IS NULL OR f.fetched + f.refresh <= ?1 ORDER BY f.fetched",
             )?;
             let rows = st.query_map(params![t], |r| Ok((r.get(0)?, r.get(1)?)))?;
-            Ok(rows.collect::<rusqlite::Result<Vec<_>>>()?)
+            Ok(rows.collect::<losos_db::Result<Vec<_>>>()?)
         })
         .unwrap_or_default();
     let mut n = 0;
