@@ -1,0 +1,22 @@
+# The language server for a box's own password rules: which JSON-RPC message
+# answers which. no_std: `losos lsp` (admin-ui/tui) owns stdin, stdout, the
+# clock and the words' descriptions in the person's language.
+[package]
+name = "losos-password-rules-lsp-core"
+version.workspace = true
+edition = "2021"
+publish = false
+authors.workspace = true
+description = "The language server for a LosOS box's own password rules, without I/O"
+license = "AGPL-3.0-or-later"
+
+[dependencies]
+losos-fields = { path = "../fields" }
+losos-password-rules-core = { path = "../password-rules-core" }
+serde_json = { workspace = true }
+
+[package.metadata.losos]
+std-dependency = "losos-password-rules-core, whose rhai needs std for a reproducible hash seed"
+
+[lints]
+workspace = true

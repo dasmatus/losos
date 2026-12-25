@@ -16,12 +16,7 @@
  */
 
 import * as React from "react";
-import {
-  autocompletion,
-  closeBrackets,
-  closeBracketsKeymap,
-  completionKeymap,
-} from "@codemirror/autocomplete";
+import { closeBrackets, closeBracketsKeymap } from "@codemirror/autocomplete";
 import { defaultKeymap, history, historyKeymap, indentWithTab } from "@codemirror/commands";
 import {
   bracketMatching,
@@ -41,6 +36,8 @@ import {
 import { tags } from "@lezer/highlight";
 import { cn } from "@/lib/utils";
 import { languageExtension, type EditorLanguage } from "./code-editor-languages";
+import { flawMark, showFlaw, type EditorFlaw } from "./editor/flaw-mark";
+import { suggestions } from "./editor/suggestions";
 
 const theme = EditorView.theme({
   "&": {
@@ -71,32 +68,6 @@ const theme = EditorView.theme({
     backgroundColor: "color-mix(in srgb, var(--accent) 16%, transparent)",
     outline: "1px solid color-mix(in srgb, var(--accent) 40%, transparent)",
   },
-  ".cm-tooltip": {
-    backgroundColor: "var(--surface)",
-    color: "var(--ink)",
-    border: "1px solid var(--line)",
-    borderRadius: "6px",
-    boxShadow: "0 6px 24px rgb(0 0 0 / 0.14)",
-    overflow: "hidden",
-  },
-  ".cm-tooltip.cm-tooltip-autocomplete > ul": {
-    fontFamily: "var(--font-code, ui-monospace, monospace)",
-    maxHeight: "16em",
-  },
-  ".cm-tooltip.cm-tooltip-autocomplete > ul > li": { padding: "2px 8px" },
-  ".cm-tooltip.cm-tooltip-autocomplete > ul > li[aria-selected]": {
-    backgroundColor: "var(--accent-wash)",
-    color: "var(--ink)",
-  },
-  ".cm-completionDetail": { color: "var(--muted)", fontStyle: "normal", marginLeft: "0.8em" },
-  ".cm-completionMatchedText": { textDecoration: "none", fontWeight: "600", color: "var(--accent)" },
-  ".cm-tooltip.cm-completionInfo": {
-    padding: "6px 10px",
-    maxWidth: "22em",
-    fontFamily: "var(--font-ui, system-ui)",
-    fontSize: "12px",
-    lineHeight: "1.45",
-  },
 });
 
 const highlight = HighlightStyle.define([
@@ -123,6 +94,8 @@ export interface CodeEditorProps {
   files?: readonly string[];
   disabled?: boolean;
   invalid?: boolean;
+  /** The mistake to underline; the same object as long as it stands. */
+  flaw?: EditorFlaw | null;
   className?: string;
 }
 
@@ -134,6 +107,7 @@ export function CodeEditor({
   files = [],
   disabled = false,
   invalid = false,
+  flaw = null,
   className,
 }: CodeEditorProps) {
   const hostRef = React.useRef<HTMLDivElement>(null);
@@ -166,13 +140,13 @@ export function CodeEditor({
           indentOnInput(),
           bracketMatching(),
           closeBrackets(),
-          autocompletion({ icons: false }),
+          suggestions(),
+          flawMark(),
           syntaxHighlighting(highlight),
           theme,
           EditorState.tabSize.of(2),
           keymap.of([
             ...closeBracketsKeymap,
-            ...completionKeymap,
             ...historyKeymap,
             ...defaultKeymap,
             indentWithTab,
@@ -206,6 +180,10 @@ export function CodeEditor({
       view.dispatch({ changes: { from: 0, to: current.length, insert: value } });
     }
   }, [value]);
+
+  React.useEffect(() => {
+    if (viewRef.current !== null) showFlaw(viewRef.current, flaw);
+  }, [flaw]);
 
   React.useEffect(() => {
     viewRef.current?.dispatch({

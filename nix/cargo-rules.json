@@ -97,7 +97,7 @@
       "free-function": 2
     },
     "admin-ui/tui/src/commands.rs": {
-      "free-function": 52,
+      "free-function": 49,
       "short-name": 4
     },
     "admin-ui/tui/src/computer.rs": {

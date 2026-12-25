@@ -12,6 +12,7 @@ use rhai::{Dynamic, EvalAltResult, ParseError, Position};
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Flaw {
     line: Option<usize>,
+    column: Option<usize>,
     says: String,
 }
 
@@ -19,6 +20,7 @@ impl Flaw {
     pub(crate) fn new(says: impl Into<String>) -> Flaw {
         Flaw {
             line: None,
+            column: None,
             says: says.into(),
         }
     }
@@ -26,6 +28,7 @@ impl Flaw {
     fn at(position: Position, says: String) -> Flaw {
         Flaw {
             line: position.line(),
+            column: position.position(),
             says,
         }
     }
@@ -34,6 +37,12 @@ impl Flaw {
     #[must_use]
     pub fn line(&self) -> Option<usize> {
         self.line
+    }
+
+    /// The letter of that line it starts at, from 1.
+    #[must_use]
+    pub fn column(&self) -> Option<usize> {
+        self.column
     }
 
     /// What is wrong, without the line.
@@ -63,7 +72,7 @@ impl From<ParseError> for Flaw {
 impl From<Box<EvalAltResult>> for Flaw {
     fn from(why: Box<EvalAltResult>) -> Flaw {
         let inner = why.unwrap_inner();
-        let line = inner.position().line().or(why.position().line());
+        let position = inner.position().or_else(why.position());
         let says = match inner {
             EvalAltResult::ErrorRuntime(own, _) if own.is::<Note>() => {
                 own.clone().cast::<Note>().says
@@ -79,7 +88,7 @@ impl From<Box<EvalAltResult>> for Flaw {
             }
             _ => "this step fails, so the rule has no answer".to_string(),
         };
-        Flaw { line, says }
+        Flaw::at(position, says)
     }
 }
 

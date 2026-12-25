@@ -17,6 +17,7 @@ mod graph;
 mod install;
 mod keychain;
 mod login;
+mod lsp;
 mod pane_questions;
 mod panes;
 mod real_tools;

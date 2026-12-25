@@ -58,7 +58,7 @@ struct, whose fields are private; its README lists them), `backend/edge-path` (l
 path rule, also read by LosOS Desktop's network machine), `backend/documents-core`
 (the rules of calendars, contacts, apps, pins, picture settings
 and profiles, `no_std`), `backend/password-rules-core` (the language of an
-administrator's password rules on Rhai, `no_std`, also built for wasm32), `backend/{agents,edge,
+administrator's password rules on Rhai, `no_std`, also built for wasm32) with `backend/password-rules-lsp-core` (its language server, run by `losos lsp`), `backend/{agents,edge,
 market,mcp,mesh,owner}-core` (lososd's rules with no I/O, and `losos-mcp`'s in
 `mcp-core`, `no_std`; `backend/src/` does the files, sockets and clocks around them), `backend/{cloud,office,
 workbook,search}-core` (the `no_std` rules of LosOS Cloud, Office, Sheets and

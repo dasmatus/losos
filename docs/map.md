@@ -54,7 +54,8 @@ list in `ci.yml`.
 | `backend/mesh-core` | what boxes sign for each other, `no_std`: the mesh's configuration, vouched people | `backend` |
 | `backend/agents-core` | the API as MCP tools, `no_std`: the catalogue and the grants | `backend` |
 | `backend/owner-core` | schizo mode's wipe orders and the claim's receipt, `no_std` | `backend` |
-| `backend/password-rules-core` | the language of an administrator's password rules on Rhai, `no_std` | `backend`, and the web UI as wasm |
+| `backend/password-rules-core` | the language of an administrator's password rules on Rhai, `no_std` | `backend`, `backend/password-rules-lsp-core`, `admin-ui/tui`, and the web UI as wasm |
+| `backend/password-rules-lsp-core` | the language server for those rules without its streams, `no_std` | `admin-ui/tui` |
 | `backend/graph` | the GraphQL engine: a schema whose fields each call a route | `backend`, `edge/graph`, `edge/registrar` |
 | `backend/state-core` | the rules of a box's state, settings, options, disks, backups, mesh and configuration repository, `no_std` | `backend`, `backend/{edge,market,mesh}-core` |
 | `backend/states` | every state and status word as one enum, `no_std` | `backend`, `backend/{state,ai,forge}-core`, `edge/registrar` |

@@ -128,7 +128,7 @@ const lanePatterns: Record<Lane, string[]> = {
     "nix/tests/fonts.nix",
     ...pkgs,
   ],
-  tui: ["admin-ui/tui/*", "backend/access/*", "backend/access-core/*", "backend/fields/*", ...tuiReads, ...pkgs],
+  tui: ["admin-ui/tui/*", "backend/access/*", "backend/access-core/*", "backend/fields/*", "backend/password-rules-*", "backend/people-core/*", ...tuiReads, ...pkgs],
   images: ["nix/images.nix", "nix/machine-image.nix", "backend/fields/*", "backend/machine/*", "backend/machine-core/*", ...pkgs],
   mail: ["nix/stalwart.nix", ...pkgs],
   iso: [

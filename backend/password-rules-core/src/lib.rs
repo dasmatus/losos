@@ -8,6 +8,7 @@
 
 extern crate alloc;
 
+mod assist;
 mod engine;
 mod examples;
 mod flaw;
@@ -24,6 +25,7 @@ mod text;
 mod web;
 mod words;
 
+pub use assist::{Assist, Call, Hover, Kind, Offer, Offers, Place, Sentence, Sort, Word};
 pub use examples::Example;
 pub use flaw::Flaw;
 pub use program::{Outcome, Program};

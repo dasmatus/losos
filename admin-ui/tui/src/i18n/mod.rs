@@ -2,13 +2,13 @@
 //!
 //! Two catalogues: the web UI's own (`admin-ui/app/src/i18n`, by `build.rs`), so a pane name or a caption
 //! reads as in the browser, and this client's few strings of its own ([`messages`], in en, sk and de). Lookup and
-//! plural choice follow the web UI's `lib/i18n.ts`: the form comes from the
-//! `count` variable, `{name}` from the variables, numbers as the language writes them.
+//! plural choice follow `lib/i18n.ts`: the form comes from `count`, numbers read as the language writes them.
 //!
 //! The language comes from `--lang`, else `LC_ALL`, `LC_MESSAGES` or `LANG`: Slovak, German, else English.
 
 mod auth;
 mod graph;
+mod lsp;
 mod menu_bar;
 mod messages;
 mod self_update;

@@ -43,6 +43,8 @@ impl Help {
             (&["agents", "install"], "tui.help.cmd.agentsInstall"),
             (&["agents", "remove"], "tui.help.cmd.agentsRemove"),
             (&["mcp"], "tui.help.cmd.mcp"),
+            #[cfg(not(target_arch = "wasm32"))]
+            (&["lsp"], "tui.lsp.help"),
             (&["credentials"], "tui.help.cmd.credentials"),
             (&["credentials", "list"], "tui.help.cmd.credentialsList"),
             (&["credentials", "rotate"], "tui.help.cmd.credentialsRotate"),

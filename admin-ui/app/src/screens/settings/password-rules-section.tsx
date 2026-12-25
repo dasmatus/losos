@@ -9,12 +9,8 @@ import { toast } from "@/components/ui/toast";
 import { ApiError, isUnauthorized, useMe } from "@/lib/api";
 import { useT } from "@/lib/i18n-react";
 import type { Flaw } from "@/lib/password-rules/language";
-import {
-  postPasswordRules,
-  sharePasswordRules,
-  useDraftRules,
-  usePasswordRules,
-} from "@/lib/password-rules/use-password-rules";
+import { useFlawMark } from "@/lib/password-rules/use-flaw-mark";
+import { postPasswordRules, sharePasswordRules, useDraftRules, usePasswordRules } from "@/lib/password-rules/use-password-rules";
 import { FieldRow } from "./field-row";
 import { PasswordRuleExamples } from "./password-rule-examples";
 import { Group, GroupCaption, PaneSection, Row, RowText, StackRow } from "./rows";
@@ -112,6 +108,7 @@ function RulesForm({ script, saved, disabled, busy, onBusy, onChange, onUndo }: 
   // Judged on the text on screen, never on the one before the last keystroke.
   const current = blank || rules?.script === script;
   const ready = current && flaw === null && (blank || passwordReady(example, rules, name));
+  const mark = useFlawMark(script, flaw);
 
   const save = async () => {
     if (!ready) return;
@@ -145,6 +142,7 @@ function RulesForm({ script, saved, disabled, busy, onBusy, onChange, onUndo }: 
           label={t("passwordRules.editor")}
           disabled={locked}
           invalid={flaw !== null}
+          flaw={mark}
           className="h-64"
         />
       </React.Suspense>

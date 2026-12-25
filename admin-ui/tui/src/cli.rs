@@ -8,6 +8,7 @@ pub use words::Words;
 
 use crate::VERSION;
 
+mod agents;
 mod auth;
 mod computer;
 mod credentials;
@@ -17,6 +18,7 @@ mod help;
 mod sync;
 mod words;
 
+pub use agents::AgentsCommand;
 pub use auth::AuthCommand;
 pub use computer::{CloudCommand, ReposCommand};
 pub use credentials::CredentialsCommand;
@@ -47,7 +49,7 @@ pub struct Cli {
 }
 
 #[derive(Debug, Clone, Args, losos_fields::Fields)]
-#[fields(get(host, theme, events, verbose), edit(host))]
+#[fields(get(host, lang, theme, events, verbose), edit(host))]
 pub struct Global {
     #[arg(long, global = true, value_name = "URL")]
     host: Option<String>,
@@ -130,6 +132,9 @@ pub enum Command {
         command: Option<AgentsCommand>,
     },
     Mcp,
+    /// Not in the browser, which has the same help in the page's own editor.
+    #[cfg(not(target_arch = "wasm32"))]
+    Lsp,
     Credentials {
         #[command(subcommand)]
         command: CredentialsCommand,
@@ -160,30 +165,6 @@ pub enum Command {
         #[arg(long)]
         force: bool,
     },
-}
-
-#[derive(Debug, Subcommand)]
-pub enum AgentsCommand {
-    List,
-    Install {
-        #[arg(value_name = "TOOL")]
-        tools: Vec<String>,
-        #[arg(short, long)]
-        yes: bool,
-    },
-    Remove {
-        #[arg(value_name = "TOOL")]
-        tools: Vec<String>,
-        #[arg(short, long)]
-        yes: bool,
-    },
-    /// One line for the installer: the AI tools found, when the companion
-    /// is in none of them yet.
-    #[command(hide = true)]
-    Hint,
-    /// One question as the companion asks it, to see what it can reach.
-    #[command(hide = true)]
-    Call(GraphArgs),
 }
 
 #[derive(Debug, Subcommand)]
