@@ -11,7 +11,7 @@ import { MIN_PASSWORD_CHARS, passwordRules, type PasswordRuleId } from "@/screen
 /* What a new password has to keep, each with a tick that fills in as the
  * person types. On screen before the first keystroke, so a refusal never
  * cites a rule they have not seen: the four every password keeps
- * (backend/src/setup.rs), then the box's own (backend/src/password_rules.rs). */
+ * (backend/people-core/src/password.rs), then the box's own (backend/src/password_rules.rs). */
 
 const baseSentences: Record<PasswordRuleId, MessageKey> = {
   length: "wizard.signin.rule.length",

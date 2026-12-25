@@ -33,8 +33,6 @@ pub struct Edge {
     pub curl: PathBuf,
 }
 
-const ASK_WITHIN: Duration = Duration::from_secs(20);
-
 impl Edge {
     /// The link a guest opens for `invite` into `call`, as the edge made it.
     pub(crate) async fn link(&self, call: &str, invite: &str) -> anyhow::Result<String> {
@@ -55,13 +53,18 @@ impl Edge {
         };
         let body = serde_json::json!({ "call": call, "invite": invite });
         let asked = edge.run_async("POST", "/calls/guest-link", Some(body));
-        let (status, answer) = tokio::time::timeout(ASK_WITHIN, asked)
+        let (status, answer) = tokio::time::timeout(Self::within(), asked)
             .await
             .context("the edge did not answer")??;
         let said = format!("{}\n{status}", String::from_utf8_lossy(&answer));
         GuestLink { call, invite }
             .read(&said, "")
             .map_err(anyhow::Error::msg)
+    }
+
+    /// Past this, curl is killed.
+    fn within() -> Duration {
+        Duration::from_secs(20)
     }
 }
 

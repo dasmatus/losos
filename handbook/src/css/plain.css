@@ -53,12 +53,8 @@ html:not([data-hb-js]) {
 }
 
 /* ── The rail ─────────────────────────────────────────────────────────── */
-.hb-rail-search,
-[data-slot='sidebar']:has(#hb-rail:checked) :is(.hb-sidebar-search, [data-slot='sidebar-footer']) {
+[data-slot='sidebar']:has(#hb-rail:checked) [data-slot='sidebar-footer'] {
   display: none;
-}
-[data-slot='sidebar']:has(#hb-rail:checked) .hb-rail-search {
-  display: block;
 }
 
 /* ── A phone's sheet ──────────────────────────────────────────────────── */
