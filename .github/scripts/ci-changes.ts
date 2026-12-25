@@ -172,7 +172,7 @@ const lanePatterns: Record<Lane, string[]> = {
     "modules/cloud.nix",
     "modules/windows.nix",
     "modules/config-repo.nix",
-    "backend/src/cloud/*",
+    "backend/src/cloud/*", "backend/cloud-core/*", "backend/convert/*",
     "backend/src/windows.rs",
     "backend/src/people.rs", "backend/people-core/*", "backend/documents-core/*",
     "backend/src/setup.rs",

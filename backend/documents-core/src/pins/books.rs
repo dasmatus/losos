@@ -31,7 +31,7 @@ impl CardAnswer {
     }
 
     /// The text of every `<{tag}>`, entities undone. LosOS Cloud's own answer
-    /// with its own prefixes (`cloud::xml::ROOT_NAMESPACES`), so a scan is
+    /// with its own prefixes (`losos_cloud_core::xml`), so a scan is
     /// enough.
     fn texts(xml: &str, tag: &str) -> Vec<String> {
         let open = format!("<{tag}>");
