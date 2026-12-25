@@ -7,9 +7,9 @@ slug: /manual/backup-and-erase
 # Sicherung und Löschen
 
 Eine Box kann alles, was sie enthält, in einen Speicher-Bucket kopieren, den
-du mietest, und sie kann sich selbst vollständig löschen. Beides arbeitet
-zusammen: sichern, löschen, und der Wiederherstellungscode holt alles
-zurück, auf dieselbe Box oder auf eine neue.
+du mietest, und sie kann sich selbst vollständig löschen. Du kannst beides
+zusammen nutzen: sichern, löschen, und der Wiederherstellungscode stellt alles
+wieder her, auf dieselbe Box oder auf eine neue.
 
 ## Der Bucket \{#the-bucket}
 
@@ -43,18 +43,18 @@ sind günstiger zu lagern und teurer zurückzulesen:
 | Standard | sofort | Sicherungen, die du an jedem Tag brauchen könntest |
 | Glacier Instant Retrieval | sofort, AWS berechnet jeden Abruf | eine günstigere Kopie, die du selten liest |
 | Glacier Flexible Retrieval | nach 3 bis 5 Stunden | eine Kopie für den Fall, dass die Box weg ist |
-| Glacier Deep Archive | nach bis zu 12 Stunden | die günstigste Kopie, für den schlimmsten Tag |
+| Glacier Deep Archive | nach bis zu 12 Stunden | die günstigste Kopie, wenn du 12 Stunden auf sie warten kannst |
 
 ![Einstellungen, Sicherung: das Formular für den Bucket mit Glacier Deep Archive unter Speicherklasse gewählt.](@site/docs/img/settings-backup-glacier-de.png)
 
 Nur die Dateien kommen in Glacier. Der kleine Index, der die Sicherungen
 auflistet, bleibt in Standard, damit die Box einen Wiederherstellungscode
-weiterhin sofort prüfen und alte Sicherungen sofort aufräumen kann. Bei
-Flexible Retrieval und Deep Archive bittet eine Wiederherstellung AWS zuerst,
-die Sicherung bereitzustellen, und wartet; LosOS Cloud und LosOS Repos laufen
+weiterhin sofort prüfen und alte Sicherungen sofort löschen kann. Bei Flexible
+Retrieval und Deep Archive bittet eine Wiederherstellung AWS zuerst, die
+Sicherung bereitzustellen, und wartet; LosOS Cloud und LosOS Repos laufen
 weiter, bis die Dateien zurück sind. AWS berechnet die Bereitstellung, und
 Glacier-Klassen haben außerdem eine Mindestspeicherdauer, sodass eine früh
-aufgeräumte Sicherung trotzdem für diese Dauer berechnet wird.
+gelöschte Sicherung trotzdem für diese Dauer berechnet wird.
 
 :::warning[Keine Lifecycle-Regel auf dem Bucket]
 Wähle die Klasse hier und nicht mit einer Lifecycle-Regel auf dem Bucket.
@@ -115,10 +115,10 @@ stellst von dort wieder her.
 ## Die Box löschen \{#erasing-the-box}
 
 **Einstellungen → Zurücksetzen → Löschen…** löscht die Daten des Besitzers,
-nicht nur die Einstellungen: Dateien, Repositorys, den geteilten Ordner,
-jede Einstellung, das Passwort, den Ersatzschlüssel und den
-Wiederherstellungscode. LosOS bleibt installiert, und die Box begrüßt die
-nächste Person mit dem Einrichtungsassistenten.
+nicht nur die Einstellungen: Dateien, Repositorys, den geteilten Ordner, jede
+Einstellung, das Passwort, den Ersatzschlüssel und den Wiederherstellungscode.
+LosOS bleibt installiert, und die Box zeigt der nächsten Person den
+Einrichtungsassistenten.
 
 ![Der Dialog zum Löschen: was gelöscht wird, was außerhalb der Box aufgegeben wird, und der Schalter Vorher sichern.](@site/docs/img/settings-erase-dialog-de.png)
 
@@ -130,14 +130,14 @@ Der Reihe nach tut die Box Folgendes:
    im Bereich Erweitert nichts anderes sagt.
    **Löschen abbrechen** hält bis zum Ende des Countdowns alles an, und bis
    dahin hat sich nichts geändert.
-3. Sie gibt auf, was sie außerhalb von sich selbst hält: ihre eigenen
-   Domains, ihre Marktangebote und ihren Platz auf der Edge.
+3. Sie gibt auf, was außerhalb der Box für sie registriert ist: ihre eigenen
+   Domains, ihre Marktangebote und ihre Registrierung auf der Edge.
 4. Sie setzt jede Einstellung zurück, startet neu und löscht die Daten früh
    beim nächsten Start, bevor irgendeine App läuft.
 
 ![Der Countdown mit Löschen abbrechen.](@site/docs/img/settings-erase-countdown-de.png)
 
-:::danger[Ab Schritt 3 kein Zurück]
+:::danger[Ab Schritt 3 lässt sich das Löschen nicht aufhalten]
 Ab Schritt 3 lässt sich das Löschen nicht mehr aufhalten. Einen Schritt, den
 die Edge nicht bestätigt, vermerkt die Box, und das Löschen geht weiter.
 Nach dem Neustart zeigt Einstellungen → Zurücksetzen als Zahlen, was das
@@ -145,8 +145,8 @@ letzte Löschen aufgegeben hat, und sagt, wenn die Edge einen Schritt nicht
 bestätigt hat.
 :::
 
-Sicherungen, die schon im Bucket liegen, bleiben dort. Das Löschen rührt den
-Bucket nie an.
+Sicherungen, die schon im Bucket liegen, bleiben dort. Das Löschen ändert im
+Bucket nichts.
 
 ## Löschen, Zurücksetzen oder Neuinstallation \{#erase-reset-or-reinstall}
 

@@ -7,10 +7,10 @@ slug: /reference/api
 # Die API der Box
 
 Ein Skript kann lesen und ändern, was die Admin-Seiten zeigen. Die Box hat dafür
-eine Adresse, `/api/graphql`, und spricht dort
+eine Adresse, `/api/graphql`, und benutzt dort
 [GraphQL](https://graphql.org/learn/): Du nennst die Werte, die du willst, und
-bekommst genau diese als JSON. Wie die Admin-Seiten antwortet sie nur im lokalen
-Netzwerk.
+bekommst genau diese als JSON. Wie die Admin-Seiten antwortet sie nur im
+lokalen Netzwerk.
 
 ## Anmelden \{#sign-in}
 
@@ -26,10 +26,11 @@ Schick ein Token im Header `Authorization` mit. Zwei Arten gehen:
 Ein Token aus dem Bereich Zugangstokens geht hier nicht. Es gehört zu einer
 älteren Anmeldung des Terminal-Clients.
 
-Die Beispiele benutzen das Zertifikat der Box, damit `curl` erkennt, dass es mit
-deiner Box spricht. Lade es einmal herunter und prüf seinen Fingerabdruck, wie
-es unter [Zertifikatswarnung](../troubleshooting/certificate-warning.md) steht.
-Ersetz `mattbox.local` durch die Adresse, die du `losos login` gegeben hast.
+Die Beispiele benutzen das Zertifikat der Box, damit `curl` prüfen kann, dass
+es mit deiner Box verbunden ist. Lade es einmal herunter und prüf seinen
+Fingerabdruck, wie es unter
+[Zertifikatswarnung](../troubleshooting/certificate-warning.md) steht. Ersetz
+`mattbox.local` durch die Adresse, die du `losos login` gegeben hast.
 
 ```sh
 BOX=https://mattbox.local
@@ -185,3 +186,6 @@ Felder hinzufügen oder ändern.
 Dateien und Bilder haben eigene Adressen, laufende Meldungen auch. LosOS Cloud
 antwortet über WebDAV und CalDAV, LosOS Repos über Git. Siehe
 [Adressen und Ports](addresses-and-ports.md).
+
+LosOS Forum und die Blogs haben eine eigene GraphQL-Adresse: siehe
+[Andere Apps](../manual/forum.md#andere-apps).

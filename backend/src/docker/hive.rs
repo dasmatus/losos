@@ -4,14 +4,18 @@
 //! box's, keeps the fresh ones a trusted key signed, and acts on them.
 
 use super::mesh::Mesh;
-use super::{Account, Daemon, Engine, Offer, Step, Swarm};
+use super::{Account, Daemon, Engine, Step, Swarm};
 use crate::autoprovision::{Mesh as Mirror, MIRROR_BOX_ENV, MIRROR_KEYS_ENV};
 use crate::mesh_folder::MeshFolder;
-use crate::mesh_sign::{MeshKey, Seal};
+use crate::mesh_sign::MeshKey;
 use anyhow::Context as _;
 
+mod heard;
 mod node;
 mod rescue;
+mod unfinished;
+
+pub(in crate::docker) use unfinished::Unfinished;
 
 /// One box's side of the exchange: its folder, name, key and engine.
 pub struct HiveSwarm {
@@ -20,6 +24,7 @@ pub struct HiveSwarm {
     key: MeshKey,
     trusted: Vec<String>,
     engine: Daemon,
+    unfinished: Unfinished,
 }
 
 impl HiveSwarm {
@@ -53,6 +58,7 @@ impl HiveSwarm {
             key,
             trusted,
             engine: Daemon::of(Account::Mesh),
+            unfinished: Unfinished::default(),
         }))
     }
 
@@ -119,7 +125,10 @@ impl HiveSwarm {
         self.folder.write(&format!("{path}.sig"), &seal)?;
         let heard = self.heard(now, boxes)?;
         self.tend_nodes(&swarm, &mine, &heard);
-        let step = self.step(&mine, &swarm, &heard)?;
+        let step = self.step(&mine, &swarm, &heard, now)?;
+        if let (Step::Stay, Swarm::Other { word }) = (&step, &swarm) {
+            return Ok(format!("not in the Swarm yet, Docker says {word}"));
+        }
         self.act(&step, heard.len())
     }
 
@@ -131,42 +140,21 @@ impl HiveSwarm {
             Step::Init => self.engine.swarm_init(&advertise)?,
             Step::Join {
                 managers, token, ..
-            } => self.engine.swarm_join_token(managers, token, &advertise)?,
+            } => self.join(managers, token, &advertise)?,
             Step::Move {
                 managers, token, ..
             } => {
                 self.engine.leave_mesh()?;
-                self.engine.swarm_join_token(managers, token, &advertise)?;
+                self.join(managers, token, &advertise)?;
             }
         }
         Ok(step.said(heard, &advertise))
     }
 
-    /// Every other box's offer that is signed by a trusted key, names the
-    /// box it sits under, and was signed in the last few minutes.
-    fn heard(&self, now: i64, boxes: Vec<String>) -> anyhow::Result<Vec<(String, Offer)>> {
-        let mut heard = Vec::new();
-        for name in boxes {
-            if name == self.box_name {
-                continue;
-            }
-            let path = format!("{name}/swarm");
-            let Some(text) = self.folder.read(&path)? else {
-                continue;
-            };
-            let seal = self.folder.read(&format!("{path}.sig"))?;
-            let Ok(signed) = Seal::verify(seal.as_deref(), &text, &self.trusted) else {
-                tracing::debug!(box_name = %name, "swarm: an offer that does not verify");
-                continue;
-            };
-            let fresh = signed.check_time(now, None).is_ok() && Offer::is_fresh(signed.at, now);
-            if signed.box_name != name || !fresh {
-                continue;
-            }
-            if let Some(offer) = Offer::parse(&text) {
-                heard.push((name, offer));
-            }
-        }
-        Ok(heard)
+    /// Join, and take note when Docker answers with an error.
+    fn join(&self, managers: &[String], token: &str, advertise: &str) -> anyhow::Result<()> {
+        self.engine
+            .swarm_join_token(managers, token, advertise)
+            .inspect_err(|_| self.unfinished.join_failed())
     }
 }

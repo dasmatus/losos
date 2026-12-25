@@ -131,6 +131,13 @@ impl Offer {
         if lock != LockState::Lost {
             return Step::Stay;
         }
+        Self::rejoin(own, mine, heard)
+    }
+
+    /// Leave what this box has of a Swarm and join an offered one afresh, or
+    /// stay as it is while no box offers one.
+    #[must_use]
+    pub fn rejoin(own: &str, mine: &Self, heard: &[(String, Self)]) -> Step {
         match Self::plan(own, mine, &Swarm::Alone, heard) {
             Step::Join {
                 managers,

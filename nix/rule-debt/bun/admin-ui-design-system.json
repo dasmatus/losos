@@ -1,0 +1,23 @@
+{
+  "admin-ui/design-system/losos.css": {
+    "em-dash": 3
+  },
+  "admin-ui/design-system/react/docs/ErrorBanner.md": {
+    "em-dash": 1
+  },
+  "admin-ui/design-system/react/docs/HintCard.md": {
+    "em-dash": 1
+  },
+  "admin-ui/design-system/react/src/index.ts": {
+    "em-dash": 1
+  },
+  "admin-ui/design-system/react/tests/browser-entry.tsx": {
+    "em-dash": 2
+  },
+  "admin-ui/design-system/react/tests/browser.test.ts": {
+    "node-api": 1
+  },
+  "admin-ui/design-system/tokens.css": {
+    "em-dash": 1
+  }
+}

@@ -6,49 +6,7 @@
 
 use std::io;
 
-use super::room::MAX_TEXT;
-use crate::cloud::convert::Index;
-use crate::office::archive::MAX_PACKED;
-
-/// A file or folder's integer id in the cloud.
-pub type FileId = i64;
-
-/// What the store knows about a file.
-#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct FileInfo {
-    pub id: FileId,
-    /// The LosOS Login name of the person whose files these are.
-    pub owner: String,
-    pub name: String,
-    /// The folder it is in, if any.
-    pub parent: Option<FileId>,
-    pub folder: bool,
-    pub size: u64,
-    pub etag: String,
-}
-
-impl FileInfo {
-    /// Whether the file is small enough to read as text. A packed Office
-    /// document's size counts its pictures, so it is held to the archive's
-    /// cap; the document inside meets the text limit once unpacked.
-    pub(crate) fn may_open(&self) -> bool {
-        let packed = crate::office::archive::is_packed(&self.name);
-        let cap = if packed { MAX_PACKED } else { MAX_TEXT };
-        self.size.index() <= cap
-    }
-}
-
-/// What a person may do with a file.
-#[derive(
-    Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, serde::Serialize, serde::Deserialize,
-)]
-#[serde(rename_all = "lowercase")]
-pub enum Perm {
-    None,
-    Read,
-    Edit,
-}
+pub use losos_cloud_core::collab::{FileId, FileInfo, Perm};
 
 /// Why a write did not happen.
 #[derive(Debug, thiserror::Error)]

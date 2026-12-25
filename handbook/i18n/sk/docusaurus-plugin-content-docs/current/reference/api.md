@@ -7,9 +7,9 @@ slug: /reference/api
 # API zariadenia
 
 Skript môže čítať a meniť to, čo ukazujú admin stránky. Zariadenie má na to
-jednu adresu, `/api/graphql`, a hovorí jazykom
-[GraphQL](https://graphql.org/learn/): vymenujete hodnoty, ktoré chcete, a práve
-tie dostanete ako JSON. Tak ako admin stránky odpovedá iba v lokálnej sieti.
+jednu adresu, `/api/graphql`, a používa [GraphQL](https://graphql.org/learn/):
+vymenujete hodnoty, ktoré chcete, a práve tie dostanete ako JSON. Tak ako admin
+stránky odpovedá iba v lokálnej sieti.
 
 ## Prihlásenie \{#sign-in}
 
@@ -25,9 +25,10 @@ Token posielajte v hlavičke `Authorization`. Fungujú dva druhy:
 Token z panela Prístupové tokeny tu nefunguje. Patrí k staršiemu spôsobu,
 akým sa prihlasoval terminálový klient.
 
-Príklady používajú certifikát zariadenia, aby `curl` spoznal, že hovorí s vaším
-zariadením. Raz ho stiahnite a skontrolujte jeho odtlačok podľa stránky
-[Varovanie o certifikáte](../troubleshooting/certificate-warning.md). Namiesto
+Príklady používajú certifikát zariadenia, aby `curl` mohol overiť, že je
+pripojený k vášmu zariadeniu. Raz ho stiahnite a skontrolujte jeho odtlačok
+podľa stránky [Varovanie o
+certifikáte](../troubleshooting/certificate-warning.md). Namiesto
 `mattbox.local` napíšte adresu, ktorú ste zadali príkazu `losos login`.
 
 ```sh
@@ -177,3 +178,6 @@ alebo zmeniť.
 Súbory a obrázky majú vlastné adresy, rovnako aj priebežné správy o zmenách.
 LosOS Cloud odpovedá cez WebDAV a CalDAV a LosOS Repos cez Git. Pozrite si
 [Adresy a porty](addresses-and-ports.md).
+
+LosOS Forum a blogy majú vlastnú adresu GraphQL: pozrite si
+[Iné aplikácie](../manual/forum.md#iné-aplikácie).

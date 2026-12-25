@@ -47,6 +47,7 @@ import { statistics } from "@/graph/box/statistics";
 import { tagArea, tagAsk, tagAskRead, tagAskStop, tagAssistant, tagClearanceSet, tagSkill, tagSkillRemove, tagView } from "@/graph/box/tag";
 import { userAppCheck, userAppData, userAppDataWrite, userAppRead, userAppRemove, userAppSave, userApps } from "@/graph/box/user-apps";
 import * as React from "react";
+import { logs } from "@/graph/journal/logs";
 import { forgetRemembered, remember } from "@/offline/remembered";
 import { forgetOfflineData } from "@/offline/wipe";
 
@@ -649,12 +650,11 @@ export function refusal(
 
 /** What a refusal's body says: its sentence, and the rest of its keys. */
 async function errorBody(response: Response): Promise<{ message: string; details: Record<string, unknown> }> {
-  const body: unknown = await response.json().catch(() => {
-    /* lososd restarting mid-rebuild answers through nginx, not as JSON */
-    return null;
-  });
-  const { error, ...details } = (typeof body === "object" ? (body ?? {}) : {}) as Record<string, unknown>;
-  const message = typeof error === "string" && error.length > 0 ? error : `HTTP ${response.status}`;
+  /* lososd restarting mid-rebuild answers through nginx, not as JSON */
+  const body: unknown = await response.json().catch(() => null);
+  const { error, errors, ...details } = (typeof body === "object" ? (body ?? {}) : {}) as Record<string, unknown>;
+  const said = error ?? (Array.isArray(errors) ? (errors[0] as { message?: unknown } | undefined)?.message : undefined);
+  const message = typeof said === "string" && said.length > 0 ? said : `HTTP ${response.status}`;
   return { message, details };
 }
 
@@ -2542,17 +2542,16 @@ export function logsQuery(filter: LogFilter): string {
   return q.toString();
 }
 
-/** GET /api/logs — the newest lines, the ones before `before`, or the ones
- *  after `after` (following). */
+/** The newest lines, the ones before `before`, or the ones after `after`
+ *  (following). */
 export function getLogs(
   filter: LogFilter,
   place: { before?: string; after?: string } = {},
   options: RequestOptions = {},
 ): Promise<LogsResponse> {
-  const q = new URLSearchParams(logsQuery(filter));
-  if (place.before !== undefined) q.set("before", place.before);
-  if (place.after !== undefined) q.set("after", place.after);
-  return call<LogsResponse>(`/api/logs?${q.toString()}`, options);
+  const { unit, priority, span, text } = filter;
+  const q = text.trim() === "" ? null : text.trim();
+  return logs<LogsResponse>({ unit, priority, span, q, ...place }, options);
 }
 
 /** GET /api/logs/download — up to 5000 lines as a text file, for a bug

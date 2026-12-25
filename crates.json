@@ -19,7 +19,7 @@
       "path": "backend",
       "fmt": true,
       "test": true,
-      "why": "lososd, the control plane, and losos-ctl, its command half. Depends on access, edge-path and several plugins by path."
+      "why": "lososd, the control plane, and losos-ctl, its command half. Depends on access, db, edge-path and several plugins by path."
     },
     {
       "path": "backend/access",
@@ -68,6 +68,36 @@
       "fmt": true,
       "test": true,
       "why": "GraphQL over a service's routes: the schema files, the fields bound to routes and the request's limits. Its own crate so that every LosOS service serves GraphQL the same way."
+    },
+    {
+      "path": "backend/cloud-core",
+      "fmt": true,
+      "test": true,
+      "why": "LosOS Cloud's rules with no I/O: file names, dates, line edits, photo tags, note scans. no_std + alloc."
+    },
+    {
+      "path": "backend/convert",
+      "fmt": true,
+      "test": true,
+      "why": "Number conversions without `as`, which the no_std crates and lososd's own code share."
+    },
+    {
+      "path": "backend/office-core",
+      "fmt": true,
+      "test": true,
+      "why": "LosOS Office's rules with no I/O: kinds of document, package contents, import limits. no_std + alloc."
+    },
+    {
+      "path": "backend/search-core",
+      "fmt": true,
+      "test": true,
+      "why": "The rules of the search inside files, with no I/O. no_std + alloc."
+    },
+    {
+      "path": "backend/workbook-core",
+      "fmt": true,
+      "test": true,
+      "why": "LosOS Sheets' file formats with no I/O. Apart from common's losos-sheets-core, which is the formula grammar. no_std + alloc."
     },
     {
       "path": "backend/hivemind",

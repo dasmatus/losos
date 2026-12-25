@@ -100,13 +100,14 @@ Na svojej stránke zapnete úpravy tlačidlom **Usporiadať stránku**:
   karte, ktorú otvorí vaše meno, preto si obľúbené posuňte vyššie.
 - **Vlastnými slovami** je miesto na čokoľvek iné pod nadpisom, ktorý si
   zvolíte.
-- **Fórum** a **Repozitáre** sa vyplnia samy tým, čo ste napísali, a vašimi
-  repozitármi v LosOS Repos. Ľudia vidia len repozitáre, ktoré smú otvoriť.
+- **Fórum** a **Repozitáre** sa vyplnia automaticky tým, čo ste napísali, a
+  vašimi repozitármi v LosOS Repos. Ľudia vidia len repozitáre, ktoré smú
+  otvoriť.
 
 Šípky posúvajú časť vyššie alebo nižšie a prečiarknuté oko ju skryje. Skryté
-časti čakajú na konci stránky, kým ich nepridáte späť. Vašu stránku vidí každý,
-kto sa na zariadení prihlási. Ak na cudzej stránke nie je niečo v poriadku,
-použite **Nahlásiť**.
+časti sú uvedené na konci stránky, kým ich nepridáte späť. Vašu stránku vidí
+každý, kto sa na zariadení prihlási. Ak na cudzej stránke nie je niečo v
+poriadku, použite **Nahlásiť**.
 
 ## Pridávanie a úpravy \{#adding-and-editing}
 

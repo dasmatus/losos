@@ -19,8 +19,8 @@ export function problemSendPreview<T = ProblemSending>(given: { id: string }, op
 }
 
 /** Send a problem report off the box to LosOS's developers. */
-export function problemSend<T = ProblemSending>(given: { id: string; input?: ProblemSendInput | null }, options: AskOptions = {}): Promise<T> {
-  return box.ask("problemSend", "mutation problemSend($id: String!, $input: ProblemSendInput) { problemSend(id: $id, input: $input) { state repository uri code expires url existing message } }", given, options);
+export function problemSend<T = ProblemSending>(given: { id: string; input: ProblemSendInput }, options: AskOptions = {}): Promise<T> {
+  return box.ask("problemSend", "mutation problemSend($id: String!, $input: ProblemSendInput!) { problemSend(id: $id, input: $input) { state repository uri code expires url existing message } }", given, options);
 }
 
 /** Cancel sending a problem report. */

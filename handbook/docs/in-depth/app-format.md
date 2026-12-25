@@ -10,8 +10,9 @@ mdx:
 ![The Store: your apps, the apps on the box, and the pages under Store in the sidebar.](../img/apps.png)
 
 An app for a LosOS box is one Compose file and the files beside it. The box
-runs it as a stack on `notshared`'s own [Docker](docker.md), one Swarm
-service per service of the file, and needs no other box for it. The same format serves two sources:
+runs it as a stack on `notshared`'s own [Docker](docker.md), one Swarm service
+per service of the file, and needs no other box for it. The same format is
+used for apps from two sources:
 
 - apps an owner, or a program working for them, sends to the box,
 - the box's own apps, declared in Nix with `losos.apps.builtin`.
@@ -70,11 +71,11 @@ Services do not wait for each other: Swarm starts them all at once and
 starts one again when it ends, so `depends_on` has no effect. `restart: "no"`
 is for a service that runs once and ends.
 
-Services find each other by name: each service name points at `127.0.0.1`.
-Because they share one network, they must listen on different ports, all
-from 1024 up, and none of the ports the box keeps for itself (its web
-server, its admin API on 8082, LosOS Repos's 3000, PostgreSQL's 5432, Redis's
-6379, the cluster's ports, the forward range 30000 to 30099).
+Services find each other by name: each service name resolves to `127.0.0.1`.
+Because they share one network, they must listen on different ports, all from
+1024 up, and none of the ports the box keeps for itself (its web server, its
+admin API on 8082, LosOS Repos's 3000, PostgreSQL's 5432, Redis's 6379, the
+cluster's ports, the forward range 30000 to 30099).
 
 Volumes:
 
@@ -82,13 +83,13 @@ Volumes:
 |---|---|
 | `name:/path`, with `name` under `volumes:` | `/home/notshared/data/apps/<app>/<name>`, kept when the app is removed |
 | `./path:/path` | a file or folder the app ships, read-only |
-| `/path` alone | an anonymous volume in Docker's store, gone with the container |
+| `/path` alone | an anonymous volume in Docker's store, deleted with the container |
 | `type: tmpfs` | memory |
 
 `secrets:` and `configs:` with a `file:` the app ships become Swarm secrets
 and configs. A service reads them at `/run/secrets/<name>` and `/<name>`. A
-secret is encrypted in Swarm's own store and never lies on the disk as a file
-of the container. It may be 500 KB, a config 1000 KB, and neither may be
+secret is encrypted in Swarm's own store and is never stored on the disk as a
+file of the container. It may be 500 KB, a config 1000 KB, and neither may be
 empty. `env_file` must name a file the app ships.
 
 The box refuses, with a sentence naming the service and the key:
@@ -99,24 +100,25 @@ volume with a driver or one marked `external`, a port below 1024 or one the
 box keeps, and a port another app uses.
 
 Before any of that, the box reads every key and value of the file, at any
-depth, and refuses one that names a way into a container engine: a Docker,
-Podman or containerd socket (`docker.sock`, `/run/podman`, `/run/containerd`),
-the daemon ports 2375 and 2376, or `DOCKER_HOST`, `CONTAINER_HOST` or
-`PODMAN_HOST`. A container that can reach one can start another with the
-whole box mounted, so no app may, not even in a label or a command.
+depth, and refuses one that names something that gives access to a container
+engine: a Docker, Podman or containerd socket (`docker.sock`, `/run/podman`,
+`/run/containerd`), the daemon ports 2375 and 2376, or `DOCKER_HOST`,
+`CONTAINER_HOST` or `PODMAN_HOST`. A container that can reach one can start
+another with the whole box mounted, so no app may, not even in a label or a
+command.
 
-It also refuses text that could reach past its own value in the lists the
-box reads a stack from: a line break or other control character
-anywhere but in a `command` word, an `entrypoint` word after the first or
-an `environment` value, an `image` that is not an image reference, a
-`platform` that is not `os/arch`, and a `depends_on` that names no service
-of the app. A script over several lines in `command` is fine.
+It also refuses text that could be read as more than its own value in the
+lists the box reads a stack from: a line break or other control character
+anywhere but in a `command` word, an `entrypoint` word after the first or an
+`environment` value, an `image` that is not an image reference, a `platform`
+that is not `os/arch`, and a `depends_on` that names no service of the app. A
+script over several lines in `command` is fine.
 
 ## Health checks and updates
 
 A service with a `healthcheck` counts as running only once its check passes.
 Without one, the image's own check is used, and without that the container
-only has to stay up. The app is `running` when every service is, and when
+only has to keep running. The app is `running` when every service is, and when
 something answers on its port.
 
 A new version of an app replaces only the services that changed. Secrets,
@@ -126,15 +128,16 @@ also replaces the services that read it, and no other.
 | The service | How it is replaced |
 |---|---|
 | has no port and keeps no data | The new copy starts first, and the old one stops once the new one works. |
-| listens on a port or keeps data | The old copy stops first. On the box's own network the two could not hold one port, and must not write one folder. |
+| listens on a port or keeps data | The old copy stops first. On the box's own network the two could not listen on one port, and must not write one folder. |
 
 If the new version does not start, or its check fails, the box goes back to
 the version before it by itself: files, secrets and settings included. The
 app is then `failed` with that reason, while the old version runs on.
 
-An update uses the image the box already has. With `pull_policy: always` it
-is fetched again first, for a tag such as `latest` that moves. Going back
-always starts the image that ran before, even when its tag has moved.
+An update uses the image the box already has. With `pull_policy: always` it is
+fetched again first, for a tag such as `latest` that later names a newer
+image. Going back always starts the image that ran before, even when its tag
+now names another one.
 
 ## Installing one
 
@@ -182,20 +185,20 @@ losos.apps.builtin.board = {
 };
 ```
 
-At every boot `losos-builtin-board.service` shapes it like an installed app
-and starts it. With `path`, the front door serves it there, with the prefix
+At every boot `losos-builtin-board.service` prepares it like an installed app
+and starts it. With `path`, the box's nginx serves it there, with the prefix
 stripped, to the LAN only unless `lanOnly = false`; `locationConfig` adds
-nginx lines to that location. Its name
-cannot be taken by an installed app, and the **Store** pane cannot remove it.
+nginx lines to that location. Its name cannot be taken by an installed app,
+and the **Store** pane cannot remove it.
 
-:::caution[Who is calling]
+:::caution[Who sends a request]
 An app on the host network listens on a port every process on the box can
 reach, the other apps included. It must not take a header nginx sets, such
 as who is signed in, as proof. A service that needs that runs on a Unix
 socket only nginx can open, outside this format.
 :::
 
-## Where it lives
+## Where it is stored
 
 | What | Where |
 |---|---|
@@ -212,13 +215,14 @@ An app from a box that still ran apps on Podman is moved over once, at the
 first start of the new version, with its data and its port.
 
 The rules are `backend/apps-core/src/compose/`; the units are `modules/apps/`;
-`losos-stack` in `modules/stacks.nix` sends a stack to Docker and watches
-it. `nix/tests/apps.nix` boots a box and runs one app of each kind on it, and
-`nix/tests/apps-update.nix` updates one, breaks one and changes a password.
+`losos-stack` in `modules/stacks.nix` sends a stack to Docker and checks that
+it runs. `nix/tests/apps.nix` boots a box and runs one app of each kind on it,
+and `nix/tests/apps-update.nix` updates one, breaks one and changes a
+password.
 
 The apps repo is apart from the box's configuration in `/etc/nixos`, and
-`notshared` owns it, so the history of what the owner ran stays on their own
-side of the box. A chart is kept there as the Compose file the box made of
-it. The box's own apps are not in it: they are part of the configuration.
-An app's files can carry its passwords, so nobody but `notshared` (and
-root) can read the repo.
+`notshared` owns it, so the history of what the owner ran is in the owner's
+account and not in the box's configuration. A chart is kept there as the
+Compose file the box made of it. The box's own apps are not in it: they are
+part of the configuration. An app's files can contain its passwords, so nobody
+but `notshared` (and root) can read the repo.

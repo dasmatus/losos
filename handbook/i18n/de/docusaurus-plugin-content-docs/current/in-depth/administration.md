@@ -27,10 +27,10 @@ Dienste auf demselben Host:
 | [Diagramme](/in-depth/diagrams.md) | `<host>.local/diagrams/` |
 
 Die IP-Adresse der Box (die aus dem tty1-Banner) und ihr bloßer Name
-funktionieren überall anstelle von `<host>.local`, auch bei LosOS Cloud. So
-kommst du aus einer libvirt-VM hinein, die keinen mDNS-Namen erhält. LosOS
-Cloud führt keine Liste vertrauenswürdiger Namen und antwortet deshalb auf
-der Adresse, über die eine Anfrage eingegangen ist.
+funktionieren überall anstelle von `<host>.local`, auch bei LosOS Cloud.
+Verwende sie aus einer libvirt-VM, die keinen mDNS-Namen erhält. LosOS Cloud
+führt keine Liste vertrauenswürdiger Namen und antwortet deshalb auf der
+Adresse, über die eine Anfrage eingegangen ist.
 
 `losos.tls.enable` (standardmäßig an) fügt HTTPS auf :443 hinzu, mit einem
 Zertifikat, das die Box selbst erzeugt und das zwei Jahre gültig ist.
@@ -51,21 +51,20 @@ Speichern, ohne Rebuild.
 
 ### Hintergrund {#background}
 
-Alle wählen ihren eigenen, und er begleitet sie in jeden Browser, in dem sie
-sich anmelden; die Wahl von jemand anderem ändert ihre Seite nicht. Solange
-niemand etwas wählt, sind es *Pixel*, ein Feld aus wandernden Quadraten in
-der Farbe der Person. Wähle stattdessen eines der drei mitgelieferten Bilder
-oder lade ein GIF, PNG, JPEG oder WebP bis 24 MiB hoch. Ein GIF läuft, außer
-in einem Browser, der weniger Bewegung wünscht; der zeigt sein erstes Bild.
-Der Regler **Schleier** legt die Seitenfarbe
-über das Bild, von 20 % bis 90 %, damit Text im hellen wie im dunklen Theme
-lesbar bleibt. *Schlicht* entfernt das Bild wieder. LosOS Cloud und LosOS
-Git zeigen ihn auch hinter ihren Seiten.
+Alle wählen ihren eigenen, und er erscheint in jedem Browser, in dem sie sich
+anmelden; die Wahl von jemand anderem ändert ihre Seite nicht. Solange niemand
+etwas wählt, sind es *Pixel*, ein Feld aus sich bewegenden Quadraten in der
+Farbe der Person. Wähle stattdessen eines der drei mitgelieferten Bilder oder
+lade ein GIF, PNG, JPEG oder WebP bis 24 MiB hoch. Ein GIF läuft, außer in
+einem Browser, der weniger Bewegung wünscht; der zeigt sein erstes Bild. Der
+Regler **Schleier** legt die Seitenfarbe über das Bild, von 20 % bis 90 %,
+damit Text im hellen wie im dunklen Theme lesbar bleibt. *Schlicht* entfernt
+das Bild wieder. LosOS Cloud und LosOS Git zeigen ihn auch hinter ihren Seiten.
 
-Der Ersatzschlüssel ist niemand, darum sieht und setzt er den eigenen
-Hintergrund der Box. Auf einer Box, die schon einen Hintergrund hatte, bevor
-Hintergründe persönlich wurden, ist das der Hintergrund der Box, und der
-Besitzer bekommt beim ersten Anmelden eine Kopie davon. Wer eine Person
+Der Ersatzschlüssel gehört zu keiner Person, darum siehst und setzt du mit ihm
+den eigenen Hintergrund der Box. Auf einer Box, die schon einen Hintergrund
+hatte, bevor Hintergründe persönlich wurden, ist das der Hintergrund der Box,
+und der Besitzer bekommt beim ersten Anmelden eine Kopie davon. Wer eine Person
 entfernt, entfernt auch ihren Hintergrund.
 
 :::note[Wer ein Bild lesen kann]
@@ -101,8 +100,8 @@ die Dateinamen des Widgets überall, wo eine Datei genannt wird. Strg+Leertaste
 zeigt überall Vorschläge.
 
 Ein selbst geschriebenes Widget läuft in einem Sandbox-Frame, einem eigenen
-Origin ohne Zugriff auf die Admin-Seiten, das Admin-Token oder die API. Mit
-der Box spricht es über ein kleines `losos`-Objekt, das der Frame
+Origin ohne Zugriff auf die Admin-Seiten, das Admin-Token oder die API. Mit der
+Box kommuniziert es über ein kleines `losos`-Objekt, das der Frame
 bereitstellt:
 
 | Aufruf                         | Was er liefert                                                       |
@@ -111,7 +110,7 @@ bereitstellt:
 | `losos.theme`, `losos.lang`    | `light`/`dark` und die Sprache der Admin-Seite.                      |
 | `losos.palette`                | Die Farben der Box, auch als CSS-Variablen gesetzt (`var(--accent)` funktioniert). |
 | `losos.onTheme(fn)`            | Wird aufgerufen, wann immer der Eigentümer das Theme wechselt.        |
-| `losos.resize()`               | Bittet die Übersicht, die Kachel nach einer Änderung, die sie nicht sieht, neu zu vermessen. |
+| `losos.resize()`               | Bittet die Übersicht, die Kachel nach einer Änderung, die sie nicht erkennt, neu zu vermessen. |
 | `losos.files`                  | Die Namen der Dateien des Widgets.                                   |
 | `losos.file(name)`             | Eine Datei des Widgets als Text.                                     |
 | `losos.asset(name)`            | Eine Datei des Widgets als `data:`-URL, für ein Bild, das ein Skript setzt. |
@@ -131,11 +130,10 @@ bleibt, was du eintippst, dort, und ein Bau kostet nichts; siehe
 ## Admin-Token {#admin-token}
 
 Die Box erzeugt beim ersten Start ein zufälliges Token aus 64
-Hexadezimalzeichen und bewahrt es versiegelt in ihrem Speicher für
-Zugangsdaten auf, als `admin-token` (siehe
-[Zugangsdaten](../reference/credentials.md)); `lososd` liest es aus seinem
-eigenen Verzeichnis für Zugangsdaten. Das Token kann jede Einstellung ändern,
-es ist also root.
+Hexadezimalzeichen und bewahrt es versiegelt in ihrem Speicher für Zugangsdaten
+auf, als `admin-token` (siehe [Zugangsdaten](../reference/credentials.md));
+`lososd` liest es aus seinem eigenen Verzeichnis für Zugangsdaten. Das Token
+kann jede Einstellung ändern, wer es hat, kann also dasselbe wie root.
 
 Auf einer neuen, noch nicht beanspruchten Box setzt der erste Aufrufer aus
 dem LAN, der `POST /api/setup/claim` sendet, das Eigentümer-Passwort, wird
@@ -153,50 +151,49 @@ braucht, der noch bei seinem ersten Start ist (etwa LosOS Repos), wird mit
 `503`, `{"error": …, "ready": false, "waitingFor": …}` und einem
 `Retry-After` beantwortet und ändert nichts.
 
-Dieser Aufrufer ist der Einrichtungsassistent. Danach melden sich Personen
-bei LosOS Login an, der Anmeldeseite der Box unter `https://<box>/auth/`,
-jede mit einem eigenen Anmeldenamen und Passwort. LosOS Login ist ein
+Dieser Aufrufer ist der Einrichtungsassistent. Danach melden sich Personen bei
+LosOS Login an, der Anmeldeseite der Box unter `https://<box>/auth/`, jede mit
+einem eigenen Anmeldenamen und Passwort. LosOS Login ist ein
 Open-Source-Anmeldeserver, der auf der Box läuft. lososd führt die
-Personendatei, die LosOS Login liest, mit jedem Passwort als argon2id-Hash,
-und LosOS Login übernimmt eine Änderung daran sofort. nginx fragt LosOS
-Login bei jeder Anfrage an `/api/` und gibt den Namen der Person an lososd
-weiter, das die Bereiche öffnet, die ihre Gruppen erlauben. Die erste Person
-ist immer Administrator. Ihr eigenes Passwort ändert eine Person mit `POST
-/api/set-password`, und beim Eigentümer ändert das auch das Passwort für
-LosOS Cloud. Alle anderen fügt ein Administrator im Bereich Benutzer hinzu,
-ändert und entfernt sie, über `GET` und `POST /api/people` und
-`POST /api/people/{access,password,remove}`. Den Bereich gibt es nur, solange
-die Box Personen selbst anmeldet (`standalone` in `GET /api/me`). lososd
-weigert sich, den Eigentümer, das eigene Konto des Aufrufers oder den letzten
-Administrator anzufassen. LosOS Login schlägt jede Person bei jeder Anfrage
-neu nach, daher erreicht eine Entfernung oder eine geänderte Gruppe auch die
-Apps beim nächsten Klick.
-Die Anmeldungen liegen in einem eigenen Redis von LosOS Login, auf einem
-Socket, den nur es öffnet, daher meldet weder ein Neustart von LosOS Login
-noch der nächtliche Neustart jemanden ab.
+Personendatei, die LosOS Login liest, mit jedem Passwort als argon2id-Hash, und
+LosOS Login übernimmt eine Änderung daran sofort. nginx fragt LosOS Login bei
+jeder Anfrage an `/api/` und gibt den Namen der Person an lososd weiter, das
+die Bereiche öffnet, die ihre Gruppen erlauben. Die erste Person ist immer
+Administrator. Ihr eigenes Passwort ändert eine Person mit `POST
+/api/set-password`, und beim Eigentümer ändert das auch das Passwort für LosOS
+Cloud. Alle anderen fügt ein Administrator im Bereich Benutzer hinzu, ändert
+und entfernt sie, über `GET` und `POST /api/people` und `POST
+/api/people/{access,password,remove}`. Den Bereich gibt es nur, solange die Box
+Personen selbst anmeldet (`standalone` in `GET /api/me`). lososd lehnt es ab,
+den Eigentümer, das eigene Konto des Aufrufers oder den letzten Administrator
+zu ändern. LosOS Login schlägt jede Person bei jeder Anfrage neu nach, daher
+erreicht eine Entfernung oder eine geänderte Gruppe auch die Apps beim nächsten
+Klick. Die Anmeldungen liegen in rqlite, der eigenen Datenbank von LosOS Login.
+Sie antwortet nur auf der Box selbst, über TLS und mit einem Passwort, das die
+Box sich selbst erzeugt. Weder ein Neustart von LosOS Login noch der nächtliche
+Neustart meldet jemanden ab.
 
-LosOS Cloud und LosOS Repos melden Menschen genauso an. nginx fragt LosOS
-Login und gibt die Person in drei Headern weiter, `X-Losos-Cloud-User`,
-`-Name` und `-Email`, die es bei jeder Anfrage an eine der Apps setzt, damit
-kein Client eigene schicken kann. Der Eigentümer, in der Gruppe
-`losos-owner`, kommt in beiden als Konto `notshared` an; alle anderen unter
-ihrem Anmeldenamen. LosOS Cloud (`backend/src/cloud/auth.rs`) und LosOS Repos
+LosOS Cloud und LosOS Repos melden Menschen genauso an. nginx fragt LosOS Login
+und gibt die Person in drei Headern weiter, `X-Losos-Cloud-User`, `-Name` und
+`-Email`, die es bei jeder Anfrage an eine der Apps setzt, damit kein Client
+eigene schicken kann. Der Eigentümer, in der Gruppe `losos-owner`, hat in
+beiden das Konto `notshared`; alle anderen haben ein Konto mit ihrem
+Anmeldenamen. LosOS Cloud (`backend/src/cloud/auth.rs`) und LosOS Repos
 (`backend/src/forge/auth.rs`) lesen die Header selbst, und beide legen beim
 ersten Mal ein Konto an; danach hält lososd Namen und Adresse in beiden Apps
 mit der Personendatei gleich. Eine Anfrage an LosOS Repos, die ein eigenes
-Token in `Authorization` mitbringt (git, die API), fragt nginx nicht nach.
-Wen LosOS
-Login nicht kennt, den schickt nginx dorthin, aus dem LAN wie über den Edge;
-keine der beiden Apps zeigt eine eigene Anmeldeseite. Über den Edge liefert
-der Tunnel von Loopback mit `X-Forwarded-Proto: https`, was nginx nur von
-Loopback glaubt, und lososd nimmt jeden öffentlichen Namen, unter dem die
-Box antwortet, in die Cookie-Domains von LosOS Login auf. Solange LosOS
+Token in `Authorization` mitbringt (git, die API), fragt nginx nicht nach. Wen
+LosOS Login nicht kennt, den schickt nginx dorthin, aus dem LAN wie über den
+Edge; keine der beiden Apps zeigt eine eigene Anmeldeseite. Über den Edge
+liefert der Tunnel von Loopback mit `X-Forwarded-Proto: https`, was nginx nur
+von Loopback akzeptiert, und lososd nimmt jeden öffentlichen Namen, unter dem
+die Box antwortet, in die Cookie-Domains von LosOS Login auf. Solange LosOS
 Login startet, antworten die Apps mit 503 und einer Seite, die es von selbst
 erneut versucht. Beide Apps lesen die Header nur auf ihren Unix-Sockets,
-`/run/losos-cloud/http.sock` und `/run/losos-repos/http.sock`, die nur root
-und nginx öffnen dürfen; der Loopback-Port von LosOS Repos, `127.0.0.1:3000`,
-nimmt Tokens und nie die Header. So kann nichts auf der Box einer der beiden Apps eine Person
-nennen. Die Namen `notshared`, `shared` und `losos` sind für die
+`/run/losos-cloud/http.sock` und `/run/losos-repos/http.sock`, die nur root und
+nginx öffnen dürfen; der Loopback-Port von LosOS Repos, `127.0.0.1:3000`, nimmt
+Tokens und nie die Header. So kann nichts auf der Box einer der beiden Apps
+eine Person nennen. Die Namen `notshared`, `shared` und `losos` sind für die
 eigenen Konten der Box reserviert.
 
 Jede Person mit der Gruppe `losos-account` (Eigenes Konto im Bereich
@@ -205,7 +202,7 @@ Benutzer) pflegt ihren eigenen Namen und ihr Passwort über `GET` und
 `losos.mail.domain`, macht lososd und schreibt sie bei jedem Start neu in die
 Personendatei. Authenticator-App und Passkeys hält
 LosOS Login, der eigene Anmeldedienst der Box, in seiner Datenbank unter
-`/var/lib/losos-login`, und das Geheimnis jeder App versiegelt es mit einem
+`/var/lib/losos-login-rqlite`, und das Geheimnis jeder App versiegelt es mit einem
 Schlüssel aus dem Speicher der Zugangsdaten. Der Bereich Dein Konto fügt sie
 über die eigene API von LosOS Login hinzu oder entfernt sie, nachdem die
 Person ihr Passwort noch einmal eingibt; das gilt fünf Minuten. Ein
@@ -244,10 +241,10 @@ aus Daten, einer Prüfung mit ihren Zahlen oder Wörtern, sodass nichts, was ein
 Administrator schreibt, als Code läuft; ein regulärer Ausdruck läuft in
 linearer Zeit. Die Anfrage trägt ein Beispielpasswort, das jede Regel erfüllen
 muss. lososd prüft es und verwirft es, sodass unerfüllbare Regeln abgelehnt
-werden. `POST /api/people`, `POST /api/people/password` und
-`POST /api/set-password` messen jedes neue Passwort daran.
-`losos-ctl set-password`, das nur root auf der Box ausführen kann, prüft allein
-die vier eingebauten Regeln.
+werden. `POST /api/people`, `POST /api/people/password` und `POST
+/api/set-password` prüfen jedes neue Passwort anhand dieser Regeln. `losos-ctl
+set-password`, das nur root auf der Box ausführen kann, prüft allein die vier
+eingebauten Regeln.
 
 :::warning[Passwort und Ersatzschlüssel verloren]
 Das Token lässt sich auf der Box nicht rotieren, da sie keine Shell hat. Wer
@@ -295,8 +292,9 @@ Liste.
   `hostName`, `storage.*`, `tls.*`, `upgradeFlakeUri`, …) fragen vor der
   ersten Änderung einmal nach. Ein falscher Wert hinterlässt eine Box ohne
   Shell, von der aus man ihn beheben könnte.
-- **Standard verwenden** entfernt die Zeile, statt den Standardwert zu schreiben,
-  sodass einem Standardwert gefolgt wird, der sich mit einem Update ändert.
+- **Standard verwenden** entfernt die Zeile, statt den Standardwert zu
+  schreiben, sodass die Box den neuen Standardwert verwendet, wenn ein Update
+  ihn ändert.
 - Eine Zeile in `overrides.nix`, für die die Box keine Option hat (ein
   Tippfehler, eine Einstellung aus einer anderen Version), wird in einer
   eigenen Gruppe angezeigt und blockiert Anwenden, bis sie entfernt ist. lososd
@@ -347,28 +345,30 @@ von LosOS Repos angelegt. Ein Reconciler in lososd läuft alle 30 s:
 - während ein Rebuild läuft, wartet der Push auf den nächsten Tick.
 
 **Jetzt abgleichen** im Bereich Historie führt sofort einen Tick aus, in der
-Weboberfläche wie im Terminal-Client `losos`. Geheimnisse gelangen nie in das Repository. `overrides.nix`
-enthält nur Optionswerte, und das Token, mit dem sich lososd bei LosOS Repos
-authentifiziert, ist das Admin-Token, das LosOS Repos beim ersten Start
-schreibt, `/var/lib/losos-repos/admin-token`, außerhalb von `/etc/nixos`.
-Dahinter steht kein CI-Runner. Die Box fragt regelmäßig ab.
+Weboberfläche wie im Terminal-Client `losos`. Geheimnisse gelangen nie in das
+Repository. `overrides.nix` enthält nur Optionswerte, und das Token, mit dem
+sich lososd bei LosOS Repos authentifiziert, ist das Admin-Token, das LosOS
+Repos beim ersten Start schreibt, `/var/lib/losos-repos/admin-token`, außerhalb
+von `/etc/nixos`. Dafür wird kein CI-Runner verwendet. Die Box fragt regelmäßig
+ab.
 
 Die Klon-Adresse wird im Bereich angezeigt (`http://<box>/git/<owner>/
-losos-config.git`). Das Repository ist privat, ein Rechner braucht daher
-ein eigenes Token (`losos repos setup`, [Der Terminal-Client](../manual/terminal)).
-lososd spricht mit LosOS Repos über dessen Loopback-Port mit dem Admin-Token
-und handelt mit `X-Losos-As` als Eigentümer, wo ein Aufruf dessen ist.
+losos-config.git`). Das Repository ist privat, ein Rechner braucht daher ein
+eigenes Token (`losos repos setup`, [Der Terminal-Client](../manual/terminal)).
+lososd verbindet sich mit LosOS Repos über dessen Loopback-Port mit dem
+Admin-Token und handelt mit `X-Losos-As` als Eigentümer, wo ein Aufruf dessen
+ist.
 
 ### Box-weite App-Einstellungen {#box-wide-app-settings}
 
-Der Bereich Store trägt die Einstellungen, die für alle in LosOS Cloud und
+Der Bereich Store enthält die Einstellungen, die für alle in LosOS Cloud und
 LosOS Repos gelten, also die, die jede App sonst auf ihren eigenen
 Verwaltungsseiten führt. Jedes Feld ist eine Option, `losos.cloud.trashDays`
-oder eine unter `losos.repos.site.*`, und geht damit wie jede
-andere Einstellung durch Anwenden, die Prüfung, den Verlauf und das
-Konfigurations-Repository. Der Bereich Erweitert zeigt ihre Werte und
-verweist auf den Abschnitt der App im Bereich Store (`/apps#cloud`,
-`/apps#git`), statt einen zweiten Editor zu zeichnen (`ON_PANE` in
+oder eine unter `losos.repos.site.*`, und geht damit wie jede andere
+Einstellung durch Anwenden, dessen Prüfungen, den Verlauf und das
+Konfigurations-Repository. Der Bereich Erweitert zeigt ihre Werte und verweist
+auf den Abschnitt der App im Bereich Store (`/apps#cloud`, `/apps#git`), statt
+einen zweiten Editor zu zeichnen (`ON_PANE` in
 `admin-ui/app/src/lib/option-value.ts`).
 
 | Option | Was sie in der App setzt |
@@ -408,8 +408,8 @@ Ein Backup enthält:
 
 - `/var/lib/losos-cloud` und `/var/lib/losos-repos`, wobei die
   SQLite-Datenbanken von LosOS Cloud und LosOS Repos zuerst mit dem eigenen
-  Backup von SQLite kopiert werden, damit ein Schreibvorgang während der
-  Kopie sie nicht zerreißen kann;
+  Backup von SQLite kopiert werden, damit ein Schreibvorgang während der Kopie
+  sie nicht inkonsistent machen kann;
 - den geteilten Ordner. Bei eingeschaltetem Teilen ist er eine
   fscrypt-Policy, und Linux liefert für eine gesperrte fscrypt-Datei keinen
   Chiffretext, daher entsperrt das Skript die Policy für die Kopie und
@@ -419,16 +419,16 @@ Ein Backup enthält:
   die Personendatei, die LosOS Login liest.
 
 Bei einer `amazonaws.com`-Adresse kann der Eigentümer eine Speicherklasse
-wählen: Glacier Instant Retrieval, Glacier Flexible Retrieval oder Glacier
-Deep Archive. restic legt nur die Datenpakete in diese Klasse und hält seine
-eigenen Metadaten in S3 Standard, sodass das Prüfen eines Codes und das
-Aufräumen sofort bleiben. Eine Wiederherstellung aus Flexible Retrieval oder
-Deep Archive schaltet restics Funktion `s3-restore` ein, die AWS bittet, die
-Pakete aufzutauen, und bis zu 48 Stunden wartet; das Aufräumen packt dort
-nie um (`--max-repack-size 0`), da ein Umpacken ebenfalls ein Auftauen
-bräuchte. Eine Lifecycle-Regel, die den Bucket nach Glacier verschiebt,
-würde restics Metadaten mitnehmen, daher wird die Klasse stattdessen im
-Bereich gewählt.
+wählen: Glacier Instant Retrieval, Glacier Flexible Retrieval oder Glacier Deep
+Archive. restic legt nur die Datenpakete in diese Klasse und hält seine eigenen
+Metadaten in S3 Standard, sodass das Prüfen eines Codes und das Aufräumen
+sofort bleiben. Eine Wiederherstellung aus Flexible Retrieval oder Deep Archive
+schaltet restics Funktion `s3-restore` ein, die AWS bittet, die Pakete aus dem
+Archiv abzurufen, und bis zu 48 Stunden wartet; das Aufräumen packt dort nie um
+(`--max-repack-size 0`), da ein Umpacken denselben Abruf bräuchte. Eine
+Lifecycle-Regel, die den Bucket nach Glacier verschiebt, würde auch restics
+Metadaten dorthin verschieben, daher wird die Klasse stattdessen im Bereich
+gewählt.
 
 Die Seite bietet auch jede Speicherbestellung an, die die Box auf dem
 [Marktplatz](/in-depth/market.md) gekauft hat, sobald ihr Volume bereit ist.
@@ -448,14 +448,15 @@ des Buckets sind im Speicher für Zugangsdaten versiegelt und erreichen die
 Unit über `LoadCredentialEncrypted=`, nie über eine Befehlszeile oder eine
 einfache Datei.
 
-**Wiederherstellen** verlangt den Wiederherstellungscode der Box, die das Backup
-erstellt hat. Der neueste Snapshot kommt zurück: Die Apps halten an, die
-Dateien werden zurücksynchronisiert, die Datenbanken geladen (mit
-`pg_restore --clean` auf einer Box, die noch PostgreSQL betreibt), die Apps starten, und das wiederhergestellte
-`overrides.nix` wird wie jedes Apply geprüft und neu gebaut. Der Code, der
-das Backup geöffnet hat, wird zum Wiederherstellungscode dieser Box. Auf
-einer gelöschten oder neu installierten Box führst du den Assistenten aus,
-richtest denselben Bucket ein und stellst dann wieder her.
+**Wiederherstellen** verlangt den Wiederherstellungscode der Box, die das
+Backup erstellt hat. Der neueste Snapshot wird wiederhergestellt: Die Apps
+halten an, die Dateien werden zurücksynchronisiert, die Datenbanken geladen
+(mit `pg_restore --clean` auf einer Box, die noch PostgreSQL betreibt), die
+Apps starten, und das wiederhergestellte `overrides.nix` wird wie jedes Apply
+geprüft und neu gebaut. Der Code, der das Backup geöffnet hat, wird zum
+Wiederherstellungscode dieser Box. Auf einer gelöschten oder neu installierten
+Box führst du den Assistenten aus, richtest denselben Bucket ein und stellst
+dann wieder her.
 
 **Einstellungen, Zurücksetzen, Löschen** löscht die Daten ebenso wie die Einstellungen.
 lososd steuert den Vorgang in Phasen, die in `state.json` festgehalten
@@ -492,11 +493,11 @@ werden, sodass er auch ohne offenen Tab weiterläuft:
    sodass ein unterbrochenes Löschen erneut läuft.
 
 :::danger[Abbrechen nur in den ersten zwei Schritten]
-Abbrechen ist nur in den Schritten 1 und 2 möglich. `/nix`, `/etc/nixos`
-und die Schlüsseldatei der Festplatte bleiben, LosOS ist also weiterhin
+Abbrechen ist nur in den Schritten 1 und 2 möglich. `/nix`, `/etc/nixos` und
+die Schlüsseldatei der Festplatte bleiben, LosOS ist also weiterhin
 installiert, und die Box öffnet den Einrichtungsassistenten.
-`/var/lib/losos-erase/report.json` hält fest, was das Löschen außerhalb der
-Box aufgegeben hat, als Zählwerte, und Einstellungen, Zurücksetzen zeigt es an.
+`/var/lib/losos-erase/report.json` hält fest, was das Löschen außerhalb der Box
+entfernt hat, als Zählwerte, und Einstellungen, Zurücksetzen zeigt es an.
 `nix/tests/erase.nix` durchläuft den ganzen Zyklus gegen einen RustFS-Bucket in
 einer VM.
 :::
@@ -528,9 +529,9 @@ das.
   Terminal-Client `losos`, führt diesen Schritt sofort aus und danach den
   Rebuild, wenn er eine neuere Version geholt hat.
 - **00:07.** `midnight-reboot.timer` startet bedingungslos neu
-  (`Persistent=true`, sodass eine Box, die aus war, das nachholt). Da die
-  Wurzel beim Booten neu aufgebaut wird, ist der Neustart der Weg, auf dem
-  sich die Box selbst repariert.
+  (`Persistent=true`, sodass eine Box, die aus war, nach dem Einschalten neu
+  startet). Da die Wurzel beim Booten neu aufgebaut wird, ist der Neustart der
+  Weg, auf dem sich die Box selbst repariert.
 
 ### Release-Kanäle {#release-channels}
 
@@ -553,16 +554,16 @@ oder nicht, und ist zum Testen von LosOS.
 Ein Pull Request mit dem Label `hotfix` erreicht jeden Kanal am selben Tag.
 Sobald er gemergt ist, überträgt ein Bot ihn per Cherry-Pick auf jeden Kanal,
 dem er fehlt, auf dem Ergebnis laufen CI und der Cache-Upload, und der Kanal
-rückt vor, wenn beide bestehen. Boxen holen ihn beim nächsten Update um
-03:00. Ein Hotfix trägt, was in diesem Repository liegt: den eigenen Code von
-LosOS, seine Rust- und npm-Abhängigkeiten und seine Moduleinstellungen. Eine
-Korrektur in NixOS selbst, etwa in nginx oder im Kernel, kommt wie jede
-andere Änderung über den nixpkgs-Pin.
+rückt vor, wenn beide bestehen. Boxen holen ihn beim nächsten Update um 03:00.
+Ein Hotfix enthält, was in diesem Repository liegt: den eigenen Code von LosOS,
+seine Rust- und npm-Abhängigkeiten und seine Moduleinstellungen. Eine Korrektur
+in NixOS selbst, etwa in nginx oder im Kernel, kommt wie jede andere Änderung
+über den nixpkgs-Pin.
 
-Der Wechsel auf einen langsameren Kanal bringt eine Box nie zurück. Jeder
-Commit eines Kanals nennt den `main`-Commit, aus dem er geschnitten wurde
+Der Wechsel auf einen langsameren Kanal installiert nie eine ältere Version.
+Jeder Commit eines Kanals nennt den `main`-Commit, aus dem er erstellt wurde
 (eine Zeile `Channel-Base:`), und die Box behält ihre Version, bis der Kanal
-sie überholt; der Verlauf-Bereich zeigt so lange „Wartet auf den Kanal“.
+eine neuere hat; der Verlauf-Bereich zeigt so lange „Wartet auf den Kanal“.
 `.github/workflows/channels.yml` und `.github/scripts/channels.py` erledigen
 die Schritte und die Hotfixes, und kein Kanal wird je per Force-Push
 überschrieben.

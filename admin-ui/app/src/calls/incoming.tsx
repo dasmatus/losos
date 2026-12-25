@@ -59,7 +59,7 @@ function Incoming() {
           key={ring.call}
           call={ring.call}
           caller={ring.callerName}
-          avatar={<CallerPicture id={ring.caller} name={ring.callerName} />}
+          avatar={<CallerPicture id={ring.caller} name={ring.callerName} size="lg" className="size-20 text-2xl" />}
           room={ring.roomName}
           video={ring.video}
           onAccept={(video) => accept(ring, video)}

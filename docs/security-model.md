@@ -31,7 +31,7 @@ The token is equivalent to root: `POST /api/apply` writes arbitrary Nix to
 
 - On an unclaimed box, the first LAN caller to `POST /api/setup/claim` can
   set the owner password, and the first person's sign-in name and password,
-  without a token. That person is an administrator. The response hands that
+  without a token. That person is an administrator. The response gives that
   caller the admin token exactly once, then the route refuses further
   claims. Set up a new box only on a trusted LAN: whoever claims it first
   becomes its owner. The window is guarded by source address (`lanOnly`,
@@ -49,11 +49,11 @@ The token is equivalent to root: `POST /api/apply` writes arbitrary Nix to
   state path is unclaimed.
 - The file must contain exactly 64 lowercase hex characters. Anything else is
   discarded and replaced, with an error in the log.
-- A claimed box never hands the token out again. People sign in through
+- A claimed box never sends the token again. People sign in through
   LosOS Login instead ([Signing in](#signing-in)), and the token stays what it
   was printed as during setup: the spare admin key.
 - To rotate the token, write a new 64-character lowercase-hex value to the
-  file and restart `lososd`, or delete the file and restart it to mint a
+  file and restart `lososd`, or delete the file and restart it to create a
   random replacement. Nothing on the box shows the new value, so the printed
   spare is then stale and only someone who can read the file has a key.
 - Comparison is constant-time.
@@ -77,8 +77,10 @@ service `losos-login` (`backend/src/signon/`, `modules/login.nix`,
 `losos.identity.enable`, on by default), on
 `127.0.0.1:${losos.identity.port}` (9091) behind nginx at
 `https://<host>/auth/`. It runs as its own user, `losos-login`, and keeps
-sessions, second factors and OAuth tokens in SQLite under
-`/var/lib/losos-login`. The page is https only; plain http to `/auth/`
+sessions, second factors and OAuth tokens in an rqlite node of the box's own
+(`modules/login-rqlite.nix`, `/var/lib/losos-login-rqlite`). A program on
+the box needs the node's password and checks its certificate; another node
+needs a certificate this box was told about. The page is https only; plain http to `/auth/`
 redirects.
 
 - **The people file.** `/var/lib/losos-identity/users.yml` holds each
@@ -94,7 +96,7 @@ redirects.
   credential of their own (`modules/identity-credentials.nix`).
 - **The Users pane** (`/api/people*`, admin only in `backend/sections.json`)
   adds, changes and removes people, and answers 409 on a box that does not
-  sign people in itself. It hands out only `losos-admins`, `losos-viewers`
+  sign people in itself. It assigns only `losos-admins`, `losos-viewers`
   and `losos-<section>`, never `losos-owner`, and refuses to change or remove
   the owner, the caller's own account or the last administrator. Every
   request reads the session's person from the people file, so a removed
@@ -106,14 +108,14 @@ redirects.
 - **nginx asks LosOS Login before every `/api/` request** (`auth_request`)
   and passes `Remote-User` and `Remote-Groups` on. Every location that
   proxies to lososd sets both, and `X-Losos-As`, itself, empty when nobody
-  signed in, so a client cannot supply them. lososd believes `Remote-User`
-  only from loopback and only with `LOSOS_IDENTITY=losos-login`; the
-  iptables owner rule keeps everyone but root and nginx off the API port.
+  signed in, so a client cannot supply them. lososd accepts `Remote-User` only
+  from loopback and only with `LOSOS_IDENTITY=losos-login`; the iptables owner
+  rule blocks every user but root and nginx from the API port.
 - **The spare key bypasses LosOS Login.** A request carrying
   `Authorization: Bearer` skips the `auth_request` and lososd checks the
-  token itself, so the printed key opens the box while LosOS Login is down,
-  misconfigured or not started yet. The public routes (health, the claim,
-  the terminal's host key and call routes) never ask LosOS Login.
+  token itself, so the printed key still gives access to the box while LosOS
+  Login is down, misconfigured or not started yet. The public routes (health,
+  the claim, the terminal's host key and call routes) never ask LosOS Login.
 - **Devices.** The terminal client, the AI tools' companion and LosOS
   Desktop's backups sign in with the OAuth device flow
   (`modules/login-clients.nix`): opaque `losos_at_`/`losos_rt_` tokens
@@ -128,7 +130,7 @@ redirects.
   the LosOS Cloud password). A route missing from the file is admin only. A
   person outside a route's section gets 403 with the section named. A person
   whose account was removed after signing in gets 403 with `noAccount`, not
-  401, which would send the page round the sign-in and back.
+  401, which would redirect the page to the sign-in and back again.
 - **`X-Losos-As`** names the person a call runs as. lososd honours it only
   together with the admin Bearer token; it is how a terminal call runs as
   its token's owner (`docs/terminal-access.md`).
@@ -139,11 +141,11 @@ redirects.
   they came from for five minutes; a name is banned only after thirty, which
   one address cannot reach (`backend/sign-in-core/src/throttle.rs`). A browser the
   person signed in with before (cookie `losos_browser`,
-  `backend/src/signon/known_browsers.rs`) has three tries of its own and is
-  held to neither ban, so nobody can keep a person out by guessing. lososd's
+  `backend/src/signon/known_browsers.rs`) has three tries of its own and
+  neither ban applies to it, so nobody can keep a person out by guessing. lososd's
   per-address throttle still counts bad Bearer tokens.
 - **Taken away.** Disabling or removing an account ends its sessions and
-  tokens for good, also the ones nobody used meanwhile
+  tokens permanently, also the ones nobody used meanwhile
   (`backend/people-core/src/record.rs`), and closes its open Windows shares
   (`backend/src/windows/revoke.rs`).
 - **Signing out.** `GET /auth/logout` ends the session only when the browser
@@ -159,7 +161,7 @@ listed in `losos.edge.tenants`.
 - Blank tokens are rejected before the tenant lookup, so the response does not
   reveal which ids exist.
 - A tenant whose token file is shorter than 32 characters is refused.
-- An unknown id still costs a decoy read and compare, so its timing matches a
+- An unknown id still causes a dummy read and compare, so its timing matches a
   known id.
 - The router's hostname comes from the allow-list, not from what the appliance
   sends.
@@ -222,7 +224,7 @@ files people upload under a sandboxing CSP, and active types as downloads.
 `sessionStorage` is per origin, so a stored XSS in either application can
 read the admin token while a tab holds the spare key. A CSP on the admin
 pages does not help, and neither does the `HttpOnly` cookie: LosOS Login's
-session cookie rides on every request to the origin, so a script there can
+session cookie is sent with every request to the origin, so a script there can
 call `/api/` as whoever is signed in. **An XSS in LosOS Cloud or LosOS Repos is
 a full appliance compromise.**
 
@@ -245,21 +247,21 @@ widget learns about the box comes over postMessage from the page, which
 answers only the readings the built-in widgets already have.
 
 The author is a person allowed to change the look, or the spare key's
-holder, so this does not create an injection risk; it is a way for a
-hand-written widget that does not work to not take the admin page with it. A
+holder, so this does not create an injection risk; it keeps the admin page
+working when a hand-written widget does not work. A
 widget may fetch the internet (`connect-src https: http:` in the frame's
 policy); the admin page itself still cannot.
 
 ### The LAN
 
 `losos.tls.enable` (default on) serves HTTPS with a certificate the box
-generates (`modules/tls.nix`). The first-run wizard hands the certificate out
-over plain http, and the box's own screen shows its fingerprint
+generates (`modules/tls.nix`). The first-run wizard serves the certificate over
+plain http, and the box's own screen shows its fingerprint
 (`modules/console/certificate.nix`). ACME is not possible for a `.local` name.
 
 Until a client trusts that certificate, an attacker on the LAN who can
 ARP-spoof can intercept first use, and can swap the certificate for one of
-their own. Comparing the file with the screen is what catches that; the page
+their own. Comparing the file with the screen is what detects that; the page
 offers no script to run and no fingerprint of its own.
 
 ### Physical access
@@ -279,8 +281,8 @@ is kept inside the encrypted volume at `/etc/keys/persist-keyfile` as a
 recovery slot for `losos-ctl grow` and re-enrolment, reachable only once
 the volume is open.
 
-Without a chip, or with `losos-ctl install --no-tpm`, that keyfile is baked
-into the initrd on the unencrypted ESP instead, so whoever has the disk has
+Without a chip, or with `losos-ctl install --no-tpm`, that keyfile is stored in
+the initrd on the unencrypted ESP instead, so whoever has the disk has
 the data. `nix/tests/tpm.nix` boots the TPM path end to end under swtpm;
 `nix/tests/install.nix` the keyfile path.
 
@@ -313,9 +315,9 @@ and `/api/grow` each append a JSON line to `/var/lib/losos/audit.log`:
 timestamp, route, remote address, outcome (`ok`, `rejected`, `error`,
 `unauthorized`, `forbidden`, `no account`, `throttled`) and, once the caller
 is known, `who`: the sign-in name, or `spare-key`. The file is mode 0600 and
-survives reboots. It does not record the token or request bodies. Read-only
+is kept across reboots. It does not record the token or request bodies. Read-only
 routes are not logged.
 
 Not covered: root can rewrite the audit log, it does not rotate, and a failed
 write does not block the request. Throttling is per address, so an attacker
-who spoofs addresses gets a fresh budget for each.
+who spoofs addresses gets a new failure count for each.

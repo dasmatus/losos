@@ -17,7 +17,7 @@ is covered in two places:
 
 ## Before you commit
 
-The repository carries git hooks in `nix/hooks/` that run CI's checks for
+The repository has git hooks in `nix/hooks/` that run CI's checks for
 the files you change before a commit or a push leaves your machine.
 `devenv shell` and `nix develop` turn them on. Without either, run this once
 in your clone:
@@ -26,7 +26,7 @@ in your clone:
 bun nix/hooks/install.ts
 ```
 
-The commit hook formats and lints the Rust you touched with Cargo and
+The commit hook formats and lints the Rust you changed with Cargo and
 evaluates every flake output. Linting uses Bun and Cargo alone. The push hook
 checks every commit message and runs the diff-aware checks for your files:
 the labeler, issue-link and release-bot tests, the hook-proof verifier's
@@ -38,16 +38,16 @@ notes in `docs/development.md` list every check.
 Before a commit the hook writes a local record of what passed. On push it
 builds `proof.json`, signs it with your SSH or OpenPGP signing key from
 `git config gpg.format` and `user.signingkey`, and checks locally that the
-key is uploaded to GitHub as a Signing key (a missing key warns clearly; the
-check degrades gracefully when offline). It uploads the proof to
+key is uploaded to GitHub as a Signing key (a missing key prints a warning;
+when offline, this check is skipped). It uploads the proof to
 `refs/hook-proofs/<sha>`, outside the branch and pull request diff. CI
 verifies it against the pushed commit and the author's GitHub signing keys,
-then deletes the ref before the pull request can merge and when it closes.
-The proof check is advisory, not required by `result`.
+then deletes the ref before the pull request can merge and when it closes. The
+proof check is advisory, not required by `result`.
 
 A client-side proof can be forged: the hooks run on the contributor's
-machine and the proof is signed there, so it is a deterrent and a visible
-signal, not a security boundary.
+machine and the proof is signed there, so it discourages skipping the checks
+and shows what ran, but it is not a security boundary.
 
 ## Changing this handbook
 
@@ -76,7 +76,7 @@ python3 .github/scripts/fix-hashes.py
 
 ### Pictures
 
-Pictures live in `handbook/docs/img/`. There are three kinds:
+Pictures are in `handbook/docs/img/`. There are three kinds:
 
 - **Admin pages and wizard.** `admin-ui/app/tests/handbook-screens.ts`
   takes them from the built SPA against a stubbed lososd, so they show the
@@ -109,13 +109,13 @@ Write alt text that says what the picture shows, not what the page says.
 
 ## Translating
 
-Slovak and German are wired in. The interface strings live in
+Slovak and German are set up. The interface strings are in
 `handbook/i18n/<locale>/code.json`. To translate a page, copy it to
 `handbook/i18n/<locale>/docusaurus-plugin-content-docs/current/<same path>`
 and translate the copy. A page without a translation shows in English under
 the translated chrome, so you can translate one page at a time.
 
-:::tip[Keep the three languages in step]
+:::tip[Update the three languages together]
 Every page is translated in full. Change all three languages together.
 :::
 
@@ -126,7 +126,7 @@ bun run start --locale sk                   # preview one locale
 
 ## Writing rules this handbook follows
 
-- Lead with what the reader sees; put the cause second and the fix third.
+- Start with what the reader sees; put the cause second and the fix third.
 - Every troubleshooting page starts with the steps that need only the LAN.
 - The IP address comes before the `.local` name, always.
 - Name the pull request when a behaviour changed recently, so a reader with

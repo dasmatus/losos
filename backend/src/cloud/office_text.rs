@@ -9,6 +9,7 @@ use crate::office::actix::Sessions;
 use crate::office::archive;
 use crate::office::store::StoreError;
 use actix_web::{web, HttpResponse, Scope};
+use losos_office_core::file_name::FileName;
 
 /// The route's handler and the checks it makes.
 pub struct TemplateText;
@@ -25,18 +26,11 @@ impl TemplateText {
         scope.route("/template/{id}", web::get().to(Self::get))
     }
 
-    /// Whether `name` is a template, plain or packed.
-    fn is_template(name: &str) -> bool {
-        std::path::Path::new(name).extension().is_some_and(|ext| {
-            ext.eq_ignore_ascii_case("tmplt") || ext.eq_ignore_ascii_case("tmpltx")
-        })
-    }
-
     /// The template's text, or `NotTemplate` for any other file or a
     /// packed file that does not unpack.
     fn text(sessions: &Sessions, login: &str, id: &str) -> Result<Found, StoreError> {
         let info = sessions.store.stat(login, id)?;
-        if !Self::is_template(&info.name) {
+        if !FileName::is_template(&info.name) {
             return Ok(Found::NotTemplate);
         }
         let bytes = sessions.store.read(login, id)?;
@@ -138,14 +132,5 @@ mod tests {
             TemplateText::served("Bytes.tmplt", &[0xff, 0xfe, 0x00]),
             None
         );
-    }
-
-    #[test]
-    fn only_templates_are_served() {
-        assert!(TemplateText::is_template("Letter.tmplt"));
-        assert!(TemplateText::is_template("Thesis.TMPLTX"));
-        assert!(!TemplateText::is_template("Notes.paper"));
-        assert!(!TemplateText::is_template("Deck.slidesx"));
-        assert!(!TemplateText::is_template("secret.tmplt.txt"));
     }
 }
