@@ -174,7 +174,9 @@ mod tests {
         let alice = Template::install(&mut f, &request, "alice").expect("installs");
         let id = alice["id"].as_str().expect("id").to_string();
         let seen = |f: &mut crate::fake::FakeLosos, who| {
-            crate::store::installed(f, who).expect("lists").total
+            crate::store::StoreInstalledList::shown_to(f, who)
+                .expect("lists")
+                .total
         };
         assert_eq!(seen(&mut f, "alice"), 1);
         assert_eq!(seen(&mut f, "bob"), 0);

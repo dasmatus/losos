@@ -11,7 +11,7 @@ use super::{
 use actix_web::web;
 
 mod agents;
-mod graph;
+pub(super) mod graph;
 
 impl Routes {
     /// Health, the add-on store and LosOS Mail.

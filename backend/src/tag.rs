@@ -81,6 +81,7 @@ mod prompts;
 pub mod queue;
 pub mod reader;
 pub mod rooms;
+mod skill_owner;
 pub mod store_mcps;
 pub mod tools;
 pub mod turn;
@@ -881,20 +882,14 @@ impl Tag {
         Ok(())
     }
 
-    /// Add or replace one skill. A person may put in their own; the
-    /// seeded ones are read-only unless an administrator does it.
+    /// Add or replace one skill. A person may put in their own; the seeded
+    /// ones and [`EVERYONE`]'s are an administrator's to change.
     pub(crate) fn put_skill(&self, who: &str, admin: bool, next: Skill) -> Result<(), String> {
         next.checked()?;
         let mut state = self.locked();
         match state.skills.iter_mut().find(|s| s.slug == next.slug) {
-            Some(kept) if kept.builtin && !admin => {
-                return Err(format!(
-                    "LosOS's {} skill is not yours to change",
-                    kept.slug
-                ));
-            }
-            Some(kept) if !kept.builtin && kept.owner != who => {
-                return Err(format!("not {}'s skill: {}", who, kept.slug));
+            Some(kept) if !kept.is_kept_by(who, admin) => {
+                return Err(kept.refusal(who, "change"));
             }
             Some(kept) => *kept = Skill { ..next },
             None => {
@@ -942,20 +937,14 @@ impl Tag {
         self.store(state);
     }
 
-    /// Drop a skill someone made; the built-in only an admin does.
+    /// Drop a skill, as its keeper ([`Skill::is_kept_by`]).
     pub(crate) fn drop_skill(&self, who: &str, admin: bool, slug: &str) -> Result<(), String> {
         let mut state = self.locked();
-        let kept = state.skills.iter().find(|s| s.slug == slug).cloned();
-        let found = kept.as_ref();
-        if found.is_none() {
+        let Some(kept) = state.skills.iter().find(|s| s.slug == slug) else {
             return Err(format!("no such skill: {slug}"));
-        }
-        let kept = found.unwrap();
-        if kept.builtin && !admin {
-            return Err(format!("LosOS's {slug} skill is not yours to retire"));
-        }
-        if !kept.builtin && kept.owner != who {
-            return Err(format!("not {who}'s skill: {slug}"));
+        };
+        if !kept.is_kept_by(who, admin) {
+            return Err(kept.refusal(who, "retire"));
         }
         state.skills.retain(|s| s.slug != slug);
         self.store(state);

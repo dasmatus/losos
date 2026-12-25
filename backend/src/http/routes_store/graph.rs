@@ -140,4 +140,4 @@ impl GraphRoute {
 #[cfg(test)]
 mod edge_tests;
 #[cfg(test)]
-mod test_box;
+pub(in crate::http) mod test_box;

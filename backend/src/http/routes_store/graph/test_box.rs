@@ -10,9 +10,10 @@ use super::super::super::{plugin_route, Api, Audit, Routes, Throttle};
 use crate::io_backend::{IoLosos, Paths};
 
 /// A running one.
-pub(super) struct TestBox {
-    pub(super) port: u16,
-    pub(super) dir: std::path::PathBuf,
+pub(in crate::http) struct TestBox {
+    pub(in crate::http) port: u16,
+    pub(in crate::http) dir: std::path::PathBuf,
+    pub(in crate::http) api: web::Data<Api>,
 }
 
 impl Drop for TestBox {
@@ -23,7 +24,11 @@ impl Drop for TestBox {
 
 impl TestBox {
     /// One whose `state.json` is `state`, its backend first seen by `prepare`.
-    pub(super) fn start(name: &str, state: &Value, prepare: impl FnOnce(&IoLosos)) -> TestBox {
+    pub(in crate::http) fn start(
+        name: &str,
+        state: &Value,
+        prepare: impl FnOnce(&IoLosos),
+    ) -> TestBox {
         let dir = std::env::temp_dir().join(format!("losos-graph-{}-{name}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         std::fs::write(dir.join("state.json"), state.to_string()).unwrap();
@@ -37,24 +42,27 @@ impl TestBox {
         let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
         let port = listener.local_addr().unwrap().port();
         let api = web::Data::new(TestBox::api(&dir, backend, port));
+        let shared = api.clone();
         let server = HttpServer::new(move || {
             App::new()
-                .app_data(api.clone())
+                .app_data(shared.clone())
                 .configure(Routes::store)
                 .configure(Routes::box_settings)
                 .configure(Routes::people)
+                .configure(Routes::windows)
                 .configure(Routes::devices)
                 .configure(Routes::market)
                 .configure(Routes::chat)
                 .default_service(web::route().to(plugin_route::PluginRoute::serve))
         });
         actix_web::rt::spawn(server.workers(2).listen(listener).unwrap().run());
-        TestBox { port, dir }
+        TestBox { port, dir, api }
     }
 
     fn api(dir: &std::path::Path, backend: IoLosos, port: u16) -> Api {
         let mut people = crate::people::People::new(dir.join("users.yml"), None);
         people.headers = true;
+        people.share_with_windows(dir);
         let login = crate::login::Login::from_env(people.path());
         let moderation = crate::moderation::Moderation::new(
             dir.join("moderation.json"),
@@ -65,6 +73,7 @@ impl TestBox {
             token: "0".repeat(64),
             throttle: Throttle::default(),
             passwords: Throttle::default(),
+            guesses: Throttle::default(),
             audit: Audit,
             claims: std::sync::Mutex::default(),
             access: crate::access::Access::Broken("not in this test".to_string()),
@@ -98,6 +107,17 @@ impl TestBox {
 
     /// `query` by POST; the status and the JSON answered.
     pub(super) async fn ask(&self, headers: &[(String, String)], query: &str) -> (u16, Value) {
+        self.send(headers, "/api/graphql", &json!({ "query": query }))
+            .await
+    }
+
+    /// `body` posted to `path`; the status and the JSON answered.
+    pub(in crate::http) async fn send(
+        &self,
+        headers: &[(String, String)],
+        path: &str,
+        body: &Value,
+    ) -> (u16, Value) {
         let hop = crate::access::Hop {
             port: self.port,
             admin_token: None,
@@ -106,10 +126,10 @@ impl TestBox {
             passed: headers,
             terminal: false,
         };
-        let payload = json!({ "query": query }).to_string();
+        let payload = body.to_string();
         let call = crate::access::RawCall {
             method: "POST",
-            path: "/api/graphql",
+            path,
             content_type: Some("application/json"),
             payload: payload.as_bytes(),
         };

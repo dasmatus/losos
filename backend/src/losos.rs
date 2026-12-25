@@ -1495,7 +1495,7 @@ pub(crate) fn cmd_market_op<L: Losos>(l: &mut L, op: &crate::market::Op) -> anyh
     // An escrowed payment names this box's escrow key, which the edge has
     // from the box itself: tell it once more right before the order, so a
     // box that just came up does not have to wait for its signing pass.
-    let keys = if matches!(op, Op::Order { .. }) {
+    let keys = if matches!(op, Op::Order { .. } | Op::VmOrder { .. }) {
         let keys = l.escrow_keys()?;
         if let Some(k) = &keys {
             let register = Op::EscrowDecisions {
