@@ -46,7 +46,7 @@ mesh and configuration repository, and the installer's screens, unlock rules
 and target file; `backend/src` re-exports them and does the I/O),
 `backend/jobs` (run-once jobs on the Swarm, pure, shared by lososd and the
 registrar), `backend/states` (every state and status word as one enum,
-`no_std`, shared by lososd, its plugins and the registrar), `backend/access` (the terminal envelope, a path dependency of
+`no_std`, shared by lososd, `state-core`, its plugins and the registrar), `backend/access` (the terminal envelope, a path dependency of
 lososd, the registrar and the client) over `backend/access-core` (its
 `no_std` rules), `backend/machine` over `backend/machine-core`,
 `backend/graph` (`losos-graph`, GraphQL over a service's routes), `backend/edge-path` (lososd's edge
@@ -607,7 +607,7 @@ one hash, `installFor "<package>"`, the `nodeModules` passthru); `nix/tests/admi
   banner underneath; plymouth-quit is out of multi-user.target, so the
   splash is the box's screen after boot. `nix/tests/console.nix` asserts it.
   On the ISO the installer is a tty1 service (`installer.nix`), not a
-  login shell, and runs under the splash. `install_screen.rs` builds the
+  login shell, and runs under the splash. `installer-core` builds the
   panel's rows, keys come from `plymouth watch-keystroke` (Plymouth holds
   the keyboard), and a getty's hangup on tty1 would pull the terminal from
   under it. `nix/tests/installer-screen.nix` asserts both modes.
@@ -740,7 +740,7 @@ one hash, `installFor "<package>"`, the `nodeModules` passthru); `nix/tests/admi
   restic's REST protocol to one `rest-server` per order on the edge node,
   from an airgap image (`losos.edge.market.backups.enable`), and opens to
   the SHA-256 of a key the buyer's box derives from its recovery code and
-  the order (`backup.rs` `door_secret`, `modules/backup.nix` makes it again
+  the order (state-core's `Door::secret`, `modules/backup.nix` makes it again
   each run). The buyer's box encrypts first, so lenders hold ciphertext.
 - `backend/jobs` (`losos-jobs`, pure: the request, the Swarm service, the
   state, the logs, the record) + `backend/src/jobs/` (`/api/jobs`) +
