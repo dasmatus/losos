@@ -7,6 +7,7 @@
  * live for the person; a box that does not share has no Chat to send them
  * to, and a button there could only fail. */
 
+import { useMe } from "@/lib/api";
 import { KeylineIcon, type IconComponent } from "@/lib/icon";
 
 import { Button } from "@/components/ui/button";
@@ -37,6 +38,7 @@ export function messageSource(m: MailMessage): { title: string; text: string } {
 
 export function PersonLinks({ message: m, home }: { message: MailMessage; home: MailHome }) {
   const t = useT();
+  useMe(); // what the person may use decides what is drawn
   const sender = m.from[0] === undefined ? null : localName(m.from[0].email, home);
   const me = localName(home.address, home);
   const chat = canHandTo("chat") && sender !== null && sender !== me;

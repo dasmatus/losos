@@ -2,7 +2,6 @@ import * as React from "react";
 import { Link, useParams } from "react-router-dom";
 import { gp } from "./paths";
 import { KeylineIcon } from "@/lib/icon";
-
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "@/components/ui/empty";
@@ -12,7 +11,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Switch } from "@/components/ui/switch";
 import { toast } from "@/components/ui/toast";
 import { t as translate } from "@/lib/i18n";
-import { useT } from "@/lib/i18n-react";
+import { useLocale, useT } from "@/lib/i18n-react";
 import { PageTitle } from "@/components/page-header";
 import { cn } from "@/lib/utils";
 import { chatToken, GitError, roomLink, type Branch, type Repo } from "./api";
@@ -38,6 +37,7 @@ export function failed(title: string, err: unknown): void {
 export { PageTitle };
 
 export function ErrorAlert({ error }: { error: unknown }) {
+  useLocale(); // the reason is written in it
   return (
     <Alert variant="crit">
       <AlertDescription>{explain(error)}</AlertDescription>

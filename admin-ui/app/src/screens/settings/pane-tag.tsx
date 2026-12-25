@@ -11,7 +11,7 @@ import {
   putTagSkill,
   type TagAssistant,
   type TagSkill,
-  type TagView,
+  type TagView, useMe,
 } from "@/lib/api";
 import { useT } from "@/lib/i18n-react";
 import { Badge } from "@/components/ui/badge";
@@ -176,6 +176,7 @@ function BotRow({
   onEdit: (bot: TagAssistant) => void;
 }) {
   const t = useT();
+  useMe(); // what the person may use decides what is drawn
   const editable = !locked && (canUse("admin") || bot.owner !== "everyone");
   return (
     <Row last={last}>
@@ -216,7 +217,6 @@ function BotRow({
     </Row>
   );
 }
-
 
 /** What the person's own companion reads as them, in Git's three words. */
 function ClearanceSection({ view, locked, save }: { view: TagView; locked: boolean; save: Save }) {

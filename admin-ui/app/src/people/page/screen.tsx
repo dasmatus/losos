@@ -6,7 +6,7 @@ import { Card } from "@/components/ui/card";
 import { Empty, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty";
 import { Spinner } from "@/components/ui/spinner";
 import { useLoaded } from "@/home/load";
-import { getMe } from "@/lib/api";
+import { getMe, useMe } from "@/lib/api";
 import { KeylineIcon } from "@/lib/icon";
 import { useT } from "@/lib/i18n-react";
 import { Check, Flag, Pen, User } from "@keyline-icons/react";
@@ -65,6 +65,7 @@ function OwnActions({ arranging, onArrange }: { arranging: boolean; onArrange: (
 
 function Page({ profile, page, data }: { profile: PagedProfile; page: ProfilePage; data: PageData }) {
   const t = useT();
+  useMe(); // what the person may use decides what is drawn
   const [asked, setAsked] = useSearchParams();
   const own = getMe()?.name === profile.name;
   const arranging = own && asked.get("edit") !== null;
