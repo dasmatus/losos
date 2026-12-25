@@ -53,7 +53,7 @@ let
   useTpm = config.losos.tpm.enable;
 
   fscrypt = "${pkgs.fscrypt}/bin/fscrypt";
-
+  keepSecret = import ./credentials-keep.nix { inherit pkgs; };
   # The real filesystem, not the bind-mounted view — see the header.
   persistRoot = "/persist";
 
@@ -119,8 +119,8 @@ let
             if [ ! -s ${sealedFile} ]; then
               echo "fscrypt: minting a new protector key for ${user} and sealing it to the TPM"
               head -c 32 /dev/urandom \
-                | systemd-creds encrypt --with-key=tpm2 --name=${credName} - ${sealedFile}
-              chmod 0600 ${sealedFile}
+                | systemd-creds encrypt --with-key=tpm2 --name=${credName} - ${sealedFile}.new
+              ${keepSecret} ${sealedFile}.new ${sealedFile}
             fi
             systemd-creds decrypt --name=${credName} ${sealedFile} ${runKey}
           ''
@@ -134,8 +134,8 @@ let
             if [ ! -s ${keyFile} ]; then
               echo "fscrypt: minting a new protector key for ${user} (no TPM; keyfile mode)"
               install -d -m 0700 "$(dirname ${keyFile})"
-              head -c 32 /dev/urandom > ${keyFile}
-              chmod 0600 ${keyFile}
+              head -c 32 /dev/urandom > ${keyFile}.new
+              ${keepSecret} ${keyFile}.new ${keyFile}
             fi
             install -m 0600 ${keyFile} ${runKey}
           '';

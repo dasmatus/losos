@@ -308,8 +308,7 @@ in
           printf '%s' "$secret" | sha256sum | cut -d' ' -f1 | tr -d '\n' > ${lososdDigest}.tmp
           unset secret
           [ -s "$blob.new" ] && [ -s ${lososdDigest}.tmp ]
-          chmod 0600 "$blob.new"
-          mv -f "$blob.new" "$blob"
+          ${import ./credentials-keep.nix { inherit pkgs; }} "$blob.new" "$blob"
           mv -f ${lososdDigest}.tmp ${lososdDigest}
           if systemctl -q is-active lososd.service; then
             systemctl --no-block try-restart lososd.service losos-login.service

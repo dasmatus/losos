@@ -77,6 +77,7 @@ let
   key = if config.losos.tpm.enable then "tpm2" else "host";
 
   creds = "${config.systemd.package}/bin/systemd-creds --no-ask-password";
+  keepSecret = import ./credentials-keep.nix { inherit pkgs; };
 
   entries = lib.mapAttrsToList (name: e: e // { inherit name; }) cfg.entries;
 
@@ -157,8 +158,7 @@ let
         fi
         if [ -e "$work" ]; then
           ${creds} --with-key="$LOSOS_CREDENTIAL_KEY" --tpm2-pcrs= encrypt --name="$name" "$work" "$blob.new"
-          chmod 0600 "$blob.new"
-          mv -f "$blob.new" "$blob"
+          ${keepSecret} "$blob.new" "$blob"
           rm -f "$work"
         fi
       fi
