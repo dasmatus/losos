@@ -7036,6 +7036,8 @@ dependencies = [
 name = "losos-logs-core"
 version = "0.1.0"
 dependencies = [
+ "losos-page",
+ "losos-people-core",
  "serde_json",
 ]
 

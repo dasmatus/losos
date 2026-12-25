@@ -11,7 +11,7 @@ use crate::calls::admit::{CallId, Refusal, UserId};
 use crate::calls::person::Login;
 use crate::calls::rings::Sign;
 use crate::calls::rooms::Rooms;
-use crate::calls::server::{routes, State};
+use crate::calls::server::State;
 use crate::calls::sfu::Command;
 
 /// The id of the one call there is.
@@ -70,7 +70,9 @@ async fn ask(name: &str, query: &str) -> (u16, Value, Option<String>) {
         edge: None,
         graph: Caller::schema().unwrap(),
     };
-    let app = App::new().app_data(web::Data::new(state)).configure(routes);
+    let app = App::new()
+        .app_data(web::Data::new(state))
+        .configure(State::routes);
     let app = test::init_service(app).await;
     let request = TestRequest::post()
         .uri("/calls/api/graphql")

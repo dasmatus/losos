@@ -29,3 +29,12 @@ fn call_ids_are_32_lowercase_hex() {
     assert!(CallId::parse("../../etc").is_err());
     assert!(CallId::parse(&"a".repeat(31)).is_err());
 }
+
+#[test]
+fn random_bits_make_a_call_id() {
+    let mut bits = [0; 16];
+    bits[1] = 0xab;
+    let hex = CallId::hex(bits);
+    assert_eq!(hex, "00ab0000000000000000000000000000");
+    assert_eq!(CallId::parse(&hex), Ok(CallId(hex.clone())));
+}

@@ -33,7 +33,7 @@ impl Page {
         actix_web::rt::System::new().block_on(async move {
             let app = App::new()
                 .app_data(web::Data::new(self.ci))
-                .configure(crate::ci::api::page_routes);
+                .configure(crate::ci::api::Page::routes);
             let app = service::init_service(app).await;
             let request = service::TestRequest::default()
                 .method(Method::from_bytes(call.method.as_bytes()).unwrap())
