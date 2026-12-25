@@ -66,7 +66,7 @@ async fn list_workbooks(data: web::Data<Shelf>) -> HttpResponse {
 }
 
 async fn create_workbook(data: web::Data<Shelf>, body: web::Json<Named>) -> HttpResponse {
-    let (dir, name) = (data.as_ref().clone(), body.into_inner().name);
+    let (dir, name) = (data.as_ref().clone(), body.into_inner().into_name());
     answer_with(actix_web::http::StatusCode::CREATED, move || {
         store::create_workbook(&dir, &name)
     })
@@ -79,11 +79,11 @@ async fn list_sheets(data: web::Data<Shelf>, id: web::Path<String>) -> HttpRespo
         let store = dir.open(&id)?;
         let mut out = Vec::new();
         for sheet in store.list_sheets()? {
-            let (frozen_row, frozen_column) = store.frozen(&sheet.id)?;
+            let (frozen_row, frozen_column) = store.frozen(sheet.id())?;
             out.push(json!({
-                "id": sheet.id,
-                "name": sheet.name,
-                "fields": store.fields(&sheet.id)?,
+                "id": sheet.id(),
+                "name": sheet.name(),
+                "fields": store.fields(sheet.id())?,
                 "frozenRow": frozen_row,
                 "frozenColumn": frozen_column,
             }));
@@ -101,7 +101,7 @@ async fn create_sheet(
     let (dir, id, name) = (
         data.as_ref().clone(),
         id.into_inner(),
-        body.into_inner().name,
+        body.into_inner().into_name(),
     );
     answer(move || {
         let mut store = dir.open(&id)?;
@@ -119,11 +119,7 @@ async fn update_sheet(
         let (id, sheet) = path.into_inner();
         (data.as_ref().clone(), id, sheet)
     };
-    let SheetInput {
-        name,
-        frozen_row,
-        frozen_column,
-    } = body.into_inner();
+    let (name, frozen_row, frozen_column) = body.into_inner().into_parts();
     answer(move || {
         let mut store = dir.open(&id)?;
         if let Some(name) = name {
@@ -134,11 +130,11 @@ async fn update_sheet(
         let info = store
             .list_sheets()?
             .into_iter()
-            .find(|s| s.id == sheet)
+            .find(|s| *s.id() == sheet)
             .ok_or_else(|| "no such sheet".to_string())?;
         Ok(json!({
-            "id": info.id,
-            "name": info.name,
+            "id": info.id(),
+            "name": info.name(),
             "fields": store.fields(&sheet)?,
             "frozenRow": frozen_row,
             "frozenColumn": frozen_column,
@@ -168,7 +164,7 @@ async fn update_field(
         let (id, sheet, field) = path.into_inner();
         (data.as_ref().clone(), id, sheet, field)
     };
-    let name = body.into_inner().name;
+    let name = body.into_inner().into_name();
     answer(move || {
         let mut store = dir.open(&id)?;
         store.rename_field(&sheet, &field, &name)
@@ -200,7 +196,7 @@ async fn set_styles(
         let (id, sheet) = path.into_inner();
         (data.as_ref().clone(), id, sheet)
     };
-    let changes = body.into_inner().changes;
+    let changes = body.into_inner().into_changes();
     answer(move || {
         let mut store = dir.open(&id)?;
         store.set_styles(&sheet, &changes)
@@ -296,7 +292,7 @@ async fn add_field(
         let (id, sheet) = path.into_inner();
         (data.as_ref().clone(), id, sheet)
     };
-    let FieldInput { name, kind } = body.into_inner();
+    let (name, kind) = body.into_inner().into_parts();
     let kind = match store::FieldKind::parse(&kind) {
         Ok(k) => k,
         Err(e) => return bad(e),
@@ -329,12 +325,7 @@ async fn set_merge(
         let (id, sheet) = path.into_inner();
         (data.as_ref().clone(), id, sheet)
     };
-    let MergeInput {
-        row,
-        field,
-        rowspan,
-        colspan,
-    } = body.into_inner();
+    let (row, field, rowspan, colspan) = body.into_inner().into_parts();
     answer(move || {
         let mut store = dir.open(&id)?;
         store.set_merge(&sheet, row, &field, rowspan, colspan)
@@ -351,7 +342,7 @@ async fn clear_merge(
         let (id, sheet) = path.into_inner();
         (data.as_ref().clone(), id, sheet)
     };
-    let UnmergeInput { row, field } = body.into_inner();
+    let (row, field) = body.into_inner().into_parts();
     answer(move || {
         let mut store = dir.open(&id)?;
         store.clear_merge(&sheet, row, &field)
@@ -372,7 +363,7 @@ async fn shift_row(
         Ok(insert) => insert,
         Err(e) => return bad(e),
     };
-    let row = body.row;
+    let row = body.row();
     answer(move || {
         let mut store = dir.open(&id)?;
         store.shift_row(&sheet, row, insert)
@@ -389,7 +380,7 @@ async fn set_cell(
         let (id, sheet) = path.into_inner();
         (data.as_ref().clone(), id, sheet)
     };
-    let CellInput { row, field, value } = body.into_inner();
+    let (row, field, value) = body.into_inner().into_parts();
     answer(move || {
         let mut store = dir.open(&id)?;
         store.set_cell(&sheet, row, &field, &value)
@@ -399,7 +390,7 @@ async fn set_cell(
 
 async fn render_mdx(id: web::Path<String>, body: web::Json<MdxInput>) -> HttpResponse {
     let _ = id.into_inner();
-    let source = body.into_inner().source;
+    let source = body.into_inner().into_source();
     answer(move || archive::render_mdx(&source)).await
 }
 
@@ -439,7 +430,7 @@ async fn import_excel(
     }
     let (dir, name, bytes) = (
         data.as_ref().clone(),
-        query.into_inner().name,
+        query.into_inner().into_name(),
         body.to_vec(),
     );
     let result = web::block(move || {

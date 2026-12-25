@@ -3,10 +3,11 @@
 use alloc::string::String;
 
 /// An answer's status and body.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, losos_fields::Fields)]
+#[fields(new)]
 pub struct HttpAnswer {
-    pub status: u16,
-    pub body: String,
+    status: u16,
+    body: String,
 }
 
 impl HttpAnswer {

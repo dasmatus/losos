@@ -9,24 +9,24 @@ use crate::ask::Service;
 
 /// A paired box as the section lists it.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Peer {
-    pub name: String,
-    pub url: String,
-    pub key: String,
+pub(crate) struct Peer {
+    name: String,
+    url: String,
+    key: String,
     /// The edge has this box's people served there now.
-    pub moved: bool,
+    moved: bool,
 }
 
 /// The whole answer.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct View {
     /// The service answered.
-    pub on: bool,
+    on: bool,
     /// This box shares its storage, so it may stand in for a paired one.
-    pub standby: bool,
+    standby: bool,
     /// This box's key's fingerprint, as its paired boxes know it.
-    pub key: Option<String>,
-    pub peers: Vec<Peer>,
+    key: Option<String>,
+    peers: Vec<Peer>,
 }
 
 impl View {

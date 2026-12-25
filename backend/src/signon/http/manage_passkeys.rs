@@ -12,7 +12,7 @@ impl Api {
         service: web::Data<Service>,
     ) -> HttpResponse {
         let options = Self::run(&req, service, true, |s, token, asked, now| {
-            s.begin_passkey(token, &asked.host, now)
+            s.begin_passkey(token, asked.host(), now)
         })
         .await;
         options.map_or_else(|e| *e, |options| Self::done(Some(options)))
@@ -24,17 +24,14 @@ impl Api {
         body: web::Json<NewPasskey>,
         service: web::Data<Service>,
     ) -> HttpResponse {
-        let NewPasskey {
-            description,
-            response,
-        } = body.into_inner();
+        let (description, response) = body.into_inner().into_parts();
         let kept = Self::run(&req, service, true, move |s, token, asked, now| {
             s.finish_passkey(
                 token,
-                &asked.host,
+                asked.host(),
                 &description,
                 &response,
-                &asked.address,
+                asked.address(),
                 now,
             )
         })
@@ -50,7 +47,7 @@ impl Api {
     ) -> HttpResponse {
         let id = id.into_inner();
         let gone = Self::run(&req, service, true, move |s, token, asked, now| {
-            s.remove_passkey(token, &id, &asked.address, now)
+            s.remove_passkey(token, &id, asked.address(), now)
         })
         .await;
         gone.map_or_else(|e| *e, |()| Self::done(None))

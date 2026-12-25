@@ -29,11 +29,11 @@ impl Repo {
     }
 
     pub(crate) fn cache_stats(&self) {
-        let objects = self.common.join("objects");
+        let objects = self.common().join("objects");
         let (obj_count, obj_bytes) = objects.dir_stats();
         out!("object store: {obj_count} object(s), {obj_bytes} byte(s)");
-        let checks = self.common.join("cache/check-cache");
-        let per_key = fs::read_dir(self.common.join("cache/checks")).map_or(0, |d| {
+        let checks = self.common().join("cache/check-cache");
+        let per_key = fs::read_dir(self.common().join("cache/checks")).map_or(0, |d| {
             d.flatten()
                 .filter(|e| !e.file_name().to_string_lossy().starts_with('.'))
                 .count()
@@ -42,9 +42,9 @@ impl Repo {
         let entries = per_key + legacy;
         out!(
             "check cache: {entries} entr(ies), {} byte(s) of outputs",
-            (self.common.join("cache/check-outputs")).dir_bytes()
+            (self.common().join("cache/check-outputs")).dir_bytes()
         );
-        let cargo = self.common.join("cache/cargo");
+        let cargo = self.common().join("cache/cargo");
         let cargo_dirs = fs::read_dir(&cargo).map_or(0, |d| d.flatten().count());
         out!(
             "cargo target cache: {cargo_dirs} package dir(s), {} byte(s)",

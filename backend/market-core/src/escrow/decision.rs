@@ -7,11 +7,13 @@ use alloc::vec::Vec;
 use sha3::{Digest, Keccak256};
 
 /// One decision on a deposit in `LososEscrow`.
+#[derive(losos_fields::Fields)]
+#[fields(build)]
 pub(crate) struct EvmDecision {
-    pub(crate) chain_id: u64,
-    pub(crate) escrow: [u8; 20],
-    pub(crate) deposit: u64,
-    pub(crate) refund: u64,
+    chain_id: u64,
+    escrow: [u8; 20],
+    deposit: u64,
+    refund: u64,
 }
 
 impl EvmDecision {

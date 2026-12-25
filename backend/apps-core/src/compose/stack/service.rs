@@ -13,14 +13,16 @@ use alloc::{
 use serde_json::{json, Map, Value};
 
 /// A shaped service, and where it is going.
+#[derive(losos_fields::Fields)]
+#[fields(build)]
 pub(super) struct Service<'a> {
-    pub(super) name: &'a str,
-    pub(super) shaped: &'a Value,
-    pub(super) uid: u32,
+    name: &'a str,
+    shaped: &'a Value,
+    uid: u32,
     /// The folder the app's mounted files are laid out in.
-    pub(super) files: &'a str,
+    files: &'a str,
     /// It holds a port of the box.
-    pub(super) listens: bool,
+    listens: bool,
 }
 
 impl Service<'_> {

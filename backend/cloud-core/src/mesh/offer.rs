@@ -5,13 +5,14 @@ use crate::collab::Perm;
 use alloc::string::String;
 
 /// An offer that arrived.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, losos_fields::Fields)]
+#[fields(build)]
 pub struct Offer<'a> {
-    pub share: &'a str,
+    share: &'a str,
     /// `alice@boxa.example`.
-    pub owner: &'a str,
+    owner: &'a str,
     /// `bob@boxb.example`.
-    pub recipient: &'a str,
+    recipient: &'a str,
 }
 
 impl<'a> Offer<'a> {

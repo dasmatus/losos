@@ -34,7 +34,9 @@ impl Rule {
     }
 }
 
-pub(crate) struct Password<'a>(pub(crate) &'a str);
+#[derive(losos_fields::Fields)]
+#[fields(names(text), new)]
+pub(crate) struct Password<'a>(&'a str);
 
 impl Password<'_> {
     /// All four rules as an `<input pattern>`, by which the page ticks them.

@@ -41,7 +41,7 @@ fn a_page_is_written_over_only_as_it_was_read() {
         (Some("aa"), "New-page"),
     ] {
         let refused = Sample::save(sha, None).plan(&pages, name).unwrap_err();
-        assert_eq!(refused.status, 409, "{name}");
+        assert_eq!(refused.status(), 409, "{name}");
     }
 }
 
@@ -64,7 +64,7 @@ fn a_page_is_removed_only_as_it_was_read() {
         let planned = Planned::removal(&pages, "Guides/set-up", sha);
         assert_eq!(planned, Ok(gone.clone()));
     }
-    let status = |name, sha| Planned::removal(&pages, name, sha).unwrap_err().status;
+    let status = |name, sha| Planned::removal(&pages, name, sha).unwrap_err().status();
     assert_eq!(status("guides/Set-up", Some("bb")), 409);
     assert_eq!(status("Home", Some("bb")), 404);
 }

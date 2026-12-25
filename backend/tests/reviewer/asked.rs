@@ -4,13 +4,15 @@
 use super::*;
 
 /// The box with its stand-in model, the scratch folder and the two people.
+#[derive(losos_fields::Fields)]
+#[fields(get(asked, owner, jana))]
 pub(crate) struct Bot {
-    pub(crate) s: Server,
-    pub(crate) dir: PathBuf,
-    pub(crate) asked: Arc<Mutex<Vec<Value>>>,
-    pub(crate) owner: String,
-    pub(crate) jana_token: String,
-    pub(crate) jana: String,
+    s: Server,
+    dir: PathBuf,
+    asked: Arc<Mutex<Vec<Value>>>,
+    owner: String,
+    jana_token: String,
+    jana: String,
 }
 
 impl Bot {
@@ -32,7 +34,7 @@ impl Bot {
             jana,
         };
         let (status, body) = ask(
-            bot.s.port,
+            bot.s.port(),
             "repoCreate",
             Some(&bot.owner),
             json!({ "input": { "name": "app", "private": true, "auto_init": true } }),
@@ -53,7 +55,7 @@ impl Bot {
     pub(crate) fn api(&self, field: &str, auth: &str, mut given: Value) -> (u16, Value) {
         given["owner"] = json!("notshared");
         given["repo"] = json!("app");
-        ask(self.s.port, field, Some(auth), given)
+        ask(self.s.port(), field, Some(auth), given)
     }
 
     /// The reviewer's reviews of pull request `number`, once there are `reviews`.
@@ -101,7 +103,8 @@ impl Bot {
     fn open(&self) -> (i64, String, PathBuf) {
         let url = format!(
             "http://jana:{}@127.0.0.1:{}/notshared/app.git",
-            self.jana_token, self.s.port
+            self.jana_token,
+            self.s.port()
         );
         git(&self.dir, &["clone", "-q", &url, "work"]);
         let work = self.dir.join("work");

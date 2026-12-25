@@ -15,6 +15,7 @@ license = "AGPL-3.0-or-later"
 # The parser, the validation, the introspection and the executor, without
 # the parts for uploads, playgrounds and derived schemas.
 async-graphql = { version = "7.2.1", default-features = false, features = ["dynamic-schema"] }
+losos-fields = { path = "../fields" }
 serde = { version = "1", features = ["derive"] }
 serde_json = { version = "1", features = ["preserve_order"] }
 thiserror = "2"

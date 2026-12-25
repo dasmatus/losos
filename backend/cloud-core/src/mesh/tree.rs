@@ -5,10 +5,11 @@ use alloc::vec;
 use alloc::vec::Vec;
 
 /// The shared file or folder.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, losos_fields::Fields)]
+#[fields(new)]
 pub struct Tree {
-    pub root: FileId,
-    pub folder: bool,
+    root: FileId,
+    folder: bool,
 }
 
 impl Tree {
@@ -47,10 +48,10 @@ impl Tree {
                 break;
             }
             for child in list(folder) {
-                if child.folder {
-                    todo.push(child.id);
+                if child.folder() {
+                    todo.push(*child.id());
                 }
-                out.push(child.id);
+                out.push(child.into_id());
             }
         }
         out

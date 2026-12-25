@@ -21,43 +21,51 @@ pub enum StepStatus {
     Done,
 }
 
-#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq, losos_fields::Fields)]
+#[fields(get(status, elapsed_secs), set(status, elapsed_secs), build)]
 #[serde(rename_all = "camelCase")]
 pub struct WatchStep {
-    pub id: String,
-    pub todo: String,
-    pub doing: String,
-    pub status: StepStatus,
+    id: String,
+    todo: String,
+    doing: String,
+    status: StepStatus,
     /// Seconds it took, or has taken so far; none before it starts.
-    pub elapsed_secs: Option<u64>,
+    elapsed_secs: Option<u64>,
 }
 
-#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq, losos_fields::Fields)]
+#[fields(get(seq, line), build)]
 #[serde(rename_all = "camelCase")]
 pub struct LogEntry {
-    pub seq: u64,
-    pub elapsed_secs: u64,
-    pub line: String,
+    seq: u64,
+    elapsed_secs: u64,
+    line: String,
 }
 
-#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq, losos_fields::Fields)]
+#[fields(
+    get(status, steps, elapsed_secs, error, rebooting, logs),
+    copy(measure),
+    take(steps, logs),
+    build
+)]
 #[serde(rename_all = "camelCase")]
 pub struct WatchSnapshot {
-    pub status: InstallStatus,
-    pub steps: Vec<WatchStep>,
-    pub current_step: usize,
+    status: InstallStatus,
+    steps: Vec<WatchStep>,
+    current_step: usize,
     /// How far the running step has come, when its command says.
-    pub measure: Option<Measure>,
-    pub drives: Vec<String>,
-    pub tpm: bool,
-    pub host_name: String,
-    pub activity: Option<String>,
-    pub network_wait_secs: Option<u64>,
-    pub elapsed_secs: u64,
-    pub error: Option<String>,
-    pub rebooting: bool,
-    pub addresses: Vec<String>,
-    pub logs: Vec<LogEntry>,
+    measure: Option<Measure>,
+    drives: Vec<String>,
+    tpm: bool,
+    host_name: String,
+    activity: Option<String>,
+    network_wait_secs: Option<u64>,
+    elapsed_secs: u64,
+    error: Option<String>,
+    rebooting: bool,
+    addresses: Vec<String>,
+    logs: Vec<LogEntry>,
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]

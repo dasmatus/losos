@@ -1,6 +1,8 @@
 //! Boxes in memory, each a real shelf in a folder of its own, joined by
 //! links a test can cut.
 
+mod steal;
+
 use std::path::Path;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
@@ -8,7 +10,7 @@ use std::time::Duration;
 
 use losos_volumes::block::Version;
 use losos_volumes::link::Link;
-use losos_volumes::message::{Holder, Message, Reply, Request};
+use losos_volumes::message::{Message, Reply, Request};
 use losos_volumes::record::Record;
 use losos_volumes::shelf::Shelf;
 use losos_volumes::store::Store;
@@ -16,9 +18,11 @@ use losos_volumes::timer::Timer;
 use losos_volumes::writer::Writer;
 
 /// One box: its copies, and whether it is off.
+#[derive(losos_fields::Fields)]
+#[fields(get(name, shelf))]
 pub(crate) struct Host {
-    pub(crate) name: String,
-    pub(crate) shelf: Shelf,
+    name: String,
+    shelf: Shelf,
     off: AtomicBool,
     /// Whether it goes off right after its next promise.
     fades: AtomicBool,
@@ -30,9 +34,11 @@ pub(crate) struct Wire {
     to: Arc<Host>,
 }
 
+#[derive(losos_fields::Fields)]
+#[fields(get(hosts, record), edit(hosts))]
 pub(crate) struct Mesh {
-    pub(crate) hosts: Vec<Arc<Host>>,
-    pub(crate) record: Record,
+    hosts: Vec<Arc<Host>>,
+    record: Record,
     dir: tempfile::TempDir,
 }
 
@@ -56,7 +62,7 @@ impl Link for Wire {
         anyhow::ensure!(!self.to.off.load(Ordering::SeqCst), "off");
         let bytes = asked.encode()?;
         tokio::task::yield_now().await;
-        let promised = matches!(asked.head, Request::Promise { .. });
+        let promised = matches!(*asked.head(), Request::Promise { .. });
         let answer = self.to.shelf.answer(&self.from, Message::decode(&bytes)?);
         if promised && self.to.fades.swap(false, Ordering::SeqCst) {
             self.to.off.store(true, Ordering::SeqCst);
@@ -91,12 +97,12 @@ impl Mesh {
         let hosts: Vec<Arc<Host>> = (0..count)
             .map(|at| Host::at(dir.path(), at, lease))
             .collect();
-        let record = Record {
-            name: "db".into(),
-            id: "1".into(),
-            blocks,
-            boxes: hosts.iter().map(|host| host.name.clone()).collect(),
-        };
+        let record = Record::build()
+            .name("db".into())
+            .id("1".into())
+            .blocks(blocks)
+            .boxes(hosts.iter().map(|host| host.name.clone()).collect())
+            .done();
         Self { hosts, record, dir }
     }
 
@@ -105,7 +111,7 @@ impl Mesh {
             let create = Request::Create {
                 record: self.record.clone(),
             };
-            let made = host.shelf.answer("box0", create.into()).head;
+            let made = host.shelf.answer("box0", create.into()).into_head();
             assert!(matches!(made, Reply::Done { .. }), "{made:?}");
         }
         self
@@ -132,7 +138,7 @@ impl Mesh {
             if page.is_empty() {
                 return all;
             }
-            all.extend(page.iter().map(|block| (block.stamp, block.index)));
+            all.extend(page.iter().map(|block| (block.stamp(), block.index())));
         }
     }
 
@@ -167,21 +173,6 @@ impl Mesh {
     /// The boxes' leases run on real time, short ones here.
     pub(crate) fn lease_ends() {
         std::thread::sleep(Duration::from_millis(400));
-    }
-
-    /// Have the copy on `name` promise itself to `thief`, as an opening
-    /// that got no majority leaves it.
-    pub(crate) fn steal(&self, name: &str, thief: &str) {
-        std::thread::sleep(Duration::from_millis(400));
-        let volume = Holder {
-            name: self.record.name.clone(),
-            id: self.record.id.clone(),
-            writer: thief.into(),
-            epoch: 2,
-        };
-        let promise = Request::Promise { volume, over: 1 };
-        let answer = self.host(name).shelf.answer(thief, promise.into()).head;
-        assert!(matches!(answer, Reply::Done { .. }), "{answer:?}");
     }
 }
 

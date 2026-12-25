@@ -20,11 +20,14 @@ impl AppState {
     /// this edge routes nothing by them. No file is none.
     pub(super) async fn hub_hosts(&self) -> BTreeMap<String, Vec<String>> {
         let mut hub_hosts: BTreeMap<String, Vec<String>> = BTreeMap::new();
-        let hub_routes = Path::new(&self.opts.registry_path).with_file_name("hub-routes.json");
+        let hub_routes = Path::new(self.opts.registry_path()).with_file_name("hub-routes.json");
         if let Ok(text) = tokio::fs::read(&hub_routes).await {
             let rows: Vec<RelayRoute> = serde_json::from_slice(&text).unwrap_or_default();
             for row in rows {
-                hub_hosts.entry(row.id).or_default().push(row.domain);
+                hub_hosts
+                    .entry(row.id().clone())
+                    .or_default()
+                    .push(row.into_domain());
             }
         }
         hub_hosts
@@ -40,13 +43,15 @@ impl AppState {
         hub_hosts: &BTreeMap<String, Vec<String>>,
         zone_names: &mut ZoneNames,
     ) {
-        let zone = domains_of(self).ok().map(|store| store.opts.zone.clone());
+        let zone = domains_of(self)
+            .ok()
+            .map(|store| store.opts().zone().clone());
         let mut box_names: BTreeMap<String, Vec<String>> = BTreeMap::new();
         for t in live {
-            let mut names = vec![t.hostname.clone()];
-            names.extend(extra_hosts.get(&t.id).into_iter().flatten().cloned());
+            let mut names = vec![t.hostname().clone()];
+            names.extend(extra_hosts.get(t.id()).into_iter().flatten().cloned());
             let names = crate::passthrough::clean(names);
-            if t.tls.is_some() {
+            if t.tls().is_some() {
                 if let Some(zone) = &zone {
                     for name in &names {
                         zone_names.skip_https(name, zone);
@@ -54,8 +59,8 @@ impl AppState {
                 }
             }
             let mut told = names;
-            told.extend(hub_hosts.get(&t.id).into_iter().flatten().cloned());
-            box_names.insert(t.id.clone(), crate::passthrough::clean(told));
+            told.extend(hub_hosts.get(t.id()).into_iter().flatten().cloned());
+            box_names.insert(t.id().clone(), crate::passthrough::clean(told));
         }
         self.discovery.set_names(box_names);
     }
@@ -71,8 +76,8 @@ impl AppState {
             .map(|(id, _, _)| id)
             .collect();
         for t in live {
-            if lending.contains(&t.id) {
-                t.llm_port = inference.llm_port(t.tunnel_port);
+            if lending.contains(t.id()) {
+                t.set_llm_port(inference.llm_port(t.tunnel_port()));
             }
         }
     }
@@ -89,10 +94,11 @@ impl AppState {
         let machines = market.machine_places().await.into_iter();
         let machines = machines.map(|(host, place)| (place.tunnel_service(&host), place, host));
         let storage = market.storage_berths().await.into_iter();
-        let storage = storage.map(|(host, berth)| (berth.tunnel_service(&host), berth.0, host));
+        let storage =
+            storage.map(|(host, berth)| (berth.tunnel_service(&host), berth.value(), host));
         for (service, place, host) in machines.chain(storage) {
-            if let Some(t) = live.iter_mut().find(|t| t.id == host) {
-                t.rented.push((service, place.edge_port));
+            if let Some(t) = live.iter_mut().find(|t| *t.id() == host) {
+                t.rented_mut().push((service, place.edge_port()));
             }
         }
     }
@@ -100,7 +106,7 @@ impl AppState {
     /// Tor and I2P (`crate::hidden`): never fatal, like the zone. A box whose
     /// address is not made yet is routed on a later tick.
     pub(super) async fn publish_hidden(&self, live: &[TenantView]) -> bool {
-        let Some(hidden) = &self.opts.hidden else {
+        let Some(hidden) = self.opts.hidden() else {
             return false;
         };
         match reconcile_hidden(hidden, &self.discovery, live).await {
@@ -131,9 +137,9 @@ impl AppState {
     /// the file changed.
     pub(super) async fn publish_windows(&self) -> (usize, bool) {
         let windows = self.reg.compute_windows().await;
-        let idle = self.reg.idle_nodes(self.opts.heartbeat_ttl).await;
+        let idle = self.reg.idle_nodes(self.opts.heartbeat_ttl()).await;
         let changed = match write_if_changed(
-            Path::new(&self.opts.compute_windows_file),
+            Path::new(self.opts.compute_windows_file()),
             &window::render(&windows, &idle),
             COMPUTE_WINDOWS_FILE_MODE,
         )
@@ -144,7 +150,7 @@ impl AppState {
                 tracing::error!(
                     target: Action::Reconcile.target(),
                     "writing {} failed: {e:?}",
-                    self.opts.compute_windows_file,
+                    self.opts.compute_windows_file(),
                 );
                 false
             }

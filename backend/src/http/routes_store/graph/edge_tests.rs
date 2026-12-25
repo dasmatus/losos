@@ -36,7 +36,7 @@ async fn a_managing_edge_reaches_its_sections_by_field_and_no_others() {
     .unwrap();
     let state = json!({ "mode": "local", "sharing": false, "managed_by": url });
     let here = TestBox::start("edge", &state, |backend| backend.seen_edges(status));
-    let file = here.dir.join("proxy-token");
+    let file = here.dir().join("proxy-token");
     std::fs::write(&file, "the-boxs-own-token\n").unwrap();
     std::env::set_var("LOSOS_PROXY_TOKEN_FILE", &file);
 

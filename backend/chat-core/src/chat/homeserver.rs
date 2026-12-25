@@ -9,11 +9,12 @@ use serde_json::Value;
 use super::{Asked, ChatError, Encoded as _, UserId};
 
 /// One answer from a server on loopback.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, losos_fields::Fields)]
+#[fields(get(status, body), take(body), build)]
 pub struct Reply {
-    pub status: u16,
-    pub headers: Vec<(String, String)>,
-    pub body: Value,
+    status: u16,
+    headers: Vec<(String, String)>,
+    body: Value,
 }
 
 impl Reply {
@@ -91,10 +92,12 @@ pub trait LoginGate: Send + Sync {
 
 /// lososd at the homeserver: the application service, which makes the
 /// accounts of this server and speaks for every one of them.
+#[derive(losos_fields::Fields)]
+#[fields(get(homeserver, server_name))]
 pub struct Service<'a> {
-    pub(super) homeserver: &'a dyn Homeserver,
-    pub(super) server_name: &'a str,
-    pub(super) token: String,
+    homeserver: &'a dyn Homeserver,
+    server_name: &'a str,
+    token: String,
 }
 
 impl<'a> Service<'a> {

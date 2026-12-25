@@ -23,10 +23,11 @@ impl Magic {
 }
 
 /// Objects and bytes a pack carried.
-#[derive(Clone, Copy, Default)]
+#[derive(Clone, Copy, Default, losos_fields::Fields)]
+#[fields(get)]
 pub(super) struct Carried {
-    pub(super) objects: usize,
-    pub(super) bytes: u64,
+    objects: usize,
+    bytes: u64,
 }
 
 pub(super) struct Pack;
@@ -41,7 +42,7 @@ impl Pack {
             let raw = store.raw_bytes(id)?.ok_or_else(missing)?;
             let len = u32::try_from(raw.len())
                 .map_err(|_| Area::Http.fail(format!("object {} is too big", id.short())))?;
-            out.write_all(&id.0)?;
+            out.write_all(&id.bytes())?;
             out.write_all(&len.to_be_bytes())?;
             out.write_all(&raw)?;
             bytes += u64::from(len);
@@ -80,7 +81,7 @@ impl Pack {
                 return Err(Area::Http.fail("the pack is cut short or malformed"));
             }
             Self::check_names(&buf)?;
-            carried.bytes += store.put_raw(&ObjectId(id), &buf)?;
+            carried.bytes += store.put_raw(&ObjectId::new(id), &buf)?;
             carried.objects += 1;
         }
     }
@@ -96,7 +97,7 @@ impl Pack {
         };
         let mut seen = std::collections::HashSet::with_capacity(entries.len());
         for entry in &entries {
-            let name = entry.name.as_str();
+            let name = entry.name().as_str();
             let unsafe_name = name.is_empty()
                 || name == "."
                 || name == ".."

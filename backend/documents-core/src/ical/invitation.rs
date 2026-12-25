@@ -23,7 +23,7 @@ impl Invitation {
         let mut out = vec!["BEGIN:VCALENDAR".to_owned()];
         out.extend(
             head.into_iter()
-                .filter(|line| Line::parse(line).name != "METHOD"),
+                .filter(|line| *Line::parse(line).name() != "METHOD"),
         );
         out.push("METHOD:REQUEST".into());
         for component in components {
@@ -42,10 +42,10 @@ impl Invitation {
         let mut out = Vec::new();
         for line in Line::unfold(text) {
             let parsed = Line::parse(&line);
-            if parsed.name == "METHOD" {
+            if *parsed.name() == "METHOD" {
                 continue;
             }
-            if parsed.name == "ATTENDEE" && Invitation::is_for(&parsed, &email) {
+            if *parsed.name() == "ATTENDEE" && Invitation::is_for(&parsed, &email) {
                 found = true;
                 out.push(Invitation::with_answer(parsed, status));
             } else {
@@ -65,7 +65,7 @@ impl Invitation {
         out.push("METHOD:REPLY".into());
         let mut any = false;
         for component in components {
-            if component.name != "VEVENT" {
+            if *component.name() != "VEVENT" {
                 continue;
             }
             let (kept, answer) = Invitation::reply_lines(&component, &email, status);
@@ -90,9 +90,9 @@ impl Invitation {
         let mut kept = Vec::new();
         let mut answer = None;
         let mut depth = 0usize;
-        for line in &component.lines {
+        for line in component.lines() {
             let parsed = Line::parse(line);
-            match parsed.name.as_str() {
+            match parsed.name().as_str() {
                 "BEGIN" => depth += 1,
                 "END" => depth = depth.saturating_sub(1),
                 _ if depth != 1 => {}
@@ -108,13 +108,13 @@ impl Invitation {
     }
 
     fn is_for(attendee: &Line, email: &str) -> bool {
-        Person::from_line(attendee).is_some_and(|person| person.email == email)
+        Person::from_line(attendee).is_some_and(|person| *person.email() == email)
     }
 
     /// An `ATTENDEE` line with the answer in it, asking for no other.
     fn with_answer(mut attendee: Line, status: &str) -> String {
         attendee.set_param("PARTSTAT", status);
-        attendee.params.retain(|(key, _)| key != "RSVP");
+        attendee.params_mut().retain(|(key, _)| key != "RSVP");
         attendee.text()
     }
 }

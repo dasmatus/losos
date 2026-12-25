@@ -66,16 +66,16 @@ impl Mail {
         draft: &Draft,
         autocrypt: Option<&str>,
     ) -> Result<(), Refused> {
-        let domain = &self.live()?.domain;
+        let domain = self.live()?.domain();
         draft.local_only(domain)?;
-        let outgoing = Outgoing {
-            from: Address {
-                name: Some(person.display_name.clone()).filter(|n| !n.is_empty()),
-                email: self.address(&person.name).unwrap_or_default(),
-            },
-            draft,
-            autocrypt,
-        };
+        let outgoing = Outgoing::build()
+            .from(Address::new(
+                Some(person.display_name().clone()).filter(|name| !name.is_empty()),
+                self.address(person.name()).unwrap_or_default(),
+            ))
+            .draft(draft)
+            .autocrypt(autocrypt)
+            .done();
         self.session(person)?.send(&outgoing, || {
             let date = chrono::Utc::now().to_rfc2822();
             Stamp::new(Self::random(), Self::random(), domain, date)

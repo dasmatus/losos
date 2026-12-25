@@ -11,12 +11,14 @@ use crate::repo::FsStore;
 
 pub(crate) type NamedHeads = Vec<(String, ObjectId)>;
 
+#[derive(losos_fields::Fields)]
+#[fields(get, edit(commits))]
 pub(crate) struct Topo {
     /// Every reachable commit, parents before children.
-    pub(crate) order: Vec<ObjectId>,
-    pub(crate) commits: BTreeMap<ObjectId, Commit>,
+    order: Vec<ObjectId>,
+    commits: BTreeMap<ObjectId, Commit>,
     /// The workspace whose branch carries each commit.
-    pub(crate) owner: BTreeMap<ObjectId, String>,
+    owner: BTreeMap<ObjectId, String>,
 }
 
 impl FsStore {
@@ -33,7 +35,7 @@ impl FsStore {
                     continue;
                 }
                 let c = self.commit_of(&id)?;
-                stack.extend(c.parents.iter().rev());
+                stack.extend(c.parents().iter().rev());
                 owner.insert(id, name.clone());
                 commits.insert(id, c);
             }
@@ -68,7 +70,7 @@ impl ParentsFirst for NamedHeads {
             }
             stack.push((id, true));
             if let Some(c) = commits.get(&id) {
-                for par in c.parents.iter().rev() {
+                for par in c.parents().iter().rev() {
                     stack.push((*par, false));
                 }
             }

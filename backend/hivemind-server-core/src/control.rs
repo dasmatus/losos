@@ -38,11 +38,12 @@ pub enum Command {
 }
 
 /// A person's hive opened for one request: their id, key and a path.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, losos_fields::Fields)]
+#[fields(get(person, path), copy(key))]
 pub struct Open {
-    pub person: String,
-    pub key: [u8; 32],
-    pub path: Vec<String>,
+    person: String,
+    key: [u8; 32],
+    path: Vec<String>,
 }
 
 impl Command {

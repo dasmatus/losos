@@ -36,8 +36,8 @@ impl Store {
         let kept = self
             .list(&[job])
             .into_iter()
-            .find(|kept| kept.name == name)?;
-        let file = self.job_dir(job).join(Artifact::file(&kept.name));
+            .find(|kept| *kept.name() == name)?;
+        let file = self.job_dir(job).join(Artifact::file(kept.name()));
         file.is_file().then_some(file)
     }
 
@@ -67,15 +67,17 @@ impl Store {
                 let file = e.file_name().to_string_lossy().into_owned();
                 if let Some(name) = Artifact::of_file(&file) {
                     let size = e.metadata().map_or(0, |m| m.len());
-                    out.push(Artifact {
-                        job,
-                        name: name.into(),
-                        size,
-                    });
+                    out.push(
+                        Artifact::build()
+                            .job(job)
+                            .name(name.into())
+                            .size(size)
+                            .done(),
+                    );
                 }
             }
         }
-        out.sort_by(|a, b| (a.job, &a.name).cmp(&(b.job, &b.name)));
+        out.sort_by(|a, b| (a.job(), a.name()).cmp(&(b.job(), b.name())));
         out
     }
 
@@ -100,9 +102,9 @@ impl Bundle {
         ));
         let mut room = Room::beside(archive.len());
         for a in artifacts {
-            let fits = room.fits(a.size);
+            let fits = room.fits(a.size());
             let data = store
-                .path(a.job, &a.name)
+                .path(a.job(), a.name())
                 .and_then(|p| std::fs::read(p).ok());
             match data.filter(|_| fits) {
                 Some(data) => {
@@ -112,13 +114,13 @@ impl Bundle {
                     h.set_mode(0o644);
                     h.set_cksum();
                     if tar
-                        .append_data(&mut h, Room::path(&a.name), data.as_slice())
+                        .append_data(&mut h, Room::path(a.name()), data.as_slice())
                         .is_err()
                     {
-                        left_out.push(a.name.clone());
+                        left_out.push(a.name().clone());
                     }
                 }
-                None => left_out.push(a.name.clone()),
+                None => left_out.push(a.name().clone()),
             }
         }
         if left_out.len() < artifacts.len() {

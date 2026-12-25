@@ -9,17 +9,14 @@ use serde_json::{Map, Value};
 
 impl Engine<'_, '_> {
     pub(super) fn transfer(&self) -> Transfer<'_> {
-        Transfer {
-            dirs: self.job.dirs,
-            inside_workspace: &self.job.sandbox.inside().workspace,
-        }
+        Transfer::new(self.job.dirs, self.job.sandbox.inside().workspace())
     }
 
     pub(super) fn upload_artifact(&mut self, with: &Map<String, Value>) -> StepResult {
         let upload = Upload::of(with);
-        let packed = self.transfer().pack(&upload.paths, upload.missing);
+        let packed = self.transfer().pack(upload.paths(), upload.missing());
         let kept = packed.and_then(|data| match data {
-            Some(data) => (self.job.keep)(&upload.name, &data).map(|()| Some(data.len())),
+            Some(data) => (self.job.keep)(upload.name(), &data).map(|()| Some(data.len())),
             None => Ok(None),
         });
         let done = kept.map(|size| upload.said(size));
@@ -28,9 +25,9 @@ impl Engine<'_, '_> {
 
     pub(super) fn download_artifact(&mut self, with: &Map<String, Value>) -> StepResult {
         let download = Download::of(with);
-        let unpacked = self.transfer().unpack(&download.name, &download.dest);
+        let unpacked = self.transfer().unpack(download.name(), download.dest());
         let done = unpacked.map(|names| Some(format!("Downloaded {}.", names.join(", "))));
-        let outputs = download.outputs(&self.job.sandbox.inside().workspace);
+        let outputs = download.outputs(self.job.sandbox.inside().workspace());
         self.report(done, outputs)
     }
 
@@ -52,6 +49,6 @@ impl Engine<'_, '_> {
                 State::Failure
             }
         };
-        StepResult { outcome, outputs }
+        StepResult::new(outcome, outputs)
     }
 }

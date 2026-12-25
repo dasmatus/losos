@@ -10,7 +10,7 @@ use std::fs;
 // Workspace heads: reading and moving each workspace's ref.
 impl Repo {
     pub(crate) fn head_id(&self) -> Result<Option<ObjectId>> {
-        self.workspace_head(&self.workspace)
+        self.workspace_head(self.workspace())
     }
 
     pub(crate) fn workspace_head(&self, name: &str) -> Result<Option<ObjectId>> {
@@ -27,7 +27,7 @@ impl Repo {
     }
 
     pub(crate) fn set_head(&self, id: ObjectId) -> Result<()> {
-        self.set_workspace_head(&self.workspace, id)
+        self.set_workspace_head(self.workspace(), id)
     }
 
     /// Every workspace name known here: `main`, linked worktree
@@ -35,7 +35,7 @@ impl Repo {
     /// worktree was deleted by hand still has a ref worth keeping).
     pub(crate) fn workspace_names(&self) -> BTreeSet<String> {
         let mut names: BTreeSet<String> = BTreeSet::from(["main".to_string()]);
-        let linked = self.main_root.join(".workspaces");
+        let linked = self.main_root().join(".workspaces");
         if let Ok(rd) = fs::read_dir(&linked) {
             for e in rd.flatten() {
                 // file_type comes free with getdents; path().is_dir()
@@ -45,7 +45,7 @@ impl Repo {
                 }
             }
         }
-        let refs = self.common.join("refs/workspaces");
+        let refs = self.common().join("refs/workspaces");
         if let Ok(rd) = fs::read_dir(&refs) {
             for e in rd.flatten() {
                 if e.file_name().to_string_lossy().ends_with(".tmp") {
@@ -66,7 +66,7 @@ impl Repo {
     /// `LosOS` Repos URL for `sync push-git`.
     pub(crate) fn remotes(&self) -> std::collections::BTreeMap<String, String> {
         let mut out = std::collections::BTreeMap::new();
-        if let Ok(text) = fs::read_to_string(self.common.join("remotes")) {
+        if let Ok(text) = fs::read_to_string(self.common().join("remotes")) {
             for line in text.lines() {
                 let line = line.trim();
                 if line.is_empty() || line.starts_with('#') {
@@ -89,7 +89,7 @@ impl Repo {
         for (name, target) in remotes {
             let _ = writeln!(text, "{name}\t{target}");
         }
-        let path = self.common.join("remotes");
+        let path = self.common().join("remotes");
         let tmp = path.with_extension("tmp");
         fs::write(&tmp, text)?;
         fs::rename(&tmp, &path)?;

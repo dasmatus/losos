@@ -5,35 +5,40 @@ use alloc::vec::Vec;
 use serde::Deserialize;
 
 /// A new folder.
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, losos_fields::Fields)]
+#[fields(get)]
 pub struct PathBody {
-    pub path: String,
+    path: String,
 }
 
 /// A move or a copy.
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, losos_fields::Fields)]
+#[fields(get)]
 pub struct FromTo {
-    pub from: String,
-    pub to: String,
+    from: String,
+    to: String,
     #[serde(default)]
-    pub overwrite: bool,
+    overwrite: bool,
 }
 
 /// The files to delete.
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, losos_fields::Fields)]
+#[fields(get)]
 pub struct Paths {
-    pub paths: Vec<String>,
+    paths: Vec<String>,
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, losos_fields::Fields)]
+#[fields(get)]
 pub struct Favorite {
-    pub path: String,
-    pub favorite: bool,
+    path: String,
+    favorite: bool,
 }
 
 /// The version to restore.
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, losos_fields::Fields)]
+#[fields(get)]
 pub struct VersionRef {
-    pub id: i64,
-    pub mtime: i64,
+    id: i64,
+    mtime: i64,
 }

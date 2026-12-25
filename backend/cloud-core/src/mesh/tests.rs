@@ -6,10 +6,7 @@ use serde_json::json;
 
 #[test]
 fn document_frames_round_trip() {
-    let message = DocFrame {
-        name: "abc/12",
-        payload: &[1, 2, 3],
-    };
+    let message = DocFrame::new("abc/12", &[1, 2, 3]);
     assert_eq!(DocFrame::decode(&message.encode()), Some(message));
     assert_eq!(DocFrame::decode(&[5, b'a']), None);
     assert_eq!(DocFrame::decode(&[]), None);
@@ -41,9 +38,9 @@ fn a_hello_is_taken_from_a_box_that_dialled_this_one() {
         let text = json!({"t": "hello", "v": 1, "from": from, "to": to, "key": "k", "nonce": "n"});
         Handshake::read(&Frame::Text(text.to_string())).unwrap()
     };
-    let refused = |message: Handshake| message.into_hello("boxb").unwrap_err().reason;
+    let refused = |message: Handshake| message.into_hello("boxb").unwrap_err().reason();
     assert_eq!(
-        hello("boxa", "boxb").into_hello("boxb").unwrap().from,
+        *hello("boxa", "boxb").into_hello("boxb").unwrap().from(),
         "boxa"
     );
     assert_eq!(refused(hello("boxa", "boxc")), "wrong-box");
@@ -58,9 +55,9 @@ fn a_known_boxs_key_must_be_the_one_kept() {
     assert!(!Refusal::check_pin(None, "boxa", "k").unwrap());
     assert!(Refusal::check_pin(Some("k"), "boxa", "k").unwrap());
     let changed = Refusal::check_pin(Some("old"), "boxa", "k").unwrap_err();
-    assert_eq!(changed.reason, "key-changed");
+    assert_eq!(changed.reason(), "key-changed");
     let other = Refusal::check_learned(Ok("old".into()), "k").unwrap_err();
-    assert_eq!(other.reason, "not-that-box");
+    assert_eq!(other.reason(), "not-that-box");
 }
 
 #[test]
@@ -82,11 +79,11 @@ fn only_a_code_crosses_for_an_error() {
 #[test]
 fn a_box_offers_its_own_peoples_files_to_this_box() {
     let offer = |share, owner, recipient| {
-        let offer = Offer {
-            share,
-            owner,
-            recipient,
-        };
+        let offer = Offer::build()
+            .share(share)
+            .owner(owner)
+            .recipient(recipient)
+            .done();
         offer.login("boxb", "boxa").map_err(|e| e.code())
     };
     assert_eq!(offer("abc", "alice@boxa", "bob@boxb"), Ok("bob"));
@@ -111,7 +108,7 @@ fn a_folder_covers_what_is_below_it() {
         9 => Some(9),
         _ => None,
     };
-    let tree = |root, folder| Tree { root, folder };
+    let tree = |root, folder| Tree::new(root, folder);
     assert!(tree(1, true).holds(3, parent));
     assert!(!tree(1, false).holds(3, parent));
     assert!(tree(3, false).holds(3, parent));
@@ -122,10 +119,7 @@ fn a_folder_covers_what_is_below_it() {
 #[test]
 fn early_messages_wait_only_for_a_document_that_is_expected() {
     let mut early = Early::default();
-    let message = |payload| DocFrame {
-        name: "abc/1",
-        payload,
-    };
+    let message = |payload| DocFrame::new("abc/1", payload);
     early.hold(message(&[1]));
     early.expect("abc/1");
     for _ in 0..70 {

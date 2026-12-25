@@ -6,10 +6,11 @@ use alloc::format;
 use alloc::string::{String, ToString};
 
 /// The pull request merged, and the message asked for, if one was.
-#[derive(Debug, Clone, Copy)]
+#[derive(Debug, Clone, Copy, losos_fields::Fields)]
+#[fields(get(asked), new)]
 pub struct MergeMessage<'a> {
-    pub pull: &'a Issue,
-    pub asked: Option<&'a str>,
+    pull: &'a Issue,
+    asked: Option<&'a str>,
 }
 
 impl MergeMessage<'_> {
@@ -20,7 +21,8 @@ impl MergeMessage<'_> {
             || {
                 format!(
                     "Merge pull request #{} from {head_branch}\n\n{}",
-                    self.pull.number, self.pull.title
+                    self.pull.number(),
+                    self.pull.title()
                 )
             },
             ToString::to_string,
@@ -31,7 +33,7 @@ impl MergeMessage<'_> {
     /// commit's subject, oldest first (`commits` is newest first).
     #[must_use]
     pub fn squash(&self, commits: &[Commit]) -> String {
-        let title = format!("{} (#{})", self.pull.title, self.pull.number);
+        let title = format!("{} (#{})", self.pull.title(), self.pull.number());
         match self.asked {
             Some(asked) if asked.trim().is_empty() => title,
             Some(asked) => asked.to_string(),
@@ -41,7 +43,7 @@ impl MergeMessage<'_> {
                 text.push_str("\n\n");
                 for commit in commits.iter().rev() {
                     text.push_str("* ");
-                    text.push_str(&commit.subject);
+                    text.push_str(commit.subject());
                     text.push('\n');
                 }
                 text

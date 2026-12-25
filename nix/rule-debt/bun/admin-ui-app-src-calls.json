@@ -1,17 +1,5 @@
 {
-  "admin-ui/app/src/calls/background.ts": {
-    "open-field": 1
-  },
-  "admin-ui/app/src/calls/e2ee.ts": {
-    "open-field": 2
-  },
   "admin-ui/app/src/calls/guest-page.tsx": {
     "lint-silencer": 1
-  },
-  "admin-ui/app/src/calls/local.ts": {
-    "open-field": 4
-  },
-  "admin-ui/app/src/calls/rings.ts": {
-    "open-field": 3
   }
 }

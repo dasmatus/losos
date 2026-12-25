@@ -6,15 +6,16 @@ use alloc::string::{String, ToString};
 use alloc::vec::Vec;
 
 /// One search of one commit.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, losos_fields::Fields)]
+#[fields(build)]
 pub struct Grep<'a> {
-    pub commit: &'a str,
+    commit: &'a str,
     /// Plain text, no pattern, any case.
-    pub needle: &'a str,
+    needle: &'a str,
     /// The files to look in.
-    pub pathspec: &'a str,
+    pathspec: &'a str,
     /// The most lines from each file.
-    pub per_file: usize,
+    per_file: usize,
 }
 
 impl Grep<'_> {
@@ -66,26 +67,4 @@ impl Grep<'_> {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::Grep;
-
-    #[test]
-    fn a_hit_is_a_path_a_line_and_its_text() {
-        let grep = Grep {
-            commit: "ab",
-            needle: "water",
-            pathspec: "*.md",
-            per_file: 3,
-        };
-        let hits = grep
-            .parse(0, "ab:Home.md\x002\x00Water the beans.\nab:odd\n", "")
-            .unwrap();
-        assert_eq!(hits, [("Home.md".into(), 2, "Water the beans.".into())]);
-        assert_eq!(grep.parse(1, "", "").unwrap().len(), 0);
-        assert_eq!(
-            grep.parse(2, "", "fatal: x\n").unwrap_err(),
-            "git grep failed: fatal: x"
-        );
-        assert_eq!(grep.args()[6..9], ["--max-count=3", "-e", "water"]);
-    }
-}
+mod tests;

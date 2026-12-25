@@ -49,14 +49,14 @@ pub(crate) trait MergeWalk: Store + Sized {
                 let name: &str = [be.get(i), oe.get(j), te.get(k)]
                     .iter()
                     .flatten()
-                    .map(|e| e.name.as_str())
+                    .map(|e| e.name().as_str())
                     .min()
                     .unwrap();
                 let take = |list: &[TreeEntry], idx: &mut usize| -> Option<Entry> {
                     match list.get(*idx) {
-                        Some(e) if e.name == name => {
+                        Some(e) if *e.name() == name => {
                             *idx += 1;
-                            Some((e.mode, e.id))
+                            Some((e.mode(), e.id()))
                         }
                         _ => None,
                     }
@@ -68,11 +68,13 @@ pub(crate) trait MergeWalk: Store + Sized {
                     alloc::format!("{path}/{name}")
                 };
                 if let Some((mode, id)) = self.merge_rec(b, o, t, &child_path, conflicts)? {
-                    out.push(TreeEntry {
-                        name: name.to_string(),
-                        mode,
-                        id,
-                    });
+                    out.push(
+                        TreeEntry::build()
+                            .name(name.to_string())
+                            .mode(mode)
+                            .id(id)
+                            .done(),
+                    );
                 }
             }
             if out.is_empty() {
@@ -92,10 +94,7 @@ pub(crate) trait MergeWalk: Store + Sized {
         match self.merge_entry(path, base, ours, theirs) {
             Ok(entry) => Ok(entry),
             Err(reason) => {
-                conflicts.push(MergeConflict {
-                    path: path.to_string(),
-                    reason,
-                });
+                conflicts.push(MergeConflict::new(path.to_string(), reason));
                 // Keep the modified side (ours if present) so no work
                 // is lost while the conflict is reported.
                 Ok(ours.or(theirs))

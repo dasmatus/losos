@@ -53,45 +53,45 @@ pub struct Rows;
 
 impl Rows {
     pub(super) fn topic_row(r: &Row<'_>) -> losos_db::Result<Topic> {
-        Ok(Topic {
-            id: r.get(0)?,
-            category: r.get(1)?,
-            title: r.get(2)?,
-            author: r.get(3)?,
-            created: r.get(4)?,
-            bumped: r.get(5)?,
-            pinned: r.get(6)?,
-            locked: r.get(7)?,
-            replies: r.get::<_, i64>(8)?.saturating_sub(1).max(0),
-            reference: r.get(9)?,
-            url: r.get(10)?,
-        })
+        Ok(Topic::build()
+            .id(r.get(0)?)
+            .category(r.get(1)?)
+            .title(r.get(2)?)
+            .author(r.get(3)?)
+            .created(r.get(4)?)
+            .bumped(r.get(5)?)
+            .pinned(r.get(6)?)
+            .locked(r.get(7)?)
+            .replies(r.get::<_, i64>(8)?.saturating_sub(1).max(0))
+            .reference(r.get(9)?)
+            .url(r.get(10)?)
+            .done())
     }
 
     pub(super) fn post_row(r: &Row<'_>) -> losos_db::Result<Post> {
-        Ok(Post {
-            id: r.get(0)?,
-            topic: r.get(1)?,
-            author: r.get(2)?,
-            body: r.get(3)?,
-            html: r.get(4)?,
-            created: r.get(5)?,
-            edited: r.get(6)?,
-            remote: r.get(7)?,
-        })
+        Ok(Post::build()
+            .id(r.get(0)?)
+            .topic(r.get(1)?)
+            .author(r.get(2)?)
+            .body(r.get(3)?)
+            .html(r.get(4)?)
+            .created(r.get(5)?)
+            .edited(r.get(6)?)
+            .remote(r.get(7)?)
+            .done())
     }
 
     pub(super) fn article_row(r: &Row<'_>) -> losos_db::Result<Article> {
-        Ok(Article {
-            id: r.get(0)?,
-            author: r.get(1)?,
-            slug: r.get(2)?,
-            title: r.get(3)?,
-            summary: r.get(4)?,
-            body: r.get(5)?,
-            html: r.get(6)?,
-            published: r.get(7)?,
-            updated: r.get(8)?,
-        })
+        Ok(Article::build()
+            .id(r.get(0)?)
+            .author(r.get(1)?)
+            .slug(r.get(2)?)
+            .title(r.get(3)?)
+            .summary(r.get(4)?)
+            .body(r.get(5)?)
+            .html(r.get(6)?)
+            .published(r.get(7)?)
+            .updated(r.get(8)?)
+            .done())
     }
 }

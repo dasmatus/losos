@@ -12,10 +12,11 @@ use super::{now_secs, Market, MarketError, MarketState, Upload};
 pub(super) struct Arriving(Arc<Mutex<Vec<String>>>);
 
 /// One upload being received; dropping it takes the upload off the list.
-#[derive(Debug)]
+#[derive(Debug, losos_fields::Fields)]
+#[fields(get(id, owner))]
 pub(crate) struct Arrival {
-    pub(crate) id: String,
-    pub(crate) owner: String,
+    id: String,
+    owner: String,
     list: Arriving,
 }
 
@@ -31,10 +32,10 @@ impl Drop for Arrival {
 impl Arriving {
     fn receive(&self, upload: &Upload) -> Arrival {
         let mut ids = self.0.lock().unwrap_or_else(PoisonError::into_inner);
-        ids.push(upload.id.clone());
+        ids.push(upload.id().clone());
         Arrival {
-            id: upload.id.clone(),
-            owner: upload.owner.clone(),
+            id: upload.id().clone(),
+            owner: upload.owner().clone(),
             list: self.clone(),
         }
     }
@@ -47,8 +48,8 @@ impl Arriving {
             .uploads
             .values()
             .filter(|upload| !upload.stored() && !upload.ticket_open(now))
-            .filter(|upload| !ids.contains(&upload.id))
-            .map(|upload| upload.id.clone())
+            .filter(|upload| !ids.contains(upload.id()))
+            .map(|upload| upload.id().clone())
             .collect();
         for id in &dropped {
             state.uploads.remove(id);
@@ -59,7 +60,7 @@ impl Arriving {
 
 impl Upload {
     fn ticket_open(&self, now: u64) -> bool {
-        now < self.created_at + crate::vms::UPLOAD_TICKET_SECS
+        now < self.created_at() + crate::vms::UPLOAD_TICKET_SECS
     }
 }
 
@@ -72,7 +73,7 @@ impl Market {
         let waiting = state
             .uploads
             .values()
-            .find(|upload| upload.ticket.as_deref() == Some(ticket))
+            .find(|upload| upload.ticket().as_deref() == Some(ticket))
             .filter(|upload| !upload.stored() && upload.ticket_open(now))?;
         Some(self.arriving.receive(waiting))
     }

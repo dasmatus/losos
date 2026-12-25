@@ -18,14 +18,14 @@ impl Painter<'_> {
         pane_cols: u16,
         body_rows: u16,
     ) {
-        let (lines, _) = &app.laid;
-        let more = lines.len() > app.scroll + body_rows as usize;
+        let (lines, _) = app.laid();
+        let more = lines.len() > app.scroll() + body_rows as usize;
         for i in 0..body_rows {
             let mut line = lines
-                .get(app.scroll + i as usize)
+                .get(app.scroll() + i as usize)
                 .cloned()
                 .unwrap_or_else(Line::blank);
-            line.spans.insert(0, Span::raw(" ").on(C::Ground));
+            line.spans_mut().insert(0, Span::raw(" ").on(C::Ground));
             self.line(px, top + i, pane_cols.saturating_sub(1), &line);
             let mark = if i + 1 == body_rows && more {
                 "↓"
@@ -43,15 +43,15 @@ impl Painter<'_> {
 
     /// The notice row, if there is one; the rows it took.
     pub(super) fn notice_bar(&mut self, app: &App, x: u16, y: u16, cols: u16) -> u16 {
-        let Some((notice, _)) = &app.notice else {
+        let Some((notice, _)) = app.notice() else {
             return 0;
         };
-        let text = if notice.text.is_empty() {
-            notice.title.clone()
+        let text = if notice.text().is_empty() {
+            notice.title().clone()
         } else {
-            format!("{}: {}", notice.title, notice.text)
+            format!("{}: {}", notice.title(), notice.text())
         };
-        let tone = match notice.tone {
+        let tone = match notice.tone() {
             Tone::Ok => C::Ok,
             Tone::Crit => C::Crit,
             _ => C::Accent,
@@ -70,21 +70,24 @@ impl Painter<'_> {
 
     /// The two rows of the rebuild or the pending change.
     pub(super) fn apply_bar(&mut self, app: &App, x: u16, y: u16, cols: u16) {
-        let (first, second) = if let Some(r) = &app.form.rebuild {
+        let (first, second) = if let Some(r) = app.form().rebuild() {
             (
                 vec![
                     Span::new(" ◐ ", C::Accent).bold(),
-                    Span::new(r.title.clone(), C::Ink).bold(),
+                    Span::new(r.title().clone(), C::Ink).bold(),
                 ],
-                vec![Span::new(format!("   {}", r.message), C::Muted)],
+                vec![Span::new(format!("   {}", r.message()), C::Muted)],
             )
         } else {
-            let valid = app.form.valid();
+            let valid = app.form().valid();
             (
                 vec![
                     Span::new(" ● ", C::Accent),
                     Span::new(
-                        tr!("settings.applyBar.pending", count = app.form.change_count()),
+                        tr!(
+                            "settings.applyBar.pending",
+                            count = app.form().change_count()
+                        ),
                         C::Ink,
                     )
                     .bold(),

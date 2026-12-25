@@ -3,13 +3,14 @@
 use crate::Names;
 
 /// `<owner>/<name>.git` or `<owner>/<name>.wiki.git`, its names checked.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, losos_fields::Fields)]
+#[fields(parts, build)]
 pub struct Address<'a> {
-    pub owner: &'a str,
+    owner: &'a str,
     /// The repository, without `.git` and without `.wiki`.
-    pub name: &'a str,
+    name: &'a str,
     /// The repository's wiki rather than its code.
-    pub wiki: bool,
+    wiki: bool,
 }
 
 impl<'a> Address<'a> {
@@ -32,17 +33,4 @@ impl<'a> Address<'a> {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn a_clone_address_names_a_repository_or_its_wiki() {
-        let at = |repo| Address::parse("matus", repo).map(|a| (a.name, a.wiki));
-        assert_eq!(at("notes"), Some(("notes", false)));
-        assert_eq!(at("notes.git"), Some(("notes", false)));
-        assert_eq!(at("notes.wiki.git"), Some(("notes", true)));
-        assert_eq!(at("notes.wiki"), Some(("notes", true)));
-        assert_eq!(at("..git"), None);
-        assert_eq!(Address::parse("api", "notes"), None);
-    }
-}
+mod tests;

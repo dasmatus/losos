@@ -15,6 +15,9 @@
 //! webhooks the same way in the `X-BN-Connect-*` ones, as Binance documents
 //! (`developers.binance.com/en/docs/products/connect-2.0`).
 
+mod rsa;
+
+use rsa::Rsa;
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
@@ -80,23 +83,24 @@ pub enum OnrampError {
 }
 
 /// `serve --onramp-binance-*`.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, losos_fields::Fields)]
+#[fields(get(api_url, client_id, key_file, webhook_key), build)]
 pub struct OnrampOpts {
     /// Binance's API origin for this partner, `https://…` (plain `http` only
     /// to loopback, for a stand-in). Binance hands it out with the account.
-    pub api_url: String,
+    api_url: String,
     /// `X-Tesla-ClientId`.
-    pub client_id: String,
+    client_id: String,
     /// The partner's RSA private key, PKCS#8, base64 or PEM: a credential
     /// file.
-    pub key_file: String,
+    key_file: String,
     /// `X-Tesla-SignAccessToken`: a credential file.
-    pub token_file: String,
+    token_file: String,
     /// Binance's webhook public key, DER (`SubjectPublicKeyInfo` or PKCS#1),
     /// already decoded.
-    pub webhook_key: Vec<u8>,
+    webhook_key: Vec<u8>,
     /// `onramp.json`.
-    pub state_file: String,
+    state_file: String,
 }
 
 /// Whether `url` may be Binance's API origin: `https://host[:port]`, or
@@ -122,23 +126,8 @@ pub fn api_url_ok(url: &str) -> bool {
 #[must_use]
 pub fn parse_public_key(text: &str) -> Option<Vec<u8>> {
     let der = crate::solana_escrow::base64_decode(&strip_pem(text))?;
-    let key = spki_rsa_key(&der).unwrap_or(&der);
-    rsa_public_key(key).then(|| key.to_vec())
-}
-
-/// A PKCS#1 `RSAPublicKey`: a SEQUENCE of the modulus, 1024 bits or more, and
-/// the exponent, with nothing after it.
-fn rsa_public_key(key: &[u8]) -> bool {
-    let Some((0x30, body, [])) = der(key) else {
-        return false;
-    };
-    let Some((0x02, modulus, rest)) = der(body) else {
-        return false;
-    };
-    let Some((0x02, exponent, [])) = der(rest) else {
-        return false;
-    };
-    modulus.len() >= 128 && !exponent.is_empty()
+    let key = Rsa::spki_rsa_key(&der).unwrap_or(&der);
+    Rsa::rsa_public_key(key).then(|| key.to_vec())
 }
 
 /// The base64 inside a PEM block, or the text itself, without whitespace.
@@ -166,23 +155,6 @@ fn der(input: &[u8]) -> Option<(u8, &[u8], &[u8])> {
         (len, &rest[n..])
     };
     (rest.len() >= len).then(|| (tag, &rest[..len], &rest[len..]))
-}
-
-/// The `RSAPublicKey` inside a `SubjectPublicKeyInfo`, if `der_bytes` is one.
-fn spki_rsa_key(der_bytes: &[u8]) -> Option<&[u8]> {
-    let (0x30, spki, _) = der(der_bytes)? else {
-        return None;
-    };
-    let (0x30, _algorithm, rest) = der(spki)? else {
-        return None;
-    };
-    let (0x03, bits, _) = der(rest)? else {
-        return None;
-    };
-    let (0, key) = bits.split_first()? else {
-        return None;
-    };
-    Some(key)
 }
 
 /// What an order is doing, in the words the box shows. Binance's numbers
@@ -227,37 +199,37 @@ impl Stage {
 /// One order, as kept in `onramp.json`.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Order {
-    pub appliance_id: String,
-    pub address: String,
-    pub euros: String,
-    pub created: u64,
-    pub link: String,
+    appliance_id: String,
+    address: String,
+    euros: String,
+    created: u64,
+    link: String,
     /// Unix milliseconds Binance gave for the link.
-    pub link_expires: u64,
+    link_expires: u64,
     /// Binance's status number; 0 until it says otherwise.
-    pub status: i64,
+    status: i64,
     #[serde(default)]
-    pub usdc: Option<String>,
+    usdc: Option<String>,
     #[serde(default)]
-    pub tx: Option<String>,
+    tx: Option<String>,
     /// When the status was last read or pushed.
     #[serde(default)]
-    pub checked: u64,
+    checked: u64,
 }
 
 /// What a box gets for one order.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct OrderView {
-    pub order_id: String,
-    pub link: String,
-    pub link_expires: u64,
-    pub euros: String,
-    pub address: String,
-    pub network: &'static str,
-    pub stage: Stage,
-    pub status: i64,
-    pub usdc: Option<String>,
-    pub tx: Option<String>,
+    order_id: String,
+    link: String,
+    link_expires: u64,
+    euros: String,
+    address: String,
+    network: &'static str,
+    stage: Stage,
+    status: i64,
+    usdc: Option<String>,
+    tx: Option<String>,
 }
 
 impl Order {

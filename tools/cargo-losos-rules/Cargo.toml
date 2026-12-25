@@ -16,6 +16,7 @@ path = "src/main.rs"
 
 [dependencies]
 anyhow.workspace = true
+losos-fields = { path = "../../backend/fields" }
 serde = { workspace = true, features = ["std"] }
 serde_json.workspace = true
 syn = { version = "3", features = ["full", "visit"] }

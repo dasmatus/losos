@@ -22,10 +22,10 @@ fn store(key: &str) -> Option<PgStore> {
         return None;
     }
     Some(
-        PgStore::new(&StoreSettings {
+        PgStore::new(&StoreSettings::new(
             url,
-            key: format!("losos:test:{key}:{}", std::process::id()),
-        })
+            format!("losos:test:{key}:{}", std::process::id()),
+        ))
         .expect("store from the test database URL"),
     )
 }
@@ -81,10 +81,10 @@ async fn two_hosts_on_one_database_see_one_registry() {
         return;
     };
     // Same URL and key, separate connections, as two function instances have.
-    let second_store = PgStore::new(&StoreSettings {
-        url: std::env::var(VAR).expect("checked above"),
-        key: format!("losos:test:two-hosts:{}", std::process::id()),
-    })
+    let second_store = PgStore::new(&StoreSettings::new(
+        std::env::var(VAR).expect("checked above"),
+        format!("losos:test:two-hosts:{}", std::process::id()),
+    ))
     .expect("store");
 
     let first_dir = TempDir::new();

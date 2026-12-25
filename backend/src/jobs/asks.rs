@@ -27,30 +27,27 @@ impl<Any: JobEngine> Jobs<Any> {
     /// the store refuses.
     pub fn start(&self, owner: &str, node: &str, ask: Ask, now: u64) -> Result<Record, JobError> {
         // Whoever may start one owns the box, so any image will do.
-        let rules = Rules {
-            images: vec![ask.image.clone()],
-            memory_mib_per_vcpu: None,
-        };
+        let rules = Rules::new(vec![ask.image().clone()], None);
         ask.check(&rules)?;
-        let boxes = self.engine.boxes()?.ok_or(JobError::NoSwarm)?;
-        if !boxes.iter().any(|one: &JobBox| one.node == node) {
+        let boxes = self.engine().boxes()?.ok_or(JobError::NoSwarm)?;
+        if !boxes.iter().any(|one: &JobBox| *one.node() == node) {
             return Err(JobError::NoSuchBox);
         }
         let id = format!("job-{}", crate::tag::queue::Fresh::id());
         let job = Record::new(id, owner.into(), node.into(), ask, now);
-        self.store.change(|jobs| {
-            jobs.insert(job.id.clone(), job.clone());
+        self.store().change(|jobs| {
+            jobs.insert(job.id().clone(), job.clone());
             Ok(())
         })?;
-        let Err(why) = self.engine.start(&job) else {
+        let Err(why) = self.engine().start(&job) else {
             return Ok(job);
         };
         // Docker may have taken it and only its answer got lost. While it
         // cannot say, the record stays and the pass finds out.
-        match self.engine.names() {
-            Ok(names) if names.contains(&job.id) => return Ok(job),
-            Ok(_) => drop(self.store.change(|jobs| Ok(jobs.remove(&job.id)))?),
-            Err(away) => tracing::warn!("jobs: did {} start? {away:#}", job.id),
+        match self.engine().names() {
+            Ok(names) if names.contains(job.id()) => return Ok(job),
+            Ok(_) => drop(self.store().change(|jobs| Ok(jobs.remove(job.id())))?),
+            Err(away) => tracing::warn!("jobs: did {} start? {away:#}", job.id()),
         }
         Err(why.into())
     }
@@ -73,18 +70,18 @@ impl<Any: JobEngine> Jobs<Any> {
     /// There is no such job, or Docker does not answer for a live one.
     pub fn logs(&self, id: &str) -> Result<(Record, String), JobError> {
         let job = self.find(id)?;
-        let text = if job.outcome.is_some() {
-            self.store.log_of(id)
+        let text = if job.outcome().is_some() {
+            self.store().log_of(id)
         } else {
-            self.engine.logs(id)?.text
+            self.engine().logs(id)?.into_text()
         };
         Ok((job, text))
     }
 
     fn find(&self, id: &str) -> Result<Record, JobError> {
-        let jobs = self.store.all()?;
+        let jobs = self.store().all()?;
         jobs.into_iter()
-            .find(|job| job.id == id)
+            .find(|job| *job.id() == id)
             .ok_or(JobError::NoSuchJob)
     }
 }

@@ -41,25 +41,22 @@ impl TryRng for Counted {
 impl TryCryptoRng for Counted {}
 
 fn article() -> Article {
-    Article {
-        id: 1,
-        author: "eva".into(),
-        slug: "hello".into(),
-        title: "Hello".into(),
-        summary: "s".into(),
-        body: "b".into(),
-        html: "<p>b</p>".into(),
-        published: 1_700_000_000,
-        updated: None,
-    }
+    Article::build()
+        .id(1)
+        .author("eva".into())
+        .slug("hello".into())
+        .title("Hello".into())
+        .summary("s".into())
+        .body("b".into())
+        .html("<p>b</p>".into())
+        .published(1_700_000_000)
+        .updated(None)
+        .done()
 }
 
 #[test]
 fn actor_and_article_addresses() {
-    let a = Actor {
-        origin: "https://box.example",
-        name: "eva",
-    };
+    let a = Actor::new("https://box.example", "eva");
     let doc = a.document("Eva", "PEM");
     assert_eq!(doc["inbox"], "https://box.example/blog/eva/inbox");
     assert_eq!(
@@ -111,7 +108,7 @@ fn a_signed_post_verifies_and_a_changed_one_does_not() {
         .collect();
     let sig_header = &signed.iter().find(|(k, _)| k == "signature").unwrap().1;
     let sig = Signatures::parse_signature(sig_header).unwrap();
-    assert_eq!(sig.key_id, "https://a.example/u#k");
+    assert_eq!(*sig.key_id(), "https://a.example/u#k");
     Signatures::verify(&sig, &public, "/blog/eva/inbox", &headers, body, now + 10).unwrap();
     assert!(Signatures::verify(&sig, &public, "/blog/eva/inbox", &headers, b"{}", now).is_err());
     assert!(Signatures::verify(&sig, &public, "/blog/jan/inbox", &headers, body, now).is_err());

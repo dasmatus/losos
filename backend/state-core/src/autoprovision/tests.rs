@@ -91,12 +91,12 @@ fn the_mesh_reads_the_environment() {
     assert_eq!(Mesh::keys_from(None), [] as [String; 0]);
     assert!(Mesh::mesh_from(Some("   "), None).is_none());
     let m = Mesh::mesh_from(Some("  /run/h/control.sock "), None).expect("a socket in a var");
-    assert_eq!(m.control, "/run/h/control.sock");
-    assert_eq!(m.box_name, "mesh-box");
+    assert_eq!(*m.control(), "/run/h/control.sock");
+    assert_eq!(*m.box_name(), "mesh-box");
     assert_eq!(
-        Mesh::mesh_from(Some("/run/h/control.sock"), Some(" mattbox "))
+        *Mesh::mesh_from(Some("/run/h/control.sock"), Some(" mattbox "))
             .expect("a mirror and a name")
-            .box_name,
+            .box_name(),
         "mattbox"
     );
 }

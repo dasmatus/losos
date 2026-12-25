@@ -12,6 +12,7 @@ import { syntaxTree } from "@codemirror/language";
 import { EditorSelection, StateEffect, StateField, type Extension, type Range, type RangeSet } from "@codemirror/state";
 import { Decoration, EditorView, ViewPlugin, WidgetType, type DecorationSet, type KeyBinding, type ViewUpdate } from "@codemirror/view";
 import { mentionSegments, type Mention } from "@/lib/mentions";
+import { BulletWidget, CheckboxWidget, MentionWidget } from "./live-markdown-widgets";
 
 export interface LiveMarkdownOptions {
   names?: ReadonlyMap<string, string>;
@@ -41,73 +42,7 @@ export function setMentionNames(view: EditorView, names: ReadonlyMap<string, str
   view.dispatch({ effects: setMentionNamesEffect.of(names) });
 }
 
-class BulletWidget extends WidgetType {
-  override eq(): boolean {
-    return true;
-  }
-
-  override toDOM(): HTMLElement {
-    const span = document.createElement("span");
-    span.className = "cm-md-list";
-    span.textContent = "•";
-    return span;
-  }
-}
-
 const bulletWidget = new BulletWidget();
-
-class CheckboxWidget extends WidgetType {
-  constructor(
-    readonly pos: number,
-    readonly checked: boolean,
-  ) {
-    super();
-  }
-
-  override eq(other: WidgetType): boolean {
-    return other instanceof CheckboxWidget && other.pos === this.pos && other.checked === this.checked;
-  }
-
-  override toDOM(view: EditorView): HTMLElement {
-    const span = document.createElement("span");
-    span.className = "cm-md-task";
-    span.setAttribute("role", "checkbox");
-    span.setAttribute("aria-checked", this.checked ? "true" : "false");
-    span.addEventListener("mousedown", (event) => {
-      event.preventDefault();
-      event.stopPropagation();
-      const raw = view.state.doc.sliceString(this.pos, this.pos + 3);
-      if (!/^\[(?:x|X| )\]$/.test(raw)) return;
-      const checked = raw.charAt(1).toLowerCase() === "x";
-      view.dispatch({
-        changes: { from: this.pos + 1, to: this.pos + 2, insert: checked ? " " : "x" },
-        userEvent: "input",
-      });
-    });
-    return span;
-  }
-}
-
-class MentionWidget extends WidgetType {
-  constructor(
-    readonly raw: string,
-    readonly label: string,
-  ) {
-    super();
-  }
-
-  override eq(other: WidgetType): boolean {
-    return other instanceof MentionWidget && other.raw === this.raw && other.label === this.label;
-  }
-
-  override toDOM(): HTMLElement {
-    const span = document.createElement("span");
-    span.className = "cm-md-mention";
-    span.setAttribute("data-mention-raw", this.raw);
-    span.textContent = this.label;
-    return span;
-  }
-}
 
 function mentionDisplay(mention: Mention, names: ReadonlyMap<string, string>): string {
   if (mention.kind !== "person") return mention.label;
@@ -404,21 +339,23 @@ function buildDecorations(view: EditorView): { decorations: DecorationSet; atomi
 }
 
 class LiveMarkdownPlugin {
-  decorations: DecorationSet;
-  atomicRanges: RangeSet<Decoration>;
+  #decorations: DecorationSet;
+  get decorations() { return this.#decorations; }
+  #atomicRanges: RangeSet<Decoration>;
+  get atomicRanges() { return this.#atomicRanges; }
 
   constructor(view: EditorView) {
     const built = buildDecorations(view);
-    this.decorations = built.decorations;
-    this.atomicRanges = built.atomicRanges;
+    this.#decorations = built.decorations;
+    this.#atomicRanges = built.atomicRanges;
   }
 
   update(update: ViewUpdate): void {
     const namesChanged = update.startState.field(mentionNamesState, false) !== update.state.field(mentionNamesState, false);
     if (update.docChanged || update.selectionSet || update.viewportChanged || update.focusChanged || namesChanged) {
       const built = buildDecorations(update.view);
-      this.decorations = built.decorations;
-      this.atomicRanges = built.atomicRanges;
+      this.#decorations = built.decorations;
+      this.#atomicRanges = built.atomicRanges;
     }
   }
 }

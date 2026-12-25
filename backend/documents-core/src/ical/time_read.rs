@@ -25,10 +25,7 @@ impl Time {
             return None;
         }
         let Some(clock) = clock else {
-            return Some(Time {
-                at: date.days() * 86_400,
-                zone: Zone::Date,
-            });
+            return Some(Time::new(date.days() * 86_400, Zone::Date));
         };
         let at = date.days() * 86_400 + Time::page_clock(clock)?;
         let zone = match zone.map(str::trim) {
@@ -37,7 +34,7 @@ impl Time {
             Some(name) if Zone::is_name(name) => Zone::Tz(name.to_owned()),
             Some(_) => return None,
         };
-        Some(Time { at, zone })
+        Some(Time::new(at, zone))
     }
 
     /// `08:00` or `08:00:00` in seconds.
@@ -75,10 +72,7 @@ impl Time {
             return None;
         }
         let Some(clock) = clock else {
-            return Some(Time {
-                at: date.days() * 86_400,
-                zone: Zone::Date,
-            });
+            return Some(Time::new(date.days() * 86_400, Zone::Date));
         };
         let utc = clock.ends_with('Z');
         let clock = clock.trim_end_matches('Z');
@@ -88,9 +82,6 @@ impl Time {
         } else {
             Line::param_in(params, "TZID").map_or(Zone::Floating, Zone::of_tzid)
         };
-        Some(Time {
-            at: date.days() * 86_400 + secs,
-            zone,
-        })
+        Some(Time::new(date.days() * 86_400 + secs, zone))
     }
 }

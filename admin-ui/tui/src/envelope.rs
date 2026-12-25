@@ -22,15 +22,16 @@ pub use session::Session;
 pub const PGP_TYPE: &str = "application/pgp-encrypted";
 
 /// What came back.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, losos_fields::Fields)]
+#[fields(get, edit(body), take(body), parts, build)]
 pub struct Answer {
     /// The inner call's status, or the HTTP status of a plain refusal.
-    pub status: u16,
+    status: u16,
     /// The inner answer's JSON (a string when it was not JSON), or the plain
     /// refusal's `{error}`.
-    pub body: Value,
+    body: Value,
     /// True when the answer was sealed and checked.
-    pub sealed: bool,
+    sealed: bool,
 }
 
 impl Answer {
@@ -64,13 +65,14 @@ impl Answer {
 
 /// One request, ready to send: a JSON body, or the text a route reads raw,
 /// and for a destructive call the tool's name the person agreed to.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, losos_fields::Fields)]
+#[fields(get, edit(body), build)]
 pub struct Call {
-    pub method: String,
-    pub path: String,
-    pub body: Value,
-    pub raw: bool,
-    pub confirm: Option<String>,
+    method: String,
+    path: String,
+    body: Value,
+    raw: bool,
+    confirm: Option<String>,
 }
 
 /// Anything that can carry a call: the envelope, or a table of answers in

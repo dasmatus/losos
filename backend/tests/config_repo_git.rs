@@ -6,6 +6,9 @@
 //! — the arrangement the box and LosOS Repos are in. No server: the remote is
 //! a path, the `$LOSOS_CONFIG_REMOTE_URL` seam of `nix/tests/admin-vm.nix`.
 
+#[path = "config_repo_git/unreachable.rs"]
+mod unreachable;
+
 use assert_fs::TempDir;
 use losos_ctl::config_repo::{NotUp, SyncReport};
 use losos_ctl::io_backend::{IoLosos, Paths};
@@ -54,13 +57,13 @@ fn appliance(dir: &TempDir) -> (IoLosos, PathBuf) {
         &["init", "-q", "--bare", "-b", "main", "remote.git"],
     );
 
-    let paths = Paths {
-        state_dir: dir.path().join("state"),
-        overrides_file: config_dir.join("modules/overrides.nix"),
-        flake_ref: "/etc/nixos#install".to_string(),
-        config_dir,
-        options_file: dir.path().join("no-such-options.json"),
-    };
+    let paths = Paths::build()
+        .state_dir(dir.path().join("state"))
+        .overrides_file(config_dir.join("modules/overrides.nix"))
+        .flake_ref("/etc/nixos#install".to_string())
+        .config_dir(config_dir)
+        .options_file(dir.path().join("no-such-options.json"))
+        .done();
     (IoLosos::new(paths), bare)
 }
 
@@ -71,8 +74,8 @@ fn commits_fetches_pushes_and_fast_forwards_like_the_fake_says() {
     let bare_url = bare.to_string_lossy().to_string();
 
     let head = l.config_head().unwrap().expect("the installer committed");
-    assert_eq!(head.branch, "main");
-    assert_eq!(head.sha.len(), 40);
+    assert_eq!(*head.branch(), "main");
+    assert_eq!(head.sha().len(), 40);
 
     // A clean tree has nothing to commit.
     assert_eq!(l.config_commit("nothing", "").unwrap(), None);
@@ -84,14 +87,14 @@ fn commits_fetches_pushes_and_fast_forwards_like_the_fake_says() {
         .config_commit("Change hostName", "losos.hostName: \"mattbox\" -> \"box2\"")
         .unwrap()
         .expect("a change was committed");
-    assert_eq!(l.config_head().unwrap().unwrap().sha, sha);
+    assert_eq!(*l.config_head().unwrap().unwrap().sha(), sha);
     let log = l.config_log(5).unwrap();
     assert_eq!(log.len(), 2);
-    assert_eq!(log[0].sha, sha);
-    assert_eq!(log[0].subject, "Change hostName");
-    assert!(log[0].when.contains('T'), "RFC 3339: {}", log[0].when);
-    assert_eq!(log[1].subject, "losos install");
-    let body = git(&l.paths.config_dir, &["log", "-1", "--format=%b"]);
+    assert_eq!(*log[0].sha(), sha);
+    assert_eq!(*log[0].subject(), "Change hostName");
+    assert!(log[0].when().contains('T'), "RFC 3339: {}", log[0].when());
+    assert_eq!(*log[1].subject(), "losos install");
+    let body = git(l.paths().config_dir(), &["log", "-1", "--format=%b"]);
     assert_eq!(body, "losos.hostName: \"mattbox\" -> \"box2\"");
 
     // An empty remote has no branch; the first push makes it.
@@ -131,10 +134,13 @@ fn commits_fetches_pushes_and_fast_forwards_like_the_fake_says() {
     // Taking it moves the branch and the working tree, which is what the
     // rebuild and `settings` then read.
     l.config_fast_forward(&remote).unwrap();
-    assert_eq!(l.config_head().unwrap().unwrap().sha, remote);
+    assert_eq!(*l.config_head().unwrap().unwrap().sha(), remote);
     assert!(l.read_overrides().unwrap().contains("\"pushed\""));
     assert_eq!(l.config_commit("nothing", "").unwrap(), None);
-    assert_eq!(l.config_log(1).unwrap()[0].subject, "pushed from a laptop");
+    assert_eq!(
+        *l.config_log(1).unwrap()[0].subject(),
+        "pushed from a laptop"
+    );
 }
 
 #[test]
@@ -152,13 +158,15 @@ fn a_directory_that_is_no_repository_has_no_head_and_an_empty_log() {
     let dir = TempDir::new().unwrap();
     let plain = dir.path().join("plain");
     std::fs::create_dir_all(&plain).unwrap();
-    let mut l = IoLosos::new(Paths {
-        state_dir: dir.path().join("state"),
-        overrides_file: plain.join("overrides.nix"),
-        flake_ref: "/etc/nixos#install".to_string(),
-        config_dir: plain,
-        options_file: dir.path().join("no-such-options.json"),
-    });
+    let mut l = IoLosos::new(
+        Paths::build()
+            .state_dir(dir.path().join("state"))
+            .overrides_file(plain.join("overrides.nix"))
+            .flake_ref("/etc/nixos#install".to_string())
+            .config_dir(plain)
+            .options_file(dir.path().join("no-such-options.json"))
+            .done(),
+    );
     assert_eq!(l.config_head().unwrap(), None);
     assert_eq!(l.config_log(5).unwrap().len(), 0);
     // And a box without the option document has none, rather than an error.
@@ -205,7 +213,7 @@ fn tracked(dir: &Path) -> Vec<String> {
 fn a_follow_takes_the_published_tree_and_keeps_the_boxs_own_files() {
     let dir = TempDir::new().unwrap();
     let (mut l, _) = appliance(&dir);
-    let cfg = l.paths.config_dir.clone();
+    let cfg = l.paths().config_dir().clone();
     // What the installer writes beside the published tree.
     std::fs::write(cfg.join("modules/install-target.nix"), "{ drives = 1; }\n").unwrap();
     git(&cfg, &["add", "-A"]);
@@ -214,13 +222,10 @@ fn a_follow_takes_the_published_tree_and_keeps_the_boxs_own_files() {
     let applied = "{ ... }:\n{\n  losos.hostName = \"box2\";\n}\n";
     l.write_overrides(applied).unwrap();
     l.config_commit("Change hostName", "").unwrap();
-    let before = l.config_head().unwrap().unwrap().sha;
+    let before = l.config_head().unwrap().unwrap().into_sha();
 
     let (src, url) = published(&dir);
-    let up = losos_ctl::config_repo::Upstream {
-        url,
-        branch: "main".into(),
-    };
+    let up = losos_ctl::config_repo::Upstream::new(url, "main".into());
     assert_eq!(l.upstream_mark().unwrap(), None);
     // Nothing outside the box's own files changed since the install.
     assert!(!l.config_edited_outside(None).unwrap());
@@ -233,12 +238,12 @@ fn a_follow_takes_the_published_tree_and_keeps_the_boxs_own_files() {
         .expect("the tree changed");
 
     let head = l.config_head().unwrap().unwrap();
-    assert_eq!(head.sha, made);
-    assert_eq!(head.branch, "main");
+    assert_eq!(*head.sha(), made);
+    assert_eq!(*head.branch(), "main");
     // One new commit on the box's own history, not a merge.
-    assert_eq!(git(&cfg, &["rev-parse", "HEAD^"]), before);
+    assert_eq!(git(&cfg, &["rev-parse", "HEAD^"]), *before);
     assert_eq!(
-        l.config_log(1).unwrap()[0].subject,
+        *l.config_log(1).unwrap()[0].subject(),
         "Update to published main"
     );
     // The published files arrived, in the working tree too.
@@ -266,16 +271,16 @@ fn a_follow_takes_the_published_tree_and_keeps_the_boxs_own_files() {
     assert_eq!(l.config_commit("nothing", "").unwrap(), None);
     assert_eq!(
         l.upstream_mark().unwrap(),
-        Some(losos_ctl::config_repo::FollowMark {
-            upstream: fetched.clone(),
-            followed: made.clone(),
-        })
+        Some(losos_ctl::config_repo::FollowMark::new(
+            fetched.clone(),
+            made.clone()
+        ))
     );
     assert!(!l.config_edited_outside(Some(&made)).unwrap());
 
     // The same published commit again: no new commit.
     assert_eq!(l.config_follow(&fetched, "again", "").unwrap(), None);
-    assert_eq!(l.config_head().unwrap().unwrap().sha, made);
+    assert_eq!(*l.config_head().unwrap().unwrap().sha(), made);
 
     // The project moves on, removing a file and changing overrides.nix;
     // the box takes the first and keeps its own copy of the second.
@@ -306,7 +311,7 @@ fn a_follow_takes_the_published_tree_and_keeps_the_boxs_own_files() {
 fn an_edit_outside_the_boxs_own_files_is_seen() {
     let dir = TempDir::new().unwrap();
     let (mut l, _) = appliance(&dir);
-    let cfg = l.paths.config_dir.clone();
+    let cfg = l.paths().config_dir().clone();
     // An edit to the box's own file is not one.
     l.write_overrides("{ x = 1; }\n").unwrap();
     l.config_commit("Change", "").unwrap();
@@ -315,20 +320,4 @@ fn an_edit_outside_the_boxs_own_files_is_seen() {
     std::fs::write(cfg.join("flake.nix"), "{ mine = true; }\n").unwrap();
     l.config_commit("pushed from a laptop", "").unwrap();
     assert!(l.config_edited_outside(None).unwrap());
-}
-
-#[test]
-fn a_published_branch_that_cannot_be_fetched_is_not_up() {
-    let dir = TempDir::new().unwrap();
-    let (mut l, _) = appliance(&dir);
-    let up = losos_ctl::config_repo::Upstream {
-        url: format!("file://{}", dir.path().join("absent.git").display()),
-        branch: "main".into(),
-    };
-    let err = l.upstream_fetch(&up).unwrap_err();
-    assert!(err.downcast_ref::<NotUp>().is_some(), "{err:#}");
-    assert_eq!(l.load_upstream_report().unwrap(), None);
-    let report = SyncReport::new(State::Unavailable, "no network", "2026-01-02T03:04:05Z");
-    l.save_upstream_report(&report).unwrap();
-    assert_eq!(l.load_upstream_report().unwrap(), Some(report));
 }

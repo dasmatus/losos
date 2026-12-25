@@ -11,10 +11,10 @@ use serde::Serialize;
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct KeyListing {
-    pub id: String,
-    pub label: String,
-    pub created: u64,
-    pub used: Option<u64>,
+    id: String,
+    label: String,
+    created: u64,
+    used: Option<u64>,
 }
 
 /// A person's factors, without any secret.
@@ -22,12 +22,12 @@ pub struct KeyListing {
 #[serde(rename_all = "camelCase")]
 pub struct Listing {
     /// When the app was added, if it was.
-    pub app: Option<u64>,
-    pub passkeys: Vec<KeyListing>,
+    app: Option<u64>,
+    passkeys: Vec<KeyListing>,
     /// Whether this box can keep an app (it was given a key to seal with).
-    pub app_available: bool,
+    app_available: bool,
     /// Until when changes are open, if they are.
-    pub elevated_until: Option<u64>,
+    elevated_until: Option<u64>,
 }
 
 impl Service {
@@ -38,22 +38,22 @@ impl Service {
     pub fn listing(&self, token: Option<&Token>, now: u64) -> Result<Listing, Gate> {
         let (token, person) = self.signed(token, now)?;
         let (app, keys) = self
-            .store
-            .rows(|rows| Ok((rows.app(&person.name)?, rows.passkeys(&person.name)?)))
+            .store()
+            .rows(|rows| Ok((rows.app(person.name())?, rows.passkeys(person.name())?)))
             .map_err(|_| Gate::Unavailable)?;
         Ok(Listing {
-            app: app.map(|row| row.created),
+            app: app.map(|row| row.created()),
             passkeys: keys
                 .into_iter()
                 .map(|key| KeyListing {
-                    id: Base64Url::encode(&key.id),
-                    label: key.label,
-                    created: key.created,
-                    used: key.used,
+                    id: Base64Url::encode(key.id()),
+                    label: key.label().clone(),
+                    created: key.created(),
+                    used: key.used(),
                 })
                 .collect(),
-            app_available: self.seal.is_some(),
-            elevated_until: self.pending.elevated_until(&token.digest(), now),
+            app_available: self.seal().is_some(),
+            elevated_until: self.pending().elevated_until(&token.digest(), now),
         })
     }
 }

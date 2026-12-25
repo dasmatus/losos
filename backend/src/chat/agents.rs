@@ -32,13 +32,13 @@ impl Chat {
         display_name: &str,
     ) -> Result<(), ChatError> {
         let service = self.inner()?.service()?;
-        let agent = self.account(&service, Named { name, display_name })?;
+        let agent = self.account(&service, Named::new(name, display_name))?;
         service.join(room, &agent)
     }
 
     /// Post a notice into `room` as LosOS Repos's account.
     pub(crate) fn git_notice(&self, room: &str, notice: &Notice) -> Result<(), ChatError> {
-        let content = AgentMessage::plain(&notice.text, Some(&notice.html));
+        let content = AgentMessage::plain(notice.text(), Some(notice.html()));
         let sent = self.post(room, Bot::Repos.named(), &content)?;
         Service::event_id(sent).map(|_| ())
     }
@@ -56,7 +56,7 @@ impl Chat {
         let inner = self.inner()?;
         let service = inner.service()?;
         let user_id = self.account(&service, agent)?;
-        let txn = inner.transaction(agent.name);
+        let txn = inner.transaction(agent.name());
         service.send(room, ("m.room.message", &txn), &user_id, content)
     }
 
@@ -70,7 +70,7 @@ impl Chat {
         html: Option<&str>,
     ) -> Result<String, ChatError> {
         let content = AgentMessage::plain(text, html);
-        Service::event_id(self.post(room, Named { name, display_name }, &content)?)
+        Service::event_id(self.post(room, Named::new(name, display_name), &content)?)
     }
 
     /// Rewrite one of the box's own agent messages. The same send, as an
@@ -85,12 +85,12 @@ impl Chat {
         event_id: &str,
         text: &str,
     ) -> Result<(), ChatError> {
-        let edit = ThinkingEdit {
-            event_id,
-            text,
-            thinking: "",
-            tool_calls: &[],
-        };
+        let edit = ThinkingEdit::build()
+            .event_id(event_id)
+            .text(text)
+            .thinking("")
+            .tool_calls(&[])
+            .done();
         self.agent_edit_thinking(room, name, display_name, edit)
     }
 
@@ -106,12 +106,12 @@ impl Chat {
         thinking: &str,
         tool_calls: &[AgentToolCall],
     ) -> Result<String, ChatError> {
-        let message = AgentMessage {
-            text,
-            thinking,
-            tool_calls,
-        };
-        let agent = Named { name, display_name };
+        let message = AgentMessage::build()
+            .text(text)
+            .thinking(thinking)
+            .tool_calls(tool_calls)
+            .done();
+        let agent = Named::new(name, display_name);
         Service::event_id(self.post(room, agent, &message.content())?)
     }
 
@@ -124,7 +124,7 @@ impl Chat {
         display_name: &str,
         edit: ThinkingEdit<'_>,
     ) -> Result<(), ChatError> {
-        self.post(room, Named { name, display_name }, &edit.content())
+        self.post(room, Named::new(name, display_name), &edit.content())
             .map(|_| ())
     }
 
@@ -139,7 +139,7 @@ impl Chat {
         typing: bool,
     ) -> Result<(), ChatError> {
         let service = self.inner()?.service()?;
-        let agent = self.account(&service, Named { name, display_name })?;
+        let agent = self.account(&service, Named::new(name, display_name))?;
         service.typing(room, &agent, typing)
     }
 

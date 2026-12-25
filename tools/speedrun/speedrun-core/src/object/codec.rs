@@ -34,7 +34,7 @@ impl Object {
                 out.push(b'B');
                 out.put_len(chunks.len());
                 for c in chunks {
-                    out.extend_from_slice(&c.0);
+                    out.extend_from_slice(&c.bytes());
                 }
             }
             Object::Tree(entries) => {
@@ -44,15 +44,15 @@ impl Object {
                     out.put_u32(e.mode.bits());
                     out.put_len(e.name.len());
                     out.extend_from_slice(e.name.as_bytes());
-                    out.extend_from_slice(&e.id.0);
+                    out.extend_from_slice(&e.id.bytes());
                 }
             }
             Object::Commit(c) => {
                 out.push(b'M');
-                out.extend_from_slice(&c.tree.0);
+                out.extend_from_slice(&c.tree.bytes());
                 out.put_len(c.parents.len());
                 for p in &c.parents {
-                    out.extend_from_slice(&p.0);
+                    out.extend_from_slice(&p.bytes());
                 }
                 out.extend_from_slice(&c.time.to_be_bytes());
                 out.put_str(&c.author);
@@ -64,8 +64,8 @@ impl Object {
             }
             Object::Tag(t) => {
                 out.push(b'A');
-                out.extend_from_slice(&t.target.0);
-                out.extend_from_slice(&t.raw);
+                out.extend_from_slice(&t.target().bytes());
+                out.extend_from_slice(t.raw());
             }
         }
     }
@@ -93,7 +93,7 @@ impl Object {
                     + c.message.len()
                     + git
             }
-            Object::Tag(t) => 1 + 32 + t.raw.len(),
+            Object::Tag(t) => 1 + 32 + t.raw().len(),
         }
     }
 

@@ -27,7 +27,7 @@ impl Choose<'_> {
             .child(
                 el("p")
                     .class("flex items-center gap-2")
-                    .child(ui::spinner(18, &title, ""))
+                    .child(ui::Spinner::spinner(18, &title, ""))
                     .text(&messages.tv("wizard.signin.waiting.since", &since))
                     .when(waiting.unreachable, |line| {
                         let words = messages.t("wizard.signin.waiting.unreachable");

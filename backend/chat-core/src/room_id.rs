@@ -5,9 +5,11 @@
 //! room's first event, and names no server.
 
 /// A well-formed room id, and the server it names when it names one.
+#[derive(losos_fields::Fields)]
+#[fields(get, edit)]
 pub struct RoomId<'a> {
     /// The server named after the colon, up to room version 11.
-    pub server: Option<&'a str>,
+    server: Option<&'a str>,
 }
 
 impl<'a> RoomId<'a> {

@@ -10,10 +10,11 @@ use serde_json::Value;
 type Said = (String, String, String);
 
 /// One notice for a room: plain text and the same as HTML.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, losos_fields::Fields)]
+#[fields(get)]
 pub struct Notice {
-    pub text: String,
-    pub html: String,
+    text: String,
+    html: String,
 }
 
 /// One event, with the repository's page and the way to name a person.

@@ -4,9 +4,11 @@ use crate::error::{Error, Result};
 use crate::hash::ObjectId;
 use alloc::string::{String, ToString};
 
+#[derive(losos_fields::Fields)]
+#[fields(get(pos), set(pos), new)]
 pub(crate) struct Cursor<'a> {
-    pub(crate) buf: &'a [u8],
-    pub(crate) pos: usize,
+    buf: &'a [u8],
+    pos: usize,
 }
 
 impl<'a> Cursor<'a> {
@@ -30,7 +32,7 @@ impl<'a> Cursor<'a> {
     pub(crate) fn take_id(&mut self) -> Result<ObjectId> {
         let mut raw = [0u8; 32];
         raw.copy_from_slice(self.take(32)?);
-        Ok(ObjectId(raw))
+        Ok(ObjectId::new(raw))
     }
 
     pub(crate) fn string(&mut self) -> Result<String> {

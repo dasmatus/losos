@@ -3,9 +3,10 @@
 use alloc::string::String;
 
 /// A code waiting for a person, as the approval page shows it.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, losos_fields::Fields)]
+#[fields(get, build)]
 pub struct Waiting {
-    pub client_name: String,
-    pub user_code: String,
-    pub scope: String,
+    client_name: String,
+    user_code: String,
+    scope: String,
 }

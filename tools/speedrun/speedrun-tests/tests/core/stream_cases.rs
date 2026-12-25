@@ -30,12 +30,13 @@ fn quoted_paths_unquote_to_themselves() {
     .check();
 }
 
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, losos_fields::Fields)]
+#[fields(get)]
 pub(crate) struct StreamCase {
-    pub(crate) blobs: Vec<Vec<u8>>,
-    pub(crate) paths: Vec<String>,
-    pub(crate) gitlink: Option<Vec<u8>>,
-    pub(crate) inline: Vec<u8>,
+    blobs: Vec<Vec<u8>>,
+    paths: Vec<String>,
+    gitlink: Option<Vec<u8>>,
+    inline: Vec<u8>,
 }
 
 pub(crate) fn stream_case() -> Gen<StreamCase> {

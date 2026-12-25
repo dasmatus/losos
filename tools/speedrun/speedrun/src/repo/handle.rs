@@ -5,15 +5,17 @@ use crate::error::{Fail, Result};
 use std::fs;
 use std::path::{Path, PathBuf};
 
+#[derive(losos_fields::Fields)]
+#[fields(get, build)]
 pub(crate) struct Repo {
     /// The current workspace's worktree root.
-    pub root: PathBuf,
+    root: PathBuf,
     /// The main repository root (parent of the common dir).
-    pub main_root: PathBuf,
+    main_root: PathBuf,
     /// The `.speedrun` common dir holding the shared store.
-    pub common: PathBuf,
-    pub workspace: String,
-    pub is_main: bool,
+    common: PathBuf,
+    workspace: String,
+    is_main: bool,
 }
 
 // Finding a repository and the paths of its parts.

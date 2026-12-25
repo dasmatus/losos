@@ -63,10 +63,10 @@ impl Debt {
 
     /// The counts of `file`, in the record of the crate that holds it.
     pub(crate) fn counts_of(&mut self, workspace: &Workspace, file: &str) -> &mut Counts {
-        let path = workspace.workspace_root.join(file);
+        let path = workspace.workspace_root().join(file);
         let name = workspace
             .member_of(&path)
-            .map_or("other", |member| member.name.as_str());
+            .map_or("other", |member| member.name().as_str());
         self.crates
             .entry(name.to_owned())
             .or_default()

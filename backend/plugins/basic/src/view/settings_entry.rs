@@ -36,14 +36,16 @@ impl Me {
         .filter(|id| self.pane_open(id))
         .map(leaf)
         .collect();
-        (!settings.is_empty()).then(|| NavEntry {
-            key: "settings".to_string(),
-            href: None,
-            rail_href: Some(shell::href("/settings")),
-            label: m.t("shell.nav.settings"),
-            glyph: icons::SETTINGS_01,
-            current: false,
-            children: settings,
+        (!settings.is_empty()).then(|| {
+            NavEntry::build()
+                .key("settings".to_string())
+                .href(None)
+                .rail_href(Some(shell::href("/settings")))
+                .label(m.t("shell.nav.settings"))
+                .glyph(icons::SETTINGS_01)
+                .current(false)
+                .children(settings)
+                .done()
         })
     }
 }

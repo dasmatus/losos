@@ -28,7 +28,7 @@ fn a_name_that_leaves_the_wiki_is_no_page() {
     for bad in [
         "", "../x", "a/../b", ".hidden", "a//b", "-flag", "a\\b", "a\0b",
     ] {
-        assert_eq!(PageName::clean(bad).unwrap_err().status, 404, "{bad:?}");
+        assert_eq!(PageName::clean(bad).unwrap_err().status(), 404, "{bad:?}");
     }
     assert!(PageName::clean(&"a".repeat(255)).is_ok());
     assert!(PageName::clean(&"a".repeat(256)).is_err());

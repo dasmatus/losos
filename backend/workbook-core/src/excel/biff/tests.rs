@@ -18,12 +18,8 @@ fn an_xls_shared_string_is_charged_each_time() {
     ]
     .concat();
     let read = |cells, text| {
-        let mut budget = Budget {
-            cells,
-            text,
-            ..Budget::default()
-        };
-        Biff::parse(&stream, &mut budget).map(|sheets| sheets[0].headers.clone())
+        let mut budget = Budget::default().with_cells(cells).with_text(text);
+        Biff::parse(&stream, &mut budget).map(|sheets| sheets[0].headers().clone())
     };
     assert_eq!(read(2, 20).unwrap(), ["0123456789", "0123456789"]);
     assert!(read(2, 19).unwrap_err().contains("too much text"));

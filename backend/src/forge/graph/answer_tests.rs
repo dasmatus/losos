@@ -137,8 +137,8 @@ impl Tour {
         stale["owner"] = json!("eva");
         stale["repo"] = json!("notes");
         stale["sha"] = json!("0000");
-        let query = self.documents.whole("wikiPageDelete");
-        let kept = self.on.ask_as("eva", &query, stale.clone()).await;
+        let query = self.documents().whole("wikiPageDelete");
+        let kept = self.on().ask_as("eva", &query, stale.clone()).await;
         assert_eq!(kept["errors"][0]["extensions"]["status"], 409);
         stale["sha"] = read["sha"].clone();
         assert_eq!(self.eva("wikiPageDelete", stale).await, true);
@@ -155,9 +155,9 @@ async fn nothing_the_schema_promises_is_missing() {
     let cycle = tour.project().await;
     tour.issues(&cycle).await;
     tour.views().await;
-    let mut every: BTreeSet<_> = tour.documents.roots("Query").into_iter().collect();
-    every.extend(tour.documents.roots("Mutation"));
+    let mut every: BTreeSet<_> = tour.documents().roots("Query").into_iter().collect();
+    every.extend(tour.documents().roots("Mutation"));
     // The model is not here to be asked.
-    tour.asked.insert("issueAi".to_string());
-    assert_eq!(tour.asked, every);
+    tour.asked_mut().insert("issueAi".to_string());
+    assert_eq!(*tour.asked(), every);
 }

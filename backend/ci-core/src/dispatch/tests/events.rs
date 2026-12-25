@@ -23,19 +23,19 @@ fn push_with(key: &str, value: Value) -> Option<Incoming> {
 #[test]
 fn a_push_is_read_and_kept() {
     let incoming = Incoming::read(&push()).unwrap();
-    assert!(incoming.private);
-    assert_eq!(incoming.event.git_ref(), "refs/tags/v1");
-    assert_eq!(incoming.event.actor(), "eva");
-    let kept = StoredEvent::write(&incoming.event);
-    assert_eq!(StoredEvent::read(&kept), Some(incoming.event));
+    assert!(incoming.private());
+    assert_eq!(incoming.event().git_ref(), "refs/tags/v1");
+    assert_eq!(incoming.event().actor(), "eva");
+    let kept = StoredEvent::write(incoming.event());
+    assert_eq!(StoredEvent::read(&kept).as_ref(), Some(incoming.event()));
     assert!(!StoredEvent::is_pull_request(&kept));
 }
 
 #[test]
 fn a_repository_is_private_unless_it_says_not() {
-    assert!(!push_with("private", json!(false)).unwrap().private);
-    assert!(push_with("private", Value::Null).unwrap().private);
-    assert!(push_with("private", json!("no")).unwrap().private);
+    assert!(!push_with("private", json!(false)).unwrap().private());
+    assert!(push_with("private", Value::Null).unwrap().private());
+    assert!(push_with("private", json!("no")).unwrap().private());
 }
 
 #[test]
@@ -77,7 +77,7 @@ fn the_run_button_s_event_is_kept_and_a_rerun_is_the_presser_s() {
         (again.actor(), again.git_ref()),
         ("eva", "refs/heads/main".into())
     );
-    let pushed = Incoming::read(&push()).unwrap().event;
+    let pushed = Incoming::read(&push()).unwrap().into_event();
     assert_eq!(StoredEvent::again(pushed.clone(), "matus"), pushed);
 }
 

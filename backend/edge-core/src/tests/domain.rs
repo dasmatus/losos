@@ -17,7 +17,7 @@ fn code(g: Option<Gateway>) -> String {
 #[test]
 fn delv_reads_a_signed_ech_record() {
     let c = DomainCheck::parse(Sample::DelvEch.as_str());
-    assert!(c.signed && c.ech && c.passed(), "{c:?}");
+    assert!(c.signed() && c.ech() && c.passed(), "{c:?}");
 }
 
 #[test]
@@ -38,16 +38,16 @@ fn delv_signed_without_ech_is_not_enough() {
     let no_record = "; negative response, fully validated\n\
         ; mattbox.boxes.example.test. 300 IN \\-HTTPS ;-$NXRRSET\n";
     let c = DomainCheck::parse(no_record);
-    assert!(c.signed && !c.ech, "{c:?}");
+    assert!(c.signed() && !c.ech(), "{c:?}");
     // An HTTPS record without a key, signed.
     let plain = Sample::DelvEch
         .as_str()
         .replace(" ech=\"AEX+DQBBAQAgACA=\"", "");
     let c = DomainCheck::parse(&plain);
-    assert!(c.signed && !c.ech, "{c:?}");
+    assert!(c.signed() && !c.ech(), "{c:?}");
     // `ech=` in an RRSIG's or a comment's text is not a record.
     let rrsig_only = "; fully validated\nx.test. 300 IN RRSIG HTTPS 13 2 300 1 2 3 x.test. ech=\n";
-    assert!(!DomainCheck::parse(rrsig_only).ech);
+    assert!(!DomainCheck::parse(rrsig_only).ech());
 }
 
 #[test]
@@ -74,10 +74,7 @@ fn the_domain_is_the_https_urls_host() {
 
 #[test]
 fn a_trusted_gateway_keeps_its_trust_only_at_a_signed_ech_name() {
-    let pass = DomainCheck {
-        signed: true,
-        ech: true,
-    };
+    let pass = DomainCheck::new(true, true);
     let url = "https://register.example.test";
     let mut asked = None;
     let held = DomainCheck::hold(url, Some(trusted()), |n| {
@@ -89,10 +86,7 @@ fn a_trusted_gateway_keeps_its_trust_only_at_a_signed_ech_name() {
 
     let unsigned = DomainCheck::hold(url, Some(trusted()), |_| DomainCheck::default());
     assert_eq!(code(unsigned), "domainUnsigned");
-    let no_ech = DomainCheck::hold(url, Some(trusted()), |_| DomainCheck {
-        signed: true,
-        ech: false,
-    });
+    let no_ech = DomainCheck::hold(url, Some(trusted()), |_| DomainCheck::new(true, false));
     assert_eq!(code(no_ech), "domainNoEch");
     let plain = DomainCheck::hold("http://register.example.test", Some(trusted()), |_| pass);
     assert_eq!(code(plain), "domainNotHttps");

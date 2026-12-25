@@ -27,15 +27,17 @@ fn wallet() -> &'static str {
 }
 
 fn ask(meter: &str, messages: &[(&str, &str)]) -> ChatAsk {
-    ChatAsk {
-        meter: meter.to_string(),
-        messages: messages
-            .iter()
-            .map(|(r, c)| ((*r).to_string(), (*c).to_string()))
-            .collect(),
-        max_tokens: None,
-        temperature: None,
-        top_p: None,
-        stop: Vec::new(),
-    }
+    ChatAsk::build()
+        .meter(meter.to_string())
+        .messages(
+            messages
+                .iter()
+                .map(|(r, c)| ((*r).to_string(), (*c).to_string()))
+                .collect(),
+        )
+        .max_tokens(None)
+        .temperature(None)
+        .top_p(None)
+        .stop(Vec::new())
+        .done()
 }

@@ -67,7 +67,9 @@ pub(super) enum GitHead {
 }
 
 /// A bare git repository on disk.
-pub(super) struct GitDir<'a>(pub(super) &'a Path);
+#[derive(losos_fields::Fields)]
+#[fields(names(value), get, edit, new)]
+pub(super) struct GitDir<'a>(&'a Path);
 
 impl GitDir<'_> {
     /// git with this repository, no hooks, and none of a calling

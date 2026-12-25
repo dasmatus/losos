@@ -10,9 +10,11 @@ use alloc::vec::Vec;
 use serde_json::Value;
 
 /// A call with its arguments worked out.
+#[derive(losos_fields::Fields)]
+#[fields(new)]
 pub(super) struct Call<'a> {
-    pub(super) args: &'a [Value],
-    pub(super) scope: &'a Scope<'a>,
+    args: &'a [Value],
+    scope: &'a Scope<'a>,
 }
 
 impl Call<'_> {

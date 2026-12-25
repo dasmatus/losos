@@ -42,8 +42,8 @@ impl ProjectPage {
             .iter()
             .map(|repo| {
                 json!({
-                    "owner": repo.owner, "name": repo.name,
-                    "defaultBranch": repo.default_branch,
+                    "owner": repo.owner(), "name": repo.name(),
+                    "defaultBranch": repo.default_branch(),
                 })
             })
             .collect();
@@ -64,12 +64,16 @@ impl Projects {
     /// How many of `tickets` are the project's, open and started.
     #[must_use]
     pub fn counts(project: i64, tickets: &[Ticket]) -> Value {
-        let own = || tickets.iter().filter(|ticket| ticket.project_id == project);
+        let own = || {
+            tickets
+                .iter()
+                .filter(|ticket| ticket.project_id() == project)
+        };
         json!({
             "total": own().count(),
-            "open": own().filter(|ticket| !ticket.state.category.closed()).count(),
+            "open": own().filter(|ticket| !ticket.state().category().closed()).count(),
             "started": own()
-                .filter(|ticket| ticket.state.category == Category::Started)
+                .filter(|ticket| ticket.state().category() == Category::Started)
                 .count(),
         })
     }
@@ -80,7 +84,7 @@ impl Projects {
         tickets
             .iter()
             .filter(|ticket| {
-                ticket.assignee.as_deref() == Some(login) && !ticket.state.category.closed()
+                ticket.assignee().as_deref() == Some(login) && !ticket.state().category().closed()
             })
             .count()
     }
@@ -90,8 +94,8 @@ impl Projects {
     pub fn people(users: &[User]) -> Vec<Value> {
         users
             .iter()
-            .filter(|user| !user.is_bot)
-            .map(|user| json!({ "login": user.login, "fullName": user.full_name }))
+            .filter(|user| !user.is_bot())
+            .map(|user| json!({ "login": user.login(), "fullName": user.full_name() }))
             .collect()
     }
 

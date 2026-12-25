@@ -3,10 +3,12 @@ use speedrun_core::hash::ObjectId;
 use speedrun_core::object::{Object, TreeEntry};
 
 fn tree(names: &[&str]) -> Vec<u8> {
-    let entry = |name: &&str| TreeEntry {
-        name: (*name).to_string(),
-        mode: speedrun_core::object::Mode::File,
-        id: ObjectId([7; 32]),
+    let entry = |name: &&str| {
+        TreeEntry::build()
+            .name((*name).to_string())
+            .mode(speedrun_core::object::Mode::File)
+            .id(ObjectId::new([7; 32]))
+            .done()
     };
     Object::Tree(names.iter().map(entry).collect()).encode()
 }

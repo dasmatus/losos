@@ -11,6 +11,7 @@ license.workspace = true
 proc-macro = true
 
 [dependencies]
+losos-fields = { path = "../fields" }
 proc-macro2 = "1"
 syn = { version = "3", default-features = false, features = ["parsing", "printing", "proc-macro"] }
 wit-bindgen-core = "0.64"

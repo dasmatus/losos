@@ -10,42 +10,49 @@ use alloc::vec::Vec;
 use serde::Serialize;
 
 /// One note of a vault.
-#[derive(Debug, Clone, Serialize)]
+#[derive(Debug, Clone, Serialize, losos_fields::Fields)]
+#[fields(get(path, size, mtime, scanned), build)]
 #[serde(rename_all = "camelCase")]
 pub struct Note {
-    pub id: i64,
+    id: i64,
     /// Relative to the vault's folder, with `.note` or `.md`.
-    pub path: String,
-    pub size: u64,
-    pub mtime: i64,
-    pub etag: String,
+    path: String,
+    size: u64,
+    mtime: i64,
+    etag: String,
     #[serde(flatten)]
-    pub scanned: Arc<Scanned>,
+    scanned: Arc<Scanned>,
 }
 
 /// A file in a vault that is not a note: a picture, a PDF, a recording.
-#[derive(Debug, Clone, Serialize)]
+#[derive(Debug, Clone, Serialize, losos_fields::Fields)]
+#[fields(get(path, size), build)]
 #[serde(rename_all = "camelCase")]
 pub struct Attachment {
-    pub id: i64,
-    pub path: String,
-    pub mime: String,
-    pub size: u64,
+    id: i64,
+    path: String,
+    mime: String,
+    size: u64,
 }
 
-#[derive(Debug, Clone, Serialize)]
+#[derive(Debug, Clone, Serialize, losos_fields::Fields)]
+#[fields(
+    get(root, name, notes, canvases, files, folders),
+    set(root),
+    edit(name, notes, files, folders)
+)]
 #[serde(rename_all = "camelCase")]
 pub struct Vault {
     /// The folder, relative to the person's home.
-    pub root: String,
-    pub name: String,
-    pub folder_id: i64,
-    pub notes: Vec<Note>,
+    root: String,
+    name: String,
+    folder_id: i64,
+    notes: Vec<Note>,
     /// JSON Canvas files (`.canvas`), with the links their nodes make.
-    pub canvases: Vec<Note>,
-    pub files: Vec<Attachment>,
+    canvases: Vec<Note>,
+    files: Vec<Attachment>,
     /// Folders, for the tree, even the empty ones.
-    pub folders: Vec<String>,
+    folders: Vec<String>,
 }
 
 /// The files of a vault the box reads.

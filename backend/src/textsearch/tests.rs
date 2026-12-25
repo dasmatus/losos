@@ -6,8 +6,8 @@ fn s(v: &[&str]) -> Vec<String> {
 
 #[test]
 fn terms_keep_words_with_letters_or_digits() {
-    assert_eq!(terms("  tax  -- 2025 "), s(&["tax", "2025"]));
-    assert_eq!(terms("-- .."), [] as [std::string::String; 0]);
+    assert_eq!(Marks::terms("  tax  -- 2025 "), s(&["tax", "2025"]));
+    assert_eq!(Marks::terms("-- .."), [] as [std::string::String; 0]);
 }
 
 #[test]
@@ -21,11 +21,11 @@ fn queries_are_checked() {
 #[test]
 fn marked_snippets_split_into_runs() {
     assert_eq!(
-        split_marked("pay the \u{2}tax\u{3} by May"),
+        Marks::split_marked("pay the \u{2}tax\u{3} by May"),
         s(&["pay the ", "tax", " by May"])
     );
-    assert_eq!(split_marked("\u{2}Tax\u{3}"), s(&["", "Tax"]));
-    assert_eq!(split_marked("no match"), s(&["no match"]));
+    assert_eq!(Marks::split_marked("\u{2}Tax\u{3}"), s(&["", "Tax"]));
+    assert_eq!(Marks::split_marked("no match"), s(&["no match"]));
 }
 
 #[test]

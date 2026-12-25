@@ -34,10 +34,12 @@ impl HostileRemote for Path {
         let blob = self.put_object(&Object::Blob(vec![chunk]));
         let link = self.put_object(&Object::Chunk(b"../outside".to_vec()));
         let link = self.put_object(&Object::Blob(vec![link]));
-        let entry = |name: &str, mode, id| TreeEntry {
-            name: name.to_string(),
-            mode,
-            id,
+        let entry = |name: &str, mode, id| {
+            TreeEntry::build()
+                .name(name.to_string())
+                .mode(mode)
+                .id(id)
+                .done()
         };
         let inner = self.put_object(&Object::Tree(vec![entry("escaped", Mode::File, blob)]));
         let entries = match kind {
@@ -54,14 +56,16 @@ impl HostileRemote for Path {
         let head = self.join("refs/workspaces/main");
         let parent = fs::read_to_string(&head).unwrap();
         let parent = ObjectId::from_hex(parent.trim()).unwrap();
-        let commit = self.put_object(&Object::Commit(Commit {
-            tree,
-            parents: vec![parent],
-            message: "hostile".to_string(),
-            author: "peer".to_string(),
-            time: 1,
-            git: None,
-        }));
+        let commit = self.put_object(&Object::Commit(
+            Commit::build()
+                .tree(tree)
+                .parents(vec![parent])
+                .message("hostile".to_string())
+                .author("peer".to_string())
+                .time(1)
+                .git(None)
+                .done(),
+        ));
         fs::write(head, format!("{}\n", commit.to_hex())).unwrap();
     }
 }
@@ -70,9 +74,13 @@ impl HostileRemote for Path {
 fn a_hostile_tree_never_writes_outside_the_worktree() {
     property(gens::u8_range(0..=4), |_cx, kind| {
         let dir = TempDir::new("hostile");
-        let (a, b, bare) = (dir.0.join("a"), dir.0.join("b"), dir.0.join("bare"));
+        let (a, b, bare) = (
+            dir.value().join("a"),
+            dir.value().join("b"),
+            dir.value().join("bare"),
+        );
         fs::create_dir_all(&a).unwrap();
-        fs::create_dir_all(dir.0.join("outside")).unwrap();
+        fs::create_dir_all(dir.value().join("outside")).unwrap();
         ok(&a, &["init"]);
         write(&a.join("f"), "one\n");
         ok(&a, &["sync", "push", s(&bare)]);
@@ -80,8 +88,8 @@ fn a_hostile_tree_never_writes_outside_the_worktree() {
         bare.push_hostile_tree(kind);
         let pulled = run(&b, &["sync", "pull", s(&bare)]);
         prop_assert!(!pulled.status.success(), "a hostile tree {kind} was pulled");
-        prop_assert!(!dir.0.join("escaped").exists());
-        prop_assert!(!dir.0.join("outside/escaped").exists());
+        prop_assert!(!dir.value().join("escaped").exists());
+        prop_assert!(!dir.value().join("outside/escaped").exists());
         prop_assert!(!b.join(".GIT").exists() && !b.join(".git").exists());
         prop_assert!(!b.join(".speedrun/escaped").exists());
         prop_assert_eq!(read(&b.join("f")), "one\n");

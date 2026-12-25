@@ -34,6 +34,7 @@ use crate::vault::{host_name, HostKind, HostRecord};
 
 mod job;
 mod settings;
+mod status_line;
 
 /// A key, as the shell handles it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -84,11 +85,12 @@ pub enum Modal {
 }
 
 /// A line at the foot of the screen that goes away after a while.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, losos_fields::Fields)]
+#[fields(get(title, text), copy(tone))]
 pub struct Notice {
-    pub tone: Tone,
-    pub title: String,
-    pub text: String,
+    tone: Tone,
+    title: String,
+    text: String,
 }
 
 const NOTICE_FOR: Duration = Duration::from_secs(8);
@@ -114,28 +116,46 @@ pub enum Msg {
     },
 }
 
+#[derive(losos_fields::Fields)]
+#[fields(
+    get(
+        host,
+        form,
+        side_cursor,
+        scroll,
+        filter,
+        modal,
+        notice,
+        quit,
+        laid,
+        who
+    ),
+    copy(pane, focus),
+    set(now),
+    edit(host)
+)]
 pub struct App {
-    pub host: HostRecord,
+    host: HostRecord,
     transport: Arc<dyn Transport>,
-    pub panes: Vec<PaneId>,
-    pub res: Resources,
-    pub form: Form,
-    pub pane: PaneId,
-    pub focus: Focus,
-    pub side_cursor: usize,
-    pub cursor: usize,
-    pub scroll: usize,
+    panes: Vec<PaneId>,
+    res: Resources,
+    form: Form,
+    pane: PaneId,
+    focus: Focus,
+    side_cursor: usize,
+    cursor: usize,
+    scroll: usize,
     /// The sidebar's search, while it is open.
-    pub filter: Option<String>,
-    pub modal: Option<Modal>,
-    pub notice: Option<(Notice, Instant)>,
-    pub quit: bool,
+    filter: Option<String>,
+    modal: Option<Modal>,
+    notice: Option<(Notice, Instant)>,
+    quit: bool,
     /// Unix seconds to draw "ago" from; the clock when absent.
-    pub now: Option<f64>,
+    now: Option<f64>,
     /// What the last frame laid out: the pane's lines and rows, and how many
     /// lines the pane had room for.
-    pub(crate) laid: (Vec<Line>, usize),
-    pub(crate) body_rows: usize,
+    laid: (Vec<Line>, usize),
+    body_rows: usize,
     next_poll: Option<Instant>,
     /// While Mesh is open, ask for the edge again on this cadence so a
     /// gateway appearing or vanishing shows without a reload. The
@@ -146,15 +166,15 @@ pub struct App {
     pending: usize,
     /// The computer this runs on, when the screen may set it up.
     computer: Option<Computer>,
-    pub local: Local,
+    local: Local,
     /// Who `LosOS` Login says is signed in, once the box has said.
-    pub who: Option<String>,
+    who: Option<String>,
 }
 
 impl App {
     pub fn new(host: HostRecord, transport: Arc<dyn Transport>) -> App {
         let (tx, rx) = channel();
-        let panes = match host.kind {
+        let panes = match host.kind() {
             HostKind::Box => PaneId::BOX.to_vec(),
             HostKind::Edge => PaneId::EDGE.to_vec(),
         };
@@ -246,7 +266,7 @@ impl App {
 
     #[must_use]
     pub fn is_box(&self) -> bool {
-        self.host.kind == HostKind::Box
+        self.host.kind() == HostKind::Box
     }
 
     // ── Background work ──
@@ -344,15 +364,16 @@ impl App {
             } => {
                 match result {
                     Ok((settings, options)) => self.form.loaded(settings, options),
-                    Err(e) => self.form.load_error = Some(e),
+                    Err(e) => self.form.set_load_error(Some(e)),
                 }
                 if let Some(Some(status)) = first_status {
                     if status["state"] == "building" {
-                        self.form.job = status["job"].as_str().map(str::to_string);
-                        self.form.rebuild = Some(Rebuild {
-                            title: t("settings.form.joinedTitle"),
-                            message: message_or(&status, "settings.form.joinedMessage"),
-                        });
+                        self.form
+                            .set_job(status["job"].as_str().map(str::to_string));
+                        self.form.set_rebuild(Some(Rebuild::new(
+                            t("settings.form.joinedTitle"),
+                            message_or(&status, "settings.form.joinedMessage"),
+                        )));
                         self.poll_later();
                     }
                 }
@@ -360,11 +381,11 @@ impl App {
             Msg::Status(None) => self.poll_later(),
             Msg::Status(Some(status)) => self.on_status(&status),
             Msg::Applied(Ok(job)) => {
-                self.form.job = Some(job).filter(|j| !j.is_empty());
+                self.form.set_job(Some(job).filter(|j| !j.is_empty()));
                 self.poll_later();
             }
             Msg::Applied(Err(e)) => {
-                self.form.rebuild = None;
+                self.form.set_rebuild(None);
                 self.say(Tone::Crit, t("settings.form.didNotStart"), e);
             }
             Msg::Done { said, reload } => {
@@ -393,60 +414,21 @@ impl App {
         }
     }
 
-    fn on_status(&mut self, status: &Value) {
-        let job = status["job"].as_str();
-        if let (Some(job), Some(ours)) = (job, &self.form.job) {
-            if job != ours {
-                self.poll_later();
-                return;
-            }
-        }
-        match status["state"].as_str() {
-            Some("building" | "idle") => {
-                if status["state"] == "building" {
-                    self.form.rebuild = Some(Rebuild {
-                        title: t("settings.form.applyingYours"),
-                        message: message_or(status, "settings.form.buildingMessage"),
-                    });
-                }
-                self.poll_later();
-            }
-            state => {
-                self.form.job = None;
-                self.form.rebuild = None;
-                if state == Some("done") {
-                    self.say(
-                        Tone::Ok,
-                        t("settings.form.doneTitle"),
-                        message_or(status, "settings.form.doneMessage"),
-                    );
-                    self.load_settings(false);
-                } else {
-                    self.say(
-                        Tone::Crit,
-                        t("settings.form.failedTitle"),
-                        message_or(status, "settings.form.failedMessage"),
-                    );
-                }
-            }
-        }
-    }
-
     // ── What the screen shows ──
 
     #[must_use]
     pub fn ctx(&self) -> Ctx<'_> {
-        Ctx {
-            host: &self.host,
-            res: &self.res,
-            form: &self.form,
-            now: self.now.unwrap_or_else(|| {
+        Ctx::build()
+            .host(&self.host)
+            .res(&self.res)
+            .form(&self.form)
+            .now(self.now.unwrap_or_else(|| {
                 std::time::SystemTime::now()
                     .duration_since(std::time::UNIX_EPOCH)
                     .map_or(0.0, |d| d.as_secs_f64())
-            }),
-            local: &self.local,
-        }
+            }))
+            .local(&self.local)
+            .done()
     }
 
     #[must_use]
@@ -470,29 +452,9 @@ impl App {
 
     #[must_use]
     pub fn title(&self) -> String {
-        match (&self.form.saved, self.host.kind) {
-            (Some(s), HostKind::Box) => s.host_name.clone(),
-            _ => host_name(&self.host.url),
-        }
-    }
-
-    /// The header's status line.
-    #[must_use]
-    pub fn status(&self) -> (String, Tone) {
-        if let Some(r) = &self.form.rebuild {
-            return (r.title.clone(), Tone::Accent);
-        }
-        let read = if self.is_box() {
-            Read::Health
-        } else {
-            Read::EdgeOverview
-        };
-        match self.res.get(read) {
-            Resource::Loading => (t("home.header.checking"), Tone::Muted),
-            Resource::Ok(v) if !self.is_box() || v["ok"] == Value::Bool(true) => {
-                (t("home.header.answering"), Tone::Ok)
-            }
-            _ => (t("home.header.notAnswering"), Tone::Crit),
+        match (self.form.saved(), self.host.kind()) {
+            (Some(s), HostKind::Box) => s.host_name().clone(),
+            _ => host_name(self.host.url()),
         }
     }
 
@@ -506,11 +468,11 @@ impl App {
         if count > 0 && self.cursor >= count {
             self.cursor = count - 1;
         }
-        let first = lines.iter().position(|l| l.row == Some(self.cursor));
-        let last = lines.iter().rposition(|l| l.row == Some(self.cursor));
+        let first = lines.iter().position(|l| l.row() == Some(self.cursor));
+        let last = lines.iter().rposition(|l| l.row() == Some(self.cursor));
         if let (Some(first), Some(last)) = (first, last) {
             if first < self.scroll {
-                let first_row_line = lines.iter().position(|l| l.row.is_some());
+                let first_row_line = lines.iter().position(|l| l.row().is_some());
                 self.scroll = if Some(first) == first_row_line {
                     0
                 } else {
@@ -535,7 +497,7 @@ impl App {
     }
 
     fn ask_apply(&mut self) {
-        if !self.is_box() || !self.form.dirty() || self.form.rebuild.is_some() {
+        if !self.is_box() || !self.form.dirty() || self.form.rebuild().is_some() {
             return;
         }
         if !self.form.valid() {
@@ -543,15 +505,15 @@ impl App {
             return;
         }
         self.modal = Some(Modal::Confirm {
-            spec: ConfirmSpec {
-                title: t("tui.apply.title"),
-                body: vec![
+            spec: ConfirmSpec::build()
+                .title(t("tui.apply.title"))
+                .body(vec![
                     tr!("tui.apply.body", count = self.form.change_count()),
                     t("settings.applyBar.valid"),
-                ],
-                confirm: t("settings.applyBar.apply"),
-                cancel: t("tui.cancel"),
-            },
+                ])
+                .confirm(t("settings.applyBar.apply"))
+                .cancel(t("tui.cancel"))
+                .done(),
             then: Then::Apply,
         });
     }
@@ -560,15 +522,15 @@ impl App {
         let Some(body) = self.form.apply_body() else {
             return;
         };
-        self.form.rebuild = Some(Rebuild {
-            title: t("settings.form.applyingYours"),
-            message: t("settings.form.starting"),
-        });
+        self.form.set_rebuild(Some(Rebuild::new(
+            t("settings.form.applyingYours"),
+            t("settings.form.starting"),
+        )));
         self.spawn(move |t| {
             Msg::Applied(
                 t.mutate(Ask::SettingsApply, json!({ "text": body }))
                     .map(|ack| ack["job"].as_str().unwrap_or_default().to_string())
-                    .map_err(|p| p.message),
+                    .map_err(crate::problem::Problem::into_message),
             )
         });
     }
@@ -597,7 +559,7 @@ impl App {
     fn act(&mut self) {
         let model = self.model(80);
         let rows = model.rows();
-        let Some(control) = rows.get(self.cursor).and_then(|r| r.control.clone()) else {
+        let Some(control) = rows.get(self.cursor).and_then(|r| r.does().clone()) else {
             return;
         };
         if control.disabled() {
@@ -672,7 +634,7 @@ impl App {
             return;
         };
         let host = self.host.clone();
-        let device = self.local.device.clone();
+        let device = self.local.device().clone();
         self.modal = Some(Modal::Busy(t("ui.working")));
         self.spawn(move |transport| {
             let done = match service {
@@ -689,7 +651,7 @@ impl App {
                         device = &device
                     )
                 })
-                .map_err(|p| p.message);
+                .map_err(crate::problem::Problem::into_message);
             Msg::Computer {
                 said,
                 local: Some(local_state(&computer, &host)),
@@ -762,7 +724,7 @@ impl App {
                 self.ask_apply();
                 return;
             }
-            Key::Char('d') if self.form.dirty() && self.form.rebuild.is_none() => {
+            Key::Char('d') if self.form.dirty() && self.form.rebuild().is_none() => {
                 self.form.discard();
                 return;
             }
@@ -880,12 +842,12 @@ impl App {
 /// What the This computer pane shows, read from the keychain.
 fn local_state(computer: &Computer, host: &HostRecord) -> Local {
     let (cloud, git) = computer.status(host).unwrap_or_default();
-    Local {
-        available: true,
-        device: computer.device_name(None),
-        cloud,
-        git,
-    }
+    Local::build()
+        .available(true)
+        .device(computer.device_name(None))
+        .cloud(cloud)
+        .git(git)
+        .done()
 }
 
 fn message_or(status: &Value, key: &str) -> String {

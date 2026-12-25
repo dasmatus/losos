@@ -7,17 +7,30 @@ use losos_states::State;
 use serde::Serialize;
 
 /// What `GET /api/swarm` reports: where the engine stands and who is in it.
-#[derive(Clone, PartialEq, Eq, Serialize)]
+#[derive(Clone, PartialEq, Eq, Serialize, losos_fields::Fields)]
+#[fields(
+    get(
+        available,
+        state,
+        cluster,
+        managers,
+        worker_token,
+        manager_token,
+        nodes
+    ),
+    set(worker_token, nodes),
+    edit(state)
+)]
 #[serde(rename_all = "camelCase")]
 pub struct SwarmStatus {
-    pub available: bool,
-    pub state: State,
-    pub cluster: Option<String>,
-    pub advertise_addr: Option<String>,
-    pub managers: Vec<String>,
-    pub worker_token: Option<String>,
-    pub manager_token: Option<String>,
-    pub nodes: Vec<SwarmNode>,
+    available: bool,
+    state: State,
+    cluster: Option<String>,
+    advertise_addr: Option<String>,
+    managers: Vec<String>,
+    worker_token: Option<String>,
+    manager_token: Option<String>,
+    nodes: Vec<SwarmNode>,
 }
 
 impl SwarmStatus {
@@ -62,10 +75,10 @@ impl SwarmStatus {
             Swarm::Manager { cluster, join } => {
                 status.state = State::Manager;
                 status.cluster = Some(cluster);
-                status.managers = join.managers;
+                status.managers.clone_from(join.managers());
                 if include_tokens {
-                    status.worker_token = Some(join.worker_token);
-                    status.manager_token = Some(join.manager_token);
+                    status.worker_token = Some(join.worker_token().clone());
+                    status.manager_token = Some(join.manager_token().clone());
                 }
             }
             Swarm::Other { word } => status.state = word,

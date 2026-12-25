@@ -50,13 +50,13 @@ use routing::Routing;
 
 impl From<Refusal> for Fail {
     fn from(refusal: Refusal) -> Fail {
-        let status = match refusal.why {
+        let status = match refusal.why() {
             Why::Bad => StatusCode::UNPROCESSABLE_ENTITY,
             Why::Forbidden => StatusCode::FORBIDDEN,
             Why::Missing => StatusCode::NOT_FOUND,
             Why::Conflict => StatusCode::CONFLICT,
         };
-        Fail::new(status, refusal.message)
+        Fail::new(status, refusal.message())
     }
 }
 
@@ -127,5 +127,5 @@ pub fn routes(scope: actix_web::Scope) -> actix_web::Scope {
 /// After a push: open pull requests whose head moved are synchronised, and
 /// one whose head the base now contains was merged on someone's computer.
 pub fn after_push(state: &State, repo: &Repo, changed: &[(String, String, String)]) {
-    Pulls { state, repo }.after_push(changed);
+    Pulls::new(state, repo).after_push(changed);
 }

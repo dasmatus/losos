@@ -40,11 +40,11 @@ pub(super) async fn order(
     Json(req): Json<OrderReq>,
 ) -> Result<(StatusCode, Json<HardwareInvoice>), ApiError> {
     let market = market_tenant(&st, &req.auth).await?;
-    let order = NewHardwareOrder {
-        items: req.items,
-        ship: req.ship,
-        from: req.from,
-    };
+    let order = NewHardwareOrder::build()
+        .items(req.items)
+        .ship(req.ship)
+        .from(req.from)
+        .done();
     let invoice = market.order_hardware(&req.auth.appliance_id, order).await?;
     Ok((StatusCode::CREATED, Json(invoice)))
 }

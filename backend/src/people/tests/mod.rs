@@ -49,7 +49,7 @@ fn a_group_is_added_once_and_an_unknown_person_is_an_error() {
         before,
         "a second call wrote"
     );
-    assert_eq!(p.get("matus").unwrap().unwrap().groups, [ADMINS, OWNER]);
+    assert_eq!(*p.get("matus").unwrap().unwrap().groups(), [ADMINS, OWNER]);
     assert!(p.ensure_group("nobody", OWNER).is_err());
 }
 
@@ -63,7 +63,7 @@ fn the_first_admin_is_found_and_a_name_is_taken_once() {
     assert!(p.has_admin().unwrap());
     let who = p.get("matus").unwrap().unwrap();
     assert!(who.is_admin());
-    assert_eq!(who.display_name, "Matus");
+    assert_eq!(*who.display_name(), "Matus");
     assert!(p.add("matus", "", "", &s, &[]).is_err());
     assert!(p.get("nobody").unwrap().is_none());
 }

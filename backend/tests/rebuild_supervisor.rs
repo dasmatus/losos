@@ -4,6 +4,9 @@
 //! comparison keeps a stale watcher off the rebuild that replaced it. systemd
 //! is a scripted [`Units`]; asked for one verdict too many, it panics.
 
+#[path = "rebuild_supervisor/systemctl.rs"]
+mod systemctl;
+
 use assert_fs::TempDir;
 use losos_ctl::io_backend::{read_state, write_state, IoLosos, Paths};
 use losos_ctl::model::{Rebuild, RebuildState, State};
@@ -101,38 +104,41 @@ impl Output for Script {
 
 /// An appliance whose every path lives inside `dir`.
 fn appliance(dir: &TempDir) -> IoLosos {
-    IoLosos::new(Paths {
-        state_dir: dir.path().join("state"),
-        overrides_file: dir.path().join("overrides.nix"),
-        flake_ref: "/etc/nixos#install".to_string(),
-        config_dir: "/etc/nixos".into(),
-        options_file: "/etc/losos/options.json".into(),
-    })
+    IoLosos::new(
+        Paths::build()
+            .state_dir(dir.path().join("state"))
+            .overrides_file(dir.path().join("overrides.nix"))
+            .flake_ref("/etc/nixos#install".to_string())
+            .config_dir("/etc/nixos".into())
+            .options_file("/etc/losos/options.json".into())
+            .done(),
+    )
 }
 
 /// Put `job` on record in `state.json`, exactly as a queued rebuild leaves it.
 fn record(backend: &IoLosos, job: &str, state: RebuildState) {
     write_state(
-        &backend.paths.state_file(),
-        &State {
-            rebuild: Some(Rebuild {
-                job: job.to_string(),
-                state,
-                progress: 0,
-                message: QUEUED.to_string(),
-            }),
+        &backend.paths().state_file(),
+        &State::default()
+            .with_rebuild(Some(
+                Rebuild::build()
+                    .job(job.to_string())
+                    .state(state)
+                    .progress(0)
+                    .message(QUEUED.to_string())
+                    .done(),
+            ))
             // Irrelevant to rebuild supervision; the rest is a fresh box's.
-            claimed: true,
-            ..State::default()
-        },
+            .with_claimed(true),
     )
     .unwrap();
 }
 
 /// The rebuild `state.json` currently tracks.
 fn tracked(backend: &IoLosos) -> Rebuild {
-    read_state(&backend.paths.state_file())
-        .rebuild
+    read_state(&backend.paths().state_file())
+        .rebuild()
+        .clone()
         .expect("the state file lost its rebuild record")
 }
 
@@ -152,14 +158,14 @@ fn a_restarted_daemon_reattaches_to_the_rebuild_in_flight() {
     assert_eq!(script.tape().polled, [JOB, JOB]);
 
     let rb = tracked(&backend);
-    assert_eq!(rb.job, JOB);
+    assert_eq!(*rb.job(), JOB);
     assert_eq!(
-        rb.state,
+        rb.state(),
         RebuildState::Done,
         "without the re-attach the admin UI spins on 'building' for ever"
     );
-    assert_eq!(rb.progress, 100);
-    assert_eq!(rb.message, "rebuild complete");
+    assert_eq!(rb.progress(), 100);
+    assert_eq!(*rb.message(), "rebuild complete");
 }
 
 #[test]
@@ -177,8 +183,8 @@ fn a_settled_rebuild_is_not_reattached_to() {
             "{state:?} spawned a watcher"
         );
         assert!(script.tape().polled.is_empty(), "{state:?} was polled");
-        assert_eq!(tracked(&backend).state, state);
-        assert_eq!(tracked(&backend).message, QUEUED);
+        assert_eq!(tracked(&backend).state(), state);
+        assert_eq!(*tracked(&backend).message(), QUEUED);
     }
 }
 
@@ -207,14 +213,14 @@ fn a_reattached_watcher_reports_why_the_rebuild_failed() {
         .unwrap();
 
     let rb = tracked(&backend);
-    assert_eq!(rb.state, RebuildState::Failed);
-    assert_eq!(rb.progress, 0);
+    assert_eq!(rb.state(), RebuildState::Failed);
+    assert_eq!(rb.progress(), 0);
     // "exit 1" on its own tells nobody which expression blew up.
-    assert!(rb.message.contains("exit 1"), "{}", rb.message);
+    assert!(rb.message().contains("exit 1"), "{}", rb.message());
     assert!(
-        rb.message.contains("error: attribute 'foo' missing"),
+        rb.message().contains("error: attribute 'foo' missing"),
         "{}",
-        rb.message
+        rb.message()
     );
 }
 
@@ -229,14 +235,14 @@ fn a_superseded_watcher_cannot_overwrite_the_rebuild_that_replaced_it() {
     watch_unit(&backend, "job-a", &mut Script::polling([Poll::Done(0)]));
 
     let rb = tracked(&backend);
-    assert_eq!(rb.job, "job-b");
+    assert_eq!(*rb.job(), "job-b");
     assert_eq!(
-        rb.state,
+        rb.state(),
         RebuildState::Building,
         "a stale watcher marked the rebuild that replaced it complete"
     );
-    assert_eq!(rb.progress, 0);
-    assert_eq!(rb.message, QUEUED);
+    assert_eq!(rb.progress(), 0);
+    assert_eq!(*rb.message(), QUEUED);
 }
 
 #[test]
@@ -250,9 +256,9 @@ fn the_watcher_of_the_tracked_job_does_record_its_outcome() {
     watch_unit(&backend, "job-b", &mut Script::polling([Poll::Done(0)]));
 
     let rb = tracked(&backend);
-    assert_eq!(rb.job, "job-b");
-    assert_eq!(rb.state, RebuildState::Done);
-    assert_eq!(rb.progress, 100);
+    assert_eq!(*rb.job(), "job-b");
+    assert_eq!(rb.state(), RebuildState::Done);
+    assert_eq!(rb.progress(), 100);
 }
 
 #[test]
@@ -274,9 +280,9 @@ fn an_unreadable_unit_is_declared_lost_once_the_grace_window_runs_out() {
     assert_eq!(script.tape().pauses, MAX_UNKNOWN_POLLS);
 
     let rb = tracked(&backend);
-    assert_eq!(rb.state, RebuildState::Failed);
-    assert!(rb.message.contains("vanished"), "{}", rb.message);
-    assert!(rb.message.contains("apply again"), "{}", rb.message);
+    assert_eq!(rb.state(), RebuildState::Failed);
+    assert!(rb.message().contains("vanished"), "{}", rb.message());
+    assert!(rb.message().contains("apply again"), "{}", rb.message());
 }
 
 #[test]
@@ -300,7 +306,7 @@ fn one_readable_poll_resets_the_grace_window() {
         script.tape().polls.is_empty(),
         "the watcher gave up without the counter having been reset"
     );
-    assert_eq!(tracked(&backend).state, RebuildState::Failed);
+    assert_eq!(tracked(&backend).state(), RebuildState::Failed);
 }
 
 #[test]
@@ -309,24 +315,6 @@ fn a_systemctl_that_will_not_run_is_unknown_rather_than_a_wait() {
     // it resets the grace window on every poll, so a permanently broken
     // `systemctl` holds the rebuild at "building" until the box reboots.
     assert_eq!(classify_show(None), Poll::Unknown);
-}
-
-#[test]
-fn the_shapes_systemctl_actually_prints() {
-    // `systemctl show <unit> --value -p ActiveState -p ExecMainStatus`, as
-    // observed against a running systemd.
-    assert_eq!(classify_show(Some("active\n0\n")), Poll::Wait);
-    assert_eq!(classify_show(Some("failed\n1\n")), Poll::Done(1));
-    assert_eq!(classify_show(Some("failed\n100\n")), Poll::Done(100));
-    // A transient unit that exits 0 is garbage-collected immediately, and
-    // `systemctl show` answers for a unit it has never heard of exactly as it
-    // does for one that finished cleanly. Both really are a rebuild that ended
-    // in 0 here, which is why this is `Done` and not `Unknown` — and why the
-    // module refuses `--collect`, which would erase the failures too.
-    assert_eq!(classify_show(Some("inactive\n0\n")), Poll::Done(0));
-    // The property list cut short, or no output at all.
-    assert_eq!(classify_show(Some("active\n")), Poll::Unknown);
-    assert_eq!(classify_show(Some("")), Poll::Unknown);
 }
 
 #[test]
@@ -347,11 +335,11 @@ fn a_rebuild_that_will_not_start_is_recorded_failed_at_once() {
 
     let rb = tracked(&backend);
     assert_eq!(
-        rb.state,
+        rb.state(),
         RebuildState::Failed,
         "the UI would sit at 'building' with no watcher on the way"
     );
-    assert!(rb.message.contains("No such file"), "{}", rb.message);
+    assert!(rb.message().contains("No such file"), "{}", rb.message());
 }
 
 #[test]
@@ -368,5 +356,5 @@ fn a_started_rebuild_gets_a_watcher_on_its_own_unit() {
 
     assert_eq!(script.tape().launched, [JOB]);
     assert_eq!(script.tape().polled, [JOB, JOB, JOB]);
-    assert_eq!(tracked(&backend).state, RebuildState::Done);
+    assert_eq!(tracked(&backend).state(), RebuildState::Done);
 }

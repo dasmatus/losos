@@ -12,25 +12,27 @@ use super::{ChatError, Encoded as _, Service};
 /// One tool call that an agent turn already finished. Only completed calls
 /// reach the chat: the wire field carries `{ id, name, arguments }`, and the
 /// absence of the field means there were none.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, losos_fields::Fields)]
+#[fields(build)]
 pub struct AgentToolCall {
     /// The model's id for the call, used as a trace's secondary text.
-    pub id: String,
+    id: String,
     /// The tool that was called.
-    pub name: String,
+    name: String,
     /// The arguments exactly as the model wrote them, shown as code.
-    pub arguments: String,
+    arguments: String,
 }
 
 /// A new message of an agent's: the answer, and what led to it.
-#[derive(Debug, Clone, Copy)]
+#[derive(Debug, Clone, Copy, losos_fields::Fields)]
+#[fields(build)]
 pub struct AgentMessage<'a> {
     /// The answer.
-    pub text: &'a str,
+    text: &'a str,
     /// The model's reasoning, when there is any.
-    pub thinking: &'a str,
+    thinking: &'a str,
     /// Calls already finished in this turn.
-    pub tool_calls: &'a [AgentToolCall],
+    tool_calls: &'a [AgentToolCall],
 }
 
 impl AgentMessage<'_> {
@@ -69,16 +71,17 @@ impl AgentMessage<'_> {
 }
 
 /// The replacement and traces of an edited agent message.
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, losos_fields::Fields)]
+#[fields(build)]
 pub struct ThinkingEdit<'a> {
     /// The event the edit replaces.
-    pub event_id: &'a str,
+    event_id: &'a str,
     /// The answer shown in the edited message.
-    pub text: &'a str,
+    text: &'a str,
     /// The model's reasoning, when there is any.
-    pub thinking: &'a str,
+    thinking: &'a str,
     /// Calls already finished in this turn.
-    pub tool_calls: &'a [AgentToolCall],
+    tool_calls: &'a [AgentToolCall],
 }
 
 impl ThinkingEdit<'_> {

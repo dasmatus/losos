@@ -22,24 +22,24 @@ impl Market {
     ) -> BTreeMap<(String, String), WalletView> {
         let mut views: BTreeMap<(String, String), WalletView> = BTreeMap::new();
         for m in work
-            .meters
+            .meters()
             .values()
-            .filter(|m| m.state != MeterState::Lapsed)
+            .filter(|m| m.state() != MeterState::Lapsed)
         {
-            let Some(w) = &m.wallet else { continue };
-            let key = (m.network.clone(), w.clone());
+            let Some(w) = m.wallet() else { continue };
+            let key = (m.network().clone(), w.clone());
             if views.contains_key(&key) {
                 continue;
             }
             let owes = m
-                .taps
+                .taps()
                 .iter()
-                .filter_map(|t| work.taps.get(t))
-                .any(|t| !t.done && t.accrued_e6 >= E6);
+                .filter_map(|t| work.taps().get(t))
+                .any(|t| !t.done() && t.accrued_e6() >= E6);
             if !owes {
                 continue;
             }
-            match self.wallet(&m.network, w, true).await {
+            match self.wallet(m.network(), w, true).await {
                 Ok(v) => {
                     views.insert(key, v);
                 }
@@ -62,9 +62,9 @@ impl Market {
     ) -> Vec<SentCall> {
         let usdc = &self.opts.usdc;
         let mut sent: Vec<(String, bool, meter::Sent)> = Vec::new();
-        for c in &usdc.chains {
-            let network = c.network.key;
-            let (every, at) = match c.network.family {
+        for c in usdc.chains() {
+            let network = c.network().key();
+            let (every, at) = match c.network().family() {
                 Family::Solana => (meter::SOLANA_SETTLE_EVERY_SECS, 0),
                 Family::Evm => (meter::EVM_SETTLE_EVERY_SECS, meter::EVM_SETTLE_AT),
             };
@@ -73,29 +73,29 @@ impl Market {
                 .filter(|((n, _), _)| n == network)
                 .map(|((_, w), v)| (w.clone(), *v))
                 .collect();
-            for d in meter::due(work, now, network, every, at, &by_wallet) {
-                let replace = reads.stale_settles.contains(&d.tap);
-                let Some(wallet) = wallet_of(work, &d.tap) else {
+            for d in meter::MeterDue::due(work, now, network, every, at, &by_wallet) {
+                let replace = reads.stale_settles().contains(d.tap());
+                let Some(wallet) = wallet_of(work, d.tap()) else {
                     continue;
                 };
                 match chain
-                    .settle(network, wallet, &d.tap, d.amount, replace)
+                    .settle(network, wallet, d.tap(), d.amount(), replace)
                     .await
                 {
                     Ok(tx) => {
-                        tracing::info!(target: Action::Market.target(), "tap {}: settling {} as {tx}", d.tap, d.amount);
+                        tracing::info!(target: Action::Market.target(), "tap {}: settling {} as {tx}", d.tap(), d.amount());
                         sent.push((
-                            d.tap.clone(),
+                            d.tap().clone(),
                             true,
-                            meter::Sent {
-                                amount: d.amount,
-                                tx,
-                                sent_at: now,
-                            },
+                            meter::Sent::build()
+                                .amount(d.amount())
+                                .tx(tx)
+                                .at(now)
+                                .done(),
                         ));
                     }
                     Err(e) => {
-                        tracing::warn!(target: Action::Market.target(), "tap {}: settle of {}: {e}", d.tap, d.amount);
+                        tracing::warn!(target: Action::Market.target(), "tap {}: settle of {}: {e}", d.tap(), d.amount());
                     }
                 }
             }
@@ -104,7 +104,7 @@ impl Market {
                 .into_iter()
                 .filter(|t| !answering.contains(t))
             {
-                let replace = reads.stale_closes.contains(&tap);
+                let replace = reads.stale_closes().contains(&tap);
                 let Some(wallet) = wallet_of(work, &tap) else {
                     continue;
                 };
@@ -114,11 +114,7 @@ impl Market {
                         sent.push((
                             tap.clone(),
                             false,
-                            meter::Sent {
-                                amount: 0,
-                                tx,
-                                sent_at: now,
-                            },
+                            meter::Sent::build().amount(0).tx(tx).at(now).done(),
                         ));
                     }
                     Err(e) => {
@@ -138,11 +134,11 @@ impl Market {
         let mut state = self.state.lock().await;
         let mut next = state.clone();
         for (id, settle, s) in sent {
-            if let Some(t) = next.taps.taps.get_mut(&id) {
+            if let Some(t) = next.taps.taps_mut().get_mut(&id) {
                 if settle {
-                    t.settle = Some(s);
+                    t.set_settle(Some(s));
                 } else {
-                    t.close = Some(s);
+                    t.set_close(Some(s));
                 }
             }
         }

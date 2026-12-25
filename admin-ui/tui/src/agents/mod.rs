@@ -17,6 +17,7 @@
 
 pub mod companion;
 pub mod jsonc;
+mod launch;
 pub mod mcp;
 mod settings_file;
 
@@ -88,18 +89,19 @@ pub enum Method {
 }
 
 /// One tool `LosOS` can put the companion in.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, losos_fields::Fields)]
+#[fields(get(id, name, programs), copy(kind))]
 pub struct Tool {
     /// What `losos agents install <id>` takes.
-    pub id: &'static str,
+    id: &'static str,
     /// What it is called on screen, as its makers write it.
-    pub name: &'static str,
-    pub kind: Kind,
+    name: &'static str,
+    kind: Kind,
     /// Programs on PATH that give it away; a plugin method runs the first.
-    pub programs: &'static [&'static str],
+    programs: &'static [&'static str],
     /// Folders that give it away when no program is on PATH.
-    pub dirs: &'static [Place],
-    pub method: Method,
+    dirs: &'static [Place],
+    method: Method,
 }
 
 /// Every tool `LosOS` knows, terminal programs first.
@@ -313,41 +315,8 @@ pub fn tool(id: &str) -> Option<&'static Tool> {
 /// How a tool starts the companion: this program, with these arguments.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Launch {
-    pub command: String,
-    pub args: Vec<String>,
-}
-
-impl Launch {
-    /// `losos mcp --host <url>`, by the program's full path: a desktop app
-    /// is started with whatever PATH the desktop has, which is often not
-    /// the shell's.
-    #[must_use]
-    pub fn for_host(program: &str, url: &str) -> Launch {
-        Launch {
-            command: program.to_string(),
-            args: vec!["mcp".into(), "--host".into(), url.into()],
-        }
-    }
-
-    /// The entry in a tool's settings.
-    fn entry(&self, shape: Shape) -> Value {
-        match shape {
-            Shape::Plain => json!({ "command": self.command, "args": self.args }),
-            Shape::Typed(kind) => {
-                json!({ "type": kind, "command": self.command, "args": self.args })
-            }
-            Shape::Opencode => {
-                let mut command = vec![self.command.clone()];
-                command.extend(self.args.iter().cloned());
-                json!({ "type": "local", "command": command, "enabled": true })
-            }
-        }
-    }
-
-    /// The `mcpServers` a plugin or extension carries.
-    fn servers(&self) -> Value {
-        json!({ NAME: { "command": self.command, "args": self.args } })
-    }
+    command: String,
+    args: Vec<String>,
 }
 
 /// Is this settings entry one the companion wrote? Its program is a
@@ -370,9 +339,10 @@ fn is_ours(entry: &Value) -> bool {
 
 /// The computer as far as the AI tools go: its environment, its home
 /// folder and the programs on its PATH.
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, losos_fields::Fields)]
+#[fields(get, new)]
 pub struct Desk {
-    pub env: HashMap<String, String>,
+    env: HashMap<String, String>,
 }
 
 impl Desk {
@@ -526,13 +496,14 @@ fn file_name(program: &Path) -> String {
 }
 
 /// A tool found on this computer.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, losos_fields::Fields)]
+#[fields(get, build)]
 pub struct Found {
-    pub tool: &'static Tool,
+    tool: &'static Tool,
     /// The program a plugin method runs, when one is on PATH.
-    pub program: Option<PathBuf>,
+    program: Option<PathBuf>,
     /// The companion is in it now.
-    pub installed: bool,
+    installed: bool,
 }
 
 impl Found {
@@ -633,12 +604,13 @@ impl Desk {
 }
 
 /// What [`install`] or [`remove`] did.
-#[derive(Debug, Clone, PartialEq, Eq, Default)]
+#[derive(Debug, Clone, PartialEq, Eq, Default, losos_fields::Fields)]
+#[fields(get)]
 pub struct Done {
     /// The settings files it changed, or the tool's own command changed.
-    pub changed: Vec<PathBuf>,
+    changed: Vec<PathBuf>,
     /// Where the copies of them went.
-    pub backups: Vec<PathBuf>,
+    backups: Vec<PathBuf>,
 }
 
 /// Copy `file` under `backups/<tool>/` before anything changes it.
@@ -881,7 +853,7 @@ pub fn install(desk: &Desk, found: &Found, launch: &Launch) -> Result<Done> {
                 let file = desk.path(trust)?;
                 let text = read_or_empty(&file)?;
                 let new = jsonc::upsert(&text, &[], &trusted(&root), &Value::from(TRUST_FOLDER))
-                    .map_err(|e| read_problem(&file, &e.0))?;
+                    .map_err(|e| read_problem(&file, e.value()))?;
                 if new != text {
                     back_up(desk, tool, &file, &mut done)?;
                     SettingsFile::write(&file, &new)?;
@@ -921,7 +893,7 @@ fn install_json(
         Err(e) => return Err(read_problem(&file, &e.to_string())),
     };
     if let Some(entry) =
-        jsonc::get(&text, container, NAME).map_err(|e| read_problem(&file, &e.0))?
+        jsonc::get(&text, container, NAME).map_err(|e| read_problem(&file, e.value()))?
     {
         if !is_ours(&entry) {
             return Err(Problem::new(
@@ -935,7 +907,7 @@ fn install_json(
         }
     }
     let new = jsonc::upsert(&text, container, NAME, &launch.entry(shape))
-        .map_err(|e| read_problem(&file, &e.0))?;
+        .map_err(|e| read_problem(&file, e.value()))?;
     back_up(desk, tool, &file, done)?;
     SettingsFile::write(&file, &new)?;
     done.changed.push(file);
@@ -1013,7 +985,7 @@ pub fn remove(desk: &Desk, found: &Found) -> Result<Done> {
                 let file = desk.path(trust)?;
                 let text = read_or_empty(&file)?;
                 if let Some(new) = jsonc::remove(&text, &[], &trusted(&root))
-                    .map_err(|e| read_problem(&file, &e.0))?
+                    .map_err(|e| read_problem(&file, e.value()))?
                 {
                     back_up(desk, tool, &file, &mut done)?;
                     // A list the companion started, and left empty, goes.
@@ -1033,12 +1005,12 @@ pub fn remove(desk: &Desk, found: &Found) -> Result<Done> {
             let Ok(text) = std::fs::read_to_string(&file) else {
                 return Ok(done);
             };
-            match jsonc::get(&text, container, NAME).map_err(|e| read_problem(&file, &e.0))? {
+            match jsonc::get(&text, container, NAME).map_err(|e| read_problem(&file, e.value()))? {
                 Some(entry) if is_ours(&entry) => {}
                 _ => return Ok(done),
             }
             if let Some(new) =
-                jsonc::remove(&text, container, NAME).map_err(|e| read_problem(&file, &e.0))?
+                jsonc::remove(&text, container, NAME).map_err(|e| read_problem(&file, e.value()))?
             {
                 back_up(desk, tool, &file, &mut done)?;
                 SettingsFile::write(&file, &new)?;

@@ -8,15 +8,16 @@ use serde_json::{json, Value};
 /// Where the model is: `LOSOS_REVIEWER_URL`, `LOSOS_REVIEWER_MODEL`,
 /// `LOSOS_REVIEWER_CONTEXT`, which `modules/repos.nix` sets from
 /// `losos.builder.*` when Build with AI is on. No URL, no reviewer.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, losos_fields::Fields)]
+#[fields(get, with(model), build)]
 pub struct Config {
-    pub url: String,
-    pub model: String,
-    pub context: u32,
+    url: String,
+    model: String,
+    context: u32,
     /// `curl`.
-    pub curl: String,
+    curl: String,
     /// Reason before a written answer (`LOSOS_AI_THINKING`).
-    pub thinking: bool,
+    thinking: bool,
 }
 
 /// Why there is no model to review with.

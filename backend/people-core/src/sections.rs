@@ -13,21 +13,22 @@ use serde::Deserialize;
 use crate::person::Person;
 
 /// `backend/sections.json`.
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, losos_fields::Fields)]
+#[fields(get(sections, private, guests, speech, edge, routes))]
 pub struct SectionTable {
     /// The group that reads every section and changes none.
-    pub viewers: String,
-    pub sections: Vec<String>,
+    viewers: String,
+    sections: Vec<String>,
     /// Sections the viewers do not read: reports and who is muted.
-    pub private: Vec<String>,
+    private: Vec<String>,
     /// The `signed-in` routes that change something and that a guest may
     /// still call.
-    pub guests: Vec<String>,
+    guests: Vec<String>,
     /// The routes a muted person may not call.
-    pub speech: Vec<String>,
+    speech: Vec<String>,
     /// The sections a managing company edge reaches.
-    pub edge: Vec<String>,
-    pub routes: BTreeMap<String, String>,
+    edge: Vec<String>,
+    routes: BTreeMap<String, String>,
 }
 
 impl SectionTable {
@@ -64,10 +65,10 @@ impl SectionTable {
             "public" | "signed-in" => true,
             "admin" | "internal" => false,
             named => {
-                person.groups.contains(&format!("losos-{named}"))
+                person.groups().contains(&format!("losos-{named}"))
                     || (method.eq_ignore_ascii_case("GET")
                         && !self.private.iter().any(|private| private == named)
-                        && person.groups.contains(&self.viewers))
+                        && person.groups().contains(&self.viewers))
             }
         }
     }

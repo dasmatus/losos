@@ -27,10 +27,10 @@ impl Head {
 fn a_request_is_read_with_room_for_its_data() {
     let write = Head::read(1, 1, 4096, 8192);
     assert_eq!(
-        (write.work, write.forced, write.cookie),
+        (write.work(), write.forced(), write.cookie()),
         (Work::Write, true, 77)
     );
-    assert_eq!(write.data.len(), 8192);
+    assert_eq!(write.data().len(), 8192);
     assert_eq!(write.places(16 * 4096), Ok(vec![1, 2]));
     let trim = Head::read(0, 4, 0, 4096);
     assert_eq!(trim.blocks(4096), Ok(vec![(0, Vec::new())]));
@@ -71,7 +71,7 @@ fn a_reply_carries_data_or_an_error() {
 #[test]
 fn a_client_is_told_the_disk_or_let_go() {
     assert_eq!(Export::greeting(), b"NBDMAGICIHAVEOPT\x00\x03");
-    let disk = Export { bytes: 65536 };
+    let disk = Export::new(65536);
     let (name, next) = disk.answer(3, 1).expect("export name");
     assert_eq!((name.len(), next), (10, Next::Requests));
     assert_eq!(disk.answer(1, 1).expect("with zeros").0.len(), 134);

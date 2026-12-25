@@ -7,14 +7,15 @@ use anyhow::ensure;
 
 use crate::clock::Clock as _;
 use crate::link::Link;
-use crate::message::{Reply, Request};
+use crate::message::{Message, Reply, Request};
 use crate::options::Options;
 use crate::placing::{Places, Reach};
 use crate::record::Record;
 
 /// Another box is making a volume of the same name right now.
-#[derive(Debug, PartialEq, Eq)]
-pub struct Clash(pub(crate) String);
+#[derive(Debug, PartialEq, Eq, losos_fields::Fields)]
+#[fields(names(said), new)]
+pub struct Clash(String);
 
 impl core::fmt::Display for Clash {
     fn fmt(&self, out: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
@@ -70,13 +71,13 @@ impl<Way: Reach> Places<Way> {
         // Made before with as many copies, one would be on a box that did
         // answer. An empty volume must never stand in for that one.
         ensure!(
-            silent.len() < options.copies.unwrap_or(1),
+            silent.len() < options.copies().unwrap_or(1),
             "{name} may be on a box that does not answer: {}. Switch it on, unpair it, or \
              ask for more copies than there are such boxes",
             silent.join(", ")
         );
         let made = self.claim(full, options).await?;
-        tracing::info!("{full}: made, with copies on {}", made.boxes.join(", "));
+        tracing::info!("{full}: made, with copies on {}", made.boxes().join(", "));
         Ok(())
     }
 
@@ -87,7 +88,7 @@ impl<Way: Reach> Places<Way> {
         let (blocks, copies) = (options.new_blocks(), options.new_copies());
         let made = self.create(full, blocks, copies).await?;
         let alone = match self.find(full).await {
-            Ok((there, _)) => there.is_some_and(|there| there.id == made.id),
+            Ok((there, _)) => there.is_some_and(|there| *there.id() == *made.id()),
             Err(_) => false,
         };
         if !alone {
@@ -102,12 +103,12 @@ impl<Way: Reach> Places<Way> {
 
     /// Whether no box that answers lacks its copy of the volume.
     async fn is_whole(&self, record: &Record) -> bool {
-        let asks = record.boxes.iter().map(|at| async {
-            let name = record.name.clone();
+        let asks = record.boxes().iter().map(|at| async {
+            let name = record.name().clone();
             let answer = self.link(at).ask_soon(Request::Find { name }).await;
-            match answer.map(|answer| answer.head) {
+            match answer.map(Message::into_head) {
                 Ok(Reply::Found { state }) => {
-                    state.is_some_and(|state| state.record.id == record.id)
+                    state.is_some_and(|state| *state.record().id() == *record.id())
                 }
                 _ => true,
             }

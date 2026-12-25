@@ -19,18 +19,19 @@ mod signal;
 mod socket;
 mod start;
 
-#[derive(Clone)]
+#[derive(Clone, losos_fields::Fields)]
+#[fields(get(commands, resolve, ffmpeg), build)]
 pub struct State {
-    pub commands: mpsc::Sender<Command>,
-    pub resolve: Arc<dyn Resolve>,
+    commands: mpsc::Sender<Command>,
+    resolve: Arc<dyn Resolve>,
     /// Who is in a room, asked of the homeserver with the person's token.
-    pub rooms: Arc<dyn super::rooms::Rooms>,
+    rooms: Arc<dyn super::rooms::Rooms>,
     /// The ffmpeg podcast mode streams through; none turns streaming off.
-    pub ffmpeg: Option<std::path::PathBuf>,
+    ffmpeg: Option<std::path::PathBuf>,
     /// The edge that makes guest links; none, and there are no guests.
-    pub edge: Option<Arc<super::guests::Edge>>,
+    edge: Option<Arc<super::guests::Edge>>,
     /// The GraphQL API's schema ([`graph::Caller::schema`]).
-    pub graph: losos_graph::Schema,
+    graph: losos_graph::Schema,
 }
 
 impl State {

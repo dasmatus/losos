@@ -12,18 +12,18 @@ impl Service {
     /// account was enabled or made again since.
     pub(super) fn live(&self, token: &Token, now: u64) -> Option<(Session, Person)> {
         let session = self
-            .store
+            .store()
             .find(token, now)
             .inspect_err(|e| tracing::error!(error = %e, "reading a session"))
             .ok()
             .flatten()?;
         let person = self
-            .people
-            .holding(&session.name, session.created)
+            .people()
+            .holding(session.name(), session.created())
             .inspect_err(|e| tracing::error!(error = %e, "reading the people file"))
             .ok()?;
         if person.is_none() {
-            if let Err(e) = self.store.end(token) {
+            if let Err(e) = self.store().end(token) {
                 tracing::error!(error = %e, "ending a session");
             }
         }

@@ -14,9 +14,11 @@ use crate::{Chat, Contact, Error, Transport, Users};
 /// What every chat operation on one person's own profile does. Each takes
 /// the bridge for itself: simplex-chat has one active user, so two at once
 /// would answer for each other's.
+#[derive(losos_fields::Fields)]
+#[fields(get)]
 pub struct Bridge<Wire: Transport, Kept: Users> {
-    pub(crate) transport: Wire,
-    pub(crate) users: Kept,
+    transport: Wire,
+    users: Kept,
 }
 
 impl<Wire: Transport, Kept: Users> Bridge<Wire, Kept> {
@@ -32,7 +34,7 @@ impl<Wire: Transport, Kept: Users> Bridge<Wire, Kept> {
     pub fn contacts(&mut self, person: &str, shown_name: &str) -> Result<Vec<Contact>, Error> {
         let user_id = self.active_user(person, shown_name)?;
         let resp = self.user_cmd(user_id, &format!("/_contacts {user_id}"), &["contactsList"])?;
-        Reply(&resp).contacts()
+        Reply::new(&resp).contacts()
     }
 
     /// The person's contacts and groups in their own `SimpleX` profile.
@@ -45,17 +47,19 @@ impl<Wire: Transport, Kept: Users> Bridge<Wire, Kept> {
             self.user_cmd(user_id, &format!("/_contacts {user_id}"), &["contactsList"])?;
         let groups_resp =
             self.user_cmd(user_id, &format!("/_groups {user_id}"), &["groupsList"])?;
-        let mut chats = Reply(&contacts_resp)
+        let mut chats = Reply::new(&contacts_resp)
             .contacts()?
             .into_iter()
-            .map(|contact| Chat {
-                kind: "contact".into(),
-                id: contact.id,
-                name: contact.name,
-                ready: contact.ready,
+            .map(|contact| {
+                Chat::build()
+                    .kind("contact".into())
+                    .id(contact.id())
+                    .name(contact.name().clone())
+                    .ready(contact.ready())
+                    .done()
             })
             .collect::<Vec<_>>();
-        chats.extend(Reply(&groups_resp).groups()?);
+        chats.extend(Reply::new(&groups_resp).groups()?);
         Ok(chats)
     }
 
@@ -67,7 +71,7 @@ impl<Wire: Transport, Kept: Users> Bridge<Wire, Kept> {
             return Err(Error::Invalid("person must not be empty".into()));
         }
         let mut users = UserMap::load(&self.users)?;
-        if let Some(user_id) = users.0.get(person).copied() {
+        if let Some(user_id) = users.value().get(person).copied() {
             return Ok(user_id);
         }
         let payload = serde_json::to_string(&json!({
@@ -75,14 +79,14 @@ impl<Wire: Transport, Kept: Users> Bridge<Wire, Kept> {
             "pastTimestamp": false,
         }))
         .map_err(|_| Error::SimpleX("json".into()))?;
-        let resp = Answer(self.transport.call(&format!("/_create user {payload}"))?)
+        let resp = Answer::new(self.transport.call(&format!("/_create user {payload}"))?)
             .expect(&["activeUser"])?;
         let user_id = resp
             .get("user")
             .and_then(|user| user.get("userId"))
             .and_then(Value::as_i64)
             .ok_or_else(|| Error::SimpleX("no user id in answer".into()))?;
-        users.0.insert(person.to_string(), user_id);
+        users.value_mut().insert(person.to_string(), user_id);
         users.keep(&self.users)?;
         Ok(user_id)
     }
@@ -94,7 +98,7 @@ impl<Wire: Transport, Kept: Users> Bridge<Wire, Kept> {
         cmd: &str,
         wanted: &[&str],
     ) -> Result<Value, Error> {
-        Answer(self.transport.call(&format!("/_user {user_id}"))?).expect(&["activeUser"])?;
-        Answer(self.transport.call(cmd)?).expect(wanted)
+        Answer::new(self.transport.call(&format!("/_user {user_id}"))?).expect(&["activeUser"])?;
+        Answer::new(self.transport.call(cmd)?).expect(wanted)
     }
 }

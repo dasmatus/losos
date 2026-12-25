@@ -6,10 +6,11 @@ use alloc::string::{String, ToString};
 /// A loopback service's URL split into the socket address and the request
 /// path. Only `http://host:port/path` is accepted: an `https://` here would
 /// be a configuration error worth failing loudly on.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, losos_fields::Fields)]
+#[fields(get)]
 pub struct LoginEndpoint {
-    pub addr: String,
-    pub path: String,
+    addr: String,
+    path: String,
 }
 
 impl LoginEndpoint {

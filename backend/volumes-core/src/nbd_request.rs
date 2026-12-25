@@ -34,16 +34,17 @@ pub enum Errno {
 }
 
 /// One request, read whole.
-#[derive(Debug)]
+#[derive(Debug, losos_fields::Fields)]
+#[fields(get(forced, cookie, data), copy(work), edit(data))]
 pub struct Asked {
-    pub work: Work,
+    work: Work,
     /// Whether a write must be on the copies before it is answered.
-    pub forced: bool,
-    pub cookie: u64,
+    forced: bool,
+    cookie: u64,
     offset: u64,
     len: u32,
     /// A write's bytes, which follow its head.
-    pub data: Vec<u8>,
+    data: Vec<u8>,
 }
 
 impl Work {

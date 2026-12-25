@@ -7,7 +7,9 @@ use losos_page::i18n::{Messages, Var};
 use losos_page::ui::{self, Size, Variant};
 
 /// The reserve the box reported, in bytes: `None` when it did not say.
-pub(super) struct Reserve(pub(super) Option<u64>);
+#[derive(losos_fields::Fields)]
+#[fields(names(bytes), get, new)]
+pub(super) struct Reserve(Option<u64>);
 
 impl Reserve {
     /// Some space is still held back.
@@ -54,7 +56,7 @@ impl Reserve {
             "{} {}",
             m.tv(
                 "panes.storage.dialogAdds",
-                &[("size", Var::Text(format::bytes_1024(m.locale, self.0)))]
+                &[("size", Var::Text(format::bytes_1024(m.locale(), self.0)))]
             ),
             m.t("panes.storage.dialogTail")
         );

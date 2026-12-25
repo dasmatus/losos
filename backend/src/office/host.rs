@@ -9,6 +9,7 @@ use super::refusal::Refusal;
 use super::store::DirStore;
 use crate::cloud::graph::{Asker, Door, Endpoint};
 use actix_web::{web, App, HttpRequest, HttpResponse, HttpServer};
+use std::future::ready;
 use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -57,7 +58,9 @@ impl Host {
                 .route("/office/api/open", web::post().to(actix::open_handler))
                 .route(
                     "/office/api/extensions",
-                    web::get().to(actix::extensions_handler),
+                    web::get().to(|req, sessions: web::Data<Sessions>| {
+                        ready(actix::Extensions::extensions_handler(&req, &sessions))
+                    }),
                 )
                 .route(
                     "/office/api/import/prepare",

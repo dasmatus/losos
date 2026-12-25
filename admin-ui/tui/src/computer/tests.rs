@@ -68,11 +68,11 @@ struct OldBox;
 
 impl Transport for OldBox {
     fn request(&self, _method: &str, _path: &str, _body: serde_json::Value) -> Result<Answer> {
-        Ok(Answer {
-            status: 404,
-            body: serde_json::json!({ "error": "no such route" }),
-            sealed: false,
-        })
+        Ok(Answer::build()
+            .status(404)
+            .body(serde_json::json!({ "error": "no such route" }))
+            .sealed(false)
+            .done())
     }
 }
 
@@ -81,8 +81,8 @@ fn an_older_box_is_named_as_the_reason() {
     crate::i18n::with_locale(crate::i18n::Locale::En, || {
         for service in [Service::Cloud, Service::Repos] {
             let refused = service.mint(&OldBox, "laptop").unwrap_err();
-            assert_eq!(refused.code, "losos::box");
-            assert!(refused.message.contains("older"), "{}", refused.message);
+            assert_eq!(refused.code(), "losos::box");
+            assert!(refused.message().contains("older"), "{}", refused.message());
         }
     });
 }

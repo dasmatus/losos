@@ -20,7 +20,7 @@ pub(crate) fn sample() -> Settings {
 fn overrides_match_the_web_uis_lines() {
     let mut s = sample();
     s.host_name = "a\"b${c}".into();
-    let body = build_overrides_nix(
+    let body = OverridesFile::build_overrides_nix(
         &s,
         &[
             ("upgradeFlakeUri".into(), "\"github:x/y\"".into()),

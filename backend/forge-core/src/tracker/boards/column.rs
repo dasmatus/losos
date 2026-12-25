@@ -5,12 +5,13 @@ use crate::tracker::Category;
 use alloc::string::String;
 
 /// A column as the cloud kept it.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, losos_fields::Fields)]
+#[fields(get(id, title), build)]
 pub struct Column {
-    pub id: i64,
-    pub title: String,
+    id: i64,
+    title: String,
     /// `open` or `closed`, when the board moved issues with its cards.
-    pub state: Option<String>,
+    state: Option<String>,
 }
 
 impl Column {
@@ -61,51 +62,11 @@ impl Column {
     ) -> Option<&'a WorkflowState> {
         let category = self.category(first);
         flow.iter()
-            .find(|s| s.name.eq_ignore_ascii_case(self.title.trim()))
+            .find(|s| s.name().eq_ignore_ascii_case(self.title.trim()))
             .or_else(|| WorkflowState::first(flow, category))
             .or_else(|| flow.first())
     }
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn columns_are_read_for_what_they_mean() {
-        let category_of = Column::category_of;
-        assert_eq!(category_of("Nápady", false, true), Category::Backlog);
-        assert_eq!(category_of("Up next", false, false), Category::Unstarted);
-        assert_eq!(category_of("Waiting", false, false), Category::Started);
-        assert_eq!(category_of("Anything", true, false), Category::Done);
-        assert_eq!(category_of("Erledigt", false, false), Category::Done);
-    }
-
-    #[test]
-    fn a_column_finds_its_state_by_name_then_by_meaning() {
-        let state = |id, name: &str, category| WorkflowState {
-            id,
-            project_id: 1,
-            name: name.into(),
-            category,
-            color: String::new(),
-            position: id,
-        };
-        let flow = [
-            state(1, "Backlog", Category::Backlog),
-            state(2, "Waiting", Category::Unstarted),
-            state(3, "Done", Category::Done),
-        ];
-        let found = |title: &str| {
-            let column = Column {
-                id: 1,
-                title: title.into(),
-                state: None,
-            };
-            column.state_in(&flow, false).map(|s| s.id)
-        };
-        assert_eq!(found(" waiting "), Some(2));
-        assert_eq!(found("Hotovo"), Some(3));
-        assert_eq!(found("Doing"), Some(1));
-    }
-}
+mod tests;

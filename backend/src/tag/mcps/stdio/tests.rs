@@ -15,17 +15,17 @@ impl Server {
         let path = dir.path().join("server");
         std::fs::write(&path, format!("#!/bin/sh\n{script}\n")).unwrap();
         std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o755)).unwrap();
-        let entry = McpEntry {
-            slug: "fake".into(),
-            display: "Fake".into(),
-            transport: Transport::Stdio {
+        let entry = McpEntry::build()
+            .slug("fake".into())
+            .display("Fake".into())
+            .transport(Transport::Stdio {
                 command: path.to_string_lossy().into_owned(),
                 args: Vec::new(),
-            },
-            enabled: true,
-            owner: "eva".into(),
-            granted: Vec::new(),
-        };
+            })
+            .enabled(true)
+            .owner("eva".into())
+            .granted(Vec::new())
+            .done();
         let session = StdioSession::open(&entry).unwrap();
         (Server { _dir: dir }, session)
     }

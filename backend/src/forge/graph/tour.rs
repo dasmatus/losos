@@ -9,10 +9,12 @@ use super::test_app::TestBox;
 use crate::forge::gitcmd::{FileChange, Signature};
 
 /// The box, and the fields that were asked of it.
+#[derive(losos_fields::Fields)]
+#[fields(get, edit(asked))]
 pub(super) struct Tour {
-    pub(super) on: TestBox,
-    pub(super) documents: Documents,
-    pub(super) asked: BTreeSet<String>,
+    on: TestBox,
+    documents: Documents,
+    asked: BTreeSet<String>,
 }
 
 impl Tour {
@@ -50,20 +52,17 @@ impl Tour {
 
     /// The branch `fix`, one commit ahead of `main`.
     pub(super) fn branch(&self) -> String {
-        let state = &self.on.state;
-        let dir = state.config.repo_path("eva", "notes");
-        state.git.run(&dir, &["branch", "fix", "main"]).unwrap();
-        let from = state.git.commit_of(&dir, "fix").unwrap();
-        let change = FileChange {
-            path: "docs/plan b.md",
-            bytes: Some(b"one\ntwo\n"),
-            message: "Write a plan",
-        };
-        let who = Signature {
-            name: "Eva".into(),
-            email: "eva@box.local".into(),
-        };
-        let git = &state.git;
+        let state = self.on.state();
+        let dir = state.config().repo_path("eva", "notes");
+        state.git().run(&dir, &["branch", "fix", "main"]).unwrap();
+        let from = state.git().commit_of(&dir, "fix").unwrap();
+        let change = FileChange::build()
+            .path("docs/plan b.md")
+            .bytes(Some(b"one\ntwo\n"))
+            .message("Write a plan")
+            .done();
+        let who = Signature::new("Eva".into(), "eva@box.local".into());
+        let git = state.git();
         git.write_file(&dir, "fix", from.as_deref(), &change, &who)
             .unwrap();
         git.commit_of(&dir, "fix").unwrap().unwrap()

@@ -18,7 +18,7 @@ impl Service<'_> {
         let path = "/_matrix/client/v3/joined_rooms";
         let answer = self.call_as(&self.user_id(name), "GET", path, None)?;
         let answer = answer.accepted()?;
-        let rooms = answer.body.get("joined_rooms").and_then(Value::as_array);
+        let rooms = answer.body().get("joined_rooms").and_then(Value::as_array);
         Ok(rooms
             .into_iter()
             .flatten()

@@ -3,7 +3,7 @@
 //! them (`docs/terminal-access.md`).
 
 use assert_fs::TempDir;
-use losos_access::{open_answer, seal_request, HostKey, Keyring, Request, SeededKey};
+use losos_access::{open_answer, HostKey, Keyring, Request, Seal, SeededKey};
 use std::fmt::Write as _;
 use std::io::{Read, Write};
 use std::net::{TcpListener, TcpStream};
@@ -159,17 +159,17 @@ struct Client<'a> {
 impl Client<'_> {
     fn seal(&self, method: &str, path: &str, body: serde_json::Value) -> (String, String) {
         let n = nonce();
-        let req = Request {
-            v: 1,
-            host: self.fingerprint.clone(),
-            token: self.token.clone(),
-            method: method.into(),
-            path: path.into(),
-            ts: losos_access::now_secs(),
-            nonce: n.clone(),
-            body,
-        };
-        (seal_request(self.key, &self.server, &req).unwrap(), n)
+        let req = Request::build()
+            .v(1)
+            .host(self.fingerprint.clone())
+            .token(self.token.clone())
+            .method(method.into())
+            .path(path.into())
+            .ts(losos_access::now_secs())
+            .nonce(n.clone())
+            .body(body)
+            .done();
+        (Seal::seal_request(self.key, &self.server, &req).unwrap(), n)
     }
 }
 
@@ -188,7 +188,7 @@ fn a_seeded_key_and_a_token_reach_the_api_and_nothing_else() {
         .unwrap()
         .keys()[0]
         .clone();
-    assert_eq!(server.fingerprint, fingerprint);
+    assert_eq!(*server.fingerprint(), fingerprint);
 
     // The web UI's view: one seeded key, no tokens, and the routes need the
     // Bearer like every other.
@@ -240,9 +240,9 @@ fn a_seeded_key_and_a_token_reach_the_api_and_nothing_else() {
         "the answer is in the clear"
     );
     let opened = open_answer(&owner, &server, answer.body.as_bytes()).unwrap();
-    assert_eq!(opened.nonce, n);
-    assert_eq!(opened.status, 200);
-    assert!(opened.body.is_object(), "{:?}", opened.body);
+    assert_eq!(*opened.nonce(), n);
+    assert_eq!(opened.status(), 200);
+    assert!(opened.body().is_object(), "{:?}", opened.body());
 
     // The same envelope again is a replay.
     assert_eq!(daemon.post_envelope(&sealed).status, 409);

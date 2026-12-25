@@ -11,13 +11,10 @@ use crate::trouble::Trouble;
 fn permit(name: &str, me: &Value, write: bool, args: &Value) -> Result<(), Trouble> {
     let dir = assert_fs::TempDir::new().unwrap();
     let file = GrantFile::at(dir.path());
-    let grants = Grants {
-        write,
-        ..Grants::default()
-    };
+    let grants = Grants::default().with_write(write);
     file.set("ada", grants).unwrap();
     let tools = Tool::all();
-    let tool = tools.iter().find(|tool| tool.name == name).unwrap();
+    let tool = tools.iter().find(|tool| tool.name() == name).unwrap();
     Local::of(me, args, &file)?.permit(tool)
 }
 
@@ -60,10 +57,13 @@ fn a_persons_own_token_needs_no_grant() {
 #[test]
 fn the_removal_asks_for_its_confirmation() {
     let tools = Tool::all();
-    let remove = tools.iter().find(|tool| tool.name == "mcp_remove").unwrap();
+    let remove = tools
+        .iter()
+        .find(|tool| tool.name() == "mcp_remove")
+        .unwrap();
     assert_eq!(
-        remove.schema["properties"]["confirm"]["const"],
+        remove.schema()["properties"]["confirm"]["const"],
         "mcp_remove"
     );
-    assert_eq!(remove.schema["required"], json!(["slug", "confirm"]));
+    assert_eq!(remove.schema()["required"], json!(["slug", "confirm"]));
 }

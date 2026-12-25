@@ -3,7 +3,7 @@ use crate::spikes::{Process, Resource, Threshold};
 use alloc::vec;
 
 fn tracker(resource: Resource, percent: u64, secs: u64) -> Tracker {
-    Tracker::new(resource, Threshold { percent, secs }, |stretch| {
+    Tracker::new(resource, Threshold::new(percent, secs), |stretch| {
         stretch.step.clone()
     })
 }
@@ -15,11 +15,11 @@ fn a_short_high_is_no_spike_and_a_long_one_keeps_its_peak() {
         memory.sample(percent, "Downloading", None);
     }
     assert_eq!(memory.clone().finish(), [] as [Stretch; 0]);
-    let nix = Process {
-        name: "nix".into(),
-        rss_mib: 3000,
-        cpu_percent: 100,
-    };
+    let nix = Process::build()
+        .name("nix".into())
+        .rss_mib(3000)
+        .cpu_percent(100)
+        .done();
     for percent in [91, 97, 93, 92, 10] {
         let top = memory.wants_top(percent).then(|| vec![nix.clone()]);
         memory.sample(percent, "Installing the system", top);

@@ -11,37 +11,40 @@ use serde::{Deserialize, Serialize};
 use super::{Area, Reader, State};
 
 /// One hit of the unified search, whatever source it came from.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, losos_fields::Fields)]
+#[fields(get(path, snippet))]
 pub struct SearchHit {
     /// What to name the hit in an answer: a cloud file's path, a repo's
     /// `owner/repo:file`, a mailbox's, a room's.
-    pub path: String,
+    path: String,
     /// Text around the match, alternating plain/marked runs.
-    pub snippet: Vec<String>,
+    snippet: Vec<String>,
     /// Which source: `cloud`, `git`, `mail` or `chat`.
-    pub source: String,
+    source: String,
     /// The area that graded it, when one does.
     #[serde(skip)]
-    pub area: Option<Area>,
+    area: Option<Area>,
 }
 
 /// A line of a repository that matched.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, losos_fields::Fields)]
+#[fields(build)]
 pub struct RepoHit {
-    pub owner: String,
-    pub repo: String,
-    pub path: String,
-    pub snippet: Vec<String>,
+    owner: String,
+    repo: String,
+    path: String,
+    snippet: Vec<String>,
 }
 
 /// What each source found, as `(path, snippet)` where no more is needed.
-#[derive(Debug, Clone, Default, PartialEq, Eq)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, losos_fields::Fields)]
+#[fields(build)]
 pub struct Found {
-    pub files: Vec<(String, Vec<String>)>,
-    pub repos: Vec<RepoHit>,
-    pub mail: Vec<(String, Vec<String>)>,
+    files: Vec<(String, Vec<String>)>,
+    repos: Vec<RepoHit>,
+    mail: Vec<(String, Vec<String>)>,
     /// By room id.
-    pub rooms: Vec<(String, Vec<String>)>,
+    rooms: Vec<(String, Vec<String>)>,
 }
 
 impl State {

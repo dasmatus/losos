@@ -13,11 +13,9 @@ impl RecordedWire<'_> {
         let items = shelf
             .read(&mut RecordedWire(fake), &OnBox::skill_rules())
             .ok();
-        Shown {
-            failed: items.is_none(),
-            items,
-            ..Shown::default()
-        }
+        Shown::default()
+            .with_failed(items.is_none())
+            .with_items(items)
     }
 }
 

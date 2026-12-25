@@ -25,7 +25,11 @@ impl<'a> Origin<'a> {
     pub fn clone_url(&self, repo: &Repo) -> String {
         format!(
             "{}://{}{}/{}/{}.git",
-            self.scheme, self.host, self.base, repo.owner, repo.name
+            self.scheme,
+            self.host,
+            self.base,
+            repo.owner(),
+            repo.name()
         )
     }
 }
@@ -80,24 +84,24 @@ impl<'a> RepoView<'a> {
     pub fn json(&self) -> Value {
         let repo = self.repo;
         json!({
-            "id": repo.id,
-            "owner": { "login": repo.owner },
-            "name": repo.name,
-            "full_name": format!("{}/{}", repo.owner, repo.name),
-            "description": repo.description,
-            "private": repo.private,
-            "visibility": repo.visibility,
-            "default_branch": repo.default_branch,
+            "id": repo.id(),
+            "owner": { "login": repo.owner() },
+            "name": repo.name(),
+            "full_name": format!("{}/{}", repo.owner(), repo.name()),
+            "description": repo.description(),
+            "private": repo.private(),
+            "visibility": repo.visibility(),
+            "default_branch": repo.default_branch(),
             "ai_review": self.ai_review,
-            "chat_room": repo.chat_room,
+            "chat_room": repo.chat_room(),
             "chat_via": self.chat_via,
             "empty": self.empty,
-            "fork": repo.fork_of.is_some(),
-            "parent_id": repo.fork_of,
-            "html_url": format!("{}/{}/{}", self.origin.base, repo.owner, repo.name),
+            "fork": repo.fork_of().is_some(),
+            "parent_id": repo.fork_of(),
+            "html_url": format!("{}/{}/{}", self.origin.base, repo.owner(), repo.name()),
             "clone_url": self.origin.clone_url(repo),
-            "created": repo.created,
-            "updated": repo.updated,
+            "created": repo.created(),
+            "updated": repo.updated(),
             "permission": self.permission,
             "permissions": {
                 "admin": self.permission >= Permission::Admin,

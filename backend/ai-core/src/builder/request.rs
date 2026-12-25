@@ -11,14 +11,15 @@ use serde_json::Value;
 use super::{Kind, Limit, Refused};
 
 /// A checked request to start a build.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, losos_fields::Fields)]
+#[fields(get(prompt, base, lang), copy(kind), build)]
 pub struct Request {
-    pub kind: Kind,
-    pub prompt: String,
+    kind: Kind,
+    prompt: String,
     /// The widget or app to change, when it is not a new one.
-    pub base: Option<Vec<WidgetFile>>,
+    base: Option<Vec<WidgetFile>>,
     /// The language to write in, one of the admin page's own.
-    pub lang: String,
+    lang: String,
 }
 
 impl Request {
@@ -96,10 +97,10 @@ impl Request {
         match (kind, doc.get("base")) {
             (_, None | Some(Value::Null)) => Ok(None),
             (_, Some(Value::String(source))) if source.trim().is_empty() => Ok(None),
-            (_, Some(Value::String(source))) => Ok(Some(vec![WidgetFile {
-                name: kind.source_file().to_string(),
-                content: source.clone(),
-            }])),
+            (_, Some(Value::String(source))) => Ok(Some(vec![WidgetFile::new(
+                kind.source_file().to_string(),
+                source.clone(),
+            )])),
             (Kind::Widget, Some(files)) => losos_widget::parse_files(files)
                 .map(Some)
                 .ok_or_else(|| Refused::new(400, "the widget to change is not a list of files")),
@@ -111,9 +112,9 @@ impl Request {
     /// [`Limit::BaseBytes`].
     fn check_base(files: &[WidgetFile], kind: Kind) -> Result<(), Refused> {
         if kind == Kind::Widget {
-            validate_files(files).map_err(|why| Refused::new(400, why.0))?;
+            validate_files(files).map_err(|why| Refused::new(400, why.reason()))?;
         }
-        let bytes: usize = files.iter().map(|file| file.content.len()).sum();
+        let bytes: usize = files.iter().map(|file| file.content().len()).sum();
         let most = Limit::BaseBytes.value();
         if bytes > most {
             let noun = kind.noun();

@@ -144,13 +144,13 @@ fn person_card_has_the_banner_behind_it_and_no_arrow() {
         ..Person::default()
     };
     let f = frame_with(&m, &assets, &prefs, &[], Some(&person));
-    let card = PersonMenu {
-        frame: &f,
-        person: &person,
-        full: true,
-    }
-    .render()
-    .into_string();
+    let card = PersonMenu::build()
+        .frame(&f)
+        .person(&person)
+        .full(true)
+        .done()
+        .render()
+        .into_string();
     assert!(card.contains("data-slot=\"person-card-backdrop\" data-accent=\"rose\""));
     assert!(card.contains("src=\"/api/profiles/eve/banner?v=2\""));
     assert!(!card.contains(icons::ARROW_DOWN_01));
@@ -161,22 +161,22 @@ fn person_card_has_the_banner_behind_it_and_no_arrow() {
         banner: None,
         ..person.clone()
     };
-    let card = PersonMenu {
-        frame: &f,
-        person: &plain,
-        full: true,
-    }
-    .render()
-    .into_string();
+    let card = PersonMenu::build()
+        .frame(&f)
+        .person(&plain)
+        .full(true)
+        .done()
+        .render()
+        .into_string();
     assert!(card.contains("person-card-backdrop"));
     assert!(!card.contains("person-card-banner"));
-    let bar = PersonMenu {
-        frame: &f,
-        person: &person,
-        full: false,
-    }
-    .render()
-    .into_string();
+    let bar = PersonMenu::build()
+        .frame(&f)
+        .person(&person)
+        .full(false)
+        .done()
+        .render()
+        .into_string();
     assert!(!bar.contains("person-card-backdrop"));
     assert!(bar.contains(icons::ARROW_DOWN_01));
 }

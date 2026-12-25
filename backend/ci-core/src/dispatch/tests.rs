@@ -65,20 +65,22 @@ impl Fixture {
     }
 
     fn run(&self) -> RunJobs<'_> {
-        RunJobs {
-            wanted: &self.wanted,
-            rows: (0..)
+        RunJobs::of_rows(
+            &self.wanted,
+            (0..)
                 .zip(&self.jobs)
-                .map(|(id, job)| JobRow {
-                    id,
-                    key: job.key,
-                    state: job.state,
-                    continue_on_error: job.continue_on_error,
-                    outputs: &job.outputs,
-                    payload: &job.payload,
+                .map(|(id, job)| {
+                    JobRow::build()
+                        .id(id)
+                        .key(job.key)
+                        .state(job.state)
+                        .continue_on_error(job.continue_on_error)
+                        .outputs(&job.outputs)
+                        .payload(&job.payload)
+                        .done()
                 })
                 .collect(),
-        }
+        )
     }
 
     /// Where a running run with these jobs stands.

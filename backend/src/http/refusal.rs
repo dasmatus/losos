@@ -6,7 +6,9 @@ use actix_web::http::StatusCode;
 use actix_web::HttpResponse;
 
 /// A failed command's error, to be answered.
-pub(super) struct Refusal<'a>(pub(super) &'a anyhow::Error);
+#[derive(losos_fields::Fields)]
+#[fields(names(value), get, new)]
+pub(super) struct Refusal<'a>(&'a anyhow::Error);
 
 impl Refusal<'_> {
     /// The answer: the first refusal that names this error, else a 500
@@ -54,14 +56,14 @@ impl Refusal<'_> {
         }
         if let Some(refused) = error.downcast_ref::<crate::moderation::Refused>() {
             return Some(err(
-                StatusCode::from_u16(refused.status).unwrap_or(StatusCode::BAD_REQUEST),
-                &refused.message,
+                StatusCode::from_u16(refused.status()).unwrap_or(StatusCode::BAD_REQUEST),
+                refused.message(),
             ));
         }
         if let Some(refused) = error.downcast_ref::<crate::market::Refused>() {
             return Some(err(
-                StatusCode::from_u16(refused.status).unwrap_or(StatusCode::BAD_REQUEST),
-                &refused.message,
+                StatusCode::from_u16(refused.status()).unwrap_or(StatusCode::BAD_REQUEST),
+                refused.message(),
             ));
         }
         // An agent add-on with no accountable edge: 409 with the gate's reason,
@@ -123,7 +125,7 @@ impl Refusal<'_> {
             })
             .or_else(|| {
                 error
-                    .downcast_ref::<crate::user_apps::Invalid>()
+                    .downcast_ref::<losos_documents_core::user_apps::Invalid>()
                     .map(ToString::to_string)
             })
             .or_else(|| {
@@ -162,7 +164,8 @@ impl Refusal<'_> {
         // Something the request needs is still starting (LosOS Cloud, LosOS
         // Git). 503 with the reason and a Retry-After, so the page waits and
         // says why, instead of an opaque 500.
-        if let Some(crate::setup::NotReady(why)) = error.downcast_ref() {
+        if let Some(refused) = error.downcast_ref::<crate::setup::NotReady>() {
+            let why = refused.why();
             tracing::info!(reason = why.as_str(), "refused: not ready yet");
             return Some(
                 HttpResponse::build(StatusCode::SERVICE_UNAVAILABLE)

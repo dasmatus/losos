@@ -3,7 +3,9 @@
 use alloc::{format, string::String, vec::Vec};
 
 /// The path of a call as a token sent it, query and all.
-pub struct CallPath<'a>(pub &'a str);
+#[derive(losos_fields::Fields)]
+#[fields(names(value), new)]
+pub struct CallPath<'a>(&'a str);
 
 impl CallPath<'_> {
     /// Whether a token may reach it: under one of `allowed` (`/api/` on a

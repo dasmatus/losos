@@ -4,20 +4,19 @@ use super::*;
 use crate::hardware_order::{Line, Shipping};
 
 fn order() -> HardwareOrder {
-    HardwareOrder {
-        items: vec![Line {
-            sku: "box".into(),
-            quantity: 2,
-        }],
-        ship: Shipping {
-            name: "Jana Novak".into(),
-            street: "Hlavna 1".into(),
-            city: "Bratislava".into(),
-            postal: "81101".into(),
-            country: "SK".into(),
-        },
-        from: format!("0x{}", "ab".repeat(20)),
-    }
+    HardwareOrder::build()
+        .items(vec![Line::new("box".into(), 2)])
+        .ship(
+            Shipping::build()
+                .name("Jana Novak".into())
+                .street("Hlavna 1".into())
+                .city("Bratislava".into())
+                .postal("81101".into())
+                .country("SK".into())
+                .done(),
+        )
+        .from(format!("0x{}", "ab".repeat(20)))
+        .done()
 }
 
 #[test]
@@ -28,15 +27,15 @@ fn a_complete_order_passes_and_anything_odd_is_refused() {
         change(&mut o);
         o.validate().is_err()
     };
-    assert!(refused(|o| o.items.clear()));
-    assert!(refused(|o| o.items[0].quantity = 0));
-    assert!(refused(|o| o.items[0].quantity = 21));
-    assert!(refused(|o| o.items[0].sku = "../x".into()));
-    assert!(refused(|o| o.items = vec![o.items[0].clone(); 9]));
-    assert!(refused(|o| o.from = "nope".into()));
-    assert!(refused(|o| o.ship.street = " ".into()));
-    assert!(refused(|o| o.ship.city = "a\nb".into()));
-    assert!(refused(|o| o.ship.country = "sk".into()));
+    assert!(refused(|o| o.items_mut().clear()));
+    assert!(refused(|o| o.items_mut()[0].set_quantity(0)));
+    assert!(refused(|o| o.items_mut()[0].set_quantity(21)));
+    assert!(refused(|o| o.items_mut()[0].set_sku("../x".into())));
+    assert!(refused(|o| o.set_items(vec![o.items()[0].clone(); 9])));
+    assert!(refused(|o| o.set_from("nope".into())));
+    assert!(refused(|o| o.ship_mut().set_street(" ".into())));
+    assert!(refused(|o| o.ship_mut().set_city("a\nb".into())));
+    assert!(refused(|o| o.ship_mut().set_country("sk".into())));
 }
 
 #[test]

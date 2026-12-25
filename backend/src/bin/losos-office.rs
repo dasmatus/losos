@@ -105,12 +105,12 @@ fn unpack_file(file: &Path) -> anyhow::Result<()> {
         .and_then(|s| s.to_str())
         .context("could not work out the file stem")?;
     let folder = file.parent().unwrap_or_else(|| Path::new(""));
-    let out_doc = folder.join(format!("{stem}.{}", package.kind.plain_ext()));
+    let out_doc = folder.join(format!("{stem}.{}", package.kind().plain_ext()));
     // Plan every target; refuse to overwrite anything, including duplicates.
     let mut targets: Vec<(PathBuf, Vec<u8>)> =
-        vec![(out_doc.clone(), package.document.into_bytes())];
-    for (pic_name, data) in package.media {
-        targets.push((folder.join(&pic_name), data));
+        vec![(out_doc.clone(), package.document().clone().into_bytes())];
+    for (pic_name, data) in package.media() {
+        targets.push((folder.join(pic_name), data.clone()));
     }
     let mut seen: Vec<PathBuf> = Vec::new();
     for (path, _) in &targets {

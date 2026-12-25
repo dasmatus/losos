@@ -41,10 +41,10 @@ impl Overrides<'_> {
     #[must_use]
     pub fn without_retired(self) -> String {
         let kept = |line: &&str| {
-            let mut keys = Line(line)
+            let mut keys = Line::new(line)
                 .statements()
                 .into_iter()
-                .filter_map(|statement| Line(statement).assignment())
+                .filter_map(|statement| Line::new(statement).assignment())
                 .map(|(key, _)| key)
                 .peekable();
             keys.peek().is_none() || !keys.all(|key| Retired::holds(&key))

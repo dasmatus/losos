@@ -64,7 +64,7 @@ impl Shelf {
     }
 
     pub(crate) fn kept(&self, id: &str) -> PathBuf {
-        self.root.join(format!("{id}.before-turso"))
+        self.root().join(format!("{id}.before-turso"))
     }
 
     /// Look into a copy that waits to be moved, wherever its file is.
@@ -93,7 +93,7 @@ impl Shelf {
 
     fn move_one(&self, name: &str) -> anyhow::Result<bool> {
         // Looking at a file that is in use would give up the lock on it.
-        let held = self.held.lock().unwrap_or_else(PoisonError::into_inner);
+        let held = self.held().lock().unwrap_or_else(PoisonError::into_inner);
         if held.contains_key(name) || !self.is_old(name)? {
             return Ok(false);
         }
@@ -108,7 +108,7 @@ impl Shelf {
             return Ok(true);
         }
         let meta = self.look_old(name)?.meta()?;
-        let kept = self.kept(&meta.record.id);
+        let kept = self.kept(meta.record().id());
         if there {
             self.keep(&file, &kept)?;
         }
@@ -120,13 +120,13 @@ impl Shelf {
             return Err(error);
         }
         // Nobody may ask for the copy while neither file has its name.
-        let _held = self.held.lock().unwrap_or_else(PoisonError::into_inner);
+        let _held = self.held().lock().unwrap_or_else(PoisonError::into_inner);
         if !self.is_old(name)? {
             // The volume was deleted meanwhile.
             Self::delete(&fresh)?;
             return Ok(false);
         }
-        self.swap(&file, &fresh, &meta.record.id)?;
+        self.swap(&file, &fresh, meta.record().id())?;
         Ok(true)
     }
 
@@ -168,18 +168,18 @@ impl Shelf {
 
     /// Write every block of `old` to a new copy at `to`, and read it back.
     fn fill(old: &Store, meta: &Meta, to: &Path) -> anyhow::Result<()> {
-        let mut new = Store::create(to, &meta.record)?;
+        let mut new = Store::create(to, meta.record())?;
         let mut after = None;
         loop {
             let blocks = old.next(after)?;
             let Some(last) = blocks.last() else {
                 break;
             };
-            after = Some(last.index);
-            new.commit(meta.version, &blocks)?;
+            after = Some(last.index());
+            new.commit(meta.version(), &blocks)?;
         }
-        new.commit(meta.version, &[])?;
-        new.promise(meta.epoch, &meta.writer)?;
+        new.commit(meta.version(), &[])?;
+        new.promise(meta.epoch(), meta.writer())?;
         new.settle()?;
         let new = Store::look(to)?;
         ensure!(new.meta()? == *meta, "the new file tells another version");
@@ -190,11 +190,11 @@ impl Shelf {
             let Some(last) = was.last() else {
                 return Ok(());
             };
-            after = Some(last.index);
+            after = Some(last.index());
         }
     }
 
     pub(crate) fn sync(&self) -> anyhow::Result<()> {
-        File::open(&self.root)?.sync_all().context("syncing names")
+        File::open(self.root())?.sync_all().context("syncing names")
     }
 }

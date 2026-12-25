@@ -25,9 +25,11 @@ pub trait Net: Send + Sync {
 
 /// curl, pinned to an address the box may call. `allow_private` is for the
 /// VM tests' own private network.
+#[derive(losos_fields::Fields)]
+#[fields(new)]
 pub struct Curl {
-    pub allow_private: bool,
-    pub timeout: Duration,
+    allow_private: bool,
+    timeout: Duration,
 }
 
 impl Curl {
@@ -75,12 +77,5 @@ impl Net for Curl {
     }
 }
 
-#[test]
-fn curl_is_not_pointed_at_the_lan() {
-    let curl = Curl {
-        allow_private: false,
-        timeout: Duration::from_secs(1),
-    };
-    assert!(curl.target("http://example.com/").is_err());
-    assert!(curl.target("https://127.0.0.1/").is_err());
-}
+#[cfg(test)]
+mod tests;

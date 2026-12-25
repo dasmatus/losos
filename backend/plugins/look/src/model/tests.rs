@@ -91,10 +91,7 @@ fn draft(name: &str, source: &str) -> WidgetDraft {
 }
 
 fn file(name: &str, content: &str) -> WidgetFile {
-    WidgetFile {
-        name: name.to_string(),
-        content: content.to_string(),
-    }
+    WidgetFile::new(name.to_string(), content.to_string())
 }
 
 mod background;

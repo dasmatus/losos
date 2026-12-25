@@ -13,10 +13,14 @@ pub trait Payload: Sized {
 }
 
 /// A blob's chunk list.
-pub struct BlobChunks(pub Vec<ObjectId>);
+#[derive(losos_fields::Fields)]
+#[fields(names(chunks), get, take)]
+pub struct BlobChunks(Vec<ObjectId>);
 
 /// A chunk's bytes.
-pub struct ChunkBytes(pub Vec<u8>);
+#[derive(losos_fields::Fields)]
+#[fields(names(bytes), get)]
+pub struct ChunkBytes(Vec<u8>);
 
 impl Payload for BlobChunks {
     fn kind() -> &'static str {

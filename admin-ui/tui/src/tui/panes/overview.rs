@@ -42,7 +42,7 @@ impl Ctx<'_> {
     }
 
     pub(super) fn overview(&self, cols: usize) -> PaneModel {
-        let saved = self.form.saved.as_ref();
+        let saved = self.form.saved().as_ref();
         let health = self.health_ok();
         let (health_word, tone) = match health {
             Some(true) => (t("home.header.answering"), Tone::Ok),
@@ -52,9 +52,9 @@ impl Ctx<'_> {
         let mut sections = vec![Section::new("box").row(
             Row::new(
                 "name",
-                saved.map_or_else(|| t("home.header.thisBox"), |s| s.host_name.clone()),
+                saved.map_or_else(|| t("home.header.thisBox"), |s| s.host_name().clone()),
             )
-            .detail(self.host.url.clone())
+            .detail(self.host.url().clone())
             .value(format!("● {health_word}"))
             .tone(tone),
         )];
@@ -123,14 +123,14 @@ impl Ctx<'_> {
 
     /// The storage strip: what is used here, what is lent, what is left.
     fn storage_section(&self, cols: usize) -> Section {
-        let saved = self.form.saved.as_ref();
+        let saved = self.form.saved().as_ref();
         let sharing = match self.res.get(Read::Box(Ask::BoxState)).data() {
             Some(state) => state["sharing"] == Value::Bool(true),
-            None => saved.is_some_and(|s| s.sharing_my_storage.on()),
+            None => saved.is_some_and(|s| s.sharing_my_storage().on()),
         };
         let lending = if !sharing {
             "off"
-        } else if saved.is_some_and(|s| s.cluster_enable.on()) {
+        } else if saved.is_some_and(|s| s.cluster_enable().on()) {
             "lent"
         } else {
             "waiting"

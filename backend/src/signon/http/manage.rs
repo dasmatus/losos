@@ -66,11 +66,12 @@ pub(super) struct Typed {
 }
 
 /// A new passkey's answer and its label.
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, losos_fields::Fields)]
+#[fields(parts)]
 pub(super) struct NewPasskey {
     #[serde(default)]
-    pub(super) description: String,
-    pub(super) response: Credential<Attestation>,
+    description: String,
+    response: Credential<Attestation>,
 }
 
 /// The handlers.
@@ -99,11 +100,11 @@ impl Api {
         work: impl FnOnce(&Service, Option<&Token>, &Asked, u64) -> Result<Out, Gate> + Send + 'static,
     ) -> Result<Out, Box<HttpResponse>> {
         let asked = Asked::of(req);
-        if changes && !SignInPage::same_site(req, &asked.host) {
+        if changes && !SignInPage::same_site(req, asked.host()) {
             return Err(Box::new(Self::gate(Gate::Refused)));
         }
         let outcome =
-            web::block(move || work(&service, asked.token.as_ref(), &asked, Asked::now())).await;
+            web::block(move || work(&service, asked.token().as_ref(), &asked, Asked::now())).await;
         match outcome {
             Ok(Ok(out)) => Ok(out),
             Ok(Err(gate)) => Err(Box::new(Self::gate(gate))),
@@ -135,7 +136,7 @@ impl Api {
     ) -> HttpResponse {
         let password = body.into_inner().password;
         let until = Self::run(&req, service, true, move |s, token, asked, now| {
-            s.elevate(token, &password, &asked.address, now)
+            s.elevate(token, &password, asked.address(), now)
         })
         .await;
         until.map_or_else(
@@ -147,14 +148,14 @@ impl Api {
     /// A new app secret, as Authelia's `PUT totp/register` answered.
     pub(super) async fn begin_app(req: HttpRequest, service: web::Data<Service>) -> HttpResponse {
         let app = Self::run(&req, service, true, |s, token, asked, now| {
-            s.begin_app(token, &asked.host, now)
+            s.begin_app(token, asked.host(), now)
         })
         .await;
         app.map_or_else(
             |e| *e,
             |app| {
                 Self::done(Some(
-                    json!({ "base32_secret": app.secret, "otpauth_url": app.uri }),
+                    json!({ "base32_secret": app.secret(), "otpauth_url": app.uri() }),
                 ))
             },
         )
@@ -168,7 +169,7 @@ impl Api {
     ) -> HttpResponse {
         let code = body.into_inner().token;
         let kept = Self::run(&req, service, true, move |s, token, asked, now| {
-            s.confirm_app(token, &code, &asked.address, now)
+            s.confirm_app(token, &code, asked.address(), now)
         })
         .await;
         kept.map_or_else(|e| *e, |()| Self::done(None))
@@ -177,7 +178,7 @@ impl Api {
     /// Remove the app.
     pub(super) async fn remove_app(req: HttpRequest, service: web::Data<Service>) -> HttpResponse {
         let gone = Self::run(&req, service, true, |s, token, asked, now| {
-            s.remove_app(token, &asked.address, now)
+            s.remove_app(token, asked.address(), now)
         })
         .await;
         gone.map_or_else(|e| *e, |()| Self::done(None))

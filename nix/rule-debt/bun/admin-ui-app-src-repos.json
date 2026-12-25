@@ -1,8 +1,5 @@
 {
   "admin-ui/app/src/repos/paths.ts": {
     "em-dash": 2
-  },
-  "admin-ui/app/src/repos/tracker/embed/mount.tsx": {
-    "open-field": 1
   }
 }

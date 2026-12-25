@@ -21,13 +21,13 @@ impl<T: Copy + Default, const N: usize> Index<usize> for InlineVec<T, N> {
     type Output = T;
 
     fn index(&self, index: usize) -> &T {
-        &self.buf[index]
+        &self.buf()[index]
     }
 }
 
 impl<T: Copy + Default, const N: usize> IndexMut<usize> for InlineVec<T, N> {
     fn index_mut(&mut self, index: usize) -> &mut T {
-        &mut self.buf[index]
+        &mut self.buf_mut()[index]
     }
 }
 

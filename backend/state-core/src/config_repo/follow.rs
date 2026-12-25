@@ -4,12 +4,13 @@ use alloc::format;
 use alloc::string::{String, ToString};
 
 /// Where the box follows the published tree from.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, losos_fields::Fields)]
+#[fields(get, new)]
 pub struct Upstream {
     /// A Git URL (`losos.configRepo.upstream.url`).
-    pub url: String,
+    url: String,
     /// The branch, `main` when none is set.
-    pub branch: String,
+    branch: String,
 }
 
 impl Upstream {
@@ -43,12 +44,13 @@ impl Upstream {
 }
 
 /// What the last follow recorded.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, losos_fields::Fields)]
+#[fields(get, new)]
 pub struct FollowMark {
     /// The published commit it took.
-    pub upstream: String,
+    upstream: String,
     /// The commit it made on the box's own branch.
-    pub followed: String,
+    followed: String,
 }
 
 /// What one look at the published branch calls for.

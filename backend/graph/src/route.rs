@@ -5,12 +5,13 @@ use percent_encoding::{utf8_percent_encode, NON_ALPHANUMERIC};
 use serde_json::Value;
 
 /// The route behind a field: `GET /api/jobs/{id}/logs`.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, losos_fields::Fields)]
+#[fields(get, edit(reads))]
 pub struct Route {
-    pub method: String,
-    pub pattern: String,
+    method: String,
+    pattern: String,
     /// Whether calling it changes nothing.
-    pub reads: bool,
+    reads: bool,
 }
 
 /// The body a call carries.
@@ -22,14 +23,15 @@ pub enum Payload {
 }
 
 /// One call of a route, ready to be carried to it.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, losos_fields::Fields)]
+#[fields(get, set(target), take(payload), build)]
 pub struct Call {
-    pub method: String,
+    method: String,
     /// The route's pattern, as the route table spells it.
-    pub pattern: String,
+    pattern: String,
     /// The path with its arguments filled in, and the query string.
-    pub target: String,
-    pub payload: Payload,
+    target: String,
+    payload: Payload,
 }
 
 impl Route {

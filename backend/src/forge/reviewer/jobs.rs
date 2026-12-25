@@ -39,23 +39,23 @@ const JOB_COLS: &str = "id, repo_id, issue_id, head, since, reason, state, files
     files_done, comments, review_id, error, created, started, finished";
 
 fn job_row(r: &losos_db::Row<'_>) -> losos_db::Result<Job> {
-    Ok(Job {
-        id: r.get(0)?,
-        repo_id: r.get(1)?,
-        issue_id: r.get(2)?,
-        head: r.get(3)?,
-        since: r.get(4)?,
-        reason: Reason::parse(&r.get::<_, String>(5)?),
-        state: JobState::parse(&r.get::<_, String>(6)?),
-        files_total: r.get(7)?,
-        files_done: r.get(8)?,
-        comments: r.get(9)?,
-        review_id: r.get(10)?,
-        error: r.get(11)?,
-        created: r.get(12)?,
-        started: r.get(13)?,
-        finished: r.get(14)?,
-    })
+    Ok(Job::build()
+        .id(r.get(0)?)
+        .repo_id(r.get(1)?)
+        .issue_id(r.get(2)?)
+        .head(r.get(3)?)
+        .since(r.get(4)?)
+        .reason(Reason::parse(&r.get::<_, String>(5)?))
+        .state(JobState::parse(&r.get::<_, String>(6)?))
+        .files_total(r.get(7)?)
+        .files_done(r.get(8)?)
+        .comments(r.get(9)?)
+        .review_id(r.get(10)?)
+        .error(r.get(11)?)
+        .created(r.get(12)?)
+        .started(r.get(13)?)
+        .finished(r.get(14)?)
+        .done())
 }
 
 impl Store {
@@ -209,11 +209,11 @@ impl Store {
         tx.execute(
             "UPDATE review_jobs SET state = 'reviewing', started = ?2, files_done = 0,
              comments = 0, error = NULL WHERE id = ?1",
-            params![job.id, now],
+            params![job.id(), now],
         )?;
         tx.commit()?;
-        job.state = JobState::Reviewing;
-        job.started = Some(now);
+        job.set_state(JobState::Reviewing);
+        job.set_started(Some(now));
         Ok(Some(job))
     }
 

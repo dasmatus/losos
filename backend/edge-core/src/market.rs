@@ -25,7 +25,7 @@ impl MarketGate {
     /// # Errors
     /// [`OfficialEdgeRequired`] when none is reachable.
     pub fn check(edge: &EdgeStatus) -> Result<(), OfficialEdgeRequired> {
-        if edge.official {
+        if edge.official() {
             Ok(())
         } else {
             Err(OfficialEdgeRequired)
@@ -39,9 +39,9 @@ impl MarketGate {
     #[must_use]
     pub fn pin(status: &EdgeStatus, url: &str) -> Option<String> {
         let url = url.trim_end_matches('/');
-        status.edges.iter().find_map(|edge| match &edge.gateway {
+        status.edges().iter().find_map(|edge| match edge.gateway() {
             Some(Gateway::Trusted { tls_key, .. })
-                if edge.url.trim_end_matches('/') == url && !tls_key.is_empty() =>
+                if edge.url().trim_end_matches('/') == url && !tls_key.is_empty() =>
             {
                 Some(tls_key.clone())
             }

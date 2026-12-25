@@ -219,8 +219,8 @@ async fn health_needs_no_token() {
     .await;
 
     let response = edge
-        .client
-        .get(format!("{}/health", edge.base))
+        .client()
+        .get(format!("{}/health", edge.base()))
         .send()
         .await
         .expect("health responds");
@@ -238,8 +238,8 @@ async fn health_needs_no_token() {
 async fn the_tunnel_pin_is_served_when_present_and_404_otherwise() {
     let none = Edge::start("pin-none", &[]).await;
     let response = none
-        .client
-        .get(format!("{}/tunnel-pin", none.base))
+        .client()
+        .get(format!("{}/tunnel-pin", none.base()))
         .send()
         .await
         .expect("responds");
@@ -249,8 +249,8 @@ async fn the_tunnel_pin_is_served_when_present_and_404_otherwise() {
     let pin = "5e".repeat(32);
     let some = Edge::start_with_tunnel_pin("pin-some", &[], &pin).await;
     let response = some
-        .client
-        .get(format!("{}/tunnel-pin", some.base))
+        .client()
+        .get(format!("{}/tunnel-pin", some.base()))
         .send()
         .await
         .expect("responds");
@@ -272,8 +272,8 @@ async fn the_removed_upload_endpoints_are_not_routed() {
 
     for path in ["/config", "/nonexistent"] {
         let response = edge
-            .client
-            .post(format!("{}{path}", edge.base))
+            .client()
+            .post(format!("{}{path}", edge.base()))
             .header("x-appliance-id", "mattbox")
             .header("x-appliance-token", GOOD_TOKEN)
             .body("http: {}")

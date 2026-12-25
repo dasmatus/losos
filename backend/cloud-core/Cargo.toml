@@ -10,6 +10,7 @@ license = "AGPL-3.0-or-later"
 [dependencies]
 losos-convert = { path = "../convert" }
 base64 = { version = "0.23", default-features = false, features = ["alloc"] }
+losos-fields = { path = "../fields" }
 # "rc": a vault's notes share what was read from them with the cache.
 serde = { workspace = true, features = ["rc"] }
 serde_json = { workspace = true }

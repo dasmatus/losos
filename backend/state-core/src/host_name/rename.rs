@@ -5,12 +5,13 @@ use alloc::format;
 use alloc::string::String;
 
 /// The name given up and the one drawn in its place.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, losos_fields::Fields)]
+#[fields(get(to), new)]
 pub struct Rename {
     /// The name another box holds.
-    pub from: HostName,
+    from: HostName,
     /// This box's new one.
-    pub to: HostName,
+    to: HostName,
 }
 
 impl Rename {

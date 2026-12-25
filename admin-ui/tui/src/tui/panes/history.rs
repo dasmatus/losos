@@ -17,7 +17,7 @@ impl Ctx<'_> {
         }
         let c = config.data().cloned().unwrap_or_default();
         let repo = &c["repository"];
-        let url = &self.host.url;
+        let url = self.host.url();
         let mut sections = Vec::new();
         sections.push(Ctx::repo_section(&c, url));
 

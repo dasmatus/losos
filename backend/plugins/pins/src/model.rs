@@ -30,7 +30,7 @@ pub const MAX_APP_ID_CHARS: usize = 24;
 /// The document on disk, `pins.json`.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Pins {
-    pub pins: Vec<Pin>,
+    pins: Vec<Pin>,
 }
 
 /// Where the list lives: the file, or memory in the tests.
@@ -48,7 +48,7 @@ pub trait Store {
 /// A request the owner can fix by sending a different one; the plugin
 /// answers it as a 400 carrying the sentence.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Invalid(pub String);
+pub struct Invalid(String);
 
 impl core::fmt::Display for Invalid {
     fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {

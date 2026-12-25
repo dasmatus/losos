@@ -140,15 +140,15 @@ pub fn spare_gone() -> String {
 #[must_use]
 pub fn forwarded(req: &Request) -> Forwarded {
     let h = |n: &str| req.header(n).unwrap_or_default().to_string();
-    Forwarded {
-        host: h("x-forwarded-host"),
-        proto: if h("x-forwarded-proto") == "http" {
+    Forwarded::build()
+        .host(h("x-forwarded-host"))
+        .proto(if h("x-forwarded-proto") == "http" {
             "http".into()
         } else {
             "https".into()
-        },
-        address: h("x-real-ip"),
-    }
+        })
+        .address(h("x-real-ip"))
+        .done()
 }
 
 /// A form sent from another site is refused. The cookies are `SameSite`
@@ -161,10 +161,7 @@ pub fn same_site(req: &Request) -> bool {
     }
     let from = forwarded(req);
     // `X-Forwarded-Host` carries no port; a forwarded one is in this.
-    let with_port = Forwarded {
-        host: crate::host::Named::host(req),
-        ..from.clone()
-    };
+    let with_port = from.clone().with_host(crate::host::Named::host(req));
     match req.header("origin") {
         None => true,
         Some(origin) => origin == from.origin() || origin == with_port.origin(),

@@ -49,10 +49,7 @@ impl Fresh {
 
     /// A new ask's id and time.
     pub(crate) fn stamp() -> Stamp {
-        Stamp {
-            id: Self::id(),
-            created_ms: Self::now_ms(),
-        }
+        Stamp::new(Self::id(), Self::now_ms())
     }
 
     /// A new ask, taking its place now.
@@ -172,11 +169,11 @@ pub trait Post: Send + Sync {
 
 /// One post a test kept.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Recorded(pub String, pub String, pub String);
+pub struct Recorded(String, String, String);
 
 /// The test's [`Post`]: every ask's answer is recorded.
 #[derive(Default)]
-pub struct Record(pub std::sync::Mutex<Vec<Recorded>>);
+pub struct Record(std::sync::Mutex<Vec<Recorded>>);
 
 impl Post for Record {
     fn post(&self, room: &str, assistant_localpart: &str, answer: &str) -> Result<(), String> {
@@ -236,7 +233,7 @@ fn constrain_idle(tag: &Arc<crate::tag::Tag>, constrained: bool) -> bool {
         "background work resumed"
     };
     tag.update_jobs(|jobs| {
-        for id in Asks(jobs).pause(constrained) {
+        for id in Asks::new(jobs).pause(constrained) {
             tracing::info!(%id, "{why}");
         }
     });
@@ -250,21 +247,21 @@ pub(crate) fn take(
     config: &Runner,
     job: &Job,
 ) -> Result<(), String> {
-    let id = job.id.clone();
-    tag.update_jobs(|jobs| Asks(jobs).running(&id));
-    let room = job.room.as_deref();
+    let id = job.id().clone();
+    tag.update_jobs(|jobs| Asks::new(jobs).running(&id));
+    let room = job.room().as_deref();
     // The room should not have to guess whether the ask is moving: one
     // line, from the moment it starts until the answer replaces it.
     let message = match room {
         Some(room) => post
-            .began(room, &job.assistant, "is thinking")
+            .began(room, job.assistant(), "is thinking")
             .ok()
             .flatten(),
         None => None,
     };
     let say = |step: &str| {
         if let (Some(room), Some(message)) = (room, message.as_deref()) {
-            let _ = post.step(room, &job.assistant, message, step);
+            let _ = post.step(room, job.assistant(), message, step);
         }
     };
     let answer = turn(tag, config, job, &say);
@@ -277,7 +274,7 @@ pub(crate) fn take(
         if let Some(room) = room {
             let _ = post.finish(
                 room,
-                &job.assistant,
+                job.assistant(),
                 "stopped before it answered.",
                 message.as_deref(),
                 "",
@@ -286,14 +283,14 @@ pub(crate) fn take(
         }
         return Ok(());
     }
-    tag.update_jobs(|jobs| Asks(jobs).finish(&id, &outcome.answer, error.as_deref()));
+    tag.update_jobs(|jobs| Asks::new(jobs).finish(&id, outcome.answer(), error.as_deref()));
     if let Some(why) = error {
         // A failed ask is still an answer the room waits for: replace the
         // "thinking" line instead of leaving it to hang.
         if let Some(room) = room {
             let _ = post.finish(
                 room,
-                &job.assistant,
+                job.assistant(),
                 &format!("could not answer: {why}"),
                 message.as_deref(),
                 "",
@@ -302,18 +299,18 @@ pub(crate) fn take(
         }
         return Err(why);
     }
-    tag.archive(id, job, &outcome.answer);
+    tag.archive(id, job, outcome.answer());
     if let Some(room) = room {
         post.finish(
             room,
-            &job.assistant,
-            &outcome.answer,
+            job.assistant(),
+            outcome.answer(),
             message.as_deref(),
-            &outcome.thinking,
-            &outcome.tool_calls,
+            outcome.thinking(),
+            outcome.tool_calls(),
         )?;
     }
-    tag.answered(job, &outcome.answer, outcome.made_from);
+    tag.answered(job, outcome.answer(), outcome.made_from());
     Ok(())
 }
 
@@ -327,273 +324,11 @@ pub fn reap_finished(
 ) {
     tag.update_jobs(|jobs| {
         let swept = done.sweep(jobs, now, constrained);
-        for _ in 0..swept.started_waiting {
-            tracing::info!(reason = ?swept.reason, "a finished ask waits for its page");
+        for _ in 0..swept.started_waiting() {
+            tracing::info!(reason = ?swept.reason(), "a finished ask waits for its page");
         }
     });
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-    use crate::tag::turn::turn_result;
-    use serde_json::json;
-
-    use crate::tag::Tag;
-
-    fn tag() -> Arc<Tag> {
-        let dir = std::env::temp_dir().join(format!(
-            "losos-queue-{}-{}",
-            std::process::id(),
-            std::time::SystemTime::now()
-                .duration_since(std::time::UNIX_EPOCH)
-                .map_or_default(|d| d.subsec_nanos().to_string())
-        ));
-        Arc::new(Tag::new(dir.join("tag.json")))
-    }
-
-    #[test]
-    fn one_run_writes_its_answer_into_the_file() {
-        let tag = tag();
-        let job = tag
-            .enqueue(Job {
-                material: Some(json!([{ "path": "a.md", "snippet": ["", "tax"] }])),
-                ..Fresh::ask("eva", "tag-losos-tag", Origin::Mention, "What is due?")
-            })
-            .unwrap();
-        let post: Arc<dyn Post> = Arc::new(Record::default());
-        let config = Runner::default();
-        // No model, no harness: the ask's own turn is the box's refusal,
-        // persisted as the job's error.
-        take(&tag, &post, &config, &job).unwrap_err();
-        let state = tag.state();
-        let done = state.jobs.into_iter().find(|j| j.id == job.id).unwrap();
-        assert_eq!(done.state, losos_states::State::Failed);
-        assert!(done.error.is_some());
-    }
-
-    /// A [`Post`] that keeps every line the room would have seen, in order.
-    #[derive(Default)]
-    struct Trace(std::sync::Mutex<Vec<String>>);
-
-    impl Trace {
-        fn push(&self, line: String) {
-            self.0
-                .lock()
-                .unwrap_or_else(PoisonError::into_inner)
-                .push(line);
-        }
-    }
-
-    impl Post for Trace {
-        fn post(&self, _room: &str, _assistant: &str, answer: &str) -> Result<(), String> {
-            self.push(format!("post: {answer}"));
-            Ok(())
-        }
-
-        fn began(
-            &self,
-            _room: &str,
-            _assistant: &str,
-            step: &str,
-        ) -> Result<Option<String>, String> {
-            self.push(format!("began: {step}"));
-            Ok(Some("$line".into()))
-        }
-
-        fn step(
-            &self,
-            _room: &str,
-            _assistant: &str,
-            _message: &str,
-            step: &str,
-        ) -> Result<(), String> {
-            self.push(format!("step: {step}"));
-            Ok(())
-        }
-
-        fn finish(
-            &self,
-            room: &str,
-            assistant: &str,
-            text: &str,
-            message: Option<&str>,
-            _thinking: &str,
-            _tool_calls: &[crate::chat::AgentToolCall],
-        ) -> Result<(), String> {
-            match message {
-                Some(_) => {
-                    self.push(format!("finish: {text}"));
-                    Ok(())
-                }
-                None => self.post(room, assistant, text),
-            }
-        }
-    }
-
-    #[test]
-    fn a_failed_ask_does_not_leave_a_thinking_line_hanging() {
-        let tag = tag();
-        let job = tag
-            .enqueue(Job {
-                room: Some("!room:b".into()),
-                ..Fresh::ask("eva", "tag-losos-tag", Origin::Mention, "What is due?")
-            })
-            .unwrap();
-        let trace = Arc::new(Trace::default());
-        let post: Arc<dyn Post> = trace.clone();
-        take(&tag, &post, &Runner::default(), &job).unwrap_err();
-        let said = trace
-            .0
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner)
-            .clone();
-        assert_eq!(said.first().map(String::as_str), Some("began: is thinking"));
-        assert!(
-            said.last()
-                .is_some_and(|l| l.starts_with("finish: could not answer: ")),
-            "{said:?}"
-        );
-    }
-
-    #[test]
-    fn a_turn_says_what_it_is_doing() {
-        // No model and no material: the turn still says it is writing
-        // before it fails, which is the line the room keeps seeing.
-        let tag = tag();
-        let job = tag
-            .enqueue(Fresh::ask(
-                "eva",
-                "tag-losos-tag",
-                Origin::Mention,
-                "What is due?",
-            ))
-            .unwrap();
-        let said = std::sync::Mutex::new(Vec::new());
-        let config = Runner::default();
-        let _ = turn(&tag, &config, &job, &|step| {
-            said.lock()
-                .unwrap_or_else(PoisonError::into_inner)
-                .push(step.to_string());
-        });
-        assert_eq!(
-            *said.lock().unwrap_or_else(PoisonError::into_inner),
-            vec!["is writing"]
-        );
-    }
-
-    #[test]
-    fn a_builtin_turn_keeps_completed_tool_calls() {
-        let got = turn_result(crate::tag::unsloth::Reply {
-            answer: "done".into(),
-            thinking: "checked the booking".into(),
-            tool_calls: vec![crate::tag::unsloth::ToolCall {
-                id: "call-1".into(),
-                name: "search_cloud".into(),
-                arguments: r#"{"query":"ferry"}"#.into(),
-            }],
-            used_tools: true,
-        });
-        assert_eq!(
-            got,
-            TurnResult {
-                answer: "done".into(),
-                thinking: "checked the booking".into(),
-                tool_calls: vec![crate::chat::AgentToolCall {
-                    id: "call-1".into(),
-                    name: "search_cloud".into(),
-                    arguments: r#"{"query":"ferry"}"#.into(),
-                }],
-                made_from: MadeFrom::Guarded,
-            }
-        );
-    }
-
-    #[test]
-    fn a_post_that_cannot_edit_still_posts_the_answer() {
-        let post = Record::default();
-        post.finish("!room:b", "tag-losos-tag", "done", None, "", &[])
-            .unwrap();
-        assert_eq!(
-            post.0
-                .lock()
-                .unwrap_or_else(PoisonError::into_inner)
-                .clone(),
-            vec![Recorded(
-                "!room:b".into(),
-                "tag-losos-tag".into(),
-                "done".into()
-            )]
-        );
-    }
-
-    #[test]
-    fn the_handoff_reaches_the_named_assistant_once() {
-        let tag = tag();
-        // A second assistant beside the built-in one, through the routes'
-        // own path.
-        let gardener = crate::tag::Assistant {
-            slug: "gardener".into(),
-            display: "Gardener".into(),
-            prompt: String::new(),
-            clearance: crate::tag::State::default_clearance(),
-            owner: "eva".into(),
-            enabled: true,
-            minted: false,
-            mcps: Vec::new(),
-            model: String::new(),
-            color: String::new(),
-            icon: String::new(),
-        };
-        tag.put_assistant("eva", true, gardener).unwrap();
-        let joined = serde_json::json!({
-            "state_key": "@tag-gardener:box.local", "content": { "membership": "join" },
-        });
-        tag.rooms().seen("!room:box.local", &joined);
-
-        // LosOS's own answer names the gardener: one ask follows, one
-        // handoff deeper.
-        let mut answer = Fresh::ask("eva", "tag-losos-tag", Origin::Mention, "what is the plan?");
-        answer.room = Some("!room:box.local".to_string());
-        answer.answer = "ask @gardener about the plants".into();
-        archive_and_handoff(&tag, &answer);
-
-        let state = tag.state();
-        let follow = state
-            .jobs
-            .iter()
-            .find(|j| j.assistant == "tag-gardener")
-            .expect("the gardener's own ask");
-        assert_eq!(
-            (follow.handoffs, follow.person.clone()),
-            (1, "eva".to_string())
-        );
-
-        // Three handoffs spent: nothing follows.
-        let mut third = Fresh::ask("eva", "tag-gardener", Origin::Mention, "hello");
-        third.room = Some("!room:box.local".to_string());
-        third.handoffs = 3;
-        archive_and_handoff(&tag, &third);
-        let state = tag.state();
-        assert!(!state.jobs.iter().any(|j| j.handoffs == 4));
-    }
-
-    /// What the runner does after a done ask: the archive, and the handoff.
-    fn archive_and_handoff(tag: &Arc<Tag>, job: &Job) {
-        tag.update_jobs(|jobs| jobs.push(job.clone()));
-        tag.archive(job.id.clone(), job, &job.answer);
-        tag.answered(job, &job.answer, MadeFrom::Guarded);
-    }
-
-    #[test]
-    fn a_paused_suggestion_and_a_running_mention() {
-        assert!(constrain_idle(&tag_for_pressure(), true));
-    }
-
-    fn tag_for_pressure() -> Arc<Tag> {
-        let dir = std::env::temp_dir().join(format!("losos-queue-p-{}", std::process::id()));
-        Arc::new(Tag::new(dir.join("tag.json")))
-    }
-
-    mod basics;
-}
+mod tests;

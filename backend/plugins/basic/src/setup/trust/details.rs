@@ -10,7 +10,7 @@ use losos_page::ui;
 impl Trust<'_> {
     pub(super) fn details(&self) -> El {
         let messages = self.messages;
-        let (name, fqdn) = (&self.facts.name, &self.facts.fqdn);
+        let (name, fqdn) = (self.facts.name(), self.facts.fqdn());
         let named = |key: &str, slot: &str, value: &str| {
             let words = messages.tv(&format!("wizard.trust.{key}"), &[(slot, value.into())]);
             el("p").text(&words)
@@ -20,8 +20,8 @@ impl Trust<'_> {
             .child(named("fingerprintBody", "name", name))
             .child(el("p").text(&messages.t("wizard.trust.where")))
             .child(named("unencrypted.body", "fqdn", fqdn));
-        if let Some(day) = LongDate::of_iso(&self.certificate.expires) {
-            body = body.child(named("validUntil", "date", &day.text(messages.locale)));
+        if let Some(day) = LongDate::of_iso(self.certificate.expires()) {
+            body = body.child(named("validUntil", "date", &day.text(messages.locale())));
         }
         el("details")
             .class("group/fold text-[15px] leading-relaxed text-ink")

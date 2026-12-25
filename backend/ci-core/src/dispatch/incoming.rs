@@ -6,12 +6,13 @@ use alloc::string::String;
 use serde_json::Value;
 
 /// The parsed event LosOS Repos sends (`losos_ctl::forge::events`).
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, losos_fields::Fields)]
+#[fields(get, take(event), build)]
 pub struct Incoming {
-    pub owner: String,
-    pub repo: String,
-    pub private: bool,
-    pub event: Event,
+    owner: String,
+    repo: String,
+    private: bool,
+    event: Event,
 }
 
 impl Incoming {

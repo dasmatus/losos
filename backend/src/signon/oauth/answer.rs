@@ -14,14 +14,16 @@ impl Oauth {
     pub fn waiting(&self, typed: &str, now: u64) -> Option<Waiting> {
         let code = UserCode::Letters.normalize(typed)?;
         let pending = self.grants.device_by_user_code(&code).ok().flatten()?;
-        if pending.answer != Answer::Waiting || now >= pending.expires {
+        if *pending.answer() != Answer::Waiting || now >= pending.expires() {
             return None;
         }
-        Some(Waiting {
-            client_name: self.client_name(&pending.client)?,
-            user_code: code,
-            scope: pending.scope,
-        })
+        Some(
+            Waiting::build()
+                .client_name(self.client_name(pending.client())?)
+                .user_code(code)
+                .scope(pending.into_scope())
+                .done(),
+        )
     }
 
     /// Record `name`'s answer, from a session at `level`, on the code they

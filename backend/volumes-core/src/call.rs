@@ -6,13 +6,14 @@ use alloc::string::String;
 use serde::Deserialize;
 
 /// One call; each kind fills in what it needs.
-#[derive(Debug, Default, Deserialize)]
+#[derive(Debug, Default, Deserialize, losos_fields::Fields)]
+#[fields(get)]
 #[serde(rename_all = "PascalCase", default)]
 pub struct Call {
-    pub name: String,
-    pub opts: Option<BTreeMap<String, String>>,
+    name: String,
+    opts: Option<BTreeMap<String, String>>,
     #[serde(rename = "ID")]
-    pub id: String,
+    id: String,
 }
 
 impl Call {

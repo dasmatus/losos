@@ -2,7 +2,7 @@
 
 use super::super::form::Settings;
 use super::super::model::{PaneModel, Row, Section, Tone};
-use super::{describe_window, form_loading, settings_base, Ctx, PaneId, VERSION};
+use super::{form_loading, settings_base, Ctx, Hours, PaneId, VERSION};
 use crate::i18n::t;
 use crate::tr;
 use crate::vault::{group_fingerprint, HostRecord};
@@ -13,8 +13,8 @@ impl Ctx<'_> {
         if let Some(waiting) = form_loading(self.form) {
             return base.with(waiting);
         }
-        let saved = self.form.saved.as_ref().expect("form is ready");
-        let url = &self.host.url;
+        let saved = self.form.saved().as_ref().expect("form is ready");
+        let url = self.host.url();
         // The scheme this client reached the box over, as the web page takes
         // its own.
         let by_name = format!(
@@ -24,11 +24,11 @@ impl Ctx<'_> {
             } else {
                 "http"
             },
-            saved.host_name
+            saved.host_name()
         );
-        let storage_key = if !saved.sharing_my_storage.on() {
+        let storage_key = if !saved.sharing_my_storage().on() {
             "panes.about.storageLocal"
-        } else if saved.cluster_enable.on() {
+        } else if saved.cluster_enable().on() {
             "panes.about.storageShared"
         } else {
             "panes.about.storageWaiting"
@@ -42,7 +42,7 @@ impl Ctx<'_> {
         };
         let mut box_rows = vec![
             Row::new("called", t("panes.about.called"))
-                .value(saved.host_name.clone())
+                .value(saved.host_name().clone())
                 .tone(Tone::Ink),
             Row::new("reached", t("panes.about.reachedAt"))
                 .value(url.clone())
@@ -62,7 +62,7 @@ impl Ctx<'_> {
         );
         box_rows.push(
             Row::new("outside", t("panes.about.reachableOutside"))
-                .value(yes_no(saved.proxy_enable.on())),
+                .value(yes_no(saved.proxy_enable().on())),
         );
         base.with(vec![
             Section::new("box")
@@ -70,7 +70,7 @@ impl Ctx<'_> {
                 .rows(box_rows)
                 .caption(tr!(
                     "panes.about.addressCaption",
-                    name = format!("{}.local", saved.host_name)
+                    name = format!("{}.local", saved.host_name())
                 )),
             Section::new("handbook")
                 .title(t("panes.about.handbook"))
@@ -96,26 +96,29 @@ impl Ctx<'_> {
 
     /// When this box lends its compute, if it does.
     fn about_spare_section(saved: &Settings) -> Section {
-        let lent = saved.cluster_enable.on() && saved.share_compute.on();
+        let lent = saved.cluster_enable().on() && saved.share_compute().on();
         Section::new("spare")
             .title(t("panes.about.spareTime"))
             .rows(vec![
-                Row::new("mesh", t("panes.about.onMesh")).value(t(if saved.cluster_enable.on() {
-                    "panes.about.joined"
-                } else {
-                    "panes.about.notJoined"
-                })),
+                Row::new("mesh", t("panes.about.onMesh")).value(t(
+                    if saved.cluster_enable().on() {
+                        "panes.about.joined"
+                    } else {
+                        "panes.about.notJoined"
+                    },
+                )),
                 Row::new("lent", t("panes.about.lentOut")).value(if lent {
                     format!(
                         "{}-{}",
-                        saved.compute_window_start, saved.compute_window_end
+                        saved.compute_window_start(),
+                        saved.compute_window_end()
                     )
                 } else {
                     t("panes.about.never")
                 }),
             ])
             .caption(if lent {
-                describe_window(&saved.compute_window_start, &saved.compute_window_end)
+                Hours::describe_window(saved.compute_window_start(), saved.compute_window_end())
             } else {
                 t("panes.about.idle")
             })
@@ -126,16 +129,16 @@ impl Ctx<'_> {
         let mut rows = vec![Row::new("client", t("tui.about.client"))
             .value(format!("losos {VERSION}"))
             .tone(Tone::Ink)];
-        if !host.fingerprint.is_empty() {
+        if !host.fingerprint().is_empty() {
             rows.push(
                 Row::new("hostkey", t("tui.about.hostKey"))
-                    .detail(group_fingerprint(&host.fingerprint)),
+                    .detail(group_fingerprint(host.fingerprint())),
             );
         }
-        if !host.key_fingerprint.is_empty() {
+        if !host.key_fingerprint().is_empty() {
             rows.push(
                 Row::new("userkey", t("tui.about.userKey"))
-                    .detail(group_fingerprint(&host.key_fingerprint)),
+                    .detail(group_fingerprint(host.key_fingerprint())),
             );
         }
         Section::new("terminal")

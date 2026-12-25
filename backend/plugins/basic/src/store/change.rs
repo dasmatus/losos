@@ -14,16 +14,18 @@ use losos_plugin::Response;
 use serde_json::{json, Map, Value};
 
 /// A form of a page of the Store, as it was sent.
+#[derive(losos_fields::Fields)]
+#[fields(build)]
 pub(crate) struct Change<'f> {
-    pub(crate) form: &'f [(String, String)],
-    pub(crate) asked: &'f Asked,
-    pub(crate) now: u64,
+    form: &'f [(String, String)],
+    asked: &'f Asked,
+    now: u64,
 }
 
 impl Change<'_> {
     /// Makes the change and goes back to the page with a word for it.
     pub(crate) fn make(&self, host: &mut dyn Host) -> Response {
-        let back = self.asked.view.href();
+        let back = self.asked.view().href();
         let (flash, answer, name) = if let Some(id) = self.field("install") {
             self.install(host, id)
         } else if let Some(id) = self.field("remove") {
@@ -76,7 +78,7 @@ impl Change<'_> {
             body["assistantSlug"] = slug.into();
         }
         let answer = Self::post(host, "/api/store/install", &body);
-        let name = answer.json["name"]
+        let name = answer.json()["name"]
             .as_str()
             .or_else(|| self.field("title"))
             .unwrap_or(id)
@@ -132,7 +134,7 @@ impl Change<'_> {
         };
         let answer = Self::post(host, "/api/store/share", &body);
         let page = StoreView::Sharing.href();
-        let to = answer.json["token"]
+        let to = answer.json()["token"]
             .as_str()
             .filter(|_| answer.ok())
             .map_or_else(

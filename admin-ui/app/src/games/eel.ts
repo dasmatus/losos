@@ -1,5 +1,6 @@
 import { roundRect } from "./draw";
 import type { Direction, Game, GameHost, GameSpec, Palette, Phase } from "./types";
+import { opposite, stepOf, type Cell } from "./eel-steps";
 
 /* Eel: steer an eel round a pond, eat the shrimp, grow, and keep off the
  * walls and your own tail. It moves a cell per tick and goes a little
@@ -12,20 +13,6 @@ const W = COLS * CELL;
 const H = ROWS * CELL;
 const START_TICK = 0.15;
 const FASTEST_TICK = 0.075;
-
-interface Cell {
-  x: number;
-  y: number;
-}
-
-const STEP: Record<Direction, Cell> = {
-  up: { x: 0, y: -1 },
-  down: { x: 0, y: 1 },
-  left: { x: -1, y: 0 },
-  right: { x: 1, y: 0 },
-};
-
-const OPPOSITE: Record<Direction, Direction> = { up: "down", down: "up", left: "right", right: "left" };
 
 const KEYS: Record<string, Direction> = {
   ArrowUp: "up",
@@ -43,7 +30,8 @@ const KEYS: Record<string, Direction> = {
 };
 
 class Eel implements Game {
-  phase: Phase = "idle";
+  #phase: Phase = "idle";
+  get phase() { return this.#phase; }
   private body: Cell[] = [];
   private heading: Direction = "right";
   private turns: Direction[] = [];
@@ -74,7 +62,7 @@ class Eel implements Game {
 
   restart() {
     this.reset();
-    this.phase = "playing";
+    this.#phase = "playing";
   }
 
   private placeShrimp() {
@@ -88,10 +76,10 @@ class Eel implements Game {
   }
 
   private turn(direction: Direction) {
-    if (this.phase === "idle") this.phase = "playing";
-    if (this.phase !== "playing") return;
+    if (this.#phase === "idle") this.#phase = "playing";
+    if (this.#phase !== "playing") return;
     const last = this.turns.at(-1) ?? this.heading;
-    if (direction === last || direction === OPPOSITE[last]) return;
+    if (direction === last || direction === opposite(last)) return;
     // Two queued turns let a quick U-turn land; more would lag behind.
     if (this.turns.length < 2) this.turns.push(direction);
   }
@@ -103,7 +91,7 @@ class Eel implements Game {
       return true;
     }
     if (key === " " || key === "Enter") {
-      if (this.phase === "idle") this.phase = "playing";
+      if (this.#phase === "idle") this.#phase = "playing";
       return true;
     }
     return false;
@@ -116,8 +104,8 @@ class Eel implements Game {
   /* A tap turns the eel towards it: up or down when it is going sideways,
    * left or right when it is going up or down. */
   tap(x: number, y: number) {
-    if (this.phase === "idle") {
-      this.phase = "playing";
+    if (this.#phase === "idle") {
+      this.#phase = "playing";
       return;
     }
     const head = this.body[0]!;
@@ -129,9 +117,9 @@ class Eel implements Game {
   }
 
   step(dt: number) {
-    if (this.phase !== "playing") return;
+    if (this.#phase !== "playing") return;
     this.clock += dt;
-    while (this.clock >= this.tick && this.phase === "playing") {
+    while (this.clock >= this.tick && this.#phase === "playing") {
       this.clock -= this.tick;
       this.advance();
     }
@@ -141,14 +129,14 @@ class Eel implements Game {
     const next = this.turns.shift();
     if (next !== undefined) this.heading = next;
     const head = this.body[0]!;
-    const move = STEP[this.heading];
+    const move = stepOf(this.heading);
     const to = { x: head.x + move.x, y: head.y + move.y };
     const eats = to.x === this.shrimp.x && to.y === this.shrimp.y;
     // The tail moves out of the way this tick unless the eel grows.
     const rest = eats ? this.body : this.body.slice(0, -1);
     const out = to.x < 0 || to.y < 0 || to.x >= COLS || to.y >= ROWS;
     if (out || rest.some((c) => c.x === to.x && c.y === to.y)) {
-      this.phase = "over";
+      this.#phase = "over";
       this.host.over(this.eaten);
       return;
     }
@@ -192,7 +180,7 @@ class Eel implements Game {
 
     // Eyes on the head, on the side it is going.
     const head = this.body[0]!;
-    const move = STEP[this.heading];
+    const move = stepOf(this.heading);
     const hx = head.x * CELL + CELL / 2 + move.x * 3;
     const hy = head.y * CELL + CELL / 2 + move.y * 3;
     ctx.fillStyle = p.surface;

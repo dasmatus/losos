@@ -89,16 +89,17 @@ impl Boxes {
     pub(crate) fn assign(&self, live: &mut [TenantView]) {
         let mut links = BTreeMap::new();
         for tenant in live {
-            let Some(port) = self.ports.get(&tenant.id) else {
+            let Some(port) = self.ports.get(tenant.id()) else {
                 continue;
             };
             // Without a token there is no secret, and so no worker to trust.
-            let Ok(secret) = Secret::of_token(&tenant.token) else {
+            let Ok(secret) = Secret::of_token(tenant.token()) else {
                 continue;
             };
-            tenant.rented.push((format!("{}:t3code", tenant.id), *port));
+            let service = format!("{}:t3code", tenant.id());
+            tenant.rented_mut().push((service, *port));
             let link = Link::new(*port, secret);
-            links.insert(tenant.id.clone(), link);
+            links.insert(tenant.id().clone(), link);
         }
         self.kept().links = links;
     }

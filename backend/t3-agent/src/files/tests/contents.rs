@@ -110,7 +110,7 @@ async fn a_file_that_changes_on_its_way_arrives_as_the_last_one() {
     let path = pair.on_worker("log");
     fs::write(&path, vec![b'a'; 200_000]).unwrap();
     let changed = Pair::path("work/log");
-    let (_, sending) = pair.worker.send(&changed, false).unwrap().unwrap();
+    let (_, sending) = pair.worker_mut().send(&changed, false).unwrap().unwrap();
     let old = SystemTime::now() - Duration::from_secs(5);
     fs::write(&path, vec![b'b'; 200_000]).unwrap();
     File::options()
@@ -121,10 +121,10 @@ async fn a_file_that_changes_on_its_way_arrives_as_the_last_one() {
         .unwrap();
     let (mut puts, mut next) = (0, sending);
     while let Some(sending) = next {
-        let (frame, rest) = sending.next(&mut pair.worker).unwrap().unwrap();
+        let (frame, rest) = sending.next(pair.worker_mut()).unwrap().unwrap();
         puts += usize::from(matches!(frame, losos_t3_core::Frame::Put(_)));
         if puts > 0 {
-            Pair::take(&mut pair.edge, frame);
+            Pair::take(pair.edge_mut(), frame);
         }
         next = rest;
     }

@@ -19,7 +19,7 @@ fn sh(dir: &Path, args: &[&str]) {
 }
 
 fn terms(q: &str) -> Vec<String> {
-    crate::textsearch::terms(q)
+    crate::textsearch::Marks::terms(q)
 }
 
 #[test]

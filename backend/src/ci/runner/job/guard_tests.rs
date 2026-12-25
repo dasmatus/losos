@@ -15,11 +15,11 @@ fn a_nix_build_writes_through_no_planted_link() {
     let p = payload("[{uses: losos/nix-build}]", &json!({}));
     let (out, _) = go(&p, |dirs| {
         for count in 1..9 {
-            let link = dirs.temp.join(format!("_nix_{count}.sh"));
+            let link = dirs.temp().join(format!("_nix_{count}.sh"));
             std::os::unix::fs::symlink(&target, link).unwrap();
         }
     });
-    assert_eq!(out.state, State::Failure);
+    assert_eq!(*out.state(), State::Failure);
     assert_eq!(std::fs::read_to_string(&target).unwrap(), "secret");
     let _ = std::fs::remove_dir_all(mine);
 }
@@ -28,7 +28,7 @@ fn a_nix_build_writes_through_no_planted_link() {
 fn a_step_with_a_bad_env_fails_the_job() {
     let steps = "[{run: 'true', env: {X: '${{ nope( }}'}}]";
     let (out, _) = go(&payload(steps, &json!({})), |_| {});
-    assert_eq!(out.state, State::Failure);
+    assert_eq!(*out.state(), State::Failure);
 }
 
 #[test]

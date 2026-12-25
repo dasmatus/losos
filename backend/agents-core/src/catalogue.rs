@@ -20,10 +20,11 @@ struct Table {
 }
 
 /// Every tool, and the routes that are never one.
-#[derive(Debug)]
+#[derive(Debug, losos_fields::Fields)]
+#[fields(get)]
 pub struct Catalogue {
-    pub tools: Vec<Tool>,
-    pub never: BTreeMap<String, String>,
+    tools: Vec<Tool>,
+    never: BTreeMap<String, String>,
 }
 
 impl Catalogue {
@@ -54,9 +55,9 @@ impl Catalogue {
         let tools = table
             .tools
             .into_iter()
-            .map(|(name, entry)| Tool {
-                operation: operation(&Tool::field(&name)),
-                ..Catalogue::tool(schema, name, entry)
+            .map(|(name, entry)| {
+                let operation = operation(&Tool::field(&name));
+                Catalogue::tool(schema, name, entry).with_operation(operation)
             })
             .collect();
         Catalogue {
@@ -66,17 +67,17 @@ impl Catalogue {
     }
 
     fn tool(schema: &Value, name: String, entry: Entry) -> Tool {
-        let (method, path) = entry.route.split_once(' ').unwrap_or(("", ""));
+        let (method, path) = entry.route().split_once(' ').unwrap_or(("", ""));
         let (method, path) = (method.to_string(), path.to_string());
-        let documented = Catalogue::documented(schema, &entry.route);
-        Tool {
-            name,
-            method,
-            path,
-            entry,
-            documented,
-            operation: None,
-        }
+        let documented = Catalogue::documented(schema, entry.route());
+        Tool::build()
+            .name(name)
+            .method(method)
+            .path(path)
+            .entry(entry)
+            .documented(documented)
+            .operation(None)
+            .done()
     }
 
     /// The body `schema.json` documents for `route`: a `$defs` schema with
@@ -124,7 +125,7 @@ impl Catalogue {
     /// The tool called `name`.
     #[must_use]
     pub fn named(&self, name: &str) -> Option<&Tool> {
-        self.tools.iter().find(|tool| tool.name == name)
+        self.tools.iter().find(|tool| *tool.name() == name)
     }
 
     /// The tool for `method` on `pattern`, the route as actix matched it.
@@ -132,6 +133,6 @@ impl Catalogue {
     pub fn for_route(&self, method: &str, pattern: &str) -> Option<&Tool> {
         self.tools
             .iter()
-            .find(|tool| tool.method.eq_ignore_ascii_case(method) && tool.path == pattern)
+            .find(|tool| tool.method().eq_ignore_ascii_case(method) && *tool.path() == pattern)
     }
 }

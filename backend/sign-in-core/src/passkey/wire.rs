@@ -25,15 +25,16 @@ impl Base64Url {
 }
 
 /// A credential with the answer `Reply` of one ceremony.
-#[derive(Debug, Clone, Deserialize)]
+#[derive(Debug, Clone, Deserialize, losos_fields::Fields)]
+#[fields(get(response))]
 #[serde(rename_all = "camelCase")]
 pub struct Credential<Reply> {
-    pub id: String,
+    id: String,
     #[serde(default)]
-    pub raw_id: Option<String>,
+    raw_id: Option<String>,
     #[serde(rename = "type")]
-    pub kind: String,
-    pub response: Reply,
+    kind: String,
+    response: Reply,
 }
 
 impl<Reply> Credential<Reply> {
@@ -50,22 +51,24 @@ impl<Reply> Credential<Reply> {
 }
 
 /// The answer to `navigator.credentials.create`.
-#[derive(Debug, Clone, Deserialize)]
+#[derive(Debug, Clone, Deserialize, losos_fields::Fields)]
+#[fields(get)]
 #[serde(rename_all = "camelCase")]
 pub struct Attestation {
     #[serde(rename = "clientDataJSON")]
-    pub client_data_json: String,
-    pub attestation_object: String,
+    client_data_json: String,
+    attestation_object: String,
 }
 
 /// The answer to `navigator.credentials.get`.
-#[derive(Debug, Clone, Deserialize)]
+#[derive(Debug, Clone, Deserialize, losos_fields::Fields)]
+#[fields(get)]
 #[serde(rename_all = "camelCase")]
 pub struct AssertionReply {
     #[serde(rename = "clientDataJSON")]
-    pub client_data_json: String,
-    pub authenticator_data: String,
-    pub signature: String,
+    client_data_json: String,
+    authenticator_data: String,
+    signature: String,
     #[serde(default)]
-    pub user_handle: Option<String>,
+    user_handle: Option<String>,
 }

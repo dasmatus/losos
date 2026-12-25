@@ -4,9 +4,11 @@ use alloc::format;
 use alloc::string::String;
 
 /// A name to check, and the words a refusal calls it by.
+#[derive(losos_fields::Fields)]
+#[fields(new)]
 pub struct Slug<'a> {
-    pub name: &'a str,
-    pub what: &'a str,
+    name: &'a str,
+    what: &'a str,
 }
 
 impl Slug<'_> {

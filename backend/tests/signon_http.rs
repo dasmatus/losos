@@ -29,7 +29,8 @@ fn cookie_of(set_cookie: &str) -> String {
 async fn sign_in_then_nginx_learns_who_it_is_then_sign_out() {
     let dir = tempfile::tempdir().expect("dir");
     let eva = Eva::on(&dir, &["losos-admins"]);
-    let app = init_service(App::new().configure(|c| Route::register(c, eva.service))).await;
+    let app =
+        init_service(App::new().configure(|c| Route::register(c, eva.service().clone()))).await;
 
     let health = call_service(
         &app,
@@ -38,7 +39,7 @@ async fn sign_in_then_nginx_learns_who_it_is_then_sign_out() {
     .await;
     assert_eq!(health.status(), StatusCode::OK);
 
-    let body = json!({ "username": "eva", "password": eva.password, "targetURL": "https://box.local/cloud/" });
+    let body = json!({ "username": "eva", "password": eva.password(), "targetURL": "https://box.local/cloud/" });
     let signed = call_service(
         &app,
         from_box(TestRequest::post().uri("/auth/api/firstfactor"))
@@ -109,7 +110,8 @@ async fn sign_in_then_nginx_learns_who_it_is_then_sign_out() {
 async fn wrong_passwords_get_authelias_answer_and_a_ban() {
     let dir = tempfile::tempdir().expect("dir");
     let eva = Eva::on(&dir, &[]);
-    let app = init_service(App::new().configure(|c| Route::register(c, eva.service))).await;
+    let app =
+        init_service(App::new().configure(|c| Route::register(c, eva.service().clone()))).await;
     let wrong = json!({ "username": "eva", "password": "nope" });
     for _ in 0..3 {
         let r = app
@@ -125,7 +127,7 @@ async fn wrong_passwords_get_authelias_answer_and_a_ban() {
         let body: Value = read_body_json(r).await;
         assert_eq!(body["status"], "KO");
     }
-    let right = json!({ "username": "eva", "password": eva.password });
+    let right = json!({ "username": "eva", "password": eva.password() });
     let r = call_service(
         &app,
         from_box(TestRequest::post().uri("/auth/api/firstfactor"))
@@ -144,8 +146,9 @@ async fn wrong_passwords_get_authelias_answer_and_a_ban() {
 async fn a_locked_person_is_kept_out_of_the_apps_and_strangers_are_asked_to_sign_in() {
     let dir = tempfile::tempdir().expect("dir");
     let eva = Eva::on(&dir, &["losos-locked"]);
-    let app = init_service(App::new().configure(|c| Route::register(c, eva.service))).await;
-    let body = json!({ "username": "eva", "password": eva.password });
+    let app =
+        init_service(App::new().configure(|c| Route::register(c, eva.service().clone()))).await;
+    let body = json!({ "username": "eva", "password": eva.password() });
     let signed = call_service(
         &app,
         from_box(TestRequest::post().uri("/auth/api/firstfactor"))

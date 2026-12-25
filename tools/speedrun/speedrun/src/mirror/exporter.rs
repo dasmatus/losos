@@ -1,5 +1,6 @@
 //! Writing store objects git lacks into one pack.
 
+use speedrun_core::TreeEntry;
 use std::collections::HashMap;
 
 use crate::prelude::*;
@@ -16,13 +17,15 @@ use super::pack::PackWriter;
 use super::sha::GitSha;
 use super::tree::{GitEntry, GitTree};
 
+#[derive(losos_fields::Fields)]
+#[fields(take(pack), build)]
 pub(super) struct Exporter {
-    pub(super) store: FsStore,
-    pub(super) maps: Maps,
-    pub(super) check: CatFile,
-    pub(super) pack: PackWriter,
+    store: FsStore,
+    maps: Maps,
+    check: CatFile,
+    pack: PackWriter,
     /// SHA-1s written this run, which git has only once indexed.
-    pub(super) written: HashMap<ObjectId, GitSha>,
+    written: HashMap<ObjectId, GitSha>,
 }
 
 impl Exporter {
@@ -41,11 +44,11 @@ impl Exporter {
     fn children(object: &Object) -> Vec<ObjectId> {
         match object {
             Object::Tree(entries) => {
-                let links = entries.iter().filter(|e| e.mode != Mode::Gitlink);
-                links.map(|e| e.id).collect()
+                let links = entries.iter().filter(|e| e.mode() != Mode::Gitlink);
+                links.map(TreeEntry::id).collect()
             }
-            Object::Commit(c) => c.parents.iter().copied().chain([c.tree]).collect(),
-            Object::Tag(t) => vec![t.target],
+            Object::Commit(c) => c.parents().iter().copied().chain([c.tree()]).collect(),
+            Object::Tag(t) => vec![t.target()],
             Object::Blob(_) | Object::Chunk(_) => Vec::new(),
         }
     }
@@ -89,33 +92,35 @@ impl Exporter {
         Ok(match object {
             Object::Blob(_) => (Kind::Blob, self.store.blob_bytes(id)?),
             Object::Tree(entries) => {
-                let mut tree = GitTree(Vec::with_capacity(entries.len()));
+                let mut tree = GitTree::new(Vec::with_capacity(entries.len()));
                 for e in entries {
-                    let sha = if e.mode == Mode::Gitlink {
+                    let sha = if e.mode() == Mode::Gitlink {
                         let bad = || Area::Mirror.fail(format!("bad gitlink in {}", id.short()));
-                        GitSha(e.id.as_gitlink().ok_or_else(bad)?)
+                        GitSha::new(e.id().as_gitlink().ok_or_else(bad)?)
                     } else {
-                        self.sha_of(&e.id)?
+                        self.sha_of(&e.id())?
                     };
-                    let name = e.name.as_bytes().to_vec();
-                    tree.0.push(GitEntry {
-                        mode: e.mode.bits(),
-                        name,
-                        sha,
-                    });
+                    let name = e.name().as_bytes().to_vec();
+                    tree.value_mut().push(
+                        GitEntry::build()
+                            .mode(e.mode().bits())
+                            .name(name)
+                            .sha(sha)
+                            .done(),
+                    );
                 }
                 (Kind::Tree, tree.bytes())
             }
             Object::Commit(c) => {
-                let parents = c.parents.iter().map(|p| self.sha_of(p));
+                let parents = c.parents().iter().map(|p| self.sha_of(p));
                 let parents = parents.collect::<Result<Vec<_>>>()?;
-                let rest = c.git.clone().unwrap_or_else(|| RawCommit::synthesize(c));
+                let rest = c.git().clone().unwrap_or_else(|| RawCommit::synthesize(c));
                 (
                     Kind::Commit,
-                    RawCommit::write(self.sha_of(&c.tree)?, &parents, &rest),
+                    RawCommit::write(self.sha_of(&c.tree())?, &parents, &rest),
                 )
             }
-            Object::Tag(t) => (Kind::Tag, RawTag::write(self.sha_of(&t.target)?, &t.raw)),
+            Object::Tag(t) => (Kind::Tag, RawTag::write(self.sha_of(&t.target())?, t.raw())),
             Object::Chunk(_) => {
                 return Err(
                     Area::Mirror.fail(format!("{} is a chunk, not a git object", id.short()))

@@ -3,7 +3,7 @@ use super::*;
 #[test]
 fn a_refused_write_is_the_owners_to_fix_and_saves_nothing() {
     let mut l = FakeLosos::default();
-    cmd_put(&mut l, &draft("A", SOURCE)).unwrap();
+    cmd_put(&mut l, &draft("A", notes_source())).unwrap();
     let add = |collection: &str| {
         DataOp::parse(&json!({"op": "add", "collection": collection, "value": {}})).unwrap()
     };

@@ -8,7 +8,7 @@ use super::link::{Frame, Wire};
 use super::*;
 use crate::cloud::collab::hub::Hub;
 use crate::cloud::collab::room::Room;
-use crate::cloud::collab::store::{CollabStore, MemStore};
+use crate::cloud::collab::store::{memory::MemStore, CollabStore};
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex, Weak};
 use std::time::Duration;
@@ -166,14 +166,14 @@ struct Browser {
 impl Browser {
     fn open(doc: &Arc<crate::cloud::collab::hub::Doc>, access: Access) -> Browser {
         let room = Arc::new(Room::new());
-        let (doc_peer, mut from_doc) = doc.room.join(access);
+        let (doc_peer, mut from_doc) = doc.room().join(access);
         let (mine, mut from_me) = room.join(Access::Write);
         let (d, r) = (doc.clone(), room.clone());
         let task = tokio::spawn(async move {
             loop {
                 tokio::select! {
                     m = from_doc.recv() => match m { Some(m) => { let _ = r.receive(mine, &m); } None => return },
-                    m = from_me.recv() => match m { Some(m) => { let _ = d.room.receive(doc_peer, &m); } None => return },
+                    m = from_me.recv() => match m { Some(m) => { let _ = d.room().receive(doc_peer, &m); } None => return },
                 }
             }
         });
@@ -283,17 +283,17 @@ async fn two_people_on_two_boxes_edit_one_file() {
     let got = &b.incoming("eva")[0];
     assert_eq!(
         (
-            got.owner_remote.as_str(),
-            got.owner_name.as_str(),
-            got.state.as_str()
+            got.owner_remote().as_str(),
+            got.owner_name().as_str(),
+            got.state().as_str()
         ),
         ("matus@mattbox", "Matus", "pending")
     );
-    assert_eq!(a.outgoing("matus")[0].state, OutState::Pending);
+    assert_eq!(a.outgoing("matus")[0].state(), OutState::Pending);
 
-    b.answer("eva", &s.id, true).await.unwrap();
+    b.answer("eva", s.id(), true).await.unwrap();
     eventually("mattbox sees the answer", || {
-        a.outgoing("matus")[0].state == OutState::Accepted
+        a.outgoing("matus")[0].state() == OutState::Accepted
     })
     .await;
 
@@ -301,7 +301,7 @@ async fn two_people_on_two_boxes_edit_one_file() {
         &a.hub.open(DocKey::File(file)).await.unwrap(),
         Access::Write,
     );
-    let (copy, access) = b.open_copy("eva", &s.id, file).await.unwrap();
+    let (copy, access) = b.open_copy("eva", s.id(), file).await.unwrap();
     assert_eq!(access, Access::Write);
     let eva = Browser::open(&copy, access);
     eventually("eva sees the file", || eva.text() == "# Holiday 2026\n").await;
@@ -334,12 +334,12 @@ async fn edits_made_while_apart_merge_when_the_boxes_meet() {
         .share(&p("matus"), file, "eva@kitchenbox", Perm::Edit)
         .unwrap();
     eventually("offer", || b.incoming("eva").len() == 1).await;
-    b.answer("eva", &s.id, true).await.unwrap();
+    b.answer("eva", s.id(), true).await.unwrap();
     let matus = Browser::open(
         &a.hub.open(DocKey::File(file)).await.unwrap(),
         Access::Write,
     );
-    let (copy, access) = b.open_copy("eva", &s.id, file).await.unwrap();
+    let (copy, access) = b.open_copy("eva", s.id(), file).await.unwrap();
     let eva = Browser::open(&copy, access);
     eventually("in step", || eva.text() == "milk\n").await;
 
@@ -349,7 +349,7 @@ async fn edits_made_while_apart_merge_when_the_boxes_meet() {
     tokio::time::sleep(Duration::from_millis(1500)).await;
     assert!(!eva.text().contains("bread"), "the cable is out");
     assert!(
-        b.db.incoming(&s.id).unwrap().unsynced,
+        b.db.incoming(s.id()).unwrap().unsynced(),
         "kitchenbox knows it has edits to send"
     );
     // Eva closes the editor while still apart.
@@ -363,7 +363,7 @@ async fn edits_made_while_apart_merge_when_the_boxes_meet() {
     })
     .await;
     eventually("kitchenbox marks it synced", || {
-        !b.db.incoming(&s.id).unwrap().unsynced
+        !b.db.incoming(s.id()).unwrap().unsynced()
     })
     .await;
 }
@@ -378,17 +378,17 @@ async fn a_read_only_share_cannot_change_the_file() {
         .share(&p("matus"), file, "eva@kitchenbox", Perm::Read)
         .unwrap();
     eventually("offer", || b.incoming("eva").len() == 1).await;
-    b.answer("eva", &s.id, true).await.unwrap();
-    let (copy, access) = b.open_copy("eva", &s.id, file).await.unwrap();
+    b.answer("eva", s.id(), true).await.unwrap();
+    let (copy, access) = b.open_copy("eva", s.id(), file).await.unwrap();
     assert_eq!(access, Access::Read);
     let eva = Browser::open(&copy, access);
     eventually("eva sees it", || eva.text() == "rent 900\n").await;
     // A tampered kitchenbox writes into its copy anyway.
-    copy.room.replace_text("rent 0\n");
+    copy.room().replace_text("rent 0\n");
     tokio::time::sleep(Duration::from_millis(400)).await;
     assert_eq!(store.content(file), "rent 900\n");
     let owner = a.hub.open(DocKey::File(file)).await.unwrap();
-    assert_eq!(owner.room.text(), "rent 900\n");
+    assert_eq!(owner.room().text(), "rent 900\n");
 }
 
 #[tokio::test]
@@ -401,16 +401,16 @@ async fn taking_a_share_back_removes_it_from_the_other_box() {
         .share(&p("matus"), file, "eva@kitchenbox", Perm::Edit)
         .unwrap();
     eventually("offer", || b.incoming("eva").len() == 1).await;
-    b.answer("eva", &s.id, true).await.unwrap();
-    let (copy, _) = b.open_copy("eva", &s.id, file).await.unwrap();
-    eventually("copy filled", || copy.room.text() == "x\n").await;
+    b.answer("eva", s.id(), true).await.unwrap();
+    let (copy, _) = b.open_copy("eva", s.id(), file).await.unwrap();
+    eventually("copy filled", || copy.room().text() == "x\n").await;
     // Someone else cannot take it back.
-    assert!(matches!(a.unshare("eva", &s.id), Err(MeshError::NotFound)));
-    a.unshare("matus", &s.id).unwrap();
+    assert!(matches!(a.unshare("eva", s.id()), Err(MeshError::NotFound)));
+    a.unshare("matus", s.id()).unwrap();
     eventually("gone from kitchenbox", || b.incoming("eva").is_empty()).await;
-    eventually("copy dropped", || b.hub.copies_of(&s.id).is_empty()).await;
+    eventually("copy dropped", || b.hub.copies_of(s.id()).is_empty()).await;
     assert!(matches!(
-        b.open_copy("eva", &s.id, file).await,
+        b.open_copy("eva", s.id(), file).await,
         Err(MeshError::NotFound)
     ));
 }
@@ -427,34 +427,34 @@ async fn a_shared_folder_is_read_through_the_link_and_nothing_outside_it() {
         .share(&p("matus"), folder, "eva@kitchenbox", Perm::Edit)
         .unwrap();
     eventually("offer", || b.incoming("eva").len() == 1).await;
-    assert!(b.incoming("eva")[0].folder);
+    assert!(b.incoming("eva")[0].folder());
     // Not before she accepts.
     assert!(matches!(
-        b.list("eva", &s.id, None).await,
+        b.list("eva", s.id(), None).await,
         Err(MeshError::Forbidden)
     ));
-    b.answer("eva", &s.id, true).await.unwrap();
-    let items = b.list("eva", &s.id, None).await.unwrap();
+    b.answer("eva", s.id(), true).await.unwrap();
+    let items = b.list("eva", s.id(), None).await.unwrap();
     assert_eq!(
-        items.iter().map(|i| i.name.as_str()).collect::<Vec<_>>(),
+        items.iter().map(|i| i.name().as_str()).collect::<Vec<_>>(),
         vec!["soup.md"]
     );
-    assert!(items[0].owner.is_empty(), "no login names cross");
-    let (name, bytes) = b.read("eva", &s.id, soup).await.unwrap();
+    assert!(items[0].owner().is_empty(), "no login names cross");
+    let (name, bytes) = b.read("eva", s.id(), soup).await.unwrap();
     assert_eq!(
         (name.as_str(), bytes.as_slice()),
         ("soup.md", &b"## Soup\n"[..])
     );
     // A file outside the folder, asked for by its id.
     assert!(
-        matches!(b.read("eva", &s.id, private).await, Err(MeshError::Remote(ref c)) if c == "not-found")
+        matches!(b.read("eva", s.id(), private).await, Err(MeshError::Remote(ref c)) if c == "not-found")
     );
-    let (copy, _) = b.open_copy("eva", &s.id, private).await.unwrap();
+    let (copy, _) = b.open_copy("eva", s.id(), private).await.unwrap();
     tokio::time::sleep(Duration::from_millis(400)).await;
-    assert_eq!(copy.room.text(), "", "the diary never reaches kitchenbox");
+    assert_eq!(copy.room().text(), "", "the diary never reaches kitchenbox");
     // And a person only sees shares sent to them.
     assert!(matches!(
-        b.list("someone", &s.id, None).await,
+        b.list("someone", s.id(), None).await,
         Err(MeshError::NotFound)
     ));
     assert_eq!(a.guest_access("eva@kitchenbox", soup), Perm::Edit);
@@ -473,7 +473,7 @@ async fn a_share_for_someone_unknown_waits_for_them() {
     // The other box takes it without saying whether "nobody" has an
     // account there.
     eventually("offered", || {
-        a.outgoing("matus")[0].state == OutState::Pending
+        a.outgoing("matus")[0].state() == OutState::Pending
     })
     .await;
     assert!(matches!(
@@ -501,7 +501,7 @@ async fn a_share_offered_while_apart_arrives_later() {
     a.share(&p("matus"), file, "eva@kitchenbox", Perm::Read)
         .unwrap();
     tokio::time::sleep(Duration::from_millis(300)).await;
-    assert_eq!(a.outgoing("matus")[0].state, OutState::Unsent);
+    assert_eq!(a.outgoing("matus")[0].state(), OutState::Unsent);
     net.plug();
     eventually("delivered", || b.incoming("eva").len() == 1).await;
 }

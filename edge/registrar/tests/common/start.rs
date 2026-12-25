@@ -8,22 +8,34 @@ use super::serve_opts::{market_opts, seed, serve_opts};
 use super::{write_tenants, Edge, GatewayOpts, MeshFixture, TempDir, TenantSpec, Tweak};
 
 /// Everything an edge can start with; [`Setup::new`] is a plain edge.
+#[derive(losos_fields::Fields)]
+#[fields(with(
+    mesh,
+    tunnel_pin,
+    chain_rpc,
+    enrolled,
+    market_state,
+    gateway,
+    listener,
+    doh_url,
+    tweak
+))]
 pub struct Setup<'a> {
-    pub tag: &'a str,
-    pub tenants: &'a [TenantSpec],
-    pub mesh: MeshFixture,
-    pub tunnel_pin: Option<&'a str>,
+    tag: &'a str,
+    tenants: &'a [TenantSpec],
+    mesh: MeshFixture,
+    tunnel_pin: Option<&'a str>,
     /// The market's USDC network; `None` runs no market.
-    pub chain_rpc: Option<String>,
+    chain_rpc: Option<String>,
     /// `(appliance id, share_compute)` of every box already in the mesh.
-    pub enrolled: &'a [(&'a str, bool)],
+    enrolled: &'a [(&'a str, bool)],
     /// The test ledger written before the edge starts.
-    pub market_state: Option<&'a serde_json::Value>,
-    pub gateway: Option<GatewayOpts>,
-    pub listener: Option<tokio::net::TcpListener>,
+    market_state: Option<&'a serde_json::Value>,
+    gateway: Option<GatewayOpts>,
+    listener: Option<tokio::net::TcpListener>,
     /// Turns the domains half on, looking records up here.
-    pub doh_url: Option<&'a str>,
-    pub tweak: Option<Tweak>,
+    doh_url: Option<&'a str>,
+    tweak: Option<Tweak>,
 }
 
 impl<'a> Setup<'a> {
@@ -51,8 +63,8 @@ impl Edge {
         seed(&dir, setup.enrolled, setup.market_state);
         write_tenants(&dir, setup.tenants);
         let mut opts = serve_opts(&dir, setup.mesh, setup.tunnel_pin, setup.doh_url);
-        opts.gateway = setup.gateway;
-        opts.market = market_opts(&dir, setup.chain_rpc);
+        opts.set_gateway(setup.gateway);
+        opts.set_market(market_opts(&dir, setup.chain_rpc));
         if let Some(tweak) = setup.tweak {
             tweak(&mut opts, &dir);
         }

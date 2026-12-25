@@ -24,9 +24,11 @@ impl Timeout {
     }
 }
 
+#[derive(losos_fields::Fields)]
+#[fields(get)]
 pub struct Reply {
-    pub status: u16,
-    pub body: Vec<u8>,
+    status: u16,
+    body: Vec<u8>,
 }
 
 /// The minimal HTTP/1.1 client.

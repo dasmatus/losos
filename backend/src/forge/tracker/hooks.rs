@@ -12,6 +12,8 @@
 //! to link it and to write it to close it. The work runs on a thread of its
 //! own: a push never waits for it.
 
+mod resolve;
+
 use super::store::{Actor, Change, Mention, Ticket};
 use super::Category;
 use crate::forge::auth::Caller;
@@ -20,7 +22,8 @@ use crate::forge::events::{self, Event};
 use crate::forge::server::State;
 use actix_web::web;
 use losos_forge_core::tracker::records::WorkflowState;
-use losos_forge_core::tracker::refs::{Reference, Target};
+use losos_forge_core::tracker::refs::Reference;
+use resolve::Resolve;
 use std::sync::mpsc;
 
 /// How many commits of one push are read for references.
@@ -55,10 +58,10 @@ pub(crate) fn handle(state: &State, e: &Event) -> anyhow::Result<()> {
             pusher,
             ..
         } => {
-            let Some(repo) = state.store.repo(owner, repo)? else {
+            let Some(repo) = state.store().repo(owner, repo)? else {
                 return Ok(());
             };
-            let Some(pusher) = state.store.user(pusher)? else {
+            let Some(pusher) = state.store().user(pusher)? else {
                 return Ok(());
             };
             pushed(state, &repo, &pusher, r#ref, before, after)
@@ -70,51 +73,26 @@ pub(crate) fn handle(state: &State, e: &Event) -> anyhow::Result<()> {
             pr,
             ..
         } => {
-            let Some(repo) = state.store.repo(owner, repo)? else {
+            let Some(repo) = state.store().repo(owner, repo)? else {
                 return Ok(());
             };
-            pull(state, &repo, action, pr.number)
+            pull(state, &repo, action, pr.number())
         }
         Event::Issue { .. } | Event::Status { .. } => Ok(()),
     }
 }
 
-/// The issue a reference names, if the person may see it.
-fn resolve(
-    state: &State,
-    repo: &Repo,
-    target: &Target,
-    caller: &Caller,
-) -> anyhow::Result<Option<(Ticket, Permission)>> {
-    let ticket = match target {
-        Target::Key(k, n) => state.store.ticket(k, *n)?,
-        Target::Local(n) => state.store.ticket_of_repo(repo.id, *n)?,
-        Target::Repo(o, name, n) => match state.store.repo(o, name)? {
-            Some(other) => state.store.ticket_of_repo(other.id, *n)?,
-            None => None,
-        },
-    };
-    let Some(ticket) = ticket else {
-        return Ok(None);
-    };
-    let Some(project) = state.store.project_by_id(ticket.project_id)? else {
-        return Ok(None);
-    };
-    let p = state.store.project_permission(caller, &project)?;
-    Ok((p >= Permission::Read).then_some((ticket, p)))
-}
-
 fn close(state: &State, t: &Ticket, actor: &Actor) -> anyhow::Result<bool> {
-    if t.state.category.closed() {
+    if t.state().category().closed() {
         return Ok(false);
     }
-    let Some(done) = state.store.first_state(t.project_id, Category::Done)? else {
+    let Some(done) = state.store().first_state(t.project_id(), Category::Done)? else {
         return Ok(false);
     };
     state
-        .store
-        .change_ticket(t.id, &Change::to_state(done.id), actor)?;
-    super::announce(&state.store, t, "closed", &actor.name);
+        .store()
+        .change_ticket(t.id(), &Change::to_state(done.id()), actor)?;
+    super::announce(state.store(), t, "closed", actor.name());
     Ok(true)
 }
 
@@ -129,42 +107,43 @@ fn pushed(
     let Some(branch) = r#ref.strip_prefix("refs/heads/") else {
         return Ok(());
     };
-    let on_default = branch == repo.default_branch;
-    let dir = state.config.repo_path(&repo.owner, &repo.name);
+    let on_default = branch == *repo.default_branch();
+    let dir = state.config().repo_path(repo.owner(), repo.name());
     // A new branch: only what the default branch does not have yet.
     let from = match (before != losos_forge_core::paths::CommitId::none()).then_some(before) {
         Some(f) => Some(f.to_string()),
         None if !on_default => state
-            .git
-            .commit_of(&dir, &format!("refs/heads/{}", repo.default_branch))?,
+            .git()
+            .commit_of(&dir, &format!("refs/heads/{}", repo.default_branch()))?,
         None => None,
     };
-    let commits = state.git.log(&dir, from.as_deref(), after, MAX_COMMITS)?;
+    let commits = state.git().log(&dir, from.as_deref(), after, MAX_COMMITS)?;
     let caller = Caller::person(pusher.clone());
     let actor = Actor::of(pusher);
     // Oldest first, so the history reads in the order things happened.
     for c in commits.iter().rev() {
-        let message = format!("{}\n\n{}", c.subject, c.body);
-        for Reference { target, closes } in Reference::all_in(&message) {
-            let Some((t, p)) = resolve(state, repo, &target, &caller)? else {
+        let message = format!("{}\n\n{}", c.subject(), c.body());
+        for reference in Reference::all_in(&message) {
+            let (target, closes) = reference.into_parts();
+            let Some((t, p)) = Resolve::resolve(state, repo, &target, &caller)? else {
                 continue;
             };
             let closes = closes && on_default && p >= Permission::Write;
-            state.store.add_link(
-                t.id,
-                repo.id,
-                &Mention {
-                    kind: "commit",
-                    target: &c.sha,
-                    title: &c.subject,
-                    closes,
-                },
-                &Actor::named(&c.author_name),
+            state.store().add_link(
+                t.id(),
+                repo.id(),
+                &Mention::build()
+                    .kind("commit")
+                    .target(c.sha())
+                    .title(c.subject())
+                    .closes(closes)
+                    .done(),
+                &Actor::named(c.author_name()),
             )?;
             if closes && close(state, &t, &actor)? {
                 tracing::info!(
-                    issue = t.key.as_str(),
-                    commit = &c.sha[..12],
+                    issue = t.key().as_str(),
+                    commit = &c.sha()[..12],
                     "a commit closed an issue"
                 );
             }
@@ -174,67 +153,70 @@ fn pushed(
 }
 
 fn pull(state: &State, repo: &Repo, action: &str, number: i64) -> anyhow::Result<()> {
-    let Some(pr) = state.store.issue(repo.id, number)? else {
+    let Some(pr) = state.store().issue(repo.id(), number)? else {
         return Ok(());
     };
-    let Some(author) = state.store.user(&pr.poster)? else {
+    let Some(author) = state.store().user(pr.poster())? else {
         return Ok(());
     };
     let caller = Caller::person(author.clone());
     let actor = Actor::of(&author);
     match action {
         "opened" | "reopened" | "synchronize" | "edited" => {
-            let refs = Reference::of_pull(&pr.title, &pr.body, pr.head_branch.as_deref());
+            let refs = Reference::of_pull(pr.title(), pr.body(), pr.head_branch().as_deref());
             let mut linked = false;
-            for Reference { target, closes } in refs {
-                let Some((t, p)) = resolve(state, repo, &target, &caller)? else {
+            for reference in refs {
+                let (target, closes) = reference.into_parts();
+                let Some((t, p)) = Resolve::resolve(state, repo, &target, &caller)? else {
                     continue;
                 };
                 linked = true;
                 let closes = closes && p >= Permission::Write;
-                state.store.add_link(
-                    t.id,
-                    repo.id,
-                    &Mention {
-                        kind: "pull",
-                        target: &number.to_string(),
-                        title: &pr.title,
-                        closes,
-                    },
+                state.store().add_link(
+                    t.id(),
+                    repo.id(),
+                    &Mention::build()
+                        .kind("pull")
+                        .target(&number.to_string())
+                        .title(pr.title())
+                        .closes(closes)
+                        .done(),
                     &actor,
                 )?;
-                if p >= Permission::Write && t.state.category.waits() {
-                    let flow = state.store.workflow(t.project_id)?;
+                if p >= Permission::Write && t.state().category().waits() {
+                    let flow = state.store().workflow(t.project_id())?;
                     if let Some(review) = WorkflowState::review(&flow) {
-                        state
-                            .store
-                            .change_ticket(t.id, &Change::to_state(review.id), &actor)?;
+                        state.store().change_ticket(
+                            t.id(),
+                            &Change::to_state(review.id()),
+                            &actor,
+                        )?;
                     }
                 }
             }
             if action == "opened" && !linked {
-                super::pull_issue::PullIssue {
-                    state,
-                    repo,
-                    pull: &pr,
-                    caller: &caller,
-                    actor: &actor,
-                }
-                .open()?;
+                super::pull_issue::PullIssue::build()
+                    .state(state)
+                    .repo(repo)
+                    .pull(&pr)
+                    .caller(&caller)
+                    .actor(&actor)
+                    .done()
+                    .open()?;
             }
         }
         "merged" => {
             let merger = pr
-                .merged_by
+                .merged_by()
                 .as_deref()
-                .and_then(|m| state.store.user(m).ok().flatten())
+                .and_then(|m| state.store().user(m).ok().flatten())
                 .map(|u| Actor::of(&u))
                 .unwrap_or(actor);
-            for id in state.store.closed_by_pull(repo.id, number)? {
-                if let Some(t) = state.store.ticket_by_id(id)? {
+            for id in state.store().closed_by_pull(repo.id(), number)? {
+                if let Some(t) = state.store().ticket_by_id(id)? {
                     if close(state, &t, &merger)? {
                         tracing::info!(
-                            issue = t.key.as_str(),
+                            issue = t.key().as_str(),
                             pull = number,
                             "a merged pull request closed an issue"
                         );

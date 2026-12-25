@@ -59,29 +59,30 @@ pub mod worktrees;
 use std::path::{Path, PathBuf};
 
 /// How one `losos-repos` process is set up, from its command line.
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, losos_fields::Fields)]
+#[fields(build)]
 pub struct Config {
     /// `/var/lib/losos-repos`: the database, the repositories, the admin token.
-    pub state_dir: PathBuf,
+    state_dir: PathBuf,
     /// The `git` binary.
-    pub git: PathBuf,
+    git: PathBuf,
     /// The `speedrun` binary. With it every repository's history lives in
     /// a speedrun store and the `.git` is its export ([`store`]).
-    pub speedrun: Option<PathBuf>,
+    speedrun: Option<PathBuf>,
     /// The folder every git the server runs takes its hooks from: the one
     /// that keeps the speedrun stores in step (`modules/repos/speedrun-hook.nix`).
-    pub hooks: Option<PathBuf>,
+    hooks: Option<PathBuf>,
     /// Nobody sees anything without signing in, public repositories included.
-    pub require_sign_in: bool,
+    require_sign_in: bool,
     /// What a new repository is when its maker does not say.
-    pub default_private: bool,
+    default_private: bool,
     /// A push to a repository that does not exist yet, in the pusher's own
     /// namespace, makes it.
-    pub push_create: bool,
+    push_create: bool,
     /// Where the pages are, below the box's address: `/repos/`.
-    pub base_path: String,
+    base_path: String,
     /// How people from other boxes are vouched for.
-    pub matrix: matrix::MatrixConfig,
+    matrix: matrix::MatrixConfig,
 }
 
 impl Config {

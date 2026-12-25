@@ -11,7 +11,9 @@ use tokio::io::{AsyncReadExt as _, AsyncWriteExt as _};
 use tokio::net::UnixStream;
 
 /// A Docker daemon's socket.
-pub struct Docker<'a>(pub &'a Path);
+#[derive(losos_fields::Fields)]
+#[fields(names(value), new)]
+pub struct Docker<'a>(&'a Path);
 
 impl Docker<'_> {
     /// If the daemon does not list the driver yet, have it look for all.

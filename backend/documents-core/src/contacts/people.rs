@@ -43,49 +43,57 @@ impl Want {
 }
 
 /// One person a picker offers: a contact, or someone on this box.
-#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq, losos_fields::Fields)]
+#[fields(
+    get(key, source, name, emails, matrix_id, contact_id),
+    take(name),
+    build
+)]
 #[serde(rename_all = "camelCase")]
 pub struct Suggestion {
-    pub key: String,
-    pub source: String,
-    pub name: String,
+    key: String,
+    source: String,
+    name: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub picture: Option<String>,
+    picture: Option<String>,
     #[serde(default)]
-    pub emails: Vec<String>,
+    emails: Vec<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub matrix_id: Option<String>,
+    matrix_id: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub mesh_address: Option<String>,
+    mesh_address: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub contact_id: Option<String>,
+    contact_id: Option<String>,
 }
 
 /// The book's matches for a picker, ranked, with every Matrix ID in the
 /// book so the caller can leave out box people already there.
-#[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq, Eq)]
+#[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq, Eq, losos_fields::Fields)]
+#[fields(get, edit, take(matches), new)]
 #[serde(rename_all = "camelCase")]
 pub struct Matches {
-    pub matches: Vec<Ranked>,
-    pub known_matrix_ids: Vec<String>,
+    matches: Vec<Ranked>,
+    known_matrix_ids: Vec<String>,
 }
 
 /// A match and how good it is ([`super::Folded::rank`]).
-#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq, losos_fields::Fields)]
+#[fields(get, take(suggestion), new)]
 pub struct Ranked {
-    pub rank: u8,
+    rank: u8,
     #[serde(flatten)]
-    pub suggestion: Suggestion,
+    suggestion: Suggestion,
 }
 
 /// Someone on this box: built by the HTTP layer from LosOS Login's people,
 /// chat's server name, mail's domain and the profiles.
-#[derive(Debug, Clone, Default)]
+#[derive(Debug, Clone, Default, losos_fields::Fields)]
+#[fields(get, set(matrix_id), with(name, display_name, email, matrix_id), build)]
 pub struct Neighbour {
-    pub name: String,
-    pub display_name: String,
-    pub email: Option<String>,
+    name: String,
+    display_name: String,
+    email: Option<String>,
     /// Where chat runs on this box.
-    pub matrix_id: Option<String>,
-    pub picture: Option<String>,
+    matrix_id: Option<String>,
+    picture: Option<String>,
 }

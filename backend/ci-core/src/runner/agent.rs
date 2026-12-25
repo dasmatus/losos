@@ -64,14 +64,14 @@ done
     /// The script the agent runs for one step.
     #[must_use]
     pub fn step(exec: &Exec<'_>) -> String {
-        let mut script = format!("cd -- {} || exit 1\n", Self::quote(exec.cwd));
-        for (name, value) in exec.env {
+        let mut script = format!("cd -- {} || exit 1\n", Self::quote(exec.cwd()));
+        for (name, value) in exec.env() {
             if Self::is_variable(name) {
                 let _ = writeln!(script, "export {name}={}", Self::quote(value));
             }
         }
         script.push_str("exec");
-        for word in exec.argv {
+        for word in exec.argv() {
             script.push(' ');
             script.push_str(&Self::quote(word));
         }

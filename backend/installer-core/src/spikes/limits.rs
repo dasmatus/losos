@@ -3,17 +3,19 @@
 use alloc::string::String;
 
 /// When use counts as a spike: at or over `percent` for `secs` seconds.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, losos_fields::Fields)]
+#[fields(get, new)]
 pub struct Threshold {
-    pub percent: u64,
-    pub secs: u64,
+    percent: u64,
+    secs: u64,
 }
 
 /// The threshold of each resource.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, losos_fields::Fields)]
+#[fields(copy)]
 pub struct Limits {
-    pub memory: Threshold,
-    pub processor: Threshold,
+    memory: Threshold,
+    processor: Threshold,
 }
 
 impl Limits {

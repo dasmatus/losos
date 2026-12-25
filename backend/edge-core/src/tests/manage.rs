@@ -2,7 +2,7 @@
 
 use super::support::lan_edge;
 use crate::{Manager, NotManageable};
-use losos_edge_path::{Edge, EdgeStatus, Source};
+use losos_edge_path::{EdgeStatus, Source};
 
 #[test]
 fn only_a_local_edge_can_manage_checked_or_not() {
@@ -10,10 +10,7 @@ fn only_a_local_edge_can_manage_checked_or_not() {
     assert_eq!(Manager::candidate(&none), Err(NotManageable::NoLocalEdge));
 
     let configured = EdgeStatus::found(
-        vec![Edge {
-            source: Source::Configured,
-            ..lan_edge("https://register.example", false)
-        }],
+        vec![lan_edge("https://register.example", false).with_source(Source::Configured)],
         true,
         None,
     );
@@ -24,7 +21,7 @@ fn only_a_local_edge_can_manage_checked_or_not() {
 
     let checked = EdgeStatus::found(vec![lan_edge("http://office.local:8443", true)], true, None);
     assert_eq!(
-        Manager::candidate(&checked).map(|p| p.url.as_str()),
+        Manager::candidate(&checked).map(|p| p.url().as_str()),
         Ok("http://office.local:8443")
     );
 
@@ -34,7 +31,7 @@ fn only_a_local_edge_can_manage_checked_or_not() {
         None,
     );
     assert_eq!(
-        Manager::candidate(&company).map(|p| p.url.as_str()),
+        Manager::candidate(&company).map(|p| p.url().as_str()),
         Ok("http://office.local:8443")
     );
 }
@@ -42,7 +39,7 @@ fn only_a_local_edge_can_manage_checked_or_not() {
 #[test]
 fn an_edge_outside_the_boxs_network_may_not_manage_it() {
     let mut outside = lan_edge("http://office.local:8443", false);
-    outside.on_network = false;
+    outside.set_on_network(false);
     let status = EdgeStatus::found(vec![outside], true, None);
     assert_eq!(
         Manager::candidate(&status),

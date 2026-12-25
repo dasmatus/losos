@@ -63,18 +63,21 @@ impl Viewers {
         let entry = store.by_id_any(file)?;
         let parent = |id: i64| {
             let child = store.by_id_any(id).ok()?;
-            let folder = crate::cloud::store::parent_of(&child.path)?;
-            store.stat(&child.owner, folder).ok().map(|found| found.id)
+            let folder = crate::cloud::store::parent_of(child.path())?;
+            store
+                .stat(child.owner(), folder)
+                .ok()
+                .map(|found| found.id())
         };
         // A dot folder: no login starts with one, so no home takes its name.
         let mesh = root.join(".mesh").join("mesh.db");
         let shares = if mesh.exists() {
-            Self::accepted(&mesh, &entry.owner)?
+            Self::accepted(&mesh, entry.owner())?
         } else {
             Vec::new()
         };
         Ok(Self {
-            name: entry.name,
+            name: entry.name().clone(),
             recipients: shares
                 .into_iter()
                 .filter(|share| share.covers(file, parent))

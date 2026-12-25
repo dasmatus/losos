@@ -8,11 +8,12 @@ use percent_encoding::{utf8_percent_encode, NON_ALPHANUMERIC};
 use serde_json::{json, Value};
 
 /// One request to a daemon.
-#[derive(Clone, PartialEq)]
+#[derive(Clone, PartialEq, losos_fields::Fields)]
+#[fields(get, build)]
 pub struct Request {
-    pub method: &'static str,
-    pub path: String,
-    pub body: Option<Value>,
+    method: &'static str,
+    path: String,
+    body: Option<Value>,
 }
 
 impl Request {

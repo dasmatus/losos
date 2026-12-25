@@ -11,7 +11,7 @@ fn a_known_person_signs_in_while_the_file_is_held() {
     let mut held = losos_db::Open::new().shared().at(&path).unwrap();
     let _writing = held.write().unwrap();
     let user = store.ensure_user("Jana", "Jana Novak", "").unwrap();
-    assert_eq!(user.login, "jana");
+    assert_eq!(*user.login(), "jana");
     let renamed = store.ensure_user("jana", "Jana Mala", "");
     assert!(renamed.is_err(), "a new name has to wait for the file");
 }

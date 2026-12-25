@@ -21,8 +21,8 @@ impl Ask for Recording {
         if let Some(log) = &self.log {
             use std::io::Write;
             let line = serde_json::json!({
-                "system": system, "user": user, "answer": reply.text,
-                "promptTokens": reply.prompt_tokens, "answerTokens": reply.answer_tokens,
+                "system": system, "user": user, "answer": reply.text(),
+                "promptTokens": reply.prompt_tokens(), "answerTokens": reply.answer_tokens(),
                 "seconds": started.elapsed().as_secs_f64(),
             });
             writeln!(
@@ -31,7 +31,7 @@ impl Ask for Recording {
                 "{line}"
             )?;
         }
-        Ok(reply.text)
+        Ok(reply.text().clone())
     }
 }
 
@@ -53,10 +53,10 @@ impl Recording {
             eprintln!("reviewed {done} of {total} files");
             true
         })?;
-        println!("{}\n", out.body(&model.config.model, false));
-        for c in &out.comments {
-            let from = if c.from_check { "check" } else { "model" };
-            println!("--- {}:{} ({from})\n{}\n", c.path, c.line, c.body);
+        println!("{}\n", out.body(model.config().model(), false));
+        for c in out.comments() {
+            let from = if c.from_check() { "check" } else { "model" };
+            println!("--- {}:{} ({from})\n{}\n", c.path(), c.line(), c.body());
         }
         Ok(())
     }

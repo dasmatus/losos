@@ -14,7 +14,7 @@ async fn an_enrolled_box_cannot_take_another_boxs_hostname() {
         "hostnames",
         &[TenantSpec::new("listed", "listed.losos.cfd", OTHER_TOKEN)],
         |opts, dir| {
-            opts.enrol_dir = Some(dir.path_str("enrolled"));
+            opts.set_enrol_dir(Some(dir.path_str("enrolled")));
         },
     )
     .await;
@@ -28,7 +28,7 @@ async fn an_enrolled_box_cannot_take_another_boxs_hostname() {
         let (status, body) = edge.register("thief", name, THIRD_TOKEN).await;
         assert_eq!(status, 409, "{name}: {body}");
     }
-    assert!(!edge.dir.join("enrolled").join("thief.token").exists());
+    assert!(!edge.dir().join("enrolled").join("thief.token").exists());
 
     // Enrolled under its own name, it may not rename itself onto either.
     let (status, body) = edge.register("thief", "thief.local", THIRD_TOKEN).await;

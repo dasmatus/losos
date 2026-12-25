@@ -40,7 +40,7 @@ impl<Port: Link> Disk<Port> {
             let place = room.clone().acquire_owned().await?;
             let (disk, write) = (disk.clone(), write.clone());
             tokio::spawn(async move {
-                let cookie = asked.cookie;
+                let cookie = asked.cookie();
                 let answer = disk.act(asked).await;
                 if let Err(error) = Self::reply(&write, cookie, answer).await {
                     tracing::warn!("the disk's client is gone: {error:#}");
@@ -61,7 +61,7 @@ impl<Port: Link> Disk<Port> {
             let (option, len) = Export::option(&head)?;
             let mut data = vec![0; len];
             wire.read_exact(&mut data).await?;
-            let export = Export { bytes: self.bytes };
+            let export = Export::new(self.bytes);
             let (answer, next) = export.answer(client, option)?;
             wire.write_all(&answer).await?;
             match next {
@@ -78,7 +78,7 @@ impl<Port: Link> Disk<Port> {
         read.read_exact(&mut head).await?;
         let mut asked = Asked::read(&head)?;
         if let Some(asked) = asked.as_mut() {
-            read.read_exact(&mut asked.data).await?;
+            read.read_exact(asked.data_mut()).await?;
         }
         Ok(asked)
     }
@@ -93,14 +93,14 @@ impl<Port: Link> Disk<Port> {
     }
 
     async fn act(&self, asked: Asked) -> Result<Vec<u8>, Errno> {
-        match asked.work {
+        match asked.work() {
             Work::Read => {
                 let blocks = self.writer.read(&asked.places(self.bytes)?).await?;
                 return Ok(Asked::joined(blocks));
             }
             Work::Write | Work::Trim => {
                 self.writer.write(asked.blocks(self.bytes)?).await?;
-                if asked.forced {
+                if asked.forced() {
                     self.writer.flush().await?;
                 }
             }

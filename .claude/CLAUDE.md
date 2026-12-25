@@ -52,7 +52,9 @@ registrar), `backend/states` (the state and status words as one enum,
 `no_std`, shared by lososd, `state-core`, Mesh CI, three of lososd's plugins and the registrar), `backend/access` (the terminal envelope, a path dependency of
 lososd, the registrar and the client) over `backend/access-core` (its
 `no_std` rules), `backend/machine` over `backend/machine-core`,
-`backend/graph` (`losos-graph`, GraphQL over a service's routes), `backend/edge-path` (lososd's edge
+`backend/graph` (`losos-graph`, GraphQL over a service's routes), `backend/fields`
+(`losos-fields`, the derive that writes the getters, setters and builder of a
+struct, whose fields are private; its README lists them), `backend/edge-path` (lososd's edge
 path rule, also read by LosOS Desktop's network machine), `backend/documents-core`
 (the rules of calendars, contacts, apps, pins, password rules, picture settings
 and profiles, `no_std`), `backend/{agents,edge,

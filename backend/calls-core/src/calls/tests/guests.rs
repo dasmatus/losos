@@ -52,9 +52,9 @@ fn a_guest_comes_in_on_a_live_link_one_at_a_time() {
     let call = calls
         .admit_guest(&Sample::call(1), 2, "i1", " Ana ", t0)
         .unwrap();
-    let ana = &call.members[&2];
-    assert_eq!(ana.guest.as_ref().map(|g| g.name.as_str()), Some("Ana"));
-    assert_eq!(ana.user.server(), "guest.invalid");
+    let ana = &call.members()[&2];
+    assert_eq!(ana.guest().as_ref().map(|g| g.name().as_str()), Some("Ana"));
+    assert_eq!(ana.user().server(), "guest.invalid");
     // One guest per link at a time; back in once they left.
     assert_eq!(
         calls

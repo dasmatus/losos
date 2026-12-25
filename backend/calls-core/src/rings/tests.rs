@@ -47,17 +47,11 @@ impl Scene {
         let mut calls = Calls::new("b", |room| room.starts_with('!'));
         let now = Duration::from_hours(1);
         let invited = BTreeSet::from(["eva", "jan", "ota"].map(Self::person));
-        let id = CallId("0".repeat(32));
+        let id = CallId::new("0".repeat(32));
         let eva = Self::person("eva");
         let (call, _) = calls.create(id, eva, "!r:b", invited, true, now).unwrap();
         let mut rings = Rings::default();
-        rings.add(
-            &call,
-            Sign {
-                caller_name: "Eva".into(),
-                room_name: Some("Kitchen".into()),
-            },
-        );
+        rings.add(&call, Sign::new("Eva".into(), Some("Kitchen".into())));
         Scene {
             calls,
             rings,
@@ -91,7 +85,7 @@ impl Scene {
 
     fn over(&self, missed: bool) -> RingMsg {
         RingMsg::Over {
-            call: self.call.0.clone(),
+            call: self.call.value().clone(),
             missed,
         }
     }
@@ -109,7 +103,7 @@ fn a_call_rings_the_others_once_its_caller_is_in_it() {
     let RingMsg::Ring { ring } = jan.next().unwrap() else {
         panic!("Jan's page did not ring");
     };
-    assert_eq!((ring.caller_name.as_str(), ring.left), ("Eva", 90_000));
+    assert_eq!((ring.caller_name().as_str(), ring.left()), ("Eva", 90_000));
     assert_eq!(eva.next().unwrap(), Scene::nothing());
     assert!(eva.next().is_none(), "the caller's own page is quiet");
 
@@ -119,7 +113,7 @@ fn a_call_rings_the_others_once_its_caller_is_in_it() {
         panic!("a page opens with what rings");
     };
     assert_eq!(rings.len(), 1);
-    assert_eq!(rings[0].left, 60_000);
+    assert_eq!(rings[0].left(), 60_000);
 }
 
 #[test]
@@ -170,7 +164,7 @@ fn the_page_reads_these_shapes() {
     let mut scene = Scene::new();
     scene.joins(1, "eva");
     let heard = scene.page("jan").next().unwrap();
-    let call = &scene.call.0;
+    let call = scene.call.value();
     assert_eq!(
         serde_json::to_string(&heard).unwrap(),
         format!(

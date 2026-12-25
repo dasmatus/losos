@@ -22,17 +22,18 @@ use service::Service;
 pub use shipped::{AppFolder, Shipped};
 
 /// What `docker stack deploy` and the script around it need.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, losos_fields::Fields)]
+#[fields(get)]
 pub struct Stack {
     /// The stack file: Compose v3, as JSON.
-    pub doc: Value,
+    doc: Value,
     /// What each secret and config holds, by its file name in root's folder.
-    pub shares: BTreeMap<String, Vec<u8>>,
+    shares: BTreeMap<String, Vec<u8>>,
     /// The folders of mounted files: each one's name, and the paths of the
     /// app it holds. A service that mounts files has one of its own.
-    pub folders: BTreeMap<String, BTreeSet<String>>,
+    folders: BTreeMap<String, BTreeSet<String>>,
     /// Every image to have before the start.
-    pub images: BTreeSet<Image>,
+    images: BTreeSet<Image>,
 }
 
 impl Stack {
@@ -71,20 +72,21 @@ impl Stack {
         }
         let home = StackPlace::of(release).mounted(run_as);
         let mut services = Map::new();
-        for (name, shaped) in project.compose["services"]
+        for (name, shaped) in project.compose()["services"]
             .as_object()
             .into_iter()
             .flatten()
         {
             let mounted = Service::mounted(shaped);
             let folder = shipped.version(&mounted)?.unwrap_or_default();
-            let service = Service {
-                name,
-                shaped,
-                uid: run_as.uid(),
-                files: &format!("{home}/{folder}"),
-                listens: project.listeners.contains(name),
-            };
+            let files = format!("{home}/{folder}");
+            let service = Service::build()
+                .name(name)
+                .shaped(shaped)
+                .uid(run_as.uid())
+                .files(&files)
+                .listens(project.listeners().contains(name))
+                .done();
             stack.images.insert(Image::of(shaped));
             services.insert(name.clone(), service.stacked(&shipped)?);
             if !folder.is_empty() {
@@ -110,7 +112,7 @@ impl Stack {
     ) -> Result<Map<String, Value>, Refusal> {
         let place = StackPlace::of(release);
         let mut shares = Map::new();
-        for (name, file) in project.compose[kind].as_object().into_iter().flatten() {
+        for (name, file) in project.compose()[kind].as_object().into_iter().flatten() {
             let bytes = shipped.read(file.as_str().unwrap_or_default())?;
             let what = kind.trim_end_matches('s');
             if bytes.is_empty() {

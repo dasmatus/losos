@@ -8,15 +8,17 @@ use losos_page::shell::Prefs;
 use losos_plugin::{Request, Response};
 
 /// The cookies nginx hands over, one header each.
+#[derive(losos_fields::Fields)]
+#[fields(get, edit(prefs))]
 pub(crate) struct Cookies {
-    pub(crate) prefs: Prefs,
-    pub(crate) flash: Option<String>,
-    pub(crate) job: Option<Mine>,
-    pub(crate) session: Option<String>,
+    prefs: Prefs,
+    flash: Option<String>,
+    job: Option<Mine>,
+    session: Option<String>,
     /// How far this browser is through the first run.
-    pub(crate) setup: Option<Progress>,
+    setup: Option<Progress>,
     /// The spare key, which only the first run is given.
-    pub(crate) spare: Option<String>,
+    spare: Option<String>,
 }
 
 impl Cookies {
@@ -42,7 +44,7 @@ impl Cookies {
     /// plain http, where setup may stay, it drops one marked `Secure`. The
     /// page's own lose the mark there; LosOS Login's never does.
     pub(crate) fn sendable(mut resp: Response, from: &Forwarded) -> Response {
-        if from.proto == "http" {
+        if *from.proto() == "http" {
             for (name, value) in &mut resp.headers {
                 let own = value.starts_with("losos_basic") || value.starts_with("losos_spare=");
                 if name == "set-cookie" && own {

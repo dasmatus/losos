@@ -82,7 +82,7 @@ fn user_switched_before_every_per_user_command() {
         .connect(
             "alice",
             "Alice",
-            Typed("https://smp6.simplex.im/i#x").link().unwrap(),
+            Typed::new("https://smp6.simplex.im/i#x").link().unwrap(),
         )
         .unwrap();
     let _ = bridge
@@ -135,11 +135,11 @@ fn contacts_parsed_from_contacts_list() {
     let contacts = bridge.contacts("alice", "Alice").unwrap();
     assert_eq!(
         contacts,
-        vec![Contact {
-            id: 3,
-            name: "bob".to_string(),
-            ready: true,
-        }]
+        vec![Contact::build()
+            .id(3)
+            .name("bob".to_string())
+            .ready(true)
+            .done()]
     );
 }
 
@@ -157,13 +157,13 @@ fn messages_parsed_from_api_chat() {
         .unwrap();
     let hello = messages
         .iter()
-        .find(|item| item.text == "hello bob")
+        .find(|item| *item.text() == "hello bob")
         .unwrap();
-    assert!(!hello.mine, "directRcv is not mine");
-    assert_eq!(hello.text, "hello bob");
-    assert_eq!(hello.id, 8);
-    assert_eq!(hello.at, "2026-12-11T10:10:13Z");
-    assert_eq!(hello.from, "alice");
+    assert!(!hello.mine(), "directRcv is not mine");
+    assert_eq!(*hello.text(), "hello bob");
+    assert_eq!(hello.id(), 8);
+    assert_eq!(*hello.at(), "2026-12-11T10:10:13Z");
+    assert_eq!(*hello.from(), "alice");
     let commands = transport.recorded();
     assert_eq!(commands.last().unwrap(), "/_get chat @3 count=100");
 }

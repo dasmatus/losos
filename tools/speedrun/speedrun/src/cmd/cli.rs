@@ -3,7 +3,8 @@
 use clap::{Parser, Subcommand};
 use std::path::PathBuf;
 
-#[derive(Parser)]
+#[derive(Parser, losos_fields::Fields)]
+#[fields(get, take(cmd))]
 #[command(
     name = "speedrun",
     version,
@@ -15,9 +16,9 @@ use std::path::PathBuf;
 pub(crate) struct Cli {
     /// Worker threads for hashing and checks (0 = auto, up to 8).
     #[arg(short = 'j', long = "jobs", global = true, default_value_t = 0)]
-    pub(crate) jobs: usize,
+    jobs: usize,
     #[command(subcommand)]
-    pub(crate) cmd: Cmd,
+    cmd: Cmd,
 }
 
 #[derive(Subcommand)]

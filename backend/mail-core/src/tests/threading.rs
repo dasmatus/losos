@@ -13,27 +13,22 @@ fn a_reply_carries_the_threading_headers_and_a_first_send_makes_an_identity() {
         ["Email/get", { "list": [{ "id": "m1", "messageId": ["abc@x.org"], "references": ["root@x.org"] }] }, "r"],
     ]});
     let prep = Prepared::read(&resp, "matus@mattbox.home.arpa").unwrap();
-    assert_eq!(prep.identity, None);
-    assert_eq!((prep.drafts.as_str(), prep.sent.as_str()), ("d", "e"));
-    let from = Address {
-        name: Some("Matus".into()),
-        email: "matus@mattbox.home.arpa".into(),
-    };
-    let draft = Draft {
-        to: vec!["eva@mattbox.home.arpa".into()],
-        cc: vec![],
-        subject: "Re: plan".into(),
-        text: "Yes.".into(),
-        in_reply_to: Some("m1".into()),
-        ..Draft::default()
-    };
+    assert_eq!(*prep.identity(), None);
+    assert_eq!((prep.drafts().as_str(), prep.sent().as_str()), ("d", "e"));
+    let from = Address::new(Some("Matus".into()), "matus@mattbox.home.arpa".into());
+    let draft = Draft::default()
+        .with_to(vec!["eva@mattbox.home.arpa".into()])
+        .with_cc(vec![])
+        .with_subject("Re: plan".into())
+        .with_text("Yes.".into())
+        .with_in_reply_to(Some("m1".into()));
     let written = |draft: &Draft, prep: &Prepared| {
-        Written {
-            from: &from,
-            draft,
-            autocrypt: None,
-        }
-        .calls("c", prep)
+        Written::build()
+            .from(&from)
+            .draft(draft)
+            .autocrypt(None)
+            .done()
+            .calls("c", prep)
     };
     let calls = written(&draft, &prep);
     assert_eq!(calls[0][0], "Identity/set");
@@ -57,14 +52,8 @@ fn a_reply_carries_the_threading_headers_and_a_first_send_makes_an_identity() {
         Answer::folders()["methodResponses"][0].clone(),
     ]});
     let prep = Prepared::read(&known, "matus@mattbox.home.arpa").unwrap();
-    assert_eq!(prep.identity.as_deref(), Some("i7"));
-    let calls = written(
-        &Draft {
-            in_reply_to: None,
-            ..draft
-        },
-        &prep,
-    );
+    assert_eq!(prep.identity().as_deref(), Some("i7"));
+    let calls = written(&draft.with_in_reply_to(None), &prep);
     assert_eq!(calls[0][0], "Email/set");
     assert_eq!(calls[1][1]["create"]["send"]["identityId"], "i7");
 }

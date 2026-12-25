@@ -40,19 +40,19 @@ impl Api {
         service: web::Data<Service>,
     ) -> HttpResponse {
         let asked = Asked::of(&req);
-        if !SignInPage::same_site(&req, &asked.host) {
+        if !SignInPage::same_site(&req, asked.host()) {
             return Envelope::Ko.answer(HttpResponse::Forbidden(), None);
         }
         let leaving = body.map_or_default(web::Json::into_inner);
         let safe = leaving
             .target_url
             .as_deref()
-            .and_then(|t| Target::check(t, &asked.host))
+            .and_then(|t| Target::check(t, asked.host()))
             .is_some();
         let mut reply = HttpResponse::Ok();
         // Another site's post comes without the session, and must not take
         // the cookie away either.
-        if asked.token.is_some() {
+        if asked.token().is_some() {
             Self::end(&asked, service).await;
             reply.insert_header(("Set-Cookie", Cookie::Session.clear()));
         }
@@ -79,7 +79,7 @@ impl Api {
     ) -> HttpResponse {
         let asked = Asked::of(&req);
         let target = Self::target(query.rd.as_deref(), &asked);
-        if asked.token.is_some() && !Self::sent_from_here(&req) {
+        if asked.token().is_some() && !Self::sent_from_here(&req) {
             return Self::ask(&req, HttpResponse::Ok(), &asked, target.as_ref());
         }
         Self::end(&asked, service).await;
@@ -94,7 +94,7 @@ impl Api {
     ) -> HttpResponse {
         let asked = Asked::of(&req);
         let target = Self::target(form.rd.as_deref(), &asked);
-        if !SignInPage::own_form(&req, &asked.host, form.proof.as_deref()) {
+        if !SignInPage::own_form(&req, asked.host(), form.proof.as_deref()) {
             return Self::ask(&req, HttpResponse::Forbidden(), &asked, target.as_ref());
         }
         Self::end(&asked, service).await;
@@ -102,7 +102,7 @@ impl Api {
     }
 
     fn target(wanted: Option<&str>, asked: &Asked) -> Option<Target> {
-        wanted.and_then(|wanted| Target::check(wanted, &asked.host))
+        wanted.and_then(|wanted| Target::check(wanted, asked.host()))
     }
 
     fn ask(
@@ -112,17 +112,17 @@ impl Api {
         target: Option<&Target>,
     ) -> HttpResponse {
         let proof = FormProof::of(req);
-        let page = LeavePage {
-            host: asked.host.clone(),
-            target: target.map(|t| t.as_str().to_owned()),
-            proof: proof.field(),
-        };
+        let page = LeavePage::build()
+            .host(asked.host().clone())
+            .target(target.map(|t| t.as_str().to_owned()))
+            .proof(proof.field())
+            .done();
         proof.keep(SignInPage::html(builder, page.render()))
     }
 
     fn gone(asked: &Asked, target: Option<&Target>) -> HttpResponse {
         let mut reply = SignInPage::guarded(HttpResponse::Found());
-        if asked.token.is_some() {
+        if asked.token().is_some() {
             reply.insert_header(("Set-Cookie", Cookie::Session.clear()));
         }
         reply
@@ -131,8 +131,8 @@ impl Api {
     }
 
     async fn end(asked: &Asked, service: web::Data<Service>) {
-        if let Some(token) = asked.token.clone() {
-            let address = asked.address.clone();
+        if let Some(token) = asked.token().clone() {
+            let address = asked.address().clone();
             let _ = web::block(move || service.sign_out(&token, &address, Asked::now())).await;
         }
     }

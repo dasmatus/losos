@@ -2,13 +2,12 @@
 //! a real `serve`, a real QUIC connection, real UDP.
 
 pub mod common;
+#[path = "calls_relay/pinned.rs"]
+mod pinned;
 
 use common::{Edge, TenantSpec, GOOD_TOKEN, OTHER_TOKEN};
 use losos_registrar::calls_relay::{frame, unframe, CallsRelayOpts, ALPN};
-use rustls::client::danger::{HandshakeSignatureValid, ServerCertVerified, ServerCertVerifier};
 use rustls::crypto::CryptoProvider;
-use rustls::pki_types::{CertificateDer, ServerName, UnixTime};
-use rustls::{DigitallySignedStruct, SignatureScheme};
 use std::net::SocketAddr;
 use std::sync::Arc;
 use std::time::Duration;
@@ -28,11 +27,16 @@ async fn edge_with_relay(tag: &str, media: (u16, u16)) -> (Edge, SocketAddr) {
         tag,
         &[TenantSpec::new("mattbox", "mattbox.losos.cfd", GOOD_TOKEN)],
         move |opts, _| {
-            opts.calls_relay = Some(CallsRelayOpts {
-                listen,
-                media_ports: media,
-                addresses: vec![("127.0.0.1".parse().unwrap(), "127.0.0.1".parse().unwrap())],
-            });
+            opts.set_calls_relay(Some(
+                CallsRelayOpts::build()
+                    .listen(listen)
+                    .media_ports(media)
+                    .addresses(vec![(
+                        "127.0.0.1".parse().unwrap(),
+                        "127.0.0.1".parse().unwrap(),
+                    )])
+                    .done(),
+            ));
         },
     )
     .await;
@@ -41,8 +45,8 @@ async fn edge_with_relay(tag: &str, media: (u16, u16)) -> (Edge, SocketAddr) {
 
 async fn pin(edge: &Edge) -> [u8; 32] {
     let info: serde_json::Value = edge
-        .client
-        .get(format!("{}/calls/relay", edge.base))
+        .client()
+        .get(format!("{}/calls/relay", edge.base()))
         .send()
         .await
         .unwrap()
@@ -59,45 +63,6 @@ async fn pin(edge: &Edge) -> [u8; 32] {
 
 #[derive(Debug)]
 struct Pinned([u8; 32], Arc<CryptoProvider>);
-
-impl ServerCertVerifier for Pinned {
-    fn verify_server_cert(
-        &self,
-        cert: &CertificateDer<'_>,
-        _: &[CertificateDer<'_>],
-        _: &ServerName<'_>,
-        _: &[u8],
-        _: UnixTime,
-    ) -> Result<ServerCertVerified, rustls::Error> {
-        let got = ring::digest::digest(&ring::digest::SHA256, cert.as_ref());
-        if got.as_ref() == self.0 {
-            Ok(ServerCertVerified::assertion())
-        } else {
-            Err(rustls::Error::InvalidCertificate(
-                rustls::CertificateError::ApplicationVerificationFailure,
-            ))
-        }
-    }
-    fn verify_tls12_signature(
-        &self,
-        m: &[u8],
-        c: &CertificateDer<'_>,
-        d: &DigitallySignedStruct,
-    ) -> Result<HandshakeSignatureValid, rustls::Error> {
-        rustls::crypto::verify_tls12_signature(m, c, d, &self.1.signature_verification_algorithms)
-    }
-    fn verify_tls13_signature(
-        &self,
-        m: &[u8],
-        c: &CertificateDer<'_>,
-        d: &DigitallySignedStruct,
-    ) -> Result<HandshakeSignatureValid, rustls::Error> {
-        rustls::crypto::verify_tls13_signature(m, c, d, &self.1.signature_verification_algorithms)
-    }
-    fn supported_verify_schemes(&self) -> Vec<SignatureScheme> {
-        self.1.signature_verification_algorithms.supported_schemes()
-    }
-}
 
 /// The box's side: connect with the pin, then say who it is. Returns the
 /// connection and the edge's answer.
@@ -162,8 +127,8 @@ async fn an_edge_without_the_relay_answers_404() {
     )
     .await;
     let r = edge
-        .client
-        .get(format!("{}/calls/relay", edge.base))
+        .client()
+        .get(format!("{}/calls/relay", edge.base()))
         .send()
         .await
         .unwrap();
@@ -295,7 +260,7 @@ async fn only_an_official_edge_makes_guest_links_and_only_on_the_boxs_own_name()
     std::fs::create_dir_all(&scratch).unwrap();
     let gateway = common::claimed_gateway(&scratch);
     let edge = Edge::start_custom("guest-official", &tenants, move |opts, _| {
-        opts.gateway = Some(gateway);
+        opts.set_gateway(Some(gateway));
     })
     .await;
     let (status, body) = edge

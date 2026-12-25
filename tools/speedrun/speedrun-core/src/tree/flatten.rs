@@ -13,14 +13,14 @@ pub trait FlattenTree: Store + Sized {
     fn flatten_tree(&mut self, tree: &ObjectId, prefix: &str, out: &mut FileMap) -> Result<()> {
         for e in self.tree_entries(tree)? {
             let path = if prefix.is_empty() {
-                e.name.clone()
+                e.name().clone()
             } else {
-                alloc::format!("{prefix}/{}", e.name)
+                alloc::format!("{prefix}/{}", e.name())
             };
-            if e.mode == Mode::Dir {
-                self.flatten_tree(&e.id, &path, out)?;
+            if e.mode() == Mode::Dir {
+                self.flatten_tree(&e.id(), &path, out)?;
             } else {
-                out.insert(path, (e.mode, e.id));
+                out.insert(path, (e.mode(), e.id()));
             }
         }
         Ok(())

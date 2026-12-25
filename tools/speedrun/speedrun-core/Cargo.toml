@@ -19,6 +19,7 @@ path = "src/lib.rs"
 # and its tree hashing is several times SHA-256's throughput, which is
 # most of the hash cost on a snapshot. Pinned by the lockfile.
 blake3 = { version = "1", default-features = false }
+losos-fields = { path = "../../../backend/fields" }
 
 [lints]
 workspace = true

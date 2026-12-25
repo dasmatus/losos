@@ -67,7 +67,7 @@ fn every_snapshot_records_what_a_fresh_scan_records() {
     ));
     property(gens::vec(step, 1..=6), |_cx, steps| {
         let dir = TempDir::new("fresh");
-        let w = dir.0.join("w");
+        let w = dir.value().join("w");
         fs::create_dir_all(&w).unwrap();
         ok(&w, &["init"]);
         for (i, (shape, what)) in steps.iter().enumerate() {
@@ -86,15 +86,15 @@ fn every_snapshot_records_what_a_fresh_scan_records() {
                 _ => put_file(&w, rel, &format!("A{i:03}\n")),
             }
             ok(&w, &["status"]);
-            let fresh = dir.0.join(format!("fresh{i}"));
+            let fresh = dir.value().join(format!("fresh{i}"));
             copy_worktree(&w, &fresh);
             ok(&fresh, &["init"]);
             if ok(&fresh, &["snapshot"]).contains("nothing to snapshot") {
                 continue;
             }
             prop_assert_eq!(
-                recorded_tree(&w, &dir.0.join(format!("w{i}.git"))),
-                recorded_tree(&fresh, &dir.0.join(format!("f{i}.git"))),
+                recorded_tree(&w, &dir.value().join(format!("w{i}.git"))),
+                recorded_tree(&fresh, &dir.value().join(format!("f{i}.git"))),
                 "after step {i}"
             );
         }

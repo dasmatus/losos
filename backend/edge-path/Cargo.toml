@@ -12,6 +12,7 @@ description = "Which LosOS edge proxy to use: the adverts, the scan and the path
 license = "AGPL-3.0-or-later"
 
 [dependencies]
+losos-fields = { path = "../fields" }
 serde = { workspace = true }
 serde_json = { workspace = true }
 # SHA-256 of the rendezvous weight. The same digest lososd took from ring,

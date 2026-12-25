@@ -34,13 +34,13 @@ impl Runner {
         let wait = body.seconds();
         match Answer::blocking(move || ci.claim(wait)).await {
             Ok(Some(w)) => HttpResponse::Ok().json(json!({
-                "kind": w.kind,
-                "id": w.id,
-                "origin": w.origin,
-                "name": w.name,
-                "payload": w.payload,
-                "timeoutSecs": w.timeout_secs,
-                "archive": base64::engine::general_purpose::STANDARD.encode(&w.archive),
+                "kind": w.kind(),
+                "id": w.id(),
+                "origin": w.origin(),
+                "name": w.name(),
+                "payload": w.payload(),
+                "timeoutSecs": w.timeout_secs(),
+                "archive": base64::engine::general_purpose::STANDARD.encode(w.archive()),
             })),
             Ok(None) => HttpResponse::NoContent().finish(),
             Err(e) => Answer::failed(&e),

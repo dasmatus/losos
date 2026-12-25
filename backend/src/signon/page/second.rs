@@ -28,14 +28,14 @@ impl SignInPage {
         waiting: &Waiting,
         notice: Option<SecondNotice>,
     ) -> HttpResponse {
-        let page = SecondPage {
-            host: host.to_owned(),
-            target,
-            name: waiting.name.clone(),
-            app: waiting.app,
-            passkeys: waiting.passkeys,
-            notice,
-        };
+        let page = SecondPage::build()
+            .host(host.to_owned())
+            .target(target)
+            .name(waiting.name().clone())
+            .app(waiting.app())
+            .passkeys(waiting.passkeys())
+            .notice(notice)
+            .done();
         Self::html(builder, page.render())
     }
 
@@ -54,14 +54,14 @@ impl SignInPage {
     ) -> HttpResponse {
         let asked = Asked::of(&req);
         let SecondForm { code, rd } = form.into_inner();
-        let target = rd.as_deref().and_then(|t| Target::check(t, &asked.host));
-        let Some(token) = asked.token.clone() else {
+        let target = rd.as_deref().and_then(|t| Target::check(t, asked.host()));
+        let Some(token) = asked.token().clone() else {
             return Self::guarded(HttpResponse::SeeOther())
                 .insert_header(("Location", "/auth/"))
                 .finish();
         };
-        let same = Self::same_site(&req, &asked.host);
-        let address = asked.address.clone();
+        let same = Self::same_site(&req, asked.host());
+        let address = asked.address().clone();
         let outcome = web::block(move || {
             let now = Asked::now();
             let passed = same && service.second_by_app(&token, &code, &address, now).is_ok();
@@ -85,6 +85,6 @@ impl SignInPage {
             (HttpResponse::Forbidden(), SecondNotice::Foreign)
         };
         let target = target.map(|t| t.as_str().to_owned());
-        Self::second_step(status, &asked.host, target, &waiting, Some(notice))
+        Self::second_step(status, asked.host(), target, &waiting, Some(notice))
     }
 }

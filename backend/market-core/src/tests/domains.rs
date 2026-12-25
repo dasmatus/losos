@@ -6,9 +6,9 @@ use super::*;
 fn the_registrar_must_be_https_because_the_token_travels_in_the_body() {
     assert!(Config::from_parts("https://register.losos.cfd/", "box", "/t").is_some());
     assert_eq!(
-        Config::from_parts("https://register.losos.cfd/", "box", "/t")
+        *Config::from_parts("https://register.losos.cfd/", "box", "/t")
             .unwrap()
-            .registrar_url,
+            .registrar_url(),
         "https://register.losos.cfd"
     );
     assert!(Config::from_parts("http://register.losos.cfd", "box", "/t").is_none());

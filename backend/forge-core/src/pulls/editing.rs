@@ -8,13 +8,14 @@ use alloc::string::String;
 use serde::Deserialize;
 
 /// What the page sends; what is left out stays as it is.
-#[derive(Debug, Clone, Default, Deserialize)]
+#[derive(Debug, Clone, Default, Deserialize, losos_fields::Fields)]
+#[fields(get(body, base), with(title, base, state))]
 pub struct EditPull {
-    pub title: Option<String>,
-    pub body: Option<String>,
-    pub base: Option<String>,
+    title: Option<String>,
+    body: Option<String>,
+    base: Option<String>,
     /// `open` or `closed`.
-    pub state: Option<String>,
+    state: Option<String>,
 }
 
 /// Which way a pull request is turned.
@@ -31,7 +32,7 @@ impl EditPull {
     /// That they may not, that it is merged, or what is wrong with a text.
     pub fn check(&self, pull: &Issue, who: Rights<'_>) -> Result<(), Refusal> {
         who.edit(pull)?;
-        if pull.merged {
+        if pull.merged() {
             return Err(Refusal::bad("The pull request is merged."));
         }
         if let Some(title) = &self.title {
@@ -60,7 +61,7 @@ impl EditPull {
     /// # Errors
     /// That it comes from there.
     pub fn goes_into(pull: &Issue, base: &str) -> Result<(), Refusal> {
-        if pull.head_branch.as_deref() == Some(base) {
+        if pull.head_branch().as_deref() == Some(base) {
             return Err(NewPull::same_branch());
         }
         Ok(())
@@ -79,8 +80,8 @@ impl EditPull {
     /// That `state` is neither.
     pub fn turn(&self, pull: &Issue) -> Result<Option<Turn>, Refusal> {
         match self.state.as_deref() {
-            Some("closed") if !pull.closed => Ok(Some(Turn::Close)),
-            Some("open") if pull.closed => Ok(Some(Turn::Reopen)),
+            Some("closed") if !pull.closed() => Ok(Some(Turn::Close)),
+            Some("open") if pull.closed() => Ok(Some(Turn::Reopen)),
             None | Some("open" | "closed") => Ok(None),
             Some(other) => Err(Refusal::bad(format!("\"{other}\" is not open or closed."))),
         }

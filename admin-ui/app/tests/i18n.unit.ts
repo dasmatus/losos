@@ -12,8 +12,10 @@ enum Language {
 }
 
 class CatalogueCheck {
-  readonly gaps: string[] = [];
-  keysSeen = 0;
+  readonly #gaps: string[] = [];
+  get gaps() { return this.#gaps; }
+  #keysSeen = 0;
+  get keysSeen() { return this.#keysSeen; }
 
   textIsWhole(text: unknown): boolean {
     // An empty string is a real answer: English search words can be none.
@@ -25,7 +27,7 @@ class CatalogueCheck {
     for (const [key, entry] of Object.entries(MESSAGES)) {
       for (const language of Object.values(Language)) {
         const text = (entry as Record<string, unknown>)[language];
-        if (!this.textIsWhole(text)) this.gaps.push(`${key}: no ${language} text`);
+        if (!this.textIsWhole(text)) this.#gaps.push(`${key}: no ${language} text`);
       }
     }
   }
@@ -41,8 +43,8 @@ class CatalogueCheck {
       const source = this.withoutComments(await Bun.file(file).text());
       for (const match of source.matchAll(/\bt\(\s*"([a-z][A-Za-z0-9_.-]*\.[A-Za-z0-9_.-]+)"/g)) {
         const key = match[1] ?? "";
-        this.keysSeen += 1;
-        if (!known.has(key)) this.gaps.push(`${file}: t("${key}") is not in the catalogue`);
+        this.#keysSeen += 1;
+        if (!known.has(key)) this.#gaps.push(`${file}: t("${key}") is not in the catalogue`);
       }
     }
   }

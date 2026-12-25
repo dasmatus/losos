@@ -10,10 +10,13 @@ fn the_thumbprint_is_rfc_7638() {
         "y": "ARnhS4nryb1uKUSw6sCjpnypGctlfkc-OjA1Op0m05bRs64QiXvci4fxkmnQNYVkFkZ366mrzOr7vWnmanTuhcQw",
     });
     assert_eq!(
-        ec_thumbprint(&jwk).as_deref(),
+        Thumbprint::ec_thumbprint(&jwk).as_deref(),
         Some("0_JX_0smhrUKXWw8gE19kBbQBY-Nk7-c6Qssa5xtbGs")
     );
-    assert_eq!(ec_thumbprint(&serde_json::json!({ "kty": "RSA" })), None);
+    assert_eq!(
+        Thumbprint::ec_thumbprint(&serde_json::json!({ "kty": "RSA" })),
+        None
+    );
 }
 
 #[test]

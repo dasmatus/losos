@@ -11,7 +11,7 @@ impl Object {
     /// Fails on bytes that are not an encoded object.
     pub fn decode(bytes: &[u8]) -> Result<Self> {
         let (tag, rest) = bytes.split_first().ok_or(Error::Corrupt("empty object"))?;
-        let mut cur = Cursor { buf: rest, pos: 0 };
+        let mut cur = Cursor::new(rest, 0);
         let obj = match tag {
             b'C' => Object::Chunk(rest.to_vec()),
             b'B' => {
@@ -33,7 +33,7 @@ impl Object {
                     entries.push(TreeEntry {
                         name,
                         mode,
-                        id: ObjectId(raw),
+                        id: ObjectId::new(raw),
                     });
                 }
                 entries.check_entry_names()?;
@@ -42,13 +42,13 @@ impl Object {
             b'M' => {
                 let mut raw = [0u8; 32];
                 raw.copy_from_slice(cur.take(32)?);
-                let tree = ObjectId(raw);
+                let tree = ObjectId::new(raw);
                 let n = cur.u32()? as usize;
                 let mut parents = Vec::with_capacity(n);
                 for _ in 0..n {
                     let mut p = [0u8; 32];
                     p.copy_from_slice(cur.take(32)?);
-                    parents.push(ObjectId(p));
+                    parents.push(ObjectId::new(p));
                 }
                 let time = i64::from_be_bytes(
                     cur.take(8)?
@@ -69,13 +69,13 @@ impl Object {
             }
             b'A' => {
                 let target = cur.take_id()?;
-                let raw = rest[cur.pos..].to_vec();
-                cur.pos = rest.len();
-                Object::Tag(Tag { target, raw })
+                let raw = rest[cur.pos()..].to_vec();
+                cur.set_pos(rest.len());
+                Object::Tag(Tag::new(target, raw))
             }
             _ => return Err(Error::Corrupt("unknown object tag")),
         };
-        if cur.pos != rest.len() && !matches!(obj, Object::Chunk(_)) {
+        if cur.pos() != rest.len() && !matches!(obj, Object::Chunk(_)) {
             return Err(Error::Corrupt("trailing bytes in object"));
         }
         Ok(obj)

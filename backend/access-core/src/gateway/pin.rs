@@ -10,7 +10,9 @@ use x509_cert::der::{Decode, Encode};
 use x509_cert::Certificate;
 
 /// A pin as it travels.
-pub struct TlsPin<'a>(pub &'a str);
+#[derive(losos_fields::Fields)]
+#[fields(names(value), new)]
+pub struct TlsPin<'a>(&'a str);
 
 impl TlsPin<'_> {
     /// The pin of the leaf certificate `der`.

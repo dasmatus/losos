@@ -16,11 +16,11 @@ impl<Wire: Transport, Kept: Users> Bridge<Wire, Kept> {
     /// # Errors
     /// `SimpleX` or the users file fails.
     pub fn forget(&mut self, person: &str) -> Result<(), Error> {
-        let mut users = UserMap::load(&self.users)?;
-        let Some(user_id) = users.0.get(person).copied() else {
+        let mut users = UserMap::load(self.users())?;
+        let Some(user_id) = users.value().get(person).copied() else {
             return Ok(());
         };
-        let listed = Answer(self.transport.call("/users")?).expect(&["usersList"])?;
+        let listed = Answer::new(self.transport().call("/users")?).expect(&["usersList"])?;
         // simplex-chat refuses to delete its active user, so another one is
         // made active first.
         let other = listed
@@ -36,13 +36,13 @@ impl<Wire: Transport, Kept: Users> Bridge<Wire, Kept> {
             })
             .find(|id| *id != user_id)
             .ok_or_else(|| Error::SimpleX("no other user to make active".into()))?;
-        Answer(self.transport.call(&format!("/_user {other}"))?).expect(&["activeUser"])?;
-        Answer(
-            self.transport
+        Answer::new(self.transport().call(&format!("/_user {other}"))?).expect(&["activeUser"])?;
+        Answer::new(
+            self.transport()
                 .call(&format!("/_delete user {user_id} del_smp=on"))?,
         )
         .expect(&["cmdOk"])?;
-        users.0.remove(person);
-        users.keep(&self.users)
+        users.value_mut().remove(person);
+        users.keep(self.users())
     }
 }

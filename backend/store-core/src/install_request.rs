@@ -26,14 +26,15 @@ impl InstallTarget {
 }
 
 /// `POST /api/store/install`, parsed and validated.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, losos_fields::Fields)]
+#[fields(get(item_id, assistant_slug, values), copy(target, run_as), build)]
 pub struct InstallRequest {
-    pub item_id: String,
-    pub target: InstallTarget,
-    pub assistant_slug: Option<String>,
-    pub values: Option<Value>,
+    item_id: String,
+    target: InstallTarget,
+    assistant_slug: Option<String>,
+    values: Option<Value>,
     /// The account a service runs as (`runAs`); nothing is the owner's.
-    pub run_as: Option<RunAs>,
+    run_as: Option<RunAs>,
 }
 
 impl InstallRequest {
@@ -44,12 +45,14 @@ impl InstallRequest {
         let target = match Text::field(doc, "target").as_deref() {
             Some("assistant") => InstallTarget::Assistant,
             Some("box") => InstallTarget::Box,
-            _ => return Err(Invalid("target must be assistant or box".into())),
+            _ => return Err(Invalid::new("target must be assistant or box".into())),
         };
         let assistant_slug = match Text::field(doc, "assistantSlug") {
             Some(raw) => Some(Text::slug(&raw)?),
             None if target == InstallTarget::Assistant => {
-                return Err(Invalid("an assistant install needs assistantSlug".into()))
+                return Err(Invalid::new(
+                    "an assistant install needs assistantSlug".into(),
+                ))
             }
             None => None,
         };
@@ -84,8 +87,8 @@ impl InstallRequest {
     /// # Errors
     /// A service was asked for in one assistant.
     pub fn fits(&self, item: &StoreItem) -> Result<(), Invalid> {
-        if self.target == InstallTarget::Assistant && item.kind == StoreKind::Service {
-            return Err(Invalid(
+        if self.target == InstallTarget::Assistant && item.kind() == StoreKind::Service {
+            return Err(Invalid::new(
                 "a service is installed on the box, not in one assistant".into(),
             ));
         }
