@@ -245,7 +245,7 @@ await signIn(page, base, name, password);
 // What the admin page itself logs on a plain load (sonner's stylesheet,
 // which the box's style-src 'self' refuses and the bundle carries instead,
 // as tests/*.browser.ts baseline it): Cloud may log no more.
-const baseline = new Set();
+const baseline = new Set(["405 POST /calls/api/graphql"]); // The answer of a box without calls.
 // The sidebar lists a notes vault that a person new to Notes does not have.
 const noVault = (e) => e.path?.[0] === "vault" && e.message === "not found";
 const listen = (sink) => {
