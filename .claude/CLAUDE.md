@@ -167,6 +167,16 @@ one hash, `installFor "<package>"`, the `nodeModules` passthru); `nix/tests/admi
   rest: lososd (`docker/lock.rs`) turns autolock on, seals Docker's key as
   `swarm-unlock-key` and unlocks a restarted daemon; an edge does it in
   `modules/docker/edge-lock.nix`. `nix/tests/swarm-lock.nix` boots it.
+- Published ports (`docker/ports.nix`, `backend/docker-ports`,
+  `losos.docker.openPorts`): a managed Docker plugin in each account's Docker
+  (`losos/ports`, its own AppArmor profile, runc even where krun is the
+  default) reports the ports containers and Swarm services publish, and the
+  root service `losos-docker-ports` fills the chain of that name in
+  `nixos-fw`, LAN sources only. It opens a port only while that account's
+  `docker-<account>` alone listens on it, so never believe the plugin
+  without that check. The mesh's Docker is left out on a box that asks an
+  edge for its Swarm, and stays out in that Swarm once the tunnel is off
+  (`/var/lib/losos-edge-node`); an edge itself has the option off. `nix/tests/docker-ports.nix` boots it.
 - `daemon.nix` + `backend/`: `lososd` is a root daemon owning
   `/var/lib/losos/state.json`, exporting one D-Bus method per subcommand
   (`org.losos1`, `/org/losos1`, `org.losos.Control1`) and a Bearer-authed

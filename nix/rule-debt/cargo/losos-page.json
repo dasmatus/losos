@@ -1,7 +1,4 @@
 {
-  "backend/plugins/page/src/fold.rs": {
-    "inline-test": 1
-  },
   "backend/plugins/page/src/forum/mod.rs": {
     "open-field": 46
   },
@@ -25,9 +22,6 @@
   },
   "backend/plugins/page/src/sidebar.rs": {
     "open-field": 1
-  },
-  "backend/plugins/page/src/store_view.rs": {
-    "inline-test": 1
   },
   "backend/plugins/page/src/ui.rs": {
     "open-field": 3

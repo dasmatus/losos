@@ -222,19 +222,21 @@ neprerušilo.
 
 ## API {#api}
 
-Na zariadení (s Bearer tokenom, za ochranou len pre LAN):
+Na zariadení sú to polia [jeho API](../reference/api.md):
 
-| Cesta                              | Robí                                           |
+| Pole                               | Robí                                           |
 | ---------------------------------- | ---------------------------------------------- |
-| `GET /api/vms`                     | Katalóg, ponuky, účet, stavy strojov           |
-| `POST /api/vms/orders`             | `{listing_id, quantity, image, name, user_data?}` |
-| `POST /api/vms/listings`           | `{unit_price, capacity}`, za repliku na mesiac |
-| `POST /api/vms/listings/close`     | `{listing_id}`                                 |
-| `PUT /api/vms/images?name=&efi=1`  | Nahrá QCOW2 (telo je súbor)                    |
-| `POST /api/vms/images/remove`      | `{upload_id}`                                  |
-| `POST /api/vms/images/cloud`       | `{path, name, efi?}`, skopíruje súbor volajúceho z LosOS Cloud |
-| `GET /api/vms/images/cloud`        | Ako ďaleko je kopírovanie na zariadení         |
-| `DELETE /api/vms/images/cloud?id=` | Zastaví toto kopírovanie alebo skryje skončené |
+| `vms`                              | Katalóg, ponuky, účet, stavy strojov           |
+| `vmOrder(input: …)`                | `{listing_id, quantity, image, name, user_data?}` |
+| `vmListingCreate(input: …)`        | `{unit_price, capacity}`, za repliku na mesiac |
+| `vmListingClose(input: …)`         | `{listing_id}`                                 |
+| `vmImageRemove(input: …)`          | `{upload_id}`                                  |
+| `vmImageCopyStart(input: …)`       | `{path, name, efi?}`, skopíruje súbor volajúceho z LosOS Cloud |
+| `vmImageCopy`                      | Ako ďaleko je kopírovanie na zariadení         |
+| `vmImageCopyStop(id: …)`           | Zastaví toto kopírovanie alebo skryje skončené |
+
+QCOW2 sa nahráva cez `PUT /api/vms/images?name=&efi=1`, telom požiadavky je
+súbor. Prijíma ten istý token ako API.
 
 Na okrajovom serveri vedľa zvyšku `/market/*`: `GET /market/vm-images`
 (verejné, ako zoznam ponúk), `POST /market/vms/status`,

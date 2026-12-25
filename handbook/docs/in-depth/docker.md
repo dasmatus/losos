@@ -29,10 +29,12 @@ breaks out of a container runs as a user that cannot read the account's files.
 
 The socket is `/run/losos-docker/<account>/docker.sock`, in a folder of mode
 700 that belongs to the daemon user. Only that user and root can open it.
-lososd runs as root, and it is the only program that connects to it. No app,
-group or TCP port reaches a daemon, and the account itself cannot reach it
-either. The [app format](app-format.md) refuses any Compose file that names a
-container engine's socket or address, so an app cannot ask for one.
+lososd runs as root, and it is the only program that connects to it from
+outside. The box's own [ports plugin](#published-ports) uses it too, from
+inside the daemon. No app, group or TCP port reaches a daemon, and the account
+itself cannot reach it either. The [app format](app-format.md) refuses any
+Compose file that names a container engine's socket or address, so an app
+cannot ask for one.
 
 ## Network
 
@@ -44,6 +46,37 @@ the daemon joins a Swarm, Swarm adds the attachable overlay network
 `losos-mesh` for traffic between boxes, and a Swarm can have more overlays
 beside it. How those work without root is under
 [Swarm](#swarm-networking-without-root).
+
+## Published ports
+
+The box's firewall opens a port for the LAN while a container or a Swarm
+service publishes it (`docker run --network front -p
+8080:80`, `docker service create --publish 8080:80`), and closes it when the port is gone. Nothing has to be
+set for a port. Three kinds stay shut:
+
+- a port published on `127.0.0.1`, which is meant for that Docker alone;
+- a port a container on the host network listens on without publishing it;
+- every port of the mesh's Swarm on a box that uses an edge, since whoever runs
+  the edge can decide what is published there. They stay shut when the tunnel is
+  turned off later.
+
+Rootless Docker may not change the box's firewall, so two parts share the work.
+Each daemon runs a
+[managed Docker plugin](https://docs.docker.com/engine/extend/),
+`losos/ports`. It reads the daemon's list of published ports and reports it
+every two seconds. It has no capabilities and an AppArmor profile of its own.
+On the box, the service `losos-docker-ports` takes the report and opens a port
+only if that account's daemon, and no other program, listens on it. A container
+can therefore never open a port of the box itself, even if it took over the
+daemon. When the plugin or its daemon stops, its ports close.
+
+Only private addresses may connect (`10.0.0.0/8`, `172.16.0.0/12` and
+`192.168.0.0/16`), and only over IPv4. Your router does not change, so nothing
+becomes reachable from the internet. `losos.docker.openPorts = false` turns this
+off, and an edge itself has it off. **Settings → Logs**, with **The whole
+journal** as the service, shows each port as it opens and closes.
+
+`nix/tests/docker-ports.nix` checks this from a laptop on the LAN of two boxes.
 
 ## Store services
 
@@ -170,13 +203,13 @@ Swarm includes:
 Swarm uses ports 2377/tcp (manager) and 7946/tcp and 7946/udp (gossip).
 Overlay traffic between boxes uses 4790/udp, and boxes send each other their
 public key on 4790/tcp. A box outside the mesh starts `docker-mesh`, and opens
-these ports, only once it starts or joins a Swarm. The box's firewall still
-decides which published ports the LAN reaches.
+these ports, only once it starts or joins a Swarm. The box's firewall
+opens the ports a service publishes ([Published ports](#published-ports)).
 
 A box can start or join a Swarm on its LAN without an edge gateway, from
-**Settings → Mesh → Docker Swarm** or lososd's `/api/swarm` routes:
-`GET /api/swarm` reports the status and nodes, and `POST /api/swarm/init`,
-`/api/swarm/join` and `/api/swarm/leave` start, join or leave a Swarm. An
+**Settings → Mesh → Docker Swarm** or [the box's API](../reference/api.md):
+the query `swarmStatus` reports the status and nodes, and the mutations
+`swarmStart`, `swarmJoin` and `swarmLeave` start, join or leave a Swarm. An
 edge-connected box instead fetches its worker join token from the edge
 registrar and joins the manager named by `losos.cluster.serverAddr` through
 `losos-mesh-join`.
@@ -212,7 +245,7 @@ the device.
 Names need nothing more: `web` is a service's address and `tasks.web` are the
 addresses of its tasks, on every box with a container on that network.
 
-`GET /api/swarm/net` shows what the plugin has found: each daemon's overlay
+The API's query `swarmNetworks` shows what the plugin has found: each daemon's overlay
 networks, the boxes on each, the boxes the encrypted path reaches and any it
 still waits for.
 

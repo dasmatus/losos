@@ -1,5 +1,0 @@
-{
-  "backend/plugins/ci/src/lib.rs": {
-    "inline-test": 1
-  }
-}

@@ -17,7 +17,7 @@ in
     pkgs.docker-client
   ];
   script = ''
-    ${import ./wait.nix}
+    ${import ./wait.nix pkgs}
     exec docker load --input ${image}
   '';
   serviceConfig = {

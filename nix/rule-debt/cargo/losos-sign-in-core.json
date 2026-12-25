@@ -1,31 +1,12 @@
 {
-  "backend/sign-in-core/src/cookie.rs": {
-    "inline-test": 1
-  },
   "backend/sign-in-core/src/crypto.rs": {
     "open-field": 4
-  },
-  "backend/sign-in-core/src/lifetime.rs": {
-    "inline-test": 1
   },
   "backend/sign-in-core/src/oauth/client_entry.rs": {
     "open-field": 2
   },
   "backend/sign-in-core/src/oauth/clients.rs": {
-    "inline-test": 1,
     "open-field": 10
-  },
-  "backend/sign-in-core/src/oauth/codes.rs": {
-    "inline-test": 1
-  },
-  "backend/sign-in-core/src/oauth/digest.rs": {
-    "inline-test": 1
-  },
-  "backend/sign-in-core/src/oauth/policy.rs": {
-    "inline-test": 1
-  },
-  "backend/sign-in-core/src/oauth/screen.rs": {
-    "inline-test": 1
   },
   "backend/sign-in-core/src/oauth/waiting.rs": {
     "open-field": 3
@@ -34,14 +15,9 @@
     "open-field": 3
   },
   "backend/sign-in-core/src/page/markup.rs": {
-    "inline-test": 1,
     "open-field": 5
   },
-  "backend/sign-in-core/src/page/page_rules.rs": {
-    "inline-test": 1
-  },
   "backend/sign-in-core/src/page/second_markup.rs": {
-    "inline-test": 1,
     "open-field": 6
   },
   "backend/sign-in-core/src/passkey/assert.rs": {
@@ -62,22 +38,7 @@
   "backend/sign-in-core/src/passkey/wire.rs": {
     "open-field": 10
   },
-  "backend/sign-in-core/src/redirect.rs": {
-    "inline-test": 1
-  },
-  "backend/sign-in-core/src/request_path.rs": {
-    "inline-test": 1
-  },
-  "backend/sign-in-core/src/rules.rs": {
-    "inline-test": 1
-  },
   "backend/sign-in-core/src/standing.rs": {
     "open-field": 4
-  },
-  "backend/sign-in-core/src/throttle.rs": {
-    "inline-test": 1
-  },
-  "backend/sign-in-core/src/token.rs": {
-    "inline-test": 1
   }
 }

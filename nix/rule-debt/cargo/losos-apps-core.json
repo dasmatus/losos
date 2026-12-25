@@ -27,13 +27,7 @@
   "backend/apps-core/src/apps/shape_ctx.rs": {
     "open-field": 4
   },
-  "backend/apps-core/src/compose/access_list.rs": {
-    "inline-test": 1
-  },
   "backend/apps-core/src/compose/content_hash.rs": {
-    "inline-test": 1
-  },
-  "backend/apps-core/src/compose/env_file.rs": {
     "inline-test": 1
   },
   "backend/apps-core/src/compose/project.rs": {
