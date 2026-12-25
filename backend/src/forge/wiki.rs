@@ -11,28 +11,21 @@
 //! A wiki is a space of LosOS Wiki: edited in the admin UI's `/wikis`, read
 //! as a site of its own at `/wiki/<owner>/<name>/`. The field `wikis` lists
 //! every wiki the caller may read, for the directory there; with `q`, the
-//! pages whose title or text holds it.
+//! pages whose title or text holds it. The rules are
+//! [`losos_forge_core::wiki`]; here are the routes and the calls to git.
 
 use super::api::{find_repo, need_person, need_scope, seen_by_nobody, visible, Answer};
 use super::db::{Permission, Repo};
-use super::gitcmd::{Commit, FileChange};
+use super::gitcmd::FileChange;
 use super::server::{self, Fail, State};
-use actix_web::http::StatusCode;
 use actix_web::{web, HttpRequest, HttpResponse};
+use losos_forge_core::wiki::{
+    Frame, Overview, Page, PageName, PageText, PageView, Pages, Picture, Planned, Save, Search,
+    Site,
+};
 use serde::Deserialize;
 use serde_json::{json, Value};
 use std::path::PathBuf;
-
-/// The branch a new wiki starts on.
-pub const BRANCH: &str = "main";
-/// The most of one page the API reads or takes.
-const PAGE_LIMIT: usize = 1024 * 1024;
-/// The most lines one search answers with.
-const HIT_LIMIT: usize = 50;
-/// The most changes a page's history lists.
-const HISTORY_LIMIT: usize = 20;
-/// The largest picture a page may show from its wiki.
-const PICTURE_LIMIT: usize = 16 * 1024 * 1024;
 
 pub fn routes(scope: actix_web::Scope) -> actix_web::Scope {
     scope
@@ -53,71 +46,6 @@ pub fn routes(scope: actix_web::Scope) -> actix_web::Scope {
         )
 }
 
-// ── Names ───────────────────────────────────────────────────────────────────
-
-/// A page's name as an address carries it (`Getting-started`,
-/// `guides/Setup`), or why not: parts that are not empty, `.` or `..`, none
-/// starting with a dot, nothing git could read as an option.
-pub(crate) fn clean_name(name: &str) -> Result<String, Fail> {
-    let name = name.trim_matches('/');
-    let ok = !name.is_empty()
-        && name.len() <= 255
-        && !name.chars().any(|c| c.is_control() || c == '\\')
-        && name
-            .split('/')
-            .all(|part| !part.is_empty() && !part.starts_with('.') && !part.starts_with('-'));
-    if ok {
-        Ok(name.to_string())
-    } else {
-        Err(Fail::not_found("page"))
-    }
-}
-
-/// The name a page gets from its title: spaces to dashes, and nothing a
-/// file name or an address would trip on.
-#[cfg(test)]
-pub(crate) fn name_for(title: &str) -> String {
-    let mut out = String::new();
-    for c in title.trim().chars() {
-        if c.is_whitespace() {
-            if !out.ends_with('-') {
-                out.push('-');
-            }
-        } else if !c.is_control() && !"/\\:*?\"<>|#%".contains(c) {
-            out.push(c);
-        }
-    }
-    let out: String = out.chars().take(120).collect();
-    out.trim_matches(|c| c == '-' || c == '.').to_string()
-}
-
-/// "Getting started" from `guides/Getting-started`.
-pub(crate) fn title_of(name: &str) -> String {
-    name.rsplit('/').next().unwrap_or(name).replace('-', " ")
-}
-
-/// A file of the wiki that is a page, and its name.
-fn page_name(path: &str) -> Option<&str> {
-    let lower = path.to_ascii_lowercase();
-    let stem = if std::path::Path::new(&lower)
-        .extension()
-        .is_some_and(|ext| ext.eq_ignore_ascii_case("md"))
-    {
-        &path[..path.len() - 3]
-    } else if lower.ends_with(".markdown") {
-        &path[..path.len() - 9]
-    } else {
-        return None;
-    };
-    (!stem.is_empty() && !stem.split('/').any(|p| p.starts_with('.'))).then_some(stem)
-}
-
-/// Pages, not the frame: `_Sidebar` and `_Footer` (any `_` name) are drawn
-/// around the pages rather than listed among them.
-fn listed(name: &str) -> bool {
-    !name.rsplit('/').next().unwrap_or(name).starts_with('_')
-}
-
 // ── The wiki on disk ────────────────────────────────────────────────────────
 
 struct Wiki {
@@ -132,14 +60,17 @@ fn open(state: &State, repo: &Repo) -> Result<Wiki, Fail> {
     if !dir.join("HEAD").exists() {
         return Ok(Wiki {
             dir,
-            branch: BRANCH.to_string(),
+            branch: Site::first_branch().to_string(),
             commit: None,
         });
     }
     let head = state
         .git
         .run(&dir, &["symbolic-ref", "--short", "HEAD"])
-        .map_or_else(|_| BRANCH.to_string(), |s| s.trim().to_string());
+        .map_or_else(
+            |_| Site::first_branch().to_string(),
+            |s| s.trim().to_string(),
+        );
     let mut branch = head.clone();
     let mut commit = state.git.commit_of(&dir, &head)?;
     // A wiki whose HEAD names a branch it lacks (an old wiki on `master`
@@ -162,47 +93,12 @@ fn open(state: &State, repo: &Repo) -> Result<Wiki, Fail> {
     })
 }
 
-/// Every page of a wiki: `(name, path, blob, size)`, by name.
-fn pages(state: &State, wiki: &Wiki) -> Result<Vec<(String, String, String, i64)>, Fail> {
+/// Every page of a wiki, by name.
+fn pages(state: &State, wiki: &Wiki) -> Result<Pages, Fail> {
     let Some(commit) = &wiki.commit else {
-        return Ok(Vec::new());
+        return Ok(Pages::default());
     };
-    let mut out: Vec<_> = state
-        .git
-        .files(&wiki.dir, commit)?
-        .into_iter()
-        .filter_map(|(path, oid, size)| {
-            page_name(&path).map(|n| (n.to_string(), path.clone(), oid, size))
-        })
-        .collect();
-    out.sort_by_key(|p| p.0.to_lowercase());
-    Ok(out)
-}
-
-fn commit_json(c: &Commit) -> Value {
-    json!({ "sha": c.sha, "date": c.date, "author": c.author_name, "subject": c.subject })
-}
-
-fn wiki_clone_url(req: &HttpRequest, state: &State, repo: &Repo) -> String {
-    let code = super::api::clone_url(req, state, repo);
-    match code.strip_suffix(".git") {
-        Some(base) => format!("{base}.wiki.git"),
-        None => code,
-    }
-}
-
-/// The wiki's published site, beside LosOS Repos's pages: `/wiki/<owner>/<name>`
-/// (the admin UI's wiki/ page, served by nginx to whoever may read it).
-fn html_url(_state: &State, repo: &Repo) -> String {
-    format!("/wiki/{}/{}", repo.owner, repo.name)
-}
-
-/// The page called "Home", else the first one.
-fn home(list: &[(String, String, String, i64)]) -> Option<String> {
-    list.iter()
-        .find(|p| p.0.eq_ignore_ascii_case("home"))
-        .or_else(|| list.iter().find(|p| listed(&p.0)))
-        .map(|p| p.0.clone())
+    Ok(Pages::among(state.git.files(&wiki.dir, commit)?))
 }
 
 fn readable(
@@ -231,59 +127,36 @@ async fn overview(
         Some(c) => state.git.log(&wiki.dir, None, c, 1)?.into_iter().next(),
         None => None,
     };
-    Ok(HttpResponse::Ok().json(json!({
-        "exists": wiki.commit.is_some(),
-        "writable": p >= Permission::Write,
-        "clone_url": wiki_clone_url(&req, &state, &repo),
-        "branch": wiki.branch,
-        "home": home(&entries),
-        "updated": last.as_ref().map(commit_json),
-        "pages": entries
-            .iter()
-            .filter(|p| listed(&p.0))
-            .map(|(name, path, _, size)| json!({
-                "name": name,
-                "title": title_of(name),
-                "path": path,
-                "size": size,
-            }))
-            .collect::<Vec<_>>(),
-    })))
+    let overview = Overview {
+        exists: wiki.commit.is_some(),
+        permission: p,
+        clone_url: &Site::clone_url(&super::api::clone_url(&req, &state, &repo)),
+        branch: &wiki.branch,
+        last: last.as_ref(),
+        pages: &entries,
+    };
+    Ok(HttpResponse::Ok().json(overview.json()))
 }
 
-/// The text of the file `path` names in the wiki, if it is one.
-fn text_of(state: &State, wiki: &Wiki, oid: &str) -> Result<String, Fail> {
-    let (bytes, size) = state.git.blob(&wiki.dir, oid, PAGE_LIMIT)?;
-    let mut text = String::from_utf8_lossy(&bytes).into_owned();
-    if size > bytes.len() {
-        text.push_str("\n\n…");
-    }
-    Ok(text)
+/// The text of `page`, cut at [`PageText::most_bytes`].
+fn text_of(state: &State, wiki: &Wiki, page: &Page) -> Result<String, Fail> {
+    let (bytes, size) = state
+        .git
+        .blob(&wiki.dir, &page.oid, PageText::most_bytes())?;
+    Ok(PageText::shown(&bytes, size))
 }
 
-/// The nearest `_<frame>` page, beside the page, else at the top: its name
-/// (its links start from its own folder) and its text.
-fn frame(
+/// The frame nearest to the page `name`: its name and its text.
+fn frame<'a>(
     state: &State,
     wiki: &Wiki,
-    list: &[(String, String, String, i64)],
+    list: &'a Pages,
     name: &str,
-    frame: &str,
-) -> Result<Option<(String, String)>, Fail> {
-    let folder = name.rsplit_once('/').map(|(f, _)| f);
-    let want = |f: Option<&str>| match f {
-        Some(f) => format!("{f}/{frame}"),
-        None => frame.to_string(),
-    };
-    for candidate in [folder.map(|f| want(Some(f))), Some(want(None))]
-        .into_iter()
-        .flatten()
-    {
-        if let Some(p) = list.iter().find(|p| p.0.eq_ignore_ascii_case(&candidate)) {
-            return Ok(Some((p.0.clone(), text_of(state, wiki, &p.2)?)));
-        }
-    }
-    Ok(None)
+    frame: Frame,
+) -> Result<Option<(&'a str, String)>, Fail> {
+    list.frame(name, frame)
+        .map(|page| text_of(state, wiki, page).map(|text| (page.name.as_str(), text)))
+        .transpose()
 }
 
 async fn page(
@@ -292,52 +165,27 @@ async fn page(
     state: web::Data<State>,
 ) -> Answer {
     let (repo, _) = readable(&req, &state, &path.0, &path.1)?;
-    let name = clean_name(&path.2)?;
+    let name = PageName::clean(&path.2)?;
     page_json(&state, &repo, &name)
 }
 
 fn page_json(state: &State, repo: &Repo, name: &str) -> Answer {
     let wiki = open(state, repo)?;
     let list = pages(state, &wiki)?;
-    let found = list
-        .iter()
-        .find(|p| p.0 == name)
-        .or_else(|| list.iter().find(|p| p.0.eq_ignore_ascii_case(name)))
-        .ok_or_else(|| Fail::not_found("page"))?;
+    let found = list.asked(name)?;
     let commit = wiki.commit.clone().unwrap_or_default();
     let history = state
         .git
-        .changes(&wiki.dir, &commit, &found.1, HISTORY_LIMIT)?;
-    let sidebar = frame(state, &wiki, &list, &found.0, "_Sidebar")?;
-    let footer = frame(state, &wiki, &list, &found.0, "_Footer")?;
-    Ok(HttpResponse::Ok().json(json!({
-        "name": found.0,
-        "title": title_of(&found.0),
-        "path": found.1,
-        "sha": found.2,
-        "commit": commit,
-        "text": text_of(state, &wiki, &found.2)?,
-        "updated": history.first().map(commit_json),
-        "history": history.iter().map(commit_json).collect::<Vec<_>>(),
-        "sidebar": sidebar.as_ref().map(|f| &f.1),
-        "sidebar_page": sidebar.as_ref().map(|f| &f.0),
-        "footer": footer.as_ref().map(|f| &f.1),
-        "footer_page": footer.as_ref().map(|f| &f.0),
-    })))
-}
-
-/// A picture kept in the wiki, for the pages that show it: raster images
-/// only, so nothing served here runs on the box's origin.
-fn picture_type(path: &str) -> Option<&'static str> {
-    let ext = path.rsplit_once('.')?.1.to_ascii_lowercase();
-    Some(match ext.as_str() {
-        "png" => "image/png",
-        "jpg" | "jpeg" => "image/jpeg",
-        "gif" => "image/gif",
-        "webp" => "image/webp",
-        "avif" => "image/avif",
-        _ => return None,
-    })
+        .changes(&wiki.dir, &commit, &found.path, PageView::most_changes())?;
+    let view = PageView {
+        page: found,
+        commit: &commit,
+        history: &history,
+        sidebar: frame(state, &wiki, &list, &found.name, Frame::Sidebar)?,
+        footer: frame(state, &wiki, &list, &found.name, Frame::Footer)?,
+        text: text_of(state, &wiki, found)?,
+    };
+    Ok(HttpResponse::Ok().json(view.json()))
 }
 
 pub(super) async fn raw(
@@ -347,7 +195,7 @@ pub(super) async fn raw(
 ) -> Answer {
     let (repo, _) = readable(&req, &state, &path.0, &path.1)?;
     let file = path.2.trim_matches('/');
-    let mime = picture_type(file).ok_or_else(|| Fail::not_found("picture"))?;
+    let mime = Picture::content_type(file).ok_or_else(|| Fail::not_found("picture"))?;
     let wiki = open(&state, &repo)?;
     let Some(commit) = &wiki.commit else {
         return Err(Fail::not_found("picture"));
@@ -358,7 +206,7 @@ pub(super) async fn raw(
         .into_iter()
         .find(|(p, _, _)| p == file)
         .ok_or_else(|| Fail::not_found("picture"))?;
-    let (bytes, size) = state.git.blob(&wiki.dir, &oid, PICTURE_LIMIT)?;
+    let (bytes, size) = state.git.blob(&wiki.dir, &oid, Picture::most_bytes())?;
     if size > bytes.len() {
         return Err(Fail::not_found("picture"));
     }
@@ -372,15 +220,6 @@ pub(super) async fn raw(
 
 // ── Writing ─────────────────────────────────────────────────────────────────
 
-#[derive(Deserialize)]
-struct Save {
-    text: String,
-    /// The page as it was read (its blob), or none for a new page: a page
-    /// someone else saved in between is not written over.
-    sha: Option<String>,
-    message: Option<String>,
-}
-
 fn writable(
     req: &HttpRequest,
     state: &State,
@@ -391,24 +230,8 @@ fn writable(
     let user = need_person(&c)?.clone();
     need_scope(&c, "repository", true)?;
     let (repo, p) = find_repo(state, &c, owner, name)?;
-    if p < Permission::Write {
-        return Err(Fail::forbidden("You may read this wiki but not change it."));
-    }
+    Site::check_writable(p)?;
     Ok((repo, user))
-}
-
-fn changed_meanwhile() -> Fail {
-    Fail::new(
-        StatusCode::CONFLICT,
-        "Someone else saved this page since you opened it. Open it again to see their change.",
-    )
-}
-
-fn message_or(m: Option<&str>, default: String) -> String {
-    match m.map(str::trim) {
-        Some(m) if !m.is_empty() => m.chars().take(500).collect(),
-        _ => default,
-    }
 }
 
 async fn save(
@@ -418,35 +241,15 @@ async fn save(
     state: web::Data<State>,
 ) -> Answer {
     let (repo, user) = writable(&req, &state, &path.0, &path.1)?;
-    let name = clean_name(&path.2)?;
-    if body.text.len() > PAGE_LIMIT {
-        return Err(Fail::bad("The page is longer than a megabyte."));
-    }
+    let name = PageName::clean(&path.2)?;
+    PageText::check(&body.text)?;
     let mut wiki = open(&state, &repo)?;
     if !wiki.dir.join("HEAD").exists() {
-        state.git.init_bare(&wiki.dir, BRANCH)?;
+        state.git.init_bare(&wiki.dir, Site::first_branch())?;
         wiki = open(&state, &repo)?;
     }
-    let list = pages(&state, &wiki)?;
-    let existing = list.iter().find(|p| p.0.eq_ignore_ascii_case(&name));
-    let (file, message) = match (existing, body.sha.as_deref()) {
-        (Some(p), Some(sha)) if p.2 == sha => (
-            p.1.clone(),
-            message_or(
-                body.message.as_deref(),
-                format!("Update {}", title_of(&p.0)),
-            ),
-        ),
-        (Some(_), _) | (None, Some(_)) => return Err(changed_meanwhile()),
-        (None, None) => (
-            format!("{name}.md"),
-            message_or(body.message.as_deref(), format!("Add {}", title_of(&name))),
-        ),
-    };
-    let mut text = body.text.replace("\r\n", "\n");
-    if !text.ends_with('\n') {
-        text.push('\n');
-    }
+    let planned = body.plan(&pages(&state, &wiki)?, &name)?;
+    let text = PageText::kept(&body.text);
     let who = super::gitcmd::Signature::of(&user);
     state
         .git
@@ -455,19 +258,23 @@ async fn save(
             &wiki.branch,
             wiki.commit.as_deref(),
             &FileChange {
-                path: &file,
+                path: &planned.file,
                 bytes: Some(text.as_bytes()),
-                message: &message,
+                message: &planned.message,
             },
             &who,
         )
-        .map_err(|_| changed_meanwhile())?;
+        .map_err(|_| Save::changed_meanwhile())?;
     tracing::info!(
         wiki = format!("{}/{}", repo.owner, repo.name),
-        page = file.as_str(),
+        page = planned.file.as_str(),
         "wiki page saved"
     );
-    page_json(&state, &repo, page_name(&file).unwrap_or(&name))
+    page_json(
+        &state,
+        &repo,
+        PageName::of_file(&planned.file).unwrap_or(&name),
+    )
 }
 
 #[derive(Deserialize)]
@@ -482,16 +289,9 @@ async fn remove(
     state: web::Data<State>,
 ) -> Answer {
     let (repo, user) = writable(&req, &state, &path.0, &path.1)?;
-    let name = clean_name(&path.2)?;
+    let name = PageName::clean(&path.2)?;
     let wiki = open(&state, &repo)?;
-    let list = pages(&state, &wiki)?;
-    let found = list
-        .iter()
-        .find(|p| p.0.eq_ignore_ascii_case(&name))
-        .ok_or_else(|| Fail::not_found("page"))?;
-    if query.sha.as_deref().is_some_and(|s| s != found.2) {
-        return Err(changed_meanwhile());
-    }
+    let planned = Planned::removal(&pages(&state, &wiki)?, &name, query.sha.as_deref())?;
     state
         .git
         .write_file(
@@ -499,13 +299,13 @@ async fn remove(
             &wiki.branch,
             wiki.commit.as_deref(),
             &FileChange {
-                path: &found.1,
+                path: &planned.file,
                 bytes: None,
-                message: &format!("Delete {}", title_of(&found.0)),
+                message: &planned.message,
             },
             &super::gitcmd::Signature::of(&user),
         )
-        .map_err(|_| changed_meanwhile())?;
+        .map_err(|_| Save::changed_meanwhile())?;
     Ok(HttpResponse::NoContent().finish())
 }
 
@@ -517,16 +317,6 @@ struct DirectoryQuery {
     q: String,
 }
 
-/// Lines of a page around a hit, cut to something a list shows.
-fn snippet(line: &str) -> String {
-    let line = line.trim();
-    let mut out: String = line.chars().take(200).collect();
-    if out.len() < line.len() {
-        out.push('…');
-    }
-    out
-}
-
 async fn directory(
     req: HttpRequest,
     query: web::Query<DirectoryQuery>,
@@ -535,22 +325,18 @@ async fn directory(
     let c = server::caller(&req, &state)?;
     seen_by_nobody(&state, &c)?;
     need_scope(&c, "repository", false)?;
-    let q = query.q.trim();
+    let wanted = Search::of(&query.q);
     let mut wikis = Vec::new();
     let mut hits = Vec::new();
     let mut repos = visible(&state, &c, state.store.all_repos()?)?;
-    repos.sort_by(|a, b| {
-        (a.0.owner.to_lowercase(), a.0.name.to_lowercase())
-            .cmp(&(b.0.owner.to_lowercase(), b.0.name.to_lowercase()))
-    });
+    repos.sort_by_cached_key(|(repo, _)| Site(repo).order());
     for (repo, p) in repos {
         let wiki = open(&state, &repo)?;
         let Some(commit) = wiki.commit.clone() else {
             continue;
         };
         let entries = pages(&state, &wiki)?;
-        let shown: Vec<_> = entries.iter().filter(|p| listed(&p.0)).collect();
-        if shown.is_empty() {
+        if entries.listed().next().is_none() {
             continue;
         }
         let last = state
@@ -558,62 +344,30 @@ async fn directory(
             .log(&wiki.dir, None, &commit, 1)?
             .into_iter()
             .next();
-        wikis.push(json!({
-            "owner": repo.owner,
-            "repo": repo.name,
-            "full_name": format!("{}/{}", repo.owner, repo.name),
-            "description": repo.description,
-            "visibility": repo.visibility,
-            "writable": p >= Permission::Write,
-            "pages": shown.len(),
-            "home": home(&entries),
-            "updated": last.as_ref().map(commit_json),
-            "html_url": html_url(&state, &repo),
-        }));
-        if hits.len() < HIT_LIMIT {
-            hits.extend(find(&state, &repo, &wiki, &commit, &entries, q)?);
+        wikis.push(Site(&repo).row(p, &entries, last.as_ref()));
+        if hits.len() < Search::most_hits() {
+            hits.extend(find(&state, &repo, &wiki, &entries, wanted)?);
         }
     }
-    hits.truncate(HIT_LIMIT);
+    hits.truncate(Search::most_hits());
     Ok(HttpResponse::Ok().json(json!({ "wikis": wikis, "hits": hits })))
 }
 
-/// The pages of one wiki whose title holds `q` (any case), then the lines
-/// of the others that do; nothing for fewer than two characters.
+/// What one wiki answers a search with ([`Search::hits`]).
 fn find(
     state: &State,
     repo: &Repo,
     wiki: &Wiki,
-    commit: &str,
-    list: &[(String, String, String, i64)],
-    q: &str,
+    list: &Pages,
+    wanted: Option<Search<'_>>,
 ) -> Result<Vec<Value>, Fail> {
-    let mut hits = Vec::new();
-    if q.chars().count() < 2 {
-        return Ok(hits);
-    }
-    let lower = q.to_lowercase();
-    let mut seen = std::collections::BTreeSet::new();
-    for (name, _, _, _) in list.iter().filter(|p| listed(&p.0)) {
-        if title_of(name).to_lowercase().contains(&lower) {
-            seen.insert(name.clone());
-            hits.push(hit(state, repo, name, None));
-        }
-    }
-    for (path, line, text) in state.git.grep(&wiki.dir, commit, q, "*.md", 3)? {
-        let Some(name) = page_name(&path) else {
-            continue;
-        };
-        // One hit per page: its first matching line.
-        if !listed(name) || !seen.insert(name.to_string()) {
-            continue;
-        }
-        hits.push(hit(state, repo, name, Some((line, snippet(&text)))));
-        if hits.len() >= HIT_LIMIT {
-            break;
-        }
-    }
-    Ok(hits)
+    let (Some(wanted), Some(commit)) = (wanted, &wiki.commit) else {
+        return Ok(Vec::new());
+    };
+    let lines = state
+        .git
+        .grep(&wiki.dir, commit, wanted.words(), "*.md", 3)?;
+    Ok(wanted.hits(Site(repo), list, &lines))
 }
 
 /// `GET …/wiki/search?q=`: one wiki's hits, for its published site.
@@ -625,31 +379,7 @@ async fn search(
 ) -> Answer {
     let (repo, _) = readable(&req, &state, &path.0, &path.1)?;
     let wiki = open(&state, &repo)?;
-    let hits = match &wiki.commit {
-        Some(commit) => find(
-            &state,
-            &repo,
-            &wiki,
-            commit,
-            &pages(&state, &wiki)?,
-            query.q.trim(),
-        )?,
-        None => Vec::new(),
-    };
+    let list = pages(&state, &wiki)?;
+    let hits = find(&state, &repo, &wiki, &list, Search::of(&query.q))?;
     Ok(HttpResponse::Ok().json(json!({ "hits": hits })))
 }
-
-fn hit(state: &State, repo: &Repo, name: &str, line: Option<(usize, String)>) -> Value {
-    json!({
-        "owner": repo.owner,
-        "repo": repo.name,
-        "page": name,
-        "title": title_of(name),
-        "line": line.as_ref().map(|l| l.0),
-        "text": line.map(|l| l.1),
-        "html_url": format!("{}/{}", html_url(state, repo), name),
-    })
-}
-
-#[cfg(test)]
-mod tests;

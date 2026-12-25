@@ -9,6 +9,7 @@ use alloc::vec::Vec;
 use serde::{Deserialize, Serialize};
 
 mod order;
+mod pick;
 mod query;
 mod when;
 

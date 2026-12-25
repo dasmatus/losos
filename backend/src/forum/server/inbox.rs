@@ -91,22 +91,18 @@ impl Inbox {
             .into_iter()
             .map(|(k, v)| (k.to_string(), v))
             .collect();
-        let path_q = match req.query_string() {
-            "" => req.path().to_string(),
-            q => format!("{}?{q}", req.path()),
-        };
+        let target = Query::target(req.path(), req.query_string());
         let result = Forms::blocking(&f, move |f| {
             if !f.store.known(&name)? {
                 return Err(Error::NotFound);
             }
-            let activity: Value =
-                serde_json::from_slice(&body).map_err(|_| Error::Invalid("not JSON".into()))?;
+            let activity = Incoming::parse(&body)?;
             let (pem, actor) = ap::Remote::key_of(|url| f.net.fetch(url), &sig.key_id)?;
             let hs: Vec<(&str, String)> = headers
                 .iter()
                 .map(|(k, v)| (k.as_str(), v.clone()))
                 .collect();
-            ap::Signatures::verify(&sig, &pem, &path_q, &hs, &body, store::Text::now())?;
+            ap::Signatures::verify(&sig, &pem, &target, &hs, &body, store::Text::now())?;
             Incoming::from_signer(&activity, &actor)?;
             Inbox::receive(f, &origin, &name, &activity, &actor)
         })
@@ -130,7 +126,7 @@ impl Inbox {
         actor: &Value,
     ) -> store::Result<()> {
         let me = Actor { origin, name };
-        let actor_id = actor["id"].as_str().unwrap_or_default();
+        let actor_id = ap::Remote::id_of(actor);
         match Incoming::read(&me, activity, actor)? {
             Incoming::Follow { inbox } => {
                 f.store.follow(name, actor_id, &inbox)?;
