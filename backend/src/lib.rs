@@ -58,6 +58,7 @@ pub mod fake;
 pub mod forge;
 pub mod forum;
 pub mod graph;
+pub mod graph_http;
 pub mod graph_text;
 pub mod grow;
 pub mod guard;

@@ -7,9 +7,9 @@ slug: /reference/api
 # The box's API
 
 A script can read and change what the admin pages show. The box has one
-address for it, `/api/graphql`, and it speaks [GraphQL](https://graphql.org/learn/):
-you name the values you want and get those back as JSON. Like the admin pages,
-it answers on the local network only.
+address for it, `/api/graphql`, and it uses
+[GraphQL](https://graphql.org/learn/): you name the values you want and get
+those back as JSON. Like the admin pages, it answers on the local network only.
 
 ## Sign in
 
@@ -17,16 +17,16 @@ Send a token in the `Authorization` header. Two kinds work:
 
 - **Your own sign-in.** Sign in once with `losos login`
   ([The terminal client](../manual/terminal.md)). `losos auth token` then prints
-  a token that is good for up to an hour. The script can do what you can do on
+  a token that is valid for up to an hour. The script can do what you can do on
   the admin pages.
 - **The spare admin key.** It does not run out and it can change anything on
   the box, so keep it out of scripts other people can read.
 
-A token from the Access tokens pane does not work here. It belongs to an older
-way for the terminal client to sign in.
+A token from the Access tokens pane does not work here. The box takes one only
+inside a call signed with the GPG key the token belongs to.
 
-The examples use the box's certificate, so `curl` can tell it is talking to
-your box. Download it once and check its fingerprint as
+The examples use the box's certificate, so `curl` can check that it is
+connected to your box. Download it once and check its fingerprint as
 [Certificate warning](../troubleshooting/certificate-warning.md) describes.
 Replace `mattbox.local` with the address you gave `losos login`.
 
@@ -142,10 +142,12 @@ The response is HTTP 200 even when a field failed, so a script has to look for
 | 401 | The token is missing, wrong or has run out |
 | 403 | You are not on the local network |
 | 405 | A mutation came in a `GET` |
+| 413 | The body is over about 28 MiB |
 | 415 | The `POST` was not sent as `application/json` |
 | 429 | Too many wrong tokens. `Retry-After` says how many seconds to wait |
 
-One request can hold up to 32 fields at the top level. Split anything larger.
+One request can hold up to 32 fields at the top level and 4,000 in all, nested
+up to 16 deep. Split anything larger.
 
 ## See what there is
 
@@ -175,6 +177,10 @@ or change them.
 
 ## What is not in it
 
-Files and pictures go over their own addresses, and so do live updates.
+Files and pictures go over their own addresses, and so do live updates and
+[the logs](../manual/logs.md).
 LosOS Cloud answers WebDAV and CalDAV, and LosOS Repos answers Git. See
 [Addresses and ports](addresses-and-ports.md).
+
+LosOS Forum and the blogs have a GraphQL address of their own: see
+[Other apps](../manual/forum.md#other-apps).

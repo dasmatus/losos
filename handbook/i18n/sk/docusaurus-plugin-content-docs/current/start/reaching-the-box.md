@@ -34,14 +34,14 @@ telefóny s Androidom a väčšina linuxových desktopov ho preložia, takže
 `http://<name>.local` otvorí tie isté stránky. Dva druhy počítačov nie:
 
 - Hostiteľ virtuálneho stroja v sieti NAT, napríklad v libvirt alebo
-  VirtualBoxe. Hostiteľ ohlásenia hosťa nikdy nevidí.
+  VirtualBoxe. Hostiteľ ohlásenia hosťa nikdy nedostane.
 - Počítač v inej sieti alebo za routerom, ktorý filtruje multicast.
 
 Panel **O zariadení** na admin stránkach ukazuje adresu, ktorú váš prehliadač
 práve používa, a na samostatnom riadku názov `.local`, takže vidíte, ktorú
-máte. Odkazy, ktoré rozdávajú aplikácie, napríklad odkazy na zdieľanie
-a URL na klonovanie, používajú názov. Názov zostáva rovnaký, aj keď router
-pridelí novú adresu.
+máte. Odkazy, ktoré vytvárajú aplikácie, napríklad odkazy na zdieľanie a URL
+na klonovanie, používajú názov. Názov zostáva rovnaký, aj keď router pridelí
+novú adresu.
 
 ![Panel O zariadení: adresa, ktorú použil tento prehliadač, názov .local, režim úložiska, stav mesh siete a odkaz na túto príručku.](@site/docs/img/settings-about-sk.png)
 
@@ -58,10 +58,10 @@ obyčajné `http://<address>` alebo názov.
 
 Aplikácia LosOS nepotrebuje nainštalovaný certifikát. Keď zariadenie otvoríte
 prvýkrát, ukáže odtlačok certifikátu, aby ste ho porovnali s tým v časti
-Prístup na webových stránkach zariadenia, a potom si ho zapamätá. Odvtedy ide
-každé spojenie okna aplikácie so zariadením cez malý proxy server v
-aplikácii, ktorý ho pustí ďalej, len ak zariadenie ukáže ten istý certifikát.
-Iný certifikát odmietne, aj taký, ktorému by váš počítač dôveroval, napríklad
+Prístup na webových stránkach zariadenia, a potom si ho uloží. Odvtedy ide
+každé spojenie okna aplikácie so zariadením cez malý proxy server v aplikácii,
+ktorý ho pustí ďalej, len ak zariadenie ukáže ten istý certifikát. Iný
+certifikát odmietne, aj taký, ktorému by váš počítač dôveroval, napríklad
 certifikát firemného kontrolného proxy servera. Na macOS (verzia 14 alebo
 novšia) si aplikácia raz pre každé zariadenie vypýta vaše heslo, aby kľúčenka
 dôverovala vlastnému certifikátu aplikácie pre toto zariadenie. Aplikácie v

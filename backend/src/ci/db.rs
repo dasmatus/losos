@@ -238,11 +238,6 @@ impl Store {
         Self::migrate(conn)
     }
 
-    #[cfg(test)]
-    pub(crate) fn in_memory() -> anyhow::Result<Store> {
-        Self::migrate(Connection::open_in_memory()?)
-    }
-
     fn migrate(mut conn: Connection) -> anyhow::Result<Store> {
         conn.pragma_update(None, "foreign_keys", true)?;
         let have: i64 = conn.pragma_query_value(None, "user_version", |r| r.get(0))?;

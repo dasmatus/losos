@@ -11,14 +11,13 @@ mdx:
 
 Aplikácia pre zariadenie LosOS je jeden súbor Compose a súbory vedľa neho.
 Zariadenie ju spúšťa ako stack na vlastnom [Dockeri](docker.md) účtu
-`notshared`, jedna služba Swarmu na každú službu v súbore, a nepotrebuje na
-to žiadne ďalšie zariadenie. Ten istý formát slúži dvom
-zdrojom:
+`notshared`, jedna služba Swarmu na každú službu v súbore, a nepotrebuje na to
+žiadne ďalšie zariadenie. Ten istý formát sa používa pre aplikácie z dvoch
+zdrojov:
 
-- aplikáciám, ktoré zariadeniu pošle vlastník alebo program, ktorý pre neho
+- aplikácie, ktoré zariadeniu pošle vlastník alebo program, ktorý pre neho
   pracuje,
-- vlastným aplikáciám zariadenia, deklarovaným v Nixe cez
-  `losos.apps.builtin`.
+- vlastné aplikácie zariadenia, deklarované v Nixe cez `losos.apps.builtin`.
 
 Zariadenie už neinštaluje Helm charty. Chart, ktorý nainštalovalo staršie
 zariadenie, beží ďalej, kým ho neodstránite.
@@ -58,7 +57,7 @@ volumes:
 Každá služba beží:
 
 - na vlastnej sieti zariadenia (`network_mode: host`), takže `ports` a
-  `expose` zariadeniu iba hovoria, kde aplikácia počúva;
+  `expose` zariadeniu iba určujú, kde aplikácia počúva;
 - ako uid 1000 v kontajneri a mimo neho ako jedno z podriadených id
   používateľa `docker-notshared`, nikdy ako samotný `notshared`. Priečinok
   s dátami aplikácie môže `notshared` otvoriť a čítať v ňom každý súbor, ktorý
@@ -75,12 +74,11 @@ Služby na seba nečakajú: Swarm ich spustí všetky naraz a tú, ktorá skonč
 spustí znova, takže `depends_on` nemá žiadny účinok. `restart: "no"` je pre
 službu, ktorá raz prebehne a skončí.
 
-Služby sa navzájom nájdu menom: každý názov služby ukazuje na `127.0.0.1`.
-Keďže zdieľajú jednu sieť, musia počúvať na rôznych portoch, všetkých od
-1024 vyššie, a na žiadnom z portov, ktoré si zariadenie necháva pre seba
-(jeho webový server, administrátorské API na 8082, LosOS Repos na 3000,
-PostgreSQL na 5432, Redis na 6379, porty klastra, rozsah presmerovaní 30000
-až 30099).
+Služby sa navzájom nájdu menom: každý názov služby sa preloží na `127.0.0.1`.
+Keďže zdieľajú jednu sieť, musia počúvať na rôznych portoch, všetkých od 1024
+vyššie, a na žiadnom z portov, ktoré si zariadenie necháva pre seba (jeho
+webový server, administrátorské API na 8082, LosOS Repos na 3000, PostgreSQL
+na 5432, Redis na 6379, porty klastra, rozsah presmerovaní 30000 až 30099).
 
 Zväzky:
 
@@ -88,14 +86,14 @@ Zväzky:
 |---|---|
 | `name:/path`, s `name` pod `volumes:` | `/home/notshared/data/apps/<app>/<name>`, zostáva aj po odstránení aplikácie |
 | `./path:/path` | súbor alebo priečinok, ktorý aplikácia prináša, iba na čítanie |
-| samotné `/path` | anonymný zväzok v úložisku Dockeru, zmizne s kontajnerom |
+| samotné `/path` | anonymný zväzok v úložisku Dockeru, vymaže sa s kontajnerom |
 | `type: tmpfs` | pamäť |
 
 Zo `secrets:` a `configs:` so súborom `file:`, ktorý aplikácia prináša, sa
 stanú tajomstvá (secrets) a konfigurácie (configs) Swarmu. Služba ich číta na
 `/run/secrets/<name>` a `/<name>`. Tajomstvo je zašifrované vo vlastnom
-úložisku Swarmu a nikdy neleží na disku ako súbor kontajnera. Môže mať 500 KB,
-konfigurácia 1000 KB a ani jedno nesmie byť prázdne. `env_file` musí
+úložisku Swarmu a nikdy nie je uložené na disku ako súbor kontajnera. Môže mať
+500 KB, konfigurácia 1000 KB a ani jedno nesmie byť prázdne. `env_file` musí
 pomenovať súbor, ktorý aplikácia prináša.
 
 Zariadenie odmietne, vetou, ktorá pomenuje službu a kľúč: `privileged`,
@@ -106,19 +104,19 @@ zväzok s ovládačom alebo označený ako `external`, port pod 1024 alebo port,
 ktorý si zariadenie necháva, a port, ktorý používa iná aplikácia.
 
 Ešte predtým zariadenie prečíta každý kľúč a hodnotu súboru, v akejkoľvek
-hĺbke, a odmietne ten, ktorý pomenúva cestu ku kontajnerovému enginu: socket
-Dockeru, Podmanu alebo containerd (`docker.sock`, `/run/podman`,
-`/run/containerd`), porty démona 2375 a 2376, alebo `DOCKER_HOST`,
-`CONTAINER_HOST` či `PODMAN_HOST`. Kontajner, ktorý sa k nemu dostane, môže
-spustiť ďalší s pripojeným celým zariadením, preto to nesmie žiadna
-aplikácia, ani v štítku či príkaze.
+hĺbke, a odmietne ten, ktorý pomenúva niečo, čo dáva prístup ku kontajnerovému
+enginu: socket Dockeru, Podmanu alebo containerd (`docker.sock`,
+`/run/podman`, `/run/containerd`), porty démona 2375 a 2376, alebo
+`DOCKER_HOST`, `CONTAINER_HOST` či `PODMAN_HOST`. Kontajner, ktorý sa k nemu
+dostane, môže spustiť ďalší s pripojeným celým zariadením, preto to nesmie
+žiadna aplikácia, ani v štítku či príkaze.
 
-Odmietne aj text, ktorý by mohol siahnuť za svoju hodnotu v zoznamoch, z
-ktorých zariadenie stack číta: zalomenie riadka alebo iný riadiaci znak
-kdekoľvek okrem slova v `command`, slova v `entrypoint` za prvým a hodnoty v
-`environment`, `image`, ktorý nie je odkazom na obraz, `platform`, ktorá nie
-je `os/arch`, a `depends_on`, ktorý nepomenúva službu aplikácie. Skript na
-viac riadkov v `command` je v poriadku.
+Odmietne aj text, ktorý by sa dal prečítať ako viac než jeho vlastná hodnota v
+zoznamoch, z ktorých zariadenie stack číta: zalomenie riadka alebo iný
+riadiaci znak kdekoľvek okrem slova v `command`, slova v `entrypoint` za prvým
+a hodnoty v `environment`, `image`, ktorý nie je odkazom na obraz, `platform`,
+ktorá nie je `os/arch`, a `depends_on`, ktorý nepomenúva službu aplikácie.
+Skript na viac riadkov v `command` je v poriadku.
 
 ## Kontroly stavu a aktualizácie
 
@@ -134,37 +132,48 @@ heslo vymení aj služby, ktoré ho čítajú, a žiadne iné.
 | Služba | Ako sa vymení |
 |---|---|
 | nemá port a neukladá dáta | Najprv sa spustí nová kópia a stará sa zastaví, až keď nová funguje. |
-| počúva na porte alebo ukladá dáta | Najprv sa zastaví stará kópia. Na sieti zariadenia nemôžu obe držať jeden port a nesmú zapisovať do jedného priečinka. |
+| počúva na porte alebo ukladá dáta | Najprv sa zastaví stará kópia. Na sieti zariadenia nemôžu obe počúvať na jednom porte a nesmú zapisovať do jedného priečinka. |
 
 Ak sa nová verzia nespustí alebo jej kontrola neprejde, zariadenie sa samo
 vráti k predchádzajúcej verzii vrátane súborov, tajomstiev a nastavení.
 Aplikácia je potom `failed` s týmto dôvodom a stará verzia beží ďalej.
 
-Aktualizácia použije obraz, ktorý už zariadenie má. S `pull_policy: always`
-ho najprv stiahne znova, pre značku ako `latest`, ktorá sa posúva. Návrat
-vždy spustí obraz, ktorý bežal predtým, aj keď sa jeho značka posunula.
+Aktualizácia použije obraz, ktorý už zariadenie má. S `pull_policy: always` ho
+najprv stiahne znova, pre značku ako `latest`, ktorá neskôr označuje novší
+obraz. Návrat vždy spustí obraz, ktorý bežal predtým, aj keď jeho značka už
+označuje iný.
 
 ## Inštalácia
 
-`POST /api/apps/compose` prijme súbor a súbory vedľa neho:
+Súbor aj súbory vedľa neho pošlite na [API zariadenia](../reference/api.md)
+mutáciou `appInstallCompose`. Prvý blok je dopyt, druhý sú jeho
+`variables`:
+
+```graphql
+mutation Install($input: ComposeAppInput!) {
+  appInstallCompose(input: $input) { release phase }
+}
+```
 
 ```json
 {
-  "release": "board",
-  "title": "Board",
-  "compose": "x-losos:\n  port: 8080\nservices: ...",
-  "files": { "site/nginx.conf": "...", "site/index.html": "..." }
+  "input": {
+    "release": "board",
+    "title": "Board",
+    "compose": "x-losos:\n  port: 8080\nservices: ...",
+    "files": { "site/nginx.conf": "...", "site/index.html": "..." }
+  }
 }
 ```
 
 `release` pomenuje aplikáciu a jej priečinok s dátami: malé písmeno, potom
 najviac 39 malých písmen, číslic alebo pomlčiek. Súbory sú text, najviac
 500 a spolu 4 MiB. Odpoveďou je záznam aplikácie s `phase: "installing"`;
-`GET /api/apps` ju ukáže ako `running` alebo `failed`, s dôvodom. Poslanie
+dopyt `appsList` ju ukáže ako `running` alebo `failed`, s dôvodom. Poslanie
 toho istého názvu znova aplikáciu nahradí a zachová jej dáta aj port.
 
 Aplikácia dostane port z `losos.apps.ports`, dostupný iba z lokálnej siete.
-**Odstrániť** na paneli **Obchod** alebo `POST /api/apps/remove` ju
+**Odstrániť** na paneli **Obchod** alebo mutácia `appRemove` ju
 zastaví a port zatvorí. Priečinok s dátami zostane.
 
 ## Vlastné aplikácie zariadenia
@@ -189,14 +198,13 @@ losos.apps.builtin.board = {
 };
 ```
 
-Pri každom štarte ju `losos-builtin-board.service` upraví ako
-nainštalovanú aplikáciu a spustí. S `path` ju vstupná brána podáva na tejto
-ceste, bez predpony a iba do lokálnej siete, ak nie je `lanOnly = false`;
-`locationConfig` pridá do tej location riadky nginx.
-Jej názov si nainštalovaná aplikácia nemôže vziať a panel **Obchod** ju
-nemôže odstrániť.
+Pri každom štarte ju `losos-builtin-board.service` pripraví ako nainštalovanú
+aplikáciu a spustí. S `path` ju nginx zariadenia poskytuje na tejto ceste, bez
+predpony a iba do lokálnej siete, ak nie je `lanOnly = false`;
+`locationConfig` pridá do tej location riadky nginx. Jej názov si
+nainštalovaná aplikácia nemôže vziať a panel **Obchod** ju nemôže odstrániť.
 
-:::caution[Kto volá]
+:::caution[Kto posiela požiadavku]
 Aplikácia na sieti hostiteľa počúva na porte, ku ktorému sa dostane každý
 proces na zariadení, aj ostatné aplikácie. Hlavičku, ktorú nastaví nginx,
 napríklad kto je prihlásený, nesmie brať ako dôkaz. Služba, ktorá to
@@ -204,7 +212,7 @@ potrebuje, beží na sokete Unix, ktorý môže otvoriť iba nginx, mimo tohto
 formátu.
 :::
 
-## Kde to je
+## Kde je to uložené
 
 | Čo | Kde |
 |---|---|
@@ -221,13 +229,14 @@ Aplikácia zo zariadenia, ktoré ešte spúšťalo aplikácie na Podmane, sa pri
 prvom štarte novej verzie raz presunie aj s dátami a portom.
 
 Pravidlá sú v `backend/src/compose.rs`, jednotky v `modules/apps/` a
-`losos-stack` v `modules/stacks.nix` posiela stack Dockeru a sleduje ho.
-`nix/tests/apps.nix` spustí zariadenie a na ňom jednu aplikáciu každého druhu,
-`nix/tests/apps-update.nix` jednu aktualizuje, jednu pokazí a zmení heslo.
+`losos-stack` v `modules/stacks.nix` posiela stack Dockeru a kontroluje, či
+beží. `nix/tests/apps.nix` spustí zariadenie a na ňom jednu aplikáciu každého
+druhu, `nix/tests/apps-update.nix` jednu aktualizuje, jednu pokazí a zmení
+heslo.
 
 Repozitár aplikácií je oddelený od konfigurácie zariadenia v `/etc/nixos` a
-patrí používateľovi `notshared`, takže história toho, čo vlastník spúšťal,
-zostáva na jeho strane zariadenia. Chart je v ňom uložený ako súbor Compose,
-ktorý z neho zariadenie urobilo. Vlastné aplikácie zariadenia v ňom nie sú:
-patria do konfigurácie. Súbory aplikácie môžu obsahovať jej heslá, preto
-repozitár nemôže čítať nikto okrem `notshared` (a roota).
+patrí používateľovi `notshared`, takže história toho, čo vlastník spúšťal, je
+v jeho účte a nie v konfigurácii zariadenia. Chart je v ňom uložený ako súbor
+Compose, ktorý z neho zariadenie urobilo. Vlastné aplikácie zariadenia v ňom
+nie sú: patria do konfigurácie. Súbory aplikácie môžu obsahovať jej heslá,
+preto repozitár nemôže čítať nikto okrem `notshared` (a roota).

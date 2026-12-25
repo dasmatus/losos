@@ -182,7 +182,7 @@ in
           # the unit file, so a changed window restarts it. The decision lives
           # in the script, where both outcomes end in active (exited).
           script = import ./docker/mesh-join.nix {
-            inherit lib registrar;
+            inherit lib pkgs registrar;
             args = joinArgs;
             argsFile = joinArgsFile;
             token = toString cfg.tokenFile;

@@ -1,0 +1,14 @@
+{
+  "backend/plugins/mail/src/model.rs": {
+    "open-field": 4
+  },
+  "backend/plugins/mail/src/model/refused.rs": {
+    "open-field": 4
+  },
+  "backend/plugins/mail/src/sieve.rs": {
+    "open-field": 1
+  },
+  "backend/plugins/mail/src/sieve/filter.rs": {
+    "open-field": 9
+  }
+}

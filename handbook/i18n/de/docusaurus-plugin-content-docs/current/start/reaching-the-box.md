@@ -24,9 +24,9 @@ Der eigene Browser eines Fernsehers öffnet unter derselben Adresse die
 Fernbedienung. Das Banner auf der Box selbst ändert sich nicht.
 
 :::tip[Eine Box ohne Bildschirm]
-Wenn an der Box kein Bildschirm hängt, zeigt die Geräteliste deines Routers
-die Box unter dem Namen, den du ihr gegeben hast, oder vor der Einrichtung
-als `losos`.
+Wenn an der Box kein Bildschirm angeschlossen ist, zeigt die Geräteliste
+deines Routers die Box unter dem Namen, den du ihr gegeben hast, oder vor der
+Einrichtung als `losos`.
 :::
 
 ## Über den Namen (funktioniert auf den meisten Rechnern) \{#by-name-works-on-most-computers}
@@ -37,15 +37,15 @@ Android-Handys und die meisten Linux-Desktops lösen den Namen auf, also
 das nicht:
 
 - Der Host einer virtuellen Maschine in einem NAT-Netzwerk, etwa bei libvirt
-  oder VirtualBox. Der Host sieht die Ankündigungen des Gasts nie.
+  oder VirtualBox. Der Host empfängt die Ankündigungen des Gasts nie.
 - Ein Rechner in einem anderen Netzwerk oder hinter einem Router, der
   Multicast filtert.
 
 Der Bereich **Über** der Admin-Seiten zeigt die Adresse, die dein Browser
 gerade benutzt, und den `.local`-Namen in einer eigenen Zeile, sodass du
-siehst, welche du hast. Links, die die Apps herausgeben, etwa Freigabelinks
-und Clone-URLs, verwenden den Namen. Der Name bleibt gleich, wenn der Router
-eine neue Adresse vergibt.
+siehst, welche du hast. Links, die die Apps erstellen, etwa Freigabelinks und
+Clone-URLs, verwenden den Namen. Der Name bleibt gleich, wenn der Router eine
+neue Adresse vergibt.
 
 ![Der Bereich Über: die Adresse, die dieser Browser benutzt hat, der .local-Name, der Speichermodus, der Zustand des Mesh und der Link zu diesem Handbuch.](@site/docs/img/settings-about-de.png)
 
@@ -63,28 +63,27 @@ einfaches `http://<address>` oder den Namen.
 
 Die LosOS-App braucht das installierte Zertifikat nicht. Wenn du eine Box zum
 ersten Mal öffnest, zeigt sie den Fingerabdruck des Zertifikats, damit du ihn
-mit dem unter Zugriff in der Weboberfläche der Box vergleichst, und merkt
-ihn sich dann. Danach geht jede Verbindung, die das Fenster der App zur Box
-aufbaut, über einen kleinen Proxy in der App, der sie nur durchlässt, wenn
-die Box genau dieses Zertifikat zeigt. Ein anderes Zertifikat wird
-abgelehnt, auch eines, dem dein Rechner vertrauen würde, etwa das eines
-prüfenden Firmen-Proxys. Unter macOS (ab Version 14) fragt die App einmal pro
-Box nach deinem Passwort, damit der Schlüsselbund dem eigenen Zertifikat der
-App für diese Box vertraut. Die Apps auf dem Telefon können ihr Fenster noch
-nicht über so einen Proxy leiten, deshalb öffnen sie nur Boxen, deren
-Zertifikat eine öffentliche Stelle signiert hat. Nimm sonst auf dem Telefon
-den Browser.
+mit dem unter Zugriff in der Weboberfläche der Box vergleichst, und speichert
+ihn dann. Danach geht jede Verbindung, die das Fenster der App zur Box
+aufbaut, über einen kleinen Proxy in der App, der sie nur durchlässt, wenn die
+Box genau dieses Zertifikat zeigt. Ein anderes Zertifikat wird abgelehnt, auch
+eines, dem dein Rechner vertrauen würde, etwa das eines prüfenden
+Firmen-Proxys. Unter macOS (ab Version 14) fragt die App einmal pro Box nach
+deinem Passwort, damit der Schlüsselbund dem eigenen Zertifikat der App für
+diese Box vertraut. Die Apps auf dem Telefon können ihr Fenster noch nicht
+über so einen Proxy leiten, deshalb öffnen sie nur Boxen, deren Zertifikat
+eine öffentliche Stelle signiert hat. Nimm sonst auf dem Telefon den Browser.
 
 ## „Find my box“ \{#find-my-box}
 
 Wenn du lieber keinen Bildschirm ablesen und keine Adresse tippen willst,
-öffne [losos-edge.dasmat.us/find](https://losos-edge.dasmat.us/find) in
-Chrome 142 oder neuer und drück **Find my box**. Chrome fragt einmal, ob die
-Seite in deinem lokalen Netzwerk nach Geräten suchen darf. Sag ja, dann
-findet die Seite die Box an ihrem Namen und verlinkt dich dorthin. Die Suche
-läuft in deinem Browser, und nichts über dein Netzwerk verlässt deinen
-Rechner. Firefox und Safari haben keine solche Berechtigung, dort zeigt die
-Seite stattdessen, wie du die Adresse eintippst.
+öffne [losos-edge.dasmat.us/find](https://losos-edge.dasmat.us/find) in Chrome
+142 oder neuer und drück **Find my box**. Chrome fragt einmal, ob die Seite in
+deinem lokalen Netzwerk nach Geräten suchen darf. Erlaube es, dann findet die
+Seite die Box an ihrem Namen und verlinkt dich dorthin. Die Suche läuft in
+deinem Browser, und nichts über dein Netzwerk verlässt deinen Rechner. Firefox
+und Safari haben keine solche Berechtigung, dort zeigt die Seite stattdessen,
+wie du die Adresse eintippst.
 
 <img src={require("@site/docs/img/find-my-box.png").default} alt="Die Seite Find my box, nachdem Chrome im lokalen Netzwerk suchen durfte: die Box an ihrem Namen gefunden, mit einem Link zum Öffnen." width="440" />
 

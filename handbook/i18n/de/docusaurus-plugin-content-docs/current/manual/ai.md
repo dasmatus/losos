@@ -12,8 +12,8 @@ ihnen tippst, verlässt die Box, und nichts wird berechnet. Ein
 aus. Er ist **standardmäßig an**, deshalb holt eine neue Box kein Modell,
 startet keines und verbirgt die Knöpfe „KI fragen“.
 
-Schalte den Hauptschalter aus, damit jede Funktion ihrem eigenen Schalter
-folgt.
+Schalte den Hauptschalter aus, damit jede Funktion über ihren eigenen Schalter
+gesteuert wird.
 
 ![Einstellungen, KI mit eingeschaltetem Hauptschalter Alle KI ausschalten sowie ausgegrauten Schaltern für KI fragen in LosOS Office und experimentelle Funktionen darunter.](@site/docs/img/settings-ai-de.png)
 
@@ -60,7 +60,7 @@ losos options set builder.enable true   # experimentell
 
 ## Ein Modell für jede Funktion \{#one-model-for-every-feature}
 
-Jede KI-Funktion der Box fragt dasselbe Modell, eingestellt in
+Jede KI-Funktion der Box nutzt dasselbe Modell, eingestellt in
 `losos.ai.model`. Standardmäßig (`auto`) wählt die Box es bei jedem Start
 nach ihrem Speicher:
 
@@ -92,9 +92,9 @@ Antwort steht im Dialog **Auf der Box beantwortet**.
 
 ## Keine Schleifen, und Nachdenken, wenn du willst \{#no-loops-and-thinking-if-you-want-it}
 
-Ein so kleines Modell wie Qwen 3.5 0.8B kann hängen bleiben und denselben
-Satz immer wieder schreiben. Die Box achtet deshalb auf jede Antwort,
-während sie entsteht:
+Ein so kleines Modell wie Qwen 3.5 0.8B kann denselben Satz ohne Ende immer
+wieder schreiben. Die Box prüft deshalb jede Antwort, während sie geschrieben
+wird:
 
 - Strafen für wiederholte Wörter und Stoppmarken verhindern, dass die
   Antwort nur die Frage wiederholt.

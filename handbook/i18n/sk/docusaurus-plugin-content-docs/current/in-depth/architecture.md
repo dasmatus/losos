@@ -57,8 +57,8 @@ Rootless Docker prevádzkuje jedného démona na účet (`notshared`, `shared`,
 `shared`, kým zariadenie zdieľa disk s mesh. Docker Swarm je jediná vrstva
 meshu a orchestrácie kontajnerov, so vstavaným routing mesh, load balancerom
 a šifrovanou overlay sieťou `losos-mesh`, a Hivemind cez ňu spoločne ukladá
-úložisko. nginx drží webové porty zariadenia a smeruje podľa cesty.
-Traefik drží porty nainštalovaných aplikácií v lokálnej sieti
+úložisko. nginx počúva na webových portoch zariadenia a smeruje podľa cesty.
+Traefik počúva na portoch nainštalovaných aplikácií v lokálnej sieti
 (`losos.apps.ports`) a cestu ku každej aplikácii číta zo štítkov na jej
 kontajneroch.
 
@@ -82,8 +82,8 @@ handbook/                this handbook (Docusaurus)
 ```
 
 :::note[Skomprimovaná podoba tejto stránky]
-`.claude/CLAUDE.md` v repozitári je skomprimovaná podoba tejto stránky a vymenúva
-záludnosti, ktoré hryznú potichu.
+`.claude/CLAUDE.md` v repozitári je skomprimovaná podoba tejto stránky a
+vymenúva chyby, ktoré spôsobia zlyhanie bez chybového hlásenia.
 :::
 
 ## Do hĺbky {#in-depth}
@@ -93,7 +93,7 @@ pokazí dobre mienená zmena.
 
 **Dva systémy NixOS zdieľajú jednu sadu modulov** (`flake.nix`).
 
-- `iso` je minimálne živé ISO. Nesie rozloženie `disko`, aby mohlo
+- `iso` je minimálne živé ISO. Obsahuje rozloženie `disko`, aby mohlo
   naformátovať cieľový disk a zaregistrovať šifrovacie kľúče, a importuje
   iba `options.nix`, `disko.nix` a `installer.nix`.
 - `install` je systém nainštalovaný na disku. Importuje všetko:
@@ -104,24 +104,24 @@ pokazí dobre mienená zmena.
 
 **Bezstavovosť cez impermanence** (`impermanence.nix`, `disko.nix`, `boot.nix`).
 Koreň je tmpfs. `/persist` je ext4 šifrovaný cez LUKS s funkciou `encrypt`,
-pretože ju potrebuje fscrypt a btrfs ju poskytnúť nevie. Reštart prežijú iba
+pretože ju potrebuje fscrypt a btrfs ju poskytnúť nevie. Po reštarte zostanú iba
 adresáre v `environment.persistence."/persist".directories`: `/nix`, `/var`,
 `/etc/ssh`, `/etc/keys`, `/etc/nixos`, dva dátové domovské adresáre a
-`machine-id`. **Všetko nové, čo musí prežiť reštart, patrí na
-tento zoznam**, inak to pri ďalšom štarte bez chyby zmizne. `/persist` je
-`neededForBoot`, takže bind mounty impermanence sa vyriešia skôr, než sa
+`machine-id`. **Všetko nové, čo sa má po reštarte zachovať, patrí na tento
+zoznam**, inak sa to pri ďalšom štarte stratí bez chybového hlásenia. `/persist`
+je `neededForBoot`, takže bind mounty impermanence sa vyriešia skôr, než sa
 naplní sysroot.
 
 Inštalátor zväzok vždy naformátuje bez obsluhy, z náhodného kľúčového súboru,
 ktorý vygeneruje v `/etc/keys/persist-keyfile`. Odomykanie je predvolene cez
 TPM2 (`losos.tpm.enable = true`). Hneď po `disko` inštalátor spustí
 `systemd-cryptenroll --tpm2-device=auto --tpm2-pcrs= --unlock-key-file=…`, takže
-initrd nenesie žiadne tajomstvo a kľúčový súbor zostáva iba vnútri `/persist`
+initrd neobsahuje žiadne tajomstvo a kľúčový súbor zostáva iba vnútri `/persist`
 ako záchranný slot, ktorým sa overuje `losos-ctl grow`. Väzba na PCR zámerne
 neexistuje. Zariadenie sa aktualizuje samo bez obsluhy a nemá shell, z ktorého by sa
 dalo zotaviť zo zablokovania.
 
-Ak inštalačné médium nevidí `/dev/tpmrm0`, alebo keď sa na obrazovke
+Ak na inštalačnom médiu nie je `/dev/tpmrm0`, alebo keď sa na obrazovke
 inštalátora zvolí súbor s kľúčom, je zariadenie v režime kľúčového súboru. `install-target.nix` nastaví
 `tpm.enable = false` a kľúčový súbor ide do initrd ako
 `/crypto_keyfile.bin` na nešifrovanom ESP. Dva tvary crypttab sa navzájom
@@ -131,7 +131,7 @@ hodnotu a overuje, že cesta s TPM nedeklaruje žiadne tajomstvo v initrd.
 `nix/tests/tpm.nix` ju celú nabootuje pod swtpm.
 
 Vzdialené URI `github:` pre upgrade vyhodnocuje strom bez
-`install-target.nix`. Preto `flake.nix` uprednostní živé
+`install-target.nix`. Preto `flake.nix` uprednostní aktuálne
 `/etc/nixos/modules/{install-target,overrides}.nix` vždy, keď ich dokáže
 prečítať, a obe cesty prestavby (`updates.nix`, `supervisor.rs`) kvôli tomu
 odovzdávajú `--impure`. Pozrite odsek o automatickom upgrade nižšie.
@@ -141,12 +141,12 @@ odovzdávajú `--impure`. Pozrite odsek o automatickom upgrade nižšie.
 do mesh. Oba domovské adresáre majú režim `700`, každý s vlastnou primárnou
 skupinou, takže žiadny z používateľov nemôže čítať súbory toho druhého.
 `isNormalUser` bez explicitnej `group` dá oboch do `users` a domovský adresár
-s `750` potom tejto skupine povolí r-x. To potichu rušilo izoláciu, kým to
-nezachytil `nix/tests/impermanence.nix`. Žiadny z používateľov nemá heslo a
-`services.openssh.enable = false`. Jediné zmeny konfigurácie dostupné z
-bežiaceho zariadenia idú cez administračné UI: prepínač úložiska Local alebo Mesh,
-**join the compute mesh** (pripojiť sa k výpočtovému mesh) a **share my
-compute when I sleep** (zdieľať môj výkon, keď spím).
+s `750` potom tejto skupine povolí r-x. To rušilo izoláciu bez chybového
+hlásenia, kým to nezistil `nix/tests/impermanence.nix`. Žiadny z používateľov
+nemá heslo a `services.openssh.enable = false`. Jediné zmeny konfigurácie
+dostupné z bežiaceho zariadenia idú cez administračné UI: prepínač úložiska
+Local alebo Mesh, **join the compute mesh** (pripojiť sa k výpočtovému mesh) a
+**share my compute when I sleep** (zdieľať môj výkon, keď spím).
 
 **Démon lososd, fasáda losos-ctl a administračný endpoint**
 (`modules/daemon.nix`, `backend/`, `admin-ui/`). Privilegovaná logika je
@@ -173,9 +173,9 @@ systemd, HTTP, zámky a časovače sú volania hostiteľa a lososd každé over�
 voči manifestu pluginu, takže plugin dosiahne len cesty, programy a
 endpointy, ktoré deklaruje. Prihlásenie, sekcie v `backend/sections.json` a
 D-Bus zostávajú v lososd. Každé volanie beží v novej inštancii s limitom
-pamäte a časovým limitom, takže plugin, ktorý sa zacyklí alebo spanikári,
-stojí jednu odpoveď 500 a nič viac. lososd načítava pluginy len z
-`losos.backend.plugins`, adresára v úložisku Nix (`.#losos-plugins`), a
+pamäte a časovým limitom, takže plugin, ktorý sa zacyklí alebo skončí chybou
+panic, vráti jednu odpoveď 500 a démona neovplyvní. lososd načítava pluginy len
+z `losos.backend.plugins`, adresára v úložisku Nix (`.#losos-plugins`), a
 odmietne sa spustiť, ak je adresár alebo ktorýkoľvek súbor v ňom mimo
 úložiska, zapisovateľný, nepatrí rootovi alebo leží na pripojení na čítanie
 aj zápis. Zatiaľ sú pluginmi vzhľad (obrázok pozadia a widgety) a
@@ -197,8 +197,8 @@ loopback API lososd. SPA nahradila dvojicu stránok v čistom JS, `dashboard/`
 a `settings/`. Akákoľvek zmienka o nich, alebo o `/ds/` či `/common.js`, je
 zastaraná.
 
-Stavebné prvky SPA (`admin-ui/app/src/components/ui/`) sú komponenty
-shadcn/ui na palete zariadenia. `components.json` nasmeruje shadcn CLI na
+Základné komponenty SPA (`admin-ui/app/src/components/ui/`) sú komponenty
+shadcn/ui vo farbách zariadenia. `components.json` nasmeruje shadcn CLI na
 `src/styles/index.css`, ktorý mapuje názvy farieb shadcn na `tokens.css`.
 `accent` a `muted` sú zámerne nenamapované, pretože aplikácia oba názvy už
 používa na niečo iné.
@@ -216,8 +216,7 @@ posúvania používa CSSOM. Switch je varianta shadcn pre React Aria
 shadcn Field „Switch with a description“. Iba potvrdzovací Toast je z Radixu
 a zámok posúvania nepotrebuje. Dialog zostáva na natívnom `<dialog>`.
 `tests/app.browser.ts` servíruje skutočnú hlavičku CSP a zlyhá pri každom
-novom porušení, takže výmena knižnice, ktorá vkladá štýly, zmení kontrolu na
-červenú.
+novom porušení, takže kontrola zlyhá po výmene knižnice, ktorá vkladá štýly.
 
 Príkazová vrstva je napísaná proti efektovému traitu `Losos` so skutočnou
 implementáciou (`io_backend`) a implementáciou v pamäti (`fake`), takže
@@ -231,15 +230,15 @@ formátoval. Komunikačný kontrakt je `backend/schema.json`. Nastavte
 (`nix/options-doc.nix`, `modules/config-repo.nix`,
 `backend/state-core/src/options.rs`, `backend/src/config_repo.rs`,
 `admin-ui/app/src/screens/settings/pane-advanced.tsx`, `pane-history.tsx`).
-Pri zostavení sa deklarácie `losos.*` prejdú do
-`/etc/losos/options.json`: názov, druh editora, predvolená hodnota, popis,
+Pri zostavení sa deklarácie `losos.*` zapíšu do `/etc/losos/options.json`:
+názov, druh editora, predvolená hodnota, popis,
 bežiaca hodnota a príznaky nebezpečnosti a iba na čítanie. lososd k tomu pri
 `GET /api/options` pripojí aktuálny `overrides.nix` a panel Rozšírené vykreslí
 pre každý riadok typovaný editor.
 
-Bránou je `classify` v Nix súbore. Deklarácia s typom, ktorý nepozná, je
-`throw`, takže úloha eval zčervenie namiesto toho, aby na panel dopadol
-prázdny riadok. `tests/advanced.browser.ts` vykreslí skutočný dokument
+Každú deklaráciu kontroluje `classify` v Nix súbore. Deklarácia s typom, ktorý
+nepozná, je `throw`, takže úloha eval zlyhá a panel nikdy neukáže prázdny
+riadok. `tests/advanced.browser.ts` vykreslí skutočný dokument
 (`nix/tests/admin-ui.nix` odovzdáva kontrolu `losos-options-doc`) a zlyhá pri
 každom riadku, ktorý panel nevie vykresliť. `POST /api/apply` overí každý
 riadok proti dokumentu (`check_body`). Odmietne nedeklarované kľúče, kľúče
@@ -252,9 +251,9 @@ dopytuje každých 30 s. Vytvorí administrátorov účet v LosOS Repos
 (`notshared`, správca) a súkromný repozitár `losos-config`, s admin
 tokenom, ktorý LosOS Repos zapíše pri prvom štarte
 (`/var/lib/losos-repos/admin-token`). Keď LosOS Repos zaostáva, pushne. Keď
-klon pushol dopredu, urobí fast-forward, nový `overrides.nix` prepustí
-rovnakou bránou a spustí prestavbu. Rozdvojenú históriu nahlási a nikdy sa
-jej nedotkne. Za tým všetkým zámerne **nie je žiadny CI runner**.
+klon pushol dopredu, urobí fast-forward, nový `overrides.nix` skontroluje
+rovnakým spôsobom a spustí prestavbu. Rozdvojenú históriu nahlási a nikdy ju
+nemení. Zámerne sa tu **nepoužíva žiadny CI runner**.
 
 Panel Rozšírené odkazuje na pätnásť nastavení, ktoré vlastnia ostatné panely,
 namiesto toho, aby ich upravoval druhýkrát. `OWNED` v
@@ -262,17 +261,17 @@ namiesto toho, aby ich upravoval druhýkrát. `OWNED` v
 tento zoznam a `buildOverridesNix` podľa neho filtruje ďalšie kľúče, aby
 súbor nikdy neobsahoval kľúč dvakrát. Dôležité sú tu dve vlastnosti parsera.
 `Line::assignment` v `overrides/line.rs` odreže hodnotu pri prvom `#` *mimo* úvodzoviek;
-kedysi ju odrezával aj v nich, čo pokazilo predvolené `upgradeFlakeUri`. A
+kedysi ju odrezával aj v nich, čo skrátilo predvolené `upgradeFlakeUri`. A
 zoznam je jeden riadok `[ "a" "b" ]`, iba reťazce.
 
-**Pracovné záťaže a jediné predné dvere** (`modules/containers.nix`,
+**Pracovné záťaže a webové porty** (`modules/containers.nix`,
 `modules/cluster.nix`, `modules/cloud.nix`, `modules/repos.nix`).
-systemd-nspawn je preč a s ním aj režimy aplikácií. LosOS Cloud a LosOS Repos
-bežia na hostiteľovi, každá pod vlastným používateľom, a rootless Docker
+systemd-nspawn aj staré režimy aplikácií boli odstránené. LosOS Cloud a LosOS
+Repos bežia na hostiteľovi, každá pod vlastným používateľom, a rootless Docker
 prevádzkuje jedného démona na účet (`notshared`, `shared`, `kindashared`) pre
-aplikácie zariadenia. nginx drží webové porty 80 a 443. Smeruje podľa cesty
-na mDNS mene zariadenia (`<hostName>.local/cloud/` a WebDAV, CalDAV a CardDAV
-adresy, ktoré volajú klienti, `/repos/`) a na tom istom vhoste servíruje
+aplikácie zariadenia. nginx počúva na webových portoch 80 a 443. Smeruje podľa
+cesty na mDNS mene zariadenia (`<hostName>.local/cloud/` a WebDAV, CalDAV a
+CardDAV adresy, ktoré volajú klienti, `/repos/`) a na tom istom vhoste servíruje
 administračnú SPA. Aplikácie, ktoré vlastník nainštaluje ako `notshared`, a
 vlastné aplikácie zariadenia bežia na rootless démone `notshared` (doplnky na
 Podmane ako `notshared`; `modules/apps/`, [Formát aplikácií](app-format.md)),
@@ -291,15 +290,15 @@ používateľom. Smart HTTP gitu (`git-upload-pack` a `git-receive-pack
 záznamy repozitárov sú jeden súbor SQLite a repozitáre sú holé pod
 `/var/lib/losos-repos/repositories/<owner>/<name>.git`. Počúva dvakrát: na
 `/run/losos-repos/http.sock`, ktorý smie otvoriť iba nginx a ktorý je jediné
-miesto, kde verí človeku, ktorého LosOS Login pomenuje v hlavičkách
+miesto, kde prijíma človeka, ktorého LosOS Login uvedie v hlavičkách
 `X-Losos-Cloud-*`, a na `127.0.0.1:3000` iba pre tokeny, kde lososd drží
 repozitár konfigurácie a vyrába tokeny počítačov. Token je uložený ako
-jeho SHA-256 a nesie rozsahy. Issues, pull requesty, komentáre, štítky a
+jeho SHA-256 a má rozsahy. Issues, pull requesty, komentáre, štítky a
 prílohy sú v tom istom súbore a číta ich `/api/v1/repos/…`.
 
 `admin-ui/design-system/` (`tokens.css` a `losos.css`, plus obalový balík
 `react/` pre claude.ai/design) je iba pre vývojársky stroj a už sa vôbec
-neservíruje. Dodávaná SPA nesie vlastnú paletu v
+neservíruje. Dodávaná SPA má vlastnú paletu v
 `admin-ui/app/src/styles/tokens.css`, ktorú `index.css` znova publikuje ako
 kľúče témy Tailwind v4. Dizajnový systém zostáva mimo Nix closure, pretože
 *koreň* zdrojov `losos-admin-ui` je `admin-ui/app`. To je silnejšia záruka
@@ -311,11 +310,11 @@ premenovanie pokazilo.
 zostavenia administračného rozhrania (`admin-ui/app/cloud/`,
 `admin-ui/app/git/`), takže používajú tie isté komponenty aj `tokens.css`.
 `tokens.css` je zámerne čisté CSS: téma LosOS Login ho dodáva bajt po bajte
-ako `losos-tokens.css` a mapuje naň vlastné premenné, takže farba zmenená
-tam pohne všetkými.
+ako `losos-tokens.css` a mapuje naň vlastné premenné, takže farba zmenená tam sa
+zmení vo všetkých.
 
 Webové rozhranie používa písmo Slop Sans, teda Inter pod licenciou SIL Open
-Font License, ktorý sám podčiarkuje ošúchané anglické frázy. `nix/slop-sans/`
+Font License, ktorý sám podčiarkuje ustálené anglické frázy. `nix/slop-sans/`
 vezme pripnuté vydanie, doplní stredný a polotučný rez, ktoré mu chýbajú, a
 vynechá tabuľky, ktoré hodnotia celý odsek. `src/styles/type.css` načíta tri
 súbory z `/assets/` a červenú čiaru vynechá pri tlači. Prihlasovacia
@@ -330,14 +329,14 @@ z nich vyrenderuje každé PNG aj `.ico`. 31. októbra, podľa vlastného dátum
 návštevníka, ukážu administračné stránky a príručka namiesto toho
 `plate.png`, tanier lososa z Matusovej vlastnej fotografie. `brand/CREDITS.md`
 uvádza, odkiaľ obe obrázky pochádzajú. Stará pixel-artová ryba bola
-odstránená pre obavy z autorských práv a späť sa nevracia. Zvyšok
-značky upstreamu sa rieši konfiguráciou (žiadne súbory skeleton, žiadne
+odstránená pre obavy z autorských práv a späť sa nevracia. Zvyšok značky
+upstreamu odstraňuje konfigurácia (žiadne súbory skeleton, žiadne
 odkazy na pomoc ani registráciu, žiadne „Powered by“).
 
 `admin-ui/themes/default.nix` sú čisté dáta, ktoré importuje každý volajúci.
 Kontajnery záťaží používajú sieť hostiteľa (pasta namespace rootlesskitu,
-bez mostov), takže odpovedajú na loopbacku. Čo to stojí, vysvetľuje záludnosť
-o strážcovi `lanOnly` v `.claude/CLAUDE.md`.
+bez mostov), takže odpovedajú na loopbacku. Nevýhodu vysvetľuje poznámka o
+kontrole `lanOnly` v `.claude/CLAUDE.md`.
 
 **Demo hostiteľ na Verceli** (`edge/vercel/`). Tretí Rust crate, mimo
 flaku, ktorý spúšťa router registrátora ako jednu Vercel Function. Register je
@@ -347,14 +346,14 @@ požiadavkou a po nej uložený cez upsert. Pridáva dve trasy len pre demo
 (`/status`, `/status/traefik`) a statickú stránku. Existuje pre prezentácie
 a je určený na zmazanie. V `edge/registrar` potreboval iba dve zmeny.
 `server::build` vracia router a zosúlaďovač bez poslucháča a časovača a
-`serve` ho volá. `Registry::{export,import}` je snímka s vekmi, aby register
-mohol putovať medzi procesmi, a `import` uplatní TTL heartbeatu, pretože
+`serve` ho volá. `Registry::{export,import}` je snímka s vekmi, aby sa register
+dal odovzdať medzi procesmi, a `import` uplatní TTL heartbeatu, pretože
 medzitým nebežal žiadny zosúlaďovač.
 
 Tunel, Traefik, mesh ani trh tam bežať nemôžu, takže na tomto
 hostiteľovi `/cluster/join` a `/market/*` odpovedajú 503 a `/tunnel-pin`
 404. Zoznam `crates` v `devenv.nix` a CI ho lintujú a testujú ako ostatné dva
-crates. `nix build` ho nikdy nevidí. Jeho `tests/postgres.rs` beží iba vtedy,
+crates. `nix build` ho nezostavuje. Jeho `tests/postgres.rs` beží iba vtedy,
 keď je nastavené `LOSOS_TEST_DATABASE_URL`, čo testovacia úloha v CI
 poskytuje so službou Postgres. Zvyšok jeho testovacej sady beží nad úložiskom
 v pamäti.
@@ -372,31 +371,33 @@ presne originy v `losos.setup.finderOrigins` (nginx map, overený v
 okno), `shared.fscrypt.*`, `upgradeFlakeUri`, `backend.package`,
 `admin.{enable,port,apiPort,tokenFile,ui}`, `proxy.*` (strana zariadenia v
 edge gateway) a `edge.*` (strana VPS, používaná cez výstup flaku
-`nixosModules.edge`). **Moduly nikdy nečítajú holé `config.X`; čítajú
+`nixosModules.edge`). **Moduly nikdy nečítajú `config.X` priamo; čítajú
 `config.losos.X`.** Toto je jediné miesto, kam pridávať nové voľby. Starší
 kód nesprávne deklaroval voľby vnútri blokov `config`.
 
 **Hardening** (`hardening.nix`, iba `install`). `losos.hardening.*` je
 postavené z primitív KSPP namiesto obalenia upstreamového profilu, pretože
 žiadny na obalenie nezostal. `profiles/hardened.nix` bol odstránený v 26.05
-a `linux_hardened` je teraz `throw`. `hardening.enable` (predvolene true) je
-vrstva, ktorá nič nestojí: parametre jadra, sysctl, čierna listina modulov,
-`boot.tmp.useTmpfs`, dbus-broker a systemd sandboxing pre `nginx`
-a `lososd`. mDNS je systemd-resolved v sandboxe jeho vlastnej upstream
-jednotky (`modules/mdns.nix`). Čierna listina blokuje aj explicitný `modprobe`.
-Obyčajné `boot.blacklistedKernelModules` to **nerobí**; zastaví iba
-automatické načítanie cez aliasy. AppArmor obmedzuje kontajnery a je stále zapnutý. Tri
-voliteľné príznaky nesú to, čo môže niečo pokaziť: `malloc`, `nosmt`, `usbguard`. Systém `iso` modul
-neimportuje, pretože živé médium potrebuje squashfs. `nix/tests/hardening.nix`
-overuje obe polovice, vrátane toho, že nič neblokuje funkcie jadra, ktoré
-potrebujú rootless Docker, containerd a overlay sieť Docker Swarmu.
+a `linux_hardened` je teraz `throw`. `hardening.enable` (predvolene true) zapína
+nastavenia, ktoré nemôžu odpojiť zariadenie od siete ani zabrániť spusteniu
+služby či kontajnera: parametre jadra, sysctl, čierna listina modulov,
+`boot.tmp.useTmpfs`, dbus-broker a systemd sandboxing pre `nginx` a `lososd`.
+mDNS je systemd-resolved v sandboxe jeho vlastnej upstream jednotky
+(`modules/mdns.nix`). Čierna listina blokuje aj explicitný `modprobe`. Obyčajné
+`boot.blacklistedKernelModules` to **nerobí**; zastaví iba automatické načítanie
+cez aliasy. AppArmor obmedzuje kontajnery a je stále zapnutý. Tri voliteľné
+príznaky zapínajú nastavenia, ktoré môžu niečo pokaziť: `malloc`, `nosmt`,
+`usbguard`. Systém `iso` modul neimportuje, pretože živé médium potrebuje
+squashfs. `nix/tests/hardening.nix` overuje obe polovice, vrátane toho, že nič
+neblokuje funkcie jadra, ktoré potrebujú rootless Docker, containerd a overlay
+sieť Docker Swarmu.
 
 **Online rozširovanie** (`grow.rs`, `losos.storage.fillPercent`). Logický
 zväzok zámerne nezaberá celú skupinu zväzkov, aby sa `/persist` dal zväčšiť
 bez otvárania zariadenia. `/persist` *je* `/nix`, cez impermanence.
 `losos-ctl grow` spustí lvextend, potom `cryptsetup resize`, potom
-`resize2fs`, v tomto poradí, za behu. Poradie je celý argument správnosti a
-chyba v ňom zlyhá potichu. Preto ho `grow.rs` overuje voči *plánu* a
+`resize2fs`, v tomto poradí, za behu. Správne je iba toto poradie a nesprávne
+poradie zlyhá bez chybového hlásenia. Preto ho `grow.rs` overuje voči *plánu* a
 `nix/tests/resize.nix` ho kontroluje od začiatku do konca.
 
 **BIOS a banner na tty1** (`losos.bios`, `modules/console.nix`). Menu
@@ -409,8 +410,8 @@ má inštalovať bez obsluhy a `nix/tests/iso-boot.py` nikdy nepíše. Na médiu
 inštalátor služba na tty1, nie prihlasovací shell (`installer.nix`). Kde
 Plymouth kreslí, beží pod úvodnou obrazovkou. Menu, kroky a výsledok
 inštalácie idú na panel (`backend/installer-core/src/screen.rs`) a klávesy
-prichádzajú z `plymouth watch-keystroke`, lebo Plymouth počas kreslenia drží
-klávesnicu. Úvodná obrazovka v textovom režime sa ukončí a inštalátor beží
+prichádzajú z `plymouth watch-keystroke`, lebo počas kreslenia číta klávesnicu
+iba Plymouth. Úvodná obrazovka v textovom režime sa ukončí a inštalátor beží
 ako text. Po inštalácii obrazovka zmizne a odkryje výpis na tty1 a shell
 roota. `nix/tests/installer-screen.nix` nabootuje obe varianty. BIOS prepne
 `boot.nix` na GRUB a pridá oddiel EF02 na prvý disk v `disko.nix`. ESP
@@ -436,8 +437,8 @@ zostávajú tiché: pri vypínaní kvôli reštartu sa v
 hrania odstráni.
 
 **Limity záznamov** (`logs.nix`, na zariadení aj na edge). `/var` je na
-rovnakom zväzku ako `/nix`, takže záznam, ktorý rastie bez konca, skončí
-nočnou prestavbou, ktorá nemá kde zostavovať. Žurnál má strop
+rovnakom zväzku ako `/nix`, takže záznam, ktorý rastie bez obmedzenia, zaplní
+zväzok a nočná prestavba nemá miesto na zostavenie. Žurnál má strop
 `losos.logs.journalMaxUse` (512 MB) a mesiac. Docker si
 nechá tri súbory po 10 MiB na kontajner pre služby Swarmu a kontajnery, čo
 pokrýva LosOS Cloud, LosOS Repos aj aplikácie, lebo zapisujú na stdout. logrotate otáča `audit.log` a `moderation.log` démona
@@ -467,27 +468,29 @@ neprepíše. `nix/tests/invariants.nix` krok pripína.
 **Obe cesty prestavby sú zámerne `--impure`**: `system.autoUpgrade.flags`
 a `RebuildUnit::command` v lososd. Publikovaný strom neobsahuje ani
 `modules/install-target.nix` tohto zariadenia, ani jeho `modules/overrides.nix`,
-takže `flake.nix` importuje živé kópie z `/etc/nixos`, keď ich dokáže
+takže `flake.nix` importuje aktuálne kópie z `/etc/nixos`, keď ich dokáže
 prečítať, a to dokáže iba nečisté (impure) vyhodnotenie. Vynechajte príznak a
-upgrade z `github:` prepne zariadenie s kľúčovým súborom do tvaru s TPM, zabudne
-jeho disky a režim firmvéru a resetuje každé nastavenie. Pri čistom
-vyhodnotení je `builtins.pathExists` na absolútnej ceste `false`, nie chyba.
-Takže CI, `nix flake check` a inštalátor zostávajú čisté a vidia súbor zo
-stromu alebo predvolené hodnoty. `nix/tests/invariants.nix` príznak pripína.
+upgrade z `github:` prepne zariadenie s kľúčovým súborom na konfiguráciu s TPM,
+stratí nastavenie jeho diskov a režimu firmvéru a resetuje každé ďalšie
+nastavenie. Pri čistom vyhodnotení je `builtins.pathExists` na absolútnej ceste
+`false`, nie chyba. Takže CI, `nix flake check` a inštalátor zostávajú čisté a
+používajú súbor zo stromu alebo predvolené hodnoty. `nix/tests/invariants.nix`
+príznak pripína.
 :::
 
 `nix.gc` beží o 04:30 s `--delete-older-than 14d` a `boot.nix` obmedzuje
 oba zavádzače na päť generácií. `/nix` *je* `/persist`, ESP má 500 MiB a
-`linuxPackages_latest` tam väčšinu nocí pridá nové jadro. Bez oboch limitov
-sa zariadenie samo zaplní a prepnutie o 03:00 zlyhá v kroku zavádzača.
+`linuxPackages_latest` tam väčšinu nocí pridá nové jadro. Bez oboch limitov sa
+disk zaplní a prepnutie o 03:00 zlyhá v kroku zavádzača.
 `nix/tests/invariants.nix` overuje oboje už pri vyhodnotení.
 
-**Fragment `#install` je nosný.** Bez neho `nixos-rebuild` hľadá
+**Fragment `#install` je povinný.** Bez neho `nixos-rebuild` hľadá
 `nixosConfigurations.$(hostname)`. Tento flake exportuje iba `iso` a
 `install`, takže každý nočný beh skončil s „flake does not provide
-attribute“, na zariadení bez shellu, z ktorého by si to niekto všimol. Démon to mal
-celý čas správne (`io_backend.rs`, `/etc/nixos#install`). Chybná bola iba
-predvolená hodnota na strane NixOS.
+attribute“, na zariadení bez shellu, z ktorého by si to niekto všimol. Démon už
+používal správnu hodnotu (`io_backend.rs`, `/etc/nixos#install`). Chybná bola
+iba predvolená hodnota na strane NixOS.
 
 Samostatný `midnight-reboot.timer` reštartuje bezpodmienečne o 00:07, s
-`Persistent=true`, aby to zariadenie, ktoré bolo vypnuté, dobehlo.
+`Persistent=true`, aby sa zariadenie, ktoré bolo vtedy vypnuté, reštartovalo po
+zapnutí.

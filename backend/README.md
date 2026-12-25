@@ -38,12 +38,12 @@ plugins/          lososd's plugins (their SDK and the WIT contract are common's)
 ```
 
 The `cmd_*` handlers in `losos.rs` (state, change, status, settings, apply,
-claim, grow, password, recovery, app search) are generic over the `Losos`
-trait and know nothing about paths, systemd, D-Bus or HTTP. `io_backend`
-implements the trait for real; `fake` implements it in memory for tests. The
-installer follows the same pattern with `Install`, `plan_install` and
-`execute`: the plan is data, so tests check the order of destructive steps
-without touching a disk.
+claim, grow, password, recovery, app search) are generic over the `Losos` trait
+and contain no code for paths, systemd, D-Bus or HTTP. `io_backend` implements
+the trait for real; `fake` implements it in memory for tests. The installer
+follows the same pattern with `Install`, `plan_install` and `execute`: the plan
+is data, so tests check the order of destructive steps without writing to a
+disk.
 
 ## Build and test
 
@@ -53,7 +53,7 @@ cargo clippy --manifest-path backend/Cargo.toml --all-targets -- -D warnings
 nix build .#losos-ctl               # doCheck = false: builds only, no tests
 ```
 
-The VM tests are the acceptance gate. CI cannot run them, so run them locally
+The VM tests must pass before a change is accepted. CI cannot run them, so run them locally
 before changing the daemon or the installer:
 
 ```sh
@@ -92,7 +92,7 @@ directory.
 - **`disko` runs with `--yes-wipe-all-disks`.** Otherwise it prompts on stdin,
   reads EOF and aborts.
 - **The installer deletes `.git` from its flake clone.** Nix's git fetcher only
-  sees tracked files, and `install-target.nix` is written into the clone
+  reads tracked files, and `install-target.nix` is written into the clone
   afterwards. With `.git` present it would be ignored and the install would
   target the default disk.
 - **The keyfile is copied to `/mnt/etc/keys` before `nixos-install`.** The

@@ -15,8 +15,11 @@ members = [
   "backend/edge-core",
   "backend/calls-core",
   "backend/ci-core",
+  "backend/cloud-core",
+  "backend/convert",
   "backend/db",
   "backend/edge-path",
+  "backend/docker-ports",
   "backend/graph",
   "backend/hivemind",
   "backend/hivemind-server",
@@ -28,8 +31,14 @@ members = [
   "backend/market-core",
   "backend/mesh-core",
   "backend/owner-core",
+  "backend/office-core",
   "backend/people-core",
+  "backend/search-core",
   "backend/sign-in-core",
+  "backend/states",
+  "backend/tear",
+  "backend/volumes",
+  "backend/workbook-core",
   "backend/plugins/ai-guard",
   "backend/plugins/assistant",
   "backend/plugins/basic",
@@ -54,9 +63,6 @@ members = [
   "backend/plugins/swarmnet",
   "backend/plugins/widget",
   "backend/state-core",
-  "backend/states",
-  "backend/tear",
-  "backend/volumes",
   "edge/contracts/solana",
   "edge/registrar",
   "edge/vercel",
@@ -75,8 +81,10 @@ default-members = [
   "backend",
   "backend/*-core",
   "backend/access",
+  "backend/convert",
   "backend/db",
   "backend/edge-path",
+  "backend/docker-ports",
   "backend/graph",
   "backend/hivemind",
   "backend/hivemind-server",
@@ -85,6 +93,7 @@ default-members = [
   "backend/states",
   "backend/tear",
   "backend/volumes",
+  "backend/workbook-core",
   "edge/registrar",
   "edge/vercel",
   "tools/cargo-losos-rules",
@@ -92,7 +101,6 @@ default-members = [
   "tools/speedrun/speedrun-core",
   "tools/speedrun/speedrun-tests",
 ]
-
 # What the plugins inherit (`version.workspace = true` and the rest).
 [workspace.package]
 version = "0.1.0"
@@ -145,12 +153,10 @@ too_many_lines = "deny"
 [patch.crates-io]
 pgp = { git = "https://github.com/rpgp/rpgp", rev = "eb05aadd5744d8e633cdffa7c34293e7fb99a147" }
 
-# Profiles are the workspace's alone. Release builds are thin-LTO with one
-# codegen unit; the packages below trade speed for size or strip symbols.
-# wasm32-unknown-unknown aborts on panic whatever the profile says. The Nix
-# builds of lososd's plugins set their opt-level "s" (nix/packages.nix,
-# nix/ci-pm-plugin.nix); speedrun's sets fat LTO, which no per-package
-# profile can.
+# Profiles are the workspace's alone. The packages below trade speed for size
+# or strip symbols. The Nix builds of lososd's plugins set opt-level "s"
+# (nix/packages.nix, nix/ci-pm-plugin.nix); speedrun's sets fat LTO, which no
+# per-package profile can.
 [profile.dev]
 debug = "line-tables-only"
 

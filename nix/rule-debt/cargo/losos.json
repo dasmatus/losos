@@ -1,0 +1,150 @@
+{
+  "admin-ui/tui/src/agents/companion.rs": {
+    "open-field": 11
+  },
+  "admin-ui/tui/src/agents/jsonc.rs": {
+    "open-field": 1
+  },
+  "admin-ui/tui/src/agents/mcp/box_tools.rs": {
+    "open-field": 2
+  },
+  "admin-ui/tui/src/agents/mod.rs": {
+    "open-field": 14
+  },
+  "admin-ui/tui/src/agents/settings_file/tests.rs": {
+    "inline-test": 2
+  },
+  "admin-ui/tui/src/app.rs": {
+    "open-field": 9
+  },
+  "admin-ui/tui/src/app/syncing.rs": {
+    "open-field": 9
+  },
+  "admin-ui/tui/src/app/tests.rs": {
+    "inline-test": 8
+  },
+  "admin-ui/tui/src/bfs.rs": {
+    "open-field": 6
+  },
+  "admin-ui/tui/src/cli.rs": {
+    "open-field": 8
+  },
+  "admin-ui/tui/src/cli/graph.rs": {
+    "open-field": 2
+  },
+  "admin-ui/tui/src/cli/sync.rs": {
+    "open-field": 4
+  },
+  "admin-ui/tui/src/commands.rs": {
+    "open-field": 8
+  },
+  "admin-ui/tui/src/computer.rs": {
+    "open-field": 9
+  },
+  "admin-ui/tui/src/discover.rs": {
+    "open-field": 6
+  },
+  "admin-ui/tui/src/envelope.rs": {
+    "open-field": 8
+  },
+  "admin-ui/tui/src/envelope/session.rs": {
+    "open-field": 8
+  },
+  "admin-ui/tui/src/graph.rs": {
+    "open-field": 3
+  },
+  "admin-ui/tui/src/http.rs": {
+    "open-field": 4
+  },
+  "admin-ui/tui/src/http/files.rs": {
+    "open-field": 7
+  },
+  "admin-ui/tui/src/http/verifier.rs": {
+    "open-field": 6
+  },
+  "admin-ui/tui/src/i18n/mod.rs": {
+    "open-field": 3
+  },
+  "admin-ui/tui/src/keychain.rs": {
+    "open-field": 2
+  },
+  "admin-ui/tui/src/local_name/resolver.rs": {
+    "open-field": 1
+  },
+  "admin-ui/tui/src/oidc.rs": {
+    "open-field": 9
+  },
+  "admin-ui/tui/src/options_cli.rs": {
+    "inline-test": 1,
+    "open-field": 15
+  },
+  "admin-ui/tui/src/problem.rs": {
+    "open-field": 4
+  },
+  "admin-ui/tui/src/self_update/mod.rs": {
+    "open-field": 3
+  },
+  "admin-ui/tui/src/self_update/release.rs": {
+    "open-field": 11
+  },
+  "admin-ui/tui/src/sync/apply.rs": {
+    "open-field": 6
+  },
+  "admin-ui/tui/src/sync/base.rs": {
+    "open-field": 9
+  },
+  "admin-ui/tui/src/sync/explorer/answers.rs": {
+    "open-field": 3
+  },
+  "admin-ui/tui/src/sync/folder.rs": {
+    "open-field": 3
+  },
+  "admin-ui/tui/src/sync/pass.rs": {
+    "open-field": 8
+  },
+  "admin-ui/tui/src/sync/plan.rs": {
+    "open-field": 3
+  },
+  "admin-ui/tui/src/sync/remote/look.rs": {
+    "open-field": 4
+  },
+  "admin-ui/tui/src/sync/status.rs": {
+    "open-field": 6
+  },
+  "admin-ui/tui/src/sync/tree.rs": {
+    "open-field": 10
+  },
+  "admin-ui/tui/src/sync/watch.rs": {
+    "open-field": 1
+  },
+  "admin-ui/tui/src/sync/xml.rs": {
+    "open-field": 3
+  },
+  "admin-ui/tui/src/theme.rs": {
+    "open-field": 20
+  },
+  "admin-ui/tui/src/tui/app.rs": {
+    "open-field": 21
+  },
+  "admin-ui/tui/src/tui/draw.rs": {
+    "open-field": 2
+  },
+  "admin-ui/tui/src/tui/form.rs": {
+    "open-field": 23
+  },
+  "admin-ui/tui/src/tui/login.rs": {
+    "open-field": 18
+  },
+  "admin-ui/tui/src/tui/login/picker.rs": {
+    "open-field": 3
+  },
+  "admin-ui/tui/src/tui/model.rs": {
+    "open-field": 30
+  },
+  "admin-ui/tui/src/tui/panes.rs": {
+    "open-field": 9
+  },
+  "admin-ui/tui/src/vault.rs": {
+    "open-field": 11
+  }
+}

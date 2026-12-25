@@ -23,20 +23,20 @@ losos.edgeGateway.tenants.alice.exit = true;
 
 ## Ako sa počítač pripojí
 
-Nájomca zaregistruje kľúč WireGuard cez `POST /exit`, pošle svoje id,
-token a kľúč, a voliteľne `preshared_key`: 32 náhodných bajtov v
-štandardnom base64, ktoré edge dá na peer ako predzdieľaný kľúč
-WireGuard. Kľúč sa primiešava do každého handshake, takže záznam tunela
-zostane zatvorený aj pre toho, kto neskôr prelomí X25519; putuje cez TLS
-edge, ktorého výmena kľúčov je hybrid X25519MLKEM768. Edge odpovie:
+Nájomca zaregistruje kľúč WireGuard cez `POST /exit`, pošle svoje id, token a
+kľúč, a voliteľne `preshared_key`: 32 náhodných bajtov v štandardnom base64,
+ktoré edge dá na peer ako predzdieľaný kľúč WireGuard. Kľúč sa primiešava do
+každého handshake, takže záznam tunela nedokáže dešifrovať ani ten, kto neskôr
+prelomí X25519; posiela sa cez TLS edge, ktorého výmena kľúčov je hybrid
+X25519MLKEM768. Edge odpovie:
 
 | Pole | Čo to je |
 | --- | --- |
 | `address` | jediná adresa počítača na rozhraní `losos-exit`, platí, kým id zostáva |
-| `server_public_key`, `endpoint` | kľúč WireGuard edge a kam ho volať (`losos.edgeGateway.exit.endpoint`, predvolene verejná doména na UDP 51820) |
+| `server_public_key`, `endpoint` | kľúč WireGuard edge a adresa, na ktorú sa treba pripojiť (`losos.edgeGateway.exit.endpoint`, predvolene verejná doména na UDP 51820) |
 | `allowed_ips` | `0.0.0.0/0` a `::/0`: všetko ide do tunela |
-| `onion`, `onion_port` | vlastná onion adresa edge pre dvere SOCKS nižšie, ak ju má |
-| `socks_username`, `socks_password` | prihlasovacie údaje pre tie dvere; heslo je pri každej registrácii nové |
+| `onion`, `onion_port` | vlastná onion adresa edge pre server SOCKS nižšie, ak ju má |
+| `socks_username`, `socks_password` | prihlasovacie údaje pre tento server; heslo je pri každej registrácii nové |
 | `preshared` | `true`, keď edge dal predzdieľaný kľúč na peer; staršia edge ho vynechá a počítač potom nesmie nastaviť žiadny, inak sa handshake nedokončí |
 
 `POST /exit/leave` počítač zase odhlási. Nájomca bez `exit` dostane 403,
@@ -60,10 +60,9 @@ boli o jeden skok ďalej. IPv6 sa nerozdáva a nič z neho sa nepreposiela.
 ## Najprv cez Tor
 
 S `losos.edgeGateway.exit.onion.enable` tá istá registrácia otvorí aj server
-SOCKS5, `exit-socks`, za vlastnou onion službou edge. Je pre počítač,
-ktorého prevádzka už ide cez Tor (schizo režim LosOS Desktop): Tor
-donesie spojenie k edge a edge ho nadviaže. Stránka vidí edge a edge
-vidí len Tor.
+SOCKS5, `exit-socks`, za vlastnou onion službou edge. Je pre počítač, ktorého
+prevádzka už ide cez Tor (schizo režim LosOS Desktop): Tor prepošle spojenie
+na edge a edge sa pripojí na stránku. Stránka vidí edge a edge vidí len Tor.
 
 Server žiada meno a heslo z registrácie a heslo porovná s odtlačkom
 SHA-256; súbor nič iné nedrží. Pripája sa len na verejné adresy a

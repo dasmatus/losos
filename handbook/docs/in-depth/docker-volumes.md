@@ -41,18 +41,18 @@ For a single service, the same as a mount:
 
 A name means the same volume on every box, for the same Docker account. The
 owner's apps and the mesh's services can both have a volume called `db`, and
-neither sees the other's. The first copy goes on the box
-that makes the volume, the others on the paired boxes that share their
-storage and have the most free space. Each of them must be paired with all
-the others. If there are too few such boxes, Docker shows the reason and no
-volume is made. The space is taken as data is written, not at the start.
+neither can use the other's. The first copy goes on the box that makes the
+volume, the others on the paired boxes that share their storage and have the
+most free space. Each of them must be paired with all the others. If there are
+too few such boxes, Docker shows the reason and no volume is made. The space
+is taken as data is written, not at the start.
 
-When a paired box is off, it may hold a volume of the name you ask for, and
-an empty new one must not take its place. So a new volume needs more
-`copies` than there are paired boxes that do not answer. Otherwise Docker
-names those boxes: switch them on, unpair them, or ask for more copies.
+When a paired box is off, it may hold a volume of the name you ask for, and an
+empty new one must not replace it. So a new volume needs more `copies` than
+there are paired boxes that do not answer. Otherwise Docker names those boxes:
+switch them on, unpair them, or ask for more copies.
 
-## What a switched-off box costs
+## What happens when a box is off
 
 A write that an app has flushed to disk (`fsync`) is on a majority of the
 copies before the app goes on.
@@ -64,16 +64,15 @@ copies before the app goes on.
 | 5 | two |
 
 One box at a time mounts a volume. Several containers on that box may share
-it. When that box loses power, Swarm starts the service elsewhere, and the
-new box takes the volume over once the old one has been silent for about
-30 seconds. Everything flushed before is there. What an app wrote and never
-flushed may be lost, as when any computer loses power.
+it. When that box loses power, Swarm starts the service elsewhere, and the new
+box takes the volume over once the old one has not answered for about 30
+seconds. Everything flushed before is there. What an app wrote and never
+flushed may be lost.
 
-While too few copies are in reach, a flush waits, and the app with it. It
-goes on by itself when enough boxes are back. A box that was off catches up on the
-blocks it missed while the service keeps running. A box that comes back
-believing that it still has the volume can change nothing: the other copies
-refuse its writes.
+While too few copies are in reach, a flush waits, and the app with it. It goes
+on by itself when enough boxes are back. A box that was off copies the blocks
+it missed while the service keeps running. A box that comes back with the
+volume still mounted can change nothing: the other copies refuse its writes.
 
 `docker volume inspect` shows the size, the boxes and, on the box that has
 it mounted, a state: `ready` when every copy has every write, `degraded`
@@ -92,15 +91,17 @@ only if this box has a copy too.
 
 **Room for new data** is smaller than the free space of all boxes together,
 because every piece of data is kept on several boxes. With three copies on
-three boxes, the box with the least free space decides. If one of the three
-does not answer, there is no room until it is back: a new volume could not
-have its three copies. Volumes that already have three copies go on working.
-Of two boxes that are not paired with each other, only the one with more free
-space adds room, because one volume cannot be on both. A new volume always has
-a copy on the box it is made on, even if that box does not share its storage.
+three boxes, the free space of the box with the least of it is the limit. If
+one of the three does not answer, there is no room until it is back: a new
+volume could not have its three copies. Volumes that already have three copies
+go on working. Of two boxes that are not paired with each other, only the one
+with more free space adds room, because one volume cannot be on both. A new
+volume always has a copy on the box it is made on, even if that box does not
+share its storage.
 
 A volume shows how many of its copies have everything that was saved. An
-administrator can read the same figures as JSON from `GET /api/hive/storage`.
+administrator can read the same figures from the field `hiveStorage` of
+[the box's API](../reference/api.md).
 Each box counts the boxes it is paired with, so all of them give the same
 answer when each is paired with all the others and shares its storage.
 
@@ -117,14 +118,14 @@ off deletes its copy by itself within a few minutes of coming back.
 
 ## Who can read it
 
-The copies travel over Hivemind's sealed links and lie on each box's
-encrypted disk. They are not sealed against the boxes that hold them: a
-paired box that shares its storage can read the volumes it keeps, and a
-paired box can ask for any volume's blocks. That is unlike people's files in
-a hive. Pair only boxes whose owners you trust with the services' data.
+The copies are sent over Hivemind's sealed links and stored on each box's
+encrypted disk. They are not sealed against the boxes that hold them: a paired
+box that shares its storage can read the volumes it keeps, and a paired box
+can ask for any volume's blocks. That is unlike people's files in a hive. Pair
+only boxes whose owners you trust with the services' data.
 
-On one box, a mounted volume is in a folder that only its own account's
-Docker may enter.
+On one box, a mounted volume is in a folder that only its own account's Docker
+may open.
 
 ## How it works
 
@@ -132,22 +133,23 @@ Docker may enter.
 `/var/lib/losos-hivemind/volumes`. It answers for them to paired boxes on
 the same LAN port and links as the rest of Hivemind.
 
-`losos-volumes`, a service that runs as root, is Docker's volume plugin. For
-a mounted volume it serves a disk to the box's own kernel over a Unix socket
-(NBD), with an ext4 filesystem on it. When the filesystem flushes, all
-blocks written since the last flush go to every copy as one step from one
-version to the next. A copy takes the step whole or not at all, and only if
-it stands at the version before.
+`losos-volumes`, a service that runs as root, is Docker's volume plugin. For a
+mounted volume it serves a disk to the box's own kernel over a Unix socket
+(NBD), with an ext4 filesystem on it. When the filesystem flushes, all blocks
+written since the last flush go to every copy as one update from one version
+to the next. A copy applies the whole update or none of it, and only if it has
+the version before.
 
-To mount a volume, a box asks the copies for a promise to take no older
-writer, and needs a majority of them. Any two majorities share a box, so one
-of those copies has the last flushed write. The new writer brings a majority
-up to that version before the volume opens.
+To mount a volume, a box asks the copies to refuse every older writer from
+then on, and needs a majority of them to confirm. Any two majorities share a
+box, so one of those copies has the last flushed write. The new writer updates
+a majority to that version before the volume opens.
 
-`nix/tests/swarm-volumes.nix` boots three boxes and runs a service that
-counts on such a volume. The box it runs on loses power, and the service
+`nix/tests/swarm-volumes.nix` boots three boxes and runs a service that keeps
+a counter on such a volume. The box it runs on loses power, and the service
 goes on from the same number on another box. The first box comes back and
-catches up, then the second one loses power, and the first carries on.
+copies the blocks it missed, then the second one loses power, and the service
+continues on the first.
 
 To see it happen, run `nix run github:dasmatus/losos#losos-demo` on a Linux
 computer with Nix. It boots three boxes, saves files through one of them and
@@ -159,7 +161,7 @@ says how to run it without a network.
 ## Limits
 
 - The boxes and the size are chosen when the volume is made. A copy is not
-  moved when a box leaves for good.
+  moved when a box leaves permanently.
 - An app's flush waits for the network. A database on such a volume is
   slower than on the box's own disk.
 - All the copies are on boxes that reach each other on one LAN.

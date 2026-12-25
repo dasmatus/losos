@@ -8,32 +8,15 @@
 
 use crate::sheets::store::{self, Store};
 use losos_mdx::{Flavour, Limit, Plain};
-use serde::{Deserialize, Serialize};
+use losos_workbook_core::archive::document::{MdxCell, MdxDocument};
+use losos_workbook_core::archive::limits::ArchiveLimit;
+use losos_workbook_core::archive::manifest::Manifest;
+use losos_workbook_core::archive::members::Members;
 use serde_json::Value;
-use std::collections::BTreeMap;
-use std::fmt::Write as _;
 use std::fs;
 use std::io::{Cursor, Read, Write};
-use std::path::{Component, Path};
+use std::path::Path;
 use std::process::{Command, Stdio};
-
-/// A workbook file is at most 32 MiB compressed.
-pub const MAX_INPUT: u64 = 32 * 1024 * 1024;
-/// No archive may expand past 256 MiB, whatever its header claims.
-pub const MAX_EXTRACT: usize = 256 * 1024 * 1024;
-/// Three members now; a few extra are harmless, but not an unbounded tree.
-pub const MAX_ENTRIES: usize = 16;
-pub const MAX_ENTRY: u64 = 64 * 1024 * 1024;
-
-const MEMBERS: [&str; 3] = ["manifest.json", "workbook.db", "document.mdx"];
-
-#[derive(Clone, Debug, Serialize, Deserialize)]
-struct Manifest {
-    format: String,
-    version: u32,
-    name: String,
-    sheets: Vec<String>,
-}
 
 /// Renders an MDX cell with the box's sanitizer, so no script, handler or `javascript:` URL
 /// survives; the page may render the same source in wasm, and neither path executes it.
@@ -48,34 +31,6 @@ pub fn render_mdx(source: &str) -> Result<Value, String> {
         .render(source, &Plain)
         .map_err(|e| e.to_string())?;
     serde_json::to_value(rendered).map_err(|e| e.to_string())
-}
-
-/// Rejects archive paths that try to leave the target directory or name
-/// anything outside the three members. Checked even though the allowlist
-/// alone would catch them: the two rules should not depend on each other.
-fn safe_member(name: &str) -> Result<&str, String> {
-    // tar writers may prefix a plain member with "./"; that is the same
-    // file, but an absolute path or a parent component never is.
-    let name = name.strip_prefix("./").unwrap_or(name);
-    let path = Path::new(name);
-    if path.is_absolute()
-        || name.starts_with('/')
-        || name.starts_with('\\')
-        || name.contains('\0')
-        || path.components().any(|c| {
-            matches!(
-                c,
-                Component::ParentDir | Component::RootDir | Component::Prefix(_)
-            )
-        })
-    {
-        return Err(format!("unsafe archive member {name:?}"));
-    }
-    MEMBERS
-        .iter()
-        .find(|m| **m == name)
-        .copied()
-        .ok_or_else(|| format!("unexpected archive member {name:?}"))
 }
 
 pub(crate) fn xz_compress(data: &[u8], max_in: usize, max_out: u64) -> Result<Vec<u8>, String> {
@@ -166,35 +121,24 @@ pub fn export_workbook(root: &Path, id: &str, out: &Path) -> Result<(), String> 
     let store = Store::open(root, id)?;
     let name = store.name()?;
     let sheets = store.list_sheets()?;
-    let mut document = String::from(
-        "<!-- LosOS Sheets MDX cells. Generated: coordinates are sheet/column/row. -->\n",
-    );
+    let mut document = MdxDocument::new();
     for sheet in &sheets {
         for (col, row, source) in store.mdx_cells(&sheet.id)? {
-            let _ = write!(document, "\n## {}/{}/{}\n\n~~~~mdx\n", sheet.id, col, row);
-            // The source itself can contain the closing fence with fewer
-            // tildes; four in a row is reserved by the exporter.
-            if source.contains("\n~~~~") {
-                return Err("an MDX cell contains the document fence".to_string());
-            }
-            document.push_str(&source);
-            document.push_str("\n~~~~\n");
+            document.add(&sheet.id, &col, row, &source)?;
         }
     }
-    let manifest = Manifest {
-        format: "losos-sheets".to_string(),
-        version: 1,
-        name,
-        sheets: sheets.iter().map(|s| s.id.clone()).collect(),
-    };
-    let manifest = serde_json::to_vec_pretty(&manifest).map_err(|e| e.to_string())?;
+    let manifest = Manifest::new(name, sheets.iter().map(|s| s.id.clone()).collect()).to_bytes()?;
     let db = store.into_bytes()?;
     let mut builder = tar::Builder::new(Vec::new());
     tar_member("manifest.json", &manifest, &mut builder)?;
     tar_member("workbook.db", &db, &mut builder)?;
-    tar_member("document.mdx", document.as_bytes(), &mut builder)?;
+    tar_member("document.mdx", document.text().as_bytes(), &mut builder)?;
     let tar = builder.into_inner().map_err(|e| e.to_string())?;
-    let xz = xz_compress(&tar, MAX_EXTRACT, MAX_INPUT)?;
+    let xz = xz_compress(
+        &tar,
+        ArchiveLimit::Extract as usize,
+        ArchiveLimit::Input as u64,
+    )?;
     fs::write(out, xz).map_err(|e| e.to_string())?;
     #[cfg(unix)]
     {
@@ -210,68 +154,38 @@ pub fn export_workbook(root: &Path, id: &str, out: &Path) -> Result<(), String> 
 /// When the work it names fails; the error says why.
 pub fn import_sheets(path: &Path, root: &Path) -> Result<store::Workbook, String> {
     let meta = fs::metadata(path).map_err(|e| e.to_string())?;
-    if !meta.is_file() || meta.len() > MAX_INPUT {
+    if !meta.is_file() || meta.len() > ArchiveLimit::Input as u64 {
         return Err("not a regular .sheets file, or it is too large".to_string());
     }
-    let bytes = xz_decompress(path, MAX_EXTRACT)?;
+    let bytes = xz_decompress(path, ArchiveLimit::Extract as usize)?;
     let mut archive = tar::Archive::new(Cursor::new(bytes));
-    let mut members = BTreeMap::new();
-    let mut count = 0usize;
+    let mut members = Members::default();
     for entry in archive.entries().map_err(|e| e.to_string())? {
         let mut entry = entry.map_err(|e| e.to_string())?;
-        count += 1;
-        if count > MAX_ENTRIES {
-            return Err("too many archive entries".to_string());
-        }
+        members.enter()?;
         let name = entry
             .path()
             .map_err(|e| e.to_string())?
             .to_string_lossy()
             .into_owned();
-        safe_member(&name)?;
-        if !entry.header().entry_type().is_file() {
-            return Err(format!("archive member {name} is not a regular file"));
-        }
-        if entry.size() > MAX_ENTRY {
-            return Err(format!("archive member {name} is too large"));
-        }
+        let size = entry.size();
+        Members::check(&name, entry.header().entry_type().is_file(), size)?;
         let mut data = Vec::new();
         entry.read_to_end(&mut data).map_err(|e| e.to_string())?;
-        if data.len() as u64 != entry.size() {
-            return Err(format!("archive member {name} changed length"));
-        }
-        members.insert(name, data);
+        members.keep(name, size, data)?;
     }
-    let manifest_bytes = members
-        .get("manifest.json")
-        .ok_or_else(|| "no manifest.json in the archive".to_string())?;
-    let manifest: Manifest =
-        serde_json::from_slice(manifest_bytes).map_err(|e| format!("bad manifest: {e}"))?;
-    if manifest.format != "losos-sheets" || manifest.version != 1 {
-        return Err("unsupported .sheets format".to_string());
-    }
-    let db = members
-        .get("workbook.db")
-        .ok_or_else(|| "no workbook.db in the archive".to_string())?;
-    let document = members
-        .get("document.mdx")
-        .ok_or_else(|| "no document.mdx in the archive".to_string())?;
+    Manifest::read(members.get("manifest.json")?)?;
+    let db = members.get("workbook.db")?;
+    let document = members.get("document.mdx")?;
     let document = std::str::from_utf8(document).map_err(|e| e.to_string())?;
     if document.len() > Limit::Source.get() * 4 {
         return Err("MDX document is too large".to_string());
     }
     // Validate every cell through the sanitizer before writing anything.
     for (_, _, _, source) in parse_mdx_document(document)? {
-        let html = render_mdx(&source)?
-            .get("html")
-            .and_then(Value::as_str)
-            .unwrap_or_default()
-            .to_ascii_lowercase();
-        for marker in ["<script", "onerror=", "onload=", "javascript:", "<iframe"] {
-            if html.contains(marker) {
-                return Err("MDX cell did not pass sanitization".to_string());
-            }
-        }
+        let rendered = render_mdx(&source)?;
+        let html = rendered.get("html").and_then(Value::as_str);
+        MdxDocument::check_rendered(html.unwrap_or_default())?;
     }
     let id = store::new_id();
     store::install_database(root, &id, db)?;
@@ -283,53 +197,8 @@ pub fn import_sheets(path: &Path, root: &Path) -> Result<store::Workbook, String
     })
 }
 
-/// Splits the generated MDX document into `(sheet, column, row, source)`.
-/// Only the generated shape is accepted; arbitrary headings are ignored so a
-/// hand-edited document cannot invent fields.
-pub(crate) fn parse_mdx_document(
-    source: &str,
-) -> Result<Vec<(String, String, u64, String)>, String> {
-    let mut out = Vec::new();
-    let mut current: Option<(String, String, u64)> = None;
-    let mut body: Option<String> = None;
-    for line in source.lines() {
-        if let Some(coords) = line.strip_prefix("## ") {
-            let parts = coords.split('/').collect::<Vec<_>>();
-            if parts.len() != 3
-                || store::id_ok(parts[0]).is_err()
-                || !parts[1].starts_with('c')
-                || !parts[1][1..].chars().all(|c| c.is_ascii_digit())
-            {
-                return Err(format!("bad MDX cell coordinates {coords:?}"));
-            }
-            let row = parts[2]
-                .parse::<u64>()
-                .map_err(|_| "bad MDX row".to_string())?;
-            current = Some((parts[0].to_string(), parts[1].to_string(), row));
-            continue;
-        }
-        if line == "~~~~mdx" {
-            if current.is_none() || body.is_some() {
-                return Err("unexpected MDX fence".to_string());
-            }
-            body = Some(String::new());
-            continue;
-        }
-        if line == "~~~~" {
-            let (coords, text) = (current.take(), body.take());
-            match (coords, text) {
-                (Some((sheet, col, row)), Some(text)) => out.push((sheet, col, row, text)),
-                _ => return Err("unbalanced MDX fence".to_string()),
-            }
-            continue;
-        }
-        if let Some(text) = body.as_mut() {
-            text.push_str(line);
-            text.push('\n');
-        }
-    }
-    if current.is_some() || body.is_some() {
-        return Err("unfinished MDX cell".to_string());
-    }
-    Ok(out)
+/// Splits the generated MDX document into `(sheet, column, row, source)`,
+/// each sheet's id checked.
+pub(crate) fn parse_mdx_document(source: &str) -> Result<Vec<MdxCell>, String> {
+    MdxDocument::cells(source, |id| store::id_ok(id).is_ok())
 }

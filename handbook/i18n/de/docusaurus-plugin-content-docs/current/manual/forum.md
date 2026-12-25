@@ -68,15 +68,48 @@ kommen als Kommentare darunter an, und eine Antwort, die ihr Autor löscht,
 verschwindet auch hier.
 
 Jede Anfrage zwischen Servern ist signiert. Die Box nimmt eine Aktivität nur
-an, wenn ihre Signatur zum Schlüssel des Kontos passt, von dem sie kommen
-will, und sie ruft nie Adressen in deinem eigenen Netz im Auftrag anderer ab.
+an, wenn ihre Signatur zum Schlüssel des Kontos passt, das als Absender
+angegeben ist, und sie ruft nie Adressen in deinem eigenen Netz im Auftrag
+anderer ab.
 
 ## Andere Apps
 
-Andere Apps auf der Box nutzen die Kommentare des Forums über
-`GET /api/forum/comments?ref=<verweis>` und `POST /api/forum/comments` mit
-`{ref, title, url, body}`. Der erste Kommentar zu einem Verweis öffnet ein
-Thema in **Blog comments**; spätere antworten darauf.
+Andere Apps auf der Box lesen und schreiben im Forum mit GraphQL. Schick einen
+`POST` an `/api/forum/graphql` mit `Content-Type: application/json` und dem
+GraphQL-Text als `query` im Body: `{"query": "..."}`. So liest du die ersten 30
+Kommentare unter einem Blogbeitrag:
+
+```graphql
+query {
+  comments(ref: "blog:ana/hello") { posts { author body } }
+}
+```
+
+Zum Lesen braucht es kein Konto. Zum Schreiben muss die Anfrage das
+Sitzungscookie der Person von LosOS Login mitschicken; ein Token in
+`Authorization` geht hier nicht. So schreibst du einen Kommentar als die
+angemeldete Person:
+
+```graphql
+mutation {
+  comment(input: {
+    ref: "blog:ana/hello"
+    title: "Hello"
+    url: "/blog/ana/hello"
+    body: "Nice post."
+  }) {
+    post { id }
+  }
+}
+```
+
+Der erste Kommentar zu einem `ref` eröffnet ein Thema in **Blog comments**;
+spätere antworten darauf.
+
+Auch eine abgelehnte Anfrage kann den HTTP-Status 200 haben, sieh also nach
+`errors`. `extensions.status` ist 401, wenn niemand angemeldet ist, und 409,
+solange Schreiben geschlossen ist. Das Format steht unter
+[Die API der Box](../reference/api.md#errors).
 
 ## Backups
 
