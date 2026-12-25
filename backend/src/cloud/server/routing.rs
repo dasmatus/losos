@@ -5,6 +5,7 @@ use crate::cloud::util::decode_path;
 use crate::cloud::{api, dav, nc};
 use actix_web::http::StatusCode;
 use actix_web::{web, HttpRequest, HttpResponse};
+use losos_cloud_core::server::{Door, Open};
 
 pub(super) struct Routing;
 
@@ -26,20 +27,20 @@ impl Routing {
         }
 
         // What answers without anyone signed in.
-        match (method.as_str(), path.as_str()) {
-            ("GET" | "HEAD", "/status.php") => return nc::status(cloud),
-            ("GET", "/ocs/v1.php/cloud/capabilities" | "/ocs/v2.php/cloud/capabilities") => {
+        match Open::of(&method, &path) {
+            Some(Open::Status) => return nc::status(cloud),
+            Some(Open::Capabilities) => {
                 return nc::ocs(&req, StatusCode::OK, "", &nc::capabilities(cloud))
             }
-            ("POST", "/index.php/login/v2") => return nc::flow_start(&req, cloud),
-            ("POST", "/index.php/login/v2/poll") => {
+            Some(Open::FlowStart) => return nc::flow_start(&req, cloud),
+            Some(Open::FlowPoll) => {
                 return match dav::read_body(body, 1 << 16).await {
                     Ok(b) => nc::flow_poll(&req, cloud, &b),
                     Err(r) => *r,
                 }
             }
-            ("OPTIONS", p) if p.starts_with("/remote.php/") => return dav::options(),
-            _ => {}
+            Some(Open::DavOptions) => return dav::options(),
+            None => {}
         }
         if let Some(r) = Routing::redirect(&path) {
             return r;
@@ -66,43 +67,34 @@ impl Routing {
         if let Some(r) = Routing::client_signed_in(&req, cloud, &who, &method, &path) {
             return r;
         }
-        if path.starts_with("/remote.php/") {
-            return dav::handle(
-                dav::Ctx {
+        match Door::of(&path) {
+            Door::Dav => {
+                let ctx = dav::Ctx {
                     cloud,
                     who: &who,
                     req: &req,
-                },
-                body,
-            )
-            .await;
-        }
-        if let Some(rest) = path.strip_prefix("/cloud/api/calendar") {
-            if rest.is_empty() || rest.starts_with('/') {
+                };
+                dav::handle(ctx, body).await
+            }
+            Door::Calendar(parts) => {
                 // A calendar an app made may have a space or an @ in its name.
-                let named = rest.split('/').filter(|part| !part.is_empty());
-                let named: Vec<String> = named
+                let named: Vec<String> = parts
+                    .into_iter()
                     .map(|part| decode_path(part).unwrap_or_else(|| part.to_owned()))
                     .collect();
                 let segs: Vec<&str> = named.iter().map(String::as_str).collect();
-                return crate::cloud::calendar::Routes::api(&req, &state.cloud, &who, &segs, body)
-                    .await;
+                crate::cloud::calendar::Routes::api(&req, &state.cloud, &who, &segs, body).await
             }
+            Door::Api => api::handle(&req, cloud, &who, body).await,
+            Door::Ocs => crate::cloud::share::ocs(&req, cloud, &who, body).unwrap_or_else(|| {
+                nc::ocs(
+                    &req,
+                    StatusCode::NOT_FOUND,
+                    "no such call",
+                    &serde_json::Value::Null,
+                )
+            }),
+            Door::Nowhere => HttpResponse::NotFound().finish(),
         }
-        if path == "/cloud/api" || path.starts_with("/cloud/api/") {
-            return api::handle(&req, cloud, &who, body).await;
-        }
-        if path.starts_with("/ocs/") {
-            if let Some(r) = crate::cloud::share::ocs(&req, cloud, &who, body) {
-                return r;
-            }
-            return nc::ocs(
-                &req,
-                StatusCode::NOT_FOUND,
-                "no such call",
-                &serde_json::Value::Null,
-            );
-        }
-        HttpResponse::NotFound().finish()
     }
 }

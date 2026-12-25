@@ -10,6 +10,7 @@ use crate::cloud::store::{clean_path, Entry, StoreError};
 use crate::cloud::Cloud;
 use actix_web::http::StatusCode;
 use actix_web::{web, HttpRequest, HttpResponse};
+use losos_cloud_core::api::{Path, Query};
 use serde::Deserialize;
 use serde_json::json;
 
@@ -54,17 +55,8 @@ pub fn store_error(e: &StoreError) -> HttpResponse {
     error(status, code, &e.to_string())
 }
 
-fn query(req: &HttpRequest) -> Vec<(String, String)> {
-    url::form_urlencoded::parse(req.query_string().as_bytes())
-        .into_owned()
-        .collect()
-}
-
 fn param(req: &HttpRequest, name: &str) -> Option<String> {
-    query(req)
-        .into_iter()
-        .find(|(k, _)| k == name)
-        .map(|(_, v)| v)
+    Query(req.query_string()).value(name)
 }
 
 fn path_param(req: &HttpRequest) -> Result<String, Box<HttpResponse>> {
@@ -109,15 +101,7 @@ pub async fn handle(
     if let Err(e) = cloud.store.ensure_home(login) {
         return store_error(&e);
     }
-    let rest = req
-        .path()
-        .trim_start_matches("/cloud/api")
-        .trim_matches('/');
-    let segs: Vec<&str> = if rest.is_empty() {
-        Vec::new()
-    } else {
-        rest.split('/').collect()
-    };
+    let segs = Path::segments(req.path());
     let method = req.method().as_str();
     let call = Call {
         req,

@@ -39,7 +39,7 @@ pub struct Put {
     /// A new recovery key: every older seal opens a key that no longer
     /// works, so they go.
     #[serde(default)]
-    pub fresh: bool,
+    pub fresh: Option<bool>,
 }
 
 /// How many seals a person may keep.
@@ -70,7 +70,7 @@ impl Book {
     /// A misshapen seal, or one host too many.
     pub fn put(&mut self, put: Put) -> Result<(), Invalid> {
         let seal = put.seal.check()?;
-        if put.fresh {
+        if put.fresh == Some(true) {
             self.seals.clear();
         }
         self.seals

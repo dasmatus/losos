@@ -188,3 +188,6 @@ Kalender, Kontakte und Fotos in LosOS Cloud haben eine eigene GraphQL-Adresse,
 LosOS-Login-Namen und einem App-Passwort an: `curl -u 'name:app-passwort'`.
 LosOS Cloud antwortet über WebDAV und CalDAV, LosOS Repos über Git. Siehe
 [Adressen und Ports](addresses-and-ports.md).
+
+LosOS Forum und die Blogs haben eine eigene GraphQL-Adresse: siehe
+[Andere Apps](../manual/forum.md#andere-apps).

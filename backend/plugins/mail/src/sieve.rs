@@ -85,7 +85,7 @@ pub fn parse_filters(doc: &Value, folders: &[String]) -> Result<Vec<Filter>, Inv
     let Some(list) = doc.get("filters") else {
         return invalid("no filters in the request");
     };
-    let filters: Vec<Filter> = match serde_json::from_value(list.clone()) {
+    let filters: Vec<Filter> = match Filter::read_all(list.clone()) {
         Ok(f) => f,
         Err(e) => return invalid(format!("the filters are not in the right shape: {e}")),
     };

@@ -53,6 +53,7 @@ reason:
 - live streams;
 - pages without JavaScript and the forms they send;
 - what a caller needs before sign-in, such as the health check and the claim;
+- what only nginx asks lososd;
 - calls by a computer with a token of its own, and the envelope that a
   terminal's calls travel in.
 
@@ -61,16 +62,19 @@ reason:
 One request may call 32 routes, 4 of them at once. It may select 4,000
 fields with fragments written out, 16 levels deep. The size is counted
 before validation, because a few hundred bytes of nested fragments can
-stand for millions of fields. Its arguments may come to 64 MiB, a variable
-counted wherever it is named, since the validation copies it there. The
-answer has a limit of its own, a million values, because a short query inside
+stand for millions of fields. The query may hold 64 KiB outside its strings,
+since the parser takes some 200 bytes of memory for each byte there. Its
+arguments may come to 64 MiB, a variable counted wherever it is named, since
+the validation copies it there. The answer has a limit of its own, a million values, because a short query inside
 a long list comes to many. It is reckoned from the route's answer and the
 fields asked for, before any of it is made. A request for the schema may
 select 400 fields. Where a service answers people who are not signed in,
 they get 200 fields, 300,000 values and no schema (`Allowance::anyone`).
 
-`POST` takes `application/json` only, a type a form on another site cannot
-send along with the cookie. `GET` refuses a mutation.
+lososd reads a body of up to about 28 MiB: the largest message LosOS Mail
+sends, and 256 KiB for the query. `POST` takes `application/json` only, a
+type a form on another site cannot send along with the cookie. `GET` refuses
+a mutation.
 
 ## Consequences
 
@@ -84,10 +88,11 @@ send along with the cookie. `GET` refuses a mutation.
   neither a field nor in `kept.json`, when it has two fields, when the schema
   names an unknown route, and when a field's name differs from the AI tool's for
   the same route. They also fail when the files make no schema.
-- `nix/tests/graphql.nix` boots a box and compares every read that needs no
-  argument with its route: missing keys, wrong types and forbidden nulls. It
-  does not run in CI, and it skips reads with a required argument and all
-  changes. There, a missing value the schema promises becomes an error that
-  names the field. Whoever changes an answer changes the `.graphql` file with
-  it.
+- `nix/tests/graphql.nix` boots a box and compares every read with its
+  route: missing keys, wrong types and forbidden nulls. A read with a required
+  argument needs a line in `nix/tests/graphql/asked.py`, and the test fails
+  without one. It also makes about a third of the changes and reads them back
+  by REST. It does not run in CI. In what it leaves out, a missing value the
+  schema promises becomes an error that names the field. Whoever changes an
+  answer changes the `.graphql` file with it.
 - A new route needs one more line. [graphql.md](../graphql.md) says which.

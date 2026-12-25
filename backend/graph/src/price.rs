@@ -41,8 +41,19 @@ impl<'name> Price<'name> {
                     None => Some(left),
                 }
             }),
-            Value::String(text) => left.checked_sub(text.len() / Text::Bytes as usize),
+            Value::String(text) => left.checked_sub(Self::written(text) / Text::Bytes as usize),
             _ => Some(left),
         }
+    }
+
+    /// How long `text` is as JSON, which spells a control character out in
+    /// six bytes: a log of them is six times as long.
+    fn written(text: &str) -> usize {
+        let each = text.bytes().map(|byte| match byte {
+            byte if byte.is_ascii_control() => 6,
+            b'"' | b'\\' => 2,
+            _ => 1,
+        });
+        each.sum()
     }
 }

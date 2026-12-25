@@ -180,3 +180,6 @@ Súbory, kalendáre, kontakty a fotky v LosOS Cloud majú vlastnú adresu GraphQ
 menom z LosOS Login a heslom aplikácie: `curl -u 'meno:heslo-aplikácie'`.
 LosOS Cloud odpovedá cez WebDAV a CalDAV a LosOS Repos cez Git. Pozrite si
 [Adresy a porty](addresses-and-ports.md).
+
+LosOS Forum a blogy majú vlastnú adresu GraphQL: pozrite si
+[Iné aplikácie](../manual/forum.md#iné-aplikácie).

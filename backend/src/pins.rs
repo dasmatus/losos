@@ -284,7 +284,7 @@ pub(crate) fn request_bytes(request: &CloudRequest<'_>) -> Vec<u8> {
 
 /// The text of every `<{tag}>` element in a multistatus LosOS Cloud wrote,
 /// entities undone. LosOS Cloud's own answer, with its own prefixes
-/// (`cloud::xml::ROOT_NAMESPACES`), so a scan is enough.
+/// (`losos_cloud_core::xml`), so a scan is enough.
 fn dav_texts(xml: &str, tag: &str) -> Vec<String> {
     let open = format!("<{tag}>");
     let close = format!("</{tag}>");

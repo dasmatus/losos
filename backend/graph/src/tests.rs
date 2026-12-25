@@ -4,9 +4,11 @@ use serde_json::{json, Value};
 
 use crate::{Answer, Asked, BadSchema, Call, Carried, Carrier, Schema};
 
+mod bounds;
 mod calls;
 mod limits;
 mod requests;
+mod values;
 
 /// Answers every call with one answer and writes the calls down.
 #[derive(Clone)]
@@ -138,6 +140,9 @@ fn a_root_field_needs_a_route_of_its_kind() {
         "type Query { a: String @route(is: \"POST /a\") }",
         "type Query { a: String @route(is: \"GET a\") }",
         "type Query { a: String @route(is: \"GET /a/{id}\") }",
+        "type Query { a(id: String): String @route(is: \"GET /a/{id}.json\") }",
+        "type Query { a(ids: [String!]): String @route(is: \"GET /a\") }",
+        "type Query { a(input: In): String @route(is: \"GET /a\") } input In { b: Int }",
     ] {
         let refused = Schema::parse(text).err();
         assert!(
@@ -151,4 +156,29 @@ fn a_root_field_needs_a_route_of_its_kind() {
 fn a_service_may_have_nothing_to_write() {
     let text = "type Query { a: String @route(is: \"GET /a\") }";
     assert_eq!(Schema::parse(text).unwrap().routes().len(), 1);
+}
+
+#[test]
+fn what_the_schema_would_not_hold_is_refused() {
+    let route = "@route(is: \"GET /a\")";
+    for text in [
+        format!("type Query {{ a: Int {route} a: Int {route} }}"),
+        format!("type Query {{ a: B {route} }} type B {{ c: Int c: Int }}"),
+        format!("type Query {{ a(b: Int, b: Int): Int {route} }}"),
+        format!("type Query {{ a: Int {route} }} input B {{ c: Int c: Int }}"),
+    ] {
+        let refused = Schema::parse(&text).err();
+        assert!(matches!(refused, Some(BadSchema::Twice(_))), "{refused:?}");
+    }
+    for text in [
+        format!("type Query {{ a(b: Int = 3): Int {route} }}"),
+        format!("type Query {{ a: B {route} }} type B {{ c(d: Int): Int }}"),
+        format!("type Query {{ a: Int {route} }} input B {{ c: Int = 1 }}"),
+    ] {
+        let refused = Schema::parse(&text).err();
+        assert!(
+            matches!(refused, Some(BadSchema::Dropped(_))),
+            "{refused:?}"
+        );
+    }
 }

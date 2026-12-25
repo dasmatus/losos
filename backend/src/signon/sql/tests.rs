@@ -1,7 +1,7 @@
 //! Store and Grants lifecycles against the mock rqlite node.
 
+use super::json::Wire;
 use super::mock::Mock;
-use super::SqlDb;
 use crate::signon::factor::rows::PasskeyRow;
 use crate::signon::lifetime::Lifetime;
 use crate::signon::oauth::device_rows::{Answer, Pending};
@@ -13,7 +13,7 @@ use crate::signon::store::Store;
 #[test]
 fn store_lifecycle_over_rqlite() {
     let mock = Mock::start();
-    let store = Store::rqlite(&mock.url).expect("store");
+    let store = Store::rqlite(&mock.access).expect("store");
     let token = store
         .begin("eva", Level::OneFactor, false, 1000)
         .expect("begin");
@@ -80,13 +80,12 @@ fn store_lifecycle_over_rqlite() {
             Ok(())
         })
         .expect("rows");
-    assert!(SqlDb::open_rqlite("https://example.invalid").is_err());
 }
 
 #[test]
 fn grants_lifecycle_over_rqlite() {
     let mock = Mock::start();
-    let grants = Grants::rqlite(&mock.url).expect("grants");
+    let grants = Grants::rqlite(&mock.access).expect("grants");
     let pending = Pending {
         digest: "code-digest".into(),
         user_code: "ABCD-EFGH".into(),
@@ -155,17 +154,29 @@ fn grants_lifecycle_over_rqlite() {
 #[test]
 fn json_handles_rqlite_edge_cases() {
     let empty = br#"{"results":[{"types":["text"]}]}"#;
-    let rows = super::json::Wire::parse_rows(empty).expect("parse");
+    let rows = Wire::parse_rows(empty).expect("parse");
     assert_eq!(rows, Vec::new());
     let failed = serde_json::json!({
         "results": [{ "error_v2": { "message": "database is locked" } }]
     });
     let body = serde_json::to_vec(&failed).expect("json");
-    let error = super::json::Wire::parse_rows(&body).expect_err("error");
+    let error = Wire::parse_rows(&body).expect_err("error");
     assert!(error.to_string().contains("database is locked"), "{error}");
     let direct = serde_json::json!({
         "error_v2": { "message": "not the leader" }
     });
-    let error = super::json::Wire::check_error(&direct).expect_err("error");
+    let error = Wire::check_error(&direct).expect_err("error");
     assert!(error.to_string().contains("not the leader"), "{error}");
+}
+
+#[test]
+fn a_starting_node_is_not_an_empty_one() {
+    let starting = br#"{"results":[],"error":"store not open"}"#;
+    assert!(Wire::parse_rows(starting).is_err());
+    assert!(Wire::parse_results(starting, 1).is_err());
+    assert!(Wire::parse_rows(br#"{"results":[]}"#).is_err());
+    let one = br#"{"results":[{"rows_affected":1}]}"#;
+    assert!(Wire::parse_results(one, 2).is_err());
+    let empty = br#"{"results":[{"types":["text"],"columns":["name"]}]}"#;
+    assert_eq!(Wire::parse_rows(empty).expect("no rows").len(), 0);
 }
