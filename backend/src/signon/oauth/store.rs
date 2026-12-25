@@ -1,10 +1,9 @@
 //! The device flow's store: device codes waiting for a person, and the
-//! tokens handed out, in SQLite or rqlite. Every code and token is kept as
+//! tokens handed out, in rqlite. Every code and token is kept as
 //! its SHA-256, so a copy opens nothing. [`super::device_rows`] has the
 //! codes and [`super::token_rows`] the tokens.
 
 use crate::signon::sql::{RqliteAt, SqlDb, SqlValue};
-use std::path::Path;
 
 /// The grants store.
 pub struct Grants {
@@ -12,20 +11,12 @@ pub struct Grants {
 }
 
 impl Grants {
-    /// Open (or create) the file at `path`.
-    ///
-    /// # Errors
-    /// When SQLite cannot open or set up the file.
-    pub fn open(path: &Path) -> anyhow::Result<Grants> {
-        Self::setup(SqlDb::open_sqlite(path)?)
-    }
-
     /// A store in memory, for tests.
     ///
     /// # Errors
-    /// When SQLite cannot set up the tables.
+    /// When the tables cannot be made.
     pub fn memory() -> anyhow::Result<Grants> {
-        Self::setup(SqlDb::memory_sqlite()?)
+        Self::setup(SqlDb::memory()?)
     }
 
     /// A store backed by the rqlite node at `access`.
@@ -37,9 +28,6 @@ impl Grants {
     }
 
     fn setup(db: SqlDb) -> anyhow::Result<Grants> {
-        if !db.is_rqlite() {
-            db.execute_batch(&["PRAGMA journal_mode = WAL;"])?;
-        }
         db.execute_batch(&[
             "CREATE TABLE IF NOT EXISTS device_codes (
                digest TEXT PRIMARY KEY, user_code TEXT NOT NULL UNIQUE, client TEXT NOT NULL,
@@ -74,7 +62,7 @@ impl Grants {
         Ok(())
     }
 
-    /// Seconds as SQLite keeps them.
+    /// Seconds as the store keeps them.
     pub(super) fn stamp(seconds: u64) -> i64 {
         i64::try_from(seconds).unwrap_or(i64::MAX)
     }

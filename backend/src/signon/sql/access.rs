@@ -9,7 +9,7 @@ use std::path::PathBuf;
 /// each connection, because rqlite makes its certificate as it starts.
 #[derive(Debug, Clone, clap::Args)]
 pub struct RqliteAt {
-    /// The `https://` URL of an rqlite node to keep everything in instead.
+    /// The `https://` URL of the rqlite node everything is kept in.
     // Clap would ask for the three on every start, given or not, so each
     // asks only for the others.
     #[arg(
