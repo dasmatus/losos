@@ -131,3 +131,21 @@ fn a_refusal_from_losos_repos_is_reported_not_raised() {
         .unwrap()
         .contains("administrator"));
 }
+
+#[test]
+fn t3_code_without_an_edge_is_refused_and_nothing_is_written() {
+    let on = "{\n  losos.t3code.enable = true;\n}\n";
+    let mut fake = FakeLosos::new();
+    fake.edge = crate::edge::Edgeless::status();
+    let before = fake.config.clone();
+    let refused = cmd_apply(&mut fake, on).unwrap_err();
+    assert!(refused
+        .downcast_ref::<crate::edge::EdgeOnlyRefused>()
+        .is_some());
+    assert_eq!(fake.config, before);
+    assert!(gate_overrides(&mut fake, on)
+        .unwrap_err()
+        .contains("T3 Code"));
+    fake.edge.reachable = true;
+    cmd_apply(&mut fake, on).unwrap();
+}

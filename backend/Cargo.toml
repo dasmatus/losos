@@ -32,42 +32,43 @@ tokio = { version = "1", features = ["rt-multi-thread", "macros", "time", "sync"
 chrono = { version = "0.4", default-features = false, features = ["clock", "std"] }
 tracing = "0.1"
 
-# poll(2) on stdin, so the installer ISO's firmware menu can time out without
-# leaving a reader thread on the terminal, through a safe wrapper.
+# poll(2) on stdin: the installer ISO's firmware menu times out with no reader thread left.
 rustix = { version = "1", features = ["event", "fs", "process", "rand"] }
 
 # Ed25519 verification of an edge's identity (`edge.rs`): is the edge the box
 # found one LosOS runs, or a company's own? The same crate edge/registrar
-# signs with, so the two sides cannot disagree on the primitive. It also
-# signs the box's escrow agreements on Solana (`escrow_key.rs`).
+# signs with, so the two sides cannot disagree on the primitive.
 ring = "0.17"
-# The box's escrow key on EVM networks (`escrow_key.rs`): secp256k1 and the
-# keccak of EIP-712, the versions already in the lock.
-k256 = { version = "0.14", default-features = false, features = ["ecdsa", "std"] }
-sha3 = "0.12"
 tracing-subscriber = { version = "0.3", features = ["env-filter"] }
 # The `Stream` trait, to read an uploaded disk image off the request a chunk
-# at a time (`vm_upload.rs`). Already in the lock file through actix-web.
+# at a time (`vm_upload.rs`) rather than holding gigabytes in memory.
 futures-core = { version = "0.3", default-features = false }
 
 # Access tokens and the terminal client's envelope (docs/terminal-access.md).
 losos-access = { path = "access" }
+losos-state-core = { path = "state-core" }
 losos-edge-graph = { path = "../edge/graph" } # the edge's GraphQL, as a box asks it
 # The GraphQL API over lososd's own routes (src/graph.rs, graphql/).
 losos-graph = { path = "graph" }
-# Run-once jobs on the Swarm (src/jobs/), the same rules the edge runs.
 losos-jobs = { path = "jobs" }
 losos-forge-core = { path = "forge-core" }
 losos-forum-core = { path = "forum-core" }
 losos-states = { path = "states" }
-# Which edge to use (src/edge.rs), shared with LosOS Desktop's network machine.
+# The path rule, which edge to use; LosOS Desktop's network machine shares it.
 losos-edge-path = { path = "edge-path" }
-# The rules of Mesh CI, of calls and of the log reader, without std; src/ci/,
-# src/calls/ and src/logs/ re-export them and do the I/O.
+losos-documents-core = { path = "documents-core" } # the rules ical.rs, vcard.rs, pins.rs and others re-export
+# The rules lososd goes by, no_std and with no I/O: src/{agents,edge,market,
+# mesh_*,receipt,schizo,vouched} do the files, sockets and clocks around them.
+losos-agents-core = { path = "agents-core" }
+losos-edge-core = { path = "edge-core" }
+losos-market-core = { path = "market-core" }
+losos-mesh-core = { path = "mesh-core" }
+losos-owner-core = { path = "owner-core" }
+# The same for src/ci/, src/calls/ and src/logs/.
 losos-ci-core = { path = "ci-core" }
 losos-calls-core = { path = "calls-core" }
 losos-logs-core = { path = "logs-core" }
-# The people, group and sign-in rules (src/people.rs, src/signon/), no_std.
+# And for src/people.rs and src/signon/.
 losos-people-core = { path = "people-core" }
 losos-sign-in-core = { path = "sign-in-core" }
 # The rules of LosOS Cloud, Office, Sheets and search: no_std, no I/O.
@@ -86,9 +87,9 @@ losos-backup = { git = "https://github.com/losos-project/common", rev = "d5448c2
 losos-logs = { git = "https://github.com/losos-project/common", rev = "d5448c258469e595719a6d8dd10d40a5e120f255" }
 losos-mdx = { git = "https://github.com/losos-project/common", rev = "d5448c258469e595719a6d8dd10d40a5e120f255" }
 losos-sheets-core = { git = "https://github.com/losos-project/common", rev = "d5448c258469e595719a6d8dd10d40a5e120f255" }
-# Problem reports (src/install_report.rs): the installer writes and sends
-# them with the same crate the box's problems plugin uses, so the two read
-# alike and the same failure is one GitHub issue.
+# The installer's rules with no I/O, and its problem reports, which the box's
+# problems plugin writes too: the same failure is one GitHub issue.
+losos-installer-core = { path = "installer-core" }
 losos-report = { path = "plugins/report" }
 # The secret of a gateway check's TPM credential (crate::edge::Vetter) and
 # keys for the mail key store's tests; the version losos-access and rPGP use.
@@ -107,11 +108,6 @@ losos-gate = { workspace = true }
 losos-page = { path = "plugins/page" }
 losos-ai-guard.workspace = true # how the issue helpers ask the model
 regex = "1" # the store's launch checks (src/store/launch.rs)
-
-# The Monero key check (`monero_key.rs`): the key the owner pasted must be
-# the address's view key, never its spend key, before it goes to the edge.
-# The same major as the access crate's rPGP, so the lock keeps one copy.
-curve25519-dalek = "5"
 
 # Tables in a file, for the services not on losos-db yet.
 rusqlite = { version = "0.44", features = ["bundled"] }

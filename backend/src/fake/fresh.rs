@@ -1,6 +1,6 @@
 //! A fresh fake appliance: the default world every test starts from.
 
-use super::{FakeCommit, FakeLosos, GrowEffect, State, DEFAULT_OVERRIDES_NIX};
+use super::{FakeCommit, FakeLosos, GrowEffect, Overrides, State};
 
 impl FakeLosos {
     /// The apps' settings of a fresh fake: a hundred ports, nothing built in.
@@ -40,7 +40,7 @@ impl FakeLosos {
     pub fn new() -> Self {
         FakeLosos {
             state: State::default(),
-            config: DEFAULT_OVERRIDES_NIX.lines().map(str::to_string).collect(),
+            config: Overrides::shipped().lines().map(str::to_string).collect(),
             log: Vec::new(),
             job_counter: 0,
             spawned: false,

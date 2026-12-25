@@ -2,6 +2,7 @@
 
 use crate::install_watch::measure::Measure;
 use crate::install_watch::state::WatchState;
+use losos_installer_core::output::Terminal;
 use std::fs::File;
 use std::io::{Read, Seek, SeekFrom};
 use std::path::{Path, PathBuf};
@@ -80,23 +81,13 @@ impl LogTailer {
         while let Some(pos) = pending.iter().position(|&byte| byte == b'\n') {
             let line: Vec<u8> = pending.drain(..=pos).collect();
             let text = String::from_utf8_lossy(&line[..line.len().saturating_sub(1)]);
-            state.push_log(Self::last_drawn(&text));
+            state.push_log(Terminal::last_drawn(&text));
         }
         // What a progress line drew before its latest redraw is of no more use.
         let redraw = pending.iter().rposition(|&byte| byte == b'\r');
         if let Some(at) = redraw.filter(|at| at + 1 < pending.len()) {
             pending.drain(..at);
         }
-    }
-
-    /// The text a terminal is left with after a line's carriage returns,
-    /// without the notes `script` writes around a command.
-    fn last_drawn(line: &str) -> &str {
-        line.rsplit('\r')
-            .find(|part| !part.is_empty())
-            .filter(|text| !text.starts_with("Script started on "))
-            .filter(|text| !text.starts_with("Script done on "))
-            .unwrap_or_default()
     }
 }
 
