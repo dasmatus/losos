@@ -15,6 +15,7 @@ type Pins {
 }
 
 type Pin {
+  "tile, app, file, repo, issue or project. The keys of the other kinds are null."
   kind: String!
   app: String
   release: String

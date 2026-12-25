@@ -8,7 +8,7 @@ export function aiFeatures<T = Ai>(options: AskOptions = {}): Promise<T> {
   return box.ask("aiFeatures", "query aiFeatures { aiFeatures { disable office assistant builder tag review issues lend callsAgent faces } }", {}, options);
 }
 
-/** Whether the box's writing assistant can answer, and the person's recent asks. */
+/** Whether the box's writing assistant can answer, with which model, and where it may be used. */
 export function assistantStatus<T = AssistantStatus>(options: AskOptions = {}): Promise<T> {
   return box.ask("assistantStatus", "query assistantStatus { assistantStatus { available ready model office assistant } }", {}, options);
 }

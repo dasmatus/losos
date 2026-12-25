@@ -9,6 +9,7 @@ use actix_web::{web, HttpRequest, HttpResponse};
 
 use super::{err, error_response, guarded, guarded_as, not_standalone, Api};
 use crate::password_rules::{PasswordRules, Setting};
+use crate::sent::Sent;
 use crate::setup::Secret;
 
 /// What `POST /api/people/password-rules` takes.
@@ -63,10 +64,10 @@ impl Wanted {
     async fn save(
         api: web::Data<Api>,
         req: HttpRequest,
-        wanted: web::Json<Wanted>,
+        wanted: web::Json<Sent<Wanted>>,
     ) -> HttpResponse {
         ready(()).await;
-        let wanted = wanted.into_inner();
+        let Sent(wanted) = wanted.into_inner();
         guarded_as(&api, &req, "/api/people/password-rules", true, |who| {
             if !api.people.headers {
                 return not_standalone();

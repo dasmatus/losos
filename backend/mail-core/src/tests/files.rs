@@ -26,6 +26,9 @@ fn attachments_arrive_as_base64_and_are_kept_to_what_a_header_takes() {
     );
     assert!(!format!("{:?}", d.files[1]).contains("hi"));
 
+    let none = Draft::parse(&json!({ "to": "a@b.org", "attachments": null })).unwrap();
+    assert_eq!(none.files.len(), 0);
+
     let r = Draft::parse(&json!({ "to": "a@b.org", "attachments": [{ "data": "not base64!" }] }))
         .unwrap_err();
     assert_eq!(r.status, 400);

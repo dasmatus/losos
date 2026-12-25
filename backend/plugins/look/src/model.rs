@@ -279,7 +279,7 @@ pub struct LookPatch {
 pub fn parse_patch(doc: &Value) -> Option<LookPatch> {
     let record = doc.as_object()?;
     let mut patch = LookPatch::default();
-    if let Some(background) = record.get("background") {
+    if let Some(background) = record.get("background").filter(|v| !v.is_null()) {
         let kind = background.get("kind")?.as_str()?;
         patch.background = Some(match kind {
             "none" => BackgroundChoice::None,
@@ -287,7 +287,7 @@ pub fn parse_patch(doc: &Value) -> Option<LookPatch> {
             _ => return None,
         });
     }
-    if let Some(veil) = record.get("veil") {
+    if let Some(veil) = record.get("veil").filter(|v| !v.is_null()) {
         patch.veil = Some(u8::try_from(veil.as_u64()?).ok()?);
     }
     if patch.background.is_none() && patch.veil.is_none() {
@@ -319,7 +319,7 @@ pub fn parse_draft(doc: &Value) -> Option<WidgetDraft> {
         Some(_) => return None,
     };
     let name = record.get("name")?.as_str()?.to_string();
-    let files = match record.get("files") {
+    let files = match record.get("files").filter(|v| !v.is_null()) {
         Some(files) => parse_files(files)?,
         None => vec![WidgetFile::entry(record.get("source")?.as_str()?)],
     };

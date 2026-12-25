@@ -47,7 +47,10 @@ lososd, the registrar and the client) over `backend/access-core` (its
 `no_std` rules), `backend/machine` over `backend/machine-core`,
 `backend/graph` (`losos-graph`, GraphQL over a service's routes),
 `backend/edge-path` (lososd's edge
-path rule, also read by LosOS Desktop's network machine), `backend/hivemind`
+path rule, also read by LosOS Desktop's network machine), `backend/{cloud,office,
+workbook,search}-core` (the `no_std` rules of LosOS Cloud, Office, Sheets and
+search, re-exported by `backend/src`; files, HTTP and SQLite stay there) and
+`backend/convert` (number conversions they share), `backend/hivemind`
 and `backend/hivemind-server`, `backend/{chat,mail,ai}-core` (the no_std rules of
 Chat, Mail, and the AI switches, Build with AI and LosOS Tag; `backend/src/` keeps
 their sockets, files and clocks), `backend/visibility` (private, internal or public),
@@ -210,8 +213,8 @@ one hash, `installFor "<package>"`, the `nodeModules` passthru); `nix/tests/admi
   claim wait and a real rebuild unit, and films it.
 - `identity.nix` + `login.nix` (`losos.identity.enable`): sign-in is LosOS
   Login, the box's own `losos-login` (`backend/src/signon/`, unit
-  `losos-login.service`, sessions, second factors and OAuth tokens in SQLite
-  under `/var/lib/losos-login`) on `127.0.0.1:9091`, its page at
+  `losos-login.service`, sessions, second factors and OAuth tokens in its own
+  rqlite, `modules/login-rqlite.nix`: password and TLS always, HTTP on loopback) on `127.0.0.1:9091`, its page at
   `https://<host>/auth/` (https only), over the people file `/var/lib/losos-identity/users.yml` that
   lososd alone writes (`backend/src/people.rs`, argon2id). nginx asks it
   before every `/api/` request and passes `Remote-User`; a Bearer request

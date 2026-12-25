@@ -62,6 +62,8 @@ Ostatné nie, a panel povie prečo:
   nechal kľúč, ktorý už nefunguje.
 - Kľúč úložiska LosOS Login: šifruje druhé faktory všetkých a nový by ich
   stratil.
+- Heslo a šifrovací kľúč databázy LosOS Login: zariadenia, ktoré databázu
+  zdieľajú, sa podľa nich spoznajú.
 - Kľúče, ktoré LosOS Login dáva pomocníkovi pre nástroje AI: nový by odhlásil
   každého pomocníka.
 - Tajomstvo LosOS Mail: stránky správy ho držia od chvíle, keď sa spustia.

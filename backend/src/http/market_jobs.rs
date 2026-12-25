@@ -2,6 +2,7 @@
 
 use super::{field_str, post_market, relayed, Api};
 use crate::market::{Compute, Op};
+use crate::sent::Sent;
 use actix_web::{web, HttpRequest, HttpResponse};
 
 impl super::Routes {
@@ -29,7 +30,7 @@ impl super::Routes {
     async fn post_rent(api: web::Data<Api>, req: HttpRequest, body: web::Bytes) -> HttpResponse {
         post_market(api, req, body, "/api/market/jobs", |doc| {
             Some(Op::Compute(Compute::Rent {
-                ask: serde_json::from_value(doc.clone()).ok()?,
+                ask: Sent::read(doc.clone()).ok()?,
                 paid: doc["paid"].as_bool().unwrap_or(false),
             }))
         })

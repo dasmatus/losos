@@ -67,7 +67,7 @@ impl fmt::Debug for Upload {
 impl Upload {
     /// `attachments`: `[{"name", "type", "data": base64}]`.
     pub(crate) fn list(doc: &Value) -> Result<Vec<Upload>, Refused> {
-        let Some(list) = doc.get("attachments") else {
+        let Some(list) = doc.get("attachments").filter(|list| !list.is_null()) else {
             return Ok(Vec::new());
         };
         let Some(list) = list.as_array() else {
