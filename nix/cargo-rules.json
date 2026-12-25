@@ -1298,7 +1298,7 @@
     },
     "backend/src/http.rs": {
       "constant": 28,
-      "free-function": 287,
+      "free-function": 286,
       "long-doc-comment": 16,
       "short-name": 18
     },
@@ -1899,7 +1899,7 @@
     },
     "edge/registrar/src/market.rs": {
       "constant": 25,
-      "free-function": 32,
+      "free-function": 31,
       "long-doc-comment": 15,
       "short-name": 5
     },

@@ -44,6 +44,7 @@ use crate::hardware::Catalogue;
 use crate::storage::{Bought, StorageOrder};
 use crate::vms::{Upload, UploadView, VmOrder, VmProvision, VM_FEE_BPS};
 
+mod arriving;
 mod checkout;
 mod coin_address;
 mod coin_paid;
@@ -1610,6 +1611,7 @@ pub struct Market {
     /// The escrows taps are read from and settled in.
     tap_chain: Arc<dyn TapChain>,
     taps_live: taps::TapsLive,
+    arriving: arriving::Arriving,
 }
 
 /// How often the slots pass writes the offline time it counted even when
@@ -1727,20 +1729,6 @@ fn random_capability() -> Result<String, MarketError> {
     crate::identity::random_hex(32).ok_or_else(|| MarketError::Store("no randomness".to_string()))
 }
 
-/// Drop uploads whose ticket lapsed with no file stored; their ids.
-pub fn sweep_uploads(state: &mut MarketState, now: u64) -> Vec<String> {
-    let dropped: Vec<String> = state
-        .uploads
-        .values()
-        .filter(|u| !u.stored() && now >= u.created_at + crate::vms::UPLOAD_TICKET_SECS)
-        .map(|u| u.id.clone())
-        .collect();
-    for id in &dropped {
-        state.uploads.remove(id);
-    }
-    dropped
-}
-
 fn random_id(prefix: &str) -> Result<String, MarketError> {
     let hex = crate::identity::random_hex(12)
         .ok_or_else(|| MarketError::Store("no randomness".to_string()))?;
@@ -1777,6 +1765,7 @@ impl Market {
             volume_saved: std::sync::atomic::AtomicU64::new(0),
             tap_chain,
             taps_live: taps::TapsLive::default(),
+            arriving: arriving::Arriving::default(),
         })
     }
 
@@ -2184,7 +2173,7 @@ impl Market {
         let now = now_secs();
         let mut state = self.state.lock().await;
         let mut next = state.clone();
-        sweep_uploads(&mut next, now);
+        self.arriving.sweep(&mut next, now);
         let held = next.uploads.values().filter(|u| u.owner == owner).count();
         if held >= crate::vms::MAX_UPLOADS_PER_BUYER {
             return Err(MarketError::Conflict(
@@ -2209,18 +2198,6 @@ impl Market {
         );
         self.commit(&mut state, next).await?;
         Ok((id, ticket))
-    }
-
-    /// The upload waiting for `ticket`, if it is still waiting.
-    pub async fn upload_for_ticket(&self, ticket: &str) -> Option<Upload> {
-        let now = now_secs();
-        let state = self.state.lock().await;
-        state
-            .uploads
-            .values()
-            .find(|u| u.ticket.as_deref() == Some(ticket))
-            .filter(|u| !u.stored() && now < u.created_at + crate::vms::UPLOAD_TICKET_SECS)
-            .cloned()
     }
 
     /// Record that `id`'s file is on disk. Spends its ticket.
@@ -2272,18 +2249,6 @@ impl Market {
         let mut next = state.clone();
         next.uploads.remove(id);
         self.commit(&mut state, next).await
-    }
-
-    /// Drop uploads whose ticket ran out before a file arrived. Returns their
-    /// ids, so the caller can remove any partial file.
-    pub(crate) async fn sweep_uploads(&self) -> Result<Vec<String>, MarketError> {
-        let mut state = self.state.lock().await;
-        let mut next = state.clone();
-        let dropped = sweep_uploads(&mut next, now_secs());
-        if !dropped.is_empty() {
-            self.commit(&mut state, next).await?;
-        }
-        Ok(dropped)
     }
 
     /// Record the address a seller wants USDC paid to on one family of
@@ -3929,15 +3894,6 @@ mod tests {
         assert!(opts
             .resolve(&catalogue, &st.uploads, "buyer-box", "upl_1")
             .is_none());
-        // An unstored upload goes once its ticket lapses; a stored one stays.
-        assert_eq!(sweep_uploads(&mut st, 10), [] as [std::string::String; 0]);
-        assert_eq!(
-            sweep_uploads(&mut st, crate::vms::UPLOAD_TICKET_SECS),
-            ["upl_1"]
-        );
-        st.uploads
-            .insert("upl_2".to_string(), upload("buyer-box", true));
-        assert_eq!(sweep_uploads(&mut st, u64::MAX / 2).len(), 0);
     }
 
     #[test]
