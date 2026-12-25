@@ -701,9 +701,8 @@
     },
     "backend/src/calls/server.rs": {
       "constant": 2,
-      "free-function": 11,
-      "long-doc-comment": 1,
-      "short-name": 1
+      "free-function": 8,
+      "long-doc-comment": 1
     },
     "backend/src/calls/sfu.rs": {
       "long-doc-comment": 1
@@ -1331,9 +1330,9 @@
     },
     "backend/src/logs/server.rs": {
       "constant": 4,
-      "free-function": 19,
+      "free-function": 18,
       "long-doc-comment": 1,
-      "short-name": 18
+      "short-name": 17
     },
     "backend/src/losos.rs": {
       "constant": 5,
@@ -1598,8 +1597,6 @@
       "long-doc-comment": 1
     },
     "backend/src/textsearch/index.rs": {
-      "constant": 3,
-      "free-function": 3,
       "long-doc-comment": 1
     },
     "backend/src/textsearch/mod.rs": {

@@ -4,8 +4,7 @@ use crate::rule::Rule;
 use crate::syntax::SyntaxCheck;
 
 fn rules(source: &str) -> Vec<Rule> {
-    SyntaxCheck::check(source, false)
-        .expect("parses")
+    SyntaxCheck::check(&syn::parse_file(source).expect("parses"), false)
         .into_iter()
         .map(|finding| finding.rule)
         .collect()
@@ -35,7 +34,7 @@ fn main_and_test_functions_are_free_to_be_free() {
         [] as [Rule; 0]
     );
     assert_eq!(
-        SyntaxCheck::check("fn helper() {}", true).expect("parses"),
+        SyntaxCheck::check(&syn::parse_file("fn helper() {}").expect("parses"), true),
         [] as [crate::rule::Finding; 0]
     );
 }

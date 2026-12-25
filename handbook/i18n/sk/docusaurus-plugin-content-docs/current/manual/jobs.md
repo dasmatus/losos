@@ -60,6 +60,6 @@ a mesh. `losos.edgeGateway.jobs.images` vymenúva obrazy, ktoré úloha smie
 spustiť, a `losos.edgeGateway.jobs.memoryPerVcpu` obmedzuje pamäť na jedno vCPU,
 bez zmeny na 2048 MiB.
 
-Box sa Swarmu predstavuje sám. Nečestný box by sa mohol vydávať za iný
-a pritiahnuť jeho úlohy, a tak čítať ich príkazy a výstup. Prenajímajte si
-výkon na prácu, ktorú by ste predajcovi ukázali.
+Box sa Swarmu predstavuje sám. Upravený box by mohol použiť meno iného a dostať
+jeho úlohy, a tak čítať ich príkazy a výstup. Prenajímajte si výkon na prácu,
+ktorú by ste predajcovi ukázali.

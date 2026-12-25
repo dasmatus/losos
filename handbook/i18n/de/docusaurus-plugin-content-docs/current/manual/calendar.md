@@ -36,10 +36,10 @@ Der Kalender bittet dich deshalb, dich mit deinem eigenen Konto anzumelden.
 
 **Heute** und die Pfeile daneben blättern durch die Wochen oder Monate.
 
-Die Spalte links listet **Deine Kalender** und **Abonnements**. Ein Klick
-auf die Farbe eines Kalenders blendet seine Termine aus oder wieder ein. Die
-Seite merkt sich, welche du ausgeblendet hast. Der Knopf **…** neben einem
-Kalender öffnet seine Einstellungen.
+Die Spalte links listet **Deine Kalender** und **Abonnements**. Ein Klick auf
+die Farbe eines Kalenders blendet seine Termine aus oder wieder ein. Die Seite
+speichert, welche du ausgeblendet hast. Der Knopf **…** neben einem Kalender
+öffnet seine Einstellungen.
 
 Die Uhrzeiten stehen in der Zeitzone deines Browsers. Ein Termin aus einer
 anderen Zone, etwa eine Einladung aus dem Ausland, behält seine eigene und

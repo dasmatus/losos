@@ -28,17 +28,17 @@ Ein Mieter meldet mit `POST /exit` einen WireGuard-Schlüssel an und schickt
 seine Id, sein Token und den Schlüssel, dazu wahlweise `preshared_key`: 32
 zufällige Bytes in Standard-Base64, die die Edge als WireGuard-Preshared-Key
 auf den Peer setzt. Der Schlüssel fließt in jeden Handshake ein, sodass eine
-Aufzeichnung des Tunnels auch dann zu bleibt, wenn jemand später X25519
-bricht; er kommt über das TLS der Edge, dessen Schlüsseltausch der Hybrid
-X25519MLKEM768 ist. Die Edge antwortet mit:
+Aufzeichnung des Tunnels auch dann nicht entschlüsselt werden kann, wenn
+jemand später X25519 bricht; er kommt über das TLS der Edge, dessen
+Schlüsseltausch der Hybrid X25519MLKEM768 ist. Die Edge antwortet mit:
 
 | Feld | Was es ist |
 | --- | --- |
 | `address` | die eine Adresse des Computers auf der Schnittstelle `losos-exit`, solange die Id bleibt |
-| `server_public_key`, `endpoint` | der WireGuard-Schlüssel der Edge und wohin man wählt (`losos.edgeGateway.exit.endpoint`, sonst die öffentliche Domain auf UDP 51820) |
+| `server_public_key`, `endpoint` | der WireGuard-Schlüssel der Edge und die Adresse, mit der man sich verbindet (`losos.edgeGateway.exit.endpoint`, sonst die öffentliche Domain auf UDP 51820) |
 | `allowed_ips` | `0.0.0.0/0` und `::/0`: alles geht in den Tunnel |
-| `onion`, `onion_port` | die eigene Onion-Adresse der Edge für die SOCKS-Tür unten, wenn sie eine hat |
-| `socks_username`, `socks_password` | die Zugangsdaten für diese Tür; das Passwort ist bei jeder Anmeldung neu |
+| `onion`, `onion_port` | die eigene Onion-Adresse der Edge für den SOCKS-Server unten, wenn sie eine hat |
+| `socks_username`, `socks_password` | die Zugangsdaten für diesen Server; das Passwort ist bei jeder Anmeldung neu |
 | `preshared` | `true`, wenn die Edge den Preshared Key auf den Peer gesetzt hat; eine ältere Edge lässt es weg, und der Computer darf dann keinen setzen, sonst kommt kein Handshake zustande |
 
 `POST /exit/leave` meldet den Computer wieder ab. Ein Mieter ohne `exit`
@@ -66,9 +66,10 @@ IPv6 wird nicht vergeben und nichts davon weitergeleitet.
 
 Mit `losos.edgeGateway.exit.onion.enable` öffnet dieselbe Anmeldung auch einen
 SOCKS5-Server, `exit-socks`, hinter einem eigenen Onion-Dienst der Edge. Er
-ist für einen Computer, dessen Verkehr schon durch Tor geht (der
-Schizo-Modus von LosOS Desktop): Tor trägt die Verbindung zur Edge, und die
-Edge baut sie auf. Die Seite sieht die Edge, und die Edge sieht nur Tor.
+ist für einen Computer, dessen Verkehr schon durch Tor geht (der Schizo-Modus
+von LosOS Desktop): Tor leitet die Verbindung zur Edge weiter, und die Edge
+verbindet sich mit der Seite. Die Seite sieht die Edge, und die Edge sieht nur
+Tor.
 
 Der Server verlangt Namen und Passwort aus der Anmeldung und vergleicht
 das Passwort mit einem SHA-256-Hash; mehr steht nicht in der Datei. Er

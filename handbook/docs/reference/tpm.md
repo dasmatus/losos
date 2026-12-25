@@ -17,7 +17,7 @@ separate chip. Intel calls that PTT and AMD calls it fTPM. Windows 11 requires
 TPM 2.0, so a machine sold with Windows 11 has one. Older mini-PCs often have
 one too, sometimes switched off in the firmware setup.
 
-The chip holds a key of its own that never leaves it. Software can hand the
+The chip holds a key of its own that never leaves it. Software can send the
 chip a secret to seal, and only that same chip can unseal it again. A sealed
 secret copied to another machine, or read off the disk, is useless there.
 
@@ -50,10 +50,11 @@ It cannot open the volume from outside, because it is inside it.
 
 ## What a box without a TPM gives up
 
-The installer still encrypts the volume the same way. What changes is where
-the key lives at boot. Without a chip, the installer puts the key into the
-initrd as `/crypto_keyfile.bin`. The initrd lives on the boot partition (the
-ESP), and the boot partition is not encrypted. The key sits next to the lock.
+The installer still encrypts the volume the same way. What changes is where the
+key is stored at boot. Without a chip, the installer puts the key into the
+initrd as `/crypto_keyfile.bin`. The initrd is on the boot partition (the ESP),
+and the boot partition is not encrypted. The key and the volume it opens are on
+the same disk.
 
 That has two consequences.
 
@@ -65,10 +66,11 @@ That has two consequences.
    ordinary Linux tools and a few minutes. It exposes the owner's files in
    LosOS Cloud, the repositories in LosOS Repos, the admin key and the rest of
    `/persist`.
-2. The mesh storage key loses its chip and falls back to a plain file at
+2. The mesh storage key is not sealed to a chip. It is a plain file at
    `/var/secrets/losos-shared-key`, on the same volume as the data it
-   protects. A copy of `/persist` that leaves the box takes the key with
-   it, and a bug that lets a service read any file as root reads both halves.
+   protects. A copy of `/persist` that leaves the box contains the key, and a
+   bug that lets a service read any file as root exposes both the key and the
+   data.
 
 The network side does not change. The LAN guard, the sign-in, the tunnel,
 the hardening and the separation of the two accounts work the same with or
@@ -78,11 +80,11 @@ without a chip.
 
 LosOS seals the key without binding it to firmware measurements (PCRs). The
 box updates its bootloader and kernel every night with nobody watching. A key
-bound to those measurements would lock the box out of its own disk after an
+bound to those measurements would no longer open the box's own disk after an
 update, and the box has no shell to recover from that.
 
 :::warning[A thief with the whole box]
-The chip hands the key to anything booted on that machine, including a
+The chip gives the key to anything booted on that machine, including a
 thief's USB stick. A TPM keeps the disk on its own unreadable. It does not
 help once someone has the whole box, unless the box also needs a server on
 its own network to open the disk (next section). The
@@ -168,13 +170,13 @@ up.
 
 What the edge adds over a server at home:
 
-- **A switch for a stolen box.** Open `/tang/lost` on the edge, for example
-  `https://edge.example.org/tang/lost`, type the box's recovery code and
-  choose "My box was stolen". The code stays in the browser: the page sends
-  the edge only a value made from it. From then on the edge refuses that
-  box's key, so the box does not open anywhere, at home included, until the
-  owner chooses "I have it back" on that page. The recovery code still
-  opens it at the box's own screen.
+- **A page that blocks a stolen box.** Open `/tang/lost` on the edge, for
+  example `https://edge.example.org/tang/lost`, type the box's recovery code
+  and choose "My box was stolen". The code stays in the browser: the page sends
+  the edge only a value made from it. From then on the edge refuses that box's
+  key, so the box does not open anywhere, at home included, until the owner
+  chooses "I have it back" on that page. The recovery code still opens it at
+  the box's own screen.
 - The box tells the edge that value once Settings, Backup has a recovery
   code, and again when the code changes. Only the box that made the key can
   do that, with a secret the installer kept inside the encrypted disk.
@@ -196,7 +198,7 @@ waits at the prompt until someone types the recovery code.
 
 The installer writes the unlock mode into `modules/install-target.nix`. The
 admin pages cannot change it, because a line for it in `overrides.nix` would
-collide with the installer's. The way to a TPM is a reinstall.
+conflict with the installer's. Moving to a TPM takes a reinstall.
 
 1. Copy your files off the box. The reinstall formats the disk.
 2. Turn the TPM on in the firmware setup. Look for "TPM", "Security Device",

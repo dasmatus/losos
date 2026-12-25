@@ -67,7 +67,7 @@ Formel-Tokens statt Quelltext speichert; speichern Sie als `.xlsx`, um sie
 zu übersetzen. Eine Datei mit mehr als 2.000.000 Zellen oder mehr als
 256 MB nach dem Entpacken wird abgelehnt.
 
-Derselbe Weg ist ein Befehl auf dem Gerät:
+Denselben Import gibt es als Befehl auf dem Gerät:
 
 ```sh
 losos-sheets import-excel budget.xlsx --root /var/lib/losos-sheets --name Budget
@@ -117,14 +117,14 @@ losos-sheets export <Arbeitsmappen-ID> --root /var/lib/losos-sheets --out budget
 losos-sheets import-sheets budget.sheets --root /var/lib/losos-sheets
 ```
 
-Der Import ist bewusst eng gefasst. Ein Archiv wird abgelehnt, wenn ein
-Eintrag nicht einen der drei Namen hat, absolut ist oder `..` enthält, kein
-regulärer Eintrag ist oder die Größen- und Anzahlgrenzen überschreitet. Die
-Datenbank wird vor dem Schreiben auf einen SQLite-Header geprüft, und jede
-MDX-Zelle durchläuft zuerst den Sanitizer. Nichts aus der Datei wird
-ausgeführt. Eine beschädigte Datenbank oder eine, die ein anderes Programm
-mit `auto_vacuum` erstellt hat, wird abgelehnt, und es entsteht keine
-Arbeitsmappe daraus.
+Der Import nimmt bewusst nur Archive in dieser Form an. Ein Archiv wird
+abgelehnt, wenn ein Eintrag nicht einen der drei Namen hat, absolut ist oder
+`..` enthält, kein regulärer Eintrag ist oder die Größen- und Anzahlgrenzen
+überschreitet. Die Datenbank wird vor dem Schreiben auf einen SQLite-Header
+geprüft, und jede MDX-Zelle durchläuft zuerst den Sanitizer. Nichts aus der
+Datei wird ausgeführt. Eine beschädigte Datenbank oder eine, die ein
+anderes Programm mit `auto_vacuum` erstellt hat, wird abgelehnt, und es
+entsteht keine Arbeitsmappe daraus.
 
 So prüfen Sie eine MDX-Zelle im Terminal:
 
