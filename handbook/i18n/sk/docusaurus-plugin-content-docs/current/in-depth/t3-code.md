@@ -70,8 +70,8 @@ nehosťuje T3 Code pre toto zariadenie.
 | Nedostupný | Docker siete mesh práve neodpovedá. |
 
 Prvý štart stroja trvá niekoľko minút. Stiahne Debian 13 z `cloud.debian.org`
-a nainštaluje Node.js a Git z Debianu. Edge stiahne T3 Code z registra npm. Nič
-z toho nie je súčasťou LosOS, takže obaja na to potrebujú fungujúce pripojenie
+a nainštaluje Git z Debianu. Edge stiahne T3 Code z vydaní jeho tvorcov na
+GitHube. Nič z toho nie je súčasťou LosOS, takže obaja na to potrebujú fungujúce pripojenie
 na internet.
 
 ## Prihlásenie {#signing-in}
@@ -105,6 +105,10 @@ Na každom zariadení sú pripravení traja agenti pre príkazový riadok:
 Claude Code sa môže objaviť pár minút po stroji a každý štart prinesie jeho
 najnovšiu verziu. Codex a OpenCode sa aktualizujú spolu s LosOS. Prednosť
 má vlastná verzia, ktorú agent nainštaluje do `~/.local/bin`.
+
+Na projekty v JavaScripte a TypeScripte má stroj [Bun](https://bun.sh), ktorý je
+tiež súčasťou LosOS. `bun install` a `bunx` nahrádzajú `npm install` a `npx` a
+`node` spustí skript cez Bun. `npm` ani Node.js tam nie sú.
 
 Agenti majú vlastné účty. Do Claude Code, Codexu alebo iného agenta sa prihláste
 raz, v T3 Code v časti **Settings** > **Providers**. Edge prihlásenie uchová,

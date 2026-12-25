@@ -69,8 +69,8 @@ host T3 Code for this box yet.
 | Unavailable | The mesh's Docker does not answer at the moment. |
 
 The machine's first start takes several minutes. It downloads Debian 13 from
-`cloud.debian.org` and installs Node.js and Git from Debian. The edge downloads
-T3 Code from the npm registry. None of these come with LosOS, so both need a
+`cloud.debian.org` and installs Git from Debian. The edge downloads T3 Code
+from its makers' releases on GitHub. None of these come with LosOS, so both need a
 working internet connection for this.
 
 ## Signing in
@@ -105,6 +105,11 @@ Three command line agents are ready on every box:
 Claude Code can show up a few minutes after the machine does, and each start
 brings its newest version. Codex and OpenCode get newer with LosOS updates.
 A version of your own that an agent installs in `~/.local/bin` comes first.
+
+For JavaScript and TypeScript projects the machine has
+[Bun](https://bun.sh), which LosOS brings too. `bun install` and `bunx` take the
+place of `npm install` and `npx`, and `node` runs a script with Bun. There is no
+`npm` and no Node.js.
 
 The agents have accounts of their own. Sign in to Claude Code, Codex or any
 other one once, in T3 Code under **Settings** > **Providers**. The edge keeps
