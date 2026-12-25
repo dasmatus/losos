@@ -1980,7 +1980,7 @@
         "auth": true,
         "in": "nothing (the body is ignored)",
         "out": "{\"id\",\"name\",\"payload\":{\"desktop\",\"steps\":[{\"uses\",\"with\",\"name\"}],\"timeoutMinutes\"},\"timeoutSecs\"} or 204",
-        "note": "A joined LosOS Desktop computer asks for its next Mesh CI job (`runs-on: [losos-desktop, <computer>]`, backend/src/ci/workflow.rs `desktop_job`): waits up to 15 s (inside a client's 20 s read timeout), relayed to losos-ci as the computer its `losos_dir_` token names. The steps are fixed actions (`losos/desktop-*`) with their `with:` filled in on the box. 204 when there is nothing, or no Mesh CI on this box. Only a directory token; 403 for anyone else. HTTP-only."
+        "note": "A joined LosOS Desktop computer asks for its next Mesh CI job (`runs-on: [losos-desktop, <computer>]`, backend/ci-core/src/workflow/desktop.rs): waits up to 15 s (inside a client's 20 s read timeout), relayed to losos-ci as the computer its `losos_dir_` token names. The steps are fixed actions (`losos/desktop-*`) with their `with:` filled in on the box. 204 when there is nothing, or no Mesh CI on this box. Only a directory token; 403 for anyone else. HTTP-only."
       },
       "POST /api/directory/jobs/report": {
         "auth": true,
