@@ -1,0 +1,54 @@
+# The log reader's GraphQL API, POST or GET /api/logs/graphql, answered by
+# backend/src/logs/graph.rs while lososd is down too. The route a field names
+# is what graph.rs carries it to; nothing serves it over HTTP. The same lines
+# as a file are GET /api/logs/download.
+
+type Query {
+  "A page of the journal of the box's services, for administrators. Passwords, keys and tokens are hidden in it, and a search does not find them."
+  logs(
+    "The id of a group from `sources`, or a unit's own name. `lososd` when left out."
+    unit: String
+    "At most this journald priority: 3 is errors and worse, 7 everything. 6 when left out."
+    priority: Int
+    "How far back: `boot`, `previous`, `hour`, `day` or `week`. `boot` when left out."
+    span: String
+    "Only lines with this text, upper or lower case."
+    q: String
+    "The lines before this cursor."
+    before: String
+    "The lines that came after this cursor."
+    after: String
+    "How many lines. 200 when left out."
+    limit: Int
+  ): Logs! @route(is: "GET /api/logs")
+}
+
+type Logs {
+  "The groups of units to choose from, in order."
+  sources: [String!]!
+  "The unit these lines are from."
+  unit: String!
+  "Oldest first."
+  lines: [LogLine!]!
+  "Ask with `before` for older lines, when there are any."
+  older: String
+  "Ask with `after` for the lines that came since."
+  newer: String
+  "Why the journal could not be read."
+  error: String
+}
+
+type LogLine {
+  cursor: String!
+  "In the box's own time zone: `2026-10-29`."
+  date: String!
+  "In the box's own time zone: `12:00:01`."
+  time: String!
+  "RFC 3339."
+  stamp: String!
+  unit: String!
+  pid: Int
+  "0 (emergency) to 7 (debug)."
+  priority: Int!
+  message: String!
+}

@@ -1,5 +1,5 @@
 extend type Query {
-  "Mesh CI on this box: whether it runs and lends, and the latest runs."
+  "Mesh CI on this box: when it lends its runner, and whether the mesh's queue answers."
   ciOverview: CiOverview! @route(is: "GET /api/ci")
   "Mesh CI runs, newest first."
   ciRuns(
@@ -12,12 +12,12 @@ extend type Query {
     limit: Int
   ): CiRuns! @route(is: "GET /api/ci/runs")
   "One Mesh CI run with its jobs."
-  ciRunRead(id: String!): CiRunDetail! @route(is: "GET /api/ci/runs/{id}")
+  ciRunRead(id: Int!): CiRunDetail! @route(is: "GET /api/ci/runs/{id}")
   "One Mesh CI job's log."
   ciJobLog(
-    id: String!
-    "The byte to read from."
-    from: Float
+    id: Int!
+    "The byte to read from, 0 when left out."
+    from: Int
   ): CiLog! @route(is: "GET /api/ci/jobs/{id}/log")
   "The workflows Mesh CI can run."
   ciWorkflows(
@@ -32,15 +32,16 @@ extend type Mutation {
   "Whether this box lends itself to the mesh's Mesh CI jobs."
   ciRunnerLend(input: CiRunnerLendInput!): CiRunnerLend! @route(is: "PUT /api/ci/runner")
   "Cancel a Mesh CI run."
-  ciRunCancel(id: String!): CiRunCancel! @route(is: "POST /api/ci/runs/{id}/cancel")
+  ciRunCancel(id: Int!): CiRunCancel! @route(is: "POST /api/ci/runs/{id}/cancel")
   "Run a Mesh CI run again."
-  ciRunRerun(id: String!): CiRunRerun! @route(is: "POST /api/ci/runs/{id}/rerun")
+  ciRunRerun(id: Int!): CiRunRerun! @route(is: "POST /api/ci/runs/{id}/rerun")
   "Run a workflow of a LosOS Repos repository by hand."
   ciDispatch(input: CiDispatchInput!): CiDispatch! @route(is: "POST /api/ci/dispatch")
 }
 
 type CiOverview {
   box: String!
+  "`always`, `window` (inside the compute window) or `never`."
   lend: String!
   lendingNow: Boolean!
   window: CiOverviewWindow
@@ -59,6 +60,7 @@ type CiRunnerLend {
 }
 
 input CiRunnerLendInput {
+  "`always`, `window` or `never`."
   lend: String!
 }
 
@@ -67,13 +69,13 @@ type CiRuns {
 }
 
 type CiRunsRun {
-  id: Float!
+  id: Int!
   owner: String!
   repo: String!
   private: Boolean!
   workflowFile: String!
   workflowName: String!
-  number: Float!
+  number: Int!
   event: String!
   sha: String!
   gitRef: String!
@@ -97,13 +99,13 @@ type CiRunDetail {
   jobs: [CiJob!]!
   artifacts: [CiArtifact!]!
   canChange: Boolean!
-  id: Float!
+  id: Int!
   owner: String!
   repo: String!
   private: Boolean!
   workflowFile: String!
   workflowName: String!
-  number: Float!
+  number: Int!
   event: String!
   sha: String!
   gitRef: String!
@@ -117,13 +119,13 @@ type CiRunDetail {
 }
 
 type CiJob {
-  id: Float!
-  runId: Float!
+  id: Int!
+  runId: Int!
   jobKey: String!
   name: String!
   matrix: JSON!
   state: String!
-  "`box`: this box's runner. `mesh`: any box of the mesh."
+  "`box`: this box's runner. `mesh`: any box of the mesh. `desktop:<computer>`: that LosOS Desktop computer. Empty for a job that was never placed."
   placement: String!
   runner: String!
   exitCode: Float
@@ -136,28 +138,30 @@ type CiJob {
 }
 
 type CiArtifact {
-  job: Float!
+  job: Int!
   name: String!
-  size: Float!
+  size: Int!
 }
 
 type CiRunCancel {
-  id: Float!
+  id: Int!
 }
 
 type CiRunRerun {
-  id: Float!
+  id: Int!
 }
 
 type CiLog {
   state: String!
-  from: Float!
-  next: Float!
+  from: Int!
+  next: Int!
   text: String!
 }
 
 type CiWorkflows {
-  ref: String
+  "The full name of the branch or tag."
+  ref: String!
+  "Its commit, when it has one."
   sha: String
   canRun: Boolean!
   workflows: [CiWorkflowsWorkflow!]!
@@ -169,12 +173,14 @@ type CiWorkflowsWorkflow {
 }
 
 type CiDispatch {
-  id: Float!
+  id: Int!
 }
 
 input CiDispatchInput {
   owner: String!
   repo: String!
+  "The path of the workflow's file."
   workflow: String!
-  ref: String!
+  "The branch or tag, the default branch when left out."
+  ref: String
 }
