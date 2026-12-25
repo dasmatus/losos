@@ -1,0 +1,32 @@
+{
+  "backend/hivemind-server/src/control.rs": {
+    "open-field": 3
+  },
+  "backend/hivemind-server/src/handshake.rs": {
+    "open-field": 3
+  },
+  "backend/hivemind-server/src/hello.rs": {
+    "open-field": 4
+  },
+  "backend/hivemind-server/src/index.rs": {
+    "open-field": 2
+  },
+  "backend/hivemind-server/src/link.rs": {
+    "open-field": 3
+  },
+  "backend/hivemind-server/src/pair_link.rs": {
+    "open-field": 3
+  },
+  "backend/hivemind-server/src/pairing.rs": {
+    "open-field": 5
+  },
+  "backend/hivemind-server/src/peers.rs": {
+    "open-field": 3
+  },
+  "backend/hivemind-server/src/serve.rs": {
+    "open-field": 3
+  },
+  "backend/hivemind-server/src/service.rs": {
+    "open-field": 9
+  }
+}

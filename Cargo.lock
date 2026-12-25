@@ -6736,6 +6736,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "losos-docker-ports"
+version = "0.1.0"
+dependencies = [
+ "serde_json",
+ "signal-hook",
+]
+
+[[package]]
 name = "losos-edge-path"
 version = "0.1.0"
 dependencies = [
@@ -7207,6 +7215,10 @@ dependencies = [
 [[package]]
 name = "losos-search-core"
 version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "unicode-normalization",
+]
 
 [[package]]
 name = "losos-sheets-core"

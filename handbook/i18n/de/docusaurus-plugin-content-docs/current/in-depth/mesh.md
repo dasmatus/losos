@@ -44,9 +44,9 @@ eigenen Dienste niemals offline nehmen. Halte sie getrennt.
 :::
 
 Eine Box kann im LAN ohne Edge-Gateway einen Swarm starten oder ihm beitreten,
-über **Einstellungen → Mesh → Docker Swarm** oder die `/api/swarm`-Routen von
-lososd (`GET /api/swarm`, `POST /api/swarm/init`, `/api/swarm/join` und
-`/api/swarm/leave`). Eine edge-verbundene Box holt stattdessen ihr
+über **Einstellungen → Mesh → Docker Swarm** oder die
+[API der Box](../reference/api.md) (`swarmStatus`, `swarmStart`, `swarmJoin` und
+`swarmLeave`). Eine edge-verbundene Box holt stattdessen ihr
 Worker-Join-Token vom Registrar der Edge und tritt dem Manager unter
 `losos.cluster.serverAddr` über `losos-mesh-join` bei.
 
@@ -71,31 +71,31 @@ Fenster in der Zeitzone der Appliance aus.
 
 Edge-geführtes Teilen braucht eine erreichbare Edge. Das Docker-Swarm-Mesh im
 LAN funktioniert auch ohne (siehe oben), aber eine Box ohne erreichbare Edge
-kann Registrar und Markt der Edge nicht nutzen, egal was ihre Schalter sagen,
+kann Registrar und Markt der Edge nicht nutzen, egal wie ihre Schalter stehen,
 deshalb sucht `lososd` alle 20 Sekunden nach einer:
 
 - **im lokalen Netzwerk**, per DNS-SD, ohne Konfiguration. Eine Edge mit
   `losos.edgeGateway.lan.advertise = true` veröffentlicht `_losos-edge._tcp` über
   mDNS mit einem `url=`-Eintrag, der ihre Registrar-API nennt, und die Box
   findet sie über systemd-resolved. Das ist der Standard.
-- **unter einer Adresse, die du setzt**, `losos.edgeGateway.registrarUrl`, nur als
-  freiwillige Vorgabe, wenn die Edge nicht in diesem LAN ist. Standardmäßig
-  leer; einen eingebauten Host gibt es nicht. Die Box prüft sie, ob der
-  Tunnel eingeschaltet ist oder nicht.
+- **unter einer Adresse, die du setzt**, `losos.edgeGateway.registrarUrl`, nur
+  als freiwillige Vorgabe, wenn die Edge nicht in diesem LAN ist. Standardmäßig
+  leer; einen Standard-Host gibt es nicht. Die Box prüft sie, ob der Tunnel
+  eingeschaltet ist oder nicht.
 
 Ein Kandidat zählt erst, wenn sein `/health` antwortet. Mehrere können
 gleichzeitig erreichbar sein, etwa die Edge einer Firma im LAN und die
-öffentliche über das Internet. `GET /api/edge` listet sie alle auf, LAN
-zuerst, und der Bereich Mesh zeigt sie wie eine WLAN-Liste: das verbundene
-Edge-Gateway oben mit Häkchen, darunter **Verfügbar in diesem Netzwerk**
-für die übrigen, oder "Suche nach Edge-Gateways…" samt dem, wann zuletzt
-gesucht wurde. Die Liste ändert sich, wenn Gateways erscheinen oder
-verschwinden. Teilen ist erlaubt, solange irgendeine davon antwortet. Die
-eigene Festplatte einer Box zu vergrößern braucht überhaupt keine Edge, ein
-LAN-Swarm auch nicht. Eine Edge braucht es weiterhin für den Internet-Tunnel
-und edge-geführtes Teilen. In einem LAN ohne Internet ist diese Edge ein
-ständig eingeschalteter PC mit dem Edge-Modul, siehe [Edge-Gateway, Edge
-im selben LAN](/in-depth/master-proxy.md#edge-on-the-same-lan).
+öffentliche über das Internet. `GET /api/edge` listet sie alle auf, LAN zuerst,
+und der Bereich Mesh zeigt sie als Liste: das verbundene Edge-Gateway oben mit
+Häkchen, darunter **Verfügbar in diesem Netzwerk** für die übrigen, oder "Suche
+nach Edge-Gateways…" samt dem, wann zuletzt gesucht wurde. Die Liste ändert
+sich, wenn Gateways erscheinen oder verschwinden. Teilen ist erlaubt, solange
+irgendeine davon antwortet. Die eigene Festplatte einer Box zu vergrößern
+braucht überhaupt keine Edge, ein LAN-Swarm auch nicht. Eine Edge braucht es
+weiterhin für den Internet-Tunnel und edge-geführtes Teilen. In einem LAN ohne
+Internet ist diese Edge ein ständig eingeschalteter PC mit dem Edge-Modul,
+siehe [Edge-Gateway, Edge im selben
+LAN](/in-depth/master-proxy.md#edge-on-the-same-lan).
 
 ![Der Bereich Mesh sucht nach Edge-Gateways.](@site/docs/img/mesh-searching-de.png)
 
@@ -116,27 +116,28 @@ Pause zurück: Schaltest du das Teilen in der Zwischenzeit ein oder aus,
 bleibt deine Wahl. `losos.edgeGateway.pauseSharingAfter` legt die Wartezeit in
 Sekunden fest, `0` schaltet die Pause ab.
 
-Eine Edge zu finden und ihr Geld anzuvertrauen sind zwei verschiedene
-Fragen. Jede Edge, die antwortet, öffnet das Teilen. Handel auf dem Market
-ist nur über eine **offizielle** Edge erlaubt, ein Gateway, das die Prüfung
-der Box besteht: den Pass, den sein Betreiber signiert hat, ein TPM, das
-zeigt, dass ein veröffentlichtes LosOS-Edge-Gateway-Image unverändert gestartet
-ist, und die Gebührenadressen von LosOS. Die Box prüft das bei jedem Scan.
-Die Zeile jeder Edge trägt neben ihrem Namen ein Zeichen, einen Haken für ein
-geprüftes Edge-Gateway und eine Warnung für jede andere Edge. Der Tooltip der Warnung listet auf,
-was diese Edge für diese Box nicht tun kann: auf dem Market kaufen sowie den
-freien Speicher und die Rechenleistung dieser Box verkaufen. Die eigene Edge
-einer Firma trägt die Warnung, und das ist kein Fehler. Siehe [Edge-Gateway,
-offizielle Edges](/in-depth/master-proxy.md#official-edges).
+Für das Teilen und für den Handel prüft die Box Verschiedenes. Für das Teilen
+genügt jede Edge, die antwortet. Handel auf dem Market ist nur über eine **offizielle**
+Edge erlaubt, ein Gateway, das die Prüfung der Box besteht: den Pass, den sein
+Betreiber signiert hat, ein TPM, das zeigt, dass ein veröffentlichtes
+LosOS-Edge-Gateway-Image unverändert gestartet ist, und die Gebührenadressen
+von LosOS. Die Box prüft das bei jedem Scan. Die Zeile jeder Edge hat neben
+ihrem Namen ein Zeichen, einen Haken für ein geprüftes Edge-Gateway und eine
+Warnung für jede andere Edge. Der Tooltip der Warnung listet auf, was diese
+Edge für diese Box nicht tun kann: auf dem Market kaufen sowie den freien
+Speicher und die Rechenleistung dieser Box verkaufen. Die eigene Edge einer
+Firma hat die Warnung, und das ist kein Fehler. Siehe [Edge-Gateway, offizielle
+Edges](/in-depth/master-proxy.md#official-edges).
 
 :::note[Auf virtuellen Maschinen ausprobieren]
 `nix/demo/edge-lan/run.ts` bootet zwei Boxen und eine Edge in einem virtuellen
-Netzwerk und geht genau das in der Reihenfolge der Prüfliste durch
+Netzwerk und testet genau das in der Reihenfolge der Prüfliste
 (`nix/demo/edge-lan/CHECKLIST.md`). Zuerst ganz ohne Edge: nichts gefunden,
-Teilen abgelehnt, lokale Nutzung intakt, ein Neustart ändert nichts. Dann mit
-eingeschalteter Edge: auf beiden Boxen innerhalb eines Scans gefunden,
-erlaubt, Edge weg, abgelehnt, wieder da. `bun nix/demo/edge-lan/record-driver.ts` zeichnet
-denselben Durchlauf aus der Admin-Oberfläche der Boxen auf.
+Teilen abgelehnt, lokale Nutzung funktioniert weiter, ein Neustart ändert
+nichts. Dann mit eingeschalteter Edge: auf beiden Boxen innerhalb eines Scans
+gefunden, erlaubt, Edge weg, abgelehnt, wieder da. `bun
+nix/demo/edge-lan/record-driver.ts` zeichnet denselben Durchlauf aus der
+Admin-Oberfläche der Boxen auf.
 :::
 
 ## Speicher teilen {#sharing-storage}
@@ -174,5 +175,5 @@ Siehe [Marktplatz](/in-depth/market.md).
 Docker Swarm hält seinen Knotenzustand im State-Verzeichnis des Daemons unter
 `/var/lib/losos-docker/notshared`, und das Worker-Join-Token liegt unter
 `/var/secrets/losos-mesh-token`. `/var` steht auf der Persistenzliste, sodass
-die Box über Neustarts hinweg Swarm-Mitglied bleibt; ohne sie würde die Box
-beim nächsten Neustart aus dem Mesh fallen.
+die Box über Neustarts hinweg Swarm-Mitglied bleibt; ohne sie wäre die Box nach
+dem nächsten Neustart kein Mitglied mehr.

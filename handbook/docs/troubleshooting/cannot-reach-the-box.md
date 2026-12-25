@@ -9,7 +9,7 @@ slug: /troubleshooting/cannot-reach-the-box
 <div className="losos-symptom">
 
 **What you see:** the browser says the site cannot be reached, the
-connection timed out, or the page spins forever. Nothing on the box
+connection timed out, or the page keeps loading without end. Nothing on the box
 answers.
 
 </div>
@@ -28,8 +28,8 @@ answers.
    or from the internet gets **403** on purpose.
 3. **The banner says "No network address yet."** Plug the Ethernet cable in,
    or move it to a different port on the router. The box has no Wi-Fi setup.
-   The screen updates on its own once the cable carries a link.
-4. **No banner, black screen.** Give it two minutes after power-on. If the
+   The screen updates on its own once the cable has a link.
+4. **No banner, black screen.** Wait two minutes after power-on. If the
    screen stays black, check the power light and the monitor input. A text
    login prompt instead of the banner is the one state the nightly restart
    repairs. Wait for 00:07, or pull the power.

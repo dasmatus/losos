@@ -23,19 +23,19 @@ installiert, und nur dieser Rechner erreicht die VMs.
 
 ## Was das Skript tut \{#what-the-script-does}
 
-Zuerst sieht es sich den Rechner an: Linux auf x86_64, KVM, Prozessoren,
+Zuerst prüft es den Rechner: Linux auf x86_64, KVM, Prozessoren,
 Arbeitsspeicher, freier Plattenplatz und Nix. Dann schreibt es ein zweites
 Skript, `stage2.sh` im Demo-Ordner, mit dem Gefundenen am Anfang, und
 startet es. Das zweite Skript baut oder lädt alles und startet die VMs.
 Später lässt es sich auch allein wieder starten.
 
 Die Demo gibt es in zwei Größen, und das Skript wählt die größere, die der
-Rechner tragen kann:
+Rechner ausführen kann:
 
 | | Voll | Leicht |
 | --- | --- | --- |
 | Braucht | KVM, 14 GiB Arbeitsspeicher, 60 GB freien Platz | 6 GiB Arbeitsspeicher, 15 GB freien Platz |
-| Die Boxen | vom Installations-ISO installiert, mit LosOS Cloud | die Admin-Seiten und die Teile, die mit der Edge sprechen |
+| Die Boxen | vom Installations-ISO installiert, mit LosOS Cloud | die Admin-Seiten und die Teile, die sich mit der Edge verbinden |
 | Die Edge | eine Edge-VM, die auch der Router des Netzes ist | das [Edge-Gateway](../in-depth/edge-federation.md) |
 | Dauer | etwa eine halbe Stunde mit KVM | etwa 15 Minuten, mit oder ohne KVM, nach dem ersten Bauen |
 
@@ -52,12 +52,12 @@ Beispiel `... | bun run - --light`.
 3. Die Edge veröffentlicht beide Boxen unter ihren öffentlichen Namen, mit
    je einem Tunnel.
 4. Box A öffnet Box B über die Edge unter ihrem öffentlichen Namen, und Box
-   B öffnet Box A. Die Admin-Seiten werden auf diesem Weg abgelehnt. Sie
+   B öffnet Box A. Die Admin-Seiten werden über die Edge abgelehnt. Sie
    bleiben im lokalen Netz.
 5. Beide Besitzer erlauben der Edge, ihre Box zu verwalten, und die eigene
    Seite der Edge zeigt beide.
 6. Mit der Edge in Reichweite nehmen beide Boxen das Teilen ihrer Platte an.
-7. Die Edge wird ausgeschaltet. Beide Boxen bemerken es, schließen ihre
+7. Die Edge wird ausgeschaltet. Beide Boxen erkennen es, schließen ihre
    Tunnel, lehnen das Teilen wieder ab, und jede bedient weiter ihr eigenes
    Netz.
 
@@ -67,7 +67,7 @@ Mesh-Seite jeder Box und die Seite der Edge zu öffnen sind.
 
 ## Die offizielle Edge \{#the-official-edge}
 
-Die Boxen kennen neben der Edge der Demo noch eine:
+Die Boxen haben neben der Edge der Demo die Adresse einer weiteren:
 `https://losos-edge.onrender.com`, eine öffentliche Edge, die nur für Demos
 läuft. Eine Box beantwortet damit die Frage, ob es eine Edge gibt, über die
 sie teilen könnte. Ist der Rechner online, erscheinen die Ablehnungen aus den
@@ -79,19 +79,19 @@ curl -fsSL https://raw.githubusercontent.com/dasmatus/losos/main/nix/demo/box-ed
 
 `--edge` nimmt auch die Adresse einer anderen Edge. Die öffentliche Edge
 veröffentlicht keine Box: Sie hat keinen Tunnel, kein Mesh und keinen Markt,
-und die Edge im eigenen Netz der Boxen hat immer Vorrang. Sie schläft, wenn
-niemand sie benutzt, daher finden die Boxen sie manchmal erst nach einer
-Minute. Die Images kennen die Adresse ab der ersten Version nach 0.8.0.
-Ältere ignorieren sie.
+und die Edge im eigenen Netz der Boxen hat immer Vorrang. Die öffentliche Edge
+stoppt, wenn niemand sie benutzt, und startet bei Bedarf wieder, daher finden
+die Boxen sie manchmal erst nach einer Minute. Die Images enthalten die Adresse
+ab der ersten Version nach 0.8.0. Ältere ignorieren sie.
 
-Für eine echte Box, die diese Edge kennt, bauen Sie das Installationsmedium
+Für eine echte Box mit der Adresse dieser Edge bauen Sie das Installationsmedium
 für Demos:
 
 ```sh
 nix build .#nixosConfigurations.iso-demo.config.system.build.isoImage
 ```
 
-## Die Boxen beim Namen öffnen \{#open-the-boxes-by-name}
+## Die Boxen über ihren Namen öffnen \{#open-the-boxes-by-name}
 
 Die VMs antworten über mDNS für `boxa.local`, `boxb.local` und
 `edge.local`, aber nur in ihrem eigenen Netz. Das Skript prüft, ob dieser
@@ -105,11 +105,11 @@ curl -fsSL https://raw.githubusercontent.com/dasmatus/losos/main/nix/demo/box-ed
 
 Es legt ein Netzwerkgerät an, `vde-tap77`, das diesen Rechner ins Netz der
 VMs bringt. Nur dieser Schritt braucht root, über `sudo`, `doas` oder
-`run0`, je nachdem, was der Rechner hat. Der Responder hier hört
-dann die VMs, und ein Browser öffnet `http://boxa.local/` wie eine Box in
-einem echten Netz. `bash ~/.local/share/losos-demo/stage2.sh host-mdns-off`
-entfernt das Gerät. Löst ein Name nicht auf, verwirft die Firewall
-vielleicht UDP-Port 5353 auf diesem Gerät.
+`run0`, je nachdem, was der Rechner hat. Der Responder hier empfängt dann die
+Ankündigungen der VMs, und ein Browser öffnet `http://boxa.local/` wie eine Box
+in einem echten Netz. `bash ~/.local/share/losos-demo/stage2.sh host-mdns-off`
+entfernt das Gerät. Löst ein Name nicht auf, verwirft die Firewall vielleicht
+UDP-Port 5353 auf diesem Gerät.
 
 ## Was anders ist als im echten Einsatz \{#how-it-differs-from-a-real-setup}
 

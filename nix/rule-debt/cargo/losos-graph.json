@@ -1,0 +1,29 @@
+{
+  "backend/graph/src/answer.rs": {
+    "open-field": 2
+  },
+  "backend/graph/src/builder.rs": {
+    "open-field": 1
+  },
+  "backend/graph/src/field.rs": {
+    "open-field": 3
+  },
+  "backend/graph/src/fit.rs": {
+    "open-field": 3
+  },
+  "backend/graph/src/operation.rs": {
+    "open-field": 3
+  },
+  "backend/graph/src/request.rs": {
+    "open-field": 3
+  },
+  "backend/graph/src/route.rs": {
+    "open-field": 7
+  },
+  "backend/graph/src/schema.rs": {
+    "open-field": 1
+  },
+  "backend/graph/src/size.rs": {
+    "open-field": 4
+  }
+}

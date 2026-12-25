@@ -91,12 +91,7 @@ impl Store {
         Self::migrate(conn)
     }
 
-    #[cfg(test)]
-    pub(crate) fn in_memory() -> anyhow::Result<Store> {
-        Self::migrate(Connection::open_in_memory()?)
-    }
-
-    fn migrate(mut conn: Connection) -> anyhow::Result<Store> {
+    pub(super) fn migrate(mut conn: Connection) -> anyhow::Result<Store> {
         conn.pragma_update("foreign_keys", true)?;
         let have: i64 = conn.pragma_query_value("user_version", |row| row.get(0))?;
         let have = usize::try_from(have).unwrap_or(0);

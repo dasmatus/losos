@@ -17,7 +17,7 @@ uploads to LosOS Cloud fail; an Apply or the nightly update fails.
 
 ## Why a full disk is worse here than on a laptop \{#why-it-matters-more-than-on-a-laptop}
 
-The box's own software lives on the same volume as your files. Each update
+The box's own software is stored on the same volume as your files. Each update
 adds a version, and the clean-up at 04:30 removes versions older than 14
 days. A full disk therefore blocks the one thing that repairs the box, so
 act before **Out of room**.
@@ -27,9 +27,9 @@ act before **Out of room**.
 ![Use the reserve, the first thing to try: the dialog says how much room it adds.](../img/storage-use-reserve.png)
 
 1. **Claim the reserve.** Storage pane → **Use the reserve**. The installer
-   held back 10 % of the disk for this. Claiming it takes a minute and
-   needs no restart. See [Disk growth](../manual/disk-growth).
-2. **Empty the trash in LosOS Cloud.** Deleted files sit in "Deleted files"
+   reserved 10 % of the disk for this. Claiming it takes a minute and needs no
+   restart. See [Disk growth](../manual/disk-growth).
+2. **Empty the trash in LosOS Cloud.** Deleted files stay in "Deleted files"
    for 30 days and still take room. Photos app thumbnails and old file
    versions, under "Versions" in a file's sidebar, add up too.
 3. **Wait a night.** The 04:30 clean-up deletes old system versions. If the
@@ -37,9 +37,9 @@ act before **Out of room**.
    several gigabytes.
 4. **Move data off** with the desktop client or by downloading from LosOS
    Cloud, then delete it there.
-5. **Share less.** A box that lends room to the mesh, with Storage mode set
-   to shared, holds copies for other boxes. Turning sharing off returns that
-   room once the pool has re-replicated.
+5. **Share less.** A box that shares room with the mesh, with Storage mode set
+   to shared, holds copies for other boxes. Turning sharing off frees that room
+   once the pool has re-replicated.
 6. **Add a disk** or reinstall onto a bigger one. See [Disk growth](../manual/disk-growth).
 
 ## The Storage pane does not report a size

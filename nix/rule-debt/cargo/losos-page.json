@@ -1,0 +1,29 @@
+{
+  "backend/plugins/page/src/forum/mod.rs": {
+    "open-field": 46
+  },
+  "backend/plugins/page/src/i18n.rs": {
+    "open-field": 1
+  },
+  "backend/plugins/page/src/language_picker.rs": {
+    "open-field": 2
+  },
+  "backend/plugins/page/src/logs.rs": {
+    "open-field": 21
+  },
+  "backend/plugins/page/src/nav/me.rs": {
+    "open-field": 13
+  },
+  "backend/plugins/page/src/person_menu.rs": {
+    "open-field": 3
+  },
+  "backend/plugins/page/src/shell.rs": {
+    "open-field": 35
+  },
+  "backend/plugins/page/src/sidebar.rs": {
+    "open-field": 1
+  },
+  "backend/plugins/page/src/ui.rs": {
+    "open-field": 3
+  }
+}

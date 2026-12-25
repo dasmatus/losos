@@ -23,12 +23,6 @@ impl Store {
         Ok(db.transaction_with_behavior(TransactionBehavior::Immediate)?)
     }
 
-    /// A store that lives only as long as the process, for tests.
-    #[cfg(test)]
-    pub(crate) fn memory() -> Result<Store> {
-        Store::init(Connection::open_in_memory()?)
-    }
-
     pub(super) fn init(mut conn: Connection) -> Result<Store> {
         conn.execute_batch("PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON;")?;
         let have: i64 = conn.query_row("PRAGMA user_version", [], |r| r.get(0))?;
@@ -113,3 +107,6 @@ impl Store {
 
     // ── categories ───────────────────────────────────────────────────────
 }
+
+#[cfg(test)]
+mod memory;

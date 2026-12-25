@@ -1,0 +1,64 @@
+{
+  "backend/volumes/src/block.rs": {
+    "open-field": 4
+  },
+  "backend/volumes/src/copying.rs": {
+    "open-field": 2
+  },
+  "backend/volumes/src/device.rs": {
+    "open-field": 4
+  },
+  "backend/volumes/src/docker.rs": {
+    "open-field": 1
+  },
+  "backend/volumes/src/held.rs": {
+    "open-field": 4
+  },
+  "backend/volumes/src/kept.rs": {
+    "open-field": 7
+  },
+  "backend/volumes/src/message.rs": {
+    "open-field": 6
+  },
+  "backend/volumes/src/mounts.rs": {
+    "open-field": 12
+  },
+  "backend/volumes/src/naming.rs": {
+    "open-field": 1
+  },
+  "backend/volumes/src/nbd_hello.rs": {
+    "open-field": 1
+  },
+  "backend/volumes/src/options.rs": {
+    "open-field": 2
+  },
+  "backend/volumes/src/placing.rs": {
+    "open-field": 3
+  },
+  "backend/volumes/src/plugin.rs": {
+    "open-field": 2
+  },
+  "backend/volumes/src/record.rs": {
+    "inline-test": 1,
+    "open-field": 4
+  },
+  "backend/volumes/src/room.rs": {
+    "inline-test": 1,
+    "open-field": 1
+  },
+  "backend/volumes/src/shelf.rs": {
+    "open-field": 7
+  },
+  "backend/volumes/src/state.rs": {
+    "open-field": 10
+  },
+  "backend/volumes/src/store.rs": {
+    "open-field": 5
+  },
+  "backend/volumes/src/survey.rs": {
+    "open-field": 15
+  },
+  "backend/volumes/src/writer.rs": {
+    "open-field": 15
+  }
+}

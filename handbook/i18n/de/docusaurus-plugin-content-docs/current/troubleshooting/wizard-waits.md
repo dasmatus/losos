@@ -30,9 +30,9 @@ Die Seite prüft alle paar Sekunden und macht von selbst weiter.
    `"ready": false` steht, nennt das Feld `waitingFor`, worauf die Box
    wartet.
 2. **Nach fünfzehn Minuten** ziehst du den Stecker, um die Box neu zu
-   starten, und öffnest den Assistenten wieder. Der erste Start von LosOS
-   Cloud lässt sich neu anstoßen.
-3. **Eine Box, die auch nach einem Neustart nie so weit kommt**, hat selten
+   starten, und öffnest den Assistenten wieder. Der erste Start von LosOS Cloud
+   lässt sich wiederholen.
+3. **Eine Box, die auch nach einem Neustart weiter wartet**, hat selten
    ein Netzwerkproblem, denn sie lädt nichts herunter und alles liegt auf
    der Box. Meist ist die Festplatte voll oder die Installation
    fehlgeschlagen. Prüf den Bereich Speicher, wenn die Admin-Seiten
@@ -42,5 +42,5 @@ Die Seite prüft alle paar Sekunden und macht von selbst weiter.
 
 Builds von vor dem 6. Oktober 2026 konnten das Feld auf „starting“ stehen
 lassen, nachdem LosOS Cloud schon bereit war. Pull Request #62 hat das
-behoben. Wenn du die Seite neu lädst und es direkt weitergeht, warst du
-davon betroffen.
+behoben. Wenn du die Seite neu lädst und es sofort weitergeht, hatte deine Box
+diesen Fehler.

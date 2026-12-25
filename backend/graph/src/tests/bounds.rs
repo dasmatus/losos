@@ -79,3 +79,14 @@ async fn an_answer_that_is_too_large_is_one_refusal() {
     let spelled = Recorder::new(200, disks("\u{1}")).ask(ask, json!({})).await;
     assert_eq!(spelled["errors"].as_array().unwrap().len(), 1);
 }
+
+#[tokio::test]
+async fn a_request_with_a_mistake_in_every_field_gets_a_short_list() {
+    let mistakes: Vec<String> = (0..3_000).map(|nth| format!("wrong{nth}")).collect();
+    let recorder = Recorder::new(200, json!({ "mode": "a" }));
+    let answer = recorder
+        .ask(&format!("{{ {} }}", mistakes.join(" ")), json!({}))
+        .await;
+    assert_eq!(answer["errors"].as_array().unwrap().len(), 100);
+    assert!(recorder.calls.lock().unwrap().is_empty());
+}

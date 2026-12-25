@@ -27,9 +27,9 @@ opravuje, takže konajte skôr, než sa objaví **Nie je miesto**.
 
 ![Použitie rezervy, to prvé, čo treba skúsiť: dialóg uvádza, koľko miesta pridá.](@site/docs/img/storage-use-reserve-sk.png)
 
-1. **Zaberte rezervu.** Panel Úložisko → **Použiť rezervu**. Inštalátor na
-   to odložil 10 % disku. Zabratie trvá minútu a nepotrebuje reštart.
-   Pozrite [Zväčšenie disku](../manual/disk-growth).
+1. **Zaberte rezervu.** Panel Úložisko → **Použiť rezervu**. Inštalátor na to
+   vyhradil 10 % disku. Zabratie trvá minútu a nepotrebuje reštart. Pozrite
+   [Zväčšenie disku](../manual/disk-growth).
 2. **Vyprázdnite kôš v LosOS Cloud.** Odstránené súbory zostávajú
    v „Vymazané súbory“ 30 dní a stále zaberajú miesto. Náhľady aplikácie
    Fotky a staré verzie súborov (karta „Verzie“ v bočnom paneli súboru) sa
@@ -39,9 +39,9 @@ opravuje, takže konajte skôr, než sa objaví **Nie je miesto**.
    aktualizované, môže ísť o niekoľko gigabajtov.
 4. **Presuňte dáta preč** desktopovým klientom alebo stiahnutím z LosOS
    Cloud a potom ich tam zmažte.
-5. **Zdieľajte menej.** Zariadenie, ktoré požičiava miesto do mesh (režim
+5. **Zdieľajte menej.** Zariadenie, ktoré zdieľa miesto s mesh (režim
    úložiska nastavený na zdieľaný), drží kópie pre iné zariadenia. Vypnutie
-   zdieľania toto miesto vráti, len čo spoločný priestor znova rozloží svoje
+   zdieľania toto miesto uvoľní, len čo spoločný priestor znova rozloží svoje
    repliky.
 6. **Pridajte disk** alebo preinštalujte na väčší. Pozrite [Zväčšenie disku](../manual/disk-growth).
 
