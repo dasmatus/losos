@@ -4,7 +4,7 @@
 use super::{field_letter, json_value, table, Field, Store};
 use crate::cloud::convert::Unsigned;
 use formulas::Formulas;
-use rusqlite::types::Value as Sql;
+use losos_db::Value as Sql;
 use serde_json::{json, Value};
 use std::collections::BTreeMap;
 
