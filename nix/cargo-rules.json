@@ -1575,7 +1575,7 @@
       "long-doc-comment": 1
     },
     "backend/src/store.rs": {
-      "constant": 5,
+      "constant": 3,
       "free-function": 45,
       "long-doc-comment": 1,
       "short-name": 11

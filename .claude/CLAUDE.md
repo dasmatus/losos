@@ -492,8 +492,8 @@ one hash, `installFor "<package>"`, the `nodeModules` passthru); `nix/tests/admi
   graded. No-gos are a guard, not a prompt alone: no sudo/shell, no
   market or storage trades, nothing on disk in `notshared`'s
   directories. `losos-mcp` (`backend/src/bin/losos-mcp.rs`) exposes the
-  box's features as one stateless MCP server (JSON-RPC over stdio, one
-  HTTP call per tool, `LOSOS_MCP_TOKEN`); web search and browser
+  box's features as one stateless MCP server (JSON-RPC over stdio, each
+  tool a field of `/api/graphql`, `LOSOS_MCP_TOKEN`); web search and browser
   actions go through native tool calling on the self-hosted Unsloth
   endpoint; queries stay local, nothing confidential leaves the box.
 - `ci.nix` + `backend/src/ci/` (`losos-ci`, page at `/ci`): Mesh CI, the
