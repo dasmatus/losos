@@ -139,10 +139,7 @@ impl Answer {
         let own = own.and_then(|code| u16::try_from(code).ok());
         body.insert(
             "error".into(),
-            error
-                .get_mut("message")
-                .map(Value::take)
-                .unwrap_or_default(),
+            error.get_mut("message").map_or(Value::Null, Value::take),
         );
         Answer {
             // An error without a status is the API's own: the question is wrong.
