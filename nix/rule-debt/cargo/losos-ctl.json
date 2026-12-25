@@ -324,32 +324,20 @@
   "backend/src/fake.rs": {
     "open-field": 88
   },
-  "backend/src/forge/auth.rs": {
-    "open-field": 2
-  },
   "backend/src/forge/chat_room.rs": {
     "inline-test": 1
   },
-  "backend/src/forge/code.rs": {
+  "backend/src/forge/db.rs": {
     "inline-test": 1
   },
-  "backend/src/forge/db.rs": {
-    "inline-test": 1,
-    "open-field": 98
-  },
   "backend/src/forge/events.rs": {
-    "inline-test": 1,
-    "open-field": 7
+    "inline-test": 1
   },
   "backend/src/forge/fail.rs": {
     "inline-test": 1,
     "open-field": 2
   },
   "backend/src/forge/gitcmd.rs": {
-    "inline-test": 1,
-    "open-field": 28
-  },
-  "backend/src/forge/gitcmd/file_change.rs": {
     "open-field": 3
   },
   "backend/src/forge/matrix.rs": {
@@ -359,47 +347,30 @@
   "backend/src/forge/mod.rs": {
     "open-field": 9
   },
-  "backend/src/forge/names.rs": {
-    "inline-test": 1
+  "backend/src/forge/pulls/asked.rs": {
+    "open-field": 5
   },
-  "backend/src/forge/pulls.rs": {
-    "open-field": 9
-  },
-  "backend/src/forge/pulls/merge.rs": {
-    "open-field": 9
-  },
-  "backend/src/forge/reviewer/checks.rs": {
-    "inline-test": 1,
-    "open-field": 4
-  },
-  "backend/src/forge/reviewer/jobs.rs": {
-    "open-field": 15
+  "backend/src/forge/pulls/repository.rs": {
+    "open-field": 2
   },
   "backend/src/forge/reviewer/model.rs": {
-    "inline-test": 1,
-    "open-field": 9
-  },
-  "backend/src/forge/reviewer/patch.rs": {
-    "inline-test": 1,
-    "open-field": 9
-  },
-  "backend/src/forge/reviewer/review.rs": {
-    "open-field": 16
+    "open-field": 1
   },
   "backend/src/forge/reviewer/worker.rs": {
     "open-field": 1
   },
   "backend/src/forge/seed.rs": {
-    "inline-test": 1,
-    "open-field": 15
+    "inline-test": 1
+  },
+  "backend/src/forge/seed/on_disk.rs": {
+    "open-field": 3
   },
   "backend/src/forge/server.rs": {
     "inline-test": 1,
     "open-field": 9
   },
   "backend/src/forge/statuses.rs": {
-    "inline-test": 1,
-    "open-field": 11
+    "inline-test": 1
   },
   "backend/src/forge/store/mod.rs": {
     "inline-test": 1,
@@ -415,35 +386,16 @@
     "open-field": 3
   },
   "backend/src/forge/tracker/boards.rs": {
-    "inline-test": 1,
-    "open-field": 6
-  },
-  "backend/src/forge/tracker/ics.rs": {
     "inline-test": 1
   },
   "backend/src/forge/tracker/pull_issue.rs": {
     "open-field": 5
   },
-  "backend/src/forge/tracker/query.rs": {
-    "inline-test": 1,
-    "open-field": 31
-  },
-  "backend/src/forge/tracker/refs.rs": {
-    "inline-test": 1,
-    "open-field": 2
-  },
   "backend/src/forge/tracker/store.rs": {
-    "inline-test": 1,
-    "open-field": 119
+    "inline-test": 1
   },
   "backend/src/forge/tracker/store/change.rs": {
     "open-field": 17
-  },
-  "backend/src/forge/tracker/store/edits.rs": {
-    "open-field": 15
-  },
-  "backend/src/forge/transport.rs": {
-    "inline-test": 1
   },
   "backend/src/forge/transport/speedrun.rs": {
     "inline-test": 1
@@ -451,19 +403,8 @@
   "backend/src/forge/wiki.rs": {
     "inline-test": 1
   },
-  "backend/src/forge/worktrees.rs": {
-    "inline-test": 1
-  },
-  "backend/src/forum/activitypub/actor.rs": {
-    "open-field": 2
-  },
-  "backend/src/forum/activitypub/net.rs": {
-    "open-field": 2
-  },
-  "backend/src/forum/activitypub/sign.rs": {
-    "open-field": 3
-  },
-  "backend/src/forum/mod.rs": {
+  "backend/src/forum/activitypub.rs": {
+    "inline-test": 1,
     "open-field": 2
   },
   "backend/src/forum/server/api.rs": {
@@ -474,9 +415,6 @@
   },
   "backend/src/forum/server/ctx.rs": {
     "open-field": 7
-  },
-  "backend/src/forum/server/forms.rs": {
-    "open-field": 13
   },
   "backend/src/forum/server/given.rs": {
     "open-field": 1
@@ -493,11 +431,8 @@
   "backend/src/forum/store/articles.rs": {
     "inline-test": 1
   },
-  "backend/src/forum/store/person.rs": {
-    "open-field": 5
-  },
   "backend/src/forum/store/types.rs": {
-    "open-field": 53
+    "open-field": 1
   },
   "backend/src/graph.rs": {
     "open-field": 5
@@ -678,9 +613,6 @@
   },
   "backend/src/profiles/page.rs": {
     "open-field": 8
-  },
-  "backend/src/repos_rooms/notice.rs": {
-    "open-field": 3
   },
   "backend/src/room_id.rs": {
     "open-field": 1

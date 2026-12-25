@@ -62,9 +62,9 @@ Sheets formula grammar) are in losos-project/common (`crates/mdx`,
 `crates/sheets-core`) and are taken by git; their browser builds are
 `.#losos-mdx-wasm` and `.#losos-sheets-wasm`.
 
-The Sheets data model, the `.sheets` format and why the local store uses
-SQLite rather than a Turso client are recorded in
-[decision 0002](decisions/0002-sheets-data-model.md).
+The Sheets data model and the `.sheets` format are recorded in
+[decision 0002](decisions/0002-sheets-data-model.md), and the engine the
+workbooks are on in the decision on Turso and rqlite.
 
 ## Where to make a change
 

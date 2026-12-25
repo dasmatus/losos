@@ -13,7 +13,7 @@ import { draw, parse, type Ctx } from "./markdown-html";
  * are unwrapped. A link goes only to http(s), mailto or a path on the box.
  * Given the keys of the tracker's projects, `LOS-12` becomes a link to
  * that issue and `@eva` is set apart, as LosOS Repos reads them
- * (backend/src/forge/tracker/refs.rs). */
+ * (backend/forge-core/src/tracker/refs). */
 
 export function Markdown({
   source,
