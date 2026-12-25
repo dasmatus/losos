@@ -826,21 +826,31 @@ one hash, `installFor "<package>"`, the `nodeModules` passthru); `nix/tests/admi
   at a time, and the edge keeps it unencrypted.
   `nix/tests/cloud-image.nix` boots an edge and a box for it.
   `nix/tests/swarm-machines.nix` boots one and tries to get out of it.
-- T3 Code (`modules/t3code.nix`, `modules/t3code/`, `losos.t3code.*`, off by
-  default): the same runner for the owner's own machines, `losos.t3code.machines`
-  of them, each a unit `losos-t3code-<n>` that is a `docker run` on
-  docker-mesh and not a Swarm service, since a worker cannot make one. Needs
-  `vmHost` and the mesh, and an edge in reach to be turned on
-  (`backend/edge-core/src/edge_only.rs`, 409 `edgeRequired`). The guest is Debian 13's cloud image, fetched at the
-  first start, whose cloud-init runs `npx t3 connect` as `coder`; Codex and
-  OpenCode come on a read-only disk (`modules/t3code/tools.nix`), and Claude
-  Code, which LosOS may not carry, is downloaded at each boot. The runner
-  gets no `port`, so nothing reaches in. The sign-in code is on the guest's
-  console: it stays in Docker's log and the unit's stdout is null, or it
-  would be in the journal. `backend/plugins/t3code` (`/api/t3code`) reads it
-  there, takes only `XXXX-XXXX` from the untrusted guest and makes the URL
-  itself, and deletes the disk of a machine no longer configured; nothing
-  else ever does. `nix/tests/t3code.nix` boots two with a stand-in guest.
+- T3 Code (`losos.t3code.*` on a box, `losos.edgeGateway.t3code` on its edge,
+  both off by default): one T3 Code for a person's boxes, on the edge, signed
+  in once; its agents run in one virtual machine per box. The operator names
+  the boxes, which must all be one person's. On the edge `modules/edge-t3code/`
+  runs T3, fetched from npm at its first start (its package holds Anthropic's
+  SDK, which is not free: never a flake output). T3 starts `losos-t3-shim`
+  (`backend/t3-agent`) for `codex`, `claude` or `opencode`; the registrar's
+  door (`edge/registrar/src/t3code/`, a unix socket) picks the least busy box
+  and joins the shim to `losos-t3-worker` in that box's machine, which runs the
+  agent. Both keep the project's files in step, and the edge's copy counts
+  (`backend/t3-core`, `no_std`). A box needs `vmHost`, the mesh and, to turn it
+  on, an edge in reach (`backend/edge-core/src/edge_only.rs`, 409
+  `edgeRequired`). Its machine is the unit `losos-t3code-machine`, a `docker
+  run` on docker-mesh and not a Swarm service, since a worker cannot make one:
+  port 22350 on loopback, for the tunnel only. The guest is Debian 13's cloud
+  image; Codex, OpenCode and the worker come on a read-only disk
+  (`modules/t3code/tools.nix`), Claude Code, which LosOS may not carry, from
+  npm at each boot. The worker is root and holds a secret made from the box's
+  token (`secret.nix`); the agents are `coder` with no sudo, or one could read
+  it and pass for the edge. `backend/plugins/t3code` (`/api/t3code`) says how
+  the machine stands and deletes its disk once T3 Code is off; nothing else
+  ever does. lososd itself asks the edge for its state and sign-in code
+  (`backend/src/t3code_edge.rs`, `/api/t3code/edge`): no plugin gets the box's
+  token. `nix/tests/t3code.nix` boots a box with a stand-in guest,
+  `nix/tests/t3code-edge.nix` an edge and two boxes.
 - `nix/fast-build.nix`: every Rust binary links with lld and compiles
   through ccache and sccache, in shells and in `nix build` alike.
 - CI is `.github/workflows/ci.yml`, kept in step with `devenv.nix` by hand.

@@ -17,8 +17,12 @@ mod serve;
 mod serve_links;
 mod serve_parts;
 mod storage;
+mod t3code;
 mod usdc;
 mod usdc_chain;
+
+pub use serve_links::EchOpts;
+pub use t3code::T3SecretOpts;
 
 fn arg<'a>(args: &'a [String], flag: &str) -> Option<&'a str> {
     args.iter()
@@ -205,15 +209,8 @@ pub struct ServeOpts {
     /// The ECH key (`crate::ech`): `--ech-key-file FILE --ech-public-name
     /// NAME`. `None` publishes no HTTPS records with an `ech` value.
     pub ech: Option<EchOpts>,
-}
-
-/// `serve --ech-key-file FILE --ech-public-name NAME`.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct EchOpts {
-    /// RFC 9934 PEM, made on the first start, read by the TLS front.
-    pub key_file: String,
-    /// The name the outer handshake shows: the edge's own domain.
-    pub public_name: String,
+    /// T3 Code (`crate::t3code`). `None` unless `--t3code-socket` was given.
+    pub t3code: Option<crate::t3code::T3Opts>,
 }
 
 /// `serve --manage-key-file FILE [--manage-ui DIR] [--manage-traefik-metrics URL]`.
@@ -408,6 +405,8 @@ pub enum Mode {
     /// missing (`crate::ech`) and print its `ECHConfigList`, before the TLS
     /// front starts.
     EchKey(EchOpts),
+    /// `t3code-secret --token-file FILE`.
+    T3Secret(T3SecretOpts),
 }
 
 /// `enrol` options: the LAN owner's view of the boxes a `--enrol-dir`
@@ -442,6 +441,7 @@ pub fn parse(args: Vec<String>) -> Result<Mode> {
     };
     match mode.as_str() {
         "serve" => ServeOpts::parse(&rest).map(|opts| Mode::Serve(Box::new(opts))),
+        "t3code-secret" => T3SecretOpts::parse(&rest).map(Mode::T3Secret),
         "passport" => parse_passport(&rest).map(Mode::Passport),
         "provision" => parse_provision(&rest),
         "exit-socks" => Ok(Mode::ExitSocks(crate::exit::SocksOpts {

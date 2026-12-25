@@ -1,0 +1,22 @@
+extend type Query {
+  "The T3 Code this edge hosts for the box: its sign-in, and the box's share."
+  t3code: T3Code! @route(is: "POST /t3code", reads: true)
+}
+
+type T3Code {
+  hosted: Boolean!
+  "starting, waiting, connected or failed."
+  state: String!
+  "The sign-in code, while T3 waits for a person to use it."
+  code: String
+  box: T3CodeShare!
+}
+
+"How much of the work the asking box does."
+type T3CodeShare {
+  "The box's last load. Null when it is too old to count."
+  load: Int
+  loadAgeSeconds: Int
+  "The agents that run on it now."
+  sessions: Int!
+}

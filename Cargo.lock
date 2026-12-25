@@ -7385,6 +7385,7 @@ dependencies = [
  "losos-graph",
  "losos-jobs",
  "losos-states",
+ "losos-t3-core",
  "md-5",
  "miette",
  "orchard",
@@ -7505,6 +7506,31 @@ dependencies = [
  "sha2 0.11.3",
  "thiserror 2.0.21",
  "url",
+]
+
+[[package]]
+name = "losos-t3-agent"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "inotify",
+ "losos-registrar",
+ "losos-t3-core",
+ "rustix 1.1.6",
+ "serde",
+ "serde_json",
+ "tokio",
+]
+
+[[package]]
+name = "losos-t3-core"
+version = "0.1.0"
+dependencies = [
+ "hmac 0.13.0",
+ "serde",
+ "serde_json",
+ "sha2 0.11.3",
+ "thiserror 2.0.21",
 ]
 
 [[package]]

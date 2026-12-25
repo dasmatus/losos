@@ -8,19 +8,18 @@ mdx:
 # T3 Code
 
 [T3 Code](https://t3.codes) is an app for working with coding agents such as
-Claude Code and Codex from a browser, a phone or a desktop. The agents run on
-a computer that stays on, and your devices connect to it. Your box can be that
-computer: it runs T3 Code in [virtual machines](virtual-machines.md) of its
-own, and you use them from [app.t3.codes](https://app.t3.codes) or the T3 Code
-apps.
+Claude Code and Codex from a browser, a phone or a desktop. With LosOS it runs
+on your boxes' [edge](mesh.md), where you sign in once. The agents run on the
+boxes, in a [virtual machine](virtual-machines.md) on each, and every new agent
+starts on the least busy one. You use it from
+[app.t3.codes](https://app.t3.codes) or the T3 Code apps.
 
-These machines are yours. They are not on the market, and nobody pays for
-them.
+The machine is yours. It is not on the market, and nobody pays for it.
 
 ## What must be on first
 
-T3 Code runs on the same parts as the box's other virtual machines, so four
-things come first:
+The agents run on the same parts as the box's other virtual machines, so four
+things come first on each box:
 
 1. **An edge.** T3 Code works only through a LosOS [edge](mesh.md). While the
    box finds none, the switch stays grey and Apply refuses to turn T3 Code on.
@@ -31,55 +30,71 @@ things come first:
 4. **Hosting machines.** `losos.vms.host` is on unless you turned it off. You
    find it under **Settings** > **Advanced**.
 
-If one of them is off, no machine runs, and the Machines page says what is
+If one of them is off, the machine does not run, and the Machines page says what is
 missing. The box also needs a processor with virtualisation (VT-x or AMD-V)
 turned on in its firmware settings.
 
 A box that reaches no edge for 10 minutes pauses its sharing by itself. The
-machines are switched off for that time and start again with their disks once
+machine is switched off for that time and starts again with its disk once
 sharing is back.
 
 ## Turning it on
 
-Open **Settings** > **Features**, switch on **T3 Code** and apply the change.
-Then open **Machines** (under **Mesh** in the sidebar). The **T3 Code** group
-there lists each machine and what it is doing:
+1. Whoever runs the edge switches it on there and names the boxes by their ids
+   in `losos.edgeGateway.tenants`:
+
+   ```nix
+   losos.edgeGateway.t3code = {
+     enable = true;
+     boxes = [ "den" "attic" ];
+   };
+   ```
+
+2. On each of those boxes, open **Settings** > **Features**, switch on
+   **T3 Code** and apply the change.
+3. Open **Machines** (under **Mesh** in the sidebar). The **T3 Code** group
+   there has one row for the T3 Code on the edge and one for the machine on
+   this box.
+
+Until the edge has the box on its list, the page says that the edge does not
+host T3 Code for this box yet.
 
 | State | What it means |
 | --- | --- |
-| Starting | The machine is being made or is booting. |
-| Waiting for sign-in | A code is waiting for you. |
-| Connected | The machine is signed in to T3 Connect. |
-| Failed | The machine stopped. The page shows the last thing it said, and the box starts it again. |
+| Starting | It is being made or is booting. |
+| Waiting for sign-in | The T3 Code on the edge has a code waiting for you. |
+| Connected | The T3 Code on the edge is signed in to T3 Connect. |
+| Ready | The machine takes agents. Once the edge is signed in, the row also says how many run here. |
+| Failed | It stopped and is started again. The machine's row shows the last thing it said. |
 | Unavailable | The mesh's Docker does not answer at the moment. |
 
-The first start takes several minutes. The machine downloads Debian 13 from
-`cloud.debian.org`, installs Node.js and Git from Debian, and downloads T3
-Code from the npm registry. None of these come with LosOS, so the box needs a
+The machine's first start takes several minutes. It downloads Debian 13 from
+`cloud.debian.org` and installs Node.js and Git from Debian. The edge downloads
+T3 Code from the npm registry. None of these come with LosOS, so both need a
 working internet connection for this.
 
 ## Signing in
 
-1. Wait until the machine shows a code, such as `BGBW-THGW`.
+1. Wait until **T3 Code on the edge** shows a code, such as `BGBW-THGW`. Every
+   listed box shows the same one.
 2. Choose **Open sign-in**. T3's own page opens in a new tab.
 3. Sign in to your T3 account, check that the code matches and approve it.
 
 A code is valid for 10 minutes. If you miss it, a new one appears by itself
 shortly after.
 
-**Every machine is signed in once, on its own.** It stays signed in when it
-restarts. LosOS does not sign in for you: it only shows you the code, and it
-never sees your T3 password or your account.
+**You sign in once, on any of the boxes, and all of them are signed in.** It
+stays that way when a box or the edge restarts. LosOS does not sign in for you:
+it only shows you the code, and it never sees your T3 password.
 
-T3 Connect limits how many machines one account can link. According to
+T3 Connect limits how many computers one account can link. According to
 [T3's documentation](https://github.com/pingdotgg/t3code/blob/main/docs/user/remote-access.md),
-a free account links up to 3, one with T3 Chat Pro up to 10 and one with T3
-Chat Premier up to 100. Your other computers with T3 Connect count too; phones
-and browsers do not.
+a free account links up to 3. The edge counts as one, however many boxes work
+for it.
 
 ## The agents
 
-Three command line agents are ready in every machine:
+Three command line agents are ready on every box:
 
 | Agent | Where it comes from |
 | --- | --- |
@@ -89,66 +104,89 @@ Three command line agents are ready in every machine:
 
 Claude Code can show up a few minutes after the machine does, and each start
 brings its newest version. Codex and OpenCode get newer with LosOS updates.
-You can also install a version of your own as `coder`: `~/.local/bin` comes
-first.
+A version of your own that an agent installs in `~/.local/bin` comes first.
 
 The agents have accounts of their own. Sign in to Claude Code, Codex or any
-other one inside T3 Code, once on each machine, under **Settings** >
-**Providers** there.
+other one once, in T3 Code under **Settings** > **Providers**. The edge keeps
+the sign-in, so it holds for every box. An agent's own sign-in screen in a
+terminal does not work.
 
-## How many, and how big
+## Where an agent runs
 
-**Number of machines** in the T3 Code group sets how many run, from 1 to 16.
-Each one is a separate computer with its own disk, its own sign-in and its own
-projects. The other sizes are under **Settings** > **Advanced** and hold for
-every machine:
+Each new agent starts on the least busy box: the one with the lowest load for
+its processors, where every agent already running there counts too. A box that
+does not answer within 5 seconds is passed over. **A running agent stays on the
+box it started on**, and as long as it runs, a new session of the same agent in
+the same project goes to that box as well. OpenCode's sessions stay on the box
+they began on.
+
+A restart of the edge ends the agents that are running. Files that had reached
+the edge are kept.
+
+## What is kept where
+
+The edge keeps the T3 Code sign-in, your projects and the folders of the
+agents, with their sign-ins and their history. That copy is the one that
+counts. The machine on the box has a working copy. While an agent runs, changes
+go both ways, and T3 Code sees a changed file before it sees what the agent
+says next.
+
+These are not carried over, and each side makes its own: `node_modules`,
+`target`, `.venv`, `__pycache__`, `.cache` and any folder with a `CACHEDIR.TAG`
+file. The first build on another box therefore starts without them.
+
+## How big the machine is
+
+Each box runs one machine. Its sizes are under **Settings** > **Advanced**:
 
 | Option | Default | Range |
 | --- | --- | --- |
-| `losos.t3code.machines` | 1 | 1 to 16 |
 | `losos.t3code.cpu` | 2 processors | 1 to 16 |
 | `losos.t3code.memoryMiB` | 2048 MiB | 1024 to 65536 |
 | `losos.t3code.diskGiB` | 20 GiB | 10 to 512 |
 
-**A machine takes its whole disk from the box at its first start**, however
+**The machine takes its whole disk from the box at its first start**, however
 little is on it, so it cannot run out of room later. That first start needs
 twice the disk size for a while, because the download lies beside the finished
 disk, and 8 GiB of the box must stay free on top: 48 GiB in all for a disk of
 20 GiB. With less, the machine does not start and tries again every few
-seconds. A new disk size holds for new machines; one that has its disk keeps
-the size it was made with.
+seconds. Once made, the disk keeps its size.
 
-Machines run around the clock, whatever compute window the box has. When the
-box restarts, it switches them off properly and starts them again with it.
+The machine runs around the clock, whatever compute window the box has. When
+the box restarts, it switches the machine off properly and starts it again.
 
 ## What a machine can reach
 
 A machine reaches the internet. It does not reach the box, your home network
-or another machine, and nothing in your home network reaches it. T3 Connect
-works because the machine opens the connection itself, so the box opens no
-port for it.
+or another machine, and nothing in your home network reaches it. The edge gets
+in through the box's own tunnel, and the machine starts an agent only for an
+edge that has proved itself.
 
 This also means that an agent there cannot use LosOS Repos or LosOS Cloud on
 the box. Use a Git host on the internet for the projects you work on.
 
-The user in the machine is `coder`. It may use `sudo` without a password, so
-an agent can install what it needs, inside its machine only.
+The agents run as the user `coder`, who has no password and cannot become
+root.
 
-## Fewer machines, and their disks
+## What to know first
 
-Lowering the number switches off the machines with the highest numbers.
-Turning T3 Code off switches off all of them. Either way **the disks stay**,
-with everything on them. Raise the number or turn T3 Code on again and each
-machine comes back with its disk and its sign-in.
+- **All listed boxes must belong to one person.** Whoever is signed in can run
+  programs in the T3 Code machine of every listed box, and an administrator of
+  any of those boxes sees the sign-in code.
+- Whoever runs the edge can read the projects and the agents' sign-ins kept
+  there, and can start programs in those machines. The machines still reach
+  neither your boxes nor your home network.
+- A listed box has to be connected to this edge itself, not through another
+  one.
 
-A disk that is no longer in use is listed in the **T3 Code** group on the
-Machines page. **Delete** removes it after asking, and that cannot be undone.
-Push your work first. The disk of a machine that is still set to run cannot be
-deleted.
+## Turning it off, and the disk
 
-Your T3 account does not hear of a deleted disk. To free the machine's place
-there, open the account menu in T3 Code, choose **T3 Connect** and then
-**Deregister**.
+Turning T3 Code off switches the machine off. **Its disk stays**: turn T3 Code
+on again and the machine uses it again. Your projects are on the edge, not only
+on this disk.
+
+While T3 Code is off, the **T3 Code** group on the Machines page shows the disk.
+**Delete** removes it after asking, and that cannot be undone.
 
 ## API
 
@@ -156,8 +194,9 @@ On the box, for administrators only:
 
 | Route | Does |
 | --- | --- |
-| `GET /api/t3code` | Whether T3 Code is on, what blocks it (`sharing` or `mesh`), each machine with its state, code and sign-in address, and the numbers of the disks that are kept |
-| `POST /api/t3code/remove` | `{number}`, deletes one kept disk; 409 if that machine is set to run, is still switching off, or has no disk |
+| `GET /api/t3code` | Whether T3 Code is on, what blocks it (`sharing` or `mesh`), the machine's state, and whether a disk is kept |
+| `GET /api/t3code/edge` | How the T3 Code on the edge stands: whether the edge hosts it for this box and if not why (`noEdge`, `notHosted` or `noAnswer`), its state, code and sign-in address, and the number of agents on this box |
+| `POST /api/t3code/remove` | Deletes the kept disk; 409 if T3 Code is on, the machine is still switching off, or there is no disk |
 
-AI tools connected to the box cannot call the first route, because its answer
-holds the sign-in code. The code is not in the box's journal either.
+AI tools connected to the box cannot call `GET /api/t3code/edge`, because its
+answer holds the sign-in code.

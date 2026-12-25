@@ -1,24 +1,22 @@
-# T3 Code on a box (modules/t3code.nix) with the real lososd, its plugin
-# and the shipped runner image. The guest of ./swarm-machines, made to talk
-# as `t3 connect` does, stands in for Debian and T3 Code (t3code/guest.nix).
+# T3 Code's machine on a box (modules/t3code.nix) with the real lososd, its
+# plugin, the shipped runner image and the disk of tools. The guest of
+# ./swarm-machines, made to talk as the worker's unit does, stands in for
+# Debian (t3code/guest.nix). ./t3code-edge.nix has the edge and its agents.
 #
-# `box` is set to two machines; `home` is everything around it: the LAN's
-# router and name server, the host the image comes from, and one on the
-# internet. The test (t3code.py) checks:
+# `home` is everything around the box: the LAN's router and name server, and
+# the host the image comes from. The test (t3code.py) checks:
 #
-#   1. both machines run as containers of their own, as confined as a
-#      rented one, and no port of theirs is open;
-#   2. GET /api/t3code has each one's sign-in code, which is neither in the
-#      journal nor in what Docker shows of the container, and then says
-#      that the machine is connected;
-#   3. with one machine less, that one is switched off by its power button
-#      and its disk is kept until the API deletes it, which it does not do
-#      to the disk of the machine that still runs;
-#   4. with sharing off nothing runs and the API says why; with sharing on
-#      again the machine comes back signed in.
+#   1. the machine is a container as confined as a rented one, its secret is
+#      on its cloud-init disk and nowhere else, and it reaches neither the
+#      box nor the LAN;
+#   2. its port is open to the box's tunnel and shut to the LAN;
+#   3. GET /api/t3code says that it takes agents;
+#   4. with sharing off it does not run and the API says why, and with
+#      sharing on again it is back with the same disk;
+#   5. with T3 Code off its power button switches it off, and the disk is
+#      kept until the API deletes it, which it does not do before that.
 #
-# No nested KVM here, so the guests run in software. They boot three times
-# in all, twice at once.
+# No nested KVM here, so the guest runs in software. It boots twice.
 { pkgs }:
 let
   inherit (pkgs) lib;
@@ -49,10 +47,7 @@ pkgs.testers.runNixOSTest {
 
   nodes.home = {
     networking =
-      wire [
-        "192.168.1.254"
-        "203.0.113.5"
-      ]
+      wire [ "192.168.1.254" ]
       // {
         firewall.enable = false;
       };
@@ -61,10 +56,7 @@ pkgs.testers.runNixOSTest {
       settings = {
         no-resolv = true;
         local = "/test/";
-        host-record = [
-          "images.test,192.168.1.254"
-          "internet.test,203.0.113.5"
-        ];
+        host-record = "images.test,192.168.1.254";
       };
     };
     services.nginx = {
@@ -74,11 +66,6 @@ pkgs.testers.runNixOSTest {
         sslCertificate = "${tls}/cert.pem";
         sslCertificateKey = "${tls}/key.pem";
         locations."= /guest.qcow2".alias = guest;
-      };
-      # A file here is a person who typed a machine's code in.
-      virtualHosts."internet.test" = {
-        default = true;
-        locations."/approved/".root = "/srv";
       };
     };
   };
@@ -104,11 +91,14 @@ pkgs.testers.runNixOSTest {
       cluster.enable = true;
       cluster.nodeName = "t3-box";
       sharingMyStorage = lib.mkDefault true;
-      # No edge here, and sharing must stay as the test sets it.
-      edgeGateway.pauseSharingAfter = 0;
+      # The edge does not answer, and sharing must stay as the test sets it.
+      edgeGateway = {
+        pauseSharingAfter = 0;
+        tokenFile = "/etc/edge-token";
+        registrar.package = packages.losos-registrar;
+      };
       t3code = {
-        enable = true;
-        machines = lib.mkDefault 2;
+        enable = lib.mkDefault true;
         cpu = 1;
         memoryMiB = 1024;
         diskGiB = 10;
@@ -117,6 +107,7 @@ pkgs.testers.runNixOSTest {
     lososInternal = {
       machineImage = packages.losos-image-machine;
       t3code = {
+        worker = packages.losos-t3-worker;
         image = "https://images.test/guest.qcow2";
         emulate = true;
         extraRunArgs = [
@@ -127,16 +118,14 @@ pkgs.testers.runNixOSTest {
     };
     # As modules/hardening.nix has it on every box: containers are confined.
     security.apparmor.enable = true;
+    environment.etc."edge-token".text = "edge-secret-of-this-box";
     specialisation = {
-      fewer.configuration.losos.t3code.machines = 1;
-      alone.configuration.losos = {
-        t3code.machines = 1;
-        sharingMyStorage = false;
-      };
+      off.configuration.losos.t3code.enable = false;
+      alone.configuration.losos.sharingMyStorage = false;
     };
     environment.systemPackages = [
       pkgs.curl
-      pkgs.jq
+      packages.losos-registrar
     ];
     virtualisation = {
       memorySize = 4096;

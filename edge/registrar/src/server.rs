@@ -109,6 +109,7 @@ mod relayed;
 mod router;
 mod storage;
 mod stores;
+mod t3code;
 mod tang;
 mod tenants;
 mod uplink_list;
@@ -291,6 +292,8 @@ struct AppState {
     /// The ECH key the zone publishes (`crate::ech`); `None` without
     /// `--ech-key-file`.
     ech: Option<Arc<crate::ech::EchKey>>,
+    /// T3 Code's door (`crate::t3code`); `None` without `--t3code-socket`.
+    t3code: Option<Arc<crate::t3code::T3Code>>,
 }
 
 /// A gateway of this edge gateway's secondary cluster, and the ids it was warned
@@ -1111,10 +1114,7 @@ async fn heartbeat(
     st.reg
         .record_llm(&req.appliance_id, req.llm_mib.unwrap_or(0))
         .await;
-    let now = std::time::Instant::now();
-    st.failover
-        .record(&req.appliance_id, req.load, req.hive.clone(), now)
-        .await;
+    st.note_load(&req).await;
     if st.reg.heartbeat(&req.appliance_id).await {
         remember_pass(&st, &req.appliance_id, req.relay_pass.as_deref());
         if let Some(manage) = &st.manage {

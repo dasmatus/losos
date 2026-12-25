@@ -2,7 +2,7 @@
 # run and how much memory a vCPU brings. The registrar
 # (edge/registrar/src/server/jobs.rs) starts each job as a run-once service
 # on the mesh's Docker Swarm, through docker-mesh's socket. Imported by
-# modules/edge.nix, which hands `lososInternal.edgeJobsArgs` to `serve`.
+# modules/edge.nix, which hands `lososInternal.registrarArgs` to `serve`.
 {
   config,
   lib,
@@ -19,11 +19,11 @@ let
   );
 in
 {
-  options.lososInternal.edgeJobsArgs = lib.mkOption {
+  options.lososInternal.registrarArgs = lib.mkOption {
     type = lib.types.listOf lib.types.str;
     internal = true;
     default = [ ];
-    description = "What `losos-registrar serve` needs to run rented jobs.";
+    description = "What `losos-registrar serve` is told by the modules beside modules/edge.nix.";
   };
 
   options.losos.edgeGateway.jobs = {
@@ -68,7 +68,7 @@ in
         message = "losos.edgeGateway.jobs.enable needs at least one image in losos.edgeGateway.jobs.images.";
       }
     ];
-    lososInternal.edgeJobsArgs = [
+    lososInternal.registrarArgs = [
       "--engine-socket"
       "/run/losos-docker/mesh/docker.sock"
       "--jobs-file"

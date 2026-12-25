@@ -1,6 +1,6 @@
 # ../invariants.nix for the virtual machines a box hosts for renters
-# (modules/docker/machines.nix), and ./t3code.nix for the owner's own: true,
-# or a throw that says what is lost.
+# (modules/docker/machines.nix), and ./t3code.nix and ./t3code-edge.nix for
+# the owner's own: true, or a throw that says what is lost.
 {
   lib,
   mesh,
@@ -16,4 +16,5 @@ assert must (!mesh.lososInternal.vmHost)
 assert must (places == 16)
   "a mesh box with sharing off has ${toString places} machine places in its tunnel instead of 16: machines already paid for run on, and nobody can reach them";
 assert import ./t3code.nix { inherit lib self must; };
+assert import ./t3code-edge.nix { inherit lib self must; };
 true

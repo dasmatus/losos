@@ -65,6 +65,8 @@ impl AppState {
             .route("/register", post(super::register))
             .route("/exit", post(super::exit_enrol))
             .route("/exit/leave", post(super::exit_leave))
+            // T3 Code on this edge, for the boxes that run its agents (`t3code`).
+            .route("/t3code", post(super::t3code::T3Req::answer))
             .route("/heartbeat", post(super::heartbeat))
             .route("/deregister", post(super::deregister))
             // Same operation under a clearer name; the announce client never
