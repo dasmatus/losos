@@ -1,5 +1,6 @@
 //! What a rebuild printed, read back from the journal by its unit's name.
 
+use losos_state_core::rebuild::Reason;
 use losos_unit_watch::{Systemd, Tail};
 use std::process::Command;
 
@@ -32,7 +33,8 @@ impl Output for Systemd {
         if let Err(error) = Command::new("journalctl").arg("--sync").status() {
             tracing::warn!(%error, "could not sync the journal");
         }
-        Reason(&Journal(self.unit(job)).read(Lines::Ending)).line()
+        let said = Journal(self.unit(job)).read(Lines::Ending);
+        Tail::last_line(&[Reason(&said).line().to_string()])
     }
 }
 
@@ -69,46 +71,6 @@ impl Journal {
                 Vec::new()
             }
         }
-    }
-}
-
-/// The end of a failed rebuild's output.
-struct Reason<'a>(&'a [String]);
-
-impl Reason<'_> {
-    /// The line naming the units that did not start, else the last `error:`
-    /// line that says something, else the last line that is not
-    /// `nixos-rebuild` naming the command that failed, else the last.
-    fn line(&self) -> String {
-        let last = |keep: fn(&str) -> bool| {
-            self.0
-                .iter()
-                .map(|line| line.trim())
-                .rfind(|line| !line.is_empty() && keep(line))
-                .map(|line| Tail::last_line(&[line.to_string()]))
-        };
-        last(Self::names_units)
-            .or_else(|| last(Self::is_error))
-            .or_else(|| last(|line| !Self::is_epilogue(line)))
-            .or_else(|| last(|_| true))
-            .unwrap_or_default()
-    }
-
-    /// The switch prints this, then the whole `systemctl status` of each
-    /// unit, whose last line is often no more than `CPU: 56.469s`.
-    fn names_units(line: &str) -> bool {
-        line.starts_with("warning: the following units failed: ")
-    }
-
-    /// Nix opens a trace with a bare `error:` and ends it with the real one.
-    fn is_error(line: &str) -> bool {
-        line.strip_prefix("error:")
-            .is_some_and(|said| !said.trim().is_empty())
-    }
-
-    /// `Command 'nix … build …' returned non-zero exit status 1.`
-    fn is_epilogue(line: &str) -> bool {
-        line.starts_with("Command '") && line.contains("returned non-zero exit status")
     }
 }
 

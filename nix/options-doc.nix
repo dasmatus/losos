@@ -12,7 +12,7 @@
 #   * modules/config-repo.nix evaluates it against the box's own
 #     configuration and writes /etc/losos/options.json, which lososd serves
 #     at GET /api/options with the current overrides.nix assignments joined
-#     in (backend/src/options.rs). The document therefore describes the
+#     in (backend/state-core/src/options.rs). The document therefore describes the
 #     modules the box actually runs, and `current` is what the last rebuild
 #     merged.
 #   * flake.nix evaluates it against the published `install` configuration,

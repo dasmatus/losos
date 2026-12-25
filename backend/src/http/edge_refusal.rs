@@ -46,7 +46,7 @@ impl Refusal<'_> {
             );
         }
         // The mesh join on a box the edge cannot enrol (`crate::edge::
-        // check_mesh`): the sentence, as a 409 with its own flag, rather than a
+        // MeshName::check`): the sentence, as a 409 with its own flag, rather than a
         // rebuild that fails on the same rule.
         if let Some(why) = error.downcast_ref::<crate::edge::MeshNotReady>() {
             tracing::warn!(reason = %why, "refused: the mesh join cannot enrol");
@@ -88,7 +88,7 @@ impl Refusal<'_> {
             );
         }
         // Management switched on with no company edge in use (`crate::edge::
-        // manageable`): the sentence, as a 409.
+        // Manager::candidate`): the sentence, as a 409.
         if let Some(why) = error.downcast_ref::<crate::edge::NotManageable>() {
             return Some(
                 HttpResponse::build(StatusCode::CONFLICT).json(serde_json::json!({

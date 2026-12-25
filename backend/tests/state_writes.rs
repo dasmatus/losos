@@ -152,7 +152,8 @@ fn change_patches_overrides_nix_in_place_and_leaves_nothing_behind() {
         .lines()
         .map(str::to_string)
         .collect();
-    let mut body = losos_ctl::overrides::inject_line(false, &lines).join("\n");
+    let patch = losos_ctl::overrides::Patch::sharing_my_storage(false);
+    let mut body = patch.into_lines(&lines).join("\n");
     body.push('\n');
     backend.write_overrides(&body).unwrap();
 
@@ -165,9 +166,7 @@ fn change_patches_overrides_nix_in_place_and_leaves_nothing_behind() {
 
 /// A fresh appliance has no overrides.nix yet, and `change` must still land
 /// the line: the committed defaults are read in its place and written back
-/// with the one assignment changed. (This is what the old `change` got wrong
-/// in the other direction — it patched a file that did not exist, logged a
-/// warning and reported success.)
+/// with the one assignment changed.
 #[test]
 fn a_missing_overrides_nix_reads_as_the_defaults_but_an_unreadable_one_is_an_error() {
     let dir = TempDir::new().unwrap();

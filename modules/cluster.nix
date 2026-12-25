@@ -29,7 +29,7 @@ let
   registrar = config.losos.edgeGateway.registrar.package;
   applianceId = config.losos.edgeGateway.applianceId;
 
-  # Same rule the SPA's regex and lososd's valid_hhmm enforce, applied a third
+  # Same rule the SPA's regex and lososd's TimeOfDay enforce, applied a third
   # time at eval: overrides.nix is a file, and a file can be edited by hand or
   # restored from an older generation without ever passing through
   # POST /api/apply. builtins.match anchors the whole string.

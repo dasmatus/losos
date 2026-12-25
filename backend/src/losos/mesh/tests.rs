@@ -9,7 +9,7 @@ use crate::mesh_sign::{MeshKey, Seal};
 /// peer box pushes (a host name alone is no difference, each box keeps its own).
 fn mesh_text(label: &str) -> String {
     let hour = label.bytes().next().unwrap_or(0) % 24;
-    crate::overrides::DEFAULT_OVERRIDES_NIX.replace(
+    crate::overrides::Overrides::shipped().replace(
         "computeWindow.start = \"23:00\"",
         &format!("computeWindow.start = \"{hour:02}:00\""),
     )

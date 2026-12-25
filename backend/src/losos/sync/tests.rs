@@ -20,7 +20,7 @@ fn a_box_with_a_push_ahead_says_so_and_is_free_until_it_ends() {
     assert!(sync.has_a_push());
     assert!(appliance.pushed.is_empty(), "deciding pushes nothing");
     let report = appliance.load_sync_report().unwrap().unwrap();
-    assert_eq!(report.state, "waiting");
+    assert_eq!(report.state, losos_states::State::Waiting);
     assert!(report.detail.contains("being copied"), "{}", report.detail);
 
     // An Apply in between is neither lost nor in the way.

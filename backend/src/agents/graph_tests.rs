@@ -6,7 +6,7 @@ use losos_graph::{Answer, Asked, Call, Carried, Carrier, Schema};
 use serde_json::{json, Map, Value};
 
 use super::input::Documented;
-use super::{Catalogue, Kind, Tool};
+use super::{Kind, Tool};
 use crate::graph_text::GraphText;
 
 /// Keeps every call it is handed, and answers that the route refused.
@@ -63,7 +63,7 @@ fn a_field_is_the_tools_name_in_camel_case() {
 #[test]
 fn every_tool_is_a_field_on_its_own_route() {
     let schema = Schema::parse(GraphText::whole()).unwrap();
-    for tool in &Catalogue::load().tools {
+    for tool in &GraphText::catalogue().tools {
         let field = Tool::field(&tool.name);
         let route = schema.routes().iter().find(|(name, _)| *name == field);
         let (_, route) = route.unwrap_or_else(|| panic!("{} has no field {field}", tool.name));
@@ -78,7 +78,7 @@ fn every_tool_is_a_field_on_its_own_route() {
 #[tokio::test]
 async fn every_document_calls_its_route_with_the_listed_arguments() {
     let schema = Schema::parse(GraphText::whole()).unwrap();
-    for tool in &Catalogue::load().tools {
+    for tool in &GraphText::catalogue().tools {
         let listing = tool.listing();
         for whole in [true, false] {
             let recorder = Recorder::default();
@@ -101,7 +101,7 @@ async fn every_document_calls_its_route_with_the_listed_arguments() {
 #[test]
 fn a_documented_body_holds_what_its_input_type_does() {
     let mut seen = 0;
-    for tool in &Catalogue::load().tools {
+    for tool in &GraphText::catalogue().tools {
         let Some(Documented::Schema(documented)) = &tool.documented else {
             continue;
         };
@@ -117,7 +117,7 @@ fn a_documented_body_holds_what_its_input_type_does() {
 
 #[test]
 fn a_body_in_words_describes_an_input() {
-    for tool in &Catalogue::load().tools {
+    for tool in &GraphText::catalogue().tools {
         let worded = tool.entry.body.is_some();
         let input = &tool.listing()["inputSchema"]["properties"]["input"];
         assert!(!worded || input["description"].is_string(), "{}", tool.name);
@@ -126,9 +126,29 @@ fn a_body_in_words_describes_an_input() {
 
 #[test]
 fn a_document_reads_only_for_a_tool_that_does() {
-    for tool in &Catalogue::load().tools {
+    for tool in &GraphText::catalogue().tools {
         if tool.operation.as_ref().unwrap().reads {
             assert_eq!(tool.kind(), Kind::Read, "{}", tool.name);
         }
     }
+}
+
+#[test]
+fn every_path_id_is_a_required_argument() {
+    for tool in &GraphText::catalogue().tools {
+        let listing = tool.listing();
+        let required = listing["inputSchema"]["required"].as_array().unwrap();
+        for param in tool.path_params() {
+            let wanted = required.iter().any(|name| name == param);
+            assert!(wanted, "{} needs {param}", tool.name);
+        }
+    }
+}
+
+#[test]
+fn a_documented_body_replaces_its_input() {
+    let catalogue = GraphText::catalogue();
+    let listing = catalogue.named("store_install").unwrap().listing();
+    let body = &listing["inputSchema"]["properties"]["input"];
+    assert_eq!(body["properties"]["target"]["enum"][0], "assistant");
 }

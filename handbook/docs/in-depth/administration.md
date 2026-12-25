@@ -268,7 +268,7 @@ line for a list.
   when an update changes the default, the box uses the new one.
 - A line in `overrides.nix` the box has no option for (a typo, a setting
   from another version) is shown in its own group and blocks Apply until it
-  is removed. lososd refuses such a body too (`backend/src/options.rs`,
+  is removed. lososd refuses such a body too (`backend/state-core/src/options.rs`,
   `check_body`). It checks every line of an apply against the document:
   declared, not read-only, a value of the right kind, no `${`.
 

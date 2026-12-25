@@ -41,7 +41,7 @@ fn with_script(script: &str) -> String {
 async fn a_machine_order_is_read_strictly() {
     let blank = order(with_script("  ")).await;
     assert_eq!(blank, (200, "None".to_string()));
-    let longest = "\"".repeat(crate::market::MAX_USER_DATA);
+    let longest = "\"".repeat(losos_market_core::Size::UserData.value());
     assert_eq!(order(with_script(&longest)).await.0, 200);
     for wrong in [
         "[]".to_string(),

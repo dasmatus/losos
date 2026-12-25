@@ -77,7 +77,7 @@ impl HostName {
 
     /// The name `overrides.nix` assigns, or the stock one when it assigns none.
     pub(crate) fn read_from(overrides: &str) -> Self {
-        Self(crate::overrides::parse_settings(overrides).host_name)
+        Self(crate::overrides::Overrides(overrides).settings().host_name)
     }
 
     /// `overrides` with its `losos.hostName` line set to this name: in place,
@@ -87,7 +87,7 @@ impl HostName {
         let mut lines: Vec<String> = overrides.lines().map(str::to_string).collect();
         match lines
             .iter()
-            .position(|l| crate::overrides::lookup_nix("hostName", l).is_some())
+            .position(|l| crate::overrides::Overrides(l).lookup("hostName").is_some())
         {
             Some(i) => lines[i] = line,
             None => match lines.iter().rposition(|l| l.trim() == "}") {
@@ -117,7 +117,7 @@ impl HostName {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::overrides::{valid_host_name, DEFAULT_OVERRIDES_NIX};
+    use crate::overrides::{self, Overrides};
     use rand::SeedableRng;
 
     #[test]
@@ -128,7 +128,10 @@ mod tests {
             assert!(w.bytes().all(|b| b.is_ascii_lowercase()), "{w}");
             assert!(w.len() <= 12, "{w}");
             let name = HostName::from_word(w);
-            assert!(valid_host_name(&name.0) && name.is_picked(), "{name:?}");
+            assert!(
+                overrides::HostName::is_valid(&name.0) && name.is_picked(),
+                "{name:?}"
+            );
         }
         let mut sorted = words.0.clone();
         sorted.dedup();
@@ -165,9 +168,9 @@ mod tests {
 
     #[test]
     fn the_name_is_written_in_place_and_read_back() {
-        let named = HostName("quiet-losos".to_string()).write_into(DEFAULT_OVERRIDES_NIX);
+        let named = HostName("quiet-losos".to_string()).write_into(Overrides::shipped());
         assert_eq!(HostName::read_from(&named).0, "quiet-losos");
-        assert_eq!(named.lines().count(), DEFAULT_OVERRIDES_NIX.lines().count());
+        assert_eq!(named.lines().count(), Overrides::shipped().lines().count());
         let bare = "{ ... }:\n{\n  losos.gpu.enable = false;\n}\n";
         let added = HostName("calm-losos".to_string()).write_into(bare);
         assert_eq!(
@@ -178,10 +181,10 @@ mod tests {
 
     #[test]
     fn a_mesh_shares_everything_but_the_name() {
-        let mine = HostName("calm-losos".to_string()).write_into(DEFAULT_OVERRIDES_NIX);
+        let mine = HostName("calm-losos".to_string()).write_into(Overrides::shipped());
         let theirs = HostName("quiet-losos".to_string())
-            .write_into(&DEFAULT_OVERRIDES_NIX.replace("gpu.enable = false", "gpu.enable = true"));
-        assert_eq!(HostName::shared_view(&mine), DEFAULT_OVERRIDES_NIX);
+            .write_into(&Overrides::shipped().replace("gpu.enable = false", "gpu.enable = true"));
+        assert_eq!(HostName::shared_view(&mine), Overrides::shipped());
         let taken = HostName::keep_in(&theirs, &mine);
         assert_eq!(HostName::read_from(&taken).0, "calm-losos");
         assert!(taken.contains("gpu.enable = true"));

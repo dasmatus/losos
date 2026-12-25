@@ -4,12 +4,13 @@
 //! history; this file holds the real [`Losos`] implementation to the same
 //! contract with an actual repository, a bare remote and a clone that pushes
 //! — the arrangement the box and LosOS Repos are in. No server: the remote is
-//! a path, which is the `$LOSOS_CONFIG_REMOTE_URL` seam `nix/tests/admin-vm.nix`
-//! uses too.
+//! a path, the `$LOSOS_CONFIG_REMOTE_URL` seam of `nix/tests/admin-vm.nix`.
 
 use assert_fs::TempDir;
+use losos_ctl::config_repo::{NotUp, SyncReport};
 use losos_ctl::io_backend::{IoLosos, Paths};
 use losos_ctl::losos::Losos;
+use losos_states::State;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
@@ -39,7 +40,7 @@ fn appliance(dir: &TempDir) -> (IoLosos, PathBuf) {
     std::fs::create_dir_all(config_dir.join("modules")).unwrap();
     std::fs::write(
         config_dir.join("modules/overrides.nix"),
-        losos_ctl::overrides::DEFAULT_OVERRIDES_NIX,
+        losos_ctl::overrides::Overrides::shipped(),
     )
     .unwrap();
     std::fs::write(config_dir.join("flake.nix"), "{ }\n").unwrap();
@@ -143,11 +144,7 @@ fn a_remote_that_cannot_be_reached_is_not_up_rather_than_a_fault() {
     let err = l
         .config_fetch(&dir.path().join("absent.git").to_string_lossy(), "main")
         .unwrap_err();
-    assert!(
-        err.downcast_ref::<losos_ctl::config_repo::NotUp>()
-            .is_some(),
-        "{err:#}"
-    );
+    assert!(err.downcast_ref::<NotUp>().is_some(), "{err:#}");
 }
 
 #[test]
@@ -173,7 +170,7 @@ fn the_sync_report_round_trips_through_its_file() {
     let dir = TempDir::new().unwrap();
     let (mut l, _) = appliance(&dir);
     assert_eq!(l.load_sync_report().unwrap(), None);
-    let report = losos_ctl::config_repo::SyncReport::new("ok", "Pushed.");
+    let report = SyncReport::new(State::Ok, "Pushed.", "2026-01-02T03:04:05Z");
     l.save_sync_report(&report).unwrap();
     assert_eq!(l.load_sync_report().unwrap(), Some(report));
 }
@@ -186,7 +183,7 @@ fn published(dir: &TempDir) -> (PathBuf, String) {
     std::fs::write(src.join("flake.nix"), "{ version = 1; }\n").unwrap();
     std::fs::write(
         src.join("modules/overrides.nix"),
-        losos_ctl::overrides::DEFAULT_OVERRIDES_NIX,
+        losos_ctl::overrides::Overrides::shipped(),
     )
     .unwrap();
     std::fs::write(src.join("modules/options.nix"), "{ v1 = true; }\n").unwrap();
@@ -329,13 +326,9 @@ fn a_published_branch_that_cannot_be_fetched_is_not_up() {
         branch: "main".into(),
     };
     let err = l.upstream_fetch(&up).unwrap_err();
-    assert!(
-        err.downcast_ref::<losos_ctl::config_repo::NotUp>()
-            .is_some(),
-        "{err:#}"
-    );
+    assert!(err.downcast_ref::<NotUp>().is_some(), "{err:#}");
     assert_eq!(l.load_upstream_report().unwrap(), None);
-    let report = losos_ctl::config_repo::SyncReport::new("unavailable", "no network");
+    let report = SyncReport::new(State::Unavailable, "no network", "2026-01-02T03:04:05Z");
     l.save_upstream_report(&report).unwrap();
     assert_eq!(l.load_upstream_report().unwrap(), Some(report));
 }

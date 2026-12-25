@@ -66,7 +66,7 @@ pub(crate) fn git<L: Losos>(l: &mut L, who: &Profile) -> anyhow::Result<Outcome>
     match l.git_request(&op) {
         Ok((code, _)) if (200..300).contains(&code) => Ok(Outcome::Set),
         Ok((code, body)) => {
-            let answer = crate::config_repo::classify(code, &body);
+            let answer = crate::config_repo::Answer::read(code, &body);
             anyhow::bail!("LosOS Repos refused {}'s name: {answer:?}", who.account)
         }
         Err(e) if e.is::<crate::config_repo::NotUp>() => Err(e),

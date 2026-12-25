@@ -2,7 +2,7 @@
 //! tty2, short ones quietly, each with the splash's activity line; the clone
 //! waits for a network and retries; notes and [`Extra`] use the installer's words.
 
-use crate::install_screen::{self, Progress};
+use crate::install_screen::Progress;
 use crate::installer::{Extra, Options};
 use crate::installer_io::{self, Splash};
 use crate::io_backend::atomic_write;
@@ -29,7 +29,7 @@ impl Console {
         self.activity = activity.map(str::to_owned);
         if let Some((splash, progress)) = self.screen.as_mut() {
             progress.activity.clone_from(&self.activity);
-            splash.show(&install_screen::progress(progress));
+            splash.show_progress(progress);
         }
         crate::install_watch::Watch::update_progress(
             self.current,
@@ -47,7 +47,7 @@ impl Console {
         self.network_wait = secs;
         if let Some((splash, progress)) = self.screen.as_mut() {
             progress.network_wait = secs;
-            splash.show(&install_screen::progress(progress));
+            splash.show_progress(progress);
         }
         self.sync_watch();
     }

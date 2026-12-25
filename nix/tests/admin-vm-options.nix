@@ -4,7 +4,7 @@
 ''
   # 9. Every losos.* option, joined with overrides.nix, and the
   # configuration repository document (modules/config-repo.nix,
-  # backend/src/options.rs, backend/src/config_repo.rs). The document is
+  # backend/state-core/src/options.rs, backend/src/config_repo.rs). The document is
   # generated from this very configuration, so an option declared in
   # modules/options.nix is in it by construction; `fillPercent` is the
   # canary for "the join happened" rather than "an empty list came back".

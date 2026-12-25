@@ -52,10 +52,10 @@ const tuiReads = [
 ];
 
 const installer = [
-  "backend/src/installer*",
+  "backend/src/install*",
   "backend/src/autoprovision.rs",
-  "backend/src/install_screen.rs",
-  "backend/src/install_report.rs",
+  "backend/state-core/src/autoprovision*",
+  "backend/installer-core/*",
   "backend/plugins/report/*",
   "backend/src/bin/losos-ctl.rs",
   "backend/Cargo.toml",
@@ -84,7 +84,7 @@ const lanePatterns: Record<Lane, string[]> = {
     // it, so a changed list wants the crates re-linted.
     "crates.json",
   ],
-  wasm: ["backend/plugins/*", "backend/graph/*", "admin-ui/lab/*", "admin-ui/tui/*"],
+  wasm: ["backend/plugins/*", "backend/states/*", "backend/graph/*", "admin-ui/lab/*", "admin-ui/tui/*"],
   solana: ["edge/contracts/solana/*", "edge/graph/*", "edge/registrar/*", "backend/access/*", "backend/access-core/*", "backend/graph/*", "backend/jobs/*", "backend/states/*"],
   evm: ["edge/contracts/*", "!edge/contracts/solana/*", "edge/graph/*", "edge/registrar/*", "backend/access/*", "backend/access-core/*", "backend/graph/*", "backend/jobs/*", "backend/states/*", ...bunWorkspace],
   eval: [

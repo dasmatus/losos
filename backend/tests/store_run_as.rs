@@ -4,16 +4,16 @@
 
 use losos_ctl::apps::RunAs;
 use losos_ctl::fake::FakeLosos;
-use losos_ctl::overrides::inject_bool;
+use losos_ctl::overrides::{Overrides, Patch};
 use losos_ctl::store::{self, Accounts, Closed, InstallRequest, Invalid, Unavailable};
 use serde_json::{json, Value};
 
 /// A fake box with the three switches the two sides read.
 fn box_sharing(storage: bool, cluster: bool, locally: bool) -> FakeLosos {
     let mut fake = FakeLosos::new();
-    let lines = inject_bool("sharingMyStorage", storage, &fake.config);
-    let lines = inject_bool("cluster.enable", cluster, &lines);
-    fake.config = inject_bool("sharingLocally", locally, &lines);
+    let lines = Patch::new("sharingMyStorage", storage).into_lines(&fake.config);
+    let lines = Patch::new("cluster.enable", cluster).into_lines(&lines);
+    fake.config = Patch::new("sharingLocally", locally).into_lines(&lines);
     fake
 }
 
@@ -96,7 +96,7 @@ fn an_add_on_stays_with_the_owner() {
 fn the_open_accounts_follow_the_two_sides() {
     let settings = |storage, cluster, locally| {
         let fake = box_sharing(storage, cluster, locally);
-        losos_ctl::overrides::parse_settings(&fake.config.join("\n"))
+        Overrides(&fake.config.join("\n")).settings()
     };
     assert_eq!(
         Accounts::of(&settings(false, false, false)).open(),

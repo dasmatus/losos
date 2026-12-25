@@ -16,8 +16,8 @@
 //! after it exits, which is how the exit code is recovered. A reboot cleans up.
 
 use crate::io_backend::{read_state, write_state, IoLosos, Paths};
-use crate::losos::unit_outcome;
 use crate::model::RebuildState;
+use losos_state_core::rebuild::{Outcome, RebuildUnit};
 use losos_unit_watch::{End, LogBound, Patience, Record, Systemd, Tail, Watch};
 use std::path::Path;
 use std::thread::JoinHandle;
@@ -31,15 +31,6 @@ pub const LOG_LINE_CAP: u64 = LogBound::LineChars.value();
 pub const LOG_WINDOW: u64 = LogBound::WindowBytes.value();
 /// Consecutive unreadable polls tolerated before the unit counts as gone.
 pub const MAX_UNKNOWN_POLLS: u32 = Patience::UnknownPolls.count();
-
-/// A rebuild's unit is this with the job id after it.
-const UNIT_PREFIX: &str = "losos-rebuild-";
-
-/// The transient unit name for a job.
-#[must_use]
-pub fn unit_name(job: &str) -> String {
-    format!("{UNIT_PREFIX}{job}")
-}
 
 /// Last non-empty line of `lines`, trimmed and capped.
 #[must_use]
@@ -67,25 +58,15 @@ pub fn poll_named(unit: &str) -> Poll {
     Poll::of_unit(unit)
 }
 
-/// The `nixos-rebuild` invocation the transient unit runs.
-///
-/// `--impure` is load-bearing: flake.nix reads `install-target.nix` and
-/// `overrides.nix` from `/etc/nixos/modules`, so a remote
-/// `losos.upgradeFlakeUri` keeps this box's drives, firmware mode, unlock
-/// mode and settings. The nightly upgrade passes it too (modules/updates.nix).
-pub(crate) fn rebuild_command(flake_ref: &str) -> [&str; 5] {
-    ["nixos-rebuild", "switch", "--flake", flake_ref, "--impure"]
-}
-
 /// The shipped [`Units`] for rebuilds: `losos-rebuild-<job>` running
-/// [`rebuild_command`], its output in the journal under the unit's name.
+/// [`RebuildUnit::command`], its output in the journal under the unit's name.
 #[must_use]
 pub fn rebuilds(paths: &Paths) -> Systemd {
     Systemd {
-        prefix: UNIT_PREFIX.to_string(),
+        prefix: RebuildUnit::prefix().to_string(),
         description: "losos rebuild".to_string(),
         log: None,
-        command: rebuild_command(&paths.flake_ref)
+        command: RebuildUnit::command(&paths.flake_ref)
             .map(str::to_string)
             .to_vec(),
     }
@@ -109,13 +90,13 @@ pub fn launch_args(paths: &Paths, job: &str) -> Vec<String> {
 /// **The caller must hold the state lock.** This is a read-modify-write of
 /// `state.json`, and running it unlocked is how a finishing rebuild used to
 /// clobber the record of the one queued a moment earlier.
-fn finish_locked(paths: &Paths, job: &str, st: RebuildState, progress: i64, message: String) {
+fn finish_locked(paths: &Paths, job: &str, end: Outcome) {
     let mut state = read_state(&paths.state_file());
     match state.rebuild.as_mut() {
         Some(rb) if rb.job == job => {
-            rb.state = st;
-            rb.progress = progress;
-            rb.message = message;
+            rb.state = end.state;
+            rb.progress = end.progress;
+            rb.message = end.message;
         }
         _ => {
             tracing::debug!(
@@ -125,7 +106,7 @@ fn finish_locked(paths: &Paths, job: &str, st: RebuildState, progress: i64, mess
             return;
         }
     }
-    tracing::info!(job, state = st.as_str(), "rebuild outcome recorded");
+    tracing::info!(job, state = end.state.as_str(), "rebuild outcome recorded");
     if let Err(e) = write_state(&paths.state_file(), &state) {
         tracing::warn!(job, error = %e, "could not record rebuild outcome");
     }
@@ -136,16 +117,14 @@ struct Rebuilds<O>(IoLosos, O);
 
 impl<O: Output> Record for Rebuilds<O> {
     fn finished(&self, job: &str, end: End) {
-        let (st, progress, message) = match end {
-            End::Vanished => (
-                RebuildState::Failed,
-                0,
+        let outcome = match end {
+            End::Vanished => Outcome::failed(
                 "rebuild unit vanished (reboot or manual stop mid-rebuild) — system state unknown; apply again to retry".to_string(),
             ),
-            End::Exited(code) => unit_outcome(code, &self.1.reason(job)),
+            End::Exited(code) => Outcome::exited(code, &self.1.reason(job)),
         };
         let _guard = self.0.lock_state();
-        finish_locked(&self.0.paths, job, st, progress, message);
+        finish_locked(&self.0.paths, job, outcome);
     }
 
     /// Runs inside the state lock in production, which is not reentrant.
@@ -153,9 +132,7 @@ impl<O: Output> Record for Rebuilds<O> {
         finish_locked(
             &self.0.paths,
             job,
-            RebuildState::Failed,
-            0,
-            format!("failed to start rebuild: {detail}"),
+            Outcome::failed(format!("failed to start rebuild: {detail}")),
         );
     }
 

@@ -10,7 +10,7 @@ import type { SettingsPaneId } from "@/screens/settings/panes";
  * it into a switch, a number field or a list and back, and `fits` says
  * whether it is a value of the option's kind before Apply is armed.
  *
- * `fits` mirrors lososd's gate (backend/src/options.rs, `fits`): the same
+ * `fits` mirrors lososd's gate (backend/state-core/src/options/editor.rs, `fits`): the same
  * shapes, the same bounds, so a value this file accepts is one the box
  * accepts, and a rejection is reported here, by the field, rather than as a
  * 400 after the button was pressed. The one rule stricter than a kind's own

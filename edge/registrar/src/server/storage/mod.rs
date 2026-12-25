@@ -8,7 +8,7 @@
 // forwards each request there, signed in with that order's password.
 //
 // A request carries HTTP Basic credentials: the order id and a secret the
-// box derives from its recovery code and that id (`door_secret`). The edge
+// box derives from its recovery code and that id (`Door::secret`). The edge
 // keeps only the secret's SHA-256, set through `POST /market/storage-door`
 // with the box's token. Not the token itself, on purpose: the day the backup
 // is needed that box may be gone, and a new one knows the recovery code but

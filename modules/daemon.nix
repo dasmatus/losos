@@ -126,8 +126,8 @@ in
       legacy = [ (toString config.losos.admin.tokenFile) ];
     };
 
-    # The box's escrow key (backend/src/escrow_key.rs): with the edge's,
-    # one of the three keys a USDC payment held in escrow needs two of.
+    # The box's escrow key (backend/market-core/src/escrow.rs): with the
+    # edge's, one of the three keys a USDC payment in escrow needs two of.
     # Not rotatable: a deposit names the key it was paid with, and a new
     # value would leave every payment still held waiting on its deadline.
     losos.credentials.entries.market-escrow-key = {
@@ -294,7 +294,7 @@ in
         pkgs.e2fsprogs
         pkgs.coreutils
         # lsblk, wipefs and findmnt: what Add disk on the Storage pane reads
-        # before it lets pvcreate near a disk (backend/src/add_disk.rs).
+        # before it lets pvcreate near a disk (backend/state-core/src/add_disk.rs).
         pkgs.util-linux
         # What the store's Docker Hub and registry lookups shell out to
         # (io_backend.rs `curl_get_bounded`): the admin pages are served

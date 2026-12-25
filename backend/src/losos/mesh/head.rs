@@ -3,7 +3,7 @@
 //! take of the newest.
 
 use super::super::Losos;
-use crate::autoprovision::{Mark, Mesh};
+use crate::autoprovision::{Mark, Mesh, SignedCopy};
 use crate::mesh_folder::MeshCopy;
 use crate::mesh_sign::{Fault, Held, Seal, Signed};
 
@@ -52,11 +52,13 @@ impl Head {
         Self { best, refused }
     }
 
-    /// What [`crate::autoprovision::plan_mesh`] compares: text, sha, time.
-    pub(super) fn remote(&self) -> Option<(&str, &str, i64)> {
-        self.best
-            .as_ref()
-            .map(|(c, sha, s)| (c.text.as_str(), sha.as_str(), s.at))
+    /// What [`crate::autoprovision::MeshPlan::decide`] compares.
+    pub(super) fn remote(&self) -> Option<SignedCopy<'_>> {
+        self.best.as_ref().map(|(copy, sha, signed)| SignedCopy {
+            text: &copy.text,
+            sha,
+            at: signed.at,
+        })
     }
 
     /// Why each copy that does not verify was left alone, in one sentence.

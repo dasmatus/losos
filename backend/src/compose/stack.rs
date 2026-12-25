@@ -118,7 +118,7 @@ impl Stack {
                     Self::limit(kind) / 1024
                 ));
             }
-            let hash = crate::backup::sha256_hex(&bytes);
+            let hash = crate::cloud::util::sha256_hex(&bytes);
             let held = format!("{what}-{}", &hash[..16]);
             // Swarm's names are at most 64 characters, which leaves one for
             // the kind beside the stack's name and the hash.

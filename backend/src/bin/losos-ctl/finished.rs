@@ -28,7 +28,7 @@ impl Finished {
             install_screen::Offer::None
         };
         let lines: Vec<String> = spikes.iter().map(install::Spike::line).collect();
-        let rows = install_screen::finished_with(self.installed, self.tpm, &lines, &offer);
+        let rows = install_screen::Ending::finished(self.installed, self.tpm, &lines, &offer);
         if let (Some(target), Some(report)) = (target, report) {
             offer_report(self.splash, &rows, &target, &report);
         } else {

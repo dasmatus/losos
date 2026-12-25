@@ -1,10 +1,11 @@
 //! The install's browser watcher: state, addresses, log tail and HTTP/SSE.
 
 pub mod log_tail;
-pub mod measure;
 pub mod net;
 pub mod server;
 pub mod state;
+
+pub use losos_installer_core::watch::measure;
 
 use crate::install_screen::Step;
 use log_tail::LogTailer;

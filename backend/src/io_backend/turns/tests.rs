@@ -73,6 +73,7 @@ impl SlowServer {
             .unwrap()
             .unwrap()
             .state
+            .to_string()
     }
 
     fn wait_for_the_push(&self) {

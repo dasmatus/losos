@@ -74,7 +74,7 @@ pub(crate) fn validate_query(query: Option<&str>) -> anyhow::Result<Option<Strin
 /// `GET /api/repos/repos[?q=...]`: every repository, or those whose name or
 /// description holds the text.
 pub(crate) fn cmd_git_repos<L: Losos>(l: &mut L, query: Option<&str>) -> anyhow::Result<Value> {
-    use crate::config_repo::{classify, Answer, GitOp, NotUp};
+    use crate::config_repo::{Answer, GitOp, NotUp};
     let query = validate_query(query)?;
     let unavailable =
         |reason: &str| Ok(json!({ "available": false, "reason": reason, "repos": [] }));
@@ -92,7 +92,7 @@ pub(crate) fn cmd_git_repos<L: Losos>(l: &mut L, query: Option<&str>) -> anyhow:
         Err(e) if e.downcast_ref::<NotUp>().is_some() => return unavailable("notUp"),
         Err(e) => return Err(e),
     };
-    match classify(status, &body) {
+    match Answer::read(status, &body) {
         Answer::Ok(doc) => {
             let mut repos = parse_repos(&doc);
             if let Some(q) = &query {

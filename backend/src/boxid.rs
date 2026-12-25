@@ -7,7 +7,7 @@
 //! identifies this box to the market, which vouches for its domains by it,
 //! and reveals nothing from which the code could be recovered.
 
-use crate::recovery::format_uuid_v4;
+use crate::recovery::Code;
 
 /// Domain separation: the same code hashed for any other purpose gives a
 /// different digest.
@@ -27,7 +27,7 @@ pub fn box_uuid(recovery_code: &str) -> String {
     let digest = sha256(format!("{DOMAIN}{recovery_code}").as_bytes());
     let mut bytes = [0u8; 16];
     bytes.copy_from_slice(&digest[..16]);
-    format_uuid_v4(bytes)
+    Code::from_bytes(bytes)
 }
 
 #[cfg(test)]
@@ -70,7 +70,7 @@ mod tests {
         let id = box_uuid(code);
         assert_eq!(id, box_uuid(code));
         assert!(
-            crate::recovery::is_well_formed(&id),
+            Code::is_well_formed(&id),
             "generated box UUID is not well formed"
         );
         assert_ne!(id, box_uuid("0a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d"));

@@ -1,6 +1,7 @@
 //! The box's GraphQL schema as text, joined from `backend/graphql/` by
 //! `build.rs`, and the whole operation of each of its fields.
 
+use losos_agents_core::{Catalogue, Operation};
 use losos_graph::Operations;
 
 /// The schema's files, one after the other.
@@ -21,6 +22,19 @@ impl GraphText {
     #[must_use]
     pub fn operations() -> Operations {
         Operations::parse(GraphText::whole()).expect("backend/graphql/ parses")
+    }
+
+    /// The tools for AI agents, each with the field it is called as.
+    #[must_use]
+    pub fn catalogue() -> Catalogue {
+        let operations = GraphText::operations();
+        Catalogue::load(|field| {
+            operations.get(field).map(|found| Operation {
+                reads: found.reads,
+                document: found.document.clone(),
+                arguments: found.arguments.clone(),
+            })
+        })
     }
 }
 

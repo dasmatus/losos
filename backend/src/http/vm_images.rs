@@ -4,7 +4,7 @@
 use super::vms::bodies::{Bodies, RemoveImage};
 use super::{audit_outcome, err, error_response, field_str, gate_at, Api};
 use crate::losos::Losos;
-use crate::market::{Config, Op, Refused};
+use crate::market::{ConfigEnv, Op, Refused};
 use crate::vm_upload::edge_pipe::EdgePipe;
 use crate::vm_upload::Answer;
 use actix_web::http::StatusCode;
@@ -36,13 +36,13 @@ impl Ticket {
             name: name.to_string(),
             efi,
         };
-        let registrar_url = Config::from_env()
+        let registrar_url = ConfigEnv::read()
             .context("the registrar is unset")?
             .registrar_url;
         // Before the ticket, which the edge would hold for an hour.
         let edge = api.backend.clone().edge_status()?;
-        crate::edge::check_market_gate(&edge)?;
-        let tls_key = crate::edge::market_pin(&edge, &registrar_url)
+        crate::edge::MarketGate::check(&edge)?;
+        let tls_key = crate::edge::MarketGate::pin(&edge, &registrar_url)
             .context("the edge's TLS key is unknown")?;
         let ticket = crate::losos::cmd_vm_op(&mut api.backend.clone(), &op)?;
         Ok(Self {

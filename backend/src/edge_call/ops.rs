@@ -51,8 +51,11 @@ fn the_samples_hold_every_operation() {
         let names = variants(source, name);
         names.into_iter().map(str::to_string).collect()
     };
-    assert_eq!(ops, declared(include_str!("../market.rs"), "Op"));
-    let compute = include_str!("../market/compute.rs");
+    assert_eq!(
+        ops,
+        declared(include_str!("../../market-core/src/op.rs"), "Op")
+    );
+    let compute = include_str!("../../market-core/src/compute.rs");
     assert_eq!(jobs, declared(compute, "Compute"));
 }
 

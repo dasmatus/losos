@@ -41,7 +41,7 @@ impl Answer {
         };
         Err(Refused {
             status,
-            message: crate::market::public_message(&self.body),
+            message: crate::market::Refused::public_message(&self.body),
         })
     }
 

@@ -8,6 +8,7 @@
 //! reached with curl. Nothing leaves the machine until the person installing
 //! has read the report on screen 7 and pressed a key to send it.
 
+use losos_installer_core::output::{CurlConfig, ProcStat, Terminal};
 use losos_report::install::{self, Process, Resource, Spike};
 use losos_report::{
     Call, Failure, FormFields, Known, Meminfo, Progress, Report, System, SystemFiles, Target,
@@ -77,55 +78,11 @@ pub fn keep_line(line: &str) {
     }
 }
 
-/// A terminal's output as lines a person reads: colours and cursor moves
-/// out, and of a line a progress bar redrew, the last drawing.
-#[must_use]
-pub fn clean_output(raw: &str) -> Vec<String> {
-    let mut out = Vec::new();
-    for line in raw.split('\n') {
-        let mut text = String::with_capacity(line.len());
-        let mut chars = line.chars().peekable();
-        while let Some(c) = chars.next() {
-            match c {
-                '\u{1b}' => {
-                    // CSI: ESC [ … final byte in @..~; anything else, one more.
-                    if chars.peek() == Some(&'[') {
-                        chars.next();
-                        for f in chars.by_ref() {
-                            if ('@'..='~').contains(&f) {
-                                break;
-                            }
-                        }
-                    } else {
-                        chars.next();
-                    }
-                }
-                '\r' => {
-                    if chars.peek().is_some() {
-                        text.clear();
-                    }
-                }
-                c if c.is_control() && c != '\t' => {}
-                c => text.push(c),
-            }
-        }
-        let text = text.trim_end();
-        if text.starts_with("Script started on ") || text.starts_with("Script done on ") {
-            continue;
-        }
-        out.push(text.to_owned());
-    }
-    while out.last().is_some_and(String::is_empty) {
-        out.pop();
-    }
-    out
-}
-
 /// The last [`LOG_LINES`] lines of the kept output.
 #[must_use]
 pub fn read_log() -> Vec<String> {
     let raw = std::fs::read(log_path()).unwrap_or_default();
-    let lines = clean_output(&String::from_utf8_lossy(&raw));
+    let lines = Terminal::lines(&String::from_utf8_lossy(&raw));
     let tail = lines.len().saturating_sub(LOG_LINES);
     lines[tail..].to_vec()
 }
@@ -271,34 +228,6 @@ pub fn memory_percent(meminfo: &str) -> Option<u64> {
     (total > 0).then(|| (total.saturating_sub(available)) * 100 / total)
 }
 
-/// `/proc/stat`'s first line: the time spent busy and in all.
-#[must_use]
-pub fn cpu_times(stat: &str) -> Option<(u64, u64)> {
-    let line = stat.lines().find(|l| l.starts_with("cpu "))?;
-    let n: Vec<u64> = line
-        .split_whitespace()
-        .skip(1)
-        .filter_map(|v| v.parse().ok())
-        .collect();
-    let total: u64 = n.iter().take(8).sum();
-    // idle and iowait are the time the processor waited.
-    let idle = n.get(3).copied().unwrap_or(0) + n.get(4).copied().unwrap_or(0);
-    Some((total.saturating_sub(idle), total))
-}
-
-/// One process in `/proc/<pid>/stat`: its name, its processor time in
-/// ticks and its resident memory in pages.
-#[must_use]
-pub fn process_stat(stat: &str) -> Option<(String, u64, u64)> {
-    let open = stat.find('(')?;
-    let close = stat.rfind(')')?;
-    let name = stat.get(open + 1..close)?.to_owned();
-    // After the name: state is field 3, utime 14, stime 15, rss 24.
-    let rest: Vec<&str> = stat.get(close + 2..)?.split_whitespace().collect();
-    let field = |n: usize| rest.get(n - 3).and_then(|v| v.parse::<u64>().ok());
-    Some((name, field(14)? + field(15)?, field(24)?))
-}
-
 /// Every process now: pid, name, ticks, resident pages.
 fn processes() -> Vec<(u32, String, u64, u64)> {
     let Ok(dir) = std::fs::read_dir("/proc") else {
@@ -308,7 +237,7 @@ fn processes() -> Vec<(u32, String, u64, u64)> {
         .filter_map(|e| {
             let pid: u32 = e.file_name().to_str()?.parse().ok()?;
             let stat = std::fs::read_to_string(e.path().join("stat")).ok()?;
-            let (name, ticks, pages) = process_stat(&stat)?;
+            let (name, ticks, pages) = ProcStat::process(&stat)?;
             Some((pid, name, ticks, pages))
         })
         .collect()
@@ -352,13 +281,13 @@ impl Watch {
                 let mut memory = Tracker::new(Resource::Memory, mem_t);
                 let mut cpu = Tracker::new(Resource::Cpu, cpu_t);
                 let read = |p: &str| std::fs::read_to_string(p).unwrap_or_default();
-                let mut last_cpu = cpu_times(&read("/proc/stat"));
+                let mut last_cpu = ProcStat::cpu_times(&read("/proc/stat"));
                 let mut last_ticks: HashMap<u32, u64> = HashMap::new();
                 while !flag.load(Ordering::Relaxed) {
                     std::thread::sleep(Duration::from_secs(1));
                     let doing = current_step().0;
                     let mem = memory_percent(&read("/proc/meminfo")).unwrap_or(0);
-                    let now_cpu = cpu_times(&read("/proc/stat"));
+                    let now_cpu = ProcStat::cpu_times(&read("/proc/stat"));
                     let busy = match (last_cpu, now_cpu) {
                         (Some((b0, t0)), Some((b1, t1))) if t1 > t0 => (b1 - b0) * 100 / (t1 - t0),
                         _ => 0,
@@ -610,29 +539,21 @@ impl Curl {
     }
 }
 
-/// A curl config line's value, quoted.
-fn quoted(value: &str) -> String {
-    format!(
-        "\"{}\"",
-        value
-            .replace('\\', "\\\\")
-            .replace('"', "\\\"")
-            .replace('\n', "\\n")
-    )
-}
-
 impl Transport for Curl {
     fn call(&mut self, call: &Call) -> Result<(u16, Value), String> {
         let accept = "header = \"Accept: application/json\"\n";
         match call {
             Call::Form { url, fields } => {
-                let config = format!("{accept}data = {}\n", quoted(&fields.form_encoded()));
+                let config = format!(
+                    "{accept}data = {}\n",
+                    CurlConfig::quoted(&fields.form_encoded())
+                );
                 Self::run(std::slice::from_ref(url), &config)
             }
             Call::Get { url, query, token } => {
                 let config = format!(
                     "{accept}header = {}\nheader = \"X-GitHub-Api-Version: 2022-11-28\"\n",
-                    quoted(&format!("Authorization: Bearer {token}"))
+                    CurlConfig::quoted(&format!("Authorization: Bearer {token}"))
                 );
                 Self::run(&[format!("{url}?{}", query.form_encoded())], &config)
             }
@@ -643,7 +564,7 @@ impl Transport for Curl {
                 let config = format!(
                     "{accept}header = {}\nheader = \"X-GitHub-Api-Version: 2022-11-28\"\n\
                      header = \"Content-Type: application/json\"\n",
-                    quoted(&format!("Authorization: Bearer {token}"))
+                    CurlConfig::quoted(&format!("Authorization: Bearer {token}"))
                 );
                 let result = Self::run(
                     &[
@@ -712,16 +633,6 @@ mod tests {
     }
 
     #[test]
-    fn output_loses_colours_and_redrawn_bars() {
-        let raw = "Script started on 2026-10-29 [COMMAND=\"x\"]\n\
-                   \x1b[1mbold\x1b[0m line\n\
-                   copying 10%\rcopying 50%\rcopying 100%\n\
-                   tail\r\n\
-                   \nScript done on 2026-10-29\n";
-        assert_eq!(clean_output(raw), vec!["bold line", "copying 100%", "tail"]);
-    }
-
-    #[test]
     fn a_short_high_is_no_spike_and_a_long_one_keeps_its_peak() {
         let t = Threshold {
             percent: 90,
@@ -767,23 +678,8 @@ mod tests {
     }
 
     #[test]
-    fn proc_files_read_as_numbers() {
+    fn memory_in_use_is_what_is_not_available() {
         let meminfo = "MemTotal:        4000000 kB\nMemFree: 1 kB\nMemAvailable:     400000 kB\n";
         assert_eq!(memory_percent(meminfo), Some(90));
-        assert_eq!(
-            cpu_times("cpu  100 0 100 700 100 0 0 0 0 0\ncpu0 1 2 3\n"),
-            Some((200, 1000))
-        );
-        let stat = "1234 (nix (worker)) R 1 1 1 0 -1 4194560 100 0 0 0 250 50 0 0 20 0 4 0 100 \
-                    9000000 51200 18446744073709551615";
-        assert_eq!(
-            process_stat(stat),
-            Some(("nix (worker)".to_owned(), 300, 51200))
-        );
-    }
-
-    #[test]
-    fn curl_config_values_are_quoted() {
-        assert_eq!(quoted("a \"b\" \\ c\nd"), r#""a \"b\" \\ c\nd""#);
     }
 }

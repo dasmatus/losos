@@ -58,7 +58,7 @@ import { Alert } from "@keyline-icons/react";
  *
  * Storage this box bought on the mesh is the other place backups can go.
  * The edge that sold it opens the volume to the key the recovery code
- * makes (backup.rs, `door_secret`), so the same code reaches it from a new
+ * makes (state-core, `Door::secret`), so the same code reaches it from a new
  * box, and the volume holds the same ciphertext a bucket would. */
 
 export function BackupPane({ locked, rebuilding }: { locked: boolean; rebuilding: boolean }) {

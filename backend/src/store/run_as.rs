@@ -68,9 +68,9 @@ impl Accounts {
     /// # Errors
     /// The box's settings cannot be read.
     pub fn read<L: Losos + ?Sized>(losos: &mut L) -> anyhow::Result<Self> {
-        Ok(Self::of(&crate::overrides::parse_settings(
-            &losos.read_overrides()?,
-        )))
+        Ok(Self::of(
+            &crate::overrides::Overrides(&losos.read_overrides()?).settings(),
+        ))
     }
 
     /// Why `run_as` is closed now, or nothing when it is open.

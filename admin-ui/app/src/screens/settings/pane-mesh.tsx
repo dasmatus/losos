@@ -23,7 +23,7 @@ import { Alert, BadgeCheck, Check, Info, X } from "@keyline-icons/react";
 
 /* The names every box ships with: losos.hostName's default, and the one
  * older boxes shipped with. The edge turns away a second mesh node by the
- * same name (backend/src/edge.rs, STOCK_NAME and LEGACY_STOCK_NAME). */
+ * same name (backend/edge-core/src/mesh_name.rs). */
 const STOCK_NAMES = ["losos", "mattbox"];
 
 /* Joining the mesh, and the hours this box lends while nobody is using it.
@@ -197,7 +197,7 @@ function LinkRow({
 }
 
 /* The box turns sharing off by itself after a long stretch with no edge and
- * back on a minute after one answers (backend/src/edge.rs, `sharing_step`).
+ * back on a minute after one answers (backend/edge-core/src/pause.rs).
  * While it is paused this row says so above the edges, in both states. */
 function PausedRow({ at, reachable }: { at: number; reachable: boolean }) {
   const t = useT();
@@ -814,7 +814,7 @@ export function MeshPane({ form }: { form: SettingsForm }) {
   const disabled = form.locked || !form.ready;
   /* modules/cluster.nix asserts a name of the box's own before it may join,
    * read off the draft so renaming the box in Network frees the switch for
-   * the same apply. lososd refuses the same apply (`check_mesh`). Only
+   * the same apply. lososd refuses the same apply (`MeshName::check`). Only
    * turning on is held back: a box already joined can leave. The Swarm join
    * itself needs no edge, whether the tunnel is on or not. */
   const needs =

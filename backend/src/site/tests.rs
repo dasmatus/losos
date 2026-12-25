@@ -1,5 +1,5 @@
 use super::*;
-use crate::overrides::{lookup_nix, DEFAULT_OVERRIDES_NIX};
+use crate::overrides::Overrides;
 use serde_json::json;
 
 fn doc() -> OptionsDoc {
@@ -55,7 +55,7 @@ fn lending_and_the_model_stay_with_the_owner() {
 
 #[test]
 fn the_view_carries_only_site_options() {
-    let v = view(&doc(), DEFAULT_OVERRIDES_NIX);
+    let v = view(&doc(), Overrides::shipped());
     let names: Vec<&str> = v["options"]
         .as_array()
         .unwrap()
@@ -99,24 +99,33 @@ fn each_change_is_checked_by_name_and_kind() {
 #[test]
 fn a_patch_touches_only_the_named_lines() {
     let one = patch(
-        DEFAULT_OVERRIDES_NIX,
+        Overrides::shipped(),
         &[("cloud.trashDays".into(), Some("30".into()))],
     )
     .unwrap();
-    assert_eq!(lookup_nix("cloud.trashDays", &one).as_deref(), Some("30"));
-    assert_eq!(lookup_nix("hostName", &one).as_deref(), Some("\"losos\""));
+    assert_eq!(
+        Overrides(&one).lookup("cloud.trashDays").as_deref(),
+        Some("30")
+    );
+    assert_eq!(
+        Overrides(&one).lookup("hostName").as_deref(),
+        Some("\"losos\"")
+    );
     assert!(one.trim_end().ends_with('}'));
     assert_eq!(
-        crate::overrides::assignments(&one).len(),
-        crate::overrides::assignments(DEFAULT_OVERRIDES_NIX).len() + 1
+        Overrides(&one).assignments().len(),
+        Overrides(Overrides::shipped()).assignments().len() + 1
     );
 
     let two = patch(&one, &[("cloud.trashDays".into(), Some("60".into()))]).unwrap();
-    assert_eq!(lookup_nix("cloud.trashDays", &two).as_deref(), Some("60"));
+    assert_eq!(
+        Overrides(&two).lookup("cloud.trashDays").as_deref(),
+        Some("60")
+    );
     assert_eq!(two.matches("trashDays").count(), 1);
 
     let back = patch(&two, &[("cloud.trashDays".into(), None)]).unwrap();
-    assert_eq!(back, DEFAULT_OVERRIDES_NIX);
+    assert_eq!(back, Overrides::shipped());
 }
 
 #[test]

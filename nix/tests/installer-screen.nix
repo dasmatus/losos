@@ -1,5 +1,5 @@
 # nixos-test-vms config for the installer on the medium's boot screen
-# (modules/installer.nix, modules/splash.nix, backend/src/install_screen.rs).
+# (modules/installer.nix, modules/splash.nix, backend/installer-core/src/screen).
 #
 # Booting the stick runs the installer on tty1. Where the boot screen draws,
 # the installer runs under it and its panel is the installer's screen: the
