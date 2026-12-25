@@ -68,7 +68,7 @@ pub(super) async fn released_when_the_slot_is_over(
     let ledger_then = aged(ledger(&edge), 31 * DAY + 60);
     edge.shutdown().await;
     let edge = world
-        .start("sol-escrow-later", Some(&ledger_then), world.kube)
+        .start("sol-escrow-later", Some(&ledger_then), world.swarm)
         .await;
     waits_for_a_box(&world.url, &edge, order_id, deposit).await;
     sign_until(&edge, order_id, "released").await;

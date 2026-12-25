@@ -6,13 +6,12 @@ use std::time::Duration;
 use serde_json::{json, Value};
 
 use super::common::engine_stub::EngineStub;
-use super::common::{Edge, KubeStub, MeshFixture, TenantSpec, GOOD_TOKEN, OTHER_TOKEN};
+use super::common::{Edge, MeshFixture, TenantSpec, GOOD_TOKEN, OTHER_TOKEN};
 use super::{buyer_account, parse, Net};
 
 /// A market edge whose mesh runs machines, and everything it talks to.
 pub(crate) struct Rig {
     pub(crate) net: Net,
-    pub(crate) kube: KubeStub,
     pub(crate) engine: EngineStub,
     pub(crate) edge: Edge,
 }
@@ -36,12 +35,11 @@ impl Rig {
         services: Vec<Value>,
     ) -> Self {
         let net = Net::start().await;
-        let kube = KubeStub::start(200).await;
         let edge = Edge::start_market_tweaked(
             tag,
             &Self::tenants(),
             &net.base,
-            MeshFixture::enabled(&kube.base),
+            MeshFixture::enabled(),
             move |opts, dir| {
                 if let Some(ledger) = ledger {
                     // The harness key is a test key: seed the test ledger.
@@ -64,12 +62,7 @@ impl Rig {
         )
         .await;
         let engine = EngineStub::at(&edge.dir.join("docker.sock"), services);
-        Self {
-            net,
-            kube,
-            engine,
-            edge,
-        }
+        Self { net, engine, edge }
     }
 
     /// Buyer and seller on the market, the seller also cleared for the mesh
@@ -111,7 +104,6 @@ impl Rig {
 
     pub(crate) async fn end(self) {
         self.edge.shutdown().await;
-        self.kube.shutdown().await;
         drop(self.net);
     }
 }
