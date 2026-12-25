@@ -9,7 +9,7 @@
 
 import assert from './assert.mjs';
 import { launch } from './harness.ts';
-import { matrixToken, startFront } from './fixtures/calls/front.ts';
+import { matrixToken, startCall, startFront } from './fixtures/calls/front.ts';
 
 const here = (p) => `${import.meta.dir}/${p}`;
 const BIN = Bun.env.LOSOS_CALLS_BIN ?? here('../../../target/debug/losos-calls');
@@ -73,13 +73,7 @@ const tab = async (user) => {
   return p;
 };
 
-const { call } = await (
-  await fetch(`${api('jan')}/calls`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ room: '!room:calls.test', token: matrixToken('jan'), video: false }),
-  })
-).json();
+const { call } = (await startCall(api('jan'), { room: '!room:calls.test', token: matrixToken('jan'), video: false })).body;
 const JAN = { user: '@jan:calls.test', device: 'JAN1' };
 const EVA = { user: '@eva:calls.test', device: 'EVA1' };
 const jan = await tab('jan');

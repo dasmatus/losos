@@ -1,0 +1,25 @@
+{
+  "admin-ui/app/scripts/basic-classes.ts": {
+    "node-api": 2,
+    "em-dash": 4
+  },
+  "admin-ui/app/scripts/build-native.ts": {
+    "node-api": 2
+  },
+  "admin-ui/app/scripts/build.ts": {
+    "em-dash": 3
+  },
+  "admin-ui/app/scripts/bundler.ts": {
+    "node-api": 1,
+    "em-dash": 11
+  },
+  "admin-ui/app/scripts/check-hints.ts": {
+    "open-field": 6
+  },
+  "admin-ui/app/scripts/dev.ts": {
+    "em-dash": 7
+  },
+  "admin-ui/app/scripts/lab-core.ts": {
+    "open-field": 2
+  }
+}

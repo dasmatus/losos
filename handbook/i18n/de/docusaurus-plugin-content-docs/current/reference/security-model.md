@@ -13,16 +13,17 @@ geschrieben, dass du ihm widersprechen kannst.
 
 ## Vertrauensgrenzen \{#trust-boundaries}
 
-1. **Internet → Edge.** Nur die Edge ist dem Internet zugewandt. Eine Box
+1. **Internet → Edge.** Nur die Edge ist aus dem Internet erreichbar. Eine Box
    öffnet einen Tunnel nach außen und lauscht von außen auf nichts.
-2. **Edge → Box.** TLS 1.3 verschlüsselt den Tunnel durchgehend, über
-   QUIC oder, wo UDP gesperrt ist, über TCP. Die Box merkt sich das
-   Zertifikat der Edge beim ersten Kontakt und lehnt ein geändertes ab.
-   Im Tunnel bleiben die Verbindungen der Besucher bis zum eigenen
-   Zertifikat der Box verschlüsselt: Die Edge leitet sie nach dem Namen
-   weiter und kann sie nicht lesen. Sie sieht aber, welcher Name angefragt
-   wurde, wann, wie viele Daten flossen und die Adresse der Box zu Hause.
-   Siehe [Das Edge-Gateway kann den Verkehr nicht lesen](../in-depth/master-proxy.md#the-edge-cannot-read-the-traffic).
+2. **Edge → Box.** TLS 1.3 verschlüsselt den Tunnel durchgehend, über QUIC
+   oder, wo UDP gesperrt ist, über TCP. Die Box merkt sich das Zertifikat der
+   Edge beim ersten Kontakt und lehnt ein geändertes ab. Im Tunnel bleiben die
+   Verbindungen der Besucher bis zum eigenen Zertifikat der Box verschlüsselt:
+   Die Edge leitet sie nach dem Namen weiter und kann sie nicht lesen. Sie kann
+   aber lesen, welcher Name angefragt wurde, wann, wie viele Daten
+   flossen und die Adresse der Box zu Hause. Siehe [Das Edge-Gateway kann den
+   Verkehr nicht
+   lesen](../in-depth/master-proxy.md#the-edge-cannot-read-the-traffic).
 3. **LAN → Box.** Die Box liefert HTTPS mit ihrem eigenen Zertifikat aus,
    dem du einmal pro Rechner vertraust. Bis dahin könnte jemand im selben
    WLAN, der Verkehr abfangen kann, die erste Nutzung abfangen.
@@ -34,27 +35,27 @@ geschrieben, dass du ihm widersprechen kannst.
    Speicher, den du dort gekauft hast: Deine Box verschlüsselt sie mit deinem
    Wiederherstellungscode, bevor sie hinausgehen, und die Verleiher und die
    Edge haben nur Chiffretext.
-5. **Eine offizielle Edge ↔ irgendeine Edge.** Die Box prüft jede Edge
-   selbst, bevor sie über sie handelt: den OpenPGP-Pass ihres Betreibers,
-   ein TPM, das zeigt, dass ein veröffentlichtes LosOS-Edge-Gateway-Image
-   unverändert gestartet ist, und Einstellungen, die den Anteil von LosOS an
-   die Adressen zahlen, die die Box mitbringt. Der Handel braucht eine Edge,
-   die besteht, alles andere funktioniert mit jeder Edge. Kein
-   LosOS-Schlüssel macht eine Edge offiziell, also gibt es keinen privaten Schlüssel,
-   den man stehlen könnte. Eine Edge, die bei einer Manipulation ertappt
-   wurde, nutzt die Box, die sie ertappt hat, nie wieder.
+5. **Eine offizielle Edge ↔ irgendeine Edge.** Die Box prüft jede Edge selbst,
+   bevor sie über sie handelt: den OpenPGP-Pass ihres Betreibers, ein TPM, das
+   zeigt, dass ein veröffentlichtes LosOS-Edge-Gateway-Image unverändert
+   gestartet ist, und Einstellungen, die den Anteil von LosOS an die Adressen
+   zahlen, die die Box mitbringt. Der Handel braucht eine Edge, die besteht,
+   alles andere funktioniert mit jeder Edge. Kein LosOS-Schlüssel macht eine
+   Edge offiziell, also gibt es keinen privaten Schlüssel, den man stehlen
+   könnte. Eine Box, die feststellt, dass eine Edge manipuliert wurde, nutzt
+   diese Edge nie wieder.
 
-![Die Grenzen der Box: eine Eingangstür, eine Steuer-API nur auf Loopback, der nach außen zur Edge geöffnete Tunnel und ein verschlüsseltes Volume.](@site/docs/img/box-architecture-de.svg)
+![Die Grenzen der Box: ein Zugangspunkt, eine Steuer-API nur auf Loopback, der nach außen zur Edge geöffnete Tunnel und ein verschlüsseltes Volume.](@site/docs/img/box-architecture-de.svg)
 
 ## Was der Admin-Schlüssel ist \{#what-the-admin-key-is}
 
-Der Ersatzschlüssel mit 64 Zeichen ist so mächtig wie root: Er kann jede
-Einstellung schreiben und die Box neu bauen. Die Box erzeugt ihn und zeigt
-ihn einmal auf einer Seite des Assistenten. Danach gibt sie ihn nur einem
-Browser, der das Passwort des Besitzers nachweist. Die Steuer-API lauscht nur
-auf dem Loopback der Box, hinter dem Nur-LAN-Schutz. Zehn Fehlversuche
-bremsen eine Adresse. Die Box führt ein Audit-Log über Änderungen an
-Einstellungen, Passwort-Rücksetzungen und Resets.
+Der Ersatzschlüssel mit 64 Zeichen kann alles, was root kann: jede Einstellung
+schreiben und die Box neu bauen. Die Box erzeugt ihn und zeigt ihn einmal auf
+einer Seite des Assistenten. Danach gibt sie ihn nur einem Browser, der das
+Passwort des Besitzers nachweist. Die Steuer-API lauscht nur auf dem Loopback
+der Box, hinter dem Nur-LAN-Schutz. Nach zehn Fehlversuchen drosselt die Box
+eine Adresse. Die Box führt ein Audit-Log über Änderungen an Einstellungen,
+Passwort-Rücksetzungen und Resets.
 
 ## Härtung \{#hardening}
 
@@ -62,8 +63,9 @@ Standardmäßig an: Härtungsparameter und sysctls für den Kernel, eine Sperrli
 für Kernelmodule, ein tmpfs-`/tmp` und systemd-Sandboxing für den Webserver,
 mDNS und den Steuerdienst sowie AppArmor um jeden Docker-Container. Drei
 Schutzmaßnahmen, die etwas kaputt machen können, schaltest du im Bereich
-Sicherheit ein: ein gehärteter Speicherallokator, kein SMT, USBGuard. [Härtung](/in-depth/hardening.md)
-beschreibt jeden Schalter und was er kostet.
+Sicherheit ein: ein gehärteter Speicherallokator, kein SMT, USBGuard.
+[Härtung](/in-depth/hardening.md) beschreibt jeden Schalter und seine
+Nachteile.
 
 ![Einstellungen, Sicherheit: die drei zusätzlichen Schutzmaßnahmen, alle standardmäßig aus.](@site/docs/img/settings-security-de.png)
 
@@ -80,9 +82,9 @@ beschreibt jeden Schalter und was er kostet.
   Medien](../start/secure-boot).
 
 - **Ein Origin.** Die Admin-Seiten, LosOS Cloud und LosOS Repos teilen sich
-  eine Adresse. Eine Cross-Site-Scripting-Lücke in einer der Apps könnte den
-  Admin-Schlüssel aus einem Tab lesen, der ihn hat. Die Abwehr sind die
-  strenge Content-Security-Policy der Admin-Seiten, der Nur-LAN-Schutz und
+  eine Adresse. Eine Cross-Site-Scripting-Schwachstelle in einer der Apps
+  könnte den Admin-Schlüssel aus einem Tab lesen, der ihn hat. Die Abwehr sind
+  die strenge Content-Security-Policy der Admin-Seiten, der Nur-LAN-Schutz und
   aktuell gehaltene Apps. Das Projekt hat einen eigenen Namen für die
   Admin-Seiten erwogen und ist bei einer Adresse geblieben.
 - **Diebstahl der ganzen Box.** Das TPM gibt den Festplattenschlüssel an

@@ -37,9 +37,8 @@ požiada o prihlásenie vlastným účtom.
 Tlačidlo **Dnes** a šípky vedľa neho prechádzajú týždňami alebo mesiacmi.
 
 Stĺpec vľavo zobrazuje **Vaše kalendáre** a **Odbery**. Kliknutím na farbu
-kalendára skryjete jeho udalosti alebo ich znova zobrazíte. Stránka si
-pamätá, ktoré ste skryli. Tlačidlo **…** vedľa kalendára otvorí jeho
-nastavenia.
+kalendára skryjete jeho udalosti alebo ich znova zobrazíte. Stránka si uloží,
+ktoré ste skryli. Tlačidlo **…** vedľa kalendára otvorí jeho nastavenia.
 
 Časy sa zobrazujú v časovom pásme vášho prehliadača. Udalosť vytvorená
 v inom pásme, napríklad pozvánka zo zahraničia, si ponechá svoje a zobrazí

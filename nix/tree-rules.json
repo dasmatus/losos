@@ -1,0 +1,658 @@
+{
+  "why": {
+    "cargo:signal-hook": "losos-docker-ports is process 1 in its plugin, where Linux ignores SIGTERM without a handler; std has none and unsafe is forbidden.",
+    "cargo:nix": "losos-db needs locks that belong to an open file, not to the process; rustix has none.",
+    "cargo:libm": "losos-forge-core is no_std, and core has no exp: the reviewer turns a model's log probabilities into probabilities."
+  },
+  "exclude": [],
+  "baseline": {
+    "backend/src/office/fixtures/deck.pptx": {
+      "file-type": 1
+    },
+    "maturita/dokumentacia.paper": {
+      "file-type": 1
+    },
+    "maturita/prezentacia.slides": {
+      "file-type": 1
+    },
+    "nix/tests/fixtures/office-import/Trip.docx": {
+      "file-type": 1
+    },
+    "nix/tests/fixtures/office-import/Trip.odg": {
+      "file-type": 1
+    },
+    "nix/tests/fixtures/office-import/Trip.odp": {
+      "file-type": 1
+    },
+    "nix/tests/fixtures/office-import/Trip.ods": {
+      "file-type": 1
+    },
+    "nix/tests/fixtures/office-import/Trip.odt": {
+      "file-type": 1
+    },
+    "nix/tests/fixtures/office-import/Trip.pptx": {
+      "file-type": 1
+    },
+    "nix/tests/fixtures/office-import/Trip.xlsx": {
+      "file-type": 1
+    },
+    "admin-ui/design-system/react/package.json": {
+      "outside-linter": 1
+    },
+    "bun:@animate-ui/react": {
+      "dependency": 1
+    },
+    "bun:@base-ui/react": {
+      "dependency": 1
+    },
+    "bun:@codemirror/autocomplete": {
+      "dependency": 1
+    },
+    "bun:@codemirror/commands": {
+      "dependency": 1
+    },
+    "bun:@codemirror/lang-css": {
+      "dependency": 1
+    },
+    "bun:@codemirror/lang-html": {
+      "dependency": 1
+    },
+    "bun:@codemirror/lang-javascript": {
+      "dependency": 1
+    },
+    "bun:@codemirror/lang-json": {
+      "dependency": 1
+    },
+    "bun:@codemirror/lang-markdown": {
+      "dependency": 1
+    },
+    "bun:@codemirror/language": {
+      "dependency": 1
+    },
+    "bun:@codemirror/state": {
+      "dependency": 1
+    },
+    "bun:@codemirror/view": {
+      "dependency": 1
+    },
+    "bun:@docusaurus/core": {
+      "dependency": 1
+    },
+    "bun:@docusaurus/preset-classic": {
+      "dependency": 1
+    },
+    "bun:@easyops-cn/docusaurus-search-local": {
+      "dependency": 1
+    },
+    "bun:@keyline-icons/react": {
+      "dependency": 1
+    },
+    "bun:@lezer/highlight": {
+      "dependency": 1
+    },
+    "bun:@mdx-js/react": {
+      "dependency": 1
+    },
+    "bun:@mediapipe/tasks-vision": {
+      "dependency": 1
+    },
+    "bun:@noble/curves": {
+      "dependency": 1
+    },
+    "bun:@noble/hashes": {
+      "dependency": 1
+    },
+    "bun:@radix-ui/react-toast": {
+      "dependency": 1
+    },
+    "bun:@scure/base": {
+      "dependency": 1
+    },
+    "bun:@scure/bip39": {
+      "dependency": 1
+    },
+    "bun:@tailwindcss/postcss": {
+      "dependency": 1
+    },
+    "bun:@types/bun": {
+      "dependency": 1
+    },
+    "bun:@types/react": {
+      "dependency": 1
+    },
+    "bun:@types/react-dom": {
+      "dependency": 1
+    },
+    "bun:bun-plugin-tailwind": {
+      "dependency": 1
+    },
+    "bun:class-variance-authority": {
+      "dependency": 1
+    },
+    "bun:clsx": {
+      "dependency": 1
+    },
+    "bun:d3-force": {
+      "dependency": 1
+    },
+    "bun:dompurify": {
+      "dependency": 1
+    },
+    "bun:fill-range": {
+      "dependency": 1
+    },
+    "bun:highlight.js": {
+      "dependency": 1
+    },
+    "bun:katex": {
+      "dependency": 1
+    },
+    "bun:matrix-js-sdk": {
+      "dependency": 1
+    },
+    "bun:motion": {
+      "dependency": 1
+    },
+    "bun:onnxruntime-web": {
+      "dependency": 1
+    },
+    "bun:openpgp": {
+      "dependency": 1
+    },
+    "bun:phonemizer": {
+      "dependency": 1
+    },
+    "bun:playwright": {
+      "dependency": 1
+    },
+    "bun:postal-mime": {
+      "dependency": 1
+    },
+    "bun:postcss": {
+      "dependency": 1
+    },
+    "bun:prism-react-renderer": {
+      "dependency": 1
+    },
+    "bun:prosemirror-commands": {
+      "dependency": 1
+    },
+    "bun:prosemirror-dropcursor": {
+      "dependency": 1
+    },
+    "bun:prosemirror-gapcursor": {
+      "dependency": 1
+    },
+    "bun:prosemirror-inputrules": {
+      "dependency": 1
+    },
+    "bun:prosemirror-keymap": {
+      "dependency": 1
+    },
+    "bun:prosemirror-model": {
+      "dependency": 1
+    },
+    "bun:prosemirror-schema-list": {
+      "dependency": 1
+    },
+    "bun:prosemirror-state": {
+      "dependency": 1
+    },
+    "bun:prosemirror-tables": {
+      "dependency": 1
+    },
+    "bun:prosemirror-transform": {
+      "dependency": 1
+    },
+    "bun:prosemirror-view": {
+      "dependency": 1
+    },
+    "bun:qr": {
+      "dependency": 1
+    },
+    "bun:react": {
+      "dependency": 1
+    },
+    "bun:react-aria-components": {
+      "dependency": 1
+    },
+    "bun:react-dom": {
+      "dependency": 1
+    },
+    "bun:react-router-dom": {
+      "dependency": 1
+    },
+    "bun:sonner": {
+      "dependency": 1
+    },
+    "bun:tailwind-merge": {
+      "dependency": 1
+    },
+    "bun:tailwindcss": {
+      "dependency": 1
+    },
+    "bun:typescript": {
+      "dependency": 1
+    },
+    "bun:viem": {
+      "dependency": 1
+    },
+    "bun:y-codemirror.next": {
+      "dependency": 1
+    },
+    "bun:y-protocols": {
+      "dependency": 1
+    },
+    "bun:y-websocket": {
+      "dependency": 1
+    },
+    "bun:yaml": {
+      "dependency": 1
+    },
+    "bun:yjs": {
+      "dependency": 1
+    },
+    "cargo:actix-files": {
+      "dependency": 1
+    },
+    "cargo:actix-web": {
+      "dependency": 1
+    },
+    "cargo:actix-ws": {
+      "dependency": 1
+    },
+    "cargo:aes": {
+      "dependency": 1
+    },
+    "cargo:anyhow": {
+      "dependency": 1
+    },
+    "cargo:argon2": {
+      "dependency": 1
+    },
+    "cargo:assert_cmd": {
+      "dependency": 1
+    },
+    "cargo:assert_fs": {
+      "dependency": 1
+    },
+    "cargo:async-graphql": {
+      "dependency": 1
+    },
+    "cargo:aws-lc-rs": {
+      "dependency": 1
+    },
+    "cargo:axum": {
+      "dependency": 1
+    },
+    "cargo:base64": {
+      "dependency": 1
+    },
+    "cargo:blake3": {
+      "dependency": 1
+    },
+    "cargo:bytes": {
+      "dependency": 1
+    },
+    "cargo:cfb-mode": {
+      "dependency": 1
+    },
+    "cargo:chrono": {
+      "dependency": 1
+    },
+    "cargo:cipher": {
+      "dependency": 1
+    },
+    "cargo:clap": {
+      "dependency": 1
+    },
+    "cargo:cloud-filter": {
+      "dependency": 1
+    },
+    "cargo:curve25519-dalek": {
+      "dependency": 1
+    },
+    "cargo:ed25519-dalek": {
+      "dependency": 1
+    },
+    "cargo:flate2": {
+      "dependency": 1
+    },
+    "cargo:form_urlencoded": {
+      "dependency": 1
+    },
+    "cargo:futures-core": {
+      "dependency": 1
+    },
+    "cargo:futures-util": {
+      "dependency": 1
+    },
+    "cargo:getrandom": {
+      "dependency": 1
+    },
+    "cargo:gtk": {
+      "dependency": 1
+    },
+    "cargo:h2": {
+      "dependency": 1
+    },
+    "cargo:hex": {
+      "dependency": 1
+    },
+    "cargo:hmac": {
+      "dependency": 1
+    },
+    "cargo:http": {
+      "dependency": 1
+    },
+    "cargo:http-body-util": {
+      "dependency": 1
+    },
+    "cargo:httpdate": {
+      "dependency": 1
+    },
+    "cargo:if-addrs": {
+      "dependency": 1
+    },
+    "cargo:image": {
+      "dependency": 1
+    },
+    "cargo:inotify": {
+      "dependency": 1
+    },
+    "cargo:k256": {
+      "dependency": 1
+    },
+    "cargo:kamadak-exif": {
+      "dependency": 1
+    },
+    "cargo:keyring": {
+      "dependency": 1
+    },
+    "cargo:litesvm": {
+      "dependency": 1
+    },
+    "cargo:md-5": {
+      "dependency": 1
+    },
+    "cargo:miette": {
+      "dependency": 1
+    },
+    "cargo:mime": {
+      "dependency": 1
+    },
+    "cargo:miniz_oxide": {
+      "dependency": 1
+    },
+    "cargo:num-traits": {
+      "dependency": 1
+    },
+    "cargo:orchard": {
+      "dependency": 1
+    },
+    "cargo:oxc": {
+      "dependency": 1
+    },
+    "cargo:p256": {
+      "dependency": 1
+    },
+    "cargo:p384": {
+      "dependency": 1
+    },
+    "cargo:percent-encoding": {
+      "dependency": 1
+    },
+    "cargo:pgp": {
+      "dependency": 1
+    },
+    "cargo:pinocchio": {
+      "dependency": 1
+    },
+    "cargo:png": {
+      "dependency": 1
+    },
+    "cargo:predicates": {
+      "dependency": 1
+    },
+    "cargo:proc-macro2": {
+      "dependency": 1
+    },
+    "cargo:prost": {
+      "dependency": 1
+    },
+    "cargo:quick-xml": {
+      "dependency": 1
+    },
+    "cargo:quinn": {
+      "dependency": 1
+    },
+    "cargo:rand": {
+      "dependency": 1
+    },
+    "cargo:rand_core": {
+      "dependency": 1
+    },
+    "cargo:ratatui": {
+      "dependency": 1
+    },
+    "cargo:rcgen": {
+      "dependency": 1
+    },
+    "cargo:regex": {
+      "dependency": 1
+    },
+    "cargo:reqwest": {
+      "dependency": 1
+    },
+    "cargo:ring": {
+      "dependency": 1
+    },
+    "cargo:rsa": {
+      "dependency": 1
+    },
+    "cargo:rusqlite": {
+      "dependency": 1
+    },
+    "cargo:rustix": {
+      "dependency": 1
+    },
+    "cargo:rustls": {
+      "dependency": 1
+    },
+    "cargo:rustls-native-certs": {
+      "dependency": 1
+    },
+    "cargo:rustls-pki-types": {
+      "dependency": 1
+    },
+    "cargo:serde": {
+      "dependency": 1
+    },
+    "cargo:serde_json": {
+      "dependency": 1
+    },
+    "cargo:serde_yaml": {
+      "dependency": 1
+    },
+    "cargo:sha1": {
+      "dependency": 1
+    },
+    "cargo:sha1_smol": {
+      "dependency": 1
+    },
+    "cargo:sha2": {
+      "dependency": 1
+    },
+    "cargo:sha3": {
+      "dependency": 1
+    },
+    "cargo:similar": {
+      "dependency": 1
+    },
+    "cargo:solana-account": {
+      "dependency": 1
+    },
+    "cargo:solana-address": {
+      "dependency": 1
+    },
+    "cargo:solana-clock": {
+      "dependency": 1
+    },
+    "cargo:solana-instruction": {
+      "dependency": 1
+    },
+    "cargo:solana-keypair": {
+      "dependency": 1
+    },
+    "cargo:solana-message": {
+      "dependency": 1
+    },
+    "cargo:solana-signer": {
+      "dependency": 1
+    },
+    "cargo:solana-transaction": {
+      "dependency": 1
+    },
+    "cargo:solana-transaction-error": {
+      "dependency": 1
+    },
+    "cargo:str0m": {
+      "dependency": 1
+    },
+    "cargo:subtle": {
+      "dependency": 1
+    },
+    "cargo:syn": {
+      "dependency": 1
+    },
+    "cargo:tar": {
+      "dependency": 1
+    },
+    "cargo:tauri": {
+      "dependency": 1
+    },
+    "cargo:tauri-build": {
+      "dependency": 1
+    },
+    "cargo:tauri-plugin-opener": {
+      "dependency": 1
+    },
+    "cargo:tear-pbt": {
+      "dependency": 1
+    },
+    "cargo:tempfile": {
+      "dependency": 1
+    },
+    "cargo:thiserror": {
+      "dependency": 1
+    },
+    "cargo:tiny_http": {
+      "dependency": 1
+    },
+    "cargo:tokio": {
+      "dependency": 1
+    },
+    "cargo:tokio-postgres": {
+      "dependency": 1
+    },
+    "cargo:tokio-postgres-rustls": {
+      "dependency": 1
+    },
+    "cargo:tokio-rustls": {
+      "dependency": 1
+    },
+    "cargo:tokio-tungstenite": {
+      "dependency": 1
+    },
+    "cargo:tonic": {
+      "dependency": 1
+    },
+    "cargo:tonic-prost": {
+      "dependency": 1
+    },
+    "cargo:tower": {
+      "dependency": 1
+    },
+    "cargo:tracing": {
+      "dependency": 1
+    },
+    "cargo:tracing-subscriber": {
+      "dependency": 1
+    },
+    "cargo:tract-onnx": {
+      "dependency": 1
+    },
+    "cargo:turso": {
+      "dependency": 1
+    },
+    "cargo:unicode-normalization": {
+      "dependency": 1
+    },
+    "cargo:unicode-width": {
+      "dependency": 1
+    },
+    "cargo:ureq": {
+      "dependency": 1
+    },
+    "cargo:url": {
+      "dependency": 1
+    },
+    "cargo:vercel_runtime": {
+      "dependency": 1
+    },
+    "cargo:walkdir": {
+      "dependency": 1
+    },
+    "cargo:wasm-bindgen": {
+      "dependency": 1
+    },
+    "cargo:wayland-client": {
+      "dependency": 1
+    },
+    "cargo:wayland-protocols": {
+      "dependency": 1
+    },
+    "cargo:webkit2gtk": {
+      "dependency": 1
+    },
+    "cargo:webpki-roots": {
+      "dependency": 1
+    },
+    "cargo:window-vibrancy": {
+      "dependency": 1
+    },
+    "cargo:wit-bindgen": {
+      "dependency": 1
+    },
+    "cargo:wit-bindgen-core": {
+      "dependency": 1
+    },
+    "cargo:wit-bindgen-rust": {
+      "dependency": 1
+    },
+    "cargo:wit-component": {
+      "dependency": 1
+    },
+    "cargo:x509-cert": {
+      "dependency": 1
+    },
+    "cargo:yrs": {
+      "dependency": 1
+    },
+    "cargo:zbus": {
+      "dependency": 1
+    },
+    "cargo:zcash_address": {
+      "dependency": 1
+    },
+    "cargo:zcash_note_encryption": {
+      "dependency": 1
+    },
+    "cargo:zcash_protocol": {
+      "dependency": 1
+    },
+    "cargo:zip": {
+      "dependency": 1
+    }
+  }
+}

@@ -14,10 +14,10 @@ network drawings, written as cards and arrows. Its files are JSON Canvas,
 the format Obsidian Canvas uses, so a `.canvas` file moves between the two
 without losing anything. It is a screen of the admin UI at `/diagrams`,
 under **Diagrams** in the sidebar, and fills the window: a bar along the
-top, the layers on the left, the canvas in the middle with the tools
-floating at its foot, and the properties on the right. Like the rest of the
-admin UI it answers only on the local network. The old address, `/lab/`,
-sends you on to the new one.
+top, the layers on the left, the canvas in the middle with the tools at the
+bottom of it, and the properties on the right. Like the rest of the admin UI
+it answers only on the local network. The old address, `/lab/`, sends you on
+to the new one.
 
 ## The canvas
 
@@ -26,12 +26,12 @@ sends you on to the new one.
   Shift+2 the selection, Shift+0 goes back to 100 %. In the top bar, minus
   and plus zoom out and in, and the percentage between them fits the
   diagram.
-- **Tools.** The bar at the foot of the canvas picks what a click does:
+- **Tools.** The bar at the bottom of the canvas sets what a click does:
   **Select** (V), **Move the view** (H), **Text** (T), **Note** (N),
   **Shapes** (R), **Frame** (G) for a group, **Web page** (L), **File from
-  LosOS Cloud**, **Device**, **Machine** and **Template**. A tool stays armed
-  for one card; Escape puts it away. Double-click empty canvas for a text
-  card.
+  LosOS Cloud**, **Device**, **Machine** and **Template**. A tool stays
+  selected for one card; Escape deselects it. Double-click empty canvas for a
+  text card.
 - **Cards.** A card's text is Markdown: headings, lists and task lists,
   quotes and callouts, code, links, `**bold**`, `*italic*`, `~~struck~~`
   and `==marked==`. Double-click a card or press Enter to type in it;
@@ -46,7 +46,7 @@ sends you on to the new one.
   or drag a box around several. Picked cards move together and show eight
   handles to change their size. While a card moves, its edges and middle
   snap to the other cards' and a line shows which; hold Alt to move
-  freely. The arrow keys nudge by one point, with Shift by ten.
+  freely. The arrow keys move them by one point, with Shift by ten.
 - **Arrows.** Hover a card and drag from the dot on any side onto another
   card, or onto empty canvas for a new card there. An arrow takes a label,
   a colour, a route (curved, straight or square), a solid, dotted or dashed
@@ -90,13 +90,12 @@ in LosOS Cloud is kept in the browser until you start another.
 A diagram opened from LosOS Cloud is live: open the same file in another
 tab or on another computer and everyone edits one diagram. LosOS Cloud
 keeps it in the same live room as a text file and writes every change to
-the file a moment later, so there is nothing to save. The faces of
+the file a moment later, so there is nothing to save. The profile pictures of
 everyone who has it open are in the top bar. Each person's pointer moves on
-the others' canvas with their profile picture and name beside it, and
-their selection is outlined in their colour. A person on another box shows
-their initials instead of the picture, because the page only loads
-pictures from its own box. Undo takes back your own changes, not someone
-else's.
+the others' canvas with their profile picture and name beside it, and their
+selection is outlined in their colour. A person on another box shows their
+initials instead of the picture, because the page only loads pictures from its
+own box. Undo takes back your own changes, not someone else's.
 
 Share a `.canvas` file with someone on another box and it opens in Diagrams
 from their **Shared with you**, in the same room. A view-only share shows
@@ -143,4 +142,4 @@ box's own files. The page draws the canvas as SVG.
   `nix/tests/diagrams.nix` boots a box and takes the screenshots, and
   `nix/tests/diagrams-together.nix` boots two boxes, shares a diagram from
   one to the other and has both people draw in it.
-- The core's contract is `admin-ui/lab/core/README.md`.
+- The core's interface is described in `admin-ui/lab/core/README.md`.

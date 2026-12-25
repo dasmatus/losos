@@ -8,13 +8,13 @@ slug: /manual/files-on-your-computer
 
 Your LosOS Cloud files are also a network folder. Any computer on the box's
 network can open it in its file manager, drag files in and out, and open
-them in place, without installing anything. There are two ways in:
+them in place, without installing anything. There are two ways to open it:
 
 - **The network share.** On the box's network, Windows, macOS and Linux
   list the box under **Network** by themselves, with your files inside as
   a folder named after you.
 - **The WebDAV address.** It works on the box's network and through the
-  internet, and is the way in while the network share is off.
+  internet, and is the one to use while the network share is off.
 
 `<name>` below is the box's name, as on the box's screen. Both hold the same
 files as Files in LosOS Cloud.
@@ -69,28 +69,28 @@ The address `smb://<name>.local/<your name>` works in both location bars.
 
 ### If your password is refused
 
-Windows, and the network share with it, checks a password its own way, so
-the box has to see yours once before the share takes it. It sees it when
-you set up the box, when your account is made, when you change your
-password, and when you sign in to the WebDAV address. If none of those
-happened since the share was turned on, open your **Account** page in
-LosOS, find **Your files on Windows, Mac and Linux**, type your password
-under **Let Windows take your password**, and click **Allow**.
+Windows, and the network share with it, checks a password its own way, so the
+box has to receive yours once before the share accepts it. It receives it when
+you set up the box, when your account is made, when you change your password,
+and when you sign in to the WebDAV address. If none of those happened since the
+share was turned on, open your **Account** page in LosOS, find **Your files on
+Windows, Mac and Linux**, type your password under **Let Windows take your
+password**, and click **Allow**.
 
-![Your account: Your files on Windows, Mac and Linux, with the address for File Explorer and Ready once the box has seen your password.](../img/settings-account-windows.png)
+![Your account: Your files on Windows, Mac and Linux, with the address for File Explorer and Ready once the box has received your password.](../img/settings-account-windows.png)
 
-If you sign in with an authenticator app or a passkey, or a rule holds
-your account until you finish it, the network share stays closed to you.
-Windows can only check a password, and a password alone is not enough for
-your account. Your **Account** page then says **Closed**. Use the
-[WebDAV address](#the-webdav-address) with an app password instead.
+If you sign in with an authenticator app or a passkey, or a rule restricts your
+account until you finish setting it up, you cannot use the network share.
+Windows can only check a password, and a password alone is not enough for your
+account. Your **Account** page then says **Closed**. Use the [WebDAV
+address](#the-webdav-address) with an app password instead.
 
 ### What the share does differently
 
 Files you change on the share change in LosOS Cloud at once, in the
-browser and in the desktop and phone apps. A file you delete there is gone
-for good. It skips LosOS Cloud's trash, and a file you overwrite there
-keeps no earlier version.
+browser and in the desktop and phone apps. A file you delete there is deleted
+permanently. It does not go to LosOS Cloud's trash, and a file you overwrite
+there keeps no earlier version.
 
 ## The WebDAV address
 
@@ -120,8 +120,8 @@ or one `losos cloud setup` made (below). An app password works on the box's
 network too, and **Devices** in LosOS Cloud signs it out on its own.
 
 A password alone does not open the share for an account that signs in with
-an authenticator app or a passkey, or that a rule holds until it is
-finished. Use an app password there, on the box's network too.
+an authenticator app or a passkey, or that a rule restricts until it is fully
+set up. Use an app password there, on the box's network too.
 
 ### Linux \{#webdav-linux}
 

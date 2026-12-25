@@ -113,12 +113,10 @@ regex = "1"
 # The same major as the access crate's rPGP, so the lock keeps one copy.
 curve25519-dalek = "5"
 
-# Text inside the owner's files for the admin pages' palette
-# (src/textsearch/, the losos-search binary). SQLite's FTS5 is the index: one
-# file on disk, nothing resident between searches, and an update is a row
-# replaced in a transaction. Bundled so the index does not depend on the
-# system's sqlite build having FTS5 compiled in.
+# Tables in a file, for the services not on losos-db yet.
 rusqlite = { version = "0.44", features = ["bundled"] }
+# The search in the owner's files (src/textsearch/): one file of tables.
+losos-db = { path = "db" }
 # The text of ODF and Office Open XML documents is XML inside a zip. Only
 # deflate, the one method office suites write.
 zip = { version = "9", default-features = false, features = ["deflate-flate2-zlib-rs"] }

@@ -1,0 +1,8 @@
+{
+  "admin-ui/app/src/App.tsx": {
+    "em-dash": 7
+  },
+  "admin-ui/app/src/main.tsx": {
+    "em-dash": 1
+  }
+}

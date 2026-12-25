@@ -53,7 +53,7 @@ Vzorec `.xls` sa importuje ako uložená hodnota, lebo tento formát ukladá
 tokeny namiesto zdroja; uložte ako `.xlsx`, aby sa vzorce previedli. Súbor
 s viac ako 2 000 000 bunkami alebo s viac ako 256 MB po rozbalení sa odmietne.
 
-Rovnaká cesta je aj príkaz na zariadení:
+Rovnaký import je aj príkaz na zariadení:
 
 ```sh
 losos-sheets import-excel budget.xlsx --root /var/lib/losos-sheets --name Budget
@@ -101,11 +101,11 @@ losos-sheets export <id-zošita> --root /var/lib/losos-sheets --out budget.sheet
 losos-sheets import-sheets budget.sheets --root /var/lib/losos-sheets
 ```
 
-Import je zámerne úzky. Archív sa odmietne, ak položka nemá jedno z troch
-mien, je absolútna alebo obsahuje `..`, nie je bežný súbor alebo prekročí
-limity veľkosti a počtu položiek. Databáza sa pred zápisom skontroluje na
-hlavičku SQLite a každá bunka MDX prejde sanitizérom. Nič zo súboru sa
-nespustí.
+Import zámerne prijíma len archívy v tejto podobe. Archív sa odmietne, ak
+položka nemá jedno z troch mien, je absolútna alebo obsahuje `..`, nie je
+bežný súbor alebo prekročí limity veľkosti a počtu položiek. Databáza sa pred
+zápisom skontroluje na hlavičku SQLite a každá bunka MDX prejde sanitizérom.
+Nič zo súboru sa nespustí.
 
 Modul je predvolene zapnutý (`losos.sheets.enable`). Beží ako neprivilegovaný
 používateľ `losos-sheets` na Unix sokete, ktorý vie otvoriť len skupina nginx,

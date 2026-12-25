@@ -1,0 +1,48 @@
+{
+  "admin-ui/app/src/lib/api.ts": {
+    "open-field": 5,
+    "em-dash": 164
+  },
+  "admin-ui/app/src/lib/apps.ts": {
+    "em-dash": 9
+  },
+  "admin-ui/app/src/lib/box-status.ts": {
+    "em-dash": 2
+  },
+  "admin-ui/app/src/lib/cloud-files.ts": {
+    "lint-silencer": 1
+  },
+  "admin-ui/app/src/lib/defer.ts": {
+    "em-dash": 3
+  },
+  "admin-ui/app/src/lib/i18n-react.tsx": {
+    "em-dash": 3
+  },
+  "admin-ui/app/src/lib/i18n.ts": {
+    "em-dash": 1
+  },
+  "admin-ui/app/src/lib/login-factors.ts": {
+    "open-field": 2
+  },
+  "admin-ui/app/src/lib/look.ts": {
+    "em-dash": 3
+  },
+  "admin-ui/app/src/lib/option-value.ts": {
+    "em-dash": 2
+  },
+  "admin-ui/app/src/lib/theme.ts": {
+    "em-dash": 4
+  },
+  "admin-ui/app/src/lib/tv.ts": {
+    "em-dash": 1
+  },
+  "admin-ui/app/src/lib/utils.ts": {
+    "em-dash": 1
+  },
+  "admin-ui/app/src/lib/vm-images.ts": {
+    "em-dash": 2
+  },
+  "admin-ui/app/src/lib/widgets.ts": {
+    "em-dash": 7
+  }
+}

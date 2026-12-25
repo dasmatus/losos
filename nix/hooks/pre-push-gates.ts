@@ -91,7 +91,8 @@ export async function prePushGates(opts: {
 
   // The code rules and the no_std build, over the whole workspace. A merge
   // runs no pre-commit, and pre-commit's `cargo-rules` reads staged files only.
-  if (changed.some((l) => /\.rs$|(^|\/)Cargo\.(toml|lock)$|^nix\/cargo-rules\.json$/.test(l))) {
+  await run("code-rules-all", () => hookBun(["nix/check-code.ts"]));
+  if (changed.some((l) => /\.rs$|(^|\/)Cargo\.(toml|lock)$|^nix\/(cargo-rules\.json$|rule-debt\/)/.test(l))) {
     const rules = ["run", "-q", "-p", "cargo-losos-rules", "--", "losos-rules"];
     await run("cargo-rules-all", () => hookCargo(rules));
     await run("no-std", () => hookCargo([...rules, "--bare"]));
