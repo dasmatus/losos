@@ -57,9 +57,9 @@ pub struct TenantView {
     /// The tunnel port its passthrough names go to while a standby serves
     /// for it (`crate::failover`); `None` is its own.
     pub serve_port: Option<u16>,
-    /// Where the rented machines on this box are (`crate::machines`), each a
-    /// tunnel service of its own. Populated by the reconciler.
-    pub machines: Vec<crate::machines::Place>,
+    /// The tunnel service and edge port of everything rented on this box: its
+    /// machines and the storage it sold. Populated by the reconciler.
+    pub rented: Vec<(String, u16)>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -638,12 +638,12 @@ fn tunnel_file(tenants: &[TenantView]) -> String {
                 },
             );
         }
-        for place in &t.machines {
+        for (name, port) in &t.rented {
             let service = ServerService {
                 token: t.token.clone(),
-                bind: loopback(place.edge_port),
+                bind: loopback(*port),
             };
-            file.services.insert(place.tunnel_service(&t.id), service);
+            file.services.insert(name.clone(), service);
         }
     }
     let mut out = serde_json::to_string_pretty(&file).expect("a tunnel file serializes");

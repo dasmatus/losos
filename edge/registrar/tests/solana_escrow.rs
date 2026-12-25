@@ -23,7 +23,7 @@ use std::path::PathBuf;
 use std::process::{Child, Command, Stdio};
 use std::time::Duration;
 
-use common::{Edge, KubeStub, TenantSpec, GOOD_TOKEN, OTHER_TOKEN};
+use common::{Edge, Mesh, TenantSpec, GOOD_TOKEN, OTHER_TOKEN};
 use losos_registrar::solana::base58_encode;
 use losos_registrar::solana_escrow::{
     associated_token_address, check_final, config_address, find_program_address, key,
@@ -584,10 +584,8 @@ fn tenants() -> Vec<TenantSpec> {
     ]
 }
 
-async fn mesh() -> &'static KubeStub {
-    Box::leak(Box::new(
-        KubeStub::start_with_claim_phase(201, "Bound").await,
-    ))
+async fn mesh() -> &'static Mesh {
+    Box::leak(Box::new(Mesh::start(true).await))
 }
 
 /// The default edge: no direct payments, Solana held in the escrow.
@@ -597,11 +595,11 @@ async fn start(
     genesis: &str,
     treasury: &str,
     state: Option<&Value>,
-    kube: &KubeStub,
+    swarm: &Mesh,
 ) -> Edge {
     let genesis = genesis.to_string();
     let treasury = treasury.to_string();
-    let kube_api = kube.base.clone();
+    let on_mesh = swarm.options();
     Edge::start_market_full(
         tag,
         &tenants(),
@@ -610,9 +608,7 @@ async fn start(
         state,
         move |opts, dir| {
             std::fs::write(dir.join("usdc-releaser-key"), RELEASER_KEY).expect("key");
-            std::fs::write(dir.join("kube.token"), common::KUBE_TOKEN).expect("kube token");
-            opts.kube_api = kube_api;
-            opts.kube_token_file = Some(dir.path_str("kube.token"));
+            on_mesh(opts);
             let market = opts.market.as_mut().expect("market on");
             market.direct_pay = false;
             market.usdc.chains = vec![UsdcChain {
