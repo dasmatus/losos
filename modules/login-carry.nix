@@ -22,11 +22,16 @@ let
   state = "/var/lib/losos-login";
   sessions = "${state}/sessions.sqlite3";
   marker = "${state}/carried";
+  rqlite = import ./login-rqlite-client.nix {
+    inherit (cfg) rqlite;
+    credentials = "%d";
+  };
 in
 {
   config = lib.mkIf enabled {
     # The key the apps' secrets are sealed with (modules/identity-credentials.nix).
     losos.credentials.entries.login-factor-key.services = [ "losos-login-carry" ];
+    losos.credentials.entries.rqlite-password.services = [ "losos-login-carry" ];
 
     systemd.services.losos-login-carry = {
       description = "Carry second factors over to LosOS Login's rqlite store, once";
@@ -56,7 +61,7 @@ in
           "${config.losos.backend.package}/bin/losos-login import-sessions"
           "--people ${peopleFile}"
           "--sessions ${sessions}"
-          "--rqlite http://127.0.0.1:${toString cfg.rqlite.httpPort}"
+          rqlite.flags
           "--factor-key %d/login-factor-key"
         ];
         ExecStartPost = "${pkgs.coreutils}/bin/touch ${marker}";

@@ -173,8 +173,8 @@ assert must (lib.elem 2377 mesh.networking.firewall.allowedTCPPorts
   && lib.elem 4790 mesh.networking.firewall.allowedTCPPorts
   && !(lib.elem 4789 mesh.networking.firewall.allowedUDPPorts))
   "a box that joins the mesh does not open the Docker Swarm ports (2377/tcp, 7946/tcp+udp, and 4790/tcp+udp for the encrypted overlay path) or opens the plain VXLAN port 4789: boxes cannot reach each other over the overlay, or strangers on the LAN can write into it";
-assert must (lib.hasInfix "-http-addr 127.0.0.1:" mesh.systemd.services.losos-login-rqlite.serviceConfig.ExecStart)
-  "a box that joins the mesh binds LosOS Login's store to every address with none to advertise: rqlited refuses to start and nobody can sign in";
+assert must (import ./invariants/login-rqlite.nix { inherit lib config mesh; })
+  "LosOS Login's store answers without a password or a known certificate, or a box in the mesh binds it to every address: anyone who reaches it reads or changes sign-ins";
 assert must (lib.all (c: !c.services.rke2.enable && !c.services.k3s.enable && !c.virtualisation.containerd.enable) [ config mesh ])
   "a box runs a Kubernetes or a system containerd again: containers run on rootless Podman and Docker, and the mesh on Docker Swarm";
 assert must

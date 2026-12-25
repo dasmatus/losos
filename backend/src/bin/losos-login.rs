@@ -9,6 +9,7 @@ use clap::Parser;
 use losos_ctl::signon::import::command::Command;
 use losos_ctl::signon::page::Assets;
 use losos_ctl::signon::serve::{Listen, Serve};
+use losos_ctl::signon::sql::RqliteAt;
 use std::net::SocketAddr;
 use std::path::PathBuf;
 
@@ -30,9 +31,8 @@ struct Cli {
     /// The session file, made if missing; second factors are kept in it.
     #[arg(long, required_unless_present = "rqlite")]
     sessions: Option<PathBuf>,
-    /// An rqlite URL to keep sessions and second factors in instead.
-    #[arg(long)]
-    rqlite: Option<String>,
+    #[command(flatten)]
+    rqlite: Option<RqliteAt>,
     /// The key authenticator app secrets are sealed with (made if missing).
     /// Without it, people can use passkeys but cannot add an app.
     #[arg(long)]

@@ -1,5 +1,7 @@
-//! Minimal HTTP/1.1 client over a plain TCP socket, for rqlite.
+//! Minimal HTTP/1.1 client over TLS, for rqlite.
 
+use super::access::RqliteAt;
+use super::tls::Tls;
 use anyhow::{anyhow, bail};
 use std::fmt::Write as _;
 use std::io::{Read, Write};
@@ -24,19 +26,29 @@ impl Timeout {
 
 pub struct Reply {
     pub status: u16,
-    pub location: Option<String>,
     pub body: Vec<u8>,
 }
 
 /// The minimal HTTP/1.1 client.
-pub struct Http;
+#[derive(Default)]
+pub struct Http {
+    tls: Tls,
+}
 
 impl Http {
-    /// Send one request with `Connection: close` and parse the reply.
+    /// Send one request with `Connection: close` and parse the reply. The
+    /// password goes out only once the node has shown its certificate.
     ///
     /// # Errors
-    /// When the host cannot be resolved, connected or parsed.
-    pub fn send(method: &str, url: &Url, body: Option<&[u8]>) -> anyhow::Result<Reply> {
+    /// When the host cannot be reached, is not the node or answers nonsense.
+    pub fn send(
+        &self,
+        access: &RqliteAt,
+        method: &str,
+        url: &Url,
+        body: Option<&[u8]>,
+    ) -> anyhow::Result<Reply> {
+        let authorization = access.authorization()?;
         let host = url
             .host_str()
             .ok_or_else(|| anyhow!("rqlite URL has no host"))?;
@@ -47,15 +59,18 @@ impl Http {
             .to_socket_addrs()?
             .next()
             .ok_or_else(|| anyhow!("rqlite host {host} does not resolve"))?;
-        let mut stream = TcpStream::connect_timeout(&address, Timeout::Connect.duration())?;
+        let stream = TcpStream::connect_timeout(&address, Timeout::Connect.duration())?;
         stream.set_read_timeout(Some(Timeout::Io.duration()))?;
         stream.set_write_timeout(Some(Timeout::Io.duration()))?;
+        let mut stream = self.tls.wrap(access, host, stream)?;
         let target = url.query().map_or_else(
             || url.path().to_owned(),
             |query| format!("{}?{query}", url.path()),
         );
-        let mut head =
-            format!("{method} {target} HTTP/1.1\r\nHost: {host}:{port}\r\nConnection: close\r\n");
+        let mut head = format!(
+            "{method} {target} HTTP/1.1\r\nHost: {host}:{port}\r\n\
+             Authorization: {authorization}\r\nConnection: close\r\n"
+        );
         if let Some(data) = body {
             head.push_str("Content-Type: application/json\r\n");
             let _ = write!(head, "Content-Length: {}\r\n", data.len());
@@ -86,7 +101,6 @@ impl Http {
             .nth(1)
             .ok_or_else(|| anyhow!("missing HTTP status"))?
             .parse::<u16>()?;
-        let mut location = None;
         let mut chunked = false;
         let mut length = None;
         for line in lines {
@@ -94,9 +108,7 @@ impl Http {
                 continue;
             };
             let value = value.trim();
-            if name.eq_ignore_ascii_case("location") {
-                location = Some(value.to_owned());
-            } else if name.eq_ignore_ascii_case("transfer-encoding")
+            if name.eq_ignore_ascii_case("transfer-encoding")
                 && value.to_ascii_lowercase().contains("chunked")
             {
                 chunked = true;
@@ -114,11 +126,7 @@ impl Http {
         } else {
             body.to_vec()
         };
-        Ok(Reply {
-            status,
-            location,
-            body,
-        })
+        Ok(Reply { status, body })
     }
 
     fn dechunk(mut data: &[u8]) -> anyhow::Result<Vec<u8>> {

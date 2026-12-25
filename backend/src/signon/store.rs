@@ -6,7 +6,7 @@
 
 use super::lifetime::Lifetime;
 use super::rules::Level;
-use super::sql::{SqlDb, SqlValue};
+use super::sql::{RqliteAt, SqlDb, SqlValue};
 use super::token::Token;
 use std::path::Path;
 
@@ -41,12 +41,12 @@ impl Store {
         Self::setup(SqlDb::memory_sqlite()?)
     }
 
-    /// A store backed by an rqlite node at `url`.
+    /// A store backed by the rqlite node at `access`.
     ///
     /// # Errors
-    /// When `url` is not a usable `http://` rqlite URL or setup fails.
-    pub fn rqlite(url: &str) -> anyhow::Result<Store> {
-        Self::setup(SqlDb::open_rqlite(url)?)
+    /// When the URL is not an `https://` one or setup fails.
+    pub fn rqlite(access: &RqliteAt) -> anyhow::Result<Store> {
+        Self::setup(SqlDb::open_rqlite(access)?)
     }
 
     fn setup(db: SqlDb) -> anyhow::Result<Store> {

@@ -67,6 +67,8 @@ Die anderen nicht, und der Bereich sagt, warum:
   neuer würde dir einen Schlüssel lassen, der nicht mehr funktioniert.
 - Der Speicherschlüssel von LosOS Login: Er verschlüsselt die zweiten
   Faktoren aller, und ein neuer würde sie verlieren.
+- Das Passwort und der Verschlüsselungsschlüssel der Datenbank von LosOS Login:
+  Boxen, die sich die Datenbank teilen, erkennen einander daran.
 - Die Schlüssel, die LosOS Login dem Begleiter für KI-Werkzeuge gibt: Ein
   neuer würde jeden Begleiter abmelden.
 - Das Geheimnis von LosOS Mail: Die Verwaltung hält es vom Moment ihres

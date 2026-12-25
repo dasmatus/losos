@@ -4,6 +4,7 @@
 use super::files::ImportFiles;
 use super::old_files::OldFiles;
 use crate::signon::http::Asked;
+use crate::signon::sql::RqliteAt;
 use clap::Subcommand;
 use std::path::PathBuf;
 
@@ -22,9 +23,8 @@ pub enum Command {
         /// LosOS Login's session file, where second factors are kept.
         #[arg(long, required_unless_present = "rqlite")]
         sessions: Option<PathBuf>,
-        /// An rqlite URL to import into instead of `--sessions`.
-        #[arg(long)]
-        rqlite: Option<String>,
+        #[command(flatten)]
+        rqlite: Option<RqliteAt>,
         /// LosOS Login's key for authenticator app secrets (made if missing).
         #[arg(long)]
         factor_key: PathBuf,
@@ -41,9 +41,8 @@ pub enum Command {
         /// The session file the older build kept.
         #[arg(long)]
         sessions: PathBuf,
-        /// The rqlite URL second factors are kept at now.
-        #[arg(long)]
-        rqlite: String,
+        #[command(flatten)]
+        rqlite: RqliteAt,
         /// The key authenticator app secrets are sealed with.
         #[arg(long)]
         factor_key: PathBuf,

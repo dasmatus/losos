@@ -5,6 +5,7 @@ use super::old_file::{OldFile, OldReport};
 use crate::people::People;
 use crate::signon::factor::rows::Rows;
 use crate::signon::factor::seal::SealKey;
+use crate::signon::sql::RqliteAt;
 use crate::signon::store::Store;
 use std::path::PathBuf;
 
@@ -15,8 +16,8 @@ pub struct OldFiles {
     pub people: PathBuf,
     /// The session file an older build kept, only read.
     pub sessions: PathBuf,
-    /// The rqlite URL LosOS Login keeps second factors at now.
-    pub rqlite: String,
+    /// The rqlite node LosOS Login keeps second factors in now.
+    pub rqlite: RqliteAt,
     /// The key authenticator app secrets are sealed with, old and new.
     pub factor_key: PathBuf,
 }

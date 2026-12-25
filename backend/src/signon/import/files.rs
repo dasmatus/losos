@@ -7,6 +7,7 @@ use super::report::Report;
 use super::source::Source;
 use crate::signon::factor::rows::Rows;
 use crate::signon::factor::seal::SealKey;
+use crate::signon::sql::RqliteAt;
 use crate::signon::store::Store;
 use std::path::PathBuf;
 
@@ -19,8 +20,8 @@ pub struct ImportFiles {
     pub authelia_key: PathBuf,
     /// LosOS Login's session file, where second factors are kept.
     pub sessions: Option<PathBuf>,
-    /// An rqlite URL to import into instead of `sessions`.
-    pub rqlite: Option<String>,
+    /// The rqlite node to import into instead of `sessions`.
+    pub rqlite: Option<RqliteAt>,
     /// LosOS Login's sealing key (made if missing).
     pub factor_key: PathBuf,
     /// Where the JSON report goes.
@@ -29,8 +30,8 @@ pub struct ImportFiles {
 
 impl ImportFiles {
     fn store(&self) -> anyhow::Result<Store> {
-        if let Some(url) = &self.rqlite {
-            return Store::rqlite(url);
+        if let Some(access) = &self.rqlite {
+            return Store::rqlite(access);
         }
         let sessions = self
             .sessions

@@ -7,12 +7,15 @@
 use super::sqlite_file::SqliteFile;
 use super::Factors;
 use crate::signon::factor::rows::Rows;
-use crate::signon::sql::SqlDb;
+use crate::signon::sql::{RqliteAt, SqlDb};
 
 /// `losos-login`'s factor store.
 pub(super) enum OwnStore {
     File(SqliteFile),
     Rqlite(SqlDb),
+    /// rqlite was asked for in a way nothing can open. Never the old
+    /// session file instead: its factors are out of date.
+    Unusable(String),
 }
 
 impl OwnStore {
@@ -21,8 +24,8 @@ impl OwnStore {
         OwnStore::File(file)
     }
 
-    pub(super) fn rqlite(url: &str) -> anyhow::Result<OwnStore> {
-        Ok(OwnStore::Rqlite(SqlDb::open_rqlite(url)?))
+    pub(super) fn rqlite(access: &RqliteAt) -> anyhow::Result<OwnStore> {
+        Ok(OwnStore::Rqlite(SqlDb::open_rqlite(access)?))
     }
 
     /// `name`'s factors; none before `losos-login` made its file.
@@ -42,6 +45,7 @@ impl OwnStore {
                 summary.ok_or_else(|| anyhow::anyhow!("LosOS Login's file did not open"))??
             }
             OwnStore::Rqlite(db) => Rows::new(db).summary(name)?,
+            OwnStore::Unusable(why) => anyhow::bail!("{why}"),
         };
         Ok(Factors {
             app: summary.app,
@@ -68,6 +72,7 @@ impl OwnStore {
                 done
             }
             OwnStore::Rqlite(db) => Rows::new(db).remove_all(name).map_err(failed),
+            OwnStore::Unusable(why) => Err(failed(anyhow::anyhow!("{why}"))),
         }
     }
 }
