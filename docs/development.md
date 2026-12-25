@@ -343,11 +343,11 @@ say so when they did not run.
 
 - `flake.lock` pins the nixpkgs that builds the appliance; `devenv.lock` the
   one that lints and tests it. Update them together.
-- The workspace's `Cargo.lock` or the root `bun.lock` is vendored by a
-  fixed-output derivation whose hash (the Rust vendor's in
-  `nix/rust-workspace.nix`, or the Bun workspace's `outputHash` in
-  `nix/bun-deps.nix`) is written in a `.nix` file. After changing
-  a lock file, `.github/scripts/fix-hashes.py` rewrites the hashes of the
+- Nix fetches each crate by the checksum `Cargo.lock` gives it
+  (`nix/cargo-vendor.nix`), so a change to that lock needs no new hash. Two
+  things do have one: a Git crate, by commit in `nix/cargo-git-hashes.json`,
+  and the Bun workspace, as the `outputHash` in `nix/bun-deps.nix`. After
+  moving a Git crate or changing `bun.lock`, `.github/scripts/fix-hashes.py` rewrites the hashes of the
   lock files that differ from `origin/main` (`--all` for every one, `--check`
   to only report). On a pull request from a branch of this repository,
   Dependabot's included, `dependency-hashes.yml` runs it and pushes the
@@ -360,7 +360,7 @@ say so when they did not run.
   installer's clone, the box's update fetch, `nix/hooks/flake-inputs.py`,
   Diagrams' qemu-wasm checkout) fetch with `--depth 1`. Cargo's git
   dependencies are the exception: Cargo can clone them shallow only on
-  nightly (`-Zgit=shallow-deps`), and Nix vendors them through a
+  nightly (`-Zgit=shallow-deps`), and Nix fetches them through a
   fixed-output derivation anyway.
 
 ## Handbook

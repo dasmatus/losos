@@ -90,10 +90,10 @@ web UI, a VM test reading a Rust file), add it to that lane in the script.
 
 Beside `ci.yml`, `dependency-hashes.yml` keeps the Nix hashes of the lock
 files current. On a pull request from a branch of this repository that
-changes a `Cargo.lock` or `bun.lock`, Dependabot's included, it runs
-`.github/scripts/fix-hashes.py`, which vendors each changed lock file with a
-placeholder hash so no cache holds a result for it, and pushes the real hashes
-back to the branch as one commit. It runs as `pull_request_target`, so a
+changes `Cargo.lock` or `bun.lock`, Dependabot's included, it runs
+`.github/scripts/fix-hashes.py`, which fetches a changed `bun.lock`, or a Git
+crate at a new commit, with a placeholder hash so no cache holds a result for
+it, and pushes the real hashes back to the branch as one commit. It runs as `pull_request_target`, so a
 Dependabot branch gets a token that can push, and for the same reason it
 never takes a fork's branch. With the `LOCKFILE_UPDATE_TOKEN` secret its
 push starts CI on the branch like any other; without it the job starts

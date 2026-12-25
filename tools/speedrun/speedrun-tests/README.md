@@ -40,4 +40,4 @@ PBT_REPLAY=<token> cargo test --manifest-path tools/speedrun/speedrun-tests/Carg
 Change `rev` for `tear-pbt` in `Cargo.toml` to a full commit SHA of
 `https://github.com/anomalyco/tear`, run the suite (it refreshes the
 workspace's `Cargo.lock`), commit both, and run
-`.github/scripts/fix-hashes.py`: Nix vendors the workspace's one lock.
+`.github/scripts/fix-hashes.py`: it writes the new commit's hash for Nix.

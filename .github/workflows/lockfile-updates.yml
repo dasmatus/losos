@@ -122,8 +122,8 @@ jobs:
             handbook/package.json \
             edge/contracts/wallet/package.json \
             nix/bun-deps.nix \
+            nix/cargo-git-hashes.json \
             nix/packages.nix \
-            nix/rust-workspace.nix \
             nix/tests/admin-ui.nix \
             nix/tests/design-system.nix
 
