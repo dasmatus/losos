@@ -7,6 +7,7 @@ use alloc::{format, vec::Vec};
 use losos_page::html::{el, Html};
 use losos_page::i18n::Messages;
 use losos_page::{icons, ui};
+use losos_states::State;
 
 impl Overview {
     /// The box's name and that it answers.
@@ -49,9 +50,9 @@ impl Overview {
                 None
             }
         });
-        let settings_note = match self.status.state.as_str() {
-            "building" => Some(("pending", m.t("home.applying.short"))),
-            "failed" => Some(("crit", m.t("home.attention.changeFailed"))),
+        let settings_note = match self.status.state {
+            State::Building => Some(("pending", m.t("home.applying.short"))),
+            State::Failed => Some(("crit", m.t("home.attention.changeFailed"))),
             _ => None,
         };
         let mut tiles: Vec<Tile<'_>> = Vec::new();
