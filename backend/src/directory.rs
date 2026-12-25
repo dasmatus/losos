@@ -32,7 +32,7 @@ pub use losos_people_core::directory::{Computer, DirectoryError, Record};
 /// check it in their own handlers (`http::device_call`) and never pass the
 /// gate.
 pub const PEOPLE_ROUTE: &str = DirectoryRoute::People.path();
-/// Mesh CI's jobs for the computer (`crate::ci::workflow::desktop_job`):
+/// Mesh CI's jobs for the computer (`losos_ci_core::workflow::DesktopJob`):
 /// asking for one, and reporting on it.
 pub const JOBS_CLAIM_ROUTE: &str = DirectoryRoute::JobsClaim.path();
 pub const JOBS_REPORT_ROUTE: &str = DirectoryRoute::JobsReport.path();

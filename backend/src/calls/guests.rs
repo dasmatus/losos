@@ -16,7 +16,8 @@
 //! (`admin-ui/app/src/calls/guests.ts`), and only then trade media keys.
 //! The edge knows enough to knock on the call, never enough to hear it.
 
-use anyhow::{bail, Context};
+use anyhow::Context;
+use losos_calls_core::guest_link::GuestLink;
 use std::path::PathBuf;
 use std::process::Stdio;
 use std::time::Duration;
@@ -72,38 +73,11 @@ impl Edge {
             .await
             .context("the edge did not answer")??;
         let text = String::from_utf8_lossy(&out.stdout);
-        let (answer, status) = text.rsplit_once('\n').unwrap_or(("", &text));
-        if status.trim() != "200" {
-            bail!(
-                "the edge answered {} {}{}",
-                status.trim(),
-                answer.trim(),
-                String::from_utf8_lossy(&out.stderr).trim()
-            );
-        }
-        let url = serde_json::from_str::<serde_json::Value>(answer)?
-            .get("url")
-            .and_then(|u| u.as_str())
-            .map(str::to_owned)
-            .context("the edge's answer has no url")?;
-        check_link(&url, call, invite)?;
-        Ok(url)
+        let errors = String::from_utf8_lossy(&out.stderr);
+        GuestLink { call, invite }
+            .read(&text, &errors)
+            .map_err(anyhow::Error::msg)
     }
-}
-
-/// A link is `https://<host>/calls/guest/?call=<call>&invite=<invite>`:
-/// whatever the edge says, the page gets nothing else to hand out.
-pub(crate) fn check_link(url: &str, call: &str, invite: &str) -> anyhow::Result<()> {
-    let rest = url.strip_prefix("https://").context("not an https link")?;
-    let (host, tail) = rest.split_once('/').context("no path")?;
-    let host_ok = !host.is_empty()
-        && host
-            .bytes()
-            .all(|b| b.is_ascii_alphanumeric() || b".-:[]".contains(&b));
-    if !host_ok || tail != format!("calls/guest/?call={call}&invite={invite}") {
-        bail!("an unexpected link: {url}");
-    }
-    Ok(())
 }
 
 #[cfg(test)]
@@ -112,22 +86,6 @@ mod tests {
 
     const C: &str = "0123456789abcdef0123456789abcdef";
     const I: &str = "fedcba9876543210fedcba9876543210";
-
-    #[test]
-    fn only_a_link_to_this_call_on_a_plain_host_passes() {
-        let good = format!("https://mattbox.losos.cfd/calls/guest/?call={C}&invite={I}");
-        check_link(&good, C, I).unwrap();
-        for bad in [
-            format!("http://mattbox.losos.cfd/calls/guest/?call={C}&invite={I}"),
-            format!("https://evil.example@mattbox/calls/guest/?call={C}&invite={I}"),
-            format!("https://mattbox.losos.cfd/calls/guest/?call={I}&invite={C}"),
-            format!("https://mattbox.losos.cfd/calls/guest/?call={C}&invite={I}#x"),
-            format!("https://mattbox.losos.cfd/other/?call={C}&invite={I}"),
-            "javascript:alert(1)".to_string(),
-        ] {
-            assert!(check_link(&bad, C, I).is_err(), "{bad}");
-        }
-    }
 
     #[tokio::test]
     async fn the_link_comes_from_the_registrar_with_the_token_on_stdin() {
