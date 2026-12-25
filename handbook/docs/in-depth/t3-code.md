@@ -102,7 +102,7 @@ its first start. An agent finds there:
 
 - **Developer tools:** Git, the GitHub CLI, Python, Go, Rust, C and C++ compilers,
   Node.js, pnpm, Bun, ffmpeg, Playwright and more.
-- **`sudo` without a password.** An agent installs what it misses.
+- **`sudo` without a password.** An agent can install what is missing.
 - **A screen of its own.** Claude Code and Codex can open Google Chrome or another
   app, take a screenshot and use the mouse and the keyboard. The screen is gone
   when the session ends. You cannot open it yourself, so ask the agent for a
@@ -117,7 +117,7 @@ Linux kernel. The message that t3os sends its makers after an install is off.
 t3os asks GitHub once a day whether there is a newer t3os. An agent then tells you
 and updates the machine only if you agree.
 
-A machine made before this change keeps the Debian it has. To get t3os, turn T3
+A machine made by LosOS 0.9.0 keeps the Debian it has. To get t3os, turn T3
 Code off, [delete the disk](#turning-it-off-and-the-disk) and turn it on again.
 
 ## The agents

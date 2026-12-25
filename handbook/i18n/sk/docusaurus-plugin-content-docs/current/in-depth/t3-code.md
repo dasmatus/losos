@@ -118,7 +118,7 @@ vypnutá.
 t3os sa raz za deň opýta GitHubu, či je k dispozícii novší t3os. Agent vám to
 potom povie a stroj aktualizuje, iba ak súhlasíte.
 
-Stroj vytvorený pred touto zmenou si ponechá svoj Debian. Ak chcete t3os, vypnite
+Stroj vytvorený v LosOS 0.9.0 si ponechá svoj Debian. Ak chcete t3os, vypnite
 T3 Code, [vymažte disk](#turning-it-off-and-the-disk) a znova ho zapnite.
 
 ## Agenti {#the-agents}
