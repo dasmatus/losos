@@ -169,7 +169,7 @@ pub fn apply(host: &mut dyn Host, changes: &[Change]) -> Result<String, NotStart
 /// `GET /api/status`, as the panes read it.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Status {
-    pub state: String,
+    pub state: losos_states::State,
     pub message: String,
     pub job: Option<String>,
 }
@@ -178,7 +178,7 @@ impl Status {
     #[must_use]
     pub fn from_json(v: &Value) -> Status {
         Status {
-            state: v["state"].as_str().unwrap_or("idle").to_string(),
+            state: losos_states::State::read(v["state"].as_str().unwrap_or("idle")),
             message: v["message"].as_str().unwrap_or_default().to_string(),
             job: v["job"]
                 .as_str()
@@ -189,7 +189,7 @@ impl Status {
 
     #[must_use]
     pub fn building(&self) -> bool {
-        self.state == "building"
+        self.state == losos_states::State::Building
     }
 }
 
@@ -221,9 +221,9 @@ pub fn watch(status: &Status, mine: Option<&Mine>, now: u64) -> Watch {
         };
     }
     let Some(m) = mine else { return Watch::Idle };
-    if ours(status) && matches!(status.state.as_str(), "done" | "failed") {
+    if ours(status) && status.state.is_over() {
         return Watch::Ended {
-            done: status.state == "done",
+            done: status.state == losos_states::State::Done,
             message: status.message.clone(),
         };
     }

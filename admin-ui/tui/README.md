@@ -13,7 +13,7 @@ one sealed envelope per request. The wire contract is in
 view takes raw mode and the alternate screen (src/tui/term.rs). The
 wasm32 build is a different fact of the same crate (nix's
 `losos-tui-wasm`): the API/drive surface — the reads and command arms a
-page can drive against the box's JSON API — not the TTY. The terminal
+page can drive against the box's GraphQL API, not the TTY. The terminal
 half has no place on a browser page, so the tty-only pieces are
 `#[cfg(not(target_arch = "wasm32"))]` and the browser build answers the
 call arms with the same needsTerminal problem the desktop's non-TTY runs
@@ -41,8 +41,8 @@ it takes `LOSOS_TAG` for another release, puts the program in
 build --target=node`, so any node runs it. Beside a `losos` and its
 `SHA256SUMS`, as in CI's build, it installs that one instead.
 
-`losos self-update` and `install.mjs` also check the release's signature once
-`release-key.pem` holds a key
+`losos self-update` and `install.mjs` also check the release's signature against
+the key in `release-key.pem`
 ([how it is made](../../docs/provisioning/release-key/README.md)).
 
 `losos` keeps your keys and tokens in the desktop's keychain through

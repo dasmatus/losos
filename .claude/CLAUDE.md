@@ -41,13 +41,16 @@ root, one `Cargo.lock`, one vendored copy in `nix/rust-workspace.nix`;
 `docs/decisions/0003-one-cargo-workspace.md`), and `[workspace.lints]`
 forbids `unsafe_code`: `backend/` (lososd +
 losos-ctl), `backend/jobs` (run-once jobs on the Swarm, pure, shared by lososd and the
-registrar), `backend/states` (every state and status word as one enum,
-`no_std`, shared by lososd, its plugins and the registrar), `backend/access` (the terminal envelope, a path dependency of
+registrar), `backend/states` (the state and status words as one enum, `no_std`,
+shared by Mesh CI, three of lososd's plugins and the registrar), `backend/access` (the terminal envelope, a path dependency of
 lososd, the registrar and the client) over `backend/access-core` (its
 `no_std` rules), `backend/machine` over `backend/machine-core`,
 `backend/graph` (`losos-graph`, GraphQL over a service's routes),
 `backend/edge-path` (lososd's edge
-path rule, also read by LosOS Desktop's network machine), `backend/hivemind`
+path rule, also read by LosOS Desktop's network machine), `backend/{cloud,office,
+workbook,search}-core` (the `no_std` rules of LosOS Cloud, Office, Sheets and
+search, re-exported by `backend/src`; files, HTTP and SQLite stay there) and
+`backend/convert` (number conversions they share), `backend/hivemind`
 and `backend/hivemind-server`, `backend/people-core` and `backend/sign-in-core`
 (the people, group, section and LosOS Login rules, `no_std`; `backend/src`
 adds the files, the clock and ring), `backend/volumes`, `backend/db` (the
@@ -207,8 +210,8 @@ one hash, `installFor "<package>"`, the `nodeModules` passthru); `nix/tests/admi
   claim wait and a real rebuild unit, and films it.
 - `identity.nix` + `login.nix` (`losos.identity.enable`): sign-in is LosOS
   Login, the box's own `losos-login` (`backend/src/signon/`, unit
-  `losos-login.service`, sessions, second factors and OAuth tokens in SQLite
-  under `/var/lib/losos-login`) on `127.0.0.1:9091`, its page at
+  `losos-login.service`, sessions, second factors and OAuth tokens in its own
+  rqlite, `modules/login-rqlite.nix`: password and TLS always, HTTP on loopback) on `127.0.0.1:9091`, its page at
   `https://<host>/auth/` (https only), over the people file `/var/lib/losos-identity/users.yml` that
   lososd alone writes (`backend/src/people.rs`, argon2id). nginx asks it
   before every `/api/` request and passes `Remote-User`; a Bearer request
@@ -235,8 +238,8 @@ one hash, `installFor "<package>"`, the `nodeModules` passthru); `nix/tests/admi
   tracing without time, ratatui) with the web UI's panes, catalogue and
   palette, read from `admin-ui/app` by its `build.rs`. It pins a box's
   self-signed certificate by SHA-256 at login. `.#losos-static` (musl) is
-  on every tag's GitHub release (`cli-release.yml`), signed once
-  `admin-ui/tui/release-key.pem` holds a key
+  on every tag's GitHub release (`cli-release.yml`), signed with the
+  key whose public half is `admin-ui/tui/release-key.pem`
   (`docs/provisioning/release-key/`); `admin-ui/tui/install.ts` installs it. Each call is one OpenPGP
   message signed by a key seeded at install (`losos.access.gpgKeys`,
   installer-fixed, never added at runtime) and encrypted to the host's own
@@ -493,8 +496,8 @@ one hash, `installFor "<package>"`, the `nodeModules` passthru); `nix/tests/admi
   graded. No-gos are a guard, not a prompt alone: no sudo/shell, no
   market or storage trades, nothing on disk in `notshared`'s
   directories. `losos-mcp` (`backend/src/bin/losos-mcp.rs`) exposes the
-  box's features as one stateless MCP server (JSON-RPC over stdio, one
-  HTTP call per tool, `LOSOS_MCP_TOKEN`); web search and browser
+  box's features as one stateless MCP server (JSON-RPC over stdio, each
+  tool a field of `/api/graphql`, `LOSOS_MCP_TOKEN`); web search and browser
   actions go through native tool calling on the self-hosted Unsloth
   endpoint; queries stay local, nothing confidential leaves the box.
 - `ci.nix` + `backend/src/ci/` (`losos-ci`, page at `/ci`): Mesh CI, the
@@ -731,14 +734,22 @@ one hash, `installFor "<package>"`, the `nodeModules` passthru); `nix/tests/admi
   USDC is held in `LososEscrow` on EVM networks and in the `losos-escrow`
   program on Solana (`edge/contracts/solana`, `solana_escrow.rs`, signed by
   a key derived from the EVM releaser's); a live edge counts no payment into
-  a program that still has an upgrade authority. A storage order's claim is
-  reached only as a backup target: `/market/storage/<order>/`
-  (`server/storage.rs`, outside the guard like the VM uploads) forwards
-  restic's REST protocol to one `rest-server` per order on the edge node,
-  from an airgap image (`losos.edge.market.backups.enable`), and opens to
-  the SHA-256 of a key the buyer's box derives from its recovery code and
-  the order (`backup.rs` `door_secret`, `modules/backup.nix` makes it again
-  each run). The buyer's box encrypts first, so lenders hold ciphertext.
+  a program that still has an upgrade authority. A storage order is
+  one Swarm service `rest-ord-<hex>` on the seller's box (`src/storage/`,
+  held there by the node label `losos.appliance`): `rest-server` as nobody
+  on a one-copy volume of the `losos` driver, image
+  `losos.local/rest-server:1` loaded by `modules/docker/storage.nix`. A box
+  has 16 places: slot `n` is `127.0.0.1:22300+n`, the tunnel service
+  `<box>:store-<n>` and an edge loopback port from
+  `--market-storage-port-range`. It counts as delivered only once it has
+  answered the edge through the tunnel, and a lapse scales it to 0 and
+  keeps the volume. The buyer reaches it only as a backup target:
+  `/market/storage/<order>/` (`src/server/storage/`, outside the guard like
+  the VM uploads) forwards restic's REST protocol and opens to the SHA-256
+  of a key the buyer's box derives from its recovery code and the order
+  (`backup.rs` `door_secret`, `modules/backup.nix` makes it again each
+  run). `nix/tests/mesh-backup.nix` boots an edge, a seller and a buyer.
+  The buyer's box encrypts first, so lenders hold ciphertext.
 - `backend/jobs` (`losos-jobs`, pure: the request, the Swarm service, the
   state, the logs, the record) + `backend/src/jobs/` (`/api/jobs`) +
   `edge/registrar/src/server/jobs.rs` (`losos.edgeGateway.jobs.*`,
@@ -862,7 +873,10 @@ one hash, `installFor "<package>"`, the `nodeModules` passthru); `nix/tests/admi
     included: a module declares it under `losos.credentials.entries` with
     the units that read it, not as a new plaintext file under `/var/secrets`. Seal with
     `--tpm2-pcrs=` (no PCRs), and list an old plaintext path under `legacy`
-    so the boot unit adopts and deletes it.
+    so the boot unit adopts and deletes it. A script that seals a file moves
+    it into place with `modules/credentials-keep.nix`, never a bare `mv`: a
+    power cut could leave an empty file. `nix/tests/power-cut-secrets.nix`
+    cuts the power to prove it.
 17. The compute window's time zone travels with its bounds and the edge
     evaluates `now` per node in `modules/edge-mesh.nix`. Hoisting it enforced a
     Berlin window in UTC and slid an hour at each DST change.
@@ -913,7 +927,8 @@ one hash, `installFor "<package>"`, the `nodeModules` passthru); `nix/tests/admi
     (`cargo losos-rules --update`). Never add to it. A crate is also
     `#![no_std]` with `alloc`, or its `[package.metadata.losos]` says why not
     (`std`, `std-dependency`; `docs/decisions/0004-no-std-by-default.md`);
-    `--bare` (`check-no-std`) builds the `no_std` ones for `wasm32v1-none`.
+    `--bare` (`check-no-std`) builds the `no_std` ones that name no
+    `std-dependency` for `wasm32v1-none`.
 28. Two of them hold for TypeScript too: doc comments of five lines at
     most, and enums instead of SCREAMING_CASE top-level constants.
     `nix/check-rules.ts` (pre-commit, `check-rules`, CI's `pins` job) fails
@@ -1405,9 +1420,9 @@ A separate `midnight-reboot.timer` reboots unconditionally at 00:07 with
   `losos.edge.market.enable`, and 403 unless `losos.edge.tenants.<id>.market`.
   `modules/edge.nix`'s `tenantsJson` hardcodes its attributes, so the `market`
   key must stay listed there or every trade silently 403s. A paid order is an
-  entitlement: storage orders get a namespace and PVC on the mesh (idempotent,
-  409 counts as done, nothing is ever deleted), compute is a ledger credit
-  only. Listing and ordering are gated on what the seller's node already shares
+  entitlement: storage orders get a Swarm service and a volume on the
+  seller's box (the volume is never deleted from the edge), compute is a
+  ledger credit only. Listing and ordering are gated on what the seller's node already shares
   (`Sharing`, from the registry's compute windows) — the market monetises the
   mesh, it is not a second product. The admin UI reaches it through lososd's
   `/api/market*` relay (`backend/src/market.rs`), which answers 200

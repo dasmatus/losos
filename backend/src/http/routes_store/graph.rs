@@ -8,6 +8,7 @@ use actix_web::http::{Method, StatusCode};
 use actix_web::{web, HttpRequest, HttpResponse};
 use losos_graph::{Asked, Refused, Schema};
 
+use crate::graph::body::Body;
 use crate::graph::{Graph, Loopback};
 use crate::http::{err, gate_at, identify, remote_addr, Api};
 
@@ -17,16 +18,21 @@ enum Room {
     Bytes = 256 << 10,
 }
 
+impl Room {
+    /// The largest request taken.
+    fn most() -> usize {
+        crate::mail::MAX_SEND_BYTES + Room::Bytes as usize
+    }
+}
+
 /// The GraphQL route.
 pub(in crate::http) struct GraphRoute;
 
 impl GraphRoute {
     pub(in crate::http) fn routes(cfg: &mut web::ServiceConfig) {
-        let most = crate::mail::MAX_SEND_BYTES + Room::Bytes as usize;
         cfg.service(
             web::resource("/api/graphql")
                 .app_data(web::Data::new(Graph::schema()))
-                .app_data(web::PayloadConfig::new(most))
                 .route(web::get().to(GraphRoute::get))
                 .route(web::post().to(GraphRoute::post)),
         );
@@ -39,7 +45,10 @@ impl GraphRoute {
             let pairs = url::form_urlencoded::parse(req.query_string().as_bytes()).into_owned();
             Asked::from_pairs(pairs).and_then(Asked::read_only)
         };
-        GraphRoute::answer(&api, &schema, &req, asked).await
+        if let Some(refused) = GraphRoute::nobody(&api, &req) {
+            return refused;
+        }
+        GraphRoute::answer(&api, &schema, &req, asked()).await
     }
 
     /// `{"query", "variables"?, "operationName"?}` as `application/json`,
@@ -48,27 +57,29 @@ impl GraphRoute {
         api: web::Data<Api>,
         schema: web::Data<Schema>,
         req: HttpRequest,
-        body: web::Bytes,
+        body: web::Payload,
     ) -> HttpResponse {
-        let asked = || {
-            let kind = req.headers().get("content-type");
-            let kind = kind.and_then(|value| value.to_str().ok());
-            Asked::from_post(kind, &body)
+        if let Some(refused) = GraphRoute::nobody(&api, &req) {
+            Body(body).discard().await;
+            return refused;
+        }
+        let body = match Body(body).read(Room::most()).await {
+            Ok(body) => body,
+            Err(unread) => return err(unread.status(), unread.sentence()),
         };
-        GraphRoute::answer(&api, &schema, &req, asked).await
+        let kind = req.headers().get("content-type");
+        let kind = kind.and_then(|value| value.to_str().ok());
+        GraphRoute::answer(&api, &schema, &req, Asked::from_post(kind, &body)).await
     }
 
-    /// Runs what `asked` reads out of the request, once the caller is known.
+    /// Runs what a known caller asked.
     async fn answer(
         api: &Api,
         schema: &Schema,
         req: &HttpRequest,
-        asked: impl FnOnce() -> Result<Asked, Refused>,
+        asked: Result<Asked, Refused>,
     ) -> HttpResponse {
-        if let Some(refused) = GraphRoute::nobody(api, req) {
-            return refused;
-        }
-        let asked = match asked() {
+        let asked = match asked {
             Ok(asked) => asked,
             Err(refused) => return GraphRoute::refused(refused),
         };
@@ -138,6 +149,8 @@ impl GraphRoute {
 }
 
 #[cfg(test)]
+mod body_tests;
+#[cfg(test)]
 mod edge_tests;
 #[cfg(test)]
-mod test_box;
+pub(in crate::http) mod test_box;

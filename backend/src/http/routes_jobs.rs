@@ -2,6 +2,7 @@
 
 use super::{err, error_response, guarded, guarded_as, Api};
 use crate::jobs::{JobEngine, JobError, Jobs};
+use crate::sent::Sent;
 use actix_web::http::StatusCode;
 use actix_web::{web, HttpRequest, HttpResponse};
 use losos_jobs::{Ask, Record};
@@ -74,7 +75,7 @@ impl super::Routes {
     async fn post_job(api: web::Data<Api>, req: HttpRequest, body: web::Bytes) -> HttpResponse {
         ready(()).await;
         guarded_as(&api, &req, "/api/jobs", true, |who| {
-            let Ok(start) = serde_json::from_slice::<Start>(&body) else {
+            let Ok(Sent(start)) = serde_json::from_slice::<Sent<Start>>(&body) else {
                 return err(
                     StatusCode::BAD_REQUEST,
                     "body must be JSON: {node, image, vcpu, memoryMib, maxSeconds, command?}",

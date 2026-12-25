@@ -8,13 +8,13 @@ pub struct Room(pub Vec<u64>);
 
 impl Room {
     /// The boxes that can hold copies of one volume, picked as a new one
-    /// picks them: `me` first, then the roomiest that share their storage
-    /// and are paired with every box before them.
+    /// picks them: `me` first, sharing or not, then the roomiest that share
+    /// their storage and are paired with every box before them.
     pub fn together<'a>(me: &'a About, others: impl Iterator<Item = &'a About>) -> Self {
         let mut others: Vec<&About> = others.collect();
         others.sort_by_key(|about| (std::cmp::Reverse(about.free), &about.name));
-        let mut group: Vec<&About> = Vec::new();
-        for about in std::iter::once(me).chain(others) {
+        let mut group = vec![me];
+        for about in others {
             if about.shares && group.iter().all(|one| one.paired_with(about)) {
                 group.push(about);
             }
@@ -79,6 +79,9 @@ mod tests {
             Room::together(&alpha, [&beta, &keeps].into_iter()).0,
             [50, 90]
         );
+        // A volume made on a box that does not share still has a copy there.
+        let gamma = Room::together(&keeps, [&alpha, &beta].into_iter());
+        assert_eq!(gamma.0, [70, 90, 50]);
     }
 
     #[test]

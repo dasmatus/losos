@@ -15,26 +15,21 @@ serde_json = "1"
 # CLI. The surface is user-facing (losos-ctl is root's login shell on the
 # installer ISO), so it earns real --help and parse-time validation.
 clap = { version = "4", features = ["derive"] }
-
 # Wire formats: JSON in schema.json's field order.
 serde = { version = "1", features = ["derive"] }
 serde_json = { version = "1", features = ["preserve_order"] }
-
 # thiserror for typed library errors, anyhow for context at the binary edge.
 thiserror = "2"
 anyhow = "1"
-
 # Daemon transports.
 actix-web = { version = "4", default-features = false, features = ["macros"] }
 # "blocking-api" is what the facade CLI uses: a one-shot D-Bus call needs no
 # runtime. The daemon uses the async side on tokio.
 zbus = { version = "5", default-features = false, features = ["tokio", "blocking-api"] }
 tokio = { version = "1", features = ["rt-multi-thread", "macros", "time", "sync", "signal", "net", "process", "io-util"] }
-
 # Job ids are "%Y%m%d%H%M%S-<pid>-<counter>"; the counter is what keeps two
 # jobs queued in the same second apart.
 chrono = { version = "0.4", default-features = false, features = ["clock", "std"] }
-
 tracing = "0.1"
 
 # poll(2) on stdin, so the installer ISO's firmware menu can time out without
@@ -72,16 +67,22 @@ losos-logs-core = { path = "logs-core" }
 # The people, group and sign-in rules (src/people.rs, src/signon/), no_std.
 losos-people-core = { path = "people-core" }
 losos-sign-in-core = { path = "sign-in-core" }
+# The rules of LosOS Cloud, Office, Sheets and search: no_std, no I/O.
+losos-convert = { path = "convert" }
+losos-cloud-core = { path = "cloud-core" }
+losos-office-core = { path = "office-core" }
+losos-workbook-core = { path = "workbook-core" }
+losos-search-core = { path = "search-core" }
 # losos-project/common's generic parts, shared with LosOS Desktop:
-losos-trace = { git = "https://github.com/losos-project/common", rev = "3f38aa1b1040a428c37cf07f2204f33283270a61" }
-losos-grow = { git = "https://github.com/losos-project/common", rev = "3f38aa1b1040a428c37cf07f2204f33283270a61" }
-losos-credentials = { git = "https://github.com/losos-project/common", rev = "3f38aa1b1040a428c37cf07f2204f33283270a61" }
-losos-unit-watch = { git = "https://github.com/losos-project/common", rev = "3f38aa1b1040a428c37cf07f2204f33283270a61" }
-losos-install-core = { git = "https://github.com/losos-project/common", rev = "3f38aa1b1040a428c37cf07f2204f33283270a61" }
-losos-backup = { git = "https://github.com/losos-project/common", rev = "3f38aa1b1040a428c37cf07f2204f33283270a61" }
-losos-logs = { git = "https://github.com/losos-project/common", rev = "3f38aa1b1040a428c37cf07f2204f33283270a61" }
-losos-mdx = { git = "https://github.com/losos-project/common", rev = "3f38aa1b1040a428c37cf07f2204f33283270a61" }
-losos-sheets-core = { git = "https://github.com/losos-project/common", rev = "3f38aa1b1040a428c37cf07f2204f33283270a61" }
+losos-trace = { git = "https://github.com/losos-project/common", rev = "d5448c258469e595719a6d8dd10d40a5e120f255" }
+losos-grow = { git = "https://github.com/losos-project/common", rev = "d5448c258469e595719a6d8dd10d40a5e120f255" }
+losos-credentials = { git = "https://github.com/losos-project/common", rev = "d5448c258469e595719a6d8dd10d40a5e120f255" }
+losos-unit-watch = { git = "https://github.com/losos-project/common", rev = "d5448c258469e595719a6d8dd10d40a5e120f255" }
+losos-install-core = { git = "https://github.com/losos-project/common", rev = "d5448c258469e595719a6d8dd10d40a5e120f255" }
+losos-backup = { git = "https://github.com/losos-project/common", rev = "d5448c258469e595719a6d8dd10d40a5e120f255" }
+losos-logs = { git = "https://github.com/losos-project/common", rev = "d5448c258469e595719a6d8dd10d40a5e120f255" }
+losos-mdx = { git = "https://github.com/losos-project/common", rev = "d5448c258469e595719a6d8dd10d40a5e120f255" }
+losos-sheets-core = { git = "https://github.com/losos-project/common", rev = "d5448c258469e595719a6d8dd10d40a5e120f255" }
 # Problem reports (src/install_report.rs): the installer writes and sends
 # them with the same crate the box's problems plugin uses, so the two read
 # alike and the same failure is one GitHub issue.
@@ -178,7 +179,6 @@ tract-onnx = "0.23"
 # OpenSSL. The browsers encrypt every frame end to end before it reaches
 # the SFU; str0m only ever sees that ciphertext inside SRTP.
 str0m = { version = "0.26", default-features = false, features = ["rust-crypto"] }
-# The call page's signalling socket is actix-ws, declared above.
 # Which addresses the SFU offers as ICE host candidates.
 if-addrs = "0.16"
 # Media through the edge (src/calls/relay.rs): one QUIC connection the
@@ -186,7 +186,7 @@ if-addrs = "0.16"
 # provider above. rustls is declared with the mesh link.
 quinn = { version = "0.11", default-features = false, features = ["runtime-tokio", "rustls-aws-lc-rs"] }
 # The plugin runtime (src/plugin/): host and WIT contract are common's.
-losos-plugin-host = { git = "https://github.com/losos-project/common", rev = "3f38aa1b1040a428c37cf07f2204f33283270a61" }
+losos-plugin-host = { git = "https://github.com/losos-project/common", rev = "d5448c258469e595719a6d8dd10d40a5e120f255" }
 
 # LosOS Repos (src/forge/, the losos-repos binary): git's smart HTTP requests
 # may come gzipped (futures-util and base64 above serve it too). Already in
@@ -209,13 +209,13 @@ pgp = { version = "0.22", default-features = false }
 sha1 = "0.11"
 
 [dev-dependencies]
-# The CLI book's integration-testing trio: run the real binary, assert on its
-# output, and give it a throwaway filesystem.
+# The CLI book's trio: run the real binary, assert on its output, and give it a
+# throwaway filesystem. rcgen makes the mock rqlite's certificate.
 assert_cmd = "2"
 predicates = "3"
 assert_fs = "1"
-# tests/plugins.rs builds the plugins for wasm32 and wraps them as
-# components the way `wasm-tools component new` does in nix/packages.nix.
+rcgen = { version = "0.14", default-features = false, features = ["crypto", "aws_lc_rs", "pem"] }
+# tests/plugins.rs wraps the plugins as nix/packages.nix does.
 wit-component = "0.264"
 # Paused time, for the mesh link's heartbeat test.
 tokio = { version = "1", features = ["test-util"] }

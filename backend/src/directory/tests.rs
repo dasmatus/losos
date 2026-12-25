@@ -73,3 +73,18 @@ fn use_is_written_back_now_and_then() {
     store.check(&token, 1_000 + 300).unwrap();
     assert_eq!(store.list().unwrap()[0].last_used, Some(1_000 + 300));
 }
+
+#[test]
+fn a_bad_name_or_token_is_refused_before_the_file_is_read() {
+    let (_dir, store) = store();
+    std::fs::write(store.path(), "not json").unwrap();
+    assert!(matches!(
+        store.join("a/b", None, 100),
+        Err(DirectoryError::Invalid(_))
+    ));
+    assert!(matches!(
+        store.join("laptop", None, 100),
+        Err(DirectoryError::Io(_))
+    ));
+    assert!(store.check("losos_dir_zz", 200).is_none());
+}

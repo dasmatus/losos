@@ -4,6 +4,9 @@
 use super::super::admit::{CallId, ParticipantId, Refusal};
 use super::super::wire::ServerMsg;
 use super::{Client, Sfu, Who};
+use losos_calls_core::lost::Lost;
+use losos_calls_core::seat::Seat;
+use losos_calls_core::tracks::{Heard, Sent};
 use std::time::Instant;
 use str0m::{Candidate, Rtc};
 use tokio::sync::mpsc;
@@ -47,17 +50,18 @@ impl Sfu {
             }
         }
         let client = Client {
-            pid,
-            call: call.clone(),
+            seat: Seat {
+                pid,
+                call: call.clone(),
+            },
             out,
             rtc,
             ready: false,
             pending: None,
-            tracks_in: Vec::new(),
-            tracks_out: Vec::new(),
+            sent: Sent::default(),
+            heard: Heard::new(agent_join),
             screen: false,
-            lost: None,
-            audio_only: agent_join,
+            lost: Lost::default(),
         };
         if agent_join {
             self.calls.mark_agent(call, pid);

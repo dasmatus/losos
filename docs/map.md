@@ -24,14 +24,20 @@ as `checks`, and `devenv shell vm-tests` runs them.
 
 One Cargo workspace ([why](decisions/0003-one-cargo-workspace.md));
 [`crates.json`](../crates.json) says which gates cover each crate, and
-devenv, the git hooks and CI take their crate lists from it.
+devenv and the git hooks take their crate lists from it. CI keeps its own
+list in `ci.yml`.
 
 | Crate | Is | Eaten by |
 |---|---|---|
 | `backend` | `lososd`, the control plane; `losos-ctl`, its command half | the appliance |
 | `backend/access` | the terminal envelope: OpenPGP, signed calls, tokens | `backend`, `edge/registrar`, `edge/vercel`, `admin-ui/tui`, LosOS Desktop (by git) |
 | `backend/access-core` | the rules under it, `no_std`: tokens, the sealed call, a gateway's checks | `backend/access`, which re-exports them |
+| `backend/cloud-core` | LosOS Cloud's rules, `no_std`: WebDAV, CalDAV, search, notes, photos, the link between boxes | `backend` |
+| `backend/convert` | number conversions without `as`, `no_std` | `backend`, `backend/cloud-core` |
 | `backend/db` | the tables of the box's services on Turso's engine, and the copy a backup takes | `backend`, the backup |
+| `backend/office-core` | LosOS Office's rules, `no_std`: packages, imports, folder ids | `backend` |
+| `backend/search-core` | the rules of the search inside files, `no_std` | `backend` |
+| `backend/workbook-core` | LosOS Sheets' file formats, `no_std`: Excel, CSV, ODF | `backend` |
 | `backend/edge-path` | the edge path rule lososd ships to the edge | `backend`, LosOS Desktop (by git) |
 | `backend/graph` | the GraphQL engine: a schema whose fields each call a route | `backend` |
 | `backend/plugins` | the plugin SDK and one crate per area (virtual workspace) | lososd loads them as wasm components |

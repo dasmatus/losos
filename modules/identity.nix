@@ -308,8 +308,7 @@ in
           printf '%s' "$secret" | sha256sum | cut -d' ' -f1 | tr -d '\n' > ${lososdDigest}.tmp
           unset secret
           [ -s "$blob.new" ] && [ -s ${lososdDigest}.tmp ]
-          chmod 0600 "$blob.new"
-          mv -f "$blob.new" "$blob"
+          ${import ./credentials-keep.nix { inherit pkgs; }} "$blob.new" "$blob"
           mv -f ${lososdDigest}.tmp ${lososdDigest}
           if systemctl -q is-active lososd.service; then
             systemctl --no-block try-restart lososd.service losos-login.service
@@ -336,8 +335,6 @@ in
       # people in: LosOS Login's own API, as its sign-in page would.
       LOSOS_LOGIN_URL = "http://127.0.0.1:${toString port}";
       LOSOS_OIDC_SECRET_FILE = "%d/oidc-lososd";
-    } // lib.optionalAttrs cfg.rqlite.enable {
-      LOSOS_LOGIN_RQLITE_URL = "http://127.0.0.1:${toString cfg.rqlite.httpPort}";
     };
 
     # The scheme the person's browser used. The edge ends TLS and sends the

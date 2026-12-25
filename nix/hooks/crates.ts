@@ -49,12 +49,19 @@ export function hookCratesFor(files: string): string[] {
       want.add("edge/vercel");
       want.add("admin-ui/tui");
     }
+    if (f.startsWith("backend/states/")) {
+      want.add("backend/ci-core");
+      for (const p of ["assistant", "basic", "problems"]) want.add(`backend/plugins/${p}`);
+    }
     if (f.startsWith("backend/jobs/") || f.startsWith("backend/states/")) {
       for (const c of ["backend", "edge/registrar", "edge/vercel"]) want.add(c);
     }
+    // losos asks the box questions its tests check against the box's schema.
+    if (f.startsWith("backend/graphql/") || f.startsWith("backend/graph/")) want.add("admin-ui/tui");
     if (f.startsWith("backend/machine-core/")) want.add("backend/machine");
-    if (f.startsWith("backend/people-core/")) for (const c of ["backend/sign-in-core", "backend"]) want.add(c);
+    if (f.startsWith("backend/people-core/") || f === "backend/sections.json") for (const c of ["backend/people-core", "backend/sign-in-core", "backend"]) want.add(c);
     if (f.startsWith("backend/sign-in-core/")) want.add("backend");
+    if (f.startsWith("backend/convert/")) want.add("backend/cloud-core");
     if (f.startsWith("backend/plugins/")) want.add("backend");
     if (f === "Cargo.toml" || f === "Cargo.lock") for (const c of hookCrates()) want.add(c); // the workspace's
     if (f.startsWith("edge/registrar/")) want.add("edge/vercel");

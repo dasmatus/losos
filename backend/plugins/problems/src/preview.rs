@@ -122,6 +122,14 @@ mod tests {
     }
 
     #[test]
+    fn a_digest_fits_the_page_without_scripts() {
+        // The basic plugin takes an id of at most 32 letters and digits.
+        let digest = Preview::saying("one line").digest();
+        assert_eq!(digest.len(), 32);
+        assert!(digest.chars().all(|sign| sign.is_ascii_hexdigit()));
+    }
+
+    #[test]
     fn a_changed_report_does_not_answer_to_the_old_digest() {
         let read = Preview::saying("one line");
         let send = json!({ "digest": read.digest() });
