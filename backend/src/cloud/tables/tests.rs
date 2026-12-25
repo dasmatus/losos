@@ -50,7 +50,7 @@ fn processes_that_start_at_once_share_the_store() {
 }
 
 #[test]
-fn reading_leaves_no_file_behind() {
+fn a_file_only_read_stays_whole_for_sqlite() {
     let dir = tempfile::tempdir().unwrap();
     let file = dir.path().join("cloud.db");
     let old = rusqlite::Connection::open(&file).unwrap();
@@ -63,11 +63,14 @@ fn reading_leaves_no_file_behind() {
         .unwrap();
     assert_eq!(body, "kept");
     drop(tables);
-    let left: Vec<_> = std::fs::read_dir(dir.path())
-        .unwrap()
-        .map(|entry| entry.unwrap().file_name())
-        .collect();
-    assert_eq!(left, ["cloud.db"]);
+    let old = rusqlite::Connection::open(&file).unwrap();
+    let whole: String = old
+        .query_row("PRAGMA integrity_check", [], |row| row.get(0))
+        .unwrap();
+    let body: String = old
+        .query_row("SELECT body FROM note", [], |row| row.get(0))
+        .unwrap();
+    assert_eq!((whole.as_str(), body.as_str()), ("ok", "kept"));
 }
 
 #[test]

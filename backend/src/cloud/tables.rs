@@ -33,7 +33,8 @@ impl Tables {
         tables.transaction_with_behavior(TransactionBehavior::Immediate)
     }
 
-    /// Open the file at `path` to read it. This makes no file beside it.
+    /// Open the file at `path` to read it. It must be there already. The
+    /// engine may still make its own files beside it (`-wal`, `-tshm`).
     pub(crate) fn read(path: &Path) -> Result<Connection> {
         Open::new()
             .shared()

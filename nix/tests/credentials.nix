@@ -584,7 +584,7 @@ pkgs.testers.nixosTest {
         with subtest("LosOS Login reads its keys, and only it can"):
             d = "/run/credentials/losos-login.service"
             FACTOR = decrypt(box, "login-factor-key")
-            assert re.fullmatch(r"[0-9a-f]{64}", FACTOR), FACTOR
+            assert re.fullmatch(r"[0-9a-f]{128}", FACTOR), FACTOR
             assert box.succeed(f"cat {d}/login-factor-key") == FACTOR
             assert box.succeed(f"cat {d}/oidc-lososd-digest") == box.succeed(f"cat {DIGEST}")
             # The old storage key is only for the one-time import.

@@ -193,13 +193,12 @@ let
   };
 
   # The databases and settings, into the staging folder the copy takes.
-  prepare = ''
+  prepare = import ../nix/backup-tables.nix + ''
     mkdir -p "$stage/databases" "$stage/settings" "$stage/look" "$stage/identity" "$stage/git"
 
     for db in ${toString cloudTables}; do
       [ -f "$db" ] || continue
-      echo "backup: copying LosOS Cloud's ''${db##*/}"
-      losos-copy-db "$db" "$stage/databases/''${db##*/}"
+      copy_tables "$db" "$stage/databases/''${db##*/}" "LosOS Cloud (''${db##*/})"
     done
 
     if [ -f ${gitDb} ]; then

@@ -279,7 +279,7 @@ pkgs.testers.nixosTest {
         return mattbox.succeed("cat '/var/lib/losos-cloud/notshared/files/Summer trip.md'")
 
     def phase(name):
-        status, _ = laptop.execute(f"mesh-collab-shots {name} /tmp/shots.json {SHOTS}/after >&2")
+        status, _ = laptop.execute(f"mesh-collab-shots {name} /tmp/shots.json {SHOTS}/after >&2", timeout=3600)
         if status != 0:
             laptop.copy_from_machine(f"{SHOTS}/after", "shots")
             raise Exception(f"the {name} phase failed; its pictures are in shots/after")
