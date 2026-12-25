@@ -7,7 +7,7 @@ use serde_json::Value;
 
 /// One root field of the box's GraphQL API, ready to be asked.
 #[derive(Debug, Clone, PartialEq, losos_fields::Fields)]
-#[fields(get, new, build)]
+#[fields(get, new, build, take(document))]
 pub struct Operation {
     /// Whether it is a field of `Query`.
     reads: bool,

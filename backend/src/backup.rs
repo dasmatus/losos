@@ -27,7 +27,7 @@
 //!
 //! A restore brings the old code back with the data, so the restored box
 //! keeps the identity it had (its box UUID is derived from the code,
-//! `crate::boxid`) and its next backup lands in the same repository.
+//! `crate::box_id`) and its next backup lands in the same repository.
 //!
 //! # The fscrypt domain
 //!

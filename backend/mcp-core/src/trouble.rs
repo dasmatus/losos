@@ -1,6 +1,9 @@
 //! Why a call has no answer, in words for the agent.
 
-use losos_ctl::agents::Refusal;
+use alloc::format;
+use alloc::string::{String, ToString};
+
+use losos_agents_core::Refusal;
 use serde_json::{json, Value};
 
 /// Why a call has no answer.
@@ -24,7 +27,7 @@ impl Trouble {
     /// The box's own words of a refusal.
     pub(crate) fn words(code: u16, answer: &Value) -> String {
         let said = answer["error"].as_str();
-        said.map_or_else(|| format!("HTTP {code}"), str::to_string)
+        said.map_or_else(|| format!("HTTP {code}"), ToString::to_string)
     }
 
     /// What a person's grants stop, as the box itself says it.

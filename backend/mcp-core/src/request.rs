@@ -1,17 +1,23 @@
 //! The GraphQL request a call of a tool makes.
 
-use losos_ctl::agents::Catalogue;
-use losos_ctl::patience::Patience;
-use serde_json::{Map, Value};
+use alloc::format;
+use alloc::string::{String, ToString};
+use core::time::Duration;
+
+use losos_agents_core::patience::Patience;
+use losos_agents_core::Catalogue;
+use serde_json::{json, Map, Value};
+
+use crate::lososd::HttpCall;
+
+/// How much longer than the box this server waits, so that a slow answer is
+/// the box's own.
+enum Slack {
+    Seconds = 15,
+}
 
 /// One request a tool's arguments make.
-#[derive(Debug, losos_fields::Fields)]
-#[fields(
-    get(document, variables, confirm),
-    copy(patience),
-    set(patience),
-    build
-)]
+#[derive(Debug)]
 pub(crate) struct Request {
     document: String,
     /// The arguments without `confirm`.
@@ -23,6 +29,23 @@ pub(crate) struct Request {
 }
 
 impl Request {
+    /// One that needs no confirmation.
+    pub(crate) fn new(document: String, variables: Value, patience: Patience) -> Request {
+        Request {
+            document,
+            variables,
+            confirm: None,
+            patience,
+        }
+    }
+
+    /// It as an HTTP call.
+    pub(crate) fn call(&self) -> HttpCall {
+        let body = json!({ "query": self.document, "variables": self.variables });
+        let limit = self.patience.limit() + Duration::from_secs(Slack::Seconds as u64);
+        HttpCall::new(body.to_string(), self.confirm.clone(), limit)
+    }
+
     /// Whether a second try could do the thing twice.
     pub(crate) fn writes(&self) -> bool {
         self.document.starts_with("mutation")
@@ -46,8 +69,8 @@ impl Request {
         Ok(Request {
             document: document.ok_or("the listing has no document")?.to_string(),
             variables: given.into(),
-            confirm: Request::confirmed(name, destructive, said.as_ref())?,
-            patience: Request::patience_for(name),
+            confirm: Request::confirm(name, destructive, said.as_ref())?,
+            patience: Request::patience(name),
         })
     }
 
@@ -72,7 +95,7 @@ impl Request {
     }
 
     /// The patience of the box with the route of the tool called `name`.
-    fn patience_for(name: &str) -> Patience {
+    fn patience(name: &str) -> Patience {
         let catalogue = Catalogue::bare();
         let tool = catalogue.named(name);
         tool.map_or(Patience::Usual, |tool| Patience::of(tool.path()))
@@ -81,7 +104,7 @@ impl Request {
     /// The name a destructive tool's call was confirmed with.
     /// # Errors
     /// When it was not, in words for the agent.
-    pub(crate) fn confirmed(
+    pub(crate) fn confirm(
         name: &str,
         destructive: bool,
         said: Option<&Value>,

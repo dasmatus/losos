@@ -1,14 +1,14 @@
 //! What the box carries after a write: the slice of LosOS Tag's state that
 //! holds the object the write named, asked for again rather than echoed.
 
+use alloc::vec::Vec;
+
 use serde_json::{json, Value};
 
 use crate::envelope::Outcome;
 use crate::tools::Tool;
 
 /// One write that went well, and LosOS Tag's state after it.
-#[derive(losos_fields::Fields)]
-#[fields(build)]
 pub(crate) struct Written<'a> {
     tool: &'a Tool,
     args: &'a Value,
@@ -16,18 +16,29 @@ pub(crate) struct Written<'a> {
     state: &'a Value,
 }
 
-impl Written<'_> {
+impl<'call> Written<'call> {
+    pub(crate) fn new(
+        tool: &'call Tool,
+        args: &'call Value,
+        answer: Value,
+        state: &'call Value,
+    ) -> Self {
+        Self {
+            tool,
+            args,
+            answer,
+            state,
+        }
+    }
+
     /// The write's answer with the object as the box now carries it.
     pub(crate) fn outcome(self) -> Outcome {
         let (document, matched) = self.document();
-        Outcome::build()
-            .answer(self.answer)
-            .document(document)
-            .matched(matched)
-            .done()
+        Outcome::written(self.answer, document, matched)
     }
 
-    fn document(&self) -> (Value, bool) {
+    /// The object, and whether the box has it.
+    pub(crate) fn document(&self) -> (Value, bool) {
         match self.tool.name() {
             // The receipt alone: the ask's id and its place in the queue.
             "tag_ask" => (json!({ "id": self.answer }), true),

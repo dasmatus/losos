@@ -601,9 +601,6 @@
       "free-function": 4,
       "long-doc-comment": 1
     },
-    "backend/src/bin/losos-mcp.rs": {
-      "long-doc-comment": 1
-    },
     "backend/src/bin/losos-office.rs": {
       "free-function": 3
     },
@@ -618,11 +615,6 @@
       "long-doc-comment": 1
     },
     "backend/src/bin/lososd.rs": {
-      "free-function": 2,
-      "long-doc-comment": 1
-    },
-    "backend/src/boxid.rs": {
-      "constant": 1,
       "free-function": 2,
       "long-doc-comment": 1
     },

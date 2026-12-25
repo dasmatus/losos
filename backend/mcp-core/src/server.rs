@@ -1,16 +1,21 @@
-//! JSON-RPC over standard input and output, one object a line.
+//! MCP 2024-11-05 over JSON-RPC 2.0, one object a line: `initialize`,
+//! `tools/list` and `tools/call`. No state is kept between two lines.
 
-use std::io::{BufRead, Write};
+use alloc::format;
+use alloc::string::{String, ToString as _};
+use alloc::vec::Vec;
 
 use serde_json::{json, Value};
 
-use crate::catalogue::Listed;
 use crate::envelope::{Envelope, Outcome};
 use crate::graph::Graph;
+use crate::listed::Listed;
 use crate::local::Local;
+use crate::lososd::Lososd;
+use crate::registry::Registry;
 use crate::tools::{Kind, Reach, Tool};
 use crate::trouble::Trouble;
-use crate::verify::Written;
+use crate::written::Written;
 
 /// JSON-RPC's own error codes.
 enum Fault {
@@ -20,56 +25,58 @@ enum Fault {
 }
 
 /// The server, as the person of its token.
-pub(crate) struct Server {
-    graph: Graph,
+pub struct Server<'env, Kept> {
+    graph: Graph<'env>,
+    registry: &'env Kept,
+    version: &'env str,
     tools: Vec<Tool>,
 }
 
-impl Server {
-    /// The server for the person `graph` asks as.
-    pub(crate) fn new(graph: Graph) -> Server {
-        Server {
-            graph,
+impl<'env, Kept: Registry> Server<'env, Kept> {
+    /// A server that answers from `lososd` and `registry`, and calls itself
+    /// `version`.
+    #[must_use]
+    pub fn new(lososd: &'env dyn Lososd, registry: &'env Kept, version: &'env str) -> Self {
+        Self {
+            graph: Graph::new(lososd),
+            registry,
+            version,
             tools: Tool::all(),
         }
     }
 
-    /// Answers every line of `input` until it ends.
-    pub(crate) fn serve(&self, input: impl BufRead, output: &mut dyn Write) {
-        for line in input.lines() {
-            let Ok(line) = line else { return };
-            if line.trim().is_empty() {
-                continue;
-            }
-            if let Some(reply) = self.reply(&line) {
-                // A client that is gone hears nothing more.
-                let _ = writeln!(output, "{reply}");
-            }
+    /// The line that answers `line`, without its newline. A notification and
+    /// an empty line get none.
+    #[must_use]
+    pub fn answer(&self, line: &str) -> Option<String> {
+        if line.trim().is_empty() {
+            return None;
         }
+        self.reply(line).map(|reply| reply.to_string())
     }
 
     /// The reply to one line; none for a notification.
     fn reply(&self, line: &str) -> Option<Value> {
         let Ok(call) = serde_json::from_str::<Value>(line) else {
-            return Some(Server::fault(None, Fault::NotJson, "not JSON"));
+            return Some(Self::fault(None, Fault::NotJson, "not JSON"));
         };
         let id = call.get("id");
         let Some(method) = call.get("method").and_then(Value::as_str) else {
             let why = "every call names a method";
-            return Some(Server::fault(id, Fault::NoMethod, why));
+            return Some(Self::fault(id, Fault::NoMethod, why));
         };
         let result = match method {
             "initialize" => json!({
                 "protocolVersion": "2024-11-05",
                 "capabilities": { "tools": {} },
-                "serverInfo": { "name": "losos-mcp", "version": losos_ctl::version::VERSION },
+                "serverInfo": { "name": "losos-mcp", "version": self.version },
             }),
             "tools/list" => self.list(),
-            "tools/call" => self.answer(&call["params"]),
+            "tools/call" => self.called(&call["params"]),
             _ if method.starts_with("notifications/") => return None,
             _ => {
                 let why = format!("no such method: {method}");
-                return Some(Server::fault(id, Fault::UnknownMethod, &why));
+                return Some(Self::fault(id, Fault::UnknownMethod, &why));
             }
         };
         Some(json!({ "jsonrpc": "2.0", "id": id, "result": result }))
@@ -90,16 +97,11 @@ impl Server {
             .tools
             .iter()
             .filter(|tool| person || !tool.never_for_agents())
-            .map(|tool| {
-                json!({
-                    "name": tool.name(), "description": tool.description(),
-                    "inputSchema": tool.schema(),
-                })
-            })
+            .map(Tool::listing)
             .collect();
         // A box that did not say who asks would only be waited for again.
         if !matches!(who, None | Some(Err(Trouble::Unreached(_)))) {
-            if let Ok(listed) = Listed::fetch(&self.graph) {
+            if let Ok(listed) = Listed::fetch(self.graph) {
                 list.extend(listed.listings(&own));
             }
         }
@@ -107,7 +109,7 @@ impl Server {
     }
 
     /// One `tools/call`, as MCP answers it.
-    fn answer(&self, params: &Value) -> Value {
+    fn called(&self, params: &Value) -> Value {
         let name = params["name"].as_str().unwrap_or("");
         let args = params.get("arguments").cloned();
         let args = args.unwrap_or_else(|| json!({}));
@@ -125,35 +127,25 @@ impl Server {
     pub(crate) fn call(&self, name: &str, args: &Value) -> Result<Value, String> {
         self.graph.ready()?;
         let Some(tool) = self.tools.iter().find(|tool| tool.name() == name) else {
-            let listed = Listed::fetch(&self.graph).map_err(|why| why.sentence())?;
-            return Listed::call(listed.named(name)?, args, &self.graph);
+            let listed = Listed::fetch(self.graph).map_err(|why| why.sentence())?;
+            return Listed::call(listed.named(name)?, args, self.graph);
         };
-        Ok(Envelope::of(
-            tool,
-            args,
-            Server::own(tool, args, &self.graph),
-        ))
+        Ok(Envelope::of(tool, args, self.own(tool, args)))
     }
 
     /// Calls one of this server's own tools. After a write the box is asked
     /// for LosOS Tag's state again, to tell what it carries now.
-    fn own(tool: &Tool, args: &Value, graph: &Graph) -> Result<Outcome, Trouble> {
+    fn own(&self, tool: &Tool, args: &Value) -> Result<Outcome, Trouble> {
+        let graph = self.graph;
         let answer = match tool.reach() {
-            Reach::Local(_) => return Local::call(tool, args, graph),
+            Reach::Local(_) => return Local::call(tool, args, graph, self.registry),
             Reach::Field(field) => graph.field(field, args)?,
         };
         if tool.kind() == Kind::Read {
             return Ok(Outcome::read(answer));
         }
-        let state = graph
-            .field("tagView", &json!({}))
-            .unwrap_or_else(|_| json!({}));
-        let written = Written::build()
-            .tool(tool)
-            .args(args)
-            .answer(answer)
-            .state(&state)
-            .done();
-        Ok(written.outcome())
+        let state = graph.field("tagView", &json!({}));
+        let state = state.unwrap_or_else(|_| json!({}));
+        Ok(Written::new(tool, args, answer, &state).outcome())
     }
 }

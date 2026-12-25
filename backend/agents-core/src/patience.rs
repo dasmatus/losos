@@ -1,7 +1,7 @@
 //! How long a route may take to answer a field of the GraphQL API: what
 //! lososd waits for it, and what a client of the API must outwait.
 
-use std::time::Duration;
+use core::time::Duration;
 
 /// The longest a route may take, in seconds.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

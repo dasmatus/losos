@@ -25,7 +25,7 @@ fn a_payout_address_goes_out_with_the_derived_box_uuid_and_never_the_recovery_co
             f.market_ops()
         );
     };
-    assert_eq!(sent, crate::boxid::box_uuid(&code));
+    assert_eq!(sent, crate::box_id::BoxId::uuid(&code));
     assert_ne!(sent, *code);
 }
 
@@ -55,7 +55,7 @@ fn a_coin_key_goes_out_with_the_derived_box_uuid() {
             f.market_ops()
         );
     };
-    assert_eq!(sent, crate::boxid::box_uuid(&code));
+    assert_eq!(sent, crate::box_id::BoxId::uuid(&code));
 }
 
 #[test]

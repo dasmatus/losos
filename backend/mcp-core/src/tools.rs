@@ -1,12 +1,14 @@
 //! The tools this server names itself, beside the ones the box lists.
 
+use alloc::vec;
+use alloc::vec::Vec;
+
 use serde_json::{json, Value};
 
 /// One tool: what callers name, what answers it, and what the tool list
 /// says of it.
-#[derive(losos_fields::Fields)]
-#[fields(get(name, description, schema, verify), copy(reach, kind))]
-pub(crate) struct Tool {
+#[derive(Debug, Clone)]
+pub struct Tool {
     name: &'static str,
     reach: Reach,
     description: &'static str,
@@ -19,7 +21,7 @@ pub(crate) struct Tool {
 
 /// What answers a tool.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) enum Reach {
+pub enum Reach {
     /// A field of the box's GraphQL API.
     Field(&'static str),
     /// This server: a file on the box, or its own view of a field.
@@ -28,7 +30,8 @@ pub(crate) enum Reach {
 
 impl Reach {
     /// The field or path, as a call's `validation.route` carries it.
-    pub(crate) fn route(self) -> &'static str {
+    #[must_use]
+    pub fn route(self) -> &'static str {
         match self {
             Reach::Field(route) | Reach::Local(route) => route,
         }
@@ -37,7 +40,7 @@ impl Reach {
 
 /// Which validation the call's envelope carries.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) enum Kind {
+pub enum Kind {
     Read,
     /// A write whose effect the box is asked for again.
     Write,
@@ -47,11 +50,50 @@ pub(crate) enum Kind {
 
 impl Tool {
     /// Every one of them.
-    pub(crate) fn all() -> Vec<Tool> {
+    #[must_use]
+    pub fn all() -> Vec<Tool> {
         [Tool::reads(), Tool::writes(), Tool::local()]
             .into_iter()
             .flatten()
             .collect()
+    }
+
+    /// What callers name.
+    #[must_use]
+    pub fn name(&self) -> &'static str {
+        self.name
+    }
+
+    /// What answers it.
+    #[must_use]
+    pub fn reach(&self) -> Reach {
+        self.reach
+    }
+
+    /// The arguments' shape, a JSON schema.
+    #[must_use]
+    pub fn schema(&self) -> &Value {
+        &self.schema
+    }
+
+    /// What calling it changes.
+    #[must_use]
+    pub fn kind(&self) -> Kind {
+        self.kind
+    }
+
+    /// The arguments that name a write's object in LosOS Tag.
+    #[must_use]
+    pub fn verify(&self) -> &'static [&'static str] {
+        self.verify
+    }
+
+    /// It as the tool list answers it.
+    pub(crate) fn listing(&self) -> Value {
+        json!({
+            "name": self.name, "description": self.description,
+            "inputSchema": self.schema,
+        })
     }
 
     /// What only looks.
@@ -74,7 +116,8 @@ impl Tool {
 
     /// Whether the box refuses it to every AI tool, whatever its person
     /// granted: a clearance is what the person holds their AI tools to.
-    pub(crate) fn never_for_agents(&self) -> bool {
+    #[must_use]
+    pub fn never_for_agents(&self) -> bool {
         self.name == "tag_clearance"
     }
 

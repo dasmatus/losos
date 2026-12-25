@@ -1,21 +1,20 @@
-//! Tests of who may call the tools this server answers itself.
+//! Who may call the tools this server answers itself.
 
-use losos_ctl::agents::{GrantFile, Grants, Refusal};
+use losos_agents_core::{Grants, Refusal};
 use serde_json::{json, Value};
 
+use super::fakes::FakeRegistry;
 use crate::local::Local;
 use crate::tools::Tool;
 use crate::trouble::Trouble;
 
 /// Whether `me` may call the tool `name`, with `write` granted or not.
 fn permit(name: &str, me: &Value, write: bool, args: &Value) -> Result<(), Trouble> {
-    let dir = assert_fs::TempDir::new().unwrap();
-    let file = GrantFile::at(dir.path());
     let grants = Grants::default().with_write(write);
-    file.set("ada", grants).unwrap();
+    let registry = FakeRegistry::default().with_grants(grants);
     let tools = Tool::all();
     let tool = tools.iter().find(|tool| tool.name() == name).unwrap();
-    Local::of(me, args, &file)?.permit(tool)
+    Local::of(me, args, &registry)?.permit(tool)
 }
 
 fn agent() -> Value {

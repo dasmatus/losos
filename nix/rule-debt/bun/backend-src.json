@@ -29,9 +29,6 @@
   "backend/src/bin/lososd.rs": {
     "em-dash": 2
   },
-  "backend/src/boxid.rs": {
-    "em-dash": 2
-  },
   "backend/src/dbus.rs": {
     "em-dash": 3
   },

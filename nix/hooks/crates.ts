@@ -50,7 +50,8 @@ export function hookCratesFor(files: string): string[] {
       want.add("admin-ui/tui");
     }
     if (f.startsWith("backend/installer-core/") || f.startsWith("backend/state-core/")) want.add("backend");
-    if (/^backend\/(agents|edge|market|mesh|owner)-core\//.test(f)) want.add("backend");
+    if (/^backend\/(agents|edge|market|mcp|mesh|owner)-core\//.test(f)) want.add("backend");
+    if (/^backend\/agents(-core\/|\.json$)/.test(f)) want.add("backend/mcp-core"); // it takes the tool catalogue from there
     if (f.startsWith("backend/state-core/")) for (const c of ["edge", "market", "mesh"]) want.add(`backend/${c}-core`);
     if (/^backend\/(agents|schema|sections)\.json$/.test(f)) want.add("backend/agents-core"); // its tests read them
     if (f.startsWith("backend/states/")) {

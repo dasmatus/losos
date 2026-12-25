@@ -3,7 +3,11 @@
 //! box decides what is listed and checks every call again, so a write or a
 //! destructive call passes only where the person's grants allow it.
 
-use losos_ctl::agents;
+use alloc::format;
+use alloc::string::String;
+use alloc::vec::Vec;
+
+use losos_agents_core::Catalogue;
 use serde_json::{json, Value};
 
 use crate::envelope::Envelope;
@@ -20,10 +24,10 @@ impl Listed {
     /// Asks the box.
     /// # Errors
     /// Why it did not list any.
-    pub(crate) fn fetch(graph: &Graph) -> Result<Listed, Trouble> {
-        let mut answer = graph.briefly("agentTools")?;
-        match answer["tools"].take() {
-            Value::Array(tools) => Ok(Listed::of_tools(tools)),
+    pub(crate) fn fetch(graph: Graph) -> Result<Listed, Trouble> {
+        let answer = graph.briefly("agentTools")?;
+        match answer.get("tools") {
+            Some(Value::Array(tools)) => Ok(Listed::of_tools(tools.clone())),
             _ => Err(Trouble::Unreached("the box listed no tools".into())),
         }
     }
@@ -47,7 +51,7 @@ impl Listed {
     /// Whether there is none, or none for this token.
     pub(crate) fn named(&self, name: &str) -> Result<&Value, String> {
         let listed = self.tools.iter().find(|tool| tool["name"] == name);
-        listed.ok_or_else(|| match agents::Catalogue::bare().named(name) {
+        listed.ok_or_else(|| match Catalogue::bare().named(name) {
             Some(_) => format!(
                 "the box does not offer {name} to this token; AI tools get more with \
                  losos agents grant"
@@ -59,9 +63,9 @@ impl Listed {
     /// Calls `tool` and wraps its answer in this server's envelope.
     /// # Errors
     /// What is wrong with `args`, or that the box did not answer.
-    pub(crate) fn call(tool: &Value, args: &Value, graph: &Graph) -> Result<Value, String> {
+    pub(crate) fn call(tool: &Value, args: &Value, graph: Graph) -> Result<Value, String> {
         let request = Request::of(tool, args)?;
-        let field = agents::Tool::field(tool["name"].as_str().unwrap_or(""));
+        let field = losos_agents_core::Tool::field(tool["name"].as_str().unwrap_or(""));
         let mut validation = json!({ "tool": tool["name"], "route": field, "options": args });
         let answer = match graph.document(&request) {
             Ok(answer) => {

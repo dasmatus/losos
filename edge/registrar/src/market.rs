@@ -172,7 +172,7 @@ impl Kind {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, losos_fields::Fields)]
 #[fields(get(box_uuid), build)]
 pub struct Seller {
-    /// The box's public UUID (`backend/src/boxid.rs`), sent with its payout
+    /// The box's public UUID (`backend/state-core/src/box_id.rs`), sent with its payout
     /// address or coin key. [`crate::domains`] names the box after it.
     #[serde(default)]
     box_uuid: Option<String>,

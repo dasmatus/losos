@@ -88,7 +88,7 @@ impl Companion {
     /// token of the companion's or the backups' issued at `host`.
     pub fn check(&self, token: &str, host: &str) -> Option<Grant> {
         let asked = Introspection::of(token, host)?;
-        let key = crate::boxid::sha256(asked.key().as_bytes());
+        let key = crate::box_id::BoxId::sha256(asked.key().as_bytes());
         let now = self.started.elapsed();
         if let Some(grant) = self.kept().recall(&key, now) {
             return Some(grant);
