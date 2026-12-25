@@ -1,5 +1,7 @@
 //! The box itself: what it is, its edge, settings, backups and storage.
 
+mod t3code_edge;
+
 use super::{
     delete_backup_target, get_backup, get_credentials, get_edge, get_edge_watch, get_me,
     get_settings, get_state, get_status, get_storage, get_storage_disks, post_apply,
@@ -47,5 +49,6 @@ impl Routes {
             .route("/api/storage/disks", web::post().to(post_storage_disks))
             .route("/api/set-password", web::post().to(post_set_password));
         Routes::swarm(cfg);
+        Routes::t3code(cfg);
     }
 }

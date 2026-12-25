@@ -72,6 +72,7 @@ export function hookCratesFor(files: string): string[] {
     // losos asks the box questions its tests check against the box's schema.
     if (f.startsWith("backend/graphql/") || f.startsWith("backend/graph/")) want.add("admin-ui/tui");
     if (f.startsWith("backend/machine-core/")) want.add("backend/machine");
+    if (f.startsWith("backend/t3-core/")) for (const c of ["backend/t3-agent", "edge/registrar", "edge/vercel"]) want.add(c);
     if (f.startsWith("backend/people-core/") || f === "backend/sections.json") for (const c of ["backend/people-core", "backend/sign-in-core", "backend"]) want.add(c);
     if (f.startsWith("backend/sign-in-core/")) want.add("backend");
     if (f.startsWith("backend/convert/")) want.add("backend/cloud-core");
@@ -84,6 +85,8 @@ export function hookCratesFor(files: string): string[] {
     if (f.startsWith("backend/plugins/names/") || f.startsWith("backend/apps-core/")) want.add("backend/store-core");
     if (f === "Cargo.toml" || f === "Cargo.lock") for (const c of hookCrates()) want.add(c); // the workspace's
     if (f.startsWith("edge/registrar/")) want.add("edge/vercel");
+    // Its end-to-end test runs the registrar's own door.
+    if (f.startsWith("edge/registrar/src/t3code/")) want.add("backend/t3-agent");
     // speedrun's two crates keep no tests of their own: speedrun-tests has them.
     if (
       f.startsWith("tools/speedrun/speedrun/") ||

@@ -1,6 +1,6 @@
 [package]
 name = "losos-plugin-t3code"
-description = "lososd plugin: the T3 Code runner's copies, the sign-in each waits for and the disks it left"
+description = "lososd plugin: how the T3 Code machine stands, and the disk it leaves"
 version.workspace = true
 edition.workspace = true
 publish.workspace = true

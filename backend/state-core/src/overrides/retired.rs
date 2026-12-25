@@ -27,6 +27,7 @@ impl Retired {
             "cluster.k3s.",
             "cluster.rke2.",
             "hardening.apparmor",
+            "t3code.machines",
             "identity.rqlite.enable",
         ]
         .iter()

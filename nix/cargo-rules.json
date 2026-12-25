@@ -1840,8 +1840,7 @@
       "constant": 2
     },
     "edge/registrar/tests/opts_parsing.rs": {
-      "constant": 10,
-      "long-doc-comment": 1
+      "constant": 10
     },
     "edge/registrar/tests/provision.rs": {
       "constant": 1,

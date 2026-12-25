@@ -3,5 +3,6 @@
 import images from "./machine-images";
 import machines from "./machines";
 import t3code from "./t3code";
+import t3codeEdge from "./t3code-edge";
 
-export default { ...images, ...machines, ...t3code };
+export default { ...images, ...machines, ...t3code, ...t3codeEdge };

@@ -7,13 +7,29 @@ use crate::market::MarketOpts;
 /// Everything the edge listens on loopback for, one port per box or order.
 pub(super) struct Ranges<'a> {
     /// `--port-range`: a port for each box.
-    pub(super) tunnel: (u16, u16),
-    pub(super) market: Option<&'a MarketOpts>,
+    tunnel: (u16, u16),
+    market: Option<&'a MarketOpts>,
     /// `--llm-port-range`: a port for each box that lends memory.
-    pub(super) models: Option<(u16, u16)>,
+    models: Option<(u16, u16)>,
+    /// `--t3code-port-range`: a port for each box that runs agents.
+    workers: Option<(u16, u16)>,
 }
 
-impl Ranges<'_> {
+impl<'a> Ranges<'a> {
+    pub(super) fn new(
+        tunnel: (u16, u16),
+        market: Option<&'a MarketOpts>,
+        models: Option<(u16, u16)>,
+        workers: Option<(u16, u16)>,
+    ) -> Self {
+        Self {
+            tunnel,
+            market,
+            models,
+            workers,
+        }
+    }
+
     /// # Errors
     /// Two of the ranges share a port.
     pub(super) fn apart(&self) -> Result<()> {
@@ -21,6 +37,7 @@ impl Ranges<'_> {
         let all = [
             ("--port-range", Some(self.tunnel)),
             ("--llm-port-range", self.models),
+            ("--t3code-port-range", self.workers),
             ("--vm-port-range", machines.map(|vms| vms.edge_ports)),
             (
                 "--market-storage-port-range",

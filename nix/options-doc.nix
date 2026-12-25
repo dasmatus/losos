@@ -135,8 +135,7 @@ let
   isDangerous = name: lib.any (p: name == p || lib.hasPrefix "${p}." name) dangerous;
 
   # Options that take effect only while another (a bool) is on. The pane greys
-  # the row and says so while that one is off in the draft. The value still
-  # saves. The modules enforce each pair (modules/cluster.nix for the first).
+  # the row while that one is off in the draft; the value still saves.
   needs = {
     "vms.host" = "sharingMyStorage";
     "t3code.enable" = "vms.host";
