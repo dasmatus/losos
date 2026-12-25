@@ -84,7 +84,7 @@ fn a_std_dependency_is_one_the_crate_has() {
 
 #[test]
 fn std_comes_back_only_in_tests() {
-    let found = |text: &str| SyntaxCheck::check(text, false).unwrap().len();
+    let found = |text: &str| SyntaxCheck::check(&syn::parse_file(text).unwrap(), false).len();
     assert_eq!(found("extern crate std;"), 1);
     assert_eq!(found("extern crate std as other;"), 1);
     assert_eq!(found("#[cfg(test)]\nextern crate std;"), 0);

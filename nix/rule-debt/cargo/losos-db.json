@@ -1,0 +1,14 @@
+{
+  "backend/db/src/idle.rs": {
+    "open-field": 1
+  },
+  "backend/db/src/params.rs": {
+    "open-field": 1
+  },
+  "backend/db/src/row.rs": {
+    "open-field": 3
+  },
+  "backend/db/src/rows.rs": {
+    "open-field": 7
+  }
+}

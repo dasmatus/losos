@@ -1,44 +1,33 @@
+use super::asking::{ask, refused};
 use super::*;
 
 #[actix_web::test]
 pub(super) async fn comments_open_a_topic_once_and_keep_their_author() {
     let r = rig();
-    let app = app!(r);
-    let comment = |who: &str, author: Option<&str>| {
-        as_person(test::TestRequest::post().uri("/api/forum/comments"), who)
-            .set_json(json!({
-                "ref": "blog:ana/hello",
-                "title": "Hello",
-                "url": "/blog/ana/hello",
-                "body": format!("from {who}"),
-                "author": author,
-            }))
-            .to_request()
+    let comment = async |who: &str, author: Option<&str>| {
+        let query = "mutation($in: CommentInput!) { comment(input: $in) { post { author } } }";
+        let input = json!({
+            "ref": "blog:ana/hello",
+            "title": "Hello",
+            "url": "/blog/ana/hello",
+            "body": format!("from {who}"),
+            "author": author,
+        });
+        ask(&r, Some(who), query, json!({ "in": input })).await
     };
-    let res = test::call_service(&app, comment("ben", None)).await;
-    assert_eq!(res.status(), StatusCode::OK);
-    let res = test::call_service(&app, comment("cyril", Some("cyril"))).await;
-    assert_eq!(res.status(), StatusCode::OK);
-    let res = test::call_service(&app, comment("cyril", Some("ben"))).await;
-    assert_eq!(res.status(), StatusCode::FORBIDDEN);
+    let said = comment("ben", None).await;
+    assert_eq!(said["data"]["comment"]["post"]["author"], "ben", "{said}");
+    let said = comment("cyril", Some("cyril")).await;
+    assert_eq!(said["errors"], Value::Null, "{said}");
+    assert_eq!(*refused(&comment("cyril", Some("ben")).await), 403);
 
-    let res = test::call_service(
-        &app,
-        test::TestRequest::get()
-            .uri("/api/forum/comments?ref=blog:ana/hello")
-            .to_request(),
-    )
-    .await;
-    let v: Value = test::read_body_json(res).await;
-    assert_eq!(
-        v["topic"]["category"],
-        store::Builtin::BlogComments.slug(),
-        "{v}"
-    );
-    let posts = v["posts"].as_array().unwrap();
-    assert_eq!(posts.len(), 2);
-    assert_eq!(posts[0]["author"], "ben");
-    assert_eq!(posts[1]["author"], "cyril");
+    let query = "{ comments(ref: \"blog:ana/hello\") { topic { category } posts { author } } }";
+    let answer = ask(&r, None, query, json!({})).await;
+    let under = &answer["data"]["comments"];
+    let category = store::Builtin::BlogComments.slug();
+    assert_eq!(under["topic"]["category"], category, "{answer}");
+    let authors = json!([{ "author": "ben" }, { "author": "cyril" }]);
+    assert_eq!(under["posts"], authors);
 }
 
 #[actix_web::test]

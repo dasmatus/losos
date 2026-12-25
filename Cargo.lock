@@ -7207,6 +7207,10 @@ dependencies = [
 [[package]]
 name = "losos-search-core"
 version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "unicode-normalization",
+]
 
 [[package]]
 name = "losos-sheets-core"

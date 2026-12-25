@@ -61,12 +61,12 @@ Stage two starts no edge gateway VM. The two boxes share a virtual LAN over
 QEMU's built-in loopback multicast socket
 (`socket,id=lan,mcast=230.0.0.1:<port>,localaddr=127.0.0.1`), so no
 `vde_switch` is needed and the boxes discover each other by mDNS. Set
-`LOSOS_LAN_PORT` to change the port (default `23457`). In default mode
-it boots two edgeless boxes, `boxa` and `boxb`, from CoW QCOW2 overlays of
-`losos-demo-<tag>.qcow2` with OVMF so the downloaded image stays untouched. In
+`LOSOS_LAN_PORT` to change the port (default `23457`). In default mode it boots
+two edgeless boxes, `boxa` and `boxb`, from CoW QCOW2 overlays of
+`losos-demo-<tag>.qcow2` with OVMF so the downloaded image stays unchanged. In
 `--iso` mode it creates a disk per box, boots the installer unattended with a
-virtual TPM (`swtpm`), waits for the install to finish, then boots the installed
-box. Each box gets its own HTTPS forward on the host:
+virtual TPM (`swtpm`), waits for the install to finish, then boots the
+installed box. Each box gets its own HTTPS forward on the host:
 
 - Box A: `https://127.0.0.1:18081/`
 - Box B: `https://127.0.0.1:18082/`
@@ -83,7 +83,7 @@ paths, and if Nix is installed only that missing tool is fetched from
 is built. Nothing runs as root except `--host-mdns`, which uses `sudo`,
 `doas`, `run0` or `LOSOS_DEMO_SU`.
 
-KVM is strongly recommended. The two full appliances want about 10 GiB of free
+KVM is strongly recommended. The two full appliances need about 10 GiB of free
 memory, and the demo folder should have 20 GB free (about 100 GB for `--iso`).
 
 ## Presenting it
@@ -102,6 +102,6 @@ The demo's boxes discover each other only through mDNS on their private LAN.
 
 ## The official edge
 
-The demo starts no edge, but its boxes know a public one,
+The demo starts no edge, but its boxes have the address of a public one,
 `https://losos-edge.onrender.com` ([what it is](../official-edge/README.md)).
 For a run with no edge at all, add `--edge none`.

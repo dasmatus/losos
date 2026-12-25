@@ -360,7 +360,7 @@ struct DispatchReq {
     repo: String,
     workflow: String,
     #[serde(default, rename = "ref")]
-    git_ref: String,
+    git_ref: Option<String>,
 }
 
 async fn dispatch(ci: Shared, req: HttpRequest, body: web::Json<DispatchReq>) -> HttpResponse {
@@ -384,7 +384,7 @@ async fn dispatch(ci: Shared, req: HttpRequest, body: web::Json<DispatchReq>) ->
             &b.owner,
             &b.repo,
             &b.workflow,
-            &b.git_ref,
+            b.git_ref.as_deref().unwrap_or_default(),
             actor,
         )?))
     })
@@ -400,7 +400,7 @@ async fn dispatch(ci: Shared, req: HttpRequest, body: web::Json<DispatchReq>) ->
     }
 }
 
-fn page_routes(cfg: &mut web::ServiceConfig) {
+pub(super) fn page_routes(cfg: &mut web::ServiceConfig) {
     cfg.route("/ci", web::get().to(overview))
         .route("/ci/runner", web::put().to(set_lend))
         .route("/ci/runs", web::get().to(runs))

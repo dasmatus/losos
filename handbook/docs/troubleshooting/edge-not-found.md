@@ -19,31 +19,30 @@ is reachable from this box"; the public name of the box stops answering.
 
 ![What the box tries every 20 seconds: the LAN by mDNS; a URL you set is extra; no answer means Searching for edge gateways.](../img/edge-discovery.svg)
 
-Every 20 seconds the box looks for an edge by itself. By default it listens
-for an announcement on the local network (`_losos-edge._tcp`), which is how
-it finds a [company edge](../types/company-edge) on the same LAN, with no
-address to type. If you set `losos.edgeGateway.registrarUrl`, it also asks that
+Every 20 seconds the box looks for an edge by itself. By default it listens for
+an announcement on the local network (`_losos-edge._tcp`), which is how it
+finds a [company edge](../types/company-edge) on the same LAN, with no address
+to type. If you set `losos.edgeGateway.registrarUrl`, it also asks that
 address, which is how it reaches a [LosOS edge](../types/official-edge) or a
 company edge elsewhere. There is no default host. An edge counts once its
-`/health` answers. The Mesh pane lists every edge gateway the box found,
-like a Wi-Fi list: the connected one at the top, then **Available on this
-network**. If it found none, the sentence under **Searching for edge
-gateways…** says what the box tried:
+`/health` answers. The Mesh pane lists every edge gateway the box found: the
+connected one at the top, then **Available on this network**. If it found none,
+the sentence under **Searching for edge gateways…** says what the box tried:
 
 | The pane says                                                              | Meaning                                                                       |
 | -------------------------------------------------------------------------- | ----------------------------------------------------------------------------- |
 | "This box searched its network and asked `<address>`; nothing answered."   | The box tried both. The address is the configured one.                        |
 | "This box searched its network and nothing answered."                      | No address is configured, so the box searched only the local network.         |
-| "This box could not search its network, and nothing answered elsewhere."   | The box's mDNS service was not running, so it could not find a LAN edge even if one was there. A reboot brings the service back. |
+| "This box could not search its network, and nothing answered elsewhere."   | The box's mDNS service was not running, so it could not find a LAN edge even if one was there. A reboot starts the service again. |
 
 ## From the LAN
 
 ![The Mesh pane saying Searching for edge gateways, with when it last looked.](../img/mesh-searching.png)
 
-1. **Does the box have the internet?** An edge on the internet needs it, and
-   a company edge on the LAN does not. The Overview says whether the box is
-   answering, but the box has no "internet" light. Try the edge's address in
-   your own browser from the same network. If only the local network works,
+1. **Does the box have the internet?** An edge on the internet needs it, and a
+   company edge on the LAN does not. The Overview says whether the box is
+   answering, but the box has no "internet" indicator. Try the edge's address
+   in your own browser from the same network. If only the local network works,
    see [Only the local network works](only-the-lan-works).
 2. **Is an address set when it needs to be?** Open Settings → Advanced and
    find `losos.edgeGateway.registrarUrl`. Unset, the box searches only the local
@@ -67,10 +66,10 @@ gateways…** says what the box tried:
 
 ## The box reconnects on its own
 
-Once the edge answers again, the next scan finds it within 20 seconds, and
-the Mesh pane shows it a few seconds later. The tunnel comes back without a
-restart. While the box finds no edge it refuses *turning on*, and
-[Sharing is refused](sharing-refused) covers that.
+Once the edge answers again, the next scan finds it within 20 seconds, and the
+Mesh pane shows it a few seconds later. The tunnel reconnects without a
+restart. While the box finds no edge it refuses *turning on*, and [Sharing is
+refused](sharing-refused) covers that.
 
 After ten minutes with no edge, a box that shares its storage turns sharing
 off by itself and the Mesh pane says **Sharing paused**. A minute after an
