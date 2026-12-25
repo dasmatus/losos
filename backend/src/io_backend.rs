@@ -11,6 +11,7 @@
 
 mod config_health;
 mod edge_path;
+mod market_call;
 mod turns;
 
 use crate::losos::Losos;
@@ -1262,86 +1263,6 @@ pub fn start_erase_driver(backend: &IoLosos) {
     if let Err(e) = spawned {
         tracing::error!(error = %e, "could not start the backup and erase driver");
     }
-}
-
-/// One request to the registrar's market, by `curl`.
-///
-/// The body — which carries the appliance's proxy token — goes to curl on
-/// stdin (`--data-binary @-`), so the secret is never in an argument vector.
-/// `--fail` is deliberately absent: the registrar's 4xx bodies are the
-/// refusals the owner needs to read, and the status comes back via
-/// `--write-out`. `--proto =https` and no `--insecure` for the reasons in
-/// [`curl_get`], with more at stake here since this call authenticates.
-fn curl_market(
-    config: &crate::market::Config,
-    op: &crate::market::Op,
-    tls_key: &str,
-) -> anyhow::Result<(u16, String)> {
-    // A listing page is small, and most routes answer in seconds; an answer
-    // from an AI model is longer and slower (`Op::max_reply_bytes`,
-    // `Op::timeout_secs`, which say why).
-    let max_bytes = op.max_reply_bytes();
-
-    let (method, path) = op.route();
-    let token = std::fs::read_to_string(&config.token_file)
-        .with_context(|| format!("reading the proxy token {}", config.token_file))?;
-    let body = op.body(&config.appliance_id, token.trim());
-
-    let mut cmd = std::process::Command::new("curl");
-    cmd.args(["--silent", "--show-error"])
-        .args([
-            "--proto",
-            "=https",
-            "--proto-redir",
-            "=https",
-            "--max-redirs",
-            "0",
-        ])
-        .args(["--pinnedpubkey", &format!("sha256//{tls_key}")])
-        .args(["--max-time", &op.timeout_secs().to_string()])
-        .args(["--max-filesize", &max_bytes.to_string()])
-        .args(["--header", "Accept: application/json"])
-        .args(["--write-out", "\n%{http_code}"])
-        .args(["--request", method]);
-    if body.is_some() {
-        cmd.args(["--header", "Content-Type: application/json"])
-            .args(["--data-binary", "@-"]);
-    }
-    cmd.arg(format!("{}{path}", config.registrar_url))
-        .stdin(if body.is_some() {
-            std::process::Stdio::piped()
-        } else {
-            std::process::Stdio::null()
-        })
-        .stdout(std::process::Stdio::piped())
-        .stderr(std::process::Stdio::piped());
-    let mut child = cmd
-        .spawn()
-        .context("running curl (is it on lososd's unit path? see modules/daemon.nix)")?;
-    if let (Some(body), Some(mut stdin)) = (body, child.stdin.take()) {
-        stdin
-            .write_all(body.as_bytes())
-            .context("sending the market request to curl")?;
-    }
-    let out = child.wait_with_output().context("waiting for curl")?;
-    if !out.status.success() {
-        anyhow::bail!(
-            "the market request failed: {}",
-            String::from_utf8_lossy(&out.stderr).trim()
-        );
-    }
-    if out.stdout.len() > max_bytes + 8 {
-        anyhow::bail!("the registrar returned more than {max_bytes} bytes");
-    }
-    let text = String::from_utf8(out.stdout).context("the registrar returned non-UTF-8")?;
-    let (body, code) = text
-        .rsplit_once('\n')
-        .context("curl returned no status line")?;
-    let status = code
-        .trim()
-        .parse::<u16>()
-        .context("curl returned a status that is not a number")?;
-    Ok((status, body.to_string()))
 }
 
 /// The first non-empty line of a subprocess's stderr, for a sentence.
@@ -2906,7 +2827,8 @@ impl Losos for IoLosos {
         let Some(pin) = crate::edge::market_pin(&self.edge_cached(), &config.registrar_url) else {
             return Ok(crate::market::Outcome::Unavailable);
         };
-        let (status, body) = curl_market(&config, op, &pin)?;
+        let (status, body) =
+            market_call::MarketCall::new(Path::new("curl"), &config, op, &pin).run()?;
         op.classify(status, &body)
     }
 
