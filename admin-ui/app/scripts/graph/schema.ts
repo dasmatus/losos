@@ -98,8 +98,7 @@ class Reader {
     const type = this.ref();
     for (const word of ["@", "route", "(", "is", ":"]) this.expect(word);
     const [method = "", path = ""] = this.next().is.split(" ");
-    // `reads: true` marks a POST that changes nothing. The page asks it the
-    // same way, so only the box needs to know.
+    // The box runs a POST that only reads beside other reads; asking it is no different here.
     if (this.takes("reads")) for (const word of [":", "true"]) this.expect(word);
     this.expect(")");
     return { name, about, type, root, given, method, path };

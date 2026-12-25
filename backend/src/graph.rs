@@ -5,13 +5,14 @@
 
 pub(crate) mod body;
 
-use std::time::Duration;
+use std::io::ErrorKind;
 
 use losos_graph::{Answer, Call, Carried, Carrier, Payload, Schema};
 use serde_json::json;
 
 use crate::access::{Hop, RawAnswer, RawCall};
 use crate::graph_text::GraphText;
+use crate::patience::Patience;
 
 /// The schema compiled into lososd.
 pub(crate) struct Graph;
@@ -38,26 +39,6 @@ pub(crate) struct Loopback {
     /// Asked with a GET, which is all a read-only terminal token may send:
     /// its fields reach only GET routes.
     pub(crate) reads: bool,
-}
-
-/// How long a field's route may take to answer.
-enum Patience {
-    /// As long as nginx gives any route: growing a disk or the first start
-    /// of Docker takes minutes, and the box carries on after a call is cut.
-    Usual = 600,
-    /// A model split across boxes thinks for minutes; nginx gives its route
-    /// as long (modules/containers.nix).
-    Model = 1200,
-}
-
-impl Patience {
-    fn of(call: &Call) -> Duration {
-        let patience = match call.pattern.as_str() {
-            "/api/market/llm/chat" => Patience::Model,
-            _ => Patience::Usual,
-        };
-        Duration::from_secs(patience as u64)
-    }
 }
 
 impl Carrier for Loopback {
@@ -106,11 +87,12 @@ impl Loopback {
             content_type,
             payload: &payload,
         };
-        match hop.send_within(&raw, Patience::of(call)).await {
+        let patience = Patience::of(&call.pattern).limit();
+        match hop.send_within(&raw, patience).await {
             Ok(raw) => Loopback::read(&raw),
             Err(error) => {
                 tracing::error!(%error, route = %call.pattern, "a GraphQL field's call failed");
-                Loopback::failed()
+                Loopback::failed(&call.method, error.kind())
             }
         }
     }
@@ -131,11 +113,16 @@ impl Loopback {
         }
     }
 
-    fn failed() -> Answer {
-        Answer {
-            status: 502,
-            body: json!({ "error": "the call failed on the box" }),
-        }
+    /// No answer. A write nobody waited out may still have been made.
+    fn failed(method: &str, kind: ErrorKind) -> Answer {
+        let why = if method != "GET" && kind == ErrorKind::TimedOut {
+            "the call took too long on the box and its outcome is unknown: \
+             check before trying again"
+        } else {
+            "the call failed on the box"
+        };
+        let body = json!({ "error": why });
+        Answer { status: 502, body }
     }
 }
 
