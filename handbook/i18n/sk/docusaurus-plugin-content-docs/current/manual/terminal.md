@@ -50,20 +50,20 @@ losos
 ```
 
 `login` berie adresu zariadenia z jeho obrazovky. Použite `https://`. LosOS
-Login na holom `http://` neodpovedá; zariadenie tú adresu pošle ďalej na
+Login na nešifrovanom `http://` neodpovedá; zariadenie tú adresu presmeruje na
 `https://`.
 
 Názov končiaci na `.local` funguje na každom počítači, aj na takom, ktorý
 také názvy sám vyhľadať nevie. `losos` sa najprv spýta siete na zariadenie
 s tým názvom, tak ako sa zariadenie samo ohlasuje, a vlastné vyhľadávanie
-počítača použije, len keď žiadne zariadenie neodpovie. Názov, ktorý ani
-potom nič nenájde, to povie. Funguje aj adresa zariadenia z jeho obrazovky,
+počítača použije, len keď žiadne zariadenie neodpovie. Ak sa názov nenájde ani
+potom, `losos` to povie. Funguje aj adresa zariadenia z jeho obrazovky,
 napríklad `https://192.168.1.20`.
 
 Pri prvom raze, ak má zariadenie vlastný certifikát, `losos` ukáže odtlačok
 SHA-256 certifikátu. Porovnajte ho s tým, ktorý pre zariadenie ukazuje váš
-prehliadač, a ak sa zhodujú, povedzte áno. Odvtedy `losos` hovorí len so
-zariadením s týmto certifikátom. Ak zariadenie neskôr ukáže iný, `losos` sa
+prehliadač, a ak sa zhodujú, povedzte áno. Odvtedy sa `losos` pripája len k
+zariadeniu s týmto certifikátom. Ak zariadenie neskôr ukáže iný, `losos` sa
 zastaví a povie to. Spustite `login` znova, keď viete, prečo sa zmenil.
 
 Potom sa `losos` prihlási cez LosOS Login. Vypíše odkaz a kód:
@@ -79,23 +79,23 @@ máte, skontrolujte, že stránka ukazuje ten istý kód, a zvoľte **Accept**.
 Terminál pokračuje sám.
 
 Heslo do terminálu nikdy nepíšete. LosOS Login mu dá dva tokeny: jeden, ktorý
-zariadenie otvorí na hodinu, a jeden, ktorý získa nový pár, keď ten vyprší.
-Ak sa terminál 30 dní nepoužije, musí sa prihlásiť znova. Oba zostanú v
+dáva prístup k zariadeniu na hodinu, a jeden, ktorý získa nový pár, keď ten
+vyprší. Ak sa terminál 30 dní nepoužije, musí sa prihlásiť znova. Oba zostanú v
 kľúčenke. Druhý `losos` na tomto počítači ich obnovuje spoločne, takže jeden
 nemôže druhého omylom odhlásiť.
 
 Terminál koná ako vy. Správca vidí každý panel, ktorý má. Ktokoľvek iný vidí
 časti, ktoré mu boli dané, tie isté, ktoré mu ukazujú správcovské stránky, a
-zmena, ktorú nemôže urobiť, je odmietnutá. Osobu, ktorú LosOS Login drží na
-jej vlastnom účte, terminál nepustí, kým to nedokončí v časti **Vaše konto**
-na správcovských stránkach.
+zmena, ktorú nemôže urobiť, je odmietnutá. Osoba, ktorej LosOS Login dovolí
+otvoriť len jej vlastný účet, nemôže terminál používať, kým nedokončí
+požadovaný krok v časti **Vaše konto** na správcovských stránkach.
 
 ```sh
 losos logout https://mattbox.local
 ```
 
-`logout` oba tokeny vráti do LosOS Login a zabudne ich. Zariadenie ich hneď
-prestane brať.
+`logout` oba tokeny vráti do LosOS Login a svoje kópie zmaže. Zariadenie ich
+hneď prestane prijímať.
 
 Samotný `losos` otvorí celé zobrazenie: bočný panel vľavo, panel vpravo,
 klávesy dole. Hlavička povie, kto je prihlásený. Šípky alebo `j` a `k`
@@ -114,13 +114,14 @@ správcovských stránkach.
 Počítač, ktorý sa kedysi prihlásil prístupovým tokenom a kľúčom GPG, má to
 prihlásenie ešte v kľúčenke. `losos` ho nepoužíva. Povie, že prihlásenie je
 starý prístupový token a že `losos login` sa namiesto toho prihlási cez LosOS
-Login. `losos logout` staré prihlásenie odstráni. Dnu vedie jedna cesta.
+Login. `losos logout` staré prihlásenie odstráni. Prihlásiť sa dá len cez LosOS
+Login.
 
 ## Vo vlastnej sieti zariadenia
 
 Volania terminálu zostávajú vo vlastnej sieti zariadenia, tak ako
 správcovské stránky. LosOS Login, LosOS Cloud a LosOS Repos odpovedajú cez
-internet. Terminál svoje volania touto cestou neposiela, pretože nesú
+internet. Terminál svoje volania touto cestou neposiela, pretože obsahujú
 prihlásenie.
 
 ## LosOS Cloud a LosOS Repos z tohto počítača \{#use-losos-cloud-and-losos-repos-from-this-computer}
@@ -144,8 +145,8 @@ súborov sa raz opýta, či prijme vlastný certifikát zariadenia, keď sa prv�
 raz pripojí.
 
 `git setup` požiada zariadenie o token LosOS Repos len pre tento počítač a
-drží ho v kľúčenke. git ho potom berie z `losos`, kedykoľvek hovorí so
-zariadením, takže klonovanie a odosielanie heslo nepotrebujú:
+drží ho v kľúčenke. git ho potom berie z `losos`, kedykoľvek sa pripája k
+zariadeniu, takže klonovanie a odosielanie heslo nepotrebujú:
 
 ```sh
 git clone https://mattbox.local/repos/notshared/notes.git
@@ -168,7 +169,7 @@ losos sync background on
 
 Prvý príkaz raz zosúladí `~/LosOS` a vaše súbory v LosOS Cloud, oboma smermi.
 Druhý to odteraz robí na pozadí, po každom prihlásení do tohto počítača.
-`losos sync status` povie, ako na tom je, a `losos sync background off` to
+`losos sync status` ukáže stav synchronizácie a `losos sync background off` to
 zastaví. `--folder` zvolí iný priečinok a `--watch` nechá namiesto toho jeden
 `losos` bežať v termináli.
 

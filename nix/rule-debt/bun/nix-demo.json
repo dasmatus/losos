@@ -1,0 +1,26 @@
+{
+  "nix/demo/edge-lan/README.md": {
+    "em-dash": 5
+  },
+  "nix/demo/edge-lan/compose.ts": {
+    "em-dash": 1
+  },
+  "nix/demo/edge-lan/edge-vm.nix": {
+    "em-dash": 3
+  },
+  "nix/demo/edge-lan/record.ts": {
+    "em-dash": 2
+  },
+  "nix/demo/edge-lan/run.ts": {
+    "em-dash": 7
+  },
+  "nix/demo/edge-lan/two-boxes.nix": {
+    "em-dash": 1
+  },
+  "nix/demo/shared-storage/show/page/state.ts": {
+    "open-field": 7
+  },
+  "nix/demo/shared-storage/show/recording.ts": {
+    "open-field": 1
+  }
+}

@@ -12,7 +12,7 @@ mdx:
 Boxes on the mesh can lend memory to language models that are too large for
 any one of them. The edge puts lending boxes together into a group until a
 model fits, runs the model across the group, and sells its answers by the
-token. The buyer pays as they go in USDC, from a balance held by the
+token. The buyer pays for each answer in USDC, from a balance held by the
 [escrow](market.md#paying-with-usdc); every bill is split between the boxes
 that did the work and the LosOS treasury.
 
@@ -31,14 +31,14 @@ On the Market pane the switch is **Lend memory to AI models**, under
 **Spare memory**, with the amount in GiB.
 
 - The RPC server runs as the `shared` user, the same user as mesh storage,
-  and never sees the owner's files.
+  and never reads the owner's files.
 - It listens on loopback only. A firewall rule lets only root, which runs
   the tunnel, reach its port; every other user on the box is refused.
 - It cannot take more than the memory the owner set. The unit has a hard
   memory limit, and when the server grows past it, systemd stops the
   server, never LosOS Cloud.
-- It runs at a low processor and disk weight, so the owner's own work comes
-  first.
+- It runs at a low processor and disk weight, so the owner's own work has
+  priority.
 - The edge reaches it through a second service on the box's existing
   tunnel. A box that has no tunnel to the edge cannot lend.
 
@@ -60,12 +60,12 @@ group.
 | ------- | ----------------------------------------------------------------- |
 | Loading | The edge's server is starting and sending the model to the boxes. |
 | Ready   | The model answers.                                                |
-| Down    | A box dropped out. The group restarts once every box is back.     |
+| Down    | A box can no longer be reached. The group restarts once every box is back. |
 
-The edge gives up on a group that restarts more than five times or takes
+The edge ends a group that restarts more than five times or takes
 longer than 30 minutes to load, and leaves its boxes out of new groups for an
-hour. A box missing for more than 15 minutes ends the group. The edge takes
-apart a group nobody has used for an hour.
+hour. A box missing for more than 15 minutes ends the group. The edge also ends
+a group nobody has used for an hour.
 
 The first load sends the model's layers to every box. The RPC server keeps
 them in its cache, so the next load of the same model is faster.
@@ -95,11 +95,10 @@ and report nothing, so no box can raise a bill. An answer that fails is not bill
 answers one request at a time.
 
 Before an answer the edge checks that the balance covers the most that
-answer can cost, and that every tap still has room under its hourly rate.
-A new tap starts with an hour of room, so the buyer is served at once.
-While an answer runs, the most it can cost stays set aside from the
-balance, so two meters paid from one wallet cannot both spend the same
-money.
+answer can cost, and that every tap still has an unused amount under its hourly
+rate. A new tap starts with the amount for one hour, so the buyer is served at
+once. While an answer runs, the most it can cost stays set aside from the
+balance, so two meters paid from one wallet cannot both spend the same money.
 
 ### Settling
 
@@ -117,7 +116,7 @@ payout address.
 
 ### What the escrow enforces
 
-The escrow does not trust the edge with more than the buyer allowed:
+The escrow lets the edge take no more than the buyer allowed:
 
 - A settle can only pay the seller the tap names.
 - It can only bill up to the tap's rate for the time since the last
@@ -135,16 +134,16 @@ The buyer can stop a meter on the Market pane or close any tap from their
 wallet; the edge closes taps of a meter that ends. To take money out, the
 buyer asks for a withdrawal, waits 48 hours, then withdraws. During those
 48 hours the edge can still settle what was used. A withdrawal never needs
-the edge, so a balance stays reachable even if the edge disappears.
+the edge, so a balance stays reachable even if the edge is shut down for good.
 
 The Market pane warns when the balance covers less than 24 hours at the
 current hourly limit.
 
 ## What it cannot do
 
-- **The boxes in a group see the work.** Each box computes on the prompt as
-  it passes through the model's layers. Do not send anything a stranger's
-  box must not see.
+- **The boxes in a group can read the prompt.** Each box computes on the prompt
+  as it passes through the model's layers. Do not send anything a stranger must
+  not read.
 - **It is slow over home links.** Every token passes through every box in
   the group, so a model split across boxes on home connections answers far
   more slowly than the same model on one machine.

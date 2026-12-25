@@ -1,11 +1,11 @@
 # losos-lab-core
 
-LosOS Diagrams' model in Rust, compiled to WebAssembly: a
-[JSON Canvas 1.0](https://jsoncanvas.org) document, the edits a person
-makes to it, its undo history and the built-in templates. Drawing, the
-pointer, keys, LosOS Cloud and the shared room stay in the browser
-(`admin-ui/app/src/lab/`). `Diagram` is the plain Rust the tests drive;
-`DiagramCore` is its wasm-bindgen face.
+LosOS Diagrams' model in Rust, compiled to WebAssembly: a [JSON Canvas
+1.0](https://jsoncanvas.org) document, the edits a person makes to it, its
+undo history and the built-in templates. Drawing, the pointer, keys, LosOS
+Cloud and the shared room stay in the browser (`admin-ui/app/src/lab/`).
+`Diagram` is the plain Rust the tests call; `DiagramCore` is the wasm-bindgen
+wrapper around it.
 
 This file is the contract the page is written against.
 
@@ -26,30 +26,30 @@ against any other version. The Nix build takes the CLI that matches
 
 - Strings in, JSON text out. Ids lists are JSON arrays of strings
   (`'["a1","a2"]'`), specs and patches JSON objects.
-- A refused call answers `{"error": "<code>"}` and changes nothing. The
-  page says the code in the reader's language as `dg.err.<code>`
+- A refused call returns `{"error": "<code>"}` and changes nothing. The page
+  shows the code's message in the reader's language as `dg.err.<code>`
   (`src/fail.rs` lists them). Nothing throws on bad input.
-- Every change answers the new `snapshot()`, so the page redraws from one
+- Every change returns the new `snapshot()`, so the page redraws from one
   value.
 - `gesture` groups calls into one undo step: every move or resize with the
   same number is undone together. A new number starts a new step.
-- Unknown keys in a file, on a card or on an arrow are kept and written
-  back on save, so Obsidian's and Advanced Canvas's data survive a round
-  trip.
+- Unknown keys in a file, on a card or on an arrow are kept and written back
+  on save, so Obsidian's and Advanced Canvas's data is still in the file after
+  it is opened and saved here.
 
 ## The class
 
 | Method | What it does |
 |---|---|
 | `new DiagramCore(seed)` | An empty diagram; new ids start from `seed` (`Date.now()` is fine). |
-| `snapshot()` | `{name, nodes, edges, canUndo, canRedo}`. Each edge also carries its drawn `path`, `labelAt`, arrow `heads` and the `sides` it leaves and enters. |
+| `snapshot()` | `{name, nodes, edges, canUndo, canRedo}`. Each edge also has its drawn `path`, `labelAt`, arrow `heads` and the `sides` it leaves and enters. |
 | `add_card(spec)` | A `text`, `file`, `link` or `group` card at `x, y` with `width, height`. |
 | `update_card(id, patch)` | Text, colour, shape, border, size, alignment or a device on one card. |
 | `connect(spec)` | An arrow `{fromNode, toNode, fromSide?, toSide?}`. |
 | `update_arrow(id, patch)` | Label, colour, line, route and ends of one arrow. |
-| `move_cards(ids, dx, dy, gesture)` | Moves cards; a group takes the cards inside it along. |
+| `move_cards(ids, dx, dy, gesture)` | Moves cards; moving a group also moves the cards inside it. |
 | `resize(id, rect, gesture)` | `rect` is `{x, y, width, height}`. |
-| `delete(what)` | `what` is `{nodes: [id], edges: [id]}`; a card's arrows go with it. |
+| `delete(what)` | `what` is `{nodes: [id], edges: [id]}`; a card's arrows are deleted with it. |
 | `stack(ids, how)` | `"front"` or `"back"`. |
 | `align(ids, how)` | `left`, `center`, `right`, `top`, `middle`, `bottom`, or `horizontal` and `vertical` to space them evenly. |
 | `group(ids, label)` / `ungroup(ids)` | A group card around the cards, or the group taken away. |
@@ -57,7 +57,7 @@ against any other version. The Nix build takes the CLI that matches
 | `templates()` / `insert_template(key, lang, x, y)` | The built-in templates, and one placed with its words in `lang`. |
 | `undo()` / `redo()` | One step back or forward. |
 | `start_new()` / `rename(name)` | A new, empty diagram; a new name. |
-| `open(text, label)` | Replaces the diagram with a file's; answers `{name, skipped}`. |
+| `open(text, label)` | Replaces the diagram with a file's; returns `{name, skipped}`. |
 | `export()` | `{name, filename, text}`: the `.canvas` file to save. |
 | `take_last()` | The document to keep in the browser when anything changed, else `undefined`. |
 | `peek(text)` | The name a kept document has, for the picker. |

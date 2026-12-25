@@ -34,13 +34,13 @@ der Installer gefunden hat. Um später eine Festplatte hinzuzufügen, schließe 
 drücke **Festplatte hinzufügen…** unter **Einstellungen → Speicher**, in der
 Weboberfläche oder im Terminal-Client `losos`. Das kann nur ein Administrator.
 
-Die Box listet jede Festplatte, die sie sieht, und bietet nur leere an:
+Die Box listet jede Festplatte, die sie erkennt, und bietet nur leere an:
 ganze, fest verbaute Festplatten ab 1 GiB ohne Partitionen, Dateisystem oder
-andere Signatur, nichts eingehängt, am selben Anschlusstyp wie die
-Festplatte, von der die Box startet. Jede andere Festplatte erscheint mit dem
-Grund, warum sie nicht angeboten wird. Gib zur Bestätigung den Namen der
-Festplatte ein; die Box prüft ihn vor dem Schreiben noch einmal. Danach nimmt
-sie die Festplatte in die Volume Group auf und wächst in sie hinein.
+andere Signatur, nichts eingehängt, am selben Anschlusstyp wie die Festplatte,
+von der die Box startet. Jede andere Festplatte erscheint mit dem Grund, warum
+sie nicht angeboten wird. Gib zur Bestätigung den Namen der Festplatte ein; die
+Box prüft ihn vor dem Schreiben noch einmal. Danach nimmt sie die Festplatte in
+die Volume Group auf und vergrößert das Volume um ihren Platz.
 
 :::danger[Die Festplatte wird gelöscht, und die Box braucht sie danach]
 Alles auf der gewählten Festplatte geht verloren. Danach ist sie Teil des

@@ -13,9 +13,8 @@ need it. `salmon-128.png` is the same picture at 128 px.
 
 `admin-ui/app/assets/images/cursor-salmon.png` (32 px) and
 `cursor-salmon@2x.png` (64 px) are the same cut-out, mirrored so the fish
-points up and to the left like an arrow, turned a further 14 degrees, with a
-one-pixel light edge so it reads on a dark page. They are the cursor while a
-hint is open.
+points up and to the left, turned a further 14 degrees, with a one-pixel light
+edge so it is visible on a dark page. They are the cursor while a hint is open.
 
 ## plate.png: the Halloween logo
 

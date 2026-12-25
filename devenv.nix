@@ -321,12 +321,12 @@ in
   scripts.check-crates.exec = ''bun "$DEVENV_ROOT/nix/check-crates.ts"'';
   scripts.check-crates.description = "Assert crates.json covers every Cargo.toml in the tree.";
 
-  # Files within 200 lines and the code rules, for a person to maintain them
-  # without help; baselined files may not get worse (hook and CI run them too).
+  # The code rules, so a person can maintain this without help (hooks and CI run them too).
+  scripts.check-code.exec = ''bun "$DEVENV_ROOT/nix/check-code.ts" "$@"'';
   scripts.check-lines.exec = ''bun "$DEVENV_ROOT/nix/check-lines.ts" "$@"'';
-  scripts.check-lines.description = "Assert no file is over 200 lines and no long file grew (--update after a split).";
+  scripts.check-code.description = "Run check-lines, check-rules, the tree's rules and the check that no baseline was raised.";
   scripts.check-rules.exec = ''bun "$DEVENV_ROOT/nix/check-rules.ts" "$@"'';
-  scripts.check-rules.description = "Assert short doc comments and no top-level constants in TypeScript (--update after a cleanup).";
+  scripts.check-rules.description = "Assert the code rules for TypeScript and for text (--update after a cleanup).";
 
   # The code rules clippy cannot check (tools/cargo-losos-rules); check-no-std builds the no_std crates.
   scripts.check-cargo-rules.exec = ''cd "$DEVENV_ROOT" && cargo run -q -p cargo-losos-rules -- losos-rules "$@"'';
@@ -449,8 +449,8 @@ in
     set -e
     check-pins
     check-crates
-    check-lines
-    check-cargo-rules; check-no-std; check-rules
+    check-code
+    check-cargo-rules; check-no-std
     test-bots
     lint
     lint-wasm

@@ -8,8 +8,8 @@ sidebar_position: 6
 ![The Overview of a box running in a virtual machine.](../img/overview.png)
 
 One line on a Linux computer sets up two LosOS boxes with an edge between
-them, as virtual machines on a private network, and walks through what they
-do together:
+them, as virtual machines on a private network, and shows step by step what
+they do together:
 
 ```sh
 curl -fsSL https://raw.githubusercontent.com/dasmatus/losos/main/nix/demo/box-edge-box/bootstrap.ts | bun run -
@@ -24,19 +24,19 @@ computer can reach the VMs.
 
 ## What the script does
 
-It looks at the computer first: Linux on x86_64, KVM, processors, memory,
+It checks the computer first: Linux on x86_64, KVM, processors, memory,
 free disk and Nix. Then it writes a second script, `stage2.sh` in the demo
 folder, with what it found at the top, and runs it. The second script
 builds or fetches everything and starts the VMs. You can run it again later
 on its own.
 
-There are two sizes of demo, and the script picks the bigger one the
-computer can carry:
+There are two sizes of demo, and the script picks the bigger one the computer
+can run:
 
 | | Full | Light |
 | --- | --- | --- |
 | Needs | KVM, 14 GiB of memory, 60 GB of free disk | 6 GiB of memory, 15 GB of free disk |
-| The boxes | installed from the installer ISO, with LosOS Cloud | the admin pages and the parts that talk to the edge |
+| The boxes | installed from the installer ISO, with LosOS Cloud | the admin pages and the parts that connect to the edge |
 | The edge | an edge VM that is also the network's router | the [edge gateway](../in-depth/edge-federation.md) |
 | Takes | about half an hour with KVM | about 15 minutes, KVM or not, after the first build |
 
@@ -52,12 +52,12 @@ for example `... | bun run - --light`.
 2. The edge is switched on. Both boxes find it on the network by themselves.
 3. The edge publishes both boxes at their public names, one tunnel each.
 4. Box A opens box B by its public name through the edge, and box B opens
-   box A. The admin pages are refused on that road. They stay on the local
+   box A. The admin pages are refused through the edge. They stay on the local
    network.
 5. Both owners let the edge manage their box, and the edge's own page lists
    both.
 6. With the edge there, both boxes accept sharing their disk.
-7. The edge is switched off. Both boxes notice, close their tunnels and
+7. The edge is switched off. Both boxes detect it, close their tunnels and
    refuse sharing again, and each keeps serving its own network.
 
 To show it to someone step by step, add `--pause`. The light demo then waits
@@ -66,7 +66,7 @@ page in a browser.
 
 ## The official edge
 
-The boxes know one more edge than the one in the demo:
+The boxes have the address of one more edge than the one in the demo:
 `https://losos-edge.onrender.com`, a public edge that runs only for demos. A
 box uses it to answer "is there an edge I could share through", so with the
 computer online the refusals in steps 1 and 7 do not appear. Add `--edge none`
@@ -78,11 +78,11 @@ curl -fsSL https://raw.githubusercontent.com/dasmatus/losos/main/nix/demo/box-ed
 
 `--edge` also takes the address of another edge. The public one publishes no
 box: it has no tunnel, no mesh and no market, and the edge on the boxes' own
-network always comes first. It sleeps when nobody uses it, so the boxes may
-need a minute to find it. The images know the address from the first release
-after 0.8.0. Older ones ignore it.
+network is always used first. The public edge stops when nobody uses it and
+starts again on demand, so the boxes may need a minute to find it. The images
+contain the address from the first release after 0.8.0. Older ones ignore it.
 
-To install a real box that knows this edge, build the demo installer:
+To install a real box that has this edge's address, build the demo installer:
 
 ```sh
 nix build .#nixosConfigurations.iso-demo.config.system.build.isoImage
@@ -102,11 +102,11 @@ curl -fsSL https://raw.githubusercontent.com/dasmatus/losos/main/nix/demo/box-ed
 
 It makes one network device, `vde-tap77`, which puts this computer on the
 VMs' network. That is the one step that needs root, through `sudo`, `doas`
-or `run0`, whichever the computer has. The responder here
-then hears the VMs, and a browser opens `http://boxa.local/` like a box on
-a real network. `bash ~/.local/share/losos-demo/stage2.sh host-mdns-off`
-removes the device. If a name does not resolve, the firewall may be
-dropping UDP port 5353 on that device.
+or `run0`, whichever the computer has. The responder here then receives the
+VMs' announcements, and a browser opens `http://boxa.local/` like a box on a
+real network. `bash ~/.local/share/losos-demo/stage2.sh host-mdns-off` removes
+the device. If a name does not resolve, the firewall may be dropping UDP port
+5353 on that device.
 
 ## How it differs from a real setup
 

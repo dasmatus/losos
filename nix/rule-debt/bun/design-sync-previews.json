@@ -1,0 +1,23 @@
+{
+  ".design-sync/previews/AuthCard.tsx": {
+    "em-dash": 1
+  },
+  ".design-sync/previews/Container.tsx": {
+    "em-dash": 1
+  },
+  ".design-sync/previews/Desc.tsx": {
+    "em-dash": 1
+  },
+  ".design-sync/previews/ErrorBanner.tsx": {
+    "em-dash": 2
+  },
+  ".design-sync/previews/HintCard.tsx": {
+    "em-dash": 2
+  },
+  ".design-sync/previews/Indbar.tsx": {
+    "em-dash": 1
+  },
+  ".design-sync/previews/Spinner.tsx": {
+    "em-dash": 1
+  }
+}

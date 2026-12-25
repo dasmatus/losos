@@ -7,7 +7,7 @@ sidebar_position: 1
 
 ## Auf der Box \{#on-the-box}
 
-![Im Inneren einer Box: nginx hält die Ports 80 und 443 und leitet nach Pfad an die Admin-Seiten, die Steuer-API, LosOS Cloud, LosOS Repos und dieses Handbuch weiter.](@site/docs/img/box-architecture-de.svg)
+![Im Inneren einer Box: nginx lauscht auf den Ports 80 und 443 und leitet nach Pfad an die Admin-Seiten, die Steuer-API, LosOS Cloud, LosOS Repos und dieses Handbuch weiter.](@site/docs/img/box-architecture-de.svg)
 
 | Pfad                          | Was                                                 | Wer es öffnen darf                  |
 | ----------------------------- | --------------------------------------------------- | ----------------------------------- |
@@ -39,7 +39,7 @@ der durch den Tunnel einer Edge ankommt, bekommt **403**.
 | 5353    | mDNS      | Ankündigung von `<name>.local` und der Box als `_losos._tcp`-Dienst |
 | 445     | SMB       | Die Dateien jeder Person in LosOS Cloud als Windows-Netzwerkfreigabe (`losos.cloud.windows.enable`, standardmäßig an); nur das lokale Netz |
 | 3702 (UDP), 5357 | WS-Discovery | Die Box unter Netzwerk im Windows-Explorer zeigen, solange die Freigabe an ist |
-| 5355    | LLMNR     | Windows antworten, wenn es die Box beim bloßen Namen sucht, solange die Freigabe an ist |
+| 5355    | LLMNR     | Windows antworten, wenn es die Box mit dem Namen ohne `.local` sucht, solange die Freigabe an ist |
 | 8082    | HTTP      | Die Steuer-API, nur auf dem Loopback der Box; nginx leitet `/api/` dorthin weiter |
 | 8480, 8443 | HTTP, HTTPS | Was Tor und I2P für die eigenen Adressen der Box zustellen (`losos.hidden.tor.enable`, `losos.hidden.i2p.enable`), nur auf dem Loopback der Box. Siehe [Tor und I2P](../manual/tor-and-i2p.md) |
 | 8790    | HTTP      | Die lokale Kopie der Binär-Caches, auf dem Loopback; im lokalen Netz nur mit `losos.cache.local.shareOnLan` |
@@ -48,16 +48,16 @@ Solange die Freigabe an ist, ist der mDNS-Eintrag für LosOS Cloud die
 SMB-Freigabe (`_smb._tcp`), sodass Finder und Linux-Dateimanager die Box
 einmal zeigen.
 
-Sonst ist nichts offen. Die Box erreicht das Mesh und die Edge nach außen.
-Sie öffnet den Tunnel und tritt dem Cluster selbst bei, sodass du zu Hause
-keinen eingehenden Port öffnest.
+Sonst ist nichts offen. Die Box baut ausgehende Verbindungen zum Mesh und zur
+Edge auf. Sie öffnet den Tunnel und tritt dem Cluster selbst bei, sodass du zu
+Hause keinen eingehenden Port öffnest.
 
 ## Auf einer Edge \{#on-an-edge}
 
 | Port         | Protokoll | Was                                                    |
 | ------------ | --------- | ------------------------------------------------------ |
 | 80, 443      | HTTP(S)   | Traefik: der öffentliche Name jeder Box                 |
-| 2333 (UDP)   | QUIC      | Der Tunnel, den Boxen anwählen (`losos.edgeGateway.tunnelBindPort`) |
+| 2333 (UDP)   | QUIC      | Der Tunnel, mit dem sich Boxen verbinden (`losos.edgeGateway.tunnelBindPort`) |
 | 2333 (TCP)   | TLS       | Derselbe Tunnel für Boxen in einem Netz, das UDP verwirft |
 | 7883 (UDP)   | QUIC      | Das Relay für Anrufe (`losos.edgeGateway.calls.relay.port`)    |
 

@@ -14,7 +14,7 @@ GitHub-Actions-Workflows im Ordner `.github/workflows/` des Commits, und die
 Boxen deines Mesh teilen sich die Jobs. **Mesh CI** in der Seitenleiste
 öffnet es unter `/ci`.
 
-Prüfungen sind nicht seine Aufgabe. LosOS Repos prüft jeden Push selbst,
+Mesh CI führt keine Prüfungen aus. LosOS Repos prüft jeden Push selbst,
 also schreibt Mesh CI nichts an den Commit oder in die Checks eines
 Pull-Requests und führt keine `pull_request`-Workflows aus.
 
@@ -24,7 +24,8 @@ Mesh CI gibt es nur, solange die Box ihren Speicher mit einem Mesh teilt,
 dem sie beigetreten ist (siehe [Speichermodi](../types/storage-modes)).
 Ist das Teilen aus oder die Box in keinem Mesh, gibt es kein **Mesh CI** in
 der Seitenleiste, und kein Workflow läuft. Läufe, die es schon gab,
-bleiben auf der Platte und kommen mit ihr zurück.
+bleiben auf der Platte und werden wieder angezeigt, sobald Mesh CI wieder an
+ist.
 
 ## Läufe \{#runs}
 
@@ -77,7 +78,7 @@ Schritte sind nur diese, jeweils mit dem gezeigten `with:`:
 | `losos/desktop-status` | | Nennt seine Version, seinen Update-Kanal und die Firmenkonten |
 | `losos/desktop-update` | | Aktualisiert sich sofort |
 | `losos/desktop-reboot` | | Startet eine Minute nach dem Job neu |
-| `losos/desktop-channel` | `channel` | Folgt einem anderen Update-Kanal |
+| `losos/desktop-channel` | `channel` | Wechselt zu einem anderen Update-Kanal |
 | `losos/desktop-lock` | `user` | Sperrt ein Firmenkonto |
 | `losos/desktop-unlock` | `user` | Entsperrt ein Firmenkonto |
 
@@ -157,8 +158,8 @@ mit `name` und `path` wie auf GitHub. Die Dateien landen immer auf der
 Box, die den Lauf gestartet hat, auch wenn eine andere Box des Mesh sie
 gebaut hat: die Edge hält sie nur, bis diese Box sie abgeholt hat. Die
 Seite des Laufs listet sie, jede als `.tar.gz` zum Herunterladen. Ein
-Artefakt darf bis zu 24 MiB groß sein, ein Job kann 16 behalten, und sie
-verschwinden mit dem Lauf.
+Artefakt darf bis zu 24 MiB groß sein, ein Job kann 16 behalten, und sie werden
+mit dem Lauf gelöscht.
 
 ## Mit Nix bauen \{#building-with-nix}
 
@@ -201,7 +202,7 @@ bauen:
 - run: ls -l ${{ steps.pkg.outputs.archive }}
 ```
 
-pm baut das Rezept in seinem eigenen Gefängnis, im Arbeitsordner des Jobs, und
+pm baut das Rezept in seiner eigenen Sandbox, im Arbeitsordner des Jobs, und
 die Ausgabe `archive` ist das Paket, das es gebaut hat. Das Rezept muss mit
 einem Schlüssel aus `trust` signiert sein. `command: explain` sagt, was das
 Rezept tun würde, ohne es zu bauen, und `permissive: true` gibt pm
