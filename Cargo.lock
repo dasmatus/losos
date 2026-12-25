@@ -7095,6 +7095,7 @@ version = "0.1.0"
 dependencies = [
  "losos-plugin",
  "losos-report",
+ "losos-states",
  "serde",
  "serde_json",
  "sha2 0.11.3",
