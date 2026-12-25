@@ -1,6 +1,7 @@
 //! One folder never holds the files of two accounts or two boxes.
 
 use super::pair::Pair;
+#[cfg(unix)]
 use crate::computer::Credential;
 use crate::sync::base::Base;
 use crate::sync::{Folder, Pass};

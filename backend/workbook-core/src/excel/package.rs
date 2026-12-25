@@ -40,8 +40,7 @@ impl Package {
         attributes
             .iter()
             .find(|(name, _)| name.as_str() == "id" || name.ends_with(":id"))
-            .map(|(_, link)| link.clone())
-            .unwrap_or_default()
+            .map_or_default(|(_, link)| link.clone())
     }
 
     /// Resolves a relationship target to a member under `xl/`, refusing any
