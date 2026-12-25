@@ -49,6 +49,8 @@ assert must (lib.any (lib.hasInfix "losos-t3code-secret") run.ExecStartPre)
   "the T3 Code worker starts without its secret, so no edge can prove itself to it";
 assert must (!(lib.hasInfix "NOPASSWD" guest.text))
   "an agent beside the T3 Code worker can become root and read its secret";
+assert must (!(lib.hasInfix "npm" guest.text) && lib.hasInfix "/opt/losos/bin/bun add" guest.text)
+  "the T3 Code machine installs Node and npm again in place of LosOS's Bun";
 assert must (
   !(has "User=coder")
   && !(has "AmbientCapabilities")

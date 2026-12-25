@@ -72,8 +72,8 @@ Edge T3 Code noch nicht für diese Box betreibt.
 | Nicht verfügbar | Das Docker des Mesh antwortet gerade nicht. |
 
 Der erste Start der Maschine dauert mehrere Minuten. Sie lädt Debian 13 von
-`cloud.debian.org` und installiert Node.js und Git aus Debian. Der Edge lädt
-T3 Code aus der npm-Registry. Nichts davon ist in LosOS enthalten, beide
+`cloud.debian.org` und installiert Git aus Debian. Der Edge lädt T3 Code
+aus den Veröffentlichungen seiner Hersteller auf GitHub. Nichts davon ist in LosOS enthalten, beide
 brauchen dafür also eine funktionierende Internetverbindung.
 
 ## Anmelden {#signing-in}
@@ -110,6 +110,11 @@ Drei Agenten für die Kommandozeile stehen auf jeder Box bereit:
 Claude Code kann ein paar Minuten nach der Maschine da sein, und jeder Start
 bringt die neueste Version. Codex und OpenCode werden mit LosOS-Updates neuer.
 Eine eigene Version, die ein Agent in `~/.local/bin` installiert, kommt zuerst.
+
+Für Projekte in JavaScript und TypeScript hat die Maschine
+[Bun](https://bun.sh), das LosOS ebenfalls mitbringt. `bun install` und `bunx`
+ersetzen `npm install` und `npx`, und `node` führt ein Skript mit Bun aus. `npm`
+und Node.js gibt es dort nicht.
 
 Die Agenten haben eigene Konten. Melde dich bei Claude Code, Codex oder einem
 anderen einmal an, in T3 Code unter **Settings** > **Providers**. Der Edge
