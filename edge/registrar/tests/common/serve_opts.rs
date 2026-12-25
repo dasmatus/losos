@@ -142,6 +142,7 @@ pub(super) fn serve_opts(
         hidden: None,
         exit: None,
         ech: None,
+        t3code: None,
         onramp: None,
     }
 }

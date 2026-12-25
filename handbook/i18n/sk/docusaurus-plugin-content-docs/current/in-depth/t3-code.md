@@ -8,18 +8,19 @@ mdx:
 # T3 Code
 
 [T3 Code](https://t3.codes) je aplikácia na prácu s programovacími agentmi, ako
-sú Claude Code a Codex, z prehliadača, telefónu alebo počítača. Agenti bežia na
-počítači, ktorý zostáva zapnutý, a vaše zariadenia sa k nemu pripájajú. Týmto
-počítačom môže byť vaše zariadenie LosOS: spúšťa T3 Code vo vlastných
-[virtuálnych strojoch](/in-depth/virtual-machines.md) a vy ich používate cez
+sú Claude Code a Codex, z prehliadača, telefónu alebo počítača. S LosOS beží na
+[okrajovom serveri](/in-depth/mesh.md) (edge) vašich zariadení, kde sa
+prihlásite raz. Agenti bežia na zariadeniach, na každom v jednom
+[virtuálnom stroji](/in-depth/virtual-machines.md), a každý nový agent sa
+spustí na najmenej vyťaženom z nich. Používate ho cez
 [app.t3.codes](https://app.t3.codes) alebo aplikácie T3 Code.
 
-Tieto stroje sú vaše. Nie sú na trhu a nikto za ne neplatí.
+Tento stroj je váš. Nie je na trhu a nikto za neho neplatí.
 
 ## Čo musí byť zapnuté najprv {#what-must-be-on-first}
 
-T3 Code beží na tých istých častiach ako ostatné virtuálne stroje zariadenia,
-preto sú najprv potrebné štyri veci:
+Agenti bežia na tých istých častiach ako ostatné virtuálne stroje zariadenia,
+preto sú na každom zariadení najprv potrebné štyri veci:
 
 1. **Okrajový server.** T3 Code funguje iba cez
    [okrajový server](/in-depth/mesh.md) LosOS. Kým zariadenie žiadny nenájde,
@@ -31,54 +32,69 @@ preto sú najprv potrebné štyri veci:
 4. **Hosťovanie strojov.** `losos.vms.host` je zapnuté, ak ste ho nevypli.
    Nájdete ho v **Nastavenia** > **Rozšírené**.
 
-Ak je niektorá z nich vypnutá, žiadny stroj nebeží a stránka Stroje povie, čo
+Ak je niektorá z nich vypnutá, stroj nebeží a stránka Stroje povie, čo
 chýba. Zariadenie potrebuje aj procesor s virtualizáciou (VT-x alebo AMD-V)
 zapnutou v nastaveniach firmvéru.
 
 Zariadenie, ktoré 10 minút nedosiahne žiadny okrajový server, zdieľanie samo
-pozastaví. Stroje sú dovtedy vypnuté a spustia sa znova so svojimi diskami, keď
-sa zdieľanie obnoví.
+pozastaví. Stroj je dovtedy vypnutý a spustí sa znova so svojím diskom, keď sa
+zdieľanie obnoví.
 
 ## Zapnutie {#turning-it-on}
 
-Otvorte **Nastavenia** > **Funkcie**, zapnite **T3 Code** a zmenu použite.
-Potom otvorte **Stroje** (v bočnom paneli pod **Mesh**). Skupina **T3 Code** tam
-ukazuje každý stroj a čo práve robí:
+1. Prevádzkovateľ edge ho tam zapne a zariadenia vymenuje podľa ich označení v
+   `losos.edgeGateway.tenants`:
+
+   ```nix
+   losos.edgeGateway.t3code = {
+     enable = true;
+     boxes = [ "den" "attic" ];
+   };
+   ```
+
+2. Na každom z týchto zariadení otvorte **Nastavenia** > **Funkcie**, zapnite
+   **T3 Code** a zmenu použite.
+3. Otvorte **Stroje** (v bočnom paneli pod **Mesh**). Skupina **T3 Code** má
+   jeden riadok pre T3 Code na edge a jeden pre stroj na tomto zariadení.
+
+Kým edge nemá zariadenie na svojom zozname, stránka hovorí, že edge zatiaľ
+nehosťuje T3 Code pre toto zariadenie.
 
 | Stav | Čo znamená |
 | --- | --- |
-| Spúšťa sa | Stroj sa vytvára alebo štartuje. |
-| Čaká na prihlásenie | Čaká na vás kód. |
-| Pripojený | Stroj je prihlásený do T3 Connect. |
-| Zlyhal | Stroj sa zastavil. Stránka ukáže jeho poslednú správu a zariadenie ho spustí znova. |
+| Spúšťa sa | Vytvára sa alebo štartuje. |
+| Čaká na prihlásenie | T3 Code na edge má pre vás kód. |
+| Pripojený | T3 Code na edge je prihlásený do T3 Connect. |
+| Pripravený | Stroj prijíma agentov. Keď je edge prihlásený, riadok povie aj to, koľko ich tu beží. |
+| Zlyhal | Zastavil sa a spustí sa znova. Riadok stroja ukáže jeho poslednú správu. |
 | Nedostupný | Docker siete mesh práve neodpovedá. |
 
-Prvý štart trvá niekoľko minút. Stroj stiahne Debian 13 z `cloud.debian.org`,
-nainštaluje Node.js a Git z Debianu a stiahne T3 Code z registra npm. Nič z toho
-nie je súčasťou LosOS, takže zariadenie na to potrebuje fungujúce pripojenie na
-internet.
+Prvý štart stroja trvá niekoľko minút. Stiahne Debian 13 z `cloud.debian.org`
+a nainštaluje Node.js a Git z Debianu. Edge stiahne T3 Code z registra npm. Nič
+z toho nie je súčasťou LosOS, takže obaja na to potrebujú fungujúce pripojenie
+na internet.
 
 ## Prihlásenie {#signing-in}
 
-1. Počkajte, kým stroj ukáže kód, napríklad `BGBW-THGW`.
+1. Počkajte, kým **T3 Code na edge** ukáže kód, napríklad `BGBW-THGW`. Všetky
+   vymenované zariadenia ukazujú ten istý.
 2. Vyberte **Otvoriť prihlásenie**. Stránka T3 sa otvorí na novej karte.
 3. Prihláste sa do svojho účtu T3, skontrolujte, či kód súhlasí, a potvrďte ho.
 
 Kód platí 10 minút. Ak ho nestihnete, o chvíľu sa sám objaví nový.
 
-**Každý stroj sa prihlasuje raz a samostatne.** Po reštarte zostane prihlásený.
-LosOS sa neprihlasuje za vás: iba vám ukáže kód a nikdy nevidí vaše heslo ani
-účet T3.
+**Prihlásite sa raz, na ktoromkoľvek zo zariadení, a prihlásené sú všetky.**
+Zostane to tak aj po reštarte zariadenia alebo edge. LosOS sa neprihlasuje za
+vás: iba vám ukáže kód a nikdy nevidí vaše heslo T3.
 
-T3 Connect obmedzuje, koľko strojov možno prepojiť s jedným účtom. Podľa
+T3 Connect obmedzuje, koľko počítačov možno prepojiť s jedným účtom. Podľa
 [dokumentácie T3](https://github.com/pingdotgg/t3code/blob/main/docs/user/remote-access.md)
-sú to s bezplatným účtom najviac 3, s T3 Chat Pro najviac 10 a s T3 Chat Premier
-najviac 100. Počítajú sa aj vaše ostatné počítače s T3 Connect, telefóny a
-prehliadače nie.
+sú to s bezplatným účtom najviac 3. Edge sa počíta ako jeden, nech preň pracuje
+koľkokoľvek zariadení.
 
 ## Agenti {#the-agents}
 
-V každom stroji sú pripravení traja agenti pre príkazový riadok:
+Na každom zariadení sú pripravení traja agenti pre príkazový riadok:
 
 | Agent | Odkiaľ je |
 | --- | --- |
@@ -87,22 +103,44 @@ V každom stroji sú pripravení traja agenti pre príkazový riadok:
 | Claude Code | stroj ho pri každom štarte stiahne z registra npm, lebo jeho licencia nedovoľuje, aby ho šíril LosOS |
 
 Claude Code sa môže objaviť pár minút po stroji a každý štart prinesie jeho
-najnovšiu verziu. Codex a OpenCode sa aktualizujú spolu s LosOS. Ako `coder`
-si môžete nainštalovať aj vlastnú verziu: `~/.local/bin` má prednosť.
+najnovšiu verziu. Codex a OpenCode sa aktualizujú spolu s LosOS. Prednosť
+má vlastná verzia, ktorú agent nainštaluje do `~/.local/bin`.
 
 Agenti majú vlastné účty. Do Claude Code, Codexu alebo iného agenta sa prihláste
-priamo v T3 Code, na každom stroji raz, v časti **Settings** > **Providers**.
+raz, v T3 Code v časti **Settings** > **Providers**. Edge prihlásenie uchová,
+preto platí pre každé zariadenie. Vlastná prihlasovacia obrazovka agenta v
+termináli nefunguje.
 
-## Koľko a aké veľké {#how-many-and-how-big}
+## Kde agent beží {#where-an-agent-runs}
 
-**Počet strojov** v skupine T3 Code určuje, koľko ich beží, od 1 do 16. Každý je
-samostatný počítač s vlastným diskom, vlastným prihlásením a vlastnými
-projektmi. Ostatné veľkosti sú v **Nastavenia** > **Rozšírené** a platia pre
-všetky stroje:
+Každý nový agent sa spustí na najmenej vyťaženom zariadení: na tom, ktoré má
+najnižšie zaťaženie na svoje procesory, pričom sa počíta aj každý agent, ktorý
+tam už beží. Zariadenie, ktoré do 5 sekúnd neodpovie, sa preskočí. **Bežiaci
+agent zostane na zariadení, na ktorom sa spustil**, a kým beží, ide tam aj nová
+relácia toho istého agenta v tom istom projekte. Relácie OpenCode zostávajú na
+zariadení, na ktorom sa začali.
+
+Reštart edge ukončí bežiacich agentov. Súbory, ktoré sa už na edge dostali,
+zostanú.
+
+## Čo je kde uložené {#what-is-kept-where}
+
+Edge uchováva prihlásenie do T3 Code, vaše projekty a priečinky agentov s ich
+prihláseniami a históriou. Táto kópia je tá platná. Stroj na zariadení má
+pracovnú kópiu. Kým agent beží, zmeny idú oboma smermi a T3 Code uvidí zmenený
+súbor skôr, než uvidí, čo agent povie ďalej.
+
+Neprenášajú sa `node_modules`, `target`, `.venv`, `__pycache__`, `.cache` ani
+priečinky so súborom `CACHEDIR.TAG`, každá strana si ich vytvára sama. Prvé
+zostavenie na inom zariadení preto začína bez nich.
+
+## Aký veľký je stroj {#how-big-the-machine-is}
+
+Na každom zariadení beží jeden stroj. Jeho veľkosti sú v **Nastavenia** >
+**Rozšírené**:
 
 | Možnosť | Predvolené | Rozsah |
 | --- | --- | --- |
-| `losos.t3code.machines` | 1 | 1 až 16 |
 | `losos.t3code.cpu` | 2 procesory | 1 až 16 |
 | `losos.t3code.memoryMiB` | 2048 MiB | 1024 až 65536 |
 | `losos.t3code.diskGiB` | 20 GiB | 10 až 512 |
@@ -112,38 +150,41 @@ málo, aby mu neskôr nedošlo miesto. Tento prvý štart potrebuje na chvíľu
 dvojnásobok veľkosti disku, lebo stiahnutý súbor leží vedľa hotového disku,
 a navyše musí na zariadení zostať voľných 8 GiB: pri disku s 20 GiB je to spolu
 48 GiB. Ak je voľného miesta menej, stroj sa nespustí a každých pár sekúnd to
-skúsi znova. Nová veľkosť disku platí pre nové stroje. Stroj, ktorý už disk má,
-si ponechá jeho veľkosť.
+skúsi znova. Hotový disk si svoju veľkosť ponechá.
 
-Stroje bežia nepretržite bez ohľadu na výpočtové okno zariadenia. Keď sa
-zariadenie reštartuje, riadne ich vypne a potom ich znova spustí.
+Stroj beží nepretržite bez ohľadu na výpočtové okno zariadenia. Keď sa
+zariadenie reštartuje, riadne ho vypne a potom ho znova spustí.
 
 ## Kam sa stroj dostane {#what-a-machine-can-reach}
 
 Stroj sa dostane na internet. Nedostane sa k zariadeniu, do vašej domácej siete
-ani k inému stroju a nič z domácej siete sa nedostane k nemu. T3 Connect
-funguje, lebo spojenie otvára sám stroj, takže zariadenie preň neotvára žiadny
-port.
+ani k inému stroju a nič z domácej siete sa nedostane k nemu. Edge sa k nemu
+dostane cez vlastný tunel zariadenia a stroj spustí agenta iba pre edge, ktorý
+preukázal svoju totožnosť.
 
 Agent v ňom preto nemôže používať ani LosOS Repos či LosOS Cloud na zariadení.
 Projekty, na ktorých pracujete, majte v službe Git na internete.
 
-Používateľ v stroji sa volá `coder`. Môže používať `sudo` bez hesla, takže agent
-si vie nainštalovať, čo potrebuje, ale iba vo svojom stroji.
+Agenti bežia ako používateľ `coder`, ktorý nemá heslo a nemôže získať práva
+správcu.
 
-## Menej strojov a ich disky {#fewer-machines-and-their-disks}
+## Čo treba vedieť vopred {#what-to-know-first}
 
-Nižší počet vypne stroje s najvyššími číslami. Vypnutie T3 Code vypne všetky. V
-oboch prípadoch **disky zostanú** so všetkým, čo je na nich. Zvýšte počet alebo
-T3 Code znova zapnite a každý stroj sa vráti so svojím diskom aj prihlásením.
+- **Všetky vymenované zariadenia musia patriť jednej osobe.** Kto je prihlásený,
+  môže spúšťať programy v stroji T3 Code každého vymenovaného zariadenia a
+  správca ktoréhokoľvek z nich vidí prihlasovací kód.
+- Prevádzkovateľ edge môže čítať projekty a prihlásenia agentov, ktoré sú tam
+  uložené, a v týchto strojoch môže spúšťať programy. Stroje sa stále nedostanú
+  k vašim zariadeniam ani do domácej siete.
+- Vymenované zariadenie musí byť pripojené priamo k tomuto edge, nie cez iný.
 
-Disk, ktorý sa už nepoužíva, je uvedený v skupine **T3 Code** na stránke Stroje.
-**Odstrániť** ho po otázke zmaže a nedá sa to vrátiť späť. Svoju prácu predtým
-odošlite do repozitára. Disk stroja, ktorý má bežať, sa odstrániť nedá.
+## Vypnutie a disk {#turning-it-off-and-the-disk}
 
-Váš účet T3 sa o odstránenom disku nedozvie. Miesto stroja v ňom uvoľníte tak,
-že v T3 Code otvoríte ponuku účtu, vyberiete **T3 Connect** a stroj odhlásite
-cez **Deregister**.
+Vypnutie T3 Code vypne stroj. **Jeho disk zostane**: keď T3 Code znova zapnete,
+stroj ho použije znova. Vaše projekty sú na edge, nielen na tomto disku.
+
+Kým je T3 Code vypnutý, skupina **T3 Code** na stránke Stroje ukazuje tento
+disk. **Odstrániť** ho po otázke zmaže a nedá sa to vrátiť späť.
 
 ## API {#api}
 
@@ -151,8 +192,9 @@ Na zariadení, iba pre správcov:
 
 | Cesta | Robí |
 | --- | --- |
-| `GET /api/t3code` | Či je T3 Code zapnutý, čo ho blokuje (`sharing` alebo `mesh`), každý stroj so stavom, kódom a prihlasovacou adresou a čísla ponechaných diskov |
-| `POST /api/t3code/remove` | `{number}`, odstráni jeden ponechaný disk; 409, ak má stroj bežať, ešte sa vypína alebo disk nemá |
+| `GET /api/t3code` | Či je T3 Code zapnutý, čo ho blokuje (`sharing` alebo `mesh`), stav stroja a či zostal disk |
+| `GET /api/t3code/edge` | Ako je na tom T3 Code na edge: či ho edge pre toto zariadenie hosťuje a ak nie, prečo (`noEdge`, `notHosted` alebo `noAnswer`), jeho stav, kód a prihlasovacia adresa a počet agentov na tomto zariadení |
+| `POST /api/t3code/remove` | Odstráni ponechaný disk; 409, ak je T3 Code zapnutý, stroj sa ešte vypína alebo disk neexistuje |
 
-Nástroje AI pripojené k zariadeniu nemôžu prvú cestu volať, lebo jej odpoveď
-obsahuje prihlasovací kód. Kód nie je ani v žurnáli zariadenia.
+Nástroje AI pripojené k zariadeniu nemôžu volať `GET /api/t3code/edge`, lebo
+jeho odpoveď obsahuje prihlasovací kód.

@@ -110,10 +110,10 @@
     "open-field": 12
   },
   "edge/registrar/src/opts.rs": {
-    "open-field": 70
+    "open-field": 69
   },
-  "edge/registrar/src/opts/ranges.rs": {
-    "open-field": 3
+  "edge/registrar/src/opts/serve_links.rs": {
+    "open-field": 2
   },
   "edge/registrar/src/plans.rs": {
     "inline-test": 1,

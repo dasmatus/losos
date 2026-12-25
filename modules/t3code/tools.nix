@@ -1,12 +1,18 @@
-# The disk of command line agents in every T3 Code machine (guest.nix):
+# The disk of command line agents in the T3 Code machine (guest.nix):
 # Codex and OpenCode as their makers build them, on a read-only squashfs
 # the runner attaches. Claude Code is not here: it is not free software, so
-# LosOS may not pass it on, and each machine downloads it itself.
+# LosOS may not pass it on, and the machine downloads it itself. `worker`,
+# LosOS's own, starts these agents for the edge's T3 Code (worker.nix).
 #
-# To move one to a newer release, change its version and its hash
-# (`nix store prefetch-file <url>`).
-{ pkgs }:
+# To move one to a newer release, change its version (versions.nix, which
+# the edge's T3 Code reads too) and its hash (`nix store prefetch-file <url>`).
+{
+  pkgs,
+  worker ? null,
+}:
 let
+  versions = import ./versions.nix;
+
   npm =
     {
       name,
@@ -20,13 +26,13 @@ let
 
   codex = npm {
     name = "@openai/codex";
-    file = "codex-0.180.0-linux-x64";
+    file = "codex-${versions.codex}-linux-x64";
     hash = "sha256-I3zkcwZlklxNSdhw2vOiZgWiT9xgmHq8k5xHCFq0RXE=";
   };
 
   opencode = npm {
     name = "opencode-linux-x64";
-    file = "opencode-linux-x64-1.19.6";
+    file = "opencode-linux-x64-${versions.opencode}";
     hash = "sha256-N497qCfGPmE5DjW5smM2xWsgK/5xpTHNELSI2ncTIf8=";
   };
 in
@@ -45,6 +51,7 @@ pkgs.runCommand "losos-t3code-tools.img"
       --exclude='*/codex-resources/voice' package/vendor/x86_64-unknown-linux-musl
     tar -xzf ${opencode} -C tools/opencode --strip-components=1
     ln -s ../codex/bin/codex ../opencode/bin/opencode tools/bin/
+    ${pkgs.lib.optionalString (worker != null) "install -m 0755 ${worker}/bin/losos-t3-worker tools/bin/"}
     test -x tools/bin/codex
     test -x tools/bin/opencode
     mksquashfs tools $out -all-root -comp zstd -no-progress \

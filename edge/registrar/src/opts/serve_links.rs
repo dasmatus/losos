@@ -3,7 +3,16 @@
 
 use miette::{miette, Result};
 
-use super::{arg, args_all, parse_dur, req, EchOpts, ServeOpts};
+use super::{arg, args_all, parse_dur, req, ServeOpts};
+
+/// `serve --ech-key-file FILE --ech-public-name NAME`.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct EchOpts {
+    /// RFC 9934 PEM, made on the first start, read by the TLS front.
+    pub key_file: String,
+    /// The name the outer handshake shows: the edge's own domain.
+    pub public_name: String,
+}
 
 impl ServeOpts {
     pub(super) fn ech(rest: &[String]) -> Result<Option<EchOpts>> {

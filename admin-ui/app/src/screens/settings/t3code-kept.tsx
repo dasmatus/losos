@@ -15,30 +15,26 @@ import { useT } from "@/lib/i18n-react";
 import { postT3CodeRemove } from "@/lib/t3code";
 import { Row, RowText } from "./rows";
 
-/* The disks of machines this box no longer runs. Each stays until someone
- * deletes it, so lowering the number of machines loses no work. */
+/* The disk the machine left once T3 Code is off. It stays until someone
+ * deletes it, so turning T3 Code off loses no work. */
 
 interface Kept {
-  kept: number[];
-  enabled: boolean;
   locked: boolean;
   refresh: () => void;
 }
 
-export function T3CodeKept({ kept, enabled, locked, refresh }: Kept) {
+export function T3CodeKept({ locked, refresh }: Kept) {
   const t = useT();
   const titleId = React.useId();
   const bodyId = React.useId();
   const [asked, setAsked] = React.useState(false);
   const [sending, setSending] = React.useState(false);
-  // Kept while the dialog closes, so its text does not change on the way out.
-  const [number, setNumber] = React.useState(0);
 
   const remove = async () => {
     setSending(true);
     try {
-      await postT3CodeRemove(number);
-      toast.done(t("t3code.kept.done", { number }));
+      await postT3CodeRemove();
+      toast.done(t("t3code.kept.done"));
     } catch (error) {
       if (!isUnauthorized(error)) {
         toast.error(t("t3code.kept.failed"), error instanceof Error ? error.message : "", { help: "index" });
@@ -50,30 +46,23 @@ export function T3CodeKept({ kept, enabled, locked, refresh }: Kept) {
     }
   };
 
-  // The dialog is a sibling of the rows, so without a disk it is not there.
-  if (kept.length === 0) return null;
   return (
     <>
-      {kept.map((disk) => (
-        <Row key={disk} last={disk === kept.at(-1)} data-testid={`t3code-kept-${disk}`}>
-          <RowText title={t("t3code.kept.title", { number: disk })} hint={enabled ? t("t3code.kept.hint") : undefined} />
-          <Button
-            variant="secondary"
-            size="sm"
-            aria-label={t("t3code.kept.deleteOne", { number: disk })}
-            disabled={locked || sending}
-            onClick={() => {
-              setNumber(disk);
-              setAsked(true);
-            }}
-          >
-            {t("t3code.kept.delete")}
-          </Button>
-        </Row>
-      ))}
+      <Row last data-testid="t3code-kept">
+        <RowText title={t("t3code.kept.title")} hint={t("t3code.kept.hint")} />
+        <Button
+          variant="secondary"
+          size="sm"
+          aria-label={t("t3code.kept.deleteIt")}
+          disabled={locked || sending}
+          onClick={() => setAsked(true)}
+        >
+          {t("t3code.kept.delete")}
+        </Button>
+      </Row>
       <Dialog open={asked} onOpenChange={setAsked} dismissible={!sending} labelledBy={titleId} describedBy={bodyId}>
         <DialogHeader>
-          <DialogTitle id={titleId}>{t("t3code.kept.ask", { number })}</DialogTitle>
+          <DialogTitle id={titleId}>{t("t3code.kept.ask")}</DialogTitle>
         </DialogHeader>
         <DialogBody>
           <DialogDescription id={bodyId}>{t("t3code.kept.askBody")}</DialogDescription>

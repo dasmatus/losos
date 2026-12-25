@@ -133,6 +133,16 @@ async fn async_main() -> ExitCode {
                 ExitCode::FAILURE
             }
         },
+        Ok(Mode::T3Secret(opts)) => match opts.secret() {
+            Ok(secret) => {
+                println!("{}", secret.hex());
+                ExitCode::SUCCESS
+            }
+            Err(e) => {
+                tracing::error!("{:?}", e);
+                ExitCode::FAILURE
+            }
+        },
         Ok(Mode::TunnelClient { config }) => {
             match losos_registrar::tunnel::run_client(config.into()).await {
                 Ok(()) => ExitCode::SUCCESS,

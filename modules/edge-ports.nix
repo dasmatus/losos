@@ -1,14 +1,15 @@
 # The edge's loopback port ranges, which must not share a port: one per box
-# for the tunnel, one per lending box for the models, and one per place of a
-# machine or a storage order the market sold. The registrar refuses to start
-# on ranges that do; this says so while the edge is built.
+# for the tunnel, one per lending box for the models, one per place of a
+# machine or a storage order the market sold, and one per box that runs T3
+# Code's agents. The registrar refuses to start on ranges that do; this says
+# so while the edge is built.
 { config, lib, ... }:
 let
   cfg = config.losos.edgeGateway;
   tunnel = map lib.toInt (lib.splitString "-" cfg.tunnelPortRange);
 
   # The registrar's own defaults, which modules/edge.nix does not change.
-  sold =
+  used =
     lib.optional cfg.vms.enable {
       what = "virtual machines";
       from = 24000;
@@ -18,6 +19,11 @@ let
       what = "storage it sold";
       from = 25000;
       to = 25999;
+    }
+    ++ lib.optional cfg.t3code.enable {
+      what = "machines T3 Code's agents run in";
+      from = 26000;
+      to = 26999;
     };
 
   apart =
@@ -35,6 +41,6 @@ in
         must leave ports ${toString range.from} to ${toString range.to} alone: the edge
         reaches the ${range.what} there.
       '';
-    }) sold;
+    }) used;
   };
 }

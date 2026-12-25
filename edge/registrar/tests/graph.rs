@@ -22,6 +22,8 @@ mod requests;
 mod shed;
 #[path = "graph/sources.rs"]
 mod sources;
+#[path = "graph/t3code.rs"]
+mod t3code;
 #[path = "graph/table.rs"]
 mod table;
 #[path = "graph/twin.rs"]

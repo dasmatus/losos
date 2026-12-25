@@ -64,6 +64,7 @@
     "POST /api/swarm/join": "admin",
     "POST /api/swarm/leave": "admin",
     "GET /api/t3code": "admin",
+    "GET /api/t3code/edge": "admin",
     "POST /api/t3code/remove": "admin",
     "GET /api/look": "signed-in",
     "POST /api/look": "signed-in",

@@ -12,12 +12,11 @@ let
     internal = true;
     description = "No longer used: the edge runs no SkyPilot. Accepted and ignored.";
   };
-  # The storage an order buys is a volume on the seller's own box, and its
-  # backup door is all it is for.
-  storage = what: skypilot // { description = "No longer used: ${what} Accepted and ignored."; };
+  # Why each of the others is gone.
+  other = what: skypilot // { description = "No longer used: ${what} Accepted and ignored."; };
   market = {
-    backups.enable = storage "every storage order has its backup door.";
-    storageClass = storage "a storage order is a Docker volume.";
+    backups.enable = other "every storage order has its backup door.";
+    storageClass = other "a storage order is a Docker volume.";
   };
 in
 {
@@ -25,6 +24,7 @@ in
     edge.market = market;
     edgeGateway.market = market;
     ai.skypilot = skypilot;
+    t3code.machines = other "a box runs one T3 Code machine, for its edge.";
     edge.skypilot = skypilot;
     edge.gateway.skypilot = skypilot;
     edgeGateway.skypilot = skypilot;

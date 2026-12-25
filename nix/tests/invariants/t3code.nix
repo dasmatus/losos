@@ -1,4 +1,4 @@
-# ../invariants.nix for the T3 Code machines (modules/t3code.nix): true, or a
+# ../invariants.nix for the T3 Code machine (modules/t3code.nix): true, or a
 # throw that says what is lost. A mesh box with the switch on, once with
 # sharing on and once without.
 { lib, self, must }:
@@ -14,7 +14,6 @@ let
           losos.cluster.enable = lib.mkForce true;
           losos.sharingMyStorage = lib.mkForce sharing;
           losos.t3code.enable = lib.mkForce true;
-          losos.t3code.machines = lib.mkForce 2;
         }
       ];
     }).config;
@@ -24,20 +23,46 @@ let
   units = c: lib.filter (lib.hasPrefix "losos-t3code-") (builtins.attrNames c.systemd.services);
   told = c: c.systemd.services.lososd.environment;
   daemon = "losos-docker-mesh.service";
-  first = shares.systemd.services.losos-t3code-1;
-  start = first.serviceConfig.ExecStart;
+  unit = shares.systemd.services.losos-t3code-machine;
+  run = unit.serviceConfig;
+  opened = shares.networking.firewall;
+  worker = import ../../../modules/t3code/worker.nix;
+  guest = import ../../../modules/t3code/guest.nix { inherit (self.nixosConfigurations.install) pkgs; };
+  has = word: lib.hasInfix word worker.unit;
 in
-assert must (units shares == [ "losos-t3code-1" "losos-t3code-2" ])
-  "two T3 Code machines on a sharing mesh box are the units ${toString (units shares)}";
-assert must (lib.elem "multi-user.target" first.wantedBy) "an Apply does not start a new T3 Code machine";
-assert must (lib.elem daemon first.wantedBy && lib.elem daemon first.bindsTo && lib.elem daemon first.after)
-  "a T3 Code machine does not come and go with docker-mesh: after a restart of the daemon it stays down";
-assert must (first.serviceConfig.StandardOutput == "null")
-  "a T3 Code machine's console, with its sign-in code, goes to the journal";
-assert must (!(lib.hasInfix ''\"port\"'' start) && !(lib.hasInfix "--publish" start))
-  "a T3 Code machine has a port, and nothing may reach into it";
-assert must ((told shares).LOSOS_T3CODE_MACHINES == "2" && (told shares).LOSOS_T3CODE_BLOCKED == "")
-  "lososd does not know of the T3 Code machines, so the Machines page cannot show them";
+assert must (units shares == [ "losos-t3code-machine" ])
+  "T3 Code on a sharing mesh box is the units ${toString (units shares)}";
+assert must (lib.elem "multi-user.target" unit.wantedBy) "an Apply does not start the T3 Code machine";
+assert must (lib.elem daemon unit.wantedBy && lib.elem daemon unit.bindsTo && lib.elem daemon unit.after)
+  "the T3 Code machine does not come and go with docker-mesh: after a restart of the daemon it stays down";
+assert must (run.StandardOutput == "null")
+  "the T3 Code machine's console, which an agent can write to, goes to the journal";
+assert must (shares.lososInternal.tunnelServices.t3code or null == 22350)
+  "the tunnel does not carry the T3 Code worker, so its edge cannot start an agent on this box";
+assert must (lib.hasInfix ''\"port\":22350'' run.ExecStart)
+  "the T3 Code machine has no port, so the tunnel leads nowhere";
+assert must (
+  !(lib.elem 22350 opened.allowedTCPPorts)
+  && !(lib.any (range: range.from <= 22350 && 22350 <= range.to) opened.allowedTCPPortRanges)
+) "the firewall opens the T3 Code worker's port to the LAN: only the tunnel leads there";
+assert must (lib.any (lib.hasInfix "losos-t3code-secret") run.ExecStartPre)
+  "the T3 Code worker starts without its secret, so no edge can prove itself to it";
+assert must (!(lib.hasInfix "NOPASSWD" guest.text))
+  "an agent beside the T3 Code worker can become root and read its secret";
+assert must (
+  !(has "User=coder")
+  && !(has "AmbientCapabilities")
+  && has "LOSOS_T3_USER=1000:1000"
+  && has "NoNewPrivileges=yes"
+  && has "LOSOS_T3_SECRET_FILE=/run/losos-t3code/secret"
+  && has "LOSOS_T3_HOME=/home/coder\n"
+) "the T3 Code worker shares its user, its port or its secret with the agents";
+assert must (!(lib.hasInfix "chown" worker.scripts.secret))
+  "the T3 Code worker's secret belongs to somebody else than root";
+assert must ((shares.lososInternal.t3code.worker.pname or null) == "losos-t3-worker")
+  "the T3 Code machine's disk of tools has no worker on it";
+assert must ((told shares).LOSOS_T3CODE == "1" && (told shares).LOSOS_T3CODE_BLOCKED == "")
+  "lososd does not know of the T3 Code machine, so the Machines page cannot show it";
 assert must (units alone == [ ] && (told alone).LOSOS_T3CODE_BLOCKED == "sharing")
-  "a box with sharing off runs T3 Code machines, or does not say that sharing is what is missing";
+  "a box with sharing off runs the T3 Code machine, or does not say that sharing is what is missing";
 true

@@ -20,6 +20,7 @@ use crate::opts::ServeOpts;
 use crate::registry::Registry;
 use crate::relay::Enrolment;
 use crate::secondary::Peers;
+use crate::t3code::T3Code;
 
 impl AppState {
     /// Everything the API serves from, opened around `reg`.
@@ -38,6 +39,7 @@ impl AppState {
         let ci = Self::open_ci(&opts).await?;
         let tang = Self::open_tang(&opts).await?;
         let ech = Self::open_ech(&opts)?;
+        let t3code = opts.t3code.as_ref().map(T3Code::open).transpose()?;
         let opts_secondary = opts.secondary.clone();
         Ok(AppState {
             reg,
@@ -90,6 +92,7 @@ impl AppState {
             hub: Arc::new(std::sync::Mutex::new(None)),
             discovery: Discovery::default(),
             ech,
+            t3code: t3code.map(Arc::new),
             opts: Arc::new(opts),
         })
     }

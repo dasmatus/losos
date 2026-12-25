@@ -6,17 +6,37 @@ import { defineMessages } from "./define";
 export default defineMessages({
   "panes.features.t3code.title": { en: "T3 Code", sk: "T3 Code", de: "T3 Code" },
   "panes.features.t3code.detail": {
-    en: "Run T3 Code in virtual machines of its own on this box. Each one starts by itself and shows a code on the Machines page, which you enter once to sign it in to your T3 Connect account.",
-    sk: "Spúšťať T3 Code na tomto zariadení vo vlastných virtuálnych strojoch. Každý sa spustí sám a na stránke Stroje ukáže kód, ktorým ho raz prihlásite do svojho účtu T3 Connect.",
-    de: "T3 Code auf dieser Box in eigenen virtuellen Maschinen ausführen. Jede startet von selbst und zeigt auf der Seite Maschinen einen Code, mit dem du sie einmal bei deinem T3-Connect-Konto anmeldest.",
+    en: "Run agents for T3 Code in a virtual machine on this box. T3 Code itself runs on your edge, where you sign in once for all your boxes, and each new agent starts on the least busy of them.",
+    sk: "Spúšťať agentov pre T3 Code vo virtuálnom stroji na tomto zariadení. Samotný T3 Code beží na vašom edge, kde sa prihlásite raz za všetky svoje zariadenia, a každý nový agent sa spustí na najmenej vyťaženom z nich.",
+    de: "Agenten für T3 Code in einer virtuellen Maschine auf dieser Box ausführen. T3 Code selbst läuft auf deinem Edge, wo du dich einmal für alle deine Boxen anmeldest, und jeder neue Agent startet auf der am wenigsten ausgelasteten.",
   },
   "t3code.title": { en: "T3 Code", sk: "T3 Code", de: "T3 Code" },
   "t3code.hint": {
-    en: "Virtual machines on this box that run T3 Code. Sign each one in once and it appears in your T3 Connect account.",
-    sk: "Virtuálne stroje na tomto zariadení, na ktorých beží T3 Code. Každý raz prihláste a objaví sa vo vašom účte T3 Connect.",
-    de: "Virtuelle Maschinen auf dieser Box, auf denen T3 Code läuft. Melde jede einmal an, dann erscheint sie in deinem T3-Connect-Konto.",
+    en: "T3 Code runs on this box's edge and its agents in a virtual machine on this box. Whoever runs the edge can start programs in that machine and sees the projects in it, but not this box.",
+    sk: "T3 Code beží na edge tohto zariadenia a jeho agenti vo virtuálnom stroji na tomto zariadení. Prevádzkovateľ edge môže v tomto stroji spúšťať programy a vidí projekty v ňom, ale nie toto zariadenie.",
+    de: "T3 Code läuft auf dem Edge dieser Box und seine Agenten in einer virtuellen Maschine auf dieser Box. Wer den Edge betreibt, kann in dieser Maschine Programme starten und sieht die Projekte darin, aber nicht diese Box.",
   },
-  "t3code.machine": { en: "Machine {number}", sk: "Stroj {number}", de: "Maschine {number}" },
+  "t3code.machine": {
+    en: "Machine on this box",
+    sk: "Stroj na tomto zariadení",
+    de: "Maschine auf dieser Box",
+  },
+  "t3code.machine.hint": {
+    en: "The virtual machine the agents run in. It needs no sign-in of its own.",
+    sk: "Virtuálny stroj, v ktorom bežia agenti. Vlastné prihlásenie nepotrebuje.",
+    de: "Die virtuelle Maschine, in der die Agenten laufen. Sie braucht keine eigene Anmeldung.",
+  },
+  "t3code.machine.ready": { en: "Ready", sk: "Pripravený", de: "Bereit" },
+  "t3code.machine.agents": {
+    en: { one: "{count} agent is running here", other: "{count} agents are running here" },
+    sk: {
+      one: "Beží tu {count} agent",
+      few: "Bežia tu {count} agenti",
+      many: "Beží tu {count} agentov",
+      other: "Beží tu {count} agentov",
+    },
+    de: { one: "{count} Agent läuft hier", other: "{count} Agenten laufen hier" },
+  },
   "t3code.state.starting": { en: "Starting", sk: "Spúšťa sa", de: "Startet" },
   "t3code.state.waiting": { en: "Waiting for sign-in", sk: "Čaká na prihlásenie", de: "Wartet auf Anmeldung" },
   "t3code.state.ready": { en: "Connected", sk: "Pripojený", de: "Verbunden" },
@@ -26,12 +46,6 @@ export default defineMessages({
   "t3code.copy": { en: "Copy", sk: "Kopírovať", de: "Kopieren" },
   "t3code.copied": { en: "Code copied", sk: "Kód skopírovaný", de: "Code kopiert" },
   "t3code.open": { en: "Open sign-in", sk: "Otvoriť prihlásenie", de: "Anmeldung öffnen" },
-  "t3code.count": { en: "Number of machines", sk: "Počet strojov", de: "Anzahl der Maschinen" },
-  "t3code.count.hint": {
-    en: "A free T3 Connect account links up to 3 machines. The disk of a machine you take away stays here until you delete it.",
-    sk: "Bezplatný účet T3 Connect prepojí najviac 3 stroje. Disk stroja, ktorý uberiete, tu zostane, kým ho neodstránite.",
-    de: "Ein kostenloses T3-Connect-Konto verbindet bis zu 3 Maschinen. Die Festplatte einer entfernten Maschine bleibt hier, bis du sie löschst.",
-  },
   "t3code.blocked.sharing": {
     en: "T3 Code cannot start until this box shares its disk.",
     sk: "T3 Code sa nespustí, kým toto zariadenie nezdieľa svoj disk.",
@@ -50,22 +64,26 @@ export default defineMessages({
     de: "T3 Code startet erst, wenn diese Box in einem Mesh ist.",
   },
   "t3code.blocked.mesh.open": { en: "Open Mesh", sk: "Otvoriť Mesh", de: "Mesh öffnen" },
-  "t3code.kept.title": { en: "Disk of machine {number}", sk: "Disk stroja {number}", de: "Festplatte von Maschine {number}" },
+  "t3code.kept.title": {
+    en: "Disk of the T3 Code machine",
+    sk: "Disk stroja T3 Code",
+    de: "Festplatte der T3-Code-Maschine",
+  },
   "t3code.kept.hint": {
-    en: "This machine no longer runs. Raise the number of machines to use its disk again.",
-    sk: "Tento stroj už nebeží. Ak chcete jeho disk znova použiť, zvýšte počet strojov.",
-    de: "Diese Maschine läuft nicht mehr. Erhöhe die Anzahl der Maschinen, um ihre Festplatte wieder zu nutzen.",
+    en: "T3 Code is off. Turn it on again and its machine uses this disk again.",
+    sk: "T3 Code je vypnutý. Keď ho znova zapnete, jeho stroj použije tento disk znova.",
+    de: "T3 Code ist aus. Schalte es wieder ein, dann nutzt seine Maschine diese Festplatte wieder.",
   },
   "t3code.kept.delete": { en: "Delete", sk: "Odstrániť", de: "Löschen" },
-  "t3code.kept.deleteOne": {
-    en: "Delete the disk of machine {number}",
-    sk: "Odstrániť disk stroja {number}",
-    de: "Festplatte von Maschine {number} löschen",
+  "t3code.kept.deleteIt": {
+    en: "Delete the disk of the T3 Code machine",
+    sk: "Odstrániť disk stroja T3 Code",
+    de: "Festplatte der T3-Code-Maschine löschen",
   },
   "t3code.kept.ask": {
-    en: "Delete the disk of machine {number}?",
-    sk: "Odstrániť disk stroja {number}?",
-    de: "Festplatte von Maschine {number} löschen?",
+    en: "Delete the disk of the T3 Code machine?",
+    sk: "Odstrániť disk stroja T3 Code?",
+    de: "Festplatte der T3-Code-Maschine löschen?",
   },
   "t3code.kept.askBody": {
     en: "Everything on that machine's disk is lost, including projects that were never pushed anywhere. This cannot be undone.",
@@ -75,9 +93,9 @@ export default defineMessages({
   "t3code.kept.cancel": { en: "Cancel", sk: "Zrušiť", de: "Abbrechen" },
   "t3code.kept.confirm": { en: "Delete disk", sk: "Odstrániť disk", de: "Festplatte löschen" },
   "t3code.kept.done": {
-    en: "Disk of machine {number} deleted",
-    sk: "Disk stroja {number} odstránený",
-    de: "Festplatte von Maschine {number} gelöscht",
+    en: "Disk deleted",
+    sk: "Disk odstránený",
+    de: "Festplatte gelöscht",
   },
   "t3code.kept.failed": {
     en: "The disk was not deleted",

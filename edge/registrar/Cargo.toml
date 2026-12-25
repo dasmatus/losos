@@ -65,6 +65,9 @@ losos-access = { path = "../../backend/access" }
 losos-jobs = { path = "../../backend/jobs" }
 # Every state and status word, as one enum.
 losos-states = { path = "../../backend/states" }
+# T3 Code's door (src/t3code/): its messages, the proof and the choice of a
+# box, shared with the shim and the worker.
+losos-t3-core = { path = "../../backend/t3-core" }
 # The edge's GraphQL (`server/graph.rs`): its schema, which the boxes read
 # from the same files, and the crate every LosOS service serves GraphQL with.
 losos-edge-graph = { path = "../graph" }

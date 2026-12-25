@@ -750,7 +750,7 @@ let
     ]
     ++ meshServeArgs
     ++ marketServeArgs
-    ++ config.lososInternal.edgeJobsArgs
+    ++ config.lososInternal.registrarArgs
     ++ passportArgs
     ++ dnsServeArgs
     ++ enrolArgs
@@ -875,10 +875,10 @@ let
   ];
 in
 {
-  # Where losos.mdns below lands (lan.advertise).
   imports = [
-    ./mdns.nix
+    ./mdns.nix # where losos.mdns below lands (lan.advertise)
     ./edge-jobs.nix
+    ./edge-t3code.nix
     ./edge-passport.nix
     ./edge-mesh.nix
     ./edge-ports.nix

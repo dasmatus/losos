@@ -78,8 +78,11 @@ impl AppState {
     }
 
     /// A box gets a tunnel service for each machine it hosts and each
-    /// storage order it sold.
+    /// storage order it sold, and one for its T3 Code worker.
     pub(super) async fn assign_rented(&self, live: &mut [TenantView]) {
+        if let Some(t3code) = &self.t3code {
+            t3code.assign(live);
+        }
         let Some(market) = &self.market else {
             return;
         };

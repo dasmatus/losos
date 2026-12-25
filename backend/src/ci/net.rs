@@ -4,6 +4,7 @@
 //! runs against fakes in tests.
 
 mod artifacts;
+mod config;
 mod git;
 
 pub use git::Git;
@@ -11,7 +12,7 @@ pub use losos_ci_core::edge::{Claimed, EdgeJob, EdgeSpec, RepoInfo, Report};
 
 use crate::edge_call::EdgeCall;
 use anyhow::Context;
-use losos_ci_core::edge::{Answer, EdgeUrl, Head, Request};
+use losos_ci_core::edge::{Answer, Head, Request};
 use losos_edge_graph::Who;
 use serde::Deserialize;
 use serde_json::{json, Value};
@@ -85,47 +86,6 @@ pub struct EdgeConfig {
     curl: PathBuf,
 }
 
-impl EdgeConfig {
-    fn token(&self) -> Option<String> {
-        let path = self.token_file.as_ref()?;
-        let token = std::fs::read_to_string(path).ok()?;
-        let token = token.trim();
-        (!token.is_empty()).then(|| token.to_string())
-    }
-
-    /// From `LOSOS_CI_*`, set by modules/ci.nix. The token is a systemd
-    /// credential, so only this service reads it.
-    #[must_use]
-    pub fn from_env() -> Option<EdgeConfig> {
-        let var = |k: &str| std::env::var(k).ok().filter(|v| !v.trim().is_empty());
-        let token_file = std::env::var_os("CREDENTIALS_DIRECTORY")
-            .map(|dir| PathBuf::from(dir).join("edge-token"))
-            .filter(|p| p.exists())
-            .or_else(|| var("LOSOS_CI_TOKEN_FILE").map(PathBuf::from));
-        Some(EdgeConfig {
-            path_file: var("LOSOS_EDGE_PATH_FILE")
-                .unwrap_or_else(|| "/run/losos/edge-path.env".into())
-                .into(),
-            none_file: var("LOSOS_EDGE_NONE_FILE")
-                .unwrap_or_else(|| "/run/losos/edge-none".into())
-                .into(),
-            registrar_url: var("LOSOS_CI_REGISTRAR_URL").unwrap_or_default(),
-            appliance_id: var("LOSOS_CI_APPLIANCE_ID")?,
-            token_file,
-            curl: "curl".into(),
-        })
-    }
-
-    /// The registrar to call now, or `None` with no edge in reach.
-    pub(crate) fn url(&self) -> Option<String> {
-        if self.none_file.exists() || self.token().is_none() {
-            return None;
-        }
-        let path_file = std::fs::read_to_string(&self.path_file).ok();
-        EdgeUrl::choose(path_file.as_deref(), &self.registrar_url)
-    }
-}
-
 pub struct Edge {
     pub config: EdgeConfig,
 }
@@ -136,7 +96,7 @@ const MAX_EDGE_ANSWER: usize = 34 * 1024 * 1024;
 
 impl Edge {
     /// One POST of `body` plus the credentials.
-    fn post(&self, path: &str, body: Value, timeout: u32) -> anyhow::Result<Answer> {
+    pub(crate) fn post(&self, path: &str, body: Value, timeout: u32) -> anyhow::Result<Answer> {
         let url = self.config.url().context("no edge in reach")?;
         let token = self.config.token().context("this box has no edge token")?;
         let call = EdgeCall::new(

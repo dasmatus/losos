@@ -1,42 +1,31 @@
-//! What a copy's console says about its sign-in.
+//! What the machine's console says of its worker.
 
-use crate::{Clean, Code};
+use crate::Clean;
 
-/// Where the guest's `t3 connect` stands, by the last thing it said.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub enum Console {
-    /// Nothing yet: it boots, or installs T3 Code.
-    Quiet,
-    /// A code waits for a person.
-    Waiting(Code),
-    /// The guest's unit said it is connected.
-    Connected,
-}
+/// The guest's serial console.
+#[derive(Debug, Clone, Copy)]
+pub struct Console<'a>(&'a [u8]);
 
-impl Console {
-    /// Read the guest's serial console.
+impl<'a> Console<'a> {
     #[must_use]
-    pub fn read(stdout: &[u8]) -> Self {
-        let shown = Clean::read(stdout);
-        let last = shown.lines().rev().find_map(Self::line);
-        last.unwrap_or(Self::Quiet)
+    pub fn new(shown: &'a [u8]) -> Self {
+        Self(shown)
     }
 
-    fn line(line: &str) -> Option<Self> {
-        if Self::said(line, "losos-t3code: connected") == Some("") {
-            return Some(Self::Connected);
-        }
-        Self::said(line, "Code: ")
-            .and_then(Code::parse)
-            .map(Self::Waiting)
+    /// Whether the worker said that it takes agents
+    /// (`modules/t3code/worker.nix`).
+    #[must_use]
+    pub fn takes_agents(self) -> bool {
+        Clean::read(self.0).lines().any(Self::listens)
     }
 
-    /// What follows `words` at the start of a message. The console may put
-    /// the time and the unit before one: `[   42.1] npx[812]: `.
-    fn said<'a>(line: &'a str, words: &str) -> Option<&'a str> {
-        let (before, after) = line.rsplit_once(words)?;
-        let before = before.trim_end();
-        (before.is_empty() || before.ends_with([':', ']'])).then_some(after)
+    /// `listening on` at the start of a message. The console may put the
+    /// time and the unit before one: `[   42.1] losos-t3code[812]: `.
+    fn listens(line: &str) -> bool {
+        line.split_once("listening on ").is_some_and(|(before, _)| {
+            let before = before.trim_end();
+            before.is_empty() || before.ends_with([':', ']'])
+        })
     }
 }
 

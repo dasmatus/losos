@@ -256,6 +256,18 @@
       "why": "What losos-machine decides: the spec it is given, its programs' command lines, QEMU's messages, and when a disk may be made. Pure and no_std; the files, sockets and processes stay in backend/machine."
     },
     {
+      "path": "backend/t3-agent",
+      "fmt": true,
+      "test": true,
+      "why": "T3 Code's agents away from T3 Code: losos-t3-shim stands in for codex, claude and opencode on the edge, losos-t3-worker runs them in a machine on a box, and both keep the project's files in step."
+    },
+    {
+      "path": "backend/t3-core",
+      "fmt": true,
+      "test": true,
+      "why": "What the shim, the worker and the edge's door agree on: the frames, the proof, the choice of a box and the rules of the files kept in step. Pure and no_std; backend/t3-agent and edge/registrar do the I/O."
+    },
+    {
       "path": "backend/state-core",
       "fmt": true,
       "test": true,

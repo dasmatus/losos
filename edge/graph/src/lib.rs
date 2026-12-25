@@ -43,6 +43,7 @@ impl EdgeGraph {
             include_str!("../graphql/money.graphql"),
             include_str!("../graphql/work.graphql"),
             include_str!("../graphql/goods.graphql"),
+            include_str!("../graphql/t3code.graphql"),
         )
     }
 

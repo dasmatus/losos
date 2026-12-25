@@ -19,29 +19,29 @@ def api(method, path, body=None):
 
 def report():
     status, seen = api("GET", "/api/t3code")
-    assert status == 200 and seen["enabled"] is True, seen
+    assert status == 200, seen
     return seen
 
 
-def copy(number):
-    return next(one for one in report()["machines"] if one["number"] == number)
-
-
-def reaches(number, state, timeout=3600):
+def takes_agents(timeout=3600):
     # QEMU emulates inside an emulated box here, so a boot takes minutes.
-    with box.nested(f"waiting for machine {number} to be {state}"):
-        retry(lambda _: copy(number)["state"] == state, timeout)
-    return copy(number)
+    with box.nested("waiting for the machine to take agents"):
+        retry(lambda _: (report()["machine"] or {}).get("state") == "ready", timeout)
 
 
-def console(number):
-    return box.succeed(f"{docker} logs t3code-{number} 2>&1")
+def console():
+    return box.succeed(f"{docker} logs t3code 2>&1")
+
+
+def volumes():
+    return box.succeed(f"{docker} volume ls -q").split()
 
 
 def switch(name):
     """What an Apply does: the box takes another configuration."""
-    where = f"/run/booted-system/specialisation/{name}/bin/switch-to-configuration"
-    box.succeed(f"{where} test >&2", timeout=1800)
+    base = "/run/booted-system"
+    where = f"{base}/specialisation/{name}" if name else base
+    box.succeed(f"{where}/bin/switch-to-configuration test >&2", timeout=1800)
     # lososd's unit is up before it has loaded its plugins.
     box.wait_for_open_port(8082)
 
@@ -49,114 +49,93 @@ def switch(name):
 home.start()
 home.wait_for_unit("nginx.service")
 home.wait_for_unit("dnsmasq.service")
-home.succeed("mkdir -p /srv/approved")
 box.start()
-# After the image is loaded, which its machines wait for.
+# After the image is loaded, which the machine waits for.
 box.wait_for_unit("multi-user.target", timeout=1800)
 box.wait_for_open_port(8082, timeout=900)
 box.wait_until_succeeds(f"{docker} info >/dev/null", timeout=900)
 
-with subtest("each machine is a container of its own, as confined as a rented one"):
-    for number in (1, 2):
-        box.wait_until_succeeds(f"{docker} inspect t3code-{number} >/dev/null", timeout=900)
-        shown = json.loads(box.succeed(f"{docker} inspect t3code-{number}"))[0]
-        host = shown["HostConfig"]
-        assert shown["Config"]["Labels"]["losos.t3code"] == str(number), shown
-        assert host["ReadonlyRootfs"] and not host["Privileged"], host
-        assert host["CapDrop"] == ["ALL"], host
-        given = {name.removeprefix("CAP_") for name in host["CapAdd"]}
-        assert given == {"CHOWN", "DAC_OVERRIDE", "KILL", "SETGID", "SETUID"}, host
-        assert any(one.startswith("no-new-privileges") for one in host["SecurityOpt"]), host
-        assert host["PidsLimit"] == 256 and host["Memory"] == 1536 << 20, host
-        assert host["CpuQuota"] == host["CpuPeriod"] == 100000, host
-        assert not host["PortBindings"], host
-        writable = [one for one in shown["Mounts"] if one["RW"]]
-        assert {one["Destination"] for one in writable} <= {"/disk", "/run/machine"}, writable
+with subtest("the machine is a container as confined as a rented one"):
+    box.wait_until_succeeds(f"{docker} inspect t3code >/dev/null", timeout=900)
+    shown = json.loads(box.succeed(f"{docker} inspect t3code"))[0]
+    host = shown["HostConfig"]
+    assert host["ReadonlyRootfs"] and not host["Privileged"], host
+    assert host["CapDrop"] == ["ALL"], host
+    given = {name.removeprefix("CAP_") for name in host["CapAdd"]}
+    assert given == {"CHOWN", "DAC_OVERRIDE", "KILL", "SETGID", "SETUID"}, host
+    assert any(one.startswith("no-new-privileges") for one in host["SecurityOpt"]), host
+    assert host["PidsLimit"] == 256 and host["Memory"] == 1536 << 20, host
+    assert host["CpuQuota"] == host["CpuPeriod"] == 100000, host
+    writable = [one for one in shown["Mounts"] if one["RW"]]
+    assert {one["Destination"] for one in writable} <= {"/disk", "/run/machine"}, writable
 
-with subtest("the API has the code each machine shows on its console"):
-    for number in (1, 2):
-        seen = reaches(number, "waiting")
-        code = f"TCD{number}-TEST"
-        url = f"https://accounts.t3.codes/device?user_code={code}"
-        assert (seen["code"], seen["url"], seen["problem"]) == (code, url, None), seen
-        for given in ("cloud-init", "tools"):
-            assert f"guest: has its {given}" in console(number)
-    assert report()["blocked"] is None and report()["kept"] == [], report()
+with subtest("the API says that the machine takes agents, once it does"):
+    takes_agents()
+    whole = {
+        "enabled": True,
+        "blocked": None,
+        "machine": {"state": "ready", "problem": None},
+        "kept": False,
+    }
+    assert report() == whole, report()
+    said = console()
+    assert "guest: has its cloud-init" in said and "guest: has its tools" in said, said
+    for near in ("192.168.1.1:22", "192.168.1.254:80", "192.168.1.254:443"):
+        assert f"guest: {near} is closed" in said, said
 
-with subtest("the code is in Docker's log and nowhere else"):
-    box.fail("journalctl --boot | grep -E 'TCD[12]-TEST'")
-    box.fail(f"{docker} inspect t3code-1 t3code-2 | grep -E 'TCD[12]-TEST'")
+with subtest("the machine has the secret the edge can make, and nothing else shows it"):
+    given = box.succeed("curl -sSf http://127.0.0.1:22350/user-data")
+    lines = [line for line in given.splitlines() if line.startswith("#losos-t3-secret: ")]
+    assert given.startswith("#cloud-config\n") and len(lines) == 1, given[:200]
+    secret = lines[0].split()[1]
+    made = box.succeed("losos-registrar t3code-secret --token-file /etc/edge-token").strip()
+    assert secret == made and len(secret) > 20, "the edge would make another secret"
+    assert "edge-secret-of-this-box" not in given, "the machine knows the box's token"
+    box.fail(f"journalctl --boot --grep={secret}")
+    box.fail(f"{docker} inspect t3code | grep {secret}")
+    box.fail("runuser -u nobody -- cat /run/losos-docker/mesh/t3code-user-data")
 
-with subtest("QEMU is a user of its own with no powers and no open port"):
+with subtest("QEMU is a user of its own with no powers, and the LAN cannot get in"):
     found = box.succeed("pgrep -f [q]emu-system-x86_64").split()
     lines = {pid: box.succeed(f"tr '\\0' ' ' < /proc/{pid}/cmdline") for pid in found}
     running = [pid for pid, line in lines.items() if line.startswith("qemu-system-x86_64")]
-    assert len(running) == 2, lines
-    for pid in running:
-        assert "hostfwd" not in lines[pid], lines[pid]
-        status = box.succeed(f"cat /proc/{pid}/status")
-        fields = dict(line.split(":", 1) for line in status.splitlines() if ":" in line)
-        assert int(fields["CapEff"], 16) == 0 and fields["NoNewPrivs"].strip() == "1", status
-        assert int(fields["Uid"].split()[0]) >= 800000, status
-        profile = box.succeed(f"cat /proc/{pid}/attr/apparmor/current").strip()
-        assert profile == "losos-container (enforce)", profile
-    # In the daemon's own network only TCP listens: a guest's name lookup is
-    # an unconnected UDP socket there. The box's own network has neither.
-    pid = box.succeed("pgrep -u docker-mesh -x dockerd").split()[0]
-    for look in (f"nsenter -t {pid} -U -n ss -Hltnp", "ss -Hltunp"):
-        listening = box.succeed(look)
-        assert "qemu" not in listening, listening
+    assert len(running) == 1, lines
+    pid = running[0]
+    assert lines[pid].count("hostfwd") == 1, lines[pid]
+    status = box.succeed(f"cat /proc/{pid}/status")
+    fields = dict(line.split(":", 1) for line in status.splitlines() if ":" in line)
+    assert int(fields["CapEff"], 16) == 0 and fields["NoNewPrivs"].strip() == "1", status
+    assert int(fields["Uid"].split()[0]) >= 800000, status
+    profile = box.succeed(f"cat /proc/{pid}/attr/apparmor/current").strip()
+    assert profile == "losos-container (enforce)", profile
+    home.succeed("ping -c 1 192.168.1.1")
+    home.fail("curl -sS --max-time 20 http://192.168.1.1:22350/")
 
-with subtest("a machine whose code was typed in is connected, and the other still waits"):
-    home.succeed("touch /srv/approved/t3code-1")
-    seen = reaches(1, "ready")
-    assert seen["code"] is None and seen["url"] is None, seen
-    said = console(1)
-    for near in ("192.168.1.1:22", "192.168.1.254:80", "192.168.1.254:443"):
-        assert f"guest: {near} is closed" in said, said
-    assert copy(2)["state"] == "waiting"
+with subtest("the disk cannot be deleted while T3 Code is on"):
+    status, said = api("POST", "/api/t3code/remove", {})
+    assert status == 409 and "t3code" in volumes(), said
 
-with subtest("the disk of a machine that is set to run cannot be deleted"):
-    for number in (1, 2, 3):
-        status, said = api("POST", "/api/t3code/remove", {"number": number})
-        assert status == 409, said
-    box.succeed(f"{docker} volume inspect t3code-1 t3code-2")
-
-with subtest("one machine less: it is switched off cleanly and its disk stays"):
-    first = box.succeed(f"{docker} inspect -f '{{{{.Id}}}}' t3code-1")
-    switch("fewer")
-    box.fail("systemctl is-active losos-t3code-2.service")
-    said = console(2)
-    assert "guest: switching off" in said, said
-    assert "did not switch off in time" not in said, said
-    assert box.succeed(f"{docker} inspect -f '{{{{.Id}}}}' t3code-1") == first
-    seen = report()
-    assert [one["number"] for one in seen["machines"]] == [1], seen
-    assert seen["machines"][0]["state"] == "ready" and seen["kept"] == [2], seen
-    box.succeed(f"{docker} volume inspect t3code-2")
-
-with subtest("the API deletes a kept disk and no other"):
-    status, said = api("POST", "/api/t3code/remove", {"number": 1})
-    assert status == 409, said
-    status, said = api("POST", "/api/t3code/remove", {"number": 2})
-    assert status == 200, said
-    volumes = box.succeed(f"{docker} volume ls -q").split()
-    assert "t3code-1" in volumes and "t3code-2" not in volumes, volumes
-    assert report()["kept"] == [], report()
-
-with subtest("with sharing off no machine runs, and the API says why"):
+with subtest("with sharing off the machine does not run, and the API says why"):
     switch("alone")
     box.fail("pgrep -f [q]emu-system-x86_64")
-    assert "guest: switching off" in console(1), console(1)
+    said = console()
+    assert "guest: switching off" in said, said
+    assert "did not switch off in time" not in said, said
     seen = report()
-    assert seen["blocked"] == "sharing" and seen["machines"] == [], seen
-    box.succeed(f"{docker} volume inspect t3code-1")
-    # It is still set to run, so its disk is not one to delete.
-    assert seen["kept"] == [] and api("POST", "/api/t3code/remove", {"number": 1})[0] == 409
+    assert (seen["blocked"], seen["machine"], seen["kept"]) == ("sharing", None, False), seen
+    assert api("POST", "/api/t3code/remove", {})[0] == 409 and "t3code" in volumes()
 
-with subtest("with sharing on again the machine is back and still signed in"):
-    home.succeed("rm /srv/approved/t3code-1")
-    switch("fewer")
-    assert reaches(1, "ready")["code"] is None
-    said = console(1)
-    assert "guest: boot 2 is up" in said and "Code: " not in said, said
+with subtest("with sharing on again it is back with the same disk"):
+    switch("")
+    takes_agents()
+    assert "guest: boot 2 is up" in console(), console()
+
+with subtest("with T3 Code off the disk stays until the API deletes it"):
+    switch("off")
+    box.fail("pgrep -f [q]emu-system-x86_64")
+    off = {"enabled": False, "blocked": None, "machine": None, "kept": True}
+    assert report() == off and "t3code" in volumes(), report()
+    status, said = api("POST", "/api/t3code/remove", {})
+    assert (status, said) == (200, {"removed": True}), said
+    assert "t3code" not in volumes(), volumes()
+    assert report() == off | {"kept": False}, report()

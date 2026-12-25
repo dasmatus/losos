@@ -1,0 +1,22 @@
+# What T3 Code's edge and its boxes say to each other: the frames of one
+# agent's session, the proof between the edge's door and a box's worker, which
+# box a session goes to, and the rules of the files kept in step. Pure: the
+# sockets, files and processes are backend/t3-agent's and the registrar's.
+[package]
+name = "losos-t3-core"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+authors.workspace = true
+license.workspace = true
+description = "The rules of T3 Code's agents on LosOS boxes: frames, proof, choice of box and file sync, without I/O"
+
+[dependencies]
+serde = { workspace = true }
+serde_json = { workspace = true }
+thiserror = { workspace = true }
+hmac = { version = "0.13", default-features = false }
+sha2 = { version = "0.11", default-features = false }
+
+[lints]
+workspace = true

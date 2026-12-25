@@ -1,0 +1,44 @@
+# T3 Code's agents away from T3 Code. On the edge losos-t3-shim is what T3
+# starts as codex, claude or opencode; in a machine on a box losos-t3-worker
+# starts the real one. Between them go the agent's streams, its ports and the
+# files it works on. The rules: losos-t3-core.
+[package]
+name = "losos-t3-agent"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+authors.workspace = true
+license.workspace = true
+description = "Runs T3 Code's agents on LosOS boxes: the stand-in on the edge, the worker in the machine, and the files between them"
+
+[dependencies]
+losos-t3-core = { path = "../t3-core" }
+anyhow = "1"
+serde = { workspace = true }
+serde_json = { workspace = true, features = ["std"] }
+# What changed in a folder. Without its stream, which wants more crates.
+inotify = { version = "0.11", default-features = false }
+# Files below a folder without following a symlink out of it, and the
+# processes an agent leaves behind.
+rustix = { version = "1", features = ["fs", "net", "process", "rand", "stdio"] }
+tokio = { version = "1", features = ["io-std", "io-util", "macros", "net", "process", "rt", "signal", "sync", "time"] }
+
+[dev-dependencies]
+# tests/edge runs the registrar's own door between the shim and the worker.
+losos-registrar = { path = "../../edge/registrar" }
+# Paused time, for what waits for minutes.
+tokio = { version = "1", features = ["test-util"] }
+
+[package.metadata.losos]
+std = "files, inotify, processes, signals and sockets, on tokio"
+
+[lints]
+workspace = true
+
+[[bin]]
+name = "losos-t3-shim"
+path = "src/bin/shim.rs"
+
+[[bin]]
+name = "losos-t3-worker"
+path = "src/bin/worker.rs"

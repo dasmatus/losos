@@ -1,13 +1,11 @@
 //! What the box is set to run.
 
-use crate::Number;
-
-/// Why no copy runs although the runner is on.
+/// Why the machine does not run although T3 Code is on.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Blocked {
     /// The box does not run virtual machines.
     Sharing,
-    /// The box is not in the mesh, whose Docker the copies need.
+    /// The box is not in the mesh, whose Docker the machine needs.
     Mesh,
 }
 
@@ -21,20 +19,19 @@ impl Blocked {
     }
 }
 
-/// The runner's settings, from lososd's environment (`modules/t3code.nix`).
+/// The settings, from lososd's environment (`modules/t3code.nix`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Settings {
-    /// The last copy's number; none while the runner is off.
-    last: Option<Number>,
+    enabled: bool,
     blocked: Option<Blocked>,
 }
 
 impl Settings {
-    /// `LOSOS_T3CODE_MACHINES` and `LOSOS_T3CODE_BLOCKED`.
+    /// `LOSOS_T3CODE` and `LOSOS_T3CODE_BLOCKED`.
     #[must_use]
-    pub fn read(machines: Option<&str>, blocked: Option<&str>) -> Self {
+    pub fn read(enabled: Option<&str>, blocked: Option<&str>) -> Self {
         Self {
-            last: machines.and_then(Number::parse),
+            enabled: enabled == Some("1"),
             blocked: match blocked {
                 Some("sharing") => Some(Blocked::Sharing),
                 Some("mesh") => Some(Blocked::Mesh),
@@ -43,9 +40,10 @@ impl Settings {
         }
     }
 
+    /// Whether T3 Code is on, blocked or not.
     #[must_use]
-    pub fn last(self) -> Option<Number> {
-        self.last
+    pub fn enabled(self) -> bool {
+        self.enabled
     }
 
     #[must_use]
@@ -53,9 +51,9 @@ impl Settings {
         self.blocked
     }
 
-    /// Whether the box is set to run copy `number`, blocked or not.
+    /// Whether the machine is meant to be up.
     #[must_use]
-    pub fn runs(self, number: Number) -> bool {
-        self.last.is_some_and(|last| number <= last)
+    pub fn runs(self) -> bool {
+        self.enabled && self.blocked.is_none()
     }
 }

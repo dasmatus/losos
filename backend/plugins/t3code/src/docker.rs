@@ -1,8 +1,7 @@
 //! What the runner asks of Docker, apart from the socket.
 
-use crate::{Frames, Number};
+use crate::Frames;
 use alloc::string::String;
-use alloc::vec::Vec;
 use serde_json::Value;
 
 /// Why Docker did not do it.
@@ -25,7 +24,7 @@ pub enum Tail {
     Whole,
 }
 
-/// Where a copy's container is in its life.
+/// Where the machine's container is in its life.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Life {
     /// Made or on its way out, so nothing to read yet.
@@ -34,77 +33,50 @@ pub enum Life {
     Ended,
 }
 
-/// A copy's container.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct Container {
-    number: Number,
-    life: Life,
-}
-
-impl Container {
-    #[must_use]
-    pub fn new(number: Number, life: Life) -> Self {
-        Self { number, life }
-    }
-
-    /// One entry of `GET /containers/json`, if it is a copy's.
+impl Life {
+    /// `State` in `GET /containers/t3code/json`.
     #[must_use]
     pub fn parse(seen: &Value) -> Option<Self> {
-        let number = Number::labelled(seen)?;
-        let own = seen["Names"].as_array()?.iter().any(|name| {
-            let name = name.as_str().and_then(|name| name.strip_prefix('/'));
-            name == Some(number.name().as_str())
-        });
-        let life = match seen["State"].as_str()? {
-            "running" | "paused" => Life::Running,
-            "exited" | "dead" => Life::Ended,
-            _ => Life::Between,
-        };
-        own.then_some(Self::new(number, life))
-    }
-
-    #[must_use]
-    pub fn number(self) -> Number {
-        self.number
-    }
-
-    #[must_use]
-    pub fn life(self) -> Life {
-        self.life
+        Some(match seen["State"]["Status"].as_str()? {
+            "running" | "paused" => Self::Running,
+            "exited" | "dead" => Self::Ended,
+            _ => Self::Between,
+        })
     }
 }
 
-/// The mesh's Docker, or a stand-in for it in the tests.
+/// The mesh's Docker, or a stand-in for it in the tests. Everything here is
+/// about the one container and the one volume named `t3code`.
 pub trait Docker {
-    /// The copies' containers, ended ones too.
+    /// Where the machine's container is.
+    ///
+    /// # Errors
+    /// There is none, or Docker does not answer.
+    fn life(&self) -> Result<Life, Fault>;
+
+    /// Whether the box has the machine's disk.
     ///
     /// # Errors
     /// Docker does not answer.
-    fn containers(&self) -> Result<Vec<Container>, Fault>;
+    fn has_disk(&self) -> Result<bool, Fault>;
 
-    /// The copies' disks.
-    ///
-    /// # Errors
-    /// Docker does not answer.
-    fn volumes(&self) -> Result<Vec<Number>, Fault>;
-
-    /// What a copy's container wrote.
+    /// What the machine's container wrote.
     ///
     /// # Errors
     /// It is gone, or Docker does not answer.
-    fn log(&self, number: Number, tail: Tail) -> Result<Frames, Fault>;
+    fn log(&self, tail: Tail) -> Result<Frames, Fault>;
 
-    /// Delete a copy's container, unless it runs.
+    /// Delete the container, unless it runs.
     ///
     /// # Errors
     /// It runs, is gone, or Docker does not answer.
-    fn remove_container(&self, number: Number) -> Result<(), Fault>;
+    fn remove_container(&self) -> Result<(), Fault>;
 
-    /// Delete a copy's disk.
+    /// Delete the disk.
     ///
     /// # Errors
     /// A container uses it, it is gone, or Docker does not answer.
-    fn remove_volume(&self, number: Number) -> Result<(), Fault>;
+    fn remove_disk(&self) -> Result<(), Fault>;
 }
 
 #[cfg(test)]

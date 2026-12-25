@@ -1,40 +1,49 @@
 extend type Query {
-  "The T3 Code runner: where each copy stands, the code that signs it in, and the disks it left."
+  "The T3 Code machine of this box: where it stands, and whether it left a disk."
   t3code: T3Code! @route(is: "GET /api/t3code")
+  "The T3 Code on the box's edge: whether it is hosted there, the code that signs it in, and the agents it runs here."
+  t3codeEdge: T3CodeEdge! @route(is: "GET /api/t3code/edge")
 }
 
 extend type Mutation {
-  "Delete the disk of a T3 Code copy the box no longer runs."
-  t3codeRemove(input: T3CodeRemoveInput!): T3CodeRemoved! @route(is: "POST /api/t3code/remove")
+  "Delete the disk the T3 Code machine left, once T3 Code is off."
+  t3codeRemove: T3CodeRemoved! @route(is: "POST /api/t3code/remove")
 }
 
 type T3Code {
   enabled: Boolean!
-  "Why no copy runs: `sharing` when the box runs no machines, `mesh` when it is not in the mesh."
+  "Why the machine does not run: `sharing` when the box runs no machines, `mesh` when it is not in the mesh."
   blocked: String
-  "Empty while the runner is off or blocked."
-  machines: [T3CodeMachine!]!
-  "The numbers of copies that left a disk here and are not set to run."
-  kept: [Int!]!
+  "Null while T3 Code is off or blocked."
+  machine: T3CodeMachine
+  "T3 Code is off and its machine's disk is still here."
+  kept: Boolean!
 }
 
 type T3CodeMachine {
-  number: Int!
-  "`starting`, `waiting` for a person to sign it in, `ready`, `failed` or `unavailable`."
+  "`starting`, `ready` once it takes agents, `failed` or `unavailable`."
   state: String!
+  "The last thing a machine that failed said."
+  problem: String
+}
+
+type T3CodeEdge {
+  "Whether `losos.t3code.enable` is on. Off, nothing else here says anything."
+  enabled: Boolean!
+  "Whether the edge runs T3 Code for this box."
+  hosted: Boolean!
+  "Why it is not hosted: `noEdge` in reach, `notHosted` by the edge for this box, or `noAnswer` from it."
+  reason: String
+  "The T3 Code on the edge: `starting`, `waiting` for a person to sign it in, `ready` once it is, or `failed`."
+  state: String
   "The code to sign in with, while it waits."
   code: String
   "Where the code goes, already filled in."
   url: String
-  "The last thing a copy that failed said."
-  problem: String
+  "The agents that run on this box now."
+  sessions: Int!
 }
 
 type T3CodeRemoved {
-  "The copy whose disk is gone."
-  removed: Int!
-}
-
-input T3CodeRemoveInput {
-  number: Int!
+  removed: Boolean!
 }

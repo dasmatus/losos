@@ -8,6 +8,7 @@ use super::{
     arg, parse_calls_relay, parse_domains, parse_dur, parse_market, parse_onramp, parse_range,
     parse_routes, req, ServeOpts, GITHUB_API_URL,
 };
+use crate::t3code::T3Opts;
 
 impl ServeOpts {
     /// The flags after `serve`, already merged with the measured settings.
@@ -15,11 +16,13 @@ impl ServeOpts {
         let range = arg(rest, "--port-range").ok_or_else(|| miette!("missing --port-range"))?;
         let (lo, hi) = parse_range(range)?;
         let (market, inference) = (parse_market(rest)?, Self::inference(rest)?);
-        Ranges {
-            tunnel: (lo, hi),
-            market: market.as_deref(),
-            models: inference.as_ref().map(|models| models.port_range),
-        }
+        let t3code = T3Opts::parse(rest)?;
+        Ranges::new(
+            (lo, hi),
+            market.as_deref(),
+            inference.as_ref().map(|models| models.port_range),
+            t3code.as_ref().map(T3Opts::ports),
+        )
         .apart()?;
         Ok(Self {
             listen: arg(rest, "--listen")
@@ -61,6 +64,7 @@ impl ServeOpts {
             manage: Self::manage(rest),
             calls_relay: parse_calls_relay(rest)?,
             ech: Self::ech(rest)?,
+            t3code,
             secondary: Self::secondary(rest)?,
             official_cluster: Self::official_cluster(rest)?,
             official_peers: Self::official_peers(rest)?,
