@@ -448,7 +448,7 @@ await signIn(page, base, name, password);
 // which the box's style-src 'self' refuses and the bundle carries instead,
 // as tests/*.browser.ts baseline it): LosOS Repos's pages may log nothing
 // beyond that.
-const baseline = new Set();
+const baseline = new Set(["405 POST /calls/api/graphql"]); // The answer of a box without calls.
 const listen = (sink) => {
   // A failed request is named by its address; Chromium's own console line
   // for it ("Failed to load resource") says only the status.

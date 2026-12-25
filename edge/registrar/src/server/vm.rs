@@ -79,7 +79,7 @@ pub(super) struct CatalogueView {
 }
 
 /// `GET /market/vm-images`: what a buyer can start, anonymous like the shelf.
-/// 503 unless the edge runs machines.
+/// 503 unless the edge sells machines.
 pub(super) async fn catalogue(State(st): State<AppState>) -> Result<Json<CatalogueView>, ApiError> {
     let market = market_of(&st).await?;
     let opts = market.vm_opts().ok_or(MarketError::Unconfigured)?;

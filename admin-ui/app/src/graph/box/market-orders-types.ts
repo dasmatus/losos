@@ -36,7 +36,7 @@ export interface MarketAccount {
   can_sell_compute: boolean;
   /** Enrolled and hosting machines: what lets this box list them. */
   can_host_vms: boolean | null;
-  /** The platform's share of a machine sale, when the edge runs machines. */
+  /** The platform's share of a machine sale, when the edge sells machines. */
   vm_fee_bps: number | null;
   /** This box's own machine images on the edge. */
   uploads: VmUpload[] | null;

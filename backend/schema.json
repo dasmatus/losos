@@ -378,7 +378,7 @@
             "noOfficialEdge",
             "notOffered"
           ],
-          "description": "Present only with `available: false`. `notSharing`: this box does not share its disk (losos.sharingMyStorage), and machines are offered only to boxes that do. `noOfficialEdge`: no edge in reach is one LosOS runs. `notOffered`: the edge runs no machines, or does not answer for them."
+          "description": "Present only with `available: false`. `notSharing`: this box does not share its disk (losos.sharingMyStorage), and machines are offered only to boxes that do. `noOfficialEdge`: no edge in reach is one LosOS runs. `notOffered`: the edge sells no machines (they run on boxes, never on an edge), or does not answer for them."
         },
         "catalogue": {
           "type": "object",

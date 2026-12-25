@@ -363,7 +363,6 @@
     "backend/src/backup.rs": 520,
     "backend/src/bin/losos-ctl.rs": 864,
     "backend/src/bin/losos-mail.rs": 255,
-    "backend/src/ci/db.rs": 491,
     "backend/src/ci/net.rs": 234,
     "backend/src/ci/runner/job.rs": 486,
     "backend/src/ci/runner/mod.rs": 253,

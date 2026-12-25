@@ -86,9 +86,6 @@
   "backend/src/chat/loopback.rs": {
     "open-field": 2
   },
-  "backend/src/ci/db.rs": {
-    "open-field": 55
-  },
   "backend/src/ci/dispatch.rs": {
     "open-field": 13
   },

@@ -6,9 +6,9 @@ import { defineMessages } from "./define";
 
 export default defineMessages({
   "machines.loading": {
-    en: "Asking the edge what it runs…",
-    sk: "Zisťujem, čo okrajový server spúšťa…",
-    de: "Frage den Edge, was er betreibt…",
+    en: "Asking the edge what it offers…",
+    sk: "Zisťujem, čo okrajový server ponúka…",
+    de: "Frage den Edge, was er anbietet…",
   },
   "machines.failed": {
     en: "The machines could not be loaded.",
@@ -54,14 +54,14 @@ export default defineMessages({
     de: "Maschinen werden nur über einen Edge verkauft, den LosOS betreibt, und keiner der erreichbaren Edges ist einer.",
   },
   "machines.unavailable.notOffered.title": {
-    en: "This edge runs no machines",
-    sk: "Tento okrajový server nespúšťa virtuálne stroje",
-    de: "Dieser Edge betreibt keine Maschinen",
+    en: "This edge offers no machines",
+    sk: "Tento okrajový server neponúka virtuálne stroje",
+    de: "Dieser Edge bietet keine Maschinen an",
   },
   "machines.unavailable.notOffered.detail": {
-    en: "The edge this box uses does not run virtual machines on its mesh.",
-    sk: "Okrajový server, ktorý toto zariadenie používa, nespúšťa vo svojej sieti mesh virtuálne stroje.",
-    de: "Der Edge dieser Box betreibt auf seinem Mesh keine virtuellen Maschinen.",
+    en: "Machines run on boxes in the mesh. An edge sells them and tells the boxes what to start, and the edge this box uses does not do that.",
+    sk: "Virtuálne stroje bežia na zariadeniach v sieti mesh. Okrajový server ich predáva a určuje, čo majú zariadenia spustiť. Server, ktorý používa toto zariadenie, to nerobí.",
+    de: "Maschinen laufen auf Boxen im Mesh. Ein Edge verkauft sie und gibt den Boxen vor, was sie starten. Der Edge dieser Box tut das nicht.",
   },
 
   // ── Start a machine ─────────────────────────────────────────────────────

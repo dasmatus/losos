@@ -45,7 +45,7 @@ Zwei weitere Gründe, die die Seite nennen kann:
 | Grund            | Bedeutung                                                        |
 | ---------------- | ---------------------------------------------------------------- |
 | `noOfficialEdge` | Kein erreichbarer Edge wird von LosOS betrieben, also wird nichts verkauft. |
-| `notOffered`     | Der Edge betreibt keine Maschinen (`losos.edgeGateway.vms.enable`).     |
+| `notOffered`     | Der Edge verkauft keine Maschinen (`losos.edgeGateway.vms.enable`).     |
 
 ## Was du starten kannst {#what-you-can-start}
 
