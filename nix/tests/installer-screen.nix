@@ -173,7 +173,10 @@ pkgs.testers.nixosTest {
         chip.sleep(8)
         chip.screenshot("unlock-tang")
         chip.send_key("ret")
-        chip.sleep(5)
+        # A key pressed before the menu listens again is lost, and the menu
+        # then runs out to Automatic.
+        chip.wait_until_succeeds("pgrep -f '[w]atch-keystroke'")
+        chip.sleep(2)
         chip.send_key("4")
         chip.wait_until_tty_matches("1", "unlock: A key on the boot partition")
         chip.wait_for_text("Erasing and encrypting")
