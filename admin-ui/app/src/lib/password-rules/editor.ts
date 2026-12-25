@@ -1,8 +1,9 @@
-import { completeFromList, type Completion } from "@codemirror/autocomplete";
 import { LanguageSupport, StreamLanguage, type StreamParser } from "@codemirror/language";
+import type { Extension } from "@codemirror/state";
+import { callHint, offerWords, wordHover } from "./assist";
 
-/* Colours and completions for the language of password rules, in the shared
- * code editor (components/code-editor.tsx). */
+/* The language of password rules in the shared code editor
+ * (components/code-editor.tsx): its colours, and the help of ./assist.ts. */
 
 const parser: StreamParser<{ text: string | null; comment: boolean }> = {
   name: "password-rules",
@@ -44,24 +45,7 @@ const parser: StreamParser<{ text: string | null; comment: boolean }> = {
   languageData: { commentTokens: { line: "//" }, closeBrackets: { brackets: ["(", "[", "{", '"', "`"] } },
 };
 
-const words: Completion[] = [
-  { label: "rule", type: "keyword", apply: 'rule "" {\n    \n}', detail: '"sentence" { … }' },
-  { label: "password", type: "constant" },
-  { label: "name", type: "constant", detail: "sign-in name" },
-  { label: "year", type: "constant", detail: "this year" },
-  { label: "now", type: "constant", detail: "seconds since 1970" },
-  { label: "len()", type: "method" },
-  { label: "lowercase()", type: "method" },
-  { label: "uppercase()", type: "method" },
-  { label: "digits()", type: "method" },
-  { label: "symbols()", type: "method" },
-  { label: "has()", type: "method", detail: "word or [list]" },
-  { label: "times()", type: "method", detail: "word or [list]" },
-  { label: "matches()", type: "method", detail: "pattern" },
-  { label: "find_all()", type: "method", detail: "pattern" },
-];
-
-export function passwordRulesLanguage(): LanguageSupport {
+export function passwordRulesLanguage(): Extension {
   const language = StreamLanguage.define(parser);
-  return new LanguageSupport(language, language.data.of({ autocomplete: completeFromList(words) }));
+  return [new LanguageSupport(language, language.data.of({ autocomplete: offerWords })), wordHover(), callHint()];
 }

@@ -5,6 +5,8 @@ use alloc::string::{String, ToString};
 use serde_json::json;
 use wasm_bindgen::prelude::*;
 
+mod assist;
+
 use crate::examples::Example;
 use crate::flaw::Flaw;
 use crate::program::Program;
@@ -27,7 +29,8 @@ impl Rules {
         }
     }
 
-    /// `{"rules": [{"says", "kept"}]}`, or `{"flaw": {"line", "says"}}`.
+    /// `{"rules": [{"says", "kept"}]}`, or `{"flaw": {"line", "column",
+    /// "says"}}`.
     /// `now` is in seconds since 1970.
     #[must_use]
     pub fn judge(&self, password: &str, name: &str, now: u32) -> String {
@@ -39,7 +42,7 @@ impl Rules {
         match answer {
             Ok(rules) => json!({ "rules": rules }).to_string(),
             Err(flaw) => {
-                json!({ "flaw": { "line": flaw.line(), "says": flaw.says() } }).to_string()
+                json!({ "flaw": { "line": flaw.line(), "column": flaw.column(), "says": flaw.says() } }).to_string()
             }
         }
     }

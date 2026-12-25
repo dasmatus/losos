@@ -344,6 +344,16 @@ LosOS Cloud replaces a computer's app password when the same
 computer asks again, so each has one entry under Devices. A phone has no name
 to identify it by, so the app adds a number it makes once (`app/syncing/phone.rs`).
 
+## The language server for password rules
+
+`losos lsp` answers an editor over the Language Server Protocol on stdin and
+stdout (handbook: The language of password rules). It is the one command
+besides `losos mcp` whose stdout is a protocol. It opens no keychain and
+calls no box. `backend/password-rules-core/src/assist/` knows the language
+and `backend/password-rules-lsp-core` the messages; the page's editor asks
+the same `assist` as WebAssembly. The descriptions are the web catalogue's
+`passwordRules.word.*`.
+
 ## The AI agent companion
 
 `losos agents install` puts `losos mcp --host <url>` into the person's AI

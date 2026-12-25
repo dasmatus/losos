@@ -19,6 +19,7 @@ crate-type = ["cdylib", "rlib"]
 web = ["dep:wasm-bindgen", "rhai/wasm-bindgen"]
 
 [dependencies]
+losos-fields = { path = "../fields" }
 losos-people-core = { path = "../people-core" }
 regex = { version = "1", default-features = false, features = ["unicode"] }
 # Its default `std` seeds its hash tables at run time; without it the seed is

@@ -52,6 +52,10 @@ mod login_box;
 mod login_edge;
 #[cfg(not(target_arch = "wasm32"))]
 mod login_token;
+#[cfg(not(target_arch = "wasm32"))]
+mod lsp;
+mod mcp;
+mod self_update;
 mod sync;
 use crate::vault::{
     group_fingerprint, normalize_url, same_fingerprint, HostKind, HostRecord, Vault,
@@ -199,6 +203,8 @@ fn dispatch(cli: Cli, io: &mut Io) -> Result<u8> {
     );
     let host = cli.global().host().clone();
     let url = cli.url().clone();
+    #[cfg(not(target_arch = "wasm32"))]
+    let chosen = cli.global().lang().is_some();
     match cli.into_command() {
         Some(Command::Call { method, path, json }) => {
             call(io, host.as_deref(), &method, &path, json.as_deref())
@@ -223,15 +229,10 @@ fn dispatch(cli: Cli, io: &mut Io) -> Result<u8> {
                 .dry_run(dry_run)
                 .done(),
         ),
-        Some(Command::SelfUpdate { check, tag, force }) => crate::self_update::Update::run(
-            io,
-            &crate::self_update::Options::build()
-                .check(check)
-                .tag(tag)
-                .force(force)
-                .done(),
-        ),
-        Some(Command::Mcp) => mcp(io, host.as_deref()),
+        Some(Command::SelfUpdate { check, tag, force }) => io.self_update(check, tag, force),
+        Some(Command::Mcp) => io.mcp(host.as_deref()),
+        #[cfg(not(target_arch = "wasm32"))]
+        Some(Command::Lsp) => io.lsp(chosen),
         Some(Command::Agents {
             command: Some(AgentsCommand::Hint),
         }) => agents_hint(io),
@@ -289,6 +290,8 @@ fn dispatch(cli: Cli, io: &mut Io) -> Result<u8> {
                             | Some(AgentsCommand::List | AgentsCommand::Hint | AgentsCommand::Call(_)),
                     },
                 ) => unreachable!("handled above"),
+                #[cfg(not(target_arch = "wasm32"))]
+                Some(Command::Lsp) => unreachable!("handled above"),
             }
         }
     }
@@ -1594,62 +1597,6 @@ fn kept_companion(keychain: &dyn Keychain, host: Option<&str>) -> Result<Compani
         )
         .help(tr!("tui.agents.noCompanionHelp"))
     })
-}
-
-/// Where the session bus is when nothing says: `$XDG_RUNTIME_DIR/bus`, or
-/// `/run/user/<uid>/bus`, where systemd puts it.
-#[cfg(unix)]
-fn session_bus(env: &HashMap<String, String>) -> Option<String> {
-    use std::os::unix::fs::MetadataExt;
-    let dir = if let Some(dir) = env.get("XDG_RUNTIME_DIR").filter(|d| !d.is_empty()) {
-        std::path::PathBuf::from(dir)
-    } else {
-        let uid = std::fs::metadata("/proc/self").ok()?.uid();
-        std::path::PathBuf::from(format!("/run/user/{uid}"))
-    };
-    let bus = dir.join("bus");
-    bus.exists().then(|| format!("unix:path={}", bus.display()))
-}
-
-/// The session bus is a unix-socket address; the wasm32/browser leg has no
-/// D-Bus session. Window-side ownership lives outside the tui crate.
-#[cfg(not(unix))]
-fn session_bus(env: &HashMap<String, String>) -> Option<String> {
-    let _ = env;
-    None
-}
-
-/// `losos mcp`: serve the companion's tools on stdin and stdout.
-fn mcp(io: &mut Io, host: Option<&str>) -> Result<u8> {
-    // An AI tool may start the server with a few variables only (Codex passes
-    // HOME, PATH and little else), none saying where the session bus (the
-    // keychain's way) is: it is where systemd puts it. Nothing else runs yet.
-    if io.var("DBUS_SESSION_BUS_ADDRESS").is_none() {
-        if let Some(bus) = session_bus(&io.env) {
-            tracing::debug!(%bus, "no session bus in the environment");
-            std::env::set_var("DBUS_SESSION_BUS_ADDRESS", &bus);
-            io.env.insert("DBUS_SESSION_BUS_ADDRESS".into(), bus);
-        }
-    }
-    let keychain = io.keychain.clone();
-    let host = host.map(str::to_string);
-    let dir = io.desk().companion_dir()?;
-    let lock = dir.join("refresh.lock");
-    let connect = move || -> Result<Box<dyn Transport>> {
-        let url = kept_companion(keychain.as_ref(), host.as_deref())?.into_url();
-        Ok(Box::new(companion::Link::new(
-            keychain.clone(),
-            &url,
-            lock.clone(),
-            losos_access::now_secs,
-        )))
-    };
-    let mut server = agents::mcp::Server::new(Box::new(connect)).keeping(dir.join("tools.json"));
-    let input = io::BufReader::new(&mut io.stdin);
-    server
-        .serve(input, &mut io.out)
-        .map_err(|e| Problem::new("losos::mcp", e.to_string()))?;
-    Ok(0)
 }
 
 #[cfg(test)]
