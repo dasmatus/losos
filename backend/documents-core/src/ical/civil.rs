@@ -1,11 +1,12 @@
 //! Dates of the proleptic Gregorian calendar, and day numbers.
 
 /// A date.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, losos_fields::Fields)]
+#[fields(get(month, day), parts, build)]
 pub(super) struct Civil {
-    pub(super) year: i64,
-    pub(super) month: i64,
-    pub(super) day: i64,
+    year: i64,
+    month: i64,
+    day: i64,
 }
 
 impl Civil {

@@ -14,17 +14,18 @@ pub struct OutageClock {
 }
 
 /// What the box's sharing looks like to [`OutageClock::step`].
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, losos_fields::Fields)]
+#[fields(set(edge_seen, rebuild), build)]
 pub struct SharingNow {
     /// `losos.sharingMyStorage` in `overrides.nix`.
-    pub on: bool,
+    on: bool,
     /// The box paused sharing itself and has not undone it yet.
-    pub paused: bool,
+    paused: bool,
     /// An edge has answered at least once since sharing was turned on. A box
     /// that never reached one is never paused: there is no outage.
-    pub edge_seen: bool,
+    edge_seen: bool,
     /// Whether a rebuild is running: nothing is written over one.
-    pub rebuild: RebuildNow,
+    rebuild: RebuildNow,
 }
 
 /// Whether a rebuild is running as the scanner looks at sharing.

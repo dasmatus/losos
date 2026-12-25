@@ -119,7 +119,10 @@ impl Config {
             .next()
             .ok_or_else(|| Self::failed("no output"))?;
         let source = std::str::from_utf8(bytes).map_err(Self::failed)?;
-        let mut tokens: TokenStream = Lift(source).rewritten().parse().map_err(Self::failed)?;
+        let mut tokens: TokenStream = Lift::new(source)
+            .rewritten()
+            .parse()
+            .map_err(Self::failed)?;
         for file in sources.paths() {
             let include = format!(
                 "const _: &[u8] = include_bytes!({:?});",

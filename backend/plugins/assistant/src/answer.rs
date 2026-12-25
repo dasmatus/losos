@@ -15,31 +15,31 @@ impl Kept {
     /// # Errors
     /// What went wrong with the model, in a sentence for the page.
     pub fn answer(&mut self, ask: &Ask, url: &str) -> Result<(), String> {
-        self.state.state = losos_states::State::Running;
+        self.state_mut().set_status(losos_states::State::Running);
         save(self);
         for &mode in Mode::order(env_flag("thinking") == Some(true)) {
             let mut turn = Turn::new(mode);
             let step = self.stream(ask, url, &mut turn)?;
-            self.state.thinking = false;
+            self.state_mut().set_thinking(false);
             if step == Step::Again {
                 continue;
             }
             if self.stopped() {
                 return Ok(());
             }
-            self.state.answer = turn.answer().to_string();
-            self.state.repeated = turn.repeated();
-            if self.state.answer.is_empty() {
+            self.state_mut().set_answer(turn.answer().to_string());
+            self.state_mut().set_repeated(turn.repeated());
+            if self.state().answer().is_empty() {
                 return Err("the model gave no answer".into());
             }
-            self.state.state = losos_states::State::Done;
+            self.state_mut().set_status(losos_states::State::Done);
             return Ok(());
         }
         Err("the model gave no answer".into())
     }
 
     fn stopped(&self) -> bool {
-        Cache::get(&stop_key(&self.state.id)).is_some()
+        Cache::get(&stop_key(self.state().id())).is_some()
     }
 
     /// One request in `turn`'s mode, read until it is done, cut, or stopped
@@ -74,12 +74,12 @@ impl Kept {
                 let Some(chunk) = Chunk::parse(&String::from_utf8_lossy(&line)) else {
                     continue;
                 };
-                if let Some(why) = chunk.error {
-                    return Err(why);
+                if let Some(why) = chunk.error() {
+                    return Err(why.clone());
                 }
                 let step = turn.take(&chunk);
-                self.state.answer = turn.answer().to_string();
-                self.state.thinking = turn.thinking();
+                self.state_mut().set_answer(turn.answer().to_string());
+                self.state_mut().set_thinking(turn.thinking());
                 if step != Step::More {
                     return Ok(step);
                 }

@@ -10,10 +10,11 @@ use alloc::string::{String, ToString};
 use serde_json::{Map, Value};
 
 /// What a `with:` of the step may name.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, losos_fields::Fields)]
+#[fields(get)]
 pub struct Build {
-    pub installable: String,
-    pub name: String,
+    installable: String,
+    name: String,
 }
 
 impl Build {

@@ -9,12 +9,12 @@ use serde_json::Value;
 #[test]
 fn the_advert_carries_the_tunnel_endpoint_and_an_old_one_gets_the_default_port() {
     let c = candidates(&gateway("gw.local:2333"));
-    assert_eq!(c[0].tunnel.as_deref(), Some("gw.local:2333"));
+    assert_eq!(c[0].tunnel().as_deref(), Some("gw.local:2333"));
     let c = candidates(&browse());
-    assert_eq!(c[0].tunnel.as_deref(), Some("edge.local:2333"));
+    assert_eq!(c[0].tunnel().as_deref(), Some("edge.local:2333"));
     // A malformed record is ignored, not dialled.
     let c = candidates(&gateway("gw.local:2333;rm"));
-    assert_eq!(c[0].tunnel.as_deref(), Some("gw.local:2333"));
+    assert_eq!(c[0].tunnel().as_deref(), Some("gw.local:2333"));
     assert!(plain_endpoint("[fe80::1]:2333"));
     assert!(!plain_endpoint("gw.local"));
     assert!(!plain_endpoint("gw.local:0"));
@@ -34,10 +34,10 @@ fn the_path_is_the_lan_edge_then_the_configured_one_then_none() {
         |_| None,
         1,
     );
-    let path = both.path.clone().expect("a path");
-    assert_eq!(path.source, Source::Lan);
-    assert_eq!(path.url, "http://gw.local:8443");
-    assert_eq!(path.tunnel, "gw.local:2333");
+    let path = both.path().clone().expect("a path");
+    assert_eq!(path.source(), Source::Lan);
+    assert_eq!(*path.url(), "http://gw.local:8443");
+    assert_eq!(*path.tunnel(), "gw.local:2333");
     assert_eq!(both.to_json()["path"]["tunnel"], "gw.local:2333");
 
     let official_only = assemble_with(
@@ -49,9 +49,9 @@ fn the_path_is_the_lan_edge_then_the_configured_one_then_none() {
         |_| None,
         1,
     );
-    let path = official_only.path.expect("a path");
-    assert_eq!(path.source, Source::Configured);
-    assert_eq!(path.tunnel, "edge.losos.cfd:2333");
+    let path = official_only.path().as_ref().expect("a path");
+    assert_eq!(path.source(), Source::Configured);
+    assert_eq!(*path.tunnel(), "edge.losos.cfd:2333");
 
     // A configured edge the box has no tunnel endpoint for can be found
     // but is not a path.
@@ -62,10 +62,10 @@ fn the_path_is_the_lan_edge_then_the_configured_one_then_none() {
         |_| None,
         1,
     );
-    assert!(no_endpoint.reachable);
-    assert_eq!(no_endpoint.path, None);
+    assert!(no_endpoint.reachable());
+    assert_eq!(*no_endpoint.path(), None);
 
     let none = assemble(Some(&browse()), None, |_| false, |_| None, 1);
-    assert_eq!(none.path, None);
+    assert_eq!(*none.path(), None);
     assert_eq!(none.to_json()["path"], Value::Null);
 }

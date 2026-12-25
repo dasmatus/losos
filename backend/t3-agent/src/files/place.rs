@@ -9,8 +9,8 @@ use std::os::unix::ffi::OsStrExt as _;
 use std::path::Path;
 
 use losos_t3_core::{FilePath, Located, Root, Sort};
-use rustix::fs::{mkdirat, openat2, Mode, OFlags, ResolveFlags};
-use rustix::io::Errno;
+use rustix::fs::{mkdirat, openat, Mode, OFlags};
+use rustix::io::{retry_on_intr, Errno};
 
 use super::spot::Spot;
 
@@ -81,7 +81,7 @@ impl Place {
     pub(crate) fn list(&self, number: usize) -> io::Result<Vec<Vec<u8>>> {
         let folder = self.folders.get(number).ok_or(io::ErrorKind::NotFound)?;
         let flags = OFlags::RDONLY | OFlags::DIRECTORY | OFlags::CLOEXEC;
-        Spot::names(&rustix::fs::openat(folder, ".", flags, Mode::empty())?)
+        Spot::names(&openat(folder, ".", flags, Mode::empty())?)
     }
 
     fn folder(&self, path: &Located) -> io::Result<&OwnedFd> {
@@ -100,17 +100,17 @@ impl Place {
         &inside[..end.unwrap_or(0)]
     }
 
+    /// One folder after the other, none of them a symlink. A path here has no
+    /// `..` (`FilePath`), so it stays inside. `openat2` would do it at once,
+    /// but the sandbox on the edge refuses that call (`RestrictSUIDSGID`).
     fn below(folder: &OwnedFd, inside: &[u8]) -> rustix::io::Result<OwnedFd> {
-        let inside = if inside.is_empty() { b"." } else { inside };
-        let flags = OFlags::PATH | OFlags::DIRECTORY | OFlags::CLOEXEC;
-        let kept = ResolveFlags::BENEATH | ResolveFlags::NO_SYMLINKS | ResolveFlags::NO_MAGICLINKS;
-        loop {
-            match openat2(folder, inside, flags, Mode::empty(), kept) {
-                // Somebody renamed a folder at that moment.
-                Err(Errno::AGAIN | Errno::INTR) => {}
-                done => return done,
-            }
-        }
+        let flags = OFlags::PATH | OFlags::DIRECTORY | OFlags::NOFOLLOW | OFlags::CLOEXEC;
+        let enter =
+            |at: &OwnedFd, part: &[u8]| retry_on_intr(|| openat(at, part, flags, Mode::empty()));
+        inside
+            .split(|byte| *byte == b'/')
+            .filter(|part| !part.is_empty())
+            .try_fold(enter(folder, b".")?, |at, part| enter(&at, part))
     }
 
     fn make(folder: &OwnedFd, inside: &[u8]) -> io::Result<OwnedFd> {

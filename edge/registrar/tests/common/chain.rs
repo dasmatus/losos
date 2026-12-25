@@ -21,29 +21,36 @@ pub const RELEASER: &str = "0xf39fd6e51aad88f6f4ce6ab8827279cfffb92266";
 /// A local validator's genesis, which the test Solana network names.
 pub const LOCAL_GENESIS: &str = "DhAHV5FNDCT3mnxKYD4jGR9Luk9eA9TTjxHG557JT2Bm";
 
-#[derive(Clone)]
+#[derive(Clone, losos_fields::Fields)]
+#[fields(get)]
 pub struct Chain {
-    pub inner: Arc<Mutex<ChainState>>,
+    inner: Arc<Mutex<ChainState>>,
 }
 
+#[derive(losos_fields::Fields)]
+#[fields(
+    get(head, sent),
+    set(chain_id, usdc, treasury, head, releaser, genesis),
+    edit(receipts, code, deposits, calls, transactions)
+)]
 pub struct ChainState {
-    pub chain_id: u64,
-    pub usdc: String,
-    pub treasury: String,
-    pub head: u64,
-    pub receipts: HashMap<String, Value>,
-    pub releaser: String,
+    chain_id: u64,
+    usdc: String,
+    treasury: String,
+    head: u64,
+    receipts: HashMap<String, Value>,
+    releaser: String,
     /// `eth_getCode` by lowercase address; an account without code if absent.
-    pub code: HashMap<String, String>,
+    code: HashMap<String, String>,
     /// Deposit states the escrow reports; held if absent.
-    pub deposits: HashMap<u64, u8>,
+    deposits: HashMap<u64, u8>,
     /// What any other `eth_call` answers, by its call data.
-    pub calls: HashMap<String, Value>,
+    calls: HashMap<String, Value>,
     /// Raw transactions the edge sent, in order.
-    pub sent: Vec<String>,
+    sent: Vec<String>,
     /// Solana: what `getGenesisHash` answers, and `getTransaction` results.
-    pub genesis: String,
-    pub transactions: HashMap<String, Value>,
+    genesis: String,
+    transactions: HashMap<String, Value>,
 }
 
 impl Chain {

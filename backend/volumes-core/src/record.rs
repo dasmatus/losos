@@ -9,14 +9,17 @@ use serde::{Deserialize, Serialize};
 use crate::block::Size;
 
 /// A volume: its name in the whole mesh, its size and where its copies are.
-#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
+#[derive(
+    Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize, losos_fields::Fields,
+)]
+#[fields(get, set(name), with(name, id, boxes), take(id), build)]
 pub struct Record {
-    pub name: String,
+    name: String,
     /// Random, so a volume made again under an old name is another volume.
-    pub id: String,
-    pub blocks: u64,
+    id: String,
+    blocks: u64,
     /// The boxes that hold a copy, by hivemind name, sorted.
-    pub boxes: Vec<String>,
+    boxes: Vec<String>,
 }
 
 impl Record {

@@ -5,10 +5,11 @@ use alloc::{format, string::String};
 use serde_json::Value;
 
 /// The address as the service's `pair-type` takes it, and the code.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, losos_fields::Fields)]
+#[fields(get)]
 pub struct Typed {
-    pub url: String,
-    pub code: String,
+    url: String,
+    code: String,
 }
 
 /// The pairing code's shape (`backend/hivemind-server-core/src/pairing.rs`).
@@ -34,14 +35,14 @@ impl Typed {
     #[must_use]
     pub fn from_body(body: &Value) -> Option<Self> {
         Some(Self {
-            url: Self::url(body["address"].as_str()?)?,
-            code: Self::code(body["code"].as_str()?)?,
+            url: Self::read_url(body["address"].as_str()?)?,
+            code: Self::read_code(body["code"].as_str()?)?,
         })
     }
 
     /// A box name, `name:port` or a `ws://`/`wss://` address; a bare
     /// name gets hivemind's LAN port.
-    fn url(typed: &str) -> Option<String> {
+    fn read_url(typed: &str) -> Option<String> {
         let typed = typed.trim();
         let (scheme, rest) = match typed.split_once("://") {
             Some((s @ ("ws" | "wss"), rest)) => (s, rest),
@@ -67,7 +68,7 @@ impl Typed {
     }
 
     /// The code without spaces or dashes, lower case, from the code alphabet.
-    fn code(typed: &str) -> Option<String> {
+    fn read_code(typed: &str) -> Option<String> {
         let code: String = typed
             .chars()
             .filter(|c| !c.is_whitespace() && *c != '-')

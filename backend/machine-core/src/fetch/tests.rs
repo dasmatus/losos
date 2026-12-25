@@ -8,7 +8,7 @@ fn the_download_goes_on_and_never_leaves_https() {
         paths: &paths,
         room: 77,
     };
-    let words = fetch.curl("https://a.example/x.qcow2").words.join(" ");
+    let words = fetch.curl("https://a.example/x.qcow2").words().join(" ");
     assert!(words.contains("--proto =https --proto-redir =https"));
     assert!(words.contains("--continue-at - --output /disk/fetch.part --max-filesize 77 --"));
     assert!(words.ends_with("-- https://a.example/x.qcow2"));
@@ -22,12 +22,12 @@ fn a_container_image_is_copied_and_its_disk_is_unpacked() {
         room: 77,
     };
     assert_eq!(
-        fetch.layers("docker://a.example/x").words.join(" "),
+        fetch.layers("docker://a.example/x").words().join(" "),
         "--insecure-policy copy --quiet docker://a.example/x dir:/disk/layers"
     );
     assert_eq!(
         FetchPlan::extract("/disk/layers/ab", "disk/x")
-            .words
+            .words()
             .join(" "),
         "--extract --to-stdout --file /disk/layers/ab -- disk/x"
     );

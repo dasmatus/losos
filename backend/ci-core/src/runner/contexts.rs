@@ -10,12 +10,13 @@ use losos_states::State;
 use serde_json::{json, Map, Value};
 
 /// A job's payload on the box that runs it.
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, losos_fields::Fields)]
+#[fields(build)]
 pub struct Contexts<'a> {
-    pub payload: &'a Value,
+    payload: &'a Value,
     /// The box's name, `runner.name`.
-    pub runner_name: &'a str,
-    pub inside: &'a Inside,
+    runner_name: &'a str,
+    inside: &'a Inside,
 }
 
 impl Contexts<'_> {
@@ -34,8 +35,8 @@ impl Contexts<'_> {
                 "name": self.runner_name,
                 "os": "Linux",
                 "arch": "X64",
-                "temp": self.inside.temp,
-                "tool_cache": format!("{}/toolcache", self.inside.home),
+                "temp": self.inside.temp(),
+                "tool_cache": format!("{}/toolcache", self.inside.home()),
                 "debug": "",
                 "environment": "self-hosted",
             }),
@@ -93,21 +94,21 @@ impl Contexts<'_> {
     #[must_use]
     pub fn default_env(&self) -> BTreeMap<String, String> {
         let inside = self.inside;
-        let toolcache = format!("{}/toolcache", inside.home);
-        let event = format!("{}/_event.json", inside.temp);
+        let toolcache = format!("{}/toolcache", inside.home());
+        let event = format!("{}/_event.json", inside.temp());
         let mut env: BTreeMap<String, String> = [
             ("CI", "true"),
             ("GITHUB_ACTIONS", "true"),
             ("LOSOS_CI", "true"),
-            ("HOME", &inside.home),
-            ("GITHUB_WORKSPACE", &inside.workspace),
+            ("HOME", inside.home()),
+            ("GITHUB_WORKSPACE", inside.workspace()),
             ("GITHUB_EVENT_PATH", &event),
             ("RUNNER_OS", "Linux"),
             ("RUNNER_ARCH", "X64"),
             ("RUNNER_NAME", self.runner_name),
-            ("RUNNER_TEMP", &inside.temp),
+            ("RUNNER_TEMP", inside.temp()),
             ("RUNNER_TOOL_CACHE", &toolcache),
-            ("RUNNER_WORKSPACE", &inside.workspace),
+            ("RUNNER_WORKSPACE", inside.workspace()),
         ]
         .into_iter()
         .map(|(name, value)| (name.to_string(), value.to_string()))

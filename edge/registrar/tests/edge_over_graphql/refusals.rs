@@ -33,10 +33,10 @@ fn forgets(path: &str, body: &Value) -> (u16, Value) {
 
 /// The routes called, whichever way.
 fn called(seen: &Seen) -> Vec<&str> {
-    let calls = if seen.old.is_empty() {
-        &seen.fields
+    let calls = if seen.old().is_empty() {
+        seen.fields()
     } else {
-        &seen.old
+        seen.old()
     };
     paths(calls)
 }
@@ -46,7 +46,7 @@ async fn a_hostname_that_is_taken_is_left_for_lososd() {
     for graph in [Graph::Missing, Stub::serves()] {
         let edge = Stub::start(graph, taken).await;
         let dir = TempDir::new("graph");
-        let task = tokio::spawn(announce::run(announce_opts(&dir, &edge.base)));
+        let task = tokio::spawn(announce::run(announce_opts(&dir, edge.base())));
         edge.until(|_| dir.join("refused").exists()).await;
         edge.until(|_| {
             std::fs::read_to_string(dir.join("refused")).unwrap() == "mattbox.example\n"
@@ -62,7 +62,7 @@ async fn an_edge_that_forgot_the_box_is_registered_with_again() {
     for graph in [Graph::Missing, Stub::serves()] {
         let edge = Stub::start(graph, forgets).await;
         let dir = TempDir::new("graph");
-        let task = tokio::spawn(announce::run(announce_opts(&dir, &edge.base)));
+        let task = tokio::spawn(announce::run(announce_opts(&dir, edge.base())));
         let seen = edge.until(|seen| called(seen).len() >= 3).await;
         task.abort();
         assert_eq!(called(&seen)[..3], ["/register", "/heartbeat", "/register"]);
@@ -74,7 +74,7 @@ async fn a_refused_join_ends_and_an_edge_that_starts_is_asked_again() {
     for graph in [Graph::Missing, Stub::serves()] {
         let edge = Stub::start(graph.clone(), not_cleared).await;
         let dir = TempDir::new("graph");
-        let fault = join::run(join_opts(&dir, &edge.base)).await.unwrap_err();
+        let fault = join::run(join_opts(&dir, edge.base())).await.unwrap_err();
         let said = fault.to_string();
         assert!(
             said.contains("403") && said.contains("not cleared"),
@@ -83,7 +83,7 @@ async fn a_refused_join_ends_and_an_edge_that_starts_is_asked_again() {
         assert_eq!(called(&edge.seen()), ["/cluster/join"]);
 
         let edge = Stub::start(graph, starting).await;
-        let task = tokio::spawn(join::run(join_opts(&dir, &edge.base)));
+        let task = tokio::spawn(join::run(join_opts(&dir, edge.base())));
         edge.until(|seen| called(seen).len() >= 2).await;
         assert!(!task.is_finished());
         task.abort();
@@ -94,14 +94,14 @@ async fn a_refused_join_ends_and_an_edge_that_starts_is_asked_again() {
 async fn a_hub_that_refuses_the_relay_gets_no_tunnel() {
     for graph in [Graph::Missing, Stub::serves()] {
         let hub = Stub::start(graph, not_cleared).await;
-        let spoke = spoke_of(&hub.base).await;
+        let spoke = spoke_of(hub.base()).await;
         let relays = |calls: &[(String, Value)]| {
             let paths = paths(calls);
             paths.iter().filter(|path| **path == "/relay").count()
         };
-        hub.until(|seen| relays(&seen.old) + relays(&seen.fields) >= 3)
+        hub.until(|seen| relays(seen.old()) + relays(seen.fields()) >= 3)
             .await;
-        assert!(!spoke.dir.join("uplink-tunnel.json").exists());
+        assert!(!spoke.dir().join("uplink-tunnel.json").exists());
         spoke.shutdown().await;
     }
 }

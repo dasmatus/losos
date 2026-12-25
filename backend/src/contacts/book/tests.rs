@@ -9,35 +9,30 @@ use std::sync::Arc;
 
 #[test]
 fn the_book_is_asked_as_the_person_and_a_silent_cloud_is_an_empty_book() {
-    let eva = Suggestion {
-        key: "contact:7".into(),
-        source: "contact".into(),
-        name: "Eva Nováková".into(),
-        picture: None,
-        emails: vec![],
-        matrix_id: None,
-        mesh_address: None,
-        contact_id: Some("7".into()),
-    };
-    let book = Matches {
-        matches: vec![Ranked {
-            rank: 0,
-            suggestion: eva,
-        }],
-        known_matrix_ids: vec![],
-    };
+    let eva = Suggestion::build()
+        .key("contact:7".into())
+        .source("contact".into())
+        .name("Eva Nováková".into())
+        .picture(None)
+        .emails(vec![])
+        .matrix_id(None)
+        .mesh_address(None)
+        .contact_id(Some("7".into()))
+        .done();
+    let book = Matches::new(vec![Ranked::new(0, eva)], vec![]);
     let mut fake = FakeLosos::default();
     let answer = json!({ "data": { "contactMatches": book } }).to_string();
-    fake.cloud_answers.push_back((200, answer.into_bytes()));
+    fake.cloud_answers_mut()
+        .push_back((200, answer.into_bytes()));
     let got = Book::matches(&mut fake, "notshared", "eva nov", Want::Email);
     assert_eq!(got, book);
-    assert_eq!(fake.cloud_calls, ["contacts notshared email eva nov"]);
+    assert_eq!(*fake.cloud_calls(), ["contacts notshared email eva nov"]);
     let silent = Book::matches(&mut fake, "notshared", "x", Want::Any);
     assert_eq!(silent, Matches::default());
     // "On this box" needs no book.
     let on_this_box = Book::matches(&mut fake, "notshared", "", Want::Box);
     assert_eq!(on_this_box, Matches::default());
-    assert_eq!(fake.cloud_calls.len(), 2);
+    assert_eq!(fake.cloud_calls().len(), 2);
 }
 
 #[test]
@@ -96,11 +91,11 @@ async fn the_cloud_answers_the_request_lososd_writes() {
     let answer = call_service(&app, post(body.to_string())).await;
     assert_eq!(answer.status(), 200);
     let found = Book::read(&read_body(answer).await);
-    assert_eq!(found.known_matrix_ids, ["@jana:box.local"]);
-    let [jana] = found.matches.as_slice() else {
+    assert_eq!(*found.known_matrix_ids(), ["@jana:box.local"]);
+    let [jana] = found.matches().as_slice() else {
         panic!("{found:?}");
     };
-    assert_eq!(jana.suggestion.name, "Jana \"J\" Kováčová");
-    assert_eq!(jana.suggestion.emails, ["jana@example.org"]);
-    assert!(jana.suggestion.contact_id.is_some());
+    assert_eq!(*jana.suggestion().name(), "Jana \"J\" Kováčová");
+    assert_eq!(*jana.suggestion().emails(), ["jana@example.org"]);
+    assert!(jana.suggestion().contact_id().is_some());
 }

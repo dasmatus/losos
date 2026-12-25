@@ -16,15 +16,19 @@ use losos_ctl::signon::token::Token;
 use serde_json::json;
 
 /// One person on the box: name, groups, and the level of their session.
-pub(crate) struct Someone<'a>(pub &'a str, pub &'a [&'a str], pub Level);
+#[derive(losos_fields::Fields)]
+#[fields(names(value0, value1, value2), new)]
+pub(crate) struct Someone<'a>(&'a str, &'a [&'a str], Level);
 
 /// The box: the provider, the sign-in service, lososd's secret, and one
 /// session token per person, in the order given.
+#[derive(losos_fields::Fields)]
+#[fields(get(oauth, service, sessions))]
 pub(crate) struct Fixture {
-    pub(crate) oauth: web::Data<Oauth>,
-    pub(crate) service: web::Data<Service>,
+    oauth: web::Data<Oauth>,
+    service: web::Data<Service>,
     secret: String,
-    pub(crate) sessions: Vec<Token>,
+    sessions: Vec<Token>,
 }
 
 impl Fixture {

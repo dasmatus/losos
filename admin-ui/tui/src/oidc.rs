@@ -17,17 +17,19 @@ mod renew;
 const DEVICE_GRANT: &str = "urn:ietf:params:oauth:grant-type:device_code";
 
 /// What the person is asked to do in their browser.
-#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize, losos_fields::Fields)]
+#[fields(get(user_code))]
 pub struct DeviceCode {
-    pub device_code: String,
-    pub user_code: String,
-    pub verification_uri: String,
+    #[serde(rename = "device_code")]
+    polled: String,
+    user_code: String,
+    verification_uri: String,
     #[serde(default)]
-    pub verification_uri_complete: Option<String>,
+    verification_uri_complete: Option<String>,
     #[serde(default = "five")]
-    pub interval: u64,
+    interval: u64,
     #[serde(default = "ten_minutes")]
-    pub expires_in: u64,
+    expires_in: u64,
 }
 
 fn five() -> u64 {
@@ -49,11 +51,12 @@ impl DeviceCode {
 }
 
 /// The two tokens `LosOS` Login handed out.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, losos_fields::Fields)]
+#[fields(get, take(access_token, refresh_token))]
 pub struct Granted {
-    pub access_token: String,
-    pub refresh_token: String,
-    pub expires_at: i64,
+    access_token: String,
+    refresh_token: String,
+    expires_at: i64,
 }
 
 #[derive(Debug)]
@@ -101,7 +104,7 @@ fn post_form(http: &Http, url: &str, pairs: &[(&str, &str)]) -> Result<Response,
 }
 
 fn oauth_error(r: &Response) -> String {
-    serde_json::from_str::<Value>(&r.body)
+    serde_json::from_str::<Value>(r.body())
         .ok()
         .and_then(|v| v.get("error").and_then(Value::as_str).map(str::to_string))
         .unwrap_or_default()
@@ -134,10 +137,10 @@ pub fn start(
         &format!("{url}/auth/api/oidc/device-authorization"),
         &[("client_id", client_id), ("scope", scope)],
     )?;
-    if r.status != 200 {
-        return Err(OauthError::Refused(r.status));
+    if r.status() != 200 {
+        return Err(OauthError::Refused(r.status()));
     }
-    serde_json::from_str(&r.body).map_err(|e| OauthError::BadJson(e.to_string()))
+    serde_json::from_str(r.body()).map_err(|e| OauthError::BadJson(e.to_string()))
 }
 
 /// Wait until the person approves `code`. `now` is Unix seconds.
@@ -158,12 +161,12 @@ pub fn finish(
             &format!("{url}/auth/api/oidc/token"),
             &[
                 ("grant_type", DEVICE_GRANT),
-                ("device_code", &code.device_code),
+                ("device_code", &code.polled),
                 ("client_id", client_id),
             ],
         )?;
-        if r.status == 200 {
-            return granted(&r.body, now(), None);
+        if r.status() == 200 {
+            return granted(r.body(), now(), None);
         }
         match oauth_error(&r).as_str() {
             "authorization_pending" => {}
@@ -172,7 +175,7 @@ pub fn finish(
             "expired_token" => return Err(OauthError::Expired),
             other => {
                 return Err(OauthError::Failed {
-                    status: r.status,
+                    status: r.status(),
                     detail: other.to_string(),
                 })
             }

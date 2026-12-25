@@ -14,12 +14,14 @@ use losos_ctl::installer_io::tpm_present;
 pub(crate) use menu::Screen;
 
 /// The unlock flags, as typed or as the installer picked them.
+#[derive(losos_fields::Fields)]
+#[fields(get(tang, tang_edge))]
 pub(crate) struct UnlockChoice {
     tpm: bool,
     no_tpm: bool,
-    pub(crate) tang: Vec<Tang>,
+    tang: Vec<Tang>,
     /// `Some("")`: the edge the medium names.
-    pub(crate) tang_edge: Option<String>,
+    tang_edge: Option<String>,
 }
 
 impl UnlockChoice {
@@ -46,14 +48,14 @@ impl UnlockChoice {
         let registrar = env("LOSOS_REGISTRAR_URL").unwrap_or_default();
         let edge_named = EdgeKey::address(&registrar).is_ok();
         let chip = tpm_present();
-        let (mode, why) = match preset.fixed {
+        let (mode, why) = match preset.fixed() {
             Some(Mode::TangEdge) if args.edgeless => {
                 return Err("--edgeless and LOSOS_UNLOCK=tang-edge contradict each other: an edgeless box cannot seal its disk to an edge".to_string());
             }
             Some(mode) => (Some(mode), "preset on this medium"),
             None => match screen.ask(chip, edge_named && !args.edgeless) {
                 Some((mode, tang)) => {
-                    preset.tang = tang.or(preset.tang);
+                    preset.set_tang(tang.or_else(|| preset.tang().clone()));
                     (Some(mode), "chosen on the installer's screen")
                 }
                 None => Self::automatic(args.edgeless, &registrar, edge_named, chip),
@@ -61,10 +63,10 @@ impl UnlockChoice {
         };
         if let Some(mode) = mode {
             let plan = preset.plan(mode, edge_named)?;
-            choice.tpm = plan.explicit_tpm == Some(true);
-            choice.no_tpm = plan.explicit_tpm == Some(false);
-            choice.tang = plan.tang;
-            choice.tang_edge = plan.tang_edge.then(String::new);
+            choice.tpm = plan.explicit_tpm() == Some(true);
+            choice.no_tpm = plan.explicit_tpm() == Some(false);
+            choice.tang.clone_from(plan.tang());
+            choice.tang_edge = plan.tang_edge().then(String::new);
         }
         log_only(&Mode::log_line(mode, why));
         Ok(choice)

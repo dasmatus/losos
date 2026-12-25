@@ -11,7 +11,7 @@
 //! The edge's zone (`--dns-zone`, e.g. `boxes.losos.cfd`, rendered by
 //! [`crate::zone`] and served by Knot on the edge) carries one name per box:
 //! [`box_label`] of the box's UUID. That UUID is the one-way derivative of
-//! the recovery code (`backend/src/boxid.rs`) that the box sends with its
+//! the recovery code (`backend/state-core/src/box_id.rs`) that the box sends with its
 //! payout address or coin key; the edge has it from its market store. The
 //! name is published only while buyers can pay the box: a USDC payout
 //! address its wallet signed, or a watch-only key for a coin the edge takes.
@@ -73,6 +73,9 @@
 //! reconciler reports what it finds there ([`WalletSeen`]); that never
 //! decides whether the domain is routed.
 
+mod normal;
+
+pub use normal::Normal;
 use std::collections::BTreeMap;
 use std::net::{Ipv4Addr, Ipv6Addr};
 use std::path::PathBuf;
@@ -125,26 +128,39 @@ pub const DEFAULT_DOH_URL: &str = "https://cloudflare-dns.com/dns-query";
 pub const ENS_RESOLVER: &str = "dnsname.ens.eth";
 
 /// Everything `serve --dns-zone ...` was given.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, losos_fields::Fields)]
+#[fields(
+    get(
+        zone,
+        zone_file,
+        nameservers,
+        hostmaster,
+        ipv4,
+        ipv6,
+        doh_url,
+        public_domain
+    ),
+    build
+)]
 pub struct DomainsOpts {
     /// `domains.json`.
-    pub state_file: String,
+    state_file: String,
     /// The zone the edge is authoritative for, no trailing dot.
-    pub zone: String,
+    zone: String,
     /// Where the rendered zone file goes; Knot loads it from there.
-    pub zone_file: String,
+    zone_file: String,
     /// The zone's NS names, no trailing dot. A name inside the zone gets the
     /// edge's addresses as glue.
-    pub nameservers: Vec<String>,
+    nameservers: Vec<String>,
     /// SOA RNAME as a domain (`hostmaster.boxes.losos.cfd`).
-    pub hostmaster: String,
+    hostmaster: String,
     /// The edge's public addresses: what every box name resolves to.
-    pub ipv4: Vec<Ipv4Addr>,
-    pub ipv6: Vec<Ipv6Addr>,
+    ipv4: Vec<Ipv4Addr>,
+    ipv6: Vec<Ipv6Addr>,
     /// DNS-over-HTTPS (JSON) endpoint used to look the owner's records up.
-    pub doh_url: String,
+    doh_url: String,
     /// The edge's own apex. Nobody may claim a name under it or the zone.
-    pub public_domain: String,
+    public_domain: String,
 }
 
 impl DomainsOpts {
@@ -223,66 +239,6 @@ pub fn box_names(
     names
 }
 
-/// Lowercase, strip one trailing dot, and check `s` is a hostname a stranger
-/// may route here: ASCII letters, digits and hyphens (an internationalised
-/// name in its `xn--` form), at least two labels, no label over 63, 253 in
-/// all, a top-level label that is not all digits (no IP addresses), and
-/// nothing under the edge's own names.
-///
-/// # Errors
-/// A sentence for the owner.
-pub fn normalize_domain(raw: &str, opts: &DomainsOpts) -> Result<String, DomainError> {
-    let s = raw.trim().to_ascii_lowercase();
-    let s = s.strip_suffix('.').unwrap_or(&s).to_string();
-    if s.is_empty() {
-        return Err(DomainError::Invalid("type a domain name"));
-    }
-    if !s.is_ascii() {
-        return Err(DomainError::Invalid(
-            "write an internationalised name in its xn-- form",
-        ));
-    }
-    if s.len() > 253 {
-        return Err(DomainError::Invalid(
-            "that name is longer than 253 characters",
-        ));
-    }
-    let labels: Vec<&str> = s.split('.').collect();
-    if labels.len() < 2 {
-        return Err(DomainError::Invalid(
-            "use a full domain name, such as cloud.example.org",
-        ));
-    }
-    for label in &labels {
-        let ok = !label.is_empty()
-            && label.len() <= 63
-            && !label.starts_with('-')
-            && !label.ends_with('-')
-            && label
-                .bytes()
-                .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'-');
-        if !ok {
-            return Err(DomainError::Invalid(
-                "a domain name has only letters, digits, hyphens and dots",
-            ));
-        }
-    }
-    if labels
-        .last()
-        .is_some_and(|tld| tld.bytes().all(|b| b.is_ascii_digit()))
-    {
-        return Err(DomainError::Invalid("an IP address is not a domain name"));
-    }
-    for own in [&opts.public_domain, &opts.zone] {
-        if !own.is_empty() && (s == **own || s.ends_with(&format!(".{own}"))) {
-            return Err(DomainError::Invalid(
-                "that name belongs to the edge; use a domain of your own",
-            ));
-        }
-    }
-    Ok(s)
-}
-
 /// Why a claim is not live, as the owner should read it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -323,40 +279,42 @@ pub enum WalletSeen {
 }
 
 /// A box's wallet, bound to its names.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, losos_fields::Fields)]
+#[fields(get(address))]
 pub struct WalletBinding {
     /// `0x` + 40 lowercase hex.
-    pub address: String,
+    address: String,
     /// The `personal_sign` of [`wallet_message`] that let the edge publish it.
-    pub signature: String,
-    pub bound_at: u64,
+    signature: String,
+    bound_at: u64,
 }
 
 /// One box's claim on one domain.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, losos_fields::Fields)]
+#[fields(get(domain, tenant, checked_at), set(checked_at))]
 pub struct Claim {
-    pub domain: String,
+    domain: String,
     /// The tenant (appliance id) that made the claim.
-    pub tenant: String,
-    pub created_at: u64,
+    tenant: String,
+    created_at: u64,
     #[serde(default)]
-    pub checked_at: Option<u64>,
+    checked_at: Option<u64>,
     /// Set while the domain is live (routed). Cleared when it lapses.
     #[serde(default)]
-    pub verified_at: Option<u64>,
+    verified_at: Option<u64>,
     /// Failed checks in a row since the domain went live.
     #[serde(default)]
-    pub failures: u32,
+    failures: u32,
     #[serde(default)]
-    pub txt_found: bool,
+    txt_found: bool,
     #[serde(default)]
-    pub points_here: bool,
+    points_here: bool,
     #[serde(default)]
-    pub problem: Option<Problem>,
+    problem: Option<Problem>,
     /// The wallet record at the domain, looked up while the box has a
     /// wallet bound; `None` otherwise.
     #[serde(default)]
-    pub wallet: Option<WalletSeen>,
+    wallet: Option<WalletSeen>,
 }
 
 impl Claim {
@@ -383,14 +341,15 @@ impl Claim {
 /// nothing to a buyer: a wallet finds the name only through a resolver that
 /// validates it from the DNS root, which needs the parent zone to delegate
 /// this zone and publish its DS.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, losos_fields::Fields)]
+#[fields(get(names), build)]
 pub struct Published {
     /// The address the lookup looked for.
-    pub address: String,
-    pub checked_at: u64,
+    address: String,
+    checked_at: u64,
     /// Each name the lookup got an answer for. A name whose lookup failed
     /// is left out and looked up again.
-    pub names: BTreeMap<String, WalletSeen>,
+    names: BTreeMap<String, WalletSeen>,
 }
 
 impl Published {
@@ -417,23 +376,25 @@ impl Published {
 }
 
 /// Everything persisted in `domains.json`.
-#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, losos_fields::Fields)]
+#[fields(get, edit(claims, published))]
 pub struct DomainsState {
     #[serde(default)]
-    pub claims: Vec<Claim>,
+    claims: Vec<Claim>,
     /// Bound wallets, by tenant.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
-    pub wallets: BTreeMap<String, WalletBinding>,
+    wallets: BTreeMap<String, WalletBinding>,
     /// What public DNS shows of each bound box's names, by tenant.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
-    pub published: BTreeMap<String, Published>,
+    published: BTreeMap<String, Published>,
 }
 
 /// A box buyers can pay, reduced to the two facts this module uses.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, losos_fields::Fields)]
+#[fields(get(box_uuid))]
 pub struct Vouched {
-    pub box_uuid: String,
-    pub tenant: String,
+    box_uuid: String,
+    tenant: String,
 }
 
 impl Vouched {
@@ -441,7 +402,7 @@ impl Vouched {
     /// other) that sent a well-formed box UUID.
     #[must_use]
     pub fn from_seller(tenant: &str, seller: Option<&crate::market::Seller>) -> Option<Self> {
-        let uuid = seller?.box_uuid.as_deref()?;
+        let uuid = seller?.box_uuid().as_deref()?;
         crate::market::valid_box_uuid(uuid).then(|| Self {
             box_uuid: uuid.to_string(),
             tenant: tenant.to_string(),
@@ -454,17 +415,18 @@ impl Vouched {
 pub type NamedAnswers = (Vec<(String, u16, String)>, bool);
 
 /// What one DNS-over-HTTPS round found for a claim.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, losos_fields::Fields)]
+#[fields(set(wallet), build)]
 pub struct Observed {
     /// TXT strings at `_losos-challenge.<domain>`, or why the lookup failed.
-    pub txt: Result<Vec<String>, String>,
+    txt: Result<Vec<String>, String>,
     /// `(type, data)` answers for the domain's A and AAAA queries, CNAME
     /// steps included, or why a lookup failed.
-    pub addrs: Result<Vec<(u16, String)>, String>,
+    addrs: Result<Vec<(u16, String)>, String>,
     /// TXT answers for the domain itself, as `(name, type, data)`, and
     /// whether the resolver validated them (DNSSEC's AD bit). `None` when
     /// the box has no wallet bound and nothing was asked.
-    pub wallet: Option<Result<NamedAnswers, String>>,
+    wallet: Option<Result<NamedAnswers, String>>,
 }
 
 /// The pure half of a check: given what DNS said, the claim's next state.
@@ -723,63 +685,64 @@ impl From<serde_json::Error> for DomainError {
 /// One domain as its own box sees it, `live` or `waiting`.
 #[derive(Debug, Clone, Serialize, PartialEq, Eq)]
 pub struct DomainView {
-    pub domain: String,
-    pub status: State,
+    domain: String,
+    status: State,
     /// `_losos-challenge.<domain>`.
-    pub txt_name: String,
+    txt_name: String,
     /// The TXT value to publish; `None` while buyers cannot pay the box,
     /// since the token is made from its UUID.
-    pub txt_value: Option<String>,
-    pub txt_found: bool,
-    pub points_here: bool,
-    pub problem: Option<Problem>,
-    pub checked_at: Option<u64>,
-    pub verified_at: Option<u64>,
+    txt_value: Option<String>,
+    txt_found: bool,
+    points_here: bool,
+    problem: Option<Problem>,
+    checked_at: Option<u64>,
+    verified_at: Option<u64>,
     /// The wallet record at the domain, while a wallet is bound.
-    pub wallet: Option<WalletSeen>,
+    wallet: Option<WalletSeen>,
 }
 
 /// The box's bound wallet as its owner sees it.
 #[derive(Debug, Clone, Serialize, PartialEq, Eq)]
 pub struct WalletView {
-    pub address: String,
-    pub bound_at: u64,
+    address: String,
+    bound_at: u64,
     /// The TXT value at every name below and for the owner's own domains.
-    pub record: String,
+    record: String,
     /// What public DNS showed of each of the box's names when the edge last
     /// looked ([`Published`]); a name not looked up yet is absent.
-    pub published: BTreeMap<String, WalletSeen>,
-    pub published_at: Option<u64>,
+    published: BTreeMap<String, WalletSeen>,
+    published_at: Option<u64>,
 }
 
 /// `POST /domains/list`, and the answer to every change.
-#[derive(Debug, Clone, Serialize, PartialEq, Eq)]
+#[derive(Debug, Clone, Serialize, PartialEq, Eq, losos_fields::Fields)]
+#[fields(set(relay_pass))]
 pub struct DomainsView {
     /// Whether this box may add a domain: buyers can pay it and it sent its
     /// UUID.
-    pub eligible: bool,
+    eligible: bool,
     /// Why not, when not.
-    pub reason: Option<Problem>,
+    reason: Option<Problem>,
     /// `<label>.<zone>`: what a CNAME points at. `None` until eligible.
-    pub target: Option<String>,
+    target: Option<String>,
     /// The edge's addresses, for a domain at a zone apex, where a CNAME is
     /// not allowed.
-    pub addresses: Vec<String>,
-    pub max_domains: usize,
-    pub domains: Vec<DomainView>,
+    addresses: Vec<String>,
+    max_domains: usize,
+    domains: Vec<DomainView>,
     /// The box's relay pass, on an edge with a route table
     /// (`crate::routes`); set by the handler, never by [`view`].
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub relay_pass: Option<String>,
+    relay_pass: Option<String>,
     /// The box's id on this edge and the edge's zone: what
     /// [`wallet_message`] names.
     #[serde(rename = "box")]
-    pub box_id: String,
-    pub zone: String,
+    box_id: String,
+    zone: String,
     /// The names the edge serves for this box in its zone ([`box_names`]),
     /// which carry the wallet record while one is bound.
-    pub names: Vec<String>,
-    pub wallet: Option<WalletView>,
+    names: Vec<String>,
+    wallet: Option<WalletView>,
 }
 
 /// Build a box's view. `hostname` is the box's name on the edge. Pure.
@@ -960,8 +923,10 @@ pub fn live_routes(state: &DomainsState) -> BTreeMap<String, Vec<String>> {
 }
 
 /// The persisted store.
+#[derive(losos_fields::Fields)]
+#[fields(get(opts))]
 pub struct Domains {
-    pub opts: DomainsOpts,
+    opts: DomainsOpts,
     path: PathBuf,
     state: Mutex<DomainsState>,
 }

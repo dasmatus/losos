@@ -18,11 +18,12 @@ pub enum Field {
 }
 
 /// `field` contains `value`, letter case aside.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, losos_fields::Fields)]
+#[fields(get(value), copy(field), new)]
 #[serde(deny_unknown_fields)]
 pub struct Condition {
-    pub field: Field,
-    pub value: String,
+    field: Field,
+    value: String,
 }
 
 /// Whether every condition must hold, or one is enough.
@@ -35,24 +36,32 @@ pub enum Match {
 }
 
 /// One filter.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, losos_fields::Fields)]
+#[fields(
+    get(name, enabled, conditions, move_to, mark_read, flag),
+    copy(match_),
+    set(enabled, move_to),
+    edit(name),
+    with,
+    build
+)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct Filter {
-    pub name: String,
+    name: String,
     #[serde(default = "yes")]
-    pub enabled: bool,
+    enabled: bool,
     #[serde(default, rename = "match")]
-    pub match_: Match,
-    pub conditions: Vec<Condition>,
+    match_: Match,
+    conditions: Vec<Condition>,
     /// The folder the message goes to, by id; `None` leaves it in the
     /// inbox. The bin is a folder like any other, which is how a filter
     /// deletes.
     #[serde(default)]
-    pub move_to: Option<String>,
+    move_to: Option<String>,
     #[serde(default)]
-    pub mark_read: bool,
+    mark_read: bool,
     #[serde(default)]
-    pub flag: bool,
+    flag: bool,
 }
 
 impl Filter {

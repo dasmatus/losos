@@ -7,21 +7,22 @@ use core::fmt;
 use serde::{Deserialize, Serialize};
 
 /// A seal as the browser made it, every byte field in base64url.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, losos_fields::Fields)]
+#[fields(get(credential_id))]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct Seal {
     /// The format; only 1 so far.
-    pub version: u32,
+    version: u32,
     /// The host the passkey belongs to: a passkey works on one host only.
-    pub rp_id: String,
+    rp_id: String,
     /// The passkey's credential ID.
-    pub credential_id: String,
+    credential_id: String,
     /// The PRF input and HKDF salt, 32 bytes.
-    pub salt: String,
+    salt: String,
     /// AES-GCM's nonce, 12 bytes.
-    pub iv: String,
+    iv: String,
     /// The sealed key and its tag.
-    pub ciphertext: String,
+    ciphertext: String,
 }
 
 /// A field that is not what a browser of ours sends.

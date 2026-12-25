@@ -68,16 +68,10 @@ fn a_repeated_shared_string_is_charged_each_time() {
         cells: r#"<c r="A1" t="s"><v>0</v></c><c r="B1" t="s"><v>0</v></c>"#,
         targets: &["worksheets/a.xml"],
     };
-    let mut budget = Budget {
-        text: 20,
-        ..Budget::default()
-    };
-    assert_eq!(book.read(&mut budget).unwrap()[0].headers.len(), 2);
-    assert_eq!(budget.text, 0);
-    let refused = book.refused(Budget {
-        text: 19,
-        ..Budget::default()
-    });
+    let mut budget = Budget::default().with_text(20);
+    assert_eq!(book.read(&mut budget).unwrap()[0].headers().len(), 2);
+    assert_eq!(budget.text(), 0);
+    let refused = book.refused(Budget::default().with_text(19));
     assert!(refused.contains("too much text"), "{refused}");
 }
 
@@ -88,26 +82,14 @@ fn all_sheets_share_one_budget() {
         cells: r#"<c r="A1"><v>1</v></c><c r="B1"><f>A1</f><v>1</v></c>"#,
         targets: &["worksheets/a.xml", "worksheets/b.xml"],
     };
-    let mut budget = Budget {
-        cells: 4,
-        ..Budget::default()
-    };
+    let mut budget = Budget::default().with_cells(4);
     assert_eq!(book.read(&mut budget).unwrap().len(), 2);
-    let unpacked = Budget::default().unpacked - budget.unpacked;
-    let refused = book.refused(Budget {
-        cells: 3,
-        ..Budget::default()
-    });
+    let unpacked = Budget::default().unpacked() - budget.unpacked();
+    let refused = book.refused(Budget::default().with_cells(3));
     assert!(refused.contains("too many cells"), "{refused}");
-    let refused = book.refused(Budget {
-        unpacked: unpacked - 1,
-        ..Budget::default()
-    });
+    let refused = book.refused(Budget::default().with_unpacked(unpacked - 1));
     assert!(refused.contains("unpacks"), "{refused}");
-    let refused = book.refused(Budget {
-        text: 3,
-        ..Budget::default()
-    });
+    let refused = book.refused(Budget::default().with_text(3));
     assert!(refused.contains("too much text"), "{refused}");
 }
 

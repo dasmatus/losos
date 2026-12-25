@@ -13,32 +13,33 @@ pub(super) fn comments_open_one_topic_per_reference() {
             None,
         )
         .unwrap();
-    assert_eq!(t.category, Builtin::BlogComments.slug());
+    assert_eq!(*t.category(), Builtin::BlogComments.slug());
     let (t2, second) = s
         .comment(&owner(), "blog:matus/hello", "ignored", "", "Thanks", None)
         .unwrap();
-    assert_eq!(t.id, t2.id);
-    assert_ne!(first.id, second.id);
-    assert_eq!(t2.url.as_deref(), Some("https://box/blog/matus/hello"));
+    assert_eq!(t.id(), t2.id());
+    assert_ne!(first.id(), second.id());
+    assert_eq!(t2.url().as_deref(), Some("https://box/blog/matus/hello"));
     // A reply from another server arrives once, however often it is sent.
-    let remote = Person {
-        name: "@ana@social.example".into(),
-        admin: false,
-    };
+    let remote = Person::build()
+        .name("@ana@social.example".into())
+        .admin(false)
+        .done();
     let (_, r1) = s
         .comment(&remote, "blog:matus/hello", "", "", "Hi", Some(ana_note()))
         .unwrap();
     let (_, r2) = s
         .comment(&remote, "blog:matus/hello", "", "", "Hi", Some(ana_note()))
         .unwrap();
-    assert_eq!(r1.id, r2.id);
+    assert_eq!(r1.id(), r2.id());
     // Only the actor whose signature brought the note may delete it, not
     // another account on the same server.
-    s.delete_remote(ana_note().note, "https://social.example/users/mallory")
+    s.delete_remote(ana_note().note(), "https://social.example/users/mallory")
         .unwrap();
-    assert!(s.post(r1.id).is_ok());
-    s.delete_remote(ana_note().note, ana_note().actor).unwrap();
-    assert!(s.post(r1.id).is_err());
+    assert!(s.post(r1.id()).is_ok());
+    s.delete_remote(ana_note().note(), ana_note().actor())
+        .unwrap();
+    assert!(s.post(r1.id()).is_err());
 }
 
 #[test]
@@ -48,23 +49,23 @@ pub(super) fn publishing_picks_a_free_address_and_rewrites_in_place() {
         .publish(&eva(), None, "Hello, světe!", "", "# Hi")
         .unwrap();
     assert!(fresh);
-    assert_eq!(a.slug, "hello-svete");
+    assert_eq!(*a.slug(), "hello-svete");
     let (b, _) = s.publish(&eva(), None, "Hello světe", "", "again").unwrap();
-    assert_eq!(b.slug, "hello-svete-2");
+    assert_eq!(*b.slug(), "hello-svete-2");
     let (c, fresh) = s
         .publish(&eva(), Some("hello-svete"), "Hello", "short", "changed")
         .unwrap();
     assert!(!fresh);
-    assert_eq!((c.id, c.summary.as_str()), (a.id, "short"));
-    assert!(c.updated.is_some());
+    assert_eq!((c.id(), c.summary().as_str()), (a.id(), "short"));
+    assert!(c.updated().is_some());
     assert_eq!(s.article_count("eva").unwrap(), 2);
     assert!(matches!(
         s.publish(&eva(), Some("Bad Slug"), "x", "", "y"),
         Err(Error::Invalid(_))
     ));
     assert_eq!(
-        s.unpublish(&owner(), "eva", "hello-svete-2").unwrap().id,
-        b.id
+        s.unpublish(&owner(), "eva", "hello-svete-2").unwrap().id(),
+        b.id()
     );
     assert_eq!(s.bloggers().unwrap()[0].0, "eva");
 }
@@ -84,9 +85,9 @@ pub(super) fn deliveries_back_off_and_give_up() {
     .unwrap();
     let due = s.due(10).unwrap();
     assert_eq!(due.len(), 2, "one per inbox");
-    s.retry(due[0].id, 0).unwrap();
+    s.retry(due[0].id(), 0).unwrap();
     assert_eq!(s.due(10).unwrap().len(), 1);
-    s.retry(due[1].id, 12).unwrap();
+    s.retry(due[1].id(), 12).unwrap();
     assert_eq!(s.due(10).unwrap(), [] as [crate::forum::store::Delivery; 0]);
 }
 

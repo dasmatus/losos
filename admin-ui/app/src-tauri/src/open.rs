@@ -29,8 +29,8 @@ impl Open {
         let list = saved::load(boxes);
         let saved_pin = saved::pin_for(&list, url);
         let probe = client.check(url, accepted.or(saved_pin))?;
-        let kept = saved::pin_for(&list, &probe.url);
-        let changed = match (kept, probe.certificate.as_deref()) {
+        let kept = saved::pin_for(&list, probe.url());
+        let changed = match (kept, probe.certificate().as_deref()) {
             (Some(kept), Some(shown)) => !Pin::same(kept, shown),
             (Some(_), None) => true,
             (None, _) => false,
@@ -38,10 +38,10 @@ impl Open {
         if changed {
             return Err(Failure::from(Problem::new(
                 "losos::certificate_changed",
-                losos::tr!("tui.login.certChanged2", url = &probe.url),
+                losos::tr!("tui.login.certChanged2", url = probe.url()),
             )));
         }
-        saved::remember(boxes, &probe.url, probe.certificate.clone())
+        saved::remember(boxes, probe.url(), probe.certificate().clone())
             .map_err(|error| Failure::new("losos::saved", error.to_string()))?;
         Ok(probe)
     }
@@ -59,11 +59,11 @@ impl Open {
         let probe = Open::check(&shared.client, &shared.boxes, url, accepted)?;
         // Every connection the page makes is checked again, by the gate.
         window.state::<Guard>().hold(window, &probe)?;
-        window.state::<Desk>().begin(Some(Place {
-            url: probe.url.clone(),
-            pin: probe.certificate,
-        }));
-        Open::navigate(window, &probe.url)
+        window.state::<Desk>().begin(Some(Place::new(
+            probe.url().clone(),
+            probe.certificate().clone(),
+        )));
+        Open::navigate(window, probe.url())
     }
 
     /// A debug build opens the box named in its environment, for a test that
@@ -78,7 +78,7 @@ impl Open {
             // Its own page first, as when a person picks a box there.
             std::thread::sleep(std::time::Duration::from_secs(3));
             let shown = window.state::<Shared>().client.probe(&url).ok();
-            let accepted = shown.and_then(|probe| probe.certificate);
+            let accepted = shown.and_then(Probe::into_certificate);
             if let Err(refused) = Open::enter(&window, &url, accepted.as_deref()) {
                 eprintln!("losos: {refused:?}");
             }

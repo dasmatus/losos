@@ -47,9 +47,10 @@ enum Can {
 }
 
 /// The disk as the client is told of it.
-#[derive(Debug, Clone, Copy)]
+#[derive(Debug, Clone, Copy, losos_fields::Fields)]
+#[fields(new)]
 pub struct Export {
-    pub bytes: u64,
+    bytes: u64,
 }
 
 /// What happens once an option is answered.

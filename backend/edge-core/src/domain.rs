@@ -12,13 +12,14 @@ use serde::Serialize;
 /// What a validating lookup of a name's HTTPS record showed. The lookup is
 /// `delv`'s, which validates from a trust anchor itself rather than believing
 /// a resolver's AD bit.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, losos_fields::Fields)]
+#[fields(get, new)]
 pub struct DomainCheck {
     /// The answer, or the proof that there is none, validated from a
     /// trust anchor.
-    pub signed: bool,
+    signed: bool,
     /// A validated HTTPS record carries an `ech=` key.
-    pub ech: bool,
+    ech: bool,
 }
 
 impl DomainCheck {

@@ -6,17 +6,13 @@ use losos_forge_core::pulls::Pushed;
 
 impl Pulls<'_> {
     pub(super) fn open(&self) -> anyhow::Result<Vec<Issue>> {
-        self.state.store.issues(
-            self.repo.id,
-            IssueFilter {
-                closed: Some(false),
-                pulls: Some(true),
-            },
-        )
+        self.state()
+            .store()
+            .issues(self.repo().id(), IssueFilter::new(Some(false), Some(true)))
     }
 
     pub(super) fn after_push(&self, changed: &[(String, String, String)]) {
-        let pushed = Pushed(changed);
+        let pushed = Pushed::new(changed);
         let open = match self.open() {
             Ok(open) => open,
             Err(error) => {
@@ -26,7 +22,7 @@ impl Pulls<'_> {
         };
         for pull in open.iter().filter(|pull| pushed.touches(pull)) {
             if let Err(error) = self.pushed_to(pushed, pull) {
-                tracing::warn!(error = ?error, number = pull.number, "could not look at a pull request after a push");
+                tracing::warn!(error = ?error, number = pull.number(), "could not look at a pull request after a push");
             }
         }
     }
@@ -34,10 +30,10 @@ impl Pulls<'_> {
     fn pushed_to(&self, pushed: Pushed<'_>, pull: &Issue) -> anyhow::Result<()> {
         let ends = self.ends(pull)?;
         if let Some((head, base)) = pushed.may_have_merged(pull, &ends) {
-            if self.state.git.is_ancestor(&self.dir(), head, base)? {
-                self.state
-                    .store
-                    .mark_merged(pull.id, base, head, base, None)?;
+            if self.state().git().is_ancestor(&self.dir(), head, base)? {
+                self.state()
+                    .store()
+                    .mark_merged(pull.id(), base, head, base, None)?;
                 self.notify("merged", pull, "");
                 return Ok(());
             }

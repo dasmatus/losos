@@ -13,7 +13,7 @@ mod delivery;
 
 /// The mesh's Docker and the market whose machines run on it.
 pub(super) struct Keeper<'a> {
-    pub(super) engine: Socket,
+    engine: Socket,
     market: &'a Market,
     opts: &'a VmOpts,
 }
@@ -26,7 +26,7 @@ impl<'a> Keeper<'a> {
         market: &'a Market,
         opts: &'a VmOpts,
     ) -> Result<Self, ApiError> {
-        let socket = st.opts.engine_socket.as_deref();
+        let socket = st.opts.engine_socket().as_deref();
         let engine = Socket::at(socket.ok_or(MarketError::Unconfigured)?)?;
         Ok(Self {
             engine,
@@ -52,7 +52,7 @@ impl<'a> Keeper<'a> {
             match Keeper::of(st, market, opts) {
                 Ok(keeper) => {
                     let windows = st.reg.compute_windows().await;
-                    Hosts(&windows).write_on(&keeper.engine).await;
+                    Hosts::new(&windows).write_on(&keeper.engine).await;
                     keeper.fulfil(pending, lapsed).await;
                     keeper.prove(unproven).await;
                 }
@@ -64,7 +64,7 @@ impl<'a> Keeper<'a> {
                 ),
             }
         }
-        if opts.domain.is_some() {
+        if opts.domain().is_some() {
             let routes = crate::config::Routes::to_machines(&market.vm_routes().await);
             if st.discovery.set_vms(routes) {
                 tracing::info!(target: Action::Market.target(), "machine routes changed");
@@ -78,14 +78,14 @@ impl<'a> Keeper<'a> {
                 Ok(()) => tracing::info!(
                     target: Action::Market.target(),
                     "started {} replica(s) of order {} on {}",
-                    order.replicas,
-                    order.order_id,
-                    order.host,
+                    order.replicas(),
+                    order.order_id(),
+                    order.host(),
                 ),
                 Err(why) => tracing::error!(
                     target: Action::Market.target(),
                     "starting machines for order {}: {why}",
-                    order.order_id,
+                    order.order_id(),
                 ),
             }
         }
@@ -109,8 +109,8 @@ impl<'a> Keeper<'a> {
     async fn start(&self, order: &VmProvision) -> Result<(), ApiError> {
         let places = self.market.place_machines(order).await?;
         let places = places.ok_or(MarketError::Invalid("the box has no free place"))?;
-        let stem = vms::stem(&order.order_id);
-        let secret = match &order.user_data {
+        let stem = vms::stem(order.order_id());
+        let secret = match order.user_data() {
             Some(text) => {
                 let labels = Label::both(&stem);
                 Some(
@@ -122,7 +122,7 @@ impl<'a> Keeper<'a> {
             None => None,
         };
         let secret = secret.as_deref().map(|id| (stem.as_str(), id));
-        let names = vms::replica_names(&order.order_id, order.replicas);
+        let names = vms::replica_names(order.order_id(), order.replicas());
         for (name, place) in names.iter().zip(places) {
             let spec = self.machine(order, name, place, secret).spec(&stem);
             match self.engine.create_service(spec).await {
@@ -130,7 +130,7 @@ impl<'a> Keeper<'a> {
                 _ => {}
             }
         }
-        Ok(self.market.mark_vm_created(&order.order_id).await?)
+        Ok(self.market.mark_vm_created(order.order_id()).await?)
     }
 
     fn machine<'b>(
@@ -140,14 +140,14 @@ impl<'a> Keeper<'a> {
         place: Place,
         secret: Option<(&'b str, &'b str)>,
     ) -> Machine<'b> {
-        Machine {
-            order,
-            shape: self.opts.shape,
-            name,
-            place,
-            secret,
-            emulate: self.opts.emulate,
-        }
+        Machine::build()
+            .order(order)
+            .shape(self.opts.shape())
+            .name(name)
+            .place(place)
+            .secret(secret)
+            .emulate(self.opts.emulate())
+            .done()
     }
 
     /// Scale every replica to nothing; whether the last one is off. Until
@@ -181,15 +181,12 @@ impl<'a> Keeper<'a> {
         orders: Vec<(String, u64)>,
     ) -> Result<Vec<(String, Vec<ReplicaStatus>)>, EngineError> {
         let label = format!("{}=true", Label::Managed.key());
-        let mut seen = Seen {
-            services: self.engine.services_labelled(&label).await?,
-            tasks: Vec::new(),
-        };
-        let ids = seen.services.iter().map(|service| service["ID"].clone());
+        let mut seen = Seen::new(self.engine.services_labelled(&label).await?, Vec::new());
+        let ids = seen.services().iter().map(|service| service["ID"].clone());
         let ids: Vec<serde_json::Value> = ids.collect();
         if !ids.is_empty() {
             let filters = serde_json::json!({ "service": ids });
-            seen.tasks = self.engine.tasks(filters).await?;
+            seen.set_tasks(self.engine.tasks(filters).await?);
         }
         let told = orders.into_iter().map(|(order_id, replicas)| {
             let names = vms::replica_names(&order_id, replicas);

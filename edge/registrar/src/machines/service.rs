@@ -50,17 +50,18 @@ impl Seconds {
 }
 
 /// One replica, ready to be made.
-#[derive(Debug, Clone, Copy)]
+#[derive(Debug, Clone, Copy, losos_fields::Fields)]
+#[fields(build)]
 pub struct Machine<'a> {
-    pub order: &'a VmProvision,
-    pub shape: Shape,
+    order: &'a VmProvision,
+    shape: Shape,
     /// The replica's name, `<stem>-<n>`: its service, volume and host name.
-    pub name: &'a str,
-    pub place: Place,
+    name: &'a str,
+    place: Place,
     /// The cloud-init secret's `(name, id)`, when the buyer gave one.
-    pub secret: Option<(&'a str, &'a str)>,
+    secret: Option<(&'a str, &'a str)>,
     /// Run in software: a test edge without KVM anywhere.
-    pub emulate: bool,
+    emulate: bool,
 }
 
 impl Machine<'_> {
@@ -71,22 +72,22 @@ impl Machine<'_> {
     }
 
     fn memory_mib(&self) -> u64 {
-        self.order.memory_mib.max(self.shape.memory_mib)
+        self.order.memory_mib().max(self.shape.memory_mib())
     }
 
     /// What the runner reads from its environment (`backend/machine`).
     fn told(&self) -> Value {
-        let source = match &self.order.source {
+        let source = match self.order.source() {
             Source::Http(from) => json!({ "http": from }),
             Source::Registry(from) => json!({ "registry": from }),
         };
         json!({
             "name": self.name,
             "source": source,
-            "cpus": self.shape.cpu,
+            "cpus": self.shape.cpu(),
             "memory_mib": self.memory_mib(),
-            "disk_gib": self.order.disk_gib,
-            "efi": self.order.efi,
+            "disk_gib": self.order.disk_gib(),
+            "efi": self.order.efi(),
             "port": self.place.box_port(),
             "emulate": self.emulate,
         })
@@ -104,7 +105,7 @@ impl Machine<'_> {
                 "Resources": self.resources(),
                 "RestartPolicy": { "Condition": "any", "Delay": Seconds::Restart.nanos() },
                 "Placement": { "Constraints": [
-                    format!("node.labels.{}=={}", Hosts::label(), self.order.host),
+                    format!("node.labels.{}=={}", Hosts::label(), self.order.host()),
                 ] },
                 "Networks": [{ "Target": "host" }],
                 "LogDriver": {
@@ -172,7 +173,7 @@ impl Machine<'_> {
         let memory = self.memory_mib() << 20;
         json!({
             "Limits": {
-                "NanoCPUs": u64::from(self.shape.cpu) * 1_000_000_000,
+                "NanoCPUs": u64::from(self.shape.cpu()) * 1_000_000_000,
                 "MemoryBytes": memory + (512 << 20),
                 "Pids": 256,
             },

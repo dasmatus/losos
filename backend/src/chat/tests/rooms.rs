@@ -11,7 +11,7 @@ fn joined_rooms_are_asked_as_the_person() {
         ["!lobby:mattbox.local"]
     );
     assert_eq!(rig.chat.joined_rooms("matus").unwrap().len(), 2);
-    rig.hs.state.lock().unwrap().down = true;
+    rig.hs.state().lock().unwrap().set_down(true);
     assert!(rig.chat.joined_rooms("eva").is_err());
     assert!(rig.chat.shared_rooms("matus", "eva").is_err());
     assert!(Chat::off().joined_rooms("eva").is_err());
@@ -24,15 +24,15 @@ fn a_repository_room_is_made_as_its_owner_with_the_git_account_in_it() {
         .chat
         .git_room(
             &person("matus", "Matúš", &["losos-admins"]),
-            &RepoRoom {
-                name: "site".into(),
-                url: "https://mattbox.local/repos/notshared/site".into(),
-                public: true,
-            },
+            &RepoRoom::build()
+                .name("site".into())
+                .url("https://mattbox.local/repos/notshared/site".into())
+                .public(true)
+                .done(),
         )
         .unwrap();
-    let s = r.hs.state.lock().unwrap();
-    let made = &s.events[&room];
+    let s = r.hs.state().lock().unwrap();
+    let made = &s.events()[&room];
     assert!(made["as"]
         .as_str()
         .unwrap()
@@ -43,28 +43,22 @@ fn a_repository_room_is_made_as_its_owner_with_the_git_account_in_it() {
         json!(["@losos-repos:mattbox.local"])
     );
     assert_eq!(
-        s.accounts.get("losos-repos").map(String::as_str),
+        s.accounts().get("losos-repos").map(String::as_str),
         Some("LosOS Repos")
     );
     assert!(s
-        .calls
+        .calls()
         .iter()
         .any(|c| c.starts_with("POST /_matrix/client/v3/rooms/")
             && c.ends_with("/join?user_id=%40losos-repos%3Amattbox.local")));
     drop(s);
 
     r.chat
-        .git_notice(
-            &room,
-            &Notice {
-                text: "hello".into(),
-                html: "<b>hello</b>".into(),
-            },
-        )
+        .git_notice(&room, &Notice::new("hello".into(), "<b>hello</b>".into()))
         .unwrap();
-    let s = r.hs.state.lock().unwrap();
+    let s = r.hs.state().lock().unwrap();
     let sent = s
-        .events
+        .events()
         .iter()
         .find(|(k, _)| k.starts_with("sent"))
         .map(|(_, v)| v)
@@ -88,9 +82,9 @@ fn an_agent_edit_replaces_the_message_it_names() {
             "hello",
         )
         .unwrap();
-    let s = r.hs.state.lock().unwrap();
+    let s = r.hs.state().lock().unwrap();
     let sent = s
-        .events
+        .events()
         .iter()
         .find(|(k, _)| k.starts_with("sent"))
         .map(|(_, v)| v)
@@ -108,11 +102,11 @@ fn an_agent_edit_replaces_the_message_it_names() {
 #[test]
 fn an_agent_message_carries_completed_tool_calls() {
     let r = rig();
-    let calls = vec![AgentToolCall {
-        id: "call-1".into(),
-        name: "search_cloud".into(),
-        arguments: r#"{"path":"Documents/Holiday","query":"ferry"}"#.into(),
-    }];
+    let calls = vec![AgentToolCall::build()
+        .id("call-1".into())
+        .name("search_cloud".into())
+        .arguments(r#"{"path":"Documents/Holiday","query":"ferry"}"#.into())
+        .done()];
     r.chat
         .agent_message_thinking(
             "!room1:mattbox.local",
@@ -123,9 +117,9 @@ fn an_agent_message_carries_completed_tool_calls() {
             &calls,
         )
         .unwrap();
-    let s = r.hs.state.lock().unwrap();
+    let s = r.hs.state().lock().unwrap();
     let sent = s
-        .events
+        .events()
         .iter()
         .find(|(k, _)| k.starts_with("sent"))
         .map(|(_, v)| v)

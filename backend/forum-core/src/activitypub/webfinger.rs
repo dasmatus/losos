@@ -24,7 +24,7 @@ impl WebFinger {
     /// The `WebFinger` document that points at `name`'s actor.
     #[must_use]
     pub fn document(origin: &str, host: &str, name: &str) -> Value {
-        let actor = Actor { origin, name };
+        let actor = Actor::new(origin, name);
         json!({
             "subject": format!("acct:{name}@{host}"),
             "aliases": [actor.id()],

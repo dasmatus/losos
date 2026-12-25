@@ -8,10 +8,11 @@ use super::token::Token;
 
 /// Where a sign-in comes from: the address, and the cookie of a browser
 /// that may be known ([`super::known_browsers`]).
-#[derive(Debug, Clone, Copy)]
+#[derive(Debug, Clone, Copy, losos_fields::Fields)]
+#[fields(new)]
 pub struct Origin<'a> {
-    pub address: &'a str,
-    pub browser: Option<&'a Token>,
+    address: &'a str,
+    browser: Option<&'a Token>,
 }
 
 impl<'a> From<&'a str> for Origin<'a> {
@@ -40,7 +41,7 @@ impl Service {
         let Origin { address, browser } = origin.into();
         let known = browser
             .filter(|browser| {
-                self.store
+                self.store()
                     .knows_browser(browser, name, now)
                     .unwrap_or(false)
             })
@@ -49,11 +50,11 @@ impl Service {
             || vec![Key::Name(name), Key::Address(address)],
             |digest| vec![Key::Browser(digest)],
         );
-        if self.throttle.banned(&keys, now) {
+        if self.throttle().banned(&keys, now) {
             Event::WhileBanned.record(name, address);
             return Err(Refusal::Banned);
         }
-        let found = self.people.with_hash(name).unwrap_or_else(|e| {
+        let found = self.people().with_hash(name).unwrap_or_else(|e| {
             tracing::error!(error = %e, "reading the people file");
             None
         });
@@ -61,7 +62,7 @@ impl Service {
             self.password_matches(found.as_ref().map(|(_, h)| h.as_str()), &secret)
         });
         if !right || found.is_none() {
-            let event = if self.throttle.fail(&keys, now) {
+            let event = if self.throttle().fail(&keys, now) {
                 Event::Banned
             } else {
                 Event::Refused
@@ -70,10 +71,10 @@ impl Service {
             return Err(Refusal::Wrong);
         }
         if let Some(digest) = &known {
-            self.throttle.succeed(Key::Browser(digest));
+            self.throttle().succeed(Key::Browser(digest));
         }
         let token = self
-            .store
+            .store()
             .begin(name, Level::OneFactor, remember, now)
             .map_err(|e| {
                 tracing::error!(error = %e, "writing a session");

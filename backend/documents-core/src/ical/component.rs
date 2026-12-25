@@ -6,10 +6,11 @@ use alloc::vec;
 use alloc::vec::Vec;
 
 /// One component: its name in upper case and its lines, `BEGIN` to `END`.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, losos_fields::Fields)]
+#[fields(get)]
 pub(super) struct Component {
-    pub(super) name: String,
-    pub(super) lines: Vec<String>,
+    name: String,
+    lines: Vec<String>,
 }
 
 impl Component {
@@ -27,7 +28,7 @@ impl Component {
         let mut depth = 0usize;
         for line in lines {
             let parsed = Line::parse(line);
-            match parsed.name.as_str() {
+            match parsed.name().as_str() {
                 "BEGIN" => {
                     depth += 1;
                     if depth == 1 {
@@ -35,7 +36,7 @@ impl Component {
                     }
                     if depth == 2 {
                         out.push(Component {
-                            name: parsed.value.trim().to_ascii_uppercase(),
+                            name: parsed.value().trim().to_ascii_uppercase(),
                             lines: vec![line.clone()],
                         });
                         continue;
@@ -73,7 +74,7 @@ impl Component {
         self.lines
             .iter()
             .map(|line| Line::parse(line))
-            .find(|line| line.name == name)
+            .find(|line| *line.name() == name)
     }
 
     /// Whether this changes one occurrence of a repeat.
@@ -88,7 +89,7 @@ impl Component {
         let mut skip = false;
         for line in &self.lines {
             let parsed = Line::parse(line);
-            match parsed.name.as_str() {
+            match parsed.name().as_str() {
                 "BEGIN" => {
                     depth += 1;
                     if depth == 2 && parsed.says("VALARM") {

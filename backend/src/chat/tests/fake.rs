@@ -6,42 +6,44 @@ use super::{Known, Shared};
 use serde_json::json;
 use std::collections::BTreeSet;
 
-#[derive(Default)]
+#[derive(Default, losos_fields::Fields)]
+#[fields(get, edit)]
 pub(in crate::chat) struct Fake {
-    pub(in crate::chat) state: Mutex<FakeState>,
+    state: Mutex<FakeState>,
 }
 
-#[derive(Default)]
+#[derive(Default, losos_fields::Fields)]
+#[fields(
+    get(accounts, tokens, events, hidden, calls, next),
+    set(down),
+    edit(accounts, tokens, events, next)
+)]
 pub(in crate::chat) struct FakeState {
-    pub(in crate::chat) accounts: HashMap<String, String>,
+    accounts: HashMap<String, String>,
     /// token -> (user, device)
-    pub(in crate::chat) tokens: HashMap<String, (String, String)>,
-    pub(in crate::chat) events: HashMap<String, Value>,
-    pub(in crate::chat) hidden: Vec<String>,
-    pub(in crate::chat) calls: Vec<String>,
-    pub(in crate::chat) next: u32,
-    pub(in crate::chat) down: bool,
+    tokens: HashMap<String, (String, String)>,
+    events: HashMap<String, Value>,
+    hidden: Vec<String>,
+    calls: Vec<String>,
+    next: u32,
+    down: bool,
 }
 
 impl FakeState {
     pub(in crate::chat) fn ok(body: Value) -> Reply {
-        Reply {
-            status: 200,
-            headers: vec![],
-            body,
-        }
+        Reply::build().status(200).headers(vec![]).body(body).done()
     }
 
     pub(in crate::chat) fn no(status: u16, code: &str) -> Reply {
-        Reply {
-            status,
-            headers: vec![],
-            body: json!({ "errcode": code }),
-        }
+        Reply::build()
+            .status(status)
+            .headers(vec![])
+            .body(json!({ "errcode": code }))
+            .done()
     }
 
     /// Accounts, devices and tokens.
-    fn accounts(&mut self, method: &str, path: &str, token: &str, body: &Value) -> Reply {
+    fn answer(&mut self, method: &str, path: &str, token: &str, body: &Value) -> Reply {
         let route = path.split('?').next().unwrap();
         match (method, route) {
             ("GET", "/_matrix/client/versions") => Self::ok(json!({"versions": ["v1.2"]})),
@@ -128,6 +130,6 @@ impl Homeserver for Shared<Fake> {
         }
         state.calls.push(format!("{method} {path}"));
         let body = body.cloned().unwrap_or(Value::Null);
-        Ok(state.accounts(method, path, token, &body))
+        Ok(state.answer(method, path, token, &body))
     }
 }

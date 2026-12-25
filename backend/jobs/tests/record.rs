@@ -7,13 +7,13 @@ struct Case;
 
 impl Case {
     fn record() -> Record {
-        let ask = Ask {
-            image: "busybox".into(),
-            vcpu: 2,
-            memory_mib: 512,
-            max_seconds: 7200,
-            command: vec![],
-        };
+        let ask = Ask::build()
+            .image("busybox".into())
+            .vcpu(2)
+            .memory_mib(512)
+            .max_seconds(7200)
+            .command(vec![])
+            .done();
         Record::new("job-1".into(), "ada".into(), "box-7".into(), ask, 100)
     }
 
@@ -43,7 +43,7 @@ fn a_job_waits_runs_and_ends() {
     assert_eq!(job.state(), State::Running);
     let end = job.look(&Case::seen("complete", Some(0)), 3900);
     assert_eq!(end, Next::End(Outcome::Done));
-    assert_eq!((job.state(), job.exit_code), (State::Done, Some(0)));
+    assert_eq!((job.state(), job.exit_code()), (State::Done, Some(0)));
     assert_eq!(job.used_vcpu_hours(9_999_999), 3);
     assert_eq!(job.look(&Case::seen("failed", Some(1)), 4000), Next::Wait);
 }
@@ -53,7 +53,7 @@ fn a_failed_job_keeps_its_exit_code() {
     let mut job = Case::record();
     let end = job.look(&Case::seen("failed", Some(3)), 200);
     assert_eq!(end, Next::End(Outcome::Failed));
-    assert_eq!(job.exit_code, Some(3));
+    assert_eq!(job.exit_code(), Some(3));
     assert_eq!(job.used_vcpu_hours(200), 1);
 }
 
@@ -118,7 +118,7 @@ fn an_owner_stops_a_job_once() {
     let mut job = Case::record();
     assert!(job.stop(150));
     assert!(!job.stop(160));
-    assert_eq!(job.outcome, Some(Outcome::Stopped));
+    assert_eq!(job.outcome(), Some(Outcome::Stopped));
     assert_eq!(job.used_vcpu_hours(150), 0);
 }
 
@@ -137,7 +137,7 @@ fn logs_are_unframed_in_order() {
     raw.extend(Case::frame(2, "err \u{1b}[31mred\n"));
     let logs = Logs::read(&raw, 1000);
     assert_eq!(
-        (logs.text.as_str(), logs.cut),
+        (logs.text().as_str(), logs.cut()),
         ("out\nerr [31mred\n", false)
     );
 }
@@ -145,7 +145,7 @@ fn logs_are_unframed_in_order() {
 #[test]
 fn logs_keep_their_end_on_a_character_boundary() {
     let logs = Logs::read(&Case::frame(1, "aaaaé!"), 2);
-    assert_eq!((logs.text.as_str(), logs.cut), ("!", true));
+    assert_eq!((logs.text().as_str(), logs.cut()), ("!", true));
     let short = Logs::read(&Case::frame(1, "whole")[..10], 100);
-    assert_eq!(short.text, "wh");
+    assert_eq!(*short.text(), "wh");
 }

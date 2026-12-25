@@ -29,26 +29,27 @@ enum Side {
 }
 
 /// What both signatures and the link's keys cover.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, losos_fields::Fields)]
+#[fields(get(hello, ciphertext), with(answer_nonce, ciphertext), build)]
 pub struct Transcript {
-    pub hello: Hello,
-    pub answer_nonce: [u8; 32],
-    pub ciphertext: KemCiphertext,
+    hello: Hello,
+    answer_nonce: [u8; 32],
+    ciphertext: KemCiphertext,
 }
 
 impl Transcript {
     fn bytes(&self, side: Side) -> Vec<u8> {
         let mut w = Writer::default();
         w.byte(side as u8);
-        w.0.extend_from_slice(&self.hello.nonce);
-        w.0.extend_from_slice(&self.answer_nonce);
-        w.bytes(self.hello.from.as_bytes());
-        w.bytes(self.hello.to.as_bytes());
-        w.bytes(&self.hello.kem.ecdh);
-        w.bytes(&self.hello.kem.mlkem);
-        w.bytes(&self.ciphertext.ecdh);
-        w.bytes(&self.ciphertext.mlkem);
-        w.0
+        w.value_mut().extend_from_slice(&self.hello.nonce());
+        w.value_mut().extend_from_slice(&self.answer_nonce);
+        w.bytes(self.hello.from().as_bytes());
+        w.bytes(self.hello.to().as_bytes());
+        w.bytes(self.hello.kem().ecdh());
+        w.bytes(self.hello.kem().mlkem());
+        w.bytes(self.ciphertext.ecdh());
+        w.bytes(self.ciphertext.mlkem());
+        w.value().clone()
     }
 
     /// One hash of the whole exchange, mixed into the link's keys.

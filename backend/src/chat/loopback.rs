@@ -10,7 +10,9 @@ use serde_json::Value;
 use super::{Asked, ChatError, Homeserver, LoginGate, Reply};
 
 /// Synapse on loopback.
-pub struct Loopback(pub String);
+#[derive(losos_fields::Fields)]
+#[fields(names(value), new)]
+pub struct Loopback(String);
 
 impl Loopback {
     /// One HTTP/1.0 exchange with the server at `addr`, of 8 MiB at most.
@@ -55,7 +57,9 @@ impl Homeserver for Loopback {
 
 /// LosOS Login on loopback, asked the question nginx asks it
 /// before every `/api/` request.
-pub struct LoginService(pub String);
+#[derive(losos_fields::Fields)]
+#[fields(names(value), new)]
+pub struct LoginService(String);
 
 impl LoginGate for LoginService {
     fn ask(&self, asked: &Asked) -> Result<SignedIn, ChatError> {

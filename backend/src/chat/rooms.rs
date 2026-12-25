@@ -39,10 +39,7 @@ impl Chat {
         // The room is made by the document's owner, whose account may not
         // exist yet on a box where no one has used chat before.
         let local = UserId::local(owner);
-        let owner = Named {
-            name: local,
-            display_name: local,
-        };
+        let owner = Named::new(local, local);
         let owner_id = self.account(&service, owner)?;
         let bot = self.office_bot(&service)?;
         service.office_room(&owner_id, &bot, (name, topic), invite)
@@ -50,10 +47,7 @@ impl Chat {
 
     /// LosOS Office's account, made the first time.
     fn office_bot(&self, service: &Service<'_>) -> Result<String, ChatError> {
-        let bot = Named {
-            name: OFFICE_BOT,
-            display_name: OFFICE_BOT_NAME,
-        };
+        let bot = Named::new(OFFICE_BOT, OFFICE_BOT_NAME);
         self.account(service, bot)
     }
 

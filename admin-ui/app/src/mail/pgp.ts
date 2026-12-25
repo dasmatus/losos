@@ -17,6 +17,8 @@
  * Mail needs it. */
 
 import type * as OpenPGP from "openpgp";
+import { ImportProblem, CannotOpen } from "./pgp-problems";
+export { ImportProblem, CannotOpen } from "./pgp-problems";
 
 type Lib = typeof OpenPGP;
 let lib: Promise<Lib> | null = null;
@@ -104,15 +106,6 @@ export async function makeKey(name: string, email: string, passphrase: string): 
   unlocked = await pgp.decryptKey({ privateKey: key, passphrase });
   changed();
   return { publicKey, lockedKey: privateKey, fingerprint: key.getFingerprint().toUpperCase() };
-}
-
-export class ImportProblem extends Error {
-  constructor(
-    readonly kind: "notPrivate" | "wrongPassphrase" | "otherAddress" | "noEncryption",
-    readonly detail = "",
-  ) {
-    super(kind);
-  }
 }
 
 /** A private key the person already has, armoured: unlocked with
@@ -355,12 +348,6 @@ export type Check =
   | { state: "good"; fingerprint: string; emails: string[] }
   | { state: "bad" }
   | { state: "unknown"; keyId: string };
-
-export class CannotOpen extends Error {
-  constructor(readonly kind: "locked" | "notForMe" | "broken") {
-    super(kind);
-  }
-}
 
 /* Bytes as a "binary string", one char per byte, so offsets found in text
  * are offsets in the bytes. */

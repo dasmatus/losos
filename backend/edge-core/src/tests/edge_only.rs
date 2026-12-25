@@ -45,6 +45,6 @@ fn t3_code_already_on_can_stay_and_can_go() {
 #[test]
 fn an_edge_in_reach_lets_t3_code_on() {
     let mut some = Edgeless::status();
-    some.reachable = true;
+    some.set_reachable(true);
     assert!(Body::Unset.change(&Body::On, &some).is_ok());
 }

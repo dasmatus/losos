@@ -26,7 +26,7 @@ impl Deletion {
     /// # Errors
     /// When the message is not there.
     pub fn mailbox_ids(resp: &Value) -> Result<Vec<String>, Refused> {
-        Fields(Answers(resp).email()?)
+        Fields::new(Answers::new(resp).email()?)
             .names("mailboxIds")
             .ok_or_else(|| Refused::odd("Email/get mailboxIds"))
     }

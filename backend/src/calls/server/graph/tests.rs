@@ -45,7 +45,7 @@ async fn sfu(mut commands: mpsc::Receiver<Command>, declined: mpsc::UnboundedSen
     while let Some(command) = commands.recv().await {
         match command {
             Command::Create { reply, .. } => {
-                let _ = reply.send(Ok((CallId(call_id().into()), false)));
+                let _ = reply.send(Ok((CallId::new(call_id().into()), false)));
             }
             Command::Decline { user, .. } => {
                 let _ = declined.send(user.to_string());
@@ -62,9 +62,7 @@ async fn ask(name: &str, query: &str) -> (u16, Value, Option<String>) {
     actix_web::rt::spawn(sfu(heard, declined));
     let state = State {
         commands,
-        resolve: Arc::new(Login {
-            server_name: "b".into(),
-        }),
+        resolve: Arc::new(Login::new("b".into())),
         rooms: Arc::new(House),
         ffmpeg: None,
         edge: None,

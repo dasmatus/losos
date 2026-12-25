@@ -88,12 +88,13 @@ impl Request {
 }
 
 /// Who asks: the volume, the box writing it and the epoch it holds.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, losos_fields::Fields)]
+#[fields(get, set(epoch), with(epoch), build)]
 pub struct Holder {
-    pub name: String,
-    pub id: String,
-    pub writer: String,
-    pub epoch: u32,
+    name: String,
+    id: String,
+    writer: String,
+    epoch: u32,
 }
 
 /// A box's answer.
@@ -132,10 +133,11 @@ pub enum Reply {
 }
 
 /// A request or a reply with the blocks that go with it.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, losos_fields::Fields)]
+#[fields(get, take, parts, new)]
 pub struct Message<Head> {
-    pub head: Head,
-    pub blocks: Vec<Block>,
+    head: Head,
+    blocks: Vec<Block>,
 }
 
 impl<Head> From<Head> for Message<Head> {

@@ -2,9 +2,6 @@
   "admin-ui/app/tests/app.browser.ts": {
     "em-dash": 1
   },
-  "admin-ui/app/tests/assert.ts": {
-    "open-field": 2
-  },
   "admin-ui/app/tests/chat-composer-server.ts": {
     "node-api": 1
   },
@@ -17,29 +14,17 @@
   "admin-ui/app/tests/features.browser.ts": {
     "em-dash": 4
   },
-  "admin-ui/app/tests/graph.unit.ts": {
-    "open-field": 2
-  },
   "admin-ui/app/tests/handbook-screens.ts": {
     "node-api": 1
   },
   "admin-ui/app/tests/harness.ts": {
     "lint-silencer": 1
   },
-  "admin-ui/app/tests/i18n.unit.ts": {
-    "open-field": 2
-  },
-  "admin-ui/app/tests/machine-images-box.ts": {
-    "open-field": 7
-  },
   "admin-ui/app/tests/manage.browser.ts": {
     "node-api": 2
   },
   "admin-ui/app/tests/notification-center.browser.ts": {
     "em-dash": 1
-  },
-  "admin-ui/app/tests/notification-owner.unit.ts": {
-    "open-field": 1
   },
   "admin-ui/app/tests/office-import.browser.ts": {
     "node-api": 1
@@ -50,20 +35,8 @@
   "admin-ui/app/tests/paper.browser.ts": {
     "node-api": 1
   },
-  "admin-ui/app/tests/ringtone.unit.ts": {
-    "open-field": 7
-  },
-  "admin-ui/app/tests/store-stub.ts": {
-    "open-field": 2
-  },
-  "admin-ui/app/tests/super-duper-secure.unit.ts": {
-    "open-field": 1
-  },
   "admin-ui/app/tests/tv.unit.ts": {
     "em-dash": 1
-  },
-  "admin-ui/app/tests/video.ts": {
-    "open-field": 7
   },
   "admin-ui/app/tests/welcome-latency.ts": {
     "node-api": 1,

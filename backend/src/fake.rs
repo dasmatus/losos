@@ -14,12 +14,14 @@ use crate::losos::Losos;
 use crate::model::State;
 use crate::overrides::Overrides;
 
+mod commits;
 mod fresh;
 mod history;
 mod quirk;
 mod store_wire;
 mod worlds;
 
+pub use commits::{FakeAppCommit, FakeCommit};
 pub use quirk::Quirk;
 
 /// What a fake grow step does to the filesystem.
@@ -32,210 +34,193 @@ pub enum GrowEffect {
 }
 
 /// A fake world: everything the commands can observe or mutate.
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, losos_fields::Fields)]
+#[fields(get, set, edit, with(apps, options_doc))]
 pub struct FakeLosos {
-    pub state: State,
+    state: State,
     /// Stands in for `overrides.nix` (see the module docs).
-    pub config: Vec<String>,
+    config: Vec<String>,
     /// Lines the rebuild would have printed.
-    pub log: Vec<String>,
-    pub job_counter: u32,
-    pub spawned: bool,
+    log: Vec<String>,
+    job_counter: u32,
+    spawned: bool,
     /// What lsblk reports (`crate::add_disk`).
-    pub disks: Vec<crate::add_disk::Probe>,
+    disks: Vec<crate::add_disk::Probe>,
     /// What wipefs finds, by disk path.
-    pub disk_sigs: std::collections::HashMap<String, Vec<String>>,
+    disk_sigs: std::collections::HashMap<String, Vec<String>>,
     /// The disks the system lives on.
-    pub system: crate::add_disk::System,
+    system: crate::add_disk::System,
     /// pvcreate/vgextend argv, in the order they ran.
-    pub add_disk_ran: Vec<Vec<String>>,
+    add_disk_ran: Vec<Vec<String>>,
     /// Unallocated extents the fake volume group reports.
-    pub vg_free_extents: u64,
+    vg_free_extents: u64,
     /// Size of the fake `/persist`, in bytes.
-    pub persist_bytes: u64,
+    persist_bytes: u64,
     /// Of that, in use: what `GET /api/storage` reports as `usedBytes`.
-    pub persist_used_bytes: u64,
+    persist_used_bytes: u64,
     /// Every grow step that was executed, in order. The ordering is the thing
     /// under test, so the fake records rather than simulates.
-    pub grow_ran: Vec<crate::grow::GrowAction>,
+    grow_ran: Vec<crate::grow::GrowAction>,
     /// What a grow step does here.
-    pub grow_effect: GrowEffect,
+    grow_effect: GrowEffect,
     /// Key file handed to `cryptsetup resize`; None models the TPM path.
-    pub luks_key_file: Option<String>,
+    luks_key_file: Option<String>,
 
     // ── The appliance recovery code ─────────────────────────────────────
     /// In-memory stand-in for `/var/secrets/losos-recovery-code`. Public so a
     /// test can seed it with [`crate::recovery::MemoryStore::with_file`] or
     /// count its `writes` to prove the code is minted exactly once.
-    pub recovery: crate::recovery::MemoryStore,
+    recovery: crate::recovery::MemoryStore,
 
     // ── Installing an app ───────────────────────────────────────────────
     /// `None` models a box built without the install job.
-    pub apps: Option<crate::apps::Config>,
-    pub app_records: Vec<crate::apps::Record>,
+    apps: Option<crate::apps::Config>,
+    app_records: Vec<crate::apps::Record>,
     /// What `save_app_source` was handed, by app.
-    pub app_sources: std::collections::BTreeMap<String, (String, Vec<(String, String)>)>,
+    app_sources: std::collections::BTreeMap<String, (String, Vec<(String, String)>)>,
     /// Every job started, in order.
-    pub app_jobs: Vec<(String, crate::apps::Action)>,
+    app_jobs: Vec<(String, crate::apps::Action)>,
     /// Apps whose job the fake reports as still running.
-    pub app_jobs_active: Vec<String>,
+    app_jobs_active: Vec<String>,
 
     // ── The market ──────────────────────────────────────────────────────
     /// Registrar answers by `METHOD path`, as `(status, body)`. A route with no
     /// entry models a box with no registrar configured.
-    pub market_routes: std::collections::BTreeMap<String, (u16, String)>,
+    market_routes: std::collections::BTreeMap<String, (u16, String)>,
     /// The edge `market_config` reports; `None`, no edge gateway.
-    pub market_config: Option<crate::market::Config>,
+    market_config: Option<crate::market::Config>,
     /// Every operation asked for, in order.
-    pub market_ops: Vec<crate::market::Op>,
+    market_ops: Vec<crate::market::Op>,
     /// The `market-escrow-key` credential's bytes, if the box has one.
-    pub escrow_seed: Option<[u8; 32]>,
+    escrow_seed: Option<[u8; 32]>,
     /// The live custom domains last handed to LosOS Cloud; `None` until the
     /// first write.
-    pub public_names: Option<Vec<String>>,
+    public_names: Option<Vec<String>>,
     /// What `public_tls` answers.
-    pub public_tls: crate::edge::PublicTls,
-    /// The last relay pass written: `None` never written, `Some(None)`
-    /// removed.
-    pub relay_pass: Option<Option<String>>,
+    public_tls: crate::edge::PublicTls,
+    /// The relay passes written, `None` for one removed.
+    relay_passes: Vec<Option<String>>,
 
     // ── Finding an edge gateway ───────────────────────────────────────────
     /// What the fake scanner last found. The default has one LAN edge in
     /// reach, so the happy path is the default and a test of the gate puts
     /// an empty scan here on purpose.
-    pub edge: crate::edge::EdgeStatus,
+    edge: crate::edge::EdgeStatus,
     /// The switches that are on (see [`Quirk`]).
-    pub quirks: std::collections::BTreeSet<Quirk>,
+    quirks: std::collections::BTreeSet<Quirk>,
     /// The registrar URL the owner last connected to (`POST /api/edge/path`).
-    pub preferred_url: Option<String>,
+    preferred_url: Option<String>,
     /// How often the status was asked for: the gate must read it on every
     /// turn-on, and a read-only command must not.
-    pub edge_asked: usize,
+    edge_asked: usize,
     /// Stands in for `user-apps.json`.
-    pub user_apps: crate::user_apps::UserApps,
+    user_apps: crate::user_apps::UserApps,
     /// Stands in for `user-apps/<id>.json`, by app id.
-    pub app_data: std::collections::BTreeMap<String, crate::user_apps::AppData>,
+    app_data: std::collections::BTreeMap<String, crate::user_apps::AppData>,
     /// Every app version, local and pushed, by sha: one object store for
     /// the box and the fake LosOS Repos, as fetching would make it.
-    pub app_commits: std::collections::BTreeMap<String, FakeAppCommit>,
+    app_commits: std::collections::BTreeMap<String, FakeAppCommit>,
     /// Each app's branch, by app id.
-    pub app_heads: std::collections::BTreeMap<String, String>,
+    app_heads: std::collections::BTreeMap<String, String>,
     /// The fake LosOS Repos's branch of each app repository, by URL.
-    pub app_remotes: std::collections::BTreeMap<String, String>,
+    app_remotes: std::collections::BTreeMap<String, String>,
     /// Every push of an app repository, by URL.
-    pub app_pushes: Vec<String>,
+    app_pushes: Vec<String>,
     // ── The pin picker ──────────────────────────────────────────────────
     /// LosOS Cloud's next answers, in order; empty is "not answering".
-    pub cloud_answers: std::collections::VecDeque<(u16, Vec<u8>)>,
+    cloud_answers: std::collections::VecDeque<(u16, Vec<u8>)>,
     /// Every request made of LosOS Cloud: `mint <user> <device>`,
     /// `list <user> <path>`, `search <user> <query>` or `arrive <user>`.
-    pub cloud_calls: Vec<String>,
+    cloud_calls: Vec<String>,
 
     // ── The option document and the configuration repository ───────────
     /// Stands in for `/etc/losos/options.json`; `None` is a box without it.
-    pub options_doc: Option<crate::options::OptionsDoc>,
+    options_doc: Option<crate::options::OptionsDoc>,
     /// Where the repository is published; `None` is the feature off.
-    pub repo: Option<crate::config_repo::RepoConfig>,
-    pub branch: String,
+    repo: Option<crate::config_repo::RepoConfig>,
+    branch: String,
     /// The local history, oldest first. A fresh fake has the installer's
     /// one commit.
-    pub commits: Vec<FakeCommit>,
+    commits: Vec<FakeCommit>,
     /// The remote branch's history, oldest first, by sha. Shas that are not
     /// in `commits` are commits made elsewhere (a push from a clone).
-    pub remote_commits: Vec<String>,
+    remote_commits: Vec<String>,
     /// What `git show <remote head>:modules/overrides.nix` prints.
-    pub remote_overrides: Option<String>,
+    remote_overrides: Option<String>,
     /// Paths a pushed commit changes besides `modules/overrides.nix`, which
     /// counts as changed whenever `remote_overrides` is set.
-    pub remote_changes: Vec<crate::config_repo::ChangedPath>,
-    pub pushed: Vec<String>,
+    remote_changes: Vec<crate::config_repo::ChangedPath>,
+    pushed: Vec<String>,
     /// Every fast-forward made, by target sha.
-    pub fast_forwarded: Vec<String>,
+    fast_forwarded: Vec<String>,
     /// LosOS Repos's answers by `field about`; one with no entry models a
     /// LosOS Repos that is not up.
-    pub git_routes: std::collections::BTreeMap<String, (u16, String)>,
+    git_routes: std::collections::BTreeMap<String, (u16, String)>,
     /// Every request made, as `field about`.
-    pub git_calls: Vec<String>,
-    pub sync_report: Option<crate::config_repo::SyncReport>,
+    git_calls: Vec<String>,
+    sync_report: Option<crate::config_repo::SyncReport>,
     /// Where the box follows the published tree from; `None` is off.
-    pub upstream: Option<crate::config_repo::Upstream>,
+    upstream: Option<crate::config_repo::Upstream>,
     /// The published branch's head; `None` models a source that cannot be
     /// reached.
-    pub upstream_head: Option<String>,
+    upstream_head: Option<String>,
     /// `upstream_base` per published commit.
-    pub upstream_bases: std::collections::HashMap<String, i64>,
+    upstream_bases: std::collections::HashMap<String, i64>,
     /// What the last follow recorded.
-    pub upstream_mark: Option<crate::config_repo::FollowMark>,
-    pub upstream_report: Option<crate::config_repo::SyncReport>,
+    upstream_mark: Option<crate::config_repo::FollowMark>,
+    upstream_report: Option<crate::config_repo::SyncReport>,
     /// Numbers the next commit the fake makes.
-    pub commit_seq: u32,
+    commit_seq: u32,
 
     // ── The mesh's configuration folder (crate::autoprovision) ─────────────
     /// Where the box keeps its mesh configuration in step; `None` is off.
-    pub mesh: Option<crate::autoprovision::Mesh>,
+    mesh: Option<crate::autoprovision::Mesh>,
     /// Every box's copy in the folder, as a gather finds it.
-    pub mesh_copies: Vec<crate::mesh_folder::MeshCopy>,
+    mesh_copies: Vec<crate::mesh_folder::MeshCopy>,
     /// This box's mesh signing key, as the credential holds it (hex seed).
-    pub mesh_key_hex: Option<String>,
+    mesh_key_hex: Option<String>,
     /// Every copy this box wrote into the folder, in order.
-    pub mesh_published: Vec<crate::mesh_folder::MeshCopy>,
-    pub mesh_mark: Option<crate::autoprovision::Mark>,
-    pub mesh_report: Option<crate::config_repo::SyncReport>,
+    mesh_published: Vec<crate::mesh_folder::MeshCopy>,
+    mesh_mark: Option<crate::autoprovision::Mark>,
+    mesh_report: Option<crate::config_repo::SyncReport>,
 
     // ── Backups and erasing the box ─────────────────────────────────────
     /// Stands in for `/var/secrets/losos-backup.json`.
-    pub backup_target: Option<crate::backup::Target>,
+    backup_target: Option<crate::backup::Target>,
     /// Every backup or restore unit started, by unit name, in order.
-    pub units_started: Vec<String>,
+    units_started: Vec<String>,
     /// Every one stopped.
-    pub units_stopped: Vec<String>,
+    units_stopped: Vec<String>,
     /// What polling any job's unit answers. Running by default.
-    pub unit_poll: crate::supervisor::Poll,
+    unit_poll: crate::supervisor::Poll,
     /// The last line of the backup log.
-    pub backup_log: String,
-    pub backup_report: Option<crate::backup::Report>,
+    backup_log: String,
+    backup_report: Option<crate::backup::Report>,
     /// Stands in for the restore unit's code file.
-    pub restore_code: Option<String>,
+    restore_code: Option<String>,
     /// What a restore staged as `overrides.nix`.
-    pub restored_overrides: Option<String>,
+    restored_overrides: Option<String>,
     /// Unix seconds; tests move it by hand.
-    pub clock: u64,
+    clock: u64,
     /// The erase countdown, 15 minutes like the default option.
-    pub grace_secs: u64,
+    grace_secs: u64,
     /// Whether the box was told to wipe and reboot.
-    pub rebooted: bool,
-    pub erase_report: Option<crate::erase::Outside>,
+    rebooted: bool,
+    erase_report: Option<crate::erase::Outside>,
 
     // ── The app store ────────────────────────────────────────────────────
     /// Stands in for `/var/lib/losos/store/store.json`.
-    pub store: crate::store::State,
+    store: crate::store::State,
     /// Canned bodies by exact URL. A URL with no entry fails like a catalogue
     /// that did not answer, which is the path the fallbacks are tested by.
-    pub store_responses: std::collections::BTreeMap<String, String>,
+    store_responses: std::collections::BTreeMap<String, String>,
     /// Every URL the store asked for, in order.
-    pub store_fetches: Vec<String>,
+    store_fetches: Vec<String>,
     /// Numbers the deterministic tokens the fake mints.
-    pub store_token_seq: u64,
+    store_token_seq: u64,
     /// What `connection_gate` answers: open on a tertiary path unless a test
     /// closes it.
-    pub gate: losos_gate::Gate,
-}
-
-/// One commit in the fake's history.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct FakeCommit {
-    pub sha: String,
-    pub subject: String,
-    pub body: String,
-}
-
-/// One app version in the fake's object store.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct FakeAppCommit {
-    pub parent: Option<String>,
-    pub files: std::collections::BTreeMap<String, String>,
-    pub subject: String,
-    pub body: String,
+    gate: losos_gate::Gate,
 }
 
 impl Default for FakeLosos {
@@ -279,7 +264,7 @@ impl Losos for FakeLosos {
     }
 
     fn rebuild_log_tail(&mut self, _job: &str) -> anyhow::Result<String> {
-        Ok(crate::supervisor::last_log_line(&self.log))
+        Ok(crate::supervisor::LogTail::last_log_line(&self.log))
     }
 
     fn next_job_id(&mut self) -> anyhow::Result<String> {
@@ -320,7 +305,7 @@ impl Losos for FakeLosos {
         match self
             .app_records
             .iter_mut()
-            .find(|r| r.release == record.release)
+            .find(|r| *r.release() == *record.release())
         {
             Some(old) => *old = record.clone(),
             None => self.app_records.push(record.clone()),
@@ -360,13 +345,13 @@ impl Losos for FakeLosos {
         let current = self
             .preferred_url
             .clone()
-            .or_else(|| self.edge.path.as_ref().map(|p| p.url.clone()));
-        self.edge.route(&crate::edge::PathRule {
-            member_of: cluster,
-            current: current.as_deref(),
-            seed: "box",
-            ..crate::edge::PathRule::default()
-        });
+            .or_else(|| self.edge.path().as_ref().map(|p| p.url().clone()));
+        self.edge.route(
+            &crate::edge::PathRule::default()
+                .with_member_of(cluster)
+                .with_current(current.as_deref())
+                .with_seed("box"),
+        );
         Ok(self.edge.clone())
     }
 
@@ -374,27 +359,27 @@ impl Losos for FakeLosos {
         if let Some(u) = url {
             let (preferred, cluster) = {
                 let edge = crate::edge::Reach::connect(&self.edge, u)?;
-                let cluster = (edge.tier == crate::edge::Tier::Secondary)
+                let cluster = (edge.tier() == crate::edge::Tier::Secondary)
                     .then(|| crate::edge::cluster_key(edge));
-                (edge.url.clone(), cluster)
+                (edge.url().clone(), cluster)
             };
-            let member_of = cluster.or_else(|| self.edge.cluster.clone());
+            let member_of = cluster.or_else(|| self.edge.cluster().clone());
             self.preferred_url = Some(preferred);
-            self.edge.route(&crate::edge::PathRule {
-                member_of: member_of.as_deref(),
-                current: Some(u),
-                seed: "box",
-                ..crate::edge::PathRule::default()
-            });
+            self.edge.route(
+                &crate::edge::PathRule::default()
+                    .with_member_of(member_of.as_deref())
+                    .with_current(Some(u))
+                    .with_seed("box"),
+            );
         } else {
             self.preferred_url = None;
-            let member_of = self.edge.cluster.clone();
-            self.edge.route(&crate::edge::PathRule {
-                member_of: member_of.as_deref(),
-                current: None,
-                seed: "box",
-                ..crate::edge::PathRule::default()
-            });
+            let member_of = self.edge.cluster().clone();
+            self.edge.route(
+                &crate::edge::PathRule::default()
+                    .with_member_of(member_of.as_deref())
+                    .with_current(None)
+                    .with_seed("box"),
+            );
         }
         Ok(self.edge.clone())
     }
@@ -423,7 +408,7 @@ impl Losos for FakeLosos {
     }
 
     fn write_relay_pass(&mut self, pass: Option<&str>) -> anyhow::Result<()> {
-        self.relay_pass = Some(pass.map(str::to_string));
+        self.relay_passes.push(pass.map(str::to_string));
         Ok(())
     }
 
@@ -495,7 +480,7 @@ impl Losos for FakeLosos {
         let mut tree = head
             .as_ref()
             .and_then(|h| self.app_commits.get(h))
-            .map_or_default(|c| c.files.clone());
+            .map_or_default(|c| c.files().clone());
         let before = tree.clone();
         for (name, text) in files {
             tree.insert(name.to_string(), text.clone());
@@ -511,9 +496,10 @@ impl Losos for FakeLosos {
 
     fn app_repo_fetch(&mut self, _id: &str, url: &str) -> anyhow::Result<Option<String>> {
         if self.quirk(Quirk::AppRemoteDown) {
-            return Err(
-                crate::config_repo::NotUp("the fake LosOS Repos is not up".to_string()).into(),
-            );
+            return Err(crate::config_repo::NotUp::new(
+                "the fake LosOS Repos is not up".to_string(),
+            )
+            .into());
         }
         Ok(self.app_remotes.get(url).cloned())
     }
@@ -536,7 +522,7 @@ impl Losos for FakeLosos {
         Ok(self
             .app_commits
             .get(rev)
-            .and_then(|c| c.files.get(path).cloned()))
+            .and_then(|c| c.files().get(path).cloned()))
     }
 
     fn app_repo_set_head(&mut self, id: &str, sha: &str) -> anyhow::Result<()> {
@@ -547,9 +533,10 @@ impl Losos for FakeLosos {
 
     fn app_repo_push(&mut self, id: &str, url: &str) -> anyhow::Result<()> {
         if self.quirk(Quirk::AppRemoteDown) {
-            return Err(
-                crate::config_repo::NotUp("the fake LosOS Repos is not up".to_string()).into(),
-            );
+            return Err(crate::config_repo::NotUp::new(
+                "the fake LosOS Repos is not up".to_string(),
+            )
+            .into());
         }
         let head = self
             .app_heads
@@ -639,10 +626,10 @@ impl Losos for FakeLosos {
     }
 
     fn config_head(&mut self) -> anyhow::Result<Option<crate::config_repo::Head>> {
-        Ok(self.commits.last().map(|c| crate::config_repo::Head {
-            sha: c.sha.clone(),
-            branch: self.branch.clone(),
-        }))
+        Ok(self
+            .commits
+            .last()
+            .map(|c| crate::config_repo::Head::new(c.sha().clone(), self.branch.clone())))
     }
 
     fn config_commit(&mut self, subject: &str, body: &str) -> anyhow::Result<Option<String>> {
@@ -656,18 +643,22 @@ impl Losos for FakeLosos {
         }
         let sha = Self::sha(self.commit_seq);
         self.commit_seq += 1;
-        self.commits.push(FakeCommit {
-            sha: sha.clone(),
-            subject: subject.to_string(),
-            body: body.to_string(),
-        });
+        self.commits.push(
+            FakeCommit::build()
+                .sha(sha.clone())
+                .subject(subject.to_string())
+                .body(body.to_string())
+                .done(),
+        );
         self.set_quirk(Quirk::Dirty, false);
         Ok(Some(sha))
     }
 
     fn config_fetch(&mut self, _url: &str, _branch: &str) -> anyhow::Result<Option<String>> {
         if self.quirk(Quirk::FetchFails) {
-            return Err(crate::config_repo::NotUp("the fake remote is not up".to_string()).into());
+            return Err(
+                crate::config_repo::NotUp::new("the fake remote is not up".to_string()).into(),
+            );
         }
         Ok(self.remote_commits.last().cloned())
     }
@@ -687,13 +678,15 @@ impl Losos for FakeLosos {
         }
         let mut commits: Vec<FakeCommit> = Vec::new();
         for sha in history {
-            match self.commits.iter().find(|c| c.sha == sha) {
+            match self.commits.iter().find(|c| *c.sha() == sha) {
                 Some(c) => commits.push(c.clone()),
-                None => commits.push(FakeCommit {
-                    sha,
-                    subject: "(pushed from a clone)".to_string(),
-                    body: String::new(),
-                }),
+                None => commits.push(
+                    FakeCommit::build()
+                        .sha(sha)
+                        .subject("(pushed from a clone)".to_string())
+                        .body(String::new())
+                        .done(),
+                ),
             }
         }
         self.commits = commits;
@@ -730,14 +723,10 @@ impl Losos for FakeLosos {
         _to: &str,
     ) -> anyhow::Result<crate::config_repo::Changes> {
         let taken = crate::config_repo::Taken::Overrides;
-        let overrides = self
-            .remote_overrides
-            .as_ref()
-            .map(|_| crate::config_repo::ChangedPath {
-                path: taken.path().to_string(),
-                mode: taken.mode().to_string(),
-            });
-        Ok(crate::config_repo::Changes(
+        let overrides = self.remote_overrides.as_ref().map(|_| {
+            crate::config_repo::ChangedPath::new(taken.path().to_string(), taken.mode().to_string())
+        });
+        Ok(crate::config_repo::Changes::new(
             overrides
                 .into_iter()
                 .chain(self.remote_changes.iter().cloned())
@@ -751,10 +740,12 @@ impl Losos for FakeLosos {
             .iter()
             .rev()
             .take(n)
-            .map(|c| crate::config_repo::LogEntry {
-                sha: c.sha.clone(),
-                when: "2026-10-07T12:00:00Z".to_string(),
-                subject: c.subject.clone(),
+            .map(|c| {
+                crate::config_repo::LogEntry::build()
+                    .sha(c.sha().clone())
+                    .when("2026-10-07T12:00:00Z".to_string())
+                    .subject(c.subject().clone())
+                    .done()
             })
             .collect())
     }
@@ -764,9 +755,10 @@ impl Losos for FakeLosos {
         self.git_calls.push(key.clone());
         match self.git_routes.get(&key) {
             Some((status, body)) => Ok((*status, body.clone())),
-            None => {
-                Err(crate::config_repo::NotUp("the fake LosOS Repos is not up".to_string()).into())
-            }
+            None => Err(crate::config_repo::NotUp::new(
+                "the fake LosOS Repos is not up".to_string(),
+            )
+            .into()),
         }
     }
 
@@ -785,7 +777,7 @@ impl Losos for FakeLosos {
 
     fn upstream_fetch(&mut self, _up: &crate::config_repo::Upstream) -> anyhow::Result<String> {
         self.upstream_head.clone().ok_or_else(|| {
-            crate::config_repo::NotUp("the fake published branch is not up".to_string()).into()
+            crate::config_repo::NotUp::new("the fake published branch is not up".to_string()).into()
         })
     }
 
@@ -809,15 +801,17 @@ impl Losos for FakeLosos {
     ) -> anyhow::Result<Option<String>> {
         let sha = Self::sha(self.commit_seq);
         self.commit_seq += 1;
-        self.commits.push(FakeCommit {
-            sha: sha.clone(),
-            subject: subject.to_string(),
-            body: body.to_string(),
-        });
-        self.upstream_mark = Some(crate::config_repo::FollowMark {
-            upstream: upstream.to_string(),
-            followed: sha.clone(),
-        });
+        self.commits.push(
+            FakeCommit::build()
+                .sha(sha.clone())
+                .subject(subject.to_string())
+                .body(body.to_string())
+                .done(),
+        );
+        self.upstream_mark = Some(crate::config_repo::FollowMark::new(
+            upstream.to_string(),
+            sha.clone(),
+        ));
         Ok(Some(sha))
     }
 
@@ -843,7 +837,7 @@ impl Losos for FakeLosos {
     ) -> anyhow::Result<Vec<crate::mesh_folder::MeshCopy>> {
         if self.quirk(Quirk::MeshDown) {
             return Err(
-                crate::config_repo::NotUp("the fake hivemind is not up".to_string()).into(),
+                crate::config_repo::NotUp::new("the fake hivemind is not up".to_string()).into(),
             );
         }
         Ok(self.mesh_copies.clone())
@@ -963,13 +957,15 @@ impl Losos for FakeLosos {
     fn save_installed(&mut self, record: &crate::store::StoreInstalled) -> anyhow::Result<()> {
         // The fake keeps the same one-file-per-record view as the box, so a
         // test can assert both documents were written.
-        self.store.installed.retain(|r| r.id != record.id);
-        self.store.installed.push(record.clone());
+        self.store
+            .installed_mut()
+            .retain(|r| *r.id() != *record.id());
+        self.store.installed_mut().push(record.clone());
         Ok(())
     }
 
     fn remove_installed(&mut self, id: &str) -> anyhow::Result<()> {
-        self.store.installed.retain(|r| r.id != id);
+        self.store.installed_mut().retain(|r| *r.id() != id);
         Ok(())
     }
 

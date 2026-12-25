@@ -130,7 +130,7 @@ impl Endpoint {
         let who = match (self.checks)(req) {
             Ok(who) => who,
             Err(refused) => {
-                Body(body).discard().await;
+                Body::new(body).discard().await;
                 return Err(refused);
             }
         };
@@ -163,7 +163,7 @@ impl Endpoint {
         body: web::Payload,
         who: Asker,
     ) -> Result<Result<Asked, Refused>, Box<HttpResponse>> {
-        let body = Body(body).read(who.body()).await.map_err(|unread| {
+        let body = Body::new(body).read(who.body()).await.map_err(|unread| {
             let code = match unread.status() {
                 StatusCode::PAYLOAD_TOO_LARGE => "tooLarge",
                 _ => "badRequest",

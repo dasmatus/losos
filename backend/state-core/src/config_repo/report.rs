@@ -5,41 +5,50 @@ use losos_states::State;
 use serde::{Deserialize, Serialize};
 
 /// The branch head of the configuration repository.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, losos_fields::Fields)]
+#[fields(get, take(sha), new)]
 pub struct Head {
     /// The commit.
-    pub sha: String,
+    sha: String,
     /// The branch it is the head of.
-    pub branch: String,
+    branch: String,
 }
 
 /// One line of `git log`.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, losos_fields::Fields)]
+#[fields(get, build)]
 pub struct LogEntry {
     /// The commit.
-    pub sha: String,
+    sha: String,
     /// RFC 3339, the committer date.
-    pub when: String,
+    when: String,
     /// The commit message's first line.
-    pub subject: String,
+    subject: String,
 }
 
 /// The outcome of the last sync, kept beside `state.json` so the pane can
 /// show it between runs and after a daemon restart.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Default)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Default, losos_fields::Fields)]
+#[fields(
+    get(state, detail, synced_at),
+    set(detail, remote_head),
+    edit(state, detail),
+    with(state, detail),
+    take(detail)
+)]
 #[serde(rename_all = "camelCase")]
 pub struct SyncReport {
     /// `ok`, `off`, `pending`, `waiting`, `kept`, `holding`, `refused`,
     /// `diverged`, `unavailable` or `error`.
-    pub state: State,
+    state: State,
     /// One sentence for the owner.
-    pub detail: String,
+    detail: String,
     /// When the sync ran, RFC 3339.
     #[serde(default)]
-    pub synced_at: Option<String>,
+    synced_at: Option<String>,
     /// The remote branch head the last sync saw, when it saw one.
     #[serde(default)]
-    pub remote_head: Option<String>,
+    remote_head: Option<String>,
 }
 
 impl SyncReport {

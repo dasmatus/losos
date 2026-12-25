@@ -10,14 +10,15 @@ use crate::config::TenantView;
 use crate::relay;
 
 /// What a pass found among the registry's boxes.
-#[derive(Default)]
+#[derive(Default, losos_fields::Fields)]
+#[fields(get, take(live))]
 pub(super) struct Tenants {
     /// The boxes to route, with their tokens.
-    pub(super) live: Vec<TenantView>,
+    live: Vec<TenantView>,
     /// Ids the whitelist no longer has, to deregister.
-    pub(super) stale: Vec<String>,
+    stale: Vec<String>,
     /// Boxes whose registry hostname disagrees with the whitelist's.
-    pub(super) rehome: Vec<(String, String)>,
+    rehome: Vec<(String, String)>,
 }
 
 impl Tenants {
@@ -31,8 +32,8 @@ impl Tenants {
             // Tenants removed from the whitelist are dropped here and pruned
             // from the registry so their tunnel service + Traefik router
             // disappear.
-            let Some(entry) = tenants.get(&v.id) else {
-                out.stale.push(v.id.clone());
+            let Some(entry) = tenants.get(v.id()) else {
+                out.stale.push(v.id().clone());
                 continue;
             };
             let hostname = entry.hostname.trim();
@@ -40,18 +41,18 @@ impl Tenants {
                 tracing::error!(
                     target: Action::Reconcile.target(),
                     "skipping tenant {}: whitelist hostname is empty",
-                    v.id,
+                    v.id(),
                 );
                 continue;
             }
-            if hostname != v.hostname {
+            if hostname != *v.hostname() {
                 tracing::warn!(
                     target: Action::Reconcile.target(),
                     "tenant {}: registry hostname {:?} disagrees with the whitelist's {hostname:?}; the whitelist wins",
-                    v.id,
-                    v.hostname,
+                    v.id(),
+                    v.hostname(),
                 );
-                out.rehome.push((v.id.clone(), hostname.to_string()));
+                out.rehome.push((v.id().clone(), hostname.to_string()));
             }
             // The on-disk secret is the single source of truth for the token,
             // so it is read here rather than carried through the registry.
@@ -61,7 +62,7 @@ impl Tenants {
                     tracing::warn!(
                         target: Action::Reconcile.target(),
                         "skipping tenant {}: cannot read token file {}: {e}",
-                        v.id,
+                        v.id(),
                         entry.token_file,
                     );
                     continue;
@@ -72,21 +73,23 @@ impl Tenants {
                 tracing::error!(
                     target: Action::Reconcile.target(),
                     "skipping tenant {}: token file {} is {fault}",
-                    v.id,
+                    v.id(),
                     entry.token_file,
                 );
                 continue;
             }
-            out.live.push(TenantView {
-                id: v.id.clone(),
-                hostname: hostname.to_string(),
-                tunnel_port: v.tunnel_port,
-                token: token.to_string(),
-                llm_port: None,
-                serve_port: None,
-                rented: Vec::new(),
-                tls: v.tls.clone(),
-            });
+            out.live.push(
+                TenantView::build()
+                    .id(v.id().clone())
+                    .hostname(hostname.to_string())
+                    .tunnel_port(v.tunnel_port())
+                    .token(token.to_string())
+                    .llm_port(None)
+                    .serve_port(None)
+                    .rented(Vec::new())
+                    .tls(v.tls().clone())
+                    .done(),
+            );
         }
         out
     }
@@ -102,44 +105,46 @@ impl Tenants {
     ) {
         let mut spoke_tokens: HashMap<String, Option<String>> = HashMap::new();
         for r in st.reg.relayed().await {
-            let fits = tenants.get(&r.via).and_then(|spoke| {
+            let fits = tenants.get(r.via()).and_then(|spoke| {
                 spoke
                     .relay_zone
                     .as_deref()
-                    .filter(|zone| relay::hostname_in_zone(&r.hostname, zone))
+                    .filter(|zone| relay::hostname_in_zone(r.hostname(), zone))
                     .map(|_| spoke)
             });
             let Some(spoke) = fits else {
                 tracing::info!(
                     target: Action::Reconcile.target(),
                     "dropping relayed {}: its spoke {} no longer relays {}",
-                    r.key,
-                    r.via,
-                    r.hostname,
+                    r.key(),
+                    r.via(),
+                    r.hostname(),
                 );
-                self.stale.push(r.key.clone());
+                self.stale.push(r.key().clone());
                 continue;
             };
-            let token = if let Some(cached) = spoke_tokens.get(&r.via) {
+            let token = if let Some(cached) = spoke_tokens.get(r.via()) {
                 cached.clone()
             } else {
-                let read = Self::spoke_token(&r.via, spoke).await;
-                spoke_tokens.insert(r.via.clone(), read.clone());
+                let read = Self::spoke_token(r.via(), spoke).await;
+                spoke_tokens.insert(r.via().clone(), read.clone());
                 read
             };
             let Some(token) = token else {
                 continue;
             };
-            self.live.push(TenantView {
-                id: r.key,
-                hostname: r.hostname,
-                tunnel_port: r.tunnel_port,
-                token,
-                llm_port: None,
-                serve_port: None,
-                rented: Vec::new(),
-                tls: r.tls,
-            });
+            self.live.push(
+                TenantView::build()
+                    .id(r.key().clone())
+                    .hostname(r.hostname().clone())
+                    .tunnel_port(r.tunnel_port())
+                    .token(token)
+                    .llm_port(None)
+                    .serve_port(None)
+                    .rented(Vec::new())
+                    .tls(r.into_tls())
+                    .done(),
+            );
         }
     }
 

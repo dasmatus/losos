@@ -7,11 +7,12 @@ use alloc::vec::Vec;
 
 /// One content line: its name (upper case), parameters (names upper case,
 /// quotes taken off) and value.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, losos_fields::Fields)]
+#[fields(get, edit(params), build)]
 pub struct Line {
-    pub name: String,
-    pub params: Vec<(String, String)>,
-    pub value: String,
+    name: String,
+    params: Vec<(String, String)>,
+    value: String,
 }
 
 impl Line {

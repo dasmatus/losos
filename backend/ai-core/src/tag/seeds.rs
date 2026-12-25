@@ -9,13 +9,13 @@ use super::{Assistant, Skill, State, TagName};
 
 impl Skill {
     fn seeded(slug: &str, display: &str, prompt: &str) -> Self {
-        Skill {
-            slug: slug.into(),
-            display: display.into(),
-            prompt: prompt.into(),
-            owner: TagName::Everyone.text().into(),
-            builtin: true,
-        }
+        Skill::build()
+            .slug(slug.into())
+            .display(display.into())
+            .prompt(prompt.into())
+            .owner(TagName::Everyone.text().into())
+            .builtin(true)
+            .done()
     }
 
     /// The LosOS skills every box sees. Deliberately few and generic: they
@@ -59,19 +59,19 @@ impl Assistant {
     /// The built-in assistant. It opts into no MCP until someone grants
     /// them, and answers on the box's default model.
     fn builtin() -> Self {
-        Assistant {
-            slug: TagName::BuiltinSlug.text().into(),
-            display: TagName::BuiltinDisplay.text().into(),
-            prompt: String::new(),
-            clearance: State::default_clearance(),
-            owner: TagName::Everyone.text().into(),
-            enabled: true,
-            minted: false,
-            mcps: Vec::new(),
-            model: String::new(),
-            color: String::new(),
-            icon: String::new(),
-        }
+        Assistant::build()
+            .slug(TagName::BuiltinSlug.text().into())
+            .display(TagName::BuiltinDisplay.text().into())
+            .prompt(String::new())
+            .clearance(State::default_clearance())
+            .owner(TagName::Everyone.text().into())
+            .enabled(true)
+            .minted(false)
+            .mcps(Vec::new())
+            .model(String::new())
+            .color(String::new())
+            .icon(String::new())
+            .done()
     }
 }
 
@@ -79,11 +79,9 @@ impl State {
     /// A fresh box's state.
     #[must_use]
     pub fn seeded() -> Self {
-        State {
-            assistants: vec![Assistant::builtin()],
-            skills: Skill::predefined(),
-            ..State::default()
-        }
+        State::default()
+            .with_assistants(vec![Assistant::builtin()])
+            .with_skills(Skill::predefined())
     }
 
     /// The state a `tag.json` holds, with the seeds it forgot. No file, or
@@ -93,43 +91,20 @@ impl State {
         let Some(mut state) = raw.and_then(State::migrated) else {
             return State::seeded();
         };
-        if !state.skills.iter().any(|skill| skill.builtin) {
-            state.skills.splice(0..0, Skill::predefined());
+        if !state.skills().iter().any(Skill::builtin) {
+            state.skills_mut().splice(0..0, Skill::predefined());
         }
         let builtin = TagName::BuiltinSlug.text();
-        if !state.assistants.iter().any(|known| known.slug == builtin) {
-            state.assistants.push(Assistant::builtin());
+        if !state
+            .assistants()
+            .iter()
+            .any(|known| *known.slug() == builtin)
+        {
+            state.assistants_mut().push(Assistant::builtin());
         }
         state
     }
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn a_fresh_state_carries_the_builtin_and_the_seeds() {
-        for raw in [None, Some("not json"), Some("{}")] {
-            let state = State::opened(raw);
-            let builtin = &state.assistants[0];
-            assert_eq!(
-                (builtin.slug.as_str(), builtin.display.as_str()),
-                ("losos-tag", "LosOS Tag")
-            );
-            assert_eq!(builtin.clearance, State::default_clearance());
-            assert!(builtin.enabled);
-            assert!(state.skills.iter().all(|skill| skill.builtin));
-            assert_eq!(state.skills, Skill::predefined());
-        }
-    }
-
-    #[test]
-    fn the_seeds_come_in_front_of_a_persons_own_skills() {
-        let kept = r#"{"skills":[{"slug":"mine","display":"Mine","prompt":"p","owner":"eva"}]}"#;
-        let state = State::opened(Some(kept));
-        assert_eq!(state.skills.len(), Skill::predefined().len() + 1);
-        assert_eq!(state.skills[0].slug, "find");
-        assert_eq!(state.skills.last().unwrap().slug, "mine");
-    }
-}
+mod tests;

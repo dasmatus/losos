@@ -22,10 +22,10 @@ impl Courier {
     }
 
     fn refusal(status: u16, code: &str, message: &str) -> Answer {
-        Answer {
+        Answer::new(
             status,
-            body: serde_json::json!({ "error": message, "code": code }),
-        }
+            serde_json::json!({ "error": message, "code": code }),
+        )
     }
 }
 

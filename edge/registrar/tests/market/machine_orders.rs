@@ -12,7 +12,7 @@ use super::{auth, list, order, parse, pay_order, ready_seller, with};
 #[tokio::test]
 async fn only_a_box_that_hosts_machines_can_list_them() {
     let rig = Rig::start("vm-list-gate", 1 << 30).await;
-    let edge = &rig.edge;
+    let edge = rig.edge();
     ready_seller(edge).await;
 
     rig.join(false).await;
@@ -40,12 +40,12 @@ async fn only_a_box_that_hosts_machines_can_list_them() {
 /// buyer's cloud-init as a secret, and with none of the box's own powers.
 fn replicas_made(engine: &EngineStub, stem: &str) {
     let state = engine.state();
-    assert_eq!(state.secrets.len(), 1);
-    assert_eq!(state.secrets[0]["Name"], stem);
+    assert_eq!(state.secrets().len(), 1);
+    assert_eq!(state.secrets()[0]["Name"], stem);
     // Two nodes say they are the seller's box; the edge named the real one.
-    let named = |node: usize| state.nodes[node]["Spec"]["Labels"]["losos.appliance"].clone();
+    let named = |node: usize| state.nodes()[node]["Spec"]["Labels"]["losos.appliance"].clone();
     assert_eq!((named(0), named(1)), (json!("seller-box"), Value::Null));
-    let made = &state.services;
+    let made = state.services();
     assert_eq!(made.len(), 2);
     for (n, spec) in made.iter().enumerate() {
         assert_eq!(spec["Name"], format!("{stem}-{n}").as_str());
@@ -69,7 +69,7 @@ fn replicas_made(engine: &EngineStub, stem: &str) {
 #[tokio::test]
 async fn a_machine_order_is_split_in_half_and_becomes_replicas_on_the_hosting_box() {
     let rig = Rig::start("vm-order", 1 << 30).await;
-    let edge = &rig.edge;
+    let edge = rig.edge();
     let seller = ready_seller(edge).await;
     rig.join(true).await;
     let (status, body) = list(edge, "vm", 900, 4).await;
@@ -104,7 +104,7 @@ async fn a_machine_order_is_split_in_half_and_becomes_replicas_on_the_hosting_bo
     assert_eq!(checkout["stablecoin"]["gross"], "18000000");
     assert_eq!(checkout["stablecoin"]["fee"], "9000000");
     let order_id = checkout["order_id"].as_str().expect("order id");
-    pay_order(edge, &rig.net, &checkout, &seller, 1).await;
+    pay_order(edge, rig.net(), &checkout, &seller, 1).await;
 
     let account = rig.made().await;
     let vm = &account["purchases"][0]["vm"];
@@ -114,23 +114,23 @@ async fn a_machine_order_is_split_in_half_and_becomes_replicas_on_the_hosting_bo
     let host = format!("{stem}.{}", Rig::domain());
     assert_eq!(vm["address"], format!("https://{host}").as_str());
     assert_eq!(account["entitlements"]["vm_replicas"], 2);
-    replicas_made(&rig.engine, &stem);
+    replicas_made(rig.engine(), &stem);
     published(&rig, &host).await;
     seen_by_its_buyer(&rig, order_id).await;
 
     // Created once.
-    let writes = rig.engine.writes();
+    let writes = rig.engine().writes();
     tokio::time::sleep(Duration::from_millis(300)).await;
-    assert_eq!(rig.engine.writes(), writes);
+    assert_eq!(rig.engine().writes(), writes);
     rig.end().await;
 }
 
 /// Traefik is pointed at the edge's end of each replica's tunnel.
 async fn published(rig: &Rig, host: &str) {
     let rule = format!("Host(`{host}`)");
-    let on = || rig.edge.traefik_yaml().is_some_and(|d| d.contains(&rule));
-    assert!(rig.edge.wait_for(on).await);
-    let routes = rig.edge.traefik_yaml().expect("the machine's route");
+    let on = || rig.edge().traefik_yaml().is_some_and(|d| d.contains(&rule));
+    assert!(rig.edge().wait_for(on).await);
+    let routes = rig.edge().traefik_yaml().expect("the machine's route");
     for port in [24000, 24001] {
         assert!(
             routes.contains(&format!("http://127.0.0.1:{port}")),
@@ -141,7 +141,7 @@ async fn published(rig: &Rig, host: &str) {
 
 /// The buyer sees each replica; the seller sees none.
 async fn seen_by_its_buyer(rig: &Rig, order_id: &str) {
-    let ask = |id, token| rig.edge.post("/market/vms/status", auth(id, token));
+    let ask = |id, token| rig.edge().post("/market/vms/status", auth(id, token));
     let (status, body) = ask("buyer-box", OTHER_TOKEN).await;
     assert_eq!(status, 200, "{body}");
     let view = parse(&body);

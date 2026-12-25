@@ -33,7 +33,7 @@ async fn every_field_has_a_route_and_every_route_a_field() {
     let mut asked: Vec<_> = schema
         .routes()
         .iter()
-        .map(|(_, route)| (route.method.clone(), route.pattern.clone()))
+        .map(|(_, route)| (route.method().clone(), route.pattern().clone()))
         .collect();
     let mut answered: Vec<_> = Route::all()
         .map(Route::spelled)
@@ -88,12 +88,9 @@ async fn the_real_answers_hold_everything_the_schema_promises() {
 #[actix_web::test]
 async fn lists_come_a_page_at_a_time() {
     let r = rig();
-    let ana = Person {
-        name: "ana".into(),
-        admin: false,
-    };
+    let ana = Person::build().name("ana".into()).admin(false).done();
     let topic = r.forum.store.start_topic(&ana, "general", "Long", "0");
-    let id = topic.unwrap().id;
+    let id = topic.unwrap().id();
     for n in 1..=30 {
         r.forum.store.reply(&ana, id, &n.to_string()).unwrap();
     }

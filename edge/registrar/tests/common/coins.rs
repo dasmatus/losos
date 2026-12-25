@@ -77,9 +77,9 @@ pub async fn start_coin_edge(
         &[("seller-box", false)],
         None,
         move |opts, _| {
-            let market = opts.market.as_mut().expect("market on");
-            market.usdc.price_sources = prices;
-            market.usdc.releaser_file = None;
+            let market = opts.market_mut().as_mut().expect("market on");
+            market.usdc_mut().set_price_sources(prices);
+            market.usdc_mut().set_releaser_file(None);
             coin(market);
         },
     )

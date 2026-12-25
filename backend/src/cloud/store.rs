@@ -31,56 +31,60 @@ use std::sync::{Mutex, PoisonError};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 mod commit;
+mod favourites;
 mod opening;
 pub(crate) use commit::Commit;
 
 /// One file or folder.
-#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize)]
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, losos_fields::Fields)]
+#[fields(get, take(etag), build)]
 #[serde(rename_all = "camelCase")]
 pub struct Entry {
-    pub id: i64,
+    id: i64,
     #[serde(skip)]
-    pub owner: String,
+    owner: String,
     /// Relative to the owner's root, `/`-separated, no leading slash; the
     /// root itself is the empty string.
-    pub path: String,
-    pub name: String,
-    pub dir: bool,
-    pub size: u64,
+    path: String,
+    name: String,
+    dir: bool,
+    size: u64,
     /// Seconds since the epoch.
-    pub mtime: i64,
-    pub etag: String,
-    pub mime: String,
+    mtime: i64,
+    etag: String,
+    mime: String,
     /// `SHA1:<hex>` for files written through the store.
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub checksum: Option<String>,
-    pub favorite: bool,
+    checksum: Option<String>,
+    favorite: bool,
 }
 
 /// A file or folder in the trash bin.
-#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize)]
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, losos_fields::Fields)]
+#[fields(get)]
 #[serde(rename_all = "camelCase")]
 pub struct Trashed {
-    pub id: i64,
+    id: i64,
     /// Where it was, relative to the owner's root.
-    pub original: String,
-    pub name: String,
-    pub dir: bool,
-    pub size: u64,
-    pub deleted: i64,
+    original: String,
+    name: String,
+    dir: bool,
+    size: u64,
+    deleted: i64,
     /// Its name inside `<owner>/trash/`.
     #[serde(skip)]
-    pub stored: String,
+    stored: String,
 }
 
 /// An earlier content of a file.
-#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize)]
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, losos_fields::Fields)]
+#[fields(get(mtime, size))]
 #[serde(rename_all = "camelCase")]
 pub struct Version {
     /// The mtime the content had, which is also its name on disk.
-    pub mtime: i64,
-    pub size: u64,
-    pub file: i64,
+    mtime: i64,
+    size: u64,
+    file: i64,
 }
 
 #[derive(Debug, thiserror::Error)]
@@ -122,10 +126,11 @@ pub struct Store {
 }
 
 /// What a write did.
-#[derive(Debug)]
+#[derive(Debug, losos_fields::Fields)]
+#[fields(get(entry), parts)]
 pub struct Written {
-    pub entry: Entry,
-    pub created: bool,
+    entry: Entry,
+    created: bool,
 }
 
 fn now() -> i64 {
@@ -576,32 +581,6 @@ impl Store {
         Ok(out)
     }
 
-    pub(crate) fn favorites(&self, owner: &str) -> Result<Vec<Entry>> {
-        let db = self.db.lock().unwrap_or_else(PoisonError::into_inner);
-        let mut stmt = db.prepare(&format!(
-            "SELECT {COLUMNS} FROM files f JOIN favorites v ON v.file = f.id AND v.owner = f.owner WHERE f.owner = ?1 ORDER BY f.dir DESC, f.name COLLATE NOCASE"
-        ))?;
-        let rows = stmt.query_map(params![owner], row_entry)?;
-        Ok(rows.collect::<losos_db::Result<_>>()?)
-    }
-
-    pub(crate) fn set_favorite(&self, owner: &str, path: &str, on: bool) -> Result<Entry> {
-        let db = self.db.lock().unwrap_or_else(PoisonError::into_inner);
-        let e = get(&db, owner, path)?.ok_or(StoreError::NotFound)?;
-        if on {
-            db.execute(
-                "INSERT OR IGNORE INTO favorites (owner, file) VALUES (?1, ?2)",
-                params![owner, e.id],
-            )?;
-        } else {
-            db.execute(
-                "DELETE FROM favorites WHERE owner = ?1 AND file = ?2",
-                params![owner, e.id],
-            )?;
-        }
-        get(&db, owner, path)?.ok_or(StoreError::NotFound)
-    }
-
     /// New `ETag` on the entry at `path` and every folder above it, folder
     /// sizes recomputed from their children, folder mtimes set to `t`.
     fn propagate(&self, tx: &Transaction<'_>, owner: &str, path: &str, t: i64) -> Result<()> {
@@ -693,12 +672,7 @@ impl Store {
         temp: tempfile::NamedTempFile,
         how: Commit<'_>,
     ) -> Result<Written> {
-        let Commit {
-            mtime,
-            if_match,
-            if_none_match_any,
-            checksum,
-        } = how;
+        let (mtime, if_match, if_none_match_any, checksum) = how.into_parts();
         if path.is_empty() {
             return Err(StoreError::Conflict);
         }
@@ -798,10 +772,7 @@ impl Store {
             owner,
             path,
             temp,
-            Commit {
-                checksum: Some(format!("SHA1:{sum}").as_str()),
-                ..Commit::default()
-            },
+            Commit::default().with_checksum(Some(format!("SHA1:{sum}").as_str())),
         )
     }
 
@@ -897,11 +868,9 @@ impl Store {
             owner,
             &e.path,
             temp,
-            Commit {
-                mtime: Some(mtime),
-                checksum: Some(format!("SHA1:{sum}").as_str()),
-                ..Commit::default()
-            },
+            Commit::default()
+                .with_mtime(Some(mtime))
+                .with_checksum(Some(format!("SHA1:{sum}").as_str())),
         )?;
         let _ = fs::remove_file(&from);
         Ok(w.entry)
@@ -1235,11 +1204,9 @@ impl Store {
             owner,
             to,
             temp,
-            Commit {
-                mtime: Some(src.mtime),
-                checksum: src.checksum.as_deref(),
-                ..Commit::default()
-            },
+            Commit::default()
+                .with_mtime(Some(src.mtime))
+                .with_checksum(src.checksum.as_deref()),
         )
     }
 

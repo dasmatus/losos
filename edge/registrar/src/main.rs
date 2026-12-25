@@ -121,8 +121,8 @@ async fn async_main() -> ExitCode {
             }
         },
         Ok(Mode::EchKey(opts)) => match losos_registrar::ech::load_or_make(
-            std::path::Path::new(&opts.key_file),
-            &opts.public_name,
+            std::path::Path::new(opts.key_file()),
+            opts.public_name(),
         ) {
             Ok(key) => {
                 println!("{}", key.config_list_base64());

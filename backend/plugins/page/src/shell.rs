@@ -11,6 +11,8 @@
 //! that sets the page's cookie and comes back. The motion is the
 //! components' own, written as transitions and keyframes in basic.css.
 
+mod prefs;
+
 use crate::html::{el, El, Html};
 use crate::i18n::{Locale, Messages, Var};
 use crate::icons;
@@ -67,69 +69,25 @@ impl Theme {
 /// What the page's cookie remembers. It is written by `POST /basic/prefs`
 /// and handed over by nginx as `X-Losos-Basic-Prefs`, in the shape
 /// `theme=dark&lang=sk&rail=1&off=mesh.notpm`.
-#[derive(Debug, Clone, Default, PartialEq, Eq)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, losos_fields::Fields)]
+#[fields(get(rail), copy(theme, lang), set(theme, lang, rail), edit(off))]
 pub struct Prefs {
-    pub theme: Theme,
+    theme: Theme,
     /// `None` follows the browser, as the script page's "Browser language".
-    pub lang: Option<Locale>,
+    lang: Option<Locale>,
     /// The sidebar is the narrow rail of icons.
-    pub rail: bool,
+    rail: bool,
     /// Notices put away: `mesh`.
-    pub off: Vec<String>,
-}
-
-impl Prefs {
-    #[must_use]
-    pub fn parse(cookie: &str) -> Prefs {
-        let mut prefs = Prefs::default();
-        for pair in cookie.split('&') {
-            let (k, v) = pair.split_once('=').unwrap_or((pair, ""));
-            match k {
-                "theme" => prefs.theme = Theme::from_code(v).unwrap_or_default(),
-                "lang" => prefs.lang = Locale::from_code(v),
-                "rail" => prefs.rail = v == "1",
-                "off" => {
-                    prefs.off = v
-                        .split('.')
-                        .filter(|n| !n.is_empty() && n.bytes().all(|b| b.is_ascii_lowercase()))
-                        .map(str::to_string)
-                        .collect();
-                }
-                _ => {}
-            }
-        }
-        prefs
-    }
-
-    /// The cookie's value. Only letters, digits and `=&.`, so it needs no
-    /// quoting.
-    #[must_use]
-    pub fn encode(&self) -> String {
-        let mut parts = vec![format!("theme={}", self.theme.code())];
-        if let Some(lang) = self.lang {
-            parts.push(format!("lang={}", lang.code()));
-        }
-        if self.rail {
-            parts.push("rail=1".to_string());
-        }
-        if !self.off.is_empty() {
-            parts.push(format!("off={}", self.off.join(".")));
-        }
-        parts.join("&")
-    }
-
-    #[must_use]
-    pub fn is_off(&self, notice: &str) -> bool {
-        self.off.iter().any(|n| n == notice)
-    }
+    off: Vec<String>,
 }
 
 /// The built admin page's own files, read from its index.html: one
 /// stylesheet and the logo.
-#[derive(Debug, Clone, Default, PartialEq, Eq)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, losos_fields::Fields)]
+#[fields(get, edit(styles), take(styles))]
 pub struct Assets {
-    pub styles: Vec<String>,
-    pub logo: String,
+    styles: Vec<String>,
+    logo: String,
 }
 
 impl Assets {
@@ -162,26 +120,31 @@ fn attr_value(tag: &str, name: &str) -> Option<String> {
 }
 
 /// Who is signed in, as the top bar shows them.
-#[derive(Debug, Clone, Default, PartialEq, Eq)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, losos_fields::Fields)]
+#[fields(
+    get(label, tip, initial, accent, page_accent, picture, account, subtitle),
+    with(label, tip),
+    build
+)]
 pub struct Person {
-    pub label: String,
-    pub tip: String,
+    label: String,
+    tip: String,
     /// The avatar's letter; `None` draws the person outline (the spare key).
-    pub initial: Option<String>,
+    initial: Option<String>,
     /// components/person.tsx's colour name.
-    pub accent: Option<String>,
+    accent: Option<String>,
     /// The colour they picked for themselves, which is also the page's
     /// accent (`data-person-accent` on `<html>`, lib/person-accent.ts);
     /// `None` keeps the box's teal.
-    pub page_accent: Option<String>,
+    page_accent: Option<String>,
     /// The profile picture's address, when they have one.
-    pub picture: Option<String>,
+    picture: Option<String>,
     /// The banner's address, drawn blurred behind the sidebar's card.
-    pub banner: Option<String>,
+    banner: Option<String>,
     /// Whether "Your account" is in their menu.
-    pub account: bool,
+    account: bool,
     /// The second line under the name in the sidebar's foot: the sign-in name.
-    pub subtitle: Option<String>,
+    subtitle: Option<String>,
 }
 
 impl Person {
@@ -210,18 +173,26 @@ impl Person {
 }
 
 /// One place in the sidebar.
-#[derive(Debug, Clone, Default, PartialEq, Eq)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, losos_fields::Fields)]
+#[fields(
+    get(key, href, label, glyph, children),
+    set(current, children),
+    edit(href, rail_href, children),
+    with,
+    take(key, children),
+    build
+)]
 pub struct NavEntry {
-    pub key: String,
+    key: String,
     /// `None` for a fold that is only a heading (Settings).
-    pub href: Option<String>,
+    href: Option<String>,
     /// Where the rail sends a fold.
-    pub rail_href: Option<String>,
-    pub label: String,
-    pub glyph: &'static str,
+    rail_href: Option<String>,
+    label: String,
+    glyph: &'static str,
     /// This is the page on screen.
-    pub current: bool,
-    pub children: Vec<NavEntry>,
+    current: bool,
+    children: Vec<NavEntry>,
 }
 
 impl NavEntry {
@@ -232,28 +203,34 @@ impl NavEntry {
 }
 
 /// One page: the frame's inputs.
+#[derive(losos_fields::Fields)]
+#[fields(
+    get(m, assets, prefs, title, person, rail_moved, refresh, page, box_name),
+    with(assets, person, nav, refresh, pins),
+    build
+)]
 pub struct Frame<'a> {
-    pub m: &'a Messages,
-    pub assets: &'a Assets,
-    pub prefs: &'a Prefs,
+    m: &'a Messages,
+    assets: &'a Assets,
+    prefs: &'a Prefs,
     /// This page's own address under [`BASE`], for the forms that come back.
-    pub here: &'a str,
-    pub title: &'a str,
-    pub person: Option<&'a Person>,
-    pub nav: &'a [NavEntry],
+    here: &'a str,
+    title: &'a str,
+    person: Option<&'a Person>,
+    nav: &'a [NavEntry],
     /// The phone's bottom bar: the keys of `nav` it shows, in order.
-    pub tabs: &'a [&'a str],
+    tabs: &'a [&'a str],
     /// The sidebar went narrow or wide on the way here, so it moves.
-    pub rail_moved: bool,
+    rail_moved: bool,
     /// Seconds until the page asks again by itself, while something runs.
-    pub refresh: Option<u32>,
+    refresh: Option<u32>,
     /// The sidebar's Pinned section, when the box sent the list.
-    pub pins: Option<&'a [NavEntry]>,
+    pins: Option<&'a [NavEntry]>,
     /// The page's name on `<html data-page>`, as the script page sets it,
     /// so an administrator's stylesheet can pick one page out.
-    pub page: Option<&'a str>,
+    page: Option<&'a str>,
     /// The box's name at the sidebar's head; `None` says "this box".
-    pub box_name: Option<&'a str>,
+    box_name: Option<&'a str>,
 }
 
 /// A whole page: the frame around `main`, the full-height sidebar beside
@@ -280,7 +257,7 @@ impl Frame<'_> {
                 );
                 alone
             } else {
-                Sidebar { frame: f }.beside(main)
+                Sidebar::new(f).beside(main)
             })
             .when(!f.nav.is_empty(), |b| b.child(bottom_nav(f)))
     }
@@ -317,7 +294,11 @@ fn app_bar(f: &Frame<'_>) -> Html {
                 )
                 .child(el("div").class("flex-1"))
                 .child(match f.person {
-                    Some(p) => PersonMenu { frame: f, person: p, full: false }.render(),
+                    Some(p) => PersonMenu::build()
+.frame(f)
+.person(p)
+.full(false)
+.done().render(),
                     None => display_menu(f),
                 }),
         )
@@ -859,7 +840,7 @@ fn sheet(f: &Frame<'_>) -> Html {
                         .attr("aria-label", &m.t("shell.nav.label"))
                         .class("group/sidebar flex min-h-0 flex-1 flex-col")
                         .child(menu_list(f, "p", false))
-                        .child(Sidebar { frame: f }.footer(true)),
+                        .child(Sidebar::new(f).footer(true)),
                 )
                 .child(
                     el("label")

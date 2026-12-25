@@ -7,20 +7,24 @@ use actix_web::{HttpRequest, HttpResponse};
 use serde_json::{json, Value};
 
 /// A request, placed: its method, route pattern and section.
+#[derive(losos_fields::Fields)]
+#[fields(build)]
 pub(super) struct Asked<'a> {
-    pub(super) api: &'a Api,
-    pub(super) req: &'a HttpRequest,
-    pub(super) method: &'a str,
-    pub(super) pattern: &'a str,
-    pub(super) section: &'a str,
+    api: &'a Api,
+    req: &'a HttpRequest,
+    method: &'a str,
+    pattern: &'a str,
+    section: &'a str,
 }
 
 /// Why a call is turned away: the audit's outcome, the name it is audited
 /// under, and the answer.
+#[derive(losos_fields::Fields)]
+#[fields(get, take(answer))]
 pub(super) struct Refused {
-    pub(super) outcome: &'static str,
-    pub(super) name: String,
-    pub(super) answer: HttpResponse,
+    outcome: &'static str,
+    name: String,
+    answer: HttpResponse,
 }
 
 impl Refused {
@@ -49,7 +53,7 @@ impl Principal {
                 let catalogue = crate::agents::Catalogue::bare();
                 let confirm = asked.req.headers().get("x-losos-confirm");
                 let refusal = crate::agents::GrantFile::from_env()
-                    .of(&person.name)
+                    .of(person.name())
                     .check(
                         catalogue.for_route(method, asked.pattern),
                         confirm.and_then(|value| value.to_str().ok()),
@@ -57,14 +61,14 @@ impl Principal {
                     .err()?;
                 let body =
                     json!({ "error": refusal.sentence(), "section": section, "agents": true });
-                return Some(Refused::forbidden("forbidden", &person.name, &body));
+                return Some(Refused::forbidden("forbidden", person.name(), &body));
             }
             Principal::Backups(person) if !losos_access::backups_route(method, path) => (
-                person.name.as_str(),
+                person.name().as_str(),
                 "a computer's backups only fetch their own credentials",
             ),
             Principal::Directory(computer) if !crate::directory::route_allowed(method, path) => (
-                computer.device.as_str(),
+                computer.device().as_str(),
                 "a joined computer only reads the people list",
             ),
             Principal::Edge if !crate::sections::edge_allows(method, section) => (
@@ -82,9 +86,9 @@ impl Principal {
     fn person_refusal(&self, asked: &Asked<'_>) -> Option<Refused> {
         let (method, pattern, section) = (asked.method, asked.pattern, asked.section);
         let person = self.person()?;
-        let name = person.name.as_str();
+        let name = person.name().as_str();
         let locked = person
-            .groups
+            .groups()
             .iter()
             .any(|group| group == crate::people::LOCKED);
         // A rule of LosOS Login holds them to their own account until they
@@ -107,7 +111,7 @@ impl Principal {
             return Some(Refused::forbidden("forbidden", name, &body));
         }
         if person
-            .groups
+            .groups()
             .iter()
             .any(|group| group == crate::roles::GUESTS)
             && !crate::sections::guest_allows(method, pattern, section)

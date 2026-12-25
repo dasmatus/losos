@@ -54,7 +54,7 @@ fn bfs_is_losos_bfs() {
 #[test]
 fn the_container_build_is_pinned_and_keeps_its_store() {
     assert!(IMAGE.contains("@sha256:"));
-    let a = container_args(IMAGE, false, DEFAULT_FLAKE, None, "/home/me/isos");
+    let a = Engine::container_args(IMAGE, false, DEFAULT_FLAKE, None, "/home/me/isos");
     assert_eq!(a[..3], ["run", "--rm", "-v"]);
     assert!(a.contains(&"losos-bfs-nix:/nix".to_string()));
     assert!(a.contains(&"/home/me/isos:/out:Z".to_string()));
@@ -63,7 +63,7 @@ fn the_container_build_is_pinned_and_keeps_its_store() {
         a.last().unwrap(),
         "github:dasmatus/losos#nixosConfigurations.iso-edgeless.config.system.build.isoImage"
     );
-    let local = container_args(IMAGE, true, ".", Some("/src/losos"), "/o");
+    let local = Engine::container_args(IMAGE, true, ".", Some("/src/losos"), "/o");
     assert!(local.contains(&"/src/losos:/src:ro,Z".to_string()));
     assert!(local
         .last()
@@ -81,13 +81,17 @@ fn local_flakes_are_mounted() {
 fn podman_comes_before_docker() {
     let dir = tempfile::tempdir().unwrap();
     let path = dir.path().display().to_string();
-    assert_eq!(find_engine(None, Some(&path)), None);
+    assert_eq!(Engine::find_engine(None, Some(&path)), None);
     std::fs::write(dir.path().join("docker"), "").unwrap();
-    assert!(find_engine(None, Some(&path)).unwrap().ends_with("/docker"));
+    assert!(Engine::find_engine(None, Some(&path))
+        .unwrap()
+        .ends_with("/docker"));
     std::fs::write(dir.path().join("podman"), "").unwrap();
-    assert!(find_engine(None, Some(&path)).unwrap().ends_with("/podman"));
+    assert!(Engine::find_engine(None, Some(&path))
+        .unwrap()
+        .ends_with("/podman"));
     assert_eq!(
-        find_engine(Some("nerdctl"), Some(&path)).as_deref(),
+        Engine::find_engine(Some("nerdctl"), Some(&path)).as_deref(),
         Some("nerdctl")
     );
 }

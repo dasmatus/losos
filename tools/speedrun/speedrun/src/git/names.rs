@@ -11,7 +11,7 @@ use crate::repo::Repo;
 impl Repo {
     pub(crate) fn load_branch_map(&self) -> BTreeMap<String, String> {
         let mut out = BTreeMap::new();
-        if let Ok(text) = fs::read_to_string(self.common.join("git-map")) {
+        if let Ok(text) = fs::read_to_string(self.common().join("git-map")) {
             for line in text.lines() {
                 if let Some((b, w)) = line.split_once('\t') {
                     out.insert(b.trim().to_string(), w.trim().to_string());
@@ -26,7 +26,7 @@ impl Repo {
         for (b, w) in map {
             let _ = writeln!(text, "{b}\t{w}");
         }
-        let path = self.common.join("git-map");
+        let path = self.common().join("git-map");
         let tmp = path.with_extension("tmp");
         fs::write(&tmp, text)?;
         fs::rename(&tmp, &path)?;

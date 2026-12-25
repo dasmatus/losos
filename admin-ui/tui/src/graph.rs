@@ -27,11 +27,12 @@ impl Endpoint {
 
 /// A document with its variables, and for a destructive field the name of
 /// the tool the person agreed to.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, losos_fields::Fields)]
+#[fields(get, with(confirm))]
 pub struct Question {
-    pub document: String,
-    pub variables: Value,
-    pub confirm: Option<String>,
+    document: String,
+    variables: Value,
+    confirm: Option<String>,
 }
 
 impl Question {
@@ -58,13 +59,13 @@ impl Question {
         if !self.variables.is_null() {
             body["variables"] = self.variables.clone();
         }
-        Call {
-            method: "POST".into(),
-            path: Endpoint::Box.path().into(),
-            body,
-            raw: false,
-            confirm: self.confirm.clone(),
-        }
+        Call::build()
+            .method("POST".into())
+            .path(Endpoint::Box.path().into())
+            .body(body)
+            .raw(false)
+            .confirm(self.confirm.clone())
+            .done()
     }
 
     /// The call as a GET when it only reads: a read-only access token makes
@@ -81,13 +82,13 @@ impl Question {
         }
         // The box refuses a path with `..` anywhere in it.
         let pairs = pairs.finish().replace("..", "%2E%2E");
-        Call {
-            method: "GET".into(),
-            path: format!("{}?{pairs}", Endpoint::Box.path()),
-            body: Value::Null,
-            raw: false,
-            confirm: self.confirm.clone(),
-        }
+        Call::build()
+            .method("GET".into())
+            .path(format!("{}?{pairs}", Endpoint::Box.path()))
+            .body(Value::Null)
+            .raw(false)
+            .confirm(self.confirm.clone())
+            .done()
     }
 
     /// What the one root field answered: its value, or its refusal with the
@@ -95,11 +96,7 @@ impl Question {
     /// # Errors
     /// When the box has no GraphQL API yet.
     pub fn answered(answer: Answer) -> Result<Answer> {
-        let Answer {
-            status,
-            mut body,
-            sealed,
-        } = answer;
+        let (status, mut body, sealed) = answer.into_parts();
         if let Some(refusal) = body
             .get_mut("errors")
             .and_then(|errors| errors.get_mut(0))
@@ -113,17 +110,17 @@ impl Question {
             .and_then(|data| data.values_mut().next())
             .map(Value::take);
         match field {
-            Some(value) => Ok(Answer {
-                status,
-                body: value,
-                sealed,
-            }),
+            Some(value) => Ok(Answer::build()
+                .status(status)
+                .body(value)
+                .sealed(sealed)
+                .done()),
             None if status == 404 => Err(Problem::new("losos::box", tr!("tui.graph.tooOld"))),
-            None => Ok(Answer {
-                status,
-                body,
-                sealed,
-            }),
+            None => Ok(Answer::build()
+                .status(status)
+                .body(body)
+                .sealed(sealed)
+                .done()),
         }
     }
 }
@@ -141,12 +138,12 @@ impl Answer {
             "error".into(),
             error.get_mut("message").map_or(Value::Null, Value::take),
         );
-        Answer {
+        Answer::build()
             // An error without a status is the API's own: the question is wrong.
-            status: own.unwrap_or(if status < 400 { 400 } else { status }),
-            body: Value::Object(body),
-            sealed,
-        }
+            .status(own.unwrap_or(if status < 400 { 400 } else { status }))
+            .body(Value::Object(body))
+            .sealed(sealed)
+            .done()
     }
 }
 

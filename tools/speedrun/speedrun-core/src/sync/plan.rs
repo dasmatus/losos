@@ -53,10 +53,10 @@ pub trait TransferPlan: Store + Sized {
                 return Ok(None);
             }
             let c = self.commit_of(&cur)?;
-            let [parent] = c.parents[..] else {
+            let [parent] = c.parents()[..] else {
                 return Ok(None);
             };
-            range.push((cur, c.tree, parent));
+            range.push((cur, c.tree(), parent));
             cur = parent;
         }
         let mut seen = BTreeSet::new();
@@ -66,7 +66,7 @@ pub trait TransferPlan: Store + Sized {
         for (id, tree, parent) in range.into_iter().rev() {
             let old = match parent_tree {
                 Some(t) => t,
-                None => self.commit_of(&parent)?.tree,
+                None => self.commit_of(&parent)?.tree(),
             };
             if seen.insert(id) {
                 out.push(id);
@@ -97,33 +97,35 @@ pub trait TransferPlan: Store + Sized {
             None => Vec::new(),
         };
         let by_name: alloc::collections::BTreeMap<&str, &crate::TreeEntry> =
-            old_entries.iter().map(|o| (o.name.as_str(), o)).collect();
+            old_entries.iter().map(|o| (o.name().as_str(), o)).collect();
         for e in &entries {
-            let before = by_name.get(e.name.as_str()).copied();
-            if before.is_some_and(|b| b.id == e.id && b.mode == e.mode) {
+            let before = by_name.get(e.name().as_str()).copied();
+            if before.is_some_and(|b| b.id() == e.id() && b.mode() == e.mode()) {
                 continue;
             }
-            match e.mode {
+            match e.mode() {
                 Mode::Gitlink => {}
                 Mode::Dir => {
-                    let old_sub = before.filter(|b| b.mode == Mode::Dir).map(|b| b.id);
-                    self.tree_delta(e.id, old_sub, seen, out)?;
+                    let old_sub = before
+                        .filter(|b| b.mode() == Mode::Dir)
+                        .map(crate::object::TreeEntry::id);
+                    self.tree_delta(e.id(), old_sub, seen, out)?;
                 }
                 _ => {
-                    if before.is_some_and(|b| b.id == e.id) || !seen.insert(e.id) {
+                    if before.is_some_and(|b| b.id() == e.id()) || !seen.insert(e.id()) {
                         // Same content, new mode only: the blob is there.
                         continue;
                     }
-                    out.push(e.id);
+                    out.push(e.id());
                     // The chunks the file had before are there already: an
                     // edit sends only the chunks it disturbed.
                     let had: BTreeSet<ObjectId> = match before {
-                        Some(b) if b.mode != Mode::Dir && b.mode != Mode::Gitlink => {
-                            self.blob_chunks(&b.id)?.into_iter().collect()
+                        Some(b) if b.mode() != Mode::Dir && b.mode() != Mode::Gitlink => {
+                            self.blob_chunks(&b.id())?.into_iter().collect()
                         }
                         _ => BTreeSet::new(),
                     };
-                    for c in self.blob_chunks(&e.id)? {
+                    for c in self.blob_chunks(&e.id())? {
                         if !had.contains(&c) && seen.insert(c) {
                             out.push(c);
                         }

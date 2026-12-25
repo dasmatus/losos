@@ -15,7 +15,7 @@ impl Op {
             } => {
                 if !Name::is_model(model) {
                     Err("model is not a model id")
-                } else if !Network(network.as_deref()).is_well_formed() {
+                } else if !Network::new(network.as_deref()).is_well_formed() {
                     Err("network is not a network name")
                 } else if !(Amount::LeastSpendPerHour.value()..=Amount::MostSpendPerHour.value())
                     .contains(spend_per_hour)

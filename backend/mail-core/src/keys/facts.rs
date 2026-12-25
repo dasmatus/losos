@@ -5,12 +5,13 @@ use alloc::{string::String, vec::Vec};
 use crate::Address;
 
 /// A key's name, who it says it is for, and when it was made.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, losos_fields::Fields)]
+#[fields(get, build)]
 pub struct KeyFacts {
-    pub fingerprint: String,
-    pub user_ids: Vec<String>,
+    fingerprint: String,
+    user_ids: Vec<String>,
     /// Unix seconds.
-    pub created: i64,
+    created: i64,
 }
 
 impl KeyFacts {

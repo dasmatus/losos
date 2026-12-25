@@ -10,9 +10,9 @@ use crate::common::{Host, Mesh};
 impl Mesh {
     /// Swap the disk of the box at `at` for an empty one.
     fn wipe(&mut self, at: usize) {
-        let root = self.folder().join(&self.hosts[at].name);
+        let root = self.folder().join(self.hosts()[at].name());
         std::fs::remove_dir_all(root).expect("its folder");
-        self.hosts[at] = Host::at(self.folder(), at, Duration::from_millis(300));
+        self.hosts_mut()[at] = Host::at(self.folder(), at, Duration::from_millis(300));
     }
 }
 
@@ -34,11 +34,11 @@ async fn two_empty_disks_do_not_outvote_the_copy_that_is_left() {
     mesh.wipe(2);
     let refused = mesh.open("box0").await.err().expect("no majority");
     assert!(refused.to_string().contains("1 of 3"), "{refused:#}");
-    for host in &mesh.hosts[1..] {
-        let name = mesh.record.name.clone();
-        let there = host.shelf.answer("box0", Request::Find { name }.into());
-        let empty = matches!(there.head, Reply::Found { state: None } | Reply::Missing);
-        assert!(empty, "{}: {there:?}", host.name);
+    for host in &mesh.hosts()[1..] {
+        let name = mesh.record().name().clone();
+        let there = host.shelf().answer("box0", Request::Find { name }.into());
+        let empty = matches!(*there.head(), Reply::Found { state: None } | Reply::Missing);
+        assert!(empty, "{}: {there:?}", host.name());
     }
 }
 

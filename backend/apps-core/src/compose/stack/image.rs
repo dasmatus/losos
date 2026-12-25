@@ -9,10 +9,10 @@ use serde_json::Value;
 /// The image, and how the app wants it.
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]
 pub struct Image {
-    pub name: String,
-    pub platform: Option<String>,
+    name: String,
+    platform: Option<String>,
     /// Fetched again although the box has it (`pull_policy: always`).
-    pub fresh: bool,
+    fresh: bool,
 }
 
 impl Image {

@@ -22,7 +22,7 @@ impl Engine<'_, '_> {
         let inside = reference.inside(self.job.sandbox.inside());
         let (repo, git_ref, path) = match reference {
             Reference::Local(path) => {
-                return Some((self.job.dirs.workspace.join(path), inside));
+                return Some((self.job.dirs.workspace().join(path), inside));
             }
             Reference::Remote {
                 repo,
@@ -30,7 +30,7 @@ impl Engine<'_, '_> {
                 path,
             } => (repo, git_ref, path),
         };
-        let host = self.job.dirs.actions.join(format!("{repo}/{git_ref}"));
+        let host = self.job.dirs.actions().join(format!("{repo}/{git_ref}"));
         if !host.exists() {
             self.log(&format!("Downloading {repo}@{git_ref} from GitHub"));
             let jail = self.job.dirs.beneath();

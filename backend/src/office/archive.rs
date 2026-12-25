@@ -103,10 +103,10 @@ impl Tar {
 pub(crate) fn pack(package: &Package) -> Result<Vec<u8>, ArchiveError> {
     let mut builder = tar::Builder::new(Vec::new());
     for member in package.members()? {
-        Tar::append(&mut builder, &member.name, &member.data)?;
+        Tar::append(&mut builder, member.name(), member.data())?;
     }
     let tar = builder.into_inner().map_err(|error| Tar::failed(&error))?;
-    crate::sheets::archive::xz_compress(&tar, PackageLimits::extract(), MAX_PACKED as u64)
+    crate::sheets::archive::Xz::xz_compress(&tar, PackageLimits::extract(), MAX_PACKED as u64)
         .map_err(ArchiveError::Xz)
 }
 
@@ -124,8 +124,9 @@ pub(crate) fn unpack_full(bytes: &[u8]) -> Result<(Package, Manifest), ArchiveEr
     if bytes.len() > MAX_PACKED {
         return Err(ArchiveError::TooLarge);
     }
-    let tar_bytes = crate::sheets::archive::xz_decompress_bytes(bytes, PackageLimits::extract())
-        .map_err(ArchiveError::Xz)?;
+    let tar_bytes =
+        crate::sheets::archive::Xz::xz_decompress_bytes(bytes, PackageLimits::extract())
+            .map_err(ArchiveError::Xz)?;
     Tar::members(tar_bytes)?.document()
 }
 
@@ -133,7 +134,7 @@ pub(crate) fn unpack_full(bytes: &[u8]) -> Result<(Package, Manifest), ArchiveEr
 /// kept.
 pub(crate) fn replace_document(bytes: &[u8], document: &str) -> Result<Vec<u8>, ArchiveError> {
     let mut package = unpack(bytes)?;
-    package.document = document.to_string();
+    package.set_document(document.to_string());
     pack(&package)
 }
 

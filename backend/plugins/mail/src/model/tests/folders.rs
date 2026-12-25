@@ -24,17 +24,18 @@ fn a_folder_name_is_checked_and_a_twin_refused() {
         (json!({ "name": "Projects" }), 409),
     ] {
         assert_eq!(
-            create_folder(&mut s, &doc).unwrap_err().status,
+            create_folder(&mut s, &doc).unwrap_err().status(),
             status,
             "{doc}"
         );
     }
     let twin = create_folder(&mut s, &json!({ "name": "Projects" })).unwrap_err();
     assert!(
-        twin.message.contains("already a folder called “Projects”"),
+        twin.message()
+            .contains("already a folder called “Projects”"),
         "{twin}"
     );
-    assert_eq!(twin.code, Some("exists"));
+    assert_eq!(twin.code(), Some("exists"));
 }
 
 #[test]
@@ -46,17 +47,20 @@ fn a_folder_is_renamed_and_moved_but_never_into_itself() {
     assert_eq!(named(&s, "Box").parent_id, None);
     update_folder(&mut s, "i", &json!({ "parentId": "h" })).unwrap();
     let into_child = update_folder(&mut s, "h", &json!({ "parentId": "i" })).unwrap_err();
-    assert_eq!((into_child.status, into_child.code), (409, Some("loop")));
+    assert_eq!(
+        (into_child.status(), into_child.code()),
+        (409, Some("loop"))
+    );
     update_folder(&mut s, "i", &json!({ "name": null, "parentId": "h" })).unwrap();
     assert_eq!(named(&s, "Box").id, "i");
     assert_eq!(
         update_folder(&mut s, "h", &json!({ "parentId": "h" }))
             .unwrap_err()
-            .status,
+            .status(),
         409
     );
     assert_eq!(
-        update_folder(&mut s, "h", &json!({})).unwrap_err().status,
+        update_folder(&mut s, "h", &json!({})).unwrap_err().status(),
         400
     );
 }
@@ -67,11 +71,11 @@ fn mails_own_folders_stay_put() {
     assert_eq!(
         update_folder(&mut s, "a", &json!({ "name": "Mine" }))
             .unwrap_err()
-            .status,
+            .status(),
         403
     );
-    assert_eq!(delete_folder(&mut s, "b").unwrap_err().status, 403);
-    assert_eq!(delete_folder(&mut s, "zz").unwrap_err().status, 404);
+    assert_eq!(delete_folder(&mut s, "b").unwrap_err().status(), 403);
+    assert_eq!(delete_folder(&mut s, "zz").unwrap_err().status(), 404);
     assert!(s.calls.iter().all(|c| c == "Mailbox/get"), "{:?}", s.calls);
 }
 
@@ -79,9 +83,9 @@ fn mails_own_folders_stay_put() {
 fn a_folder_with_folders_inside_is_refused() {
     let mut s = Fake::new();
     let r = delete_folder(&mut s, "h").unwrap_err();
-    assert_eq!(r.status, 409);
+    assert_eq!(r.status(), 409);
     assert!(
-        r.message.contains("“Projects” has folders inside it"),
+        r.message().contains("“Projects” has folders inside it"),
         "{r}"
     );
 }

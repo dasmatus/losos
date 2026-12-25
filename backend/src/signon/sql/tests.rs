@@ -13,12 +13,16 @@ use crate::signon::store::Store;
 #[test]
 fn store_lifecycle_over_rqlite() {
     let mock = Mock::start();
-    let store = Store::rqlite(&mock.access).expect("store");
+    let store = Store::rqlite(mock.access()).expect("store");
     let token = store
         .begin("eva", Level::OneFactor, false, 1000)
         .expect("begin");
     assert_eq!(
-        store.find(&token, 1001).expect("find").expect("live").name,
+        *store
+            .find(&token, 1001)
+            .expect("find")
+            .expect("live")
+            .name(),
         "eva"
     );
     store.end(&token).expect("end");
@@ -48,32 +52,32 @@ fn store_lifecycle_over_rqlite() {
     store
         .rows(|rows| {
             rows.put_app("eva", b"sealed", 10, 100)?;
-            assert_eq!(rows.app("eva")?.map(|app| app.used_step), Some(Some(10)));
+            assert_eq!(rows.app("eva")?.map(|app| app.used_step()), Some(Some(10)));
             assert!(!rows.use_step("eva", 10)?);
             assert!(rows.use_step("eva", 11)?);
-            let key = PasskeyRow {
-                id: vec![1, 2, 3],
-                name: "eva".into(),
-                label: "laptop".into(),
-                cose: vec![9],
-                sign_count: 0,
-                created: 5,
-                used: None,
-            };
+            let key = PasskeyRow::build()
+                .id(vec![1, 2, 3])
+                .name("eva".into())
+                .label("laptop".into())
+                .cose(vec![9])
+                .sign_count(0)
+                .created(5)
+                .used(None)
+                .done();
             rows.add_passkey(&key)?;
             assert!(rows.add_passkey(&key).is_err());
             assert_eq!(rows.passkeys("eva")?.len(), 1);
-            rows.touch_passkey(&key.id, 4, 6)?;
-            let kept = rows.passkey(&key.id)?.expect("kept");
-            assert_eq!((kept.sign_count, kept.used), (4, Some(6)));
+            rows.touch_passkey(key.id(), 4, 6)?;
+            let kept = rows.passkey(key.id())?.expect("kept");
+            assert_eq!((kept.sign_count(), kept.used()), (4, Some(6)));
             assert_eq!(
                 rows.handle_or("eva", b"first")?,
                 rows.handle_or("eva", b"second")?
             );
             let summary = rows.summary("eva")?;
-            assert!(summary.app);
-            assert_eq!(summary.passkeys, vec!["laptop".to_string()]);
-            assert!(rows.remove_passkey("eva", &key.id)?);
+            assert!(summary.app());
+            assert_eq!(*summary.passkeys(), vec!["laptop".to_string()]);
+            assert!(rows.remove_passkey("eva", key.id())?);
             rows.remove_all("eva")?;
             assert!(!rows.any("eva")?);
             assert_eq!(rows.handle("eva")?, None);
@@ -85,25 +89,25 @@ fn store_lifecycle_over_rqlite() {
 #[test]
 fn grants_lifecycle_over_rqlite() {
     let mock = Mock::start();
-    let grants = Grants::rqlite(&mock.access).expect("grants");
-    let pending = Pending {
-        digest: "code-digest".into(),
-        user_code: "ABCD-EFGH".into(),
-        client: "losos-tui".into(),
-        scope: "openid offline_access".into(),
-        host: "box.local".into(),
-        expires: 1000,
-        interval: 5,
-        polled: None,
-        answer: Answer::Waiting,
-        name: None,
-        level: Level::OneFactor,
-    };
+    let grants = Grants::rqlite(mock.access()).expect("grants");
+    let pending = Pending::build()
+        .digest("code-digest".into())
+        .user_code("ABCD-EFGH".into())
+        .client("losos-tui".into())
+        .scope("openid offline_access".into())
+        .host("box.local".into())
+        .expires(1000)
+        .interval(5)
+        .polled(None)
+        .answer(Answer::Waiting)
+        .name(None)
+        .level(Level::OneFactor)
+        .done();
     grants.put_device(&pending).expect("put device");
     let kept = grants.device("code-digest").expect("device").expect("kept");
     assert_eq!(
-        (kept.user_code.as_str(), kept.answer),
-        ("ABCD-EFGH", Answer::Waiting)
+        (kept.user_code().as_str(), kept.answer()),
+        ("ABCD-EFGH", &Answer::Waiting)
     );
     assert!(grants
         .answer(
@@ -113,37 +117,35 @@ fn grants_lifecycle_over_rqlite() {
             100
         )
         .expect("answer"));
-    let pair = |access: &str, refresh: &str| Pair {
-        grant_id: "grant-1".into(),
-        client: "losos-tui".into(),
-        name: "eva".into(),
-        level: Level::TwoFactor,
-        scope: "openid offline_access".into(),
-        host: "box.local".into(),
-        issued: 100,
-        access: (access.into(), 200),
-        refresh: Some((refresh.into(), 500)),
+    let pair = |access: &str, refresh: &str| {
+        Pair::build()
+            .grant_id("grant-1".into())
+            .client("losos-tui".into())
+            .name("eva".into())
+            .level(Level::TwoFactor)
+            .scope("openid offline_access".into())
+            .host("box.local".into())
+            .issued(100)
+            .access((access.into(), 200))
+            .refresh(Some((refresh.into(), 500)))
+            .done()
     };
     assert!(grants
         .issue(&pair("access-1", "refresh-1"), None)
         .expect("issue"));
-    assert!(
-        !grants
-            .token("refresh-1")
-            .expect("token")
-            .expect("refresh")
-            .used
-    );
+    assert!(!grants
+        .token("refresh-1")
+        .expect("token")
+        .expect("refresh")
+        .used());
     assert!(grants
         .issue(&pair("access-2", "refresh-2"), Some("refresh-1"))
         .expect("rotate"));
-    assert!(
-        grants
-            .token("refresh-1")
-            .expect("token")
-            .expect("refresh")
-            .used
-    );
+    assert!(grants
+        .token("refresh-1")
+        .expect("token")
+        .expect("refresh")
+        .used());
     assert!(grants.token("access-1").expect("token").is_none());
     assert!(grants.token("access-2").expect("token").is_some());
     assert!(!grants

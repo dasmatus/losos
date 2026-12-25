@@ -8,14 +8,15 @@ use alloc::vec::Vec;
 use similar::{DiffOp, TextDiff};
 
 /// One edit, in the old text's positions.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, losos_fields::Fields)]
+#[fields(get, build)]
 pub struct Edit {
     /// Where, in UTF-16 code units.
-    pub at: u32,
+    at: u32,
     /// How many code units to delete there.
-    pub delete: u32,
+    delete: u32,
     /// What to insert after deleting.
-    pub insert: String,
+    insert: String,
 }
 
 impl Edit {

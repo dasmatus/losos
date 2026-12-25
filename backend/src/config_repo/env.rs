@@ -42,14 +42,18 @@ impl ConfigEnv {
     /// Where the repository is mirrored to; `None` when the mirror is off
     /// (`losos.configRepo.enable`) and the daemon only commits locally.
     pub(crate) fn repo() -> Option<RepoConfig> {
-        RepoConfig::from_settings(RepoSettings {
-            repo: Self::Repo.value(),
-            remote_url: Self::RemoteUrl.value(),
-            git_url: Self::ReposUrl.value().or_else(|| Self::GitUrl.value()),
-            token_file: Self::ReposTokenFile
-                .value()
-                .or_else(|| Self::GitTokenFile.value()),
-        })
+        RepoConfig::from_settings(
+            RepoSettings::build()
+                .repo(Self::Repo.value())
+                .remote_url(Self::RemoteUrl.value())
+                .git_url(Self::ReposUrl.value().or_else(|| Self::GitUrl.value()))
+                .token_file(
+                    Self::ReposTokenFile
+                        .value()
+                        .or_else(|| Self::GitTokenFile.value()),
+                )
+                .done(),
+        )
     }
 
     /// The published tree the box follows; `None` when it follows none

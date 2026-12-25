@@ -23,30 +23,31 @@ impl Found {
 
     /// Whether `event` is systemd ending a unit that no longer reported in.
     fn hung(event: &Event) -> bool {
-        event.problem.kind == Kind::Failed && event.problem.result.as_deref() == Some("watchdog")
+        event.problem().kind() == Kind::Failed
+            && event.problem().result().as_deref() == Some("watchdog")
     }
 
     /// Whether `event` only repeats another: the failure after a crash, the
     /// SIGABRT systemd ends a hung unit with, or the kernel's line for a
     /// crash systemd reports a moment later.
     fn repeats(&self, event: &Event) -> bool {
-        let same_unit = |other: &Event| other.problem.unit == event.problem.unit;
+        let same_unit = |other: &Event| *other.problem().unit() == *event.problem().unit();
         let crashes = || {
-            let units = self.0.iter().filter(|e| e.problem.unit.is_some());
-            units.filter(|e| e.problem.kind == Kind::Crashed)
+            let units = self.0.iter().filter(|e| e.problem().unit().is_some());
+            units.filter(|e| e.problem().kind() == Kind::Crashed)
         };
-        match (event.problem.kind, &event.problem.unit) {
+        match (event.problem().kind(), event.problem().unit()) {
             (Kind::Failed, Some(_)) => {
                 matches!(
-                    event.problem.result.as_deref(),
+                    event.problem().result().as_deref(),
                     Some("core-dump" | "signal")
                 ) && crashes().any(same_unit)
             }
             (Kind::Crashed, Some(_)) => {
-                event.problem.signal.as_deref() == Some("ABRT")
+                event.problem().signal().as_deref() == Some("ABRT")
                     && self.0.iter().any(|e| Found::hung(e) && same_unit(e))
             }
-            (Kind::Crashed, None) => crashes().any(|e| e.at.abs_diff(event.at) <= 5),
+            (Kind::Crashed, None) => crashes().any(|e| e.at().abs_diff(event.at()) <= 5),
             _ => false,
         }
     }
@@ -66,18 +67,18 @@ impl Found {
         let (ended, mut rest): (Vec<Event>, Vec<Event>) = self
             .0
             .into_iter()
-            .partition(|e| Found::hung(e) && stall.covers(e.at));
+            .partition(|e| Found::hung(e) && stall.covers(e.at()));
         if !ended.is_empty() {
-            rest.push(Event {
-                problem: Problem {
-                    kind: Kind::StoodStill,
-                    unit: None,
-                    process: None,
-                    signal: None,
-                    result: None,
-                },
-                at: stall.to,
-            });
+            rest.push(Event::new(
+                Problem::build()
+                    .kind(Kind::StoodStill)
+                    .unit(None)
+                    .process(None)
+                    .signal(None)
+                    .result(None)
+                    .done(),
+                stall.to(),
+            ));
         }
         rest
     }

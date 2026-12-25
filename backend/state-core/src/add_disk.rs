@@ -19,9 +19,10 @@ pub use system::System;
 
 /// A request to add a disk that is refused, in a sentence the owner can act
 /// on. The HTTP layer answers it as a 400.
-#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
+#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error, losos_fields::Fields)]
+#[fields(names(reason), new)]
 #[error("{0}")]
-pub struct Invalid(pub String);
+pub struct Invalid(String);
 
 #[cfg(test)]
 mod tests;

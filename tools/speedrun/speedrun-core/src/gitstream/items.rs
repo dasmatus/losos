@@ -4,10 +4,11 @@
 use crate::prelude::*;
 use alloc::{string::String, vec::Vec};
 
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, losos_fields::Fields)]
+#[fields(get, new)]
 pub struct Ident {
-    pub name_email: String,
-    pub time: i64,
+    name_email: String,
+    time: i64,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]

@@ -3,42 +3,44 @@ use crate::tracker::records::WorkflowState;
 use alloc::vec::Vec;
 
 fn ticket(due: Option<&str>) -> Ticket {
-    Ticket {
-        id: 1,
-        project_id: 1,
-        key: "LOS-1".into(),
-        number: 1,
-        title: "Disk, again".into(),
-        body: String::new(),
-        state: WorkflowState {
-            id: 1,
-            project_id: 1,
-            name: "Dropped".into(),
-            category: Category::Canceled,
-            color: String::new(),
-            position: 0,
-        },
-        priority: 0,
-        estimate: None,
-        assignee: None,
-        creator: "eva".into(),
-        cycle_id: None,
-        parent_id: None,
-        parent_key: None,
-        due: due.map(ToString::to_string),
-        sort: 0.0,
-        repo: None,
-        issue_id: None,
-        labels: Vec::new(),
-        comments: 0,
-        children: 0,
-        children_closed: 0,
-        created: String::new(),
-        updated: String::new(),
-        started_at: None,
-        completed_at: None,
-        canceled_at: None,
-    }
+    Ticket::build()
+        .id(1)
+        .project_id(1)
+        .key("LOS-1".into())
+        .number(1)
+        .title("Disk, again".into())
+        .body(String::new())
+        .state(
+            WorkflowState::build()
+                .id(1)
+                .project_id(1)
+                .name("Dropped".into())
+                .category(Category::Canceled)
+                .color(String::new())
+                .position(0)
+                .done(),
+        )
+        .priority(0)
+        .estimate(None)
+        .assignee(None)
+        .creator("eva".into())
+        .cycle_id(None)
+        .parent_id(None)
+        .parent_key(None)
+        .due(due.map(ToString::to_string))
+        .sort(0.0)
+        .repo(None)
+        .issue_id(None)
+        .labels(Vec::new())
+        .comments(0)
+        .children(0)
+        .children_closed(0)
+        .created(String::new())
+        .updated(String::new())
+        .started_at(None)
+        .completed_at(None)
+        .canceled_at(None)
+        .done()
 }
 
 #[test]

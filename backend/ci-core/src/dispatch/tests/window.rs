@@ -3,7 +3,7 @@
 use crate::dispatch::{Lend, Window};
 
 fn holds(start: &str, end: &str, hour: u32, minute: u32) -> bool {
-    Window { start, end }.holds(hour * 60 + minute)
+    Window::new(start, end).holds(hour * 60 + minute)
 }
 
 #[test]
@@ -51,10 +51,7 @@ fn a_window_that_cannot_be_read_holds_nothing() {
 
 #[test]
 fn a_box_lends_as_it_was_told() {
-    let night = Some(Window {
-        start: "23:00",
-        end: "07:00",
-    });
+    let night = Some(Window::new("23:00", "07:00"));
     assert!(Lend::Always.at(None, 720));
     assert!(!Lend::Never.at(night, 30));
     assert!(Lend::Window.at(night, 30));

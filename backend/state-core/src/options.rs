@@ -19,61 +19,62 @@ pub use gate::Rejected;
 pub use literal::Literal;
 
 /// One declared option.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, losos_fields::Fields)]
+#[fields(get(editor, fixed))]
 #[serde(rename_all = "camelCase")]
 pub struct OptionDoc {
     /// Dotted, without the `losos.` prefix: `cluster.enable`.
-    pub name: String,
+    name: String,
     /// The first path segment, or `general` for a top-level option.
-    pub group: String,
+    group: String,
     /// How the pane edits it, and what fits it.
-    pub editor: Editor,
+    editor: Editor,
     /// Its Nix type in words.
-    pub nix_type: String,
+    nix_type: String,
     /// What the declaration says about it.
     #[serde(default)]
-    pub description: String,
+    description: String,
     /// The value it has when nobody sets it.
     #[serde(default)]
-    pub default: Value,
+    default: Value,
     /// The default as the declaration spells it.
     #[serde(default)]
-    pub default_text: Option<String>,
+    default_text: Option<String>,
     /// What the last rebuild merged, from the configuration the document was
     /// built against.
     #[serde(default)]
-    pub current: Value,
+    current: Value,
     /// The pane asks before changing one of these.
     #[serde(default)]
-    pub danger: bool,
+    danger: bool,
     /// Who sets the value at normal priority, when someone does: a line in
     /// `overrides.nix` would collide with it.
     #[serde(default)]
-    pub fixed: Option<String>,
+    fixed: Option<String>,
     /// Set by the installer or the flake, never by an Apply.
     #[serde(default)]
-    pub read_only: bool,
+    read_only: bool,
     /// Declared `visible = false`: the pane does not draw it, the gate still
     /// takes it.
     #[serde(default, skip_serializing_if = "core::ops::Not::not")]
-    pub hidden: bool,
+    hidden: bool,
     /// The bool option this one takes effect under (`sharingMyStorage` for
     /// the two federation switches): while that is off, the pane shows this
     /// one as unavailable and says why.
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub needs: Option<String>,
+    needs: Option<String>,
 }
 
 /// The whole document.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct OptionsDoc {
     /// The shape of the document, [`OptionsDoc::known_version`].
-    pub version: u64,
+    version: u64,
     /// Every option the box declares.
-    pub options: Vec<OptionDoc>,
+    options: Vec<OptionDoc>,
     /// Prefixes left out, with the reason each was.
     #[serde(default)]
-    pub excluded: Map<String, Value>,
+    excluded: Map<String, Value>,
 }
 
 impl OptionsDoc {

@@ -21,9 +21,6 @@
   "admin-ui/app/src/lib/i18n.ts": {
     "em-dash": 1
   },
-  "admin-ui/app/src/lib/login-factors.ts": {
-    "open-field": 2
-  },
   "admin-ui/app/src/lib/look.ts": {
     "em-dash": 3
   },

@@ -5,21 +5,19 @@ struct Disk;
 
 impl Disk {
     fn labelled() -> Probe {
-        Probe {
-            path: "/dev/sdb".into(),
-            kind: "disk".into(),
-            size: 500 << 30,
-            fstype: Some("LVM2_member".into()),
-            ..Probe::default()
-        }
+        Probe::default()
+            .with_path("/dev/sdb".into())
+            .with_kind("disk".into())
+            .with_size(500 << 30)
+            .with_fstype(Some("LVM2_member".into()))
     }
 
     fn system(unused: &[&str]) -> System {
-        System {
-            disks: vec!["/dev/sda".into()],
-            transports: vec![None],
-            unused: unused.iter().map(ToString::to_string).collect(),
-        }
+        System::build()
+            .disks(vec!["/dev/sda".into()])
+            .transports(vec![None])
+            .unused(unused.iter().map(ToString::to_string).collect())
+            .done()
     }
 }
 

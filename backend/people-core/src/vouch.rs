@@ -71,15 +71,15 @@ impl Vouched {
     /// nobody knows.
     fn record(self, sign_ins_from: Option<u64>, random: &impl Random) -> anyhow::Result<Record> {
         let unknown = Secret::new(&Hex::random(random, 64)?);
-        Ok(Record {
-            disabled: false,
-            displayname: self.display_name,
-            password: PasswordHash::make(&unknown, random)?,
-            email: self.email,
-            groups: self.groups,
-            vouched_sequence: self.sequence,
-            sign_ins_from,
-        })
+        Ok(Record::build()
+            .disabled(false)
+            .displayname(self.display_name)
+            .password(PasswordHash::make(&unknown, random)?)
+            .email(self.email)
+            .groups(self.groups)
+            .vouched_sequence(self.sequence)
+            .sign_ins_from(sign_ins_from)
+            .done())
     }
 }
 
@@ -91,21 +91,21 @@ impl Document {
     /// For the owner, the last administrator and a newer sequence.
     pub fn vouch(&mut self, vouched: Vouched, random: &impl Random) -> anyhow::Result<()> {
         let name = vouched.name.clone();
-        if let Some(record) = self.users.get_mut(&name) {
+        if let Some(record) = self.users_mut().get_mut(&name) {
             if record.is_in(Group::Owner) {
                 return Err(Refused::Owner(name).into());
             }
-            if record.vouched_sequence > vouched.sequence {
+            if record.vouched_sequence() > vouched.sequence {
                 bail!("a newer assertion has already been applied to {name}");
             }
             record.replace_access(&vouched.groups);
-            record.displayname = vouched.display_name;
-            record.email = vouched.email;
-            record.vouched_sequence = vouched.sequence;
+            record.set_displayname(vouched.display_name);
+            record.set_email(vouched.email);
+            record.set_vouched_sequence(vouched.sequence);
         } else {
             let sign_ins_from = self.take_over(&name);
             let record = vouched.record(sign_ins_from, random)?;
-            self.users.insert(name, record);
+            self.users_mut().insert(name, record);
         }
         Ok(self.still_has_admin()?)
     }

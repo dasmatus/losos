@@ -8,12 +8,13 @@ use alloc::vec::Vec;
 use crate::role::Role;
 
 /// A person as this box's index has them.
-#[derive(Debug, Clone, Default, PartialEq, Eq)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, losos_fields::Fields)]
+#[fields(new)]
 pub struct Standing {
     /// `None` when they are not here.
-    pub role: Option<Role>,
+    role: Option<Role>,
     /// The box their head came from.
-    pub home: Option<String>,
+    home: Option<String>,
 }
 
 /// What to do with a head a paired box sent.

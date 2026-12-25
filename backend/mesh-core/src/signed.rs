@@ -4,11 +4,12 @@ use alloc::format;
 use alloc::string::String;
 
 /// A signature that checked out: who signed, with which key, and when.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, losos_fields::Fields)]
+#[fields(get, build)]
 pub struct Signed {
-    pub box_name: String,
-    pub key: String,
-    pub at: i64,
+    box_name: String,
+    key: String,
+    at: i64,
 }
 
 impl Signed {

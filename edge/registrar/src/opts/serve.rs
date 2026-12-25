@@ -1,6 +1,7 @@
 //! `serve`'s flags as [`ServeOpts`]. The optional parts are in
 //! `serve_parts.rs` and `serve_links.rs`.
 
+use super::super::inference::InferenceOpts;
 use miette::{miette, Result};
 
 use super::ranges::Ranges;
@@ -15,12 +16,12 @@ impl ServeOpts {
     pub(super) fn parse(rest: &[String]) -> Result<Self> {
         let range = arg(rest, "--port-range").ok_or_else(|| miette!("missing --port-range"))?;
         let (lo, hi) = parse_range(range)?;
-        let (market, inference) = (parse_market(rest)?, Self::inference(rest)?);
+        let (market, inference) = (parse_market(rest)?, Self::read_inference(rest)?);
         let t3code = T3Opts::parse(rest)?;
         Ranges::new(
             (lo, hi),
             market.as_deref(),
-            inference.as_ref().map(|models| models.port_range),
+            inference.as_ref().map(InferenceOpts::port_range),
             t3code.as_ref().map(T3Opts::ports),
         )
         .apart()?;
@@ -48,7 +49,7 @@ impl ServeOpts {
             market,
             onramp: parse_onramp(rest)?,
             inference,
-            gateway: Self::gateway(rest),
+            gateway: Self::read_gateway(rest),
             github_api_url: arg(rest, "--github-api-url")
                 .unwrap_or(GITHUB_API_URL)
                 .trim_end_matches('/')
@@ -57,19 +58,19 @@ impl ServeOpts {
             routes: parse_routes(rest)?,
             enrol_dir: arg(rest, "--enrol-dir").map(str::to_string),
             ci_dir: arg(rest, "--ci-dir").map(str::to_string),
-            hidden: Self::hidden(rest)?,
-            exit: Self::exit(rest)?,
-            tang: Self::tang(rest),
-            operator: Self::operator(rest),
-            manage: Self::manage(rest),
+            hidden: Self::read_hidden(rest)?,
+            exit: Self::read_exit(rest)?,
+            tang: Self::read_tang(rest),
+            operator: Self::read_operator(rest),
+            manage: Self::read_manage(rest),
             calls_relay: parse_calls_relay(rest)?,
-            ech: Self::ech(rest)?,
+            ech: Self::read_ech(rest)?,
             t3code,
-            secondary: Self::secondary(rest)?,
-            official_cluster: Self::official_cluster(rest)?,
-            official_peers: Self::official_peers(rest)?,
+            secondary: Self::read_secondary(rest)?,
+            official_cluster: Self::read_official_cluster(rest)?,
+            official_peers: Self::read_official_peers(rest)?,
             bans_file: arg(rest, "--bans-file").map(str::to_string),
-            uplink: Self::uplink(rest)?,
+            uplink: Self::read_uplink(rest)?,
         })
     }
 }

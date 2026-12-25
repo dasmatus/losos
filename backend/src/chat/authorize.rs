@@ -19,7 +19,7 @@ impl Chat {
         muted: &dyn Fn(&str) -> bool,
     ) -> Result<Verdict, ChatError> {
         let inner = self.inner()?;
-        let url = &asked.original_url;
+        let url = asked.original_url();
         if asked.is_app() {
             return self.authorize_app(people, asked, token, muted);
         }
@@ -33,18 +33,18 @@ impl Chat {
             tracing::info!(%url, %name, "chat: no such person");
             return Ok(Verdict::SignIn);
         };
-        let held = Self::is_held(&person.groups) || Self::is_held(&groups);
-        if Self::refuses(asked, &person.name, held, muted) {
+        let held = Self::is_held(person.groups()) || Self::is_held(&groups);
+        if Self::refuses(asked, person.name(), held, muted) {
             return Ok(Verdict::Refuse);
         }
         let Some(token) = token.filter(|given| !given.is_empty()) else {
             return Ok(Verdict::Allow);
         };
         match inner.owner_of(token)? {
-            Some(owner) if owner.user_id == self.user_id(&person.name)? => Ok(Verdict::Allow),
+            Some(owner) if *owner.user_id() == self.user_id(person.name())? => Ok(Verdict::Allow),
             Some(owner) => {
-                let owner = owner.user_id;
-                tracing::info!(%url, %owner, name = %person.name, "chat: someone else's token");
+                let owner = owner.user_id();
+                tracing::info!(%url, %owner, name = %person.name(), "chat: someone else's token");
                 Ok(Verdict::Refuse)
             }
             // A token the homeserver does not know: let the homeserver say
@@ -66,7 +66,7 @@ impl Chat {
         muted: &dyn Fn(&str) -> bool,
     ) -> Result<Verdict, ChatError> {
         let inner = self.inner()?;
-        let url = &asked.original_url;
+        let url = asked.original_url();
         let Some(token) = token.filter(|given| !given.is_empty()) else {
             if asked.signs_in() {
                 return Ok(Verdict::Allow);
@@ -91,8 +91,8 @@ impl Chat {
             tracing::info!(%url, %name, "chat: a token of someone not on the box");
             return Ok(Verdict::Refuse);
         };
-        let held = Self::is_held(&person.groups);
-        if Self::refuses(asked, &person.name, held, muted) {
+        let held = Self::is_held(person.groups());
+        if Self::refuses(asked, person.name(), held, muted) {
             return Ok(Verdict::Refuse);
         }
         Ok(Verdict::Allow)
@@ -103,7 +103,7 @@ impl Chat {
     fn refuses(asked: &Asked, name: &str, held: bool, muted: &dyn Fn(&str) -> bool) -> bool {
         let refusal = asked.refusal(held, || muted(name));
         if refusal == Some(Refusal::Muted) {
-            tracing::info!(url = %asked.original_url, %name, "chat: muted");
+            tracing::info!(url = %asked.original_url(), %name, "chat: muted");
         }
         refusal.is_some()
     }

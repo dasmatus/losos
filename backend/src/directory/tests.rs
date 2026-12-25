@@ -13,9 +13,9 @@ fn a_token_reads_as_its_computer_and_keeps_only_a_hash() {
     assert!(token.starts_with("losos_dir_"));
     assert!(DirectoryToken::is_one(&token));
     let found = store.check(&token, 200).unwrap();
-    assert_eq!(found.device, "ada-laptop");
-    assert_eq!(found.joined_by.as_deref(), Some("matus"));
-    assert_eq!(found.id, joined.id);
+    assert_eq!(*found.device(), "ada-laptop");
+    assert_eq!(found.joined_by().as_deref(), Some("matus"));
+    assert_eq!(*found.id(), *joined.id());
 }
 
 #[test]
@@ -46,10 +46,10 @@ fn joining_again_under_the_same_name_replaces_the_old_token() {
 fn a_computer_taken_out_stops_reading() {
     let (_dir, store) = store();
     let (token, joined) = store.join("laptop", None, 100).unwrap();
-    store.remove(&joined.id).unwrap();
+    store.remove(joined.id()).unwrap();
     assert!(store.check(&token, 200).is_none());
     assert!(matches!(
-        store.remove(&joined.id),
+        store.remove(joined.id()),
         Err(DirectoryError::NotFound)
     ));
 }
@@ -69,9 +69,9 @@ fn use_is_written_back_now_and_then() {
     let (token, _) = store.join("laptop", None, 100).unwrap();
     store.check(&token, 1_000).unwrap();
     store.check(&token, 1_010).unwrap();
-    assert_eq!(store.list().unwrap()[0].last_used, Some(1_000));
+    assert_eq!(store.list().unwrap()[0].last_used(), Some(1_000));
     store.check(&token, 1_000 + 300).unwrap();
-    assert_eq!(store.list().unwrap()[0].last_used, Some(1_000 + 300));
+    assert_eq!(store.list().unwrap()[0].last_used(), Some(1_000 + 300));
 }
 
 #[test]

@@ -1,21 +1,24 @@
 //! The one-time move of a Stalwart 0.15 store's mail into the new server.
 
 use super::{free_port, read_secret, Server};
+use losos_ctl::mail::Refused;
 use losos_ctl::mail::{Admin, Loopback, Request, Transport};
 use losos_ctl::mail_setup::{self, Account, Calls, Domain, Legacy};
 use serde_json::Value;
 use std::path::PathBuf;
 use std::process::Command;
 
+#[derive(losos_fields::Fields)]
+#[fields(build)]
 pub(crate) struct Migration {
-    pub(crate) legacy_stalwart: PathBuf,
-    pub(crate) legacy_config: PathBuf,
-    pub(crate) legacy_store: PathBuf,
-    pub(crate) addr: String,
-    pub(crate) domain: String,
-    pub(crate) vandelay: PathBuf,
-    pub(crate) work: PathBuf,
-    pub(crate) secret_file: PathBuf,
+    legacy_stalwart: PathBuf,
+    legacy_config: PathBuf,
+    legacy_store: PathBuf,
+    addr: String,
+    domain: String,
+    vandelay: PathBuf,
+    work: PathBuf,
+    secret_file: PathBuf,
 }
 
 impl Migration {
@@ -28,26 +31,26 @@ impl Migration {
         secret: &str,
         body: Option<&Value>,
     ) -> Result<Value, String> {
-        let resp = Loopback {
-            addr: addr.to_string(),
-        }
-        .send(&Request {
-            method,
-            path: path.into(),
-            user: user.into(),
-            secret: secret.into(),
-            body: body.map(|b| serde_json::to_vec(b).unwrap_or_default()),
-            content_type: None,
-        })
-        .map_err(|e| e.message)?;
-        if resp.status != 200 {
+        let resp = Loopback::new(addr.to_string())
+            .send(
+                &Request::build()
+                    .method(method)
+                    .path(path.into())
+                    .user(user.into())
+                    .secret(secret.into())
+                    .body(body.map(|b| serde_json::to_vec(b).unwrap_or_default()))
+                    .content_type(None)
+                    .done(),
+            )
+            .map_err(Refused::into_message)?;
+        if resp.status() != 200 {
             return Err(format!(
                 "{path} answered {}: {}",
-                resp.status,
-                String::from_utf8_lossy(&resp.body)
+                resp.status(),
+                String::from_utf8_lossy(resp.body())
             ));
         }
-        serde_json::from_slice(&resp.body).map_err(|e| format!("{path}: not JSON: {e}"))
+        serde_json::from_slice(resp.body()).map_err(|e| format!("{path}: not JSON: {e}"))
     }
 
     fn vandelay(&self, secret: &str, args: &[&str]) -> Result<(), String> {

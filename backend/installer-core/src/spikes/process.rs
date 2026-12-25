@@ -8,14 +8,15 @@ use alloc::vec::Vec;
 use core::cmp::Reverse;
 
 /// One process as `/proc/<pid>/stat` shows it now.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, losos_fields::Fields)]
+#[fields(get(pid, ticks), build)]
 pub struct Seen {
-    pub pid: u32,
-    pub name: String,
+    pid: u32,
+    name: String,
     /// Processor time since it started, in ticks.
-    pub ticks: u64,
+    ticks: u64,
     /// Resident memory, in pages.
-    pub pages: u64,
+    pages: u64,
 }
 
 impl Seen {
@@ -33,13 +34,14 @@ impl Seen {
 }
 
 /// One process at the spike's peak.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, losos_fields::Fields)]
+#[fields(get, build)]
 pub struct Process {
-    pub name: String,
+    name: String,
     /// Resident memory, in MiB.
-    pub rss_mib: u64,
+    rss_mib: u64,
     /// Share of one core over the last second, in percent.
-    pub cpu_percent: u64,
+    cpu_percent: u64,
 }
 
 impl Process {

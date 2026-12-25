@@ -42,20 +42,21 @@ use store::{Entry, Store, StoreError};
 use tokio::sync::broadcast;
 
 /// What the server is told at start.
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, losos_fields::Fields)]
+#[fields(with(knowledge_bases), build)]
 pub struct Config {
     /// The name the apps show for the server.
-    pub product: String,
+    product: String,
     /// Days a deleted file stays in the trash bin.
-    pub trash_days: i64,
+    trash_days: i64,
     /// Folders may be published as knowledge bases: the box shares and has
     /// joined a mesh (`notes::kb`).
-    pub knowledge_bases: bool,
+    knowledge_bases: bool,
     /// The socket of the fetcher that reads subscribed calendars
     /// (`webcal`); `None` runs curl in this process, for tests.
-    pub webcal_socket: Option<std::path::PathBuf>,
+    webcal_socket: Option<std::path::PathBuf>,
     /// The PDF maker's socket (`pdf::print`); `None` makes no PDFs.
-    pub pdf_socket: Option<std::path::PathBuf>,
+    pdf_socket: Option<std::path::PathBuf>,
 }
 
 impl Default for Config {
@@ -73,24 +74,26 @@ impl Default for Config {
 /// A file changed, through any door.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Changed {
-    pub owner: String,
-    pub file_id: i64,
-    pub etag: String,
+    owner: String,
+    file_id: i64,
+    etag: String,
 }
 
+#[derive(losos_fields::Fields)]
+#[fields(get(store, auth, office))]
 pub struct Cloud {
-    pub store: Store,
-    pub auth: auth::Auth,
-    pub locks: dav::Locks,
-    pub config: Config,
+    store: Store,
+    auth: auth::Auth,
+    locks: dav::Locks,
+    config: Config,
     /// What each note says about itself, read once per version.
-    pub notes: notes::Cache,
+    notes: notes::Cache,
     changes: broadcast::Sender<Changed>,
     /// Sharing with people on other boxes and editing together, once
     /// [`mesh::start`] has run.
-    pub mesh: std::sync::OnceLock<std::sync::Arc<mesh::Mesh>>,
+    mesh: std::sync::OnceLock<std::sync::Arc<mesh::Mesh>>,
     /// Native LosOS Office capabilities and open/import routing.
-    pub office: std::sync::OnceLock<std::sync::Arc<crate::office::actix::Sessions>>,
+    office: std::sync::OnceLock<std::sync::Arc<crate::office::actix::Sessions>>,
 }
 
 impl Cloud {
@@ -121,8 +124,8 @@ impl Cloud {
     pub fn changed(&self, owner: &str, e: &Entry) {
         let _ = self.changes.send(Changed {
             owner: owner.to_owned(),
-            file_id: e.id,
-            etag: e.etag.clone(),
+            file_id: e.id(),
+            etag: e.etag().clone(),
         });
     }
 

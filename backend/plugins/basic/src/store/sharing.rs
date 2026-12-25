@@ -20,7 +20,7 @@ impl Store<'_> {
                 .class("ml-auto")
                 .text(&m.t("storeSharing.open")),
         );
-        if self.ctx.me.admin {
+        if self.ctx.me().admin() {
             out.push(
                 ui::link_button(&self.with("share", "1"), Variant::Primary, Size::Sm)
                     .attr("data-testid", "store-share-new")
@@ -32,7 +32,7 @@ impl Store<'_> {
 
     pub(super) fn sharing(&self) -> Html {
         let m = self.messages();
-        let Some(shares) = &self.shelf.shares else {
+        let Some(shares) = self.shelf.shares() else {
             return self.retry("crit", &m.t("storeSharing.list.failed"));
         };
         if shares.is_empty() {
@@ -59,7 +59,7 @@ impl Store<'_> {
             ui::link_button(&self.with("open", text("token")), Variant::Ghost, Size::Sm)
                 .text(&m.t("install.open")),
         );
-        if self.ctx.me.admin {
+        if self.ctx.me().admin() {
             let words = m.t("storeSharing.revoke");
             buttons.push(self.form(
                 "unshare",
@@ -105,7 +105,7 @@ impl Store<'_> {
             str::to_string,
         );
         if link.starts_with('/') {
-            format!("{}{link}", self.asked.origin)
+            format!("{}{link}", self.asked.origin())
         } else {
             link
         }
@@ -114,7 +114,7 @@ impl Store<'_> {
     /// What there is to share, as (id, name): the assistants, skills and
     /// areas of the box's Tag settings.
     pub(super) fn configs(&self) -> Vec<(String, String)> {
-        let tag = &self.shelf.tag;
+        let tag = self.shelf.tag();
         let rows = |key: &str| tag[key].as_array().into_iter().flatten();
         let named = |kind: &str, group: &str, entry: &Value| {
             let slug = entry["slug"].as_str()?;

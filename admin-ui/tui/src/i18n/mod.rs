@@ -30,9 +30,9 @@ pub(crate) enum Text {
 /// Every key carries all three languages.
 #[derive(Debug, Clone, Copy)]
 pub(crate) struct Entry {
-    pub(crate) en: Text,
-    pub(crate) sk: Text,
-    pub(crate) de: Text,
+    en: Text,
+    sk: Text,
+    de: Text,
 }
 
 mod web {

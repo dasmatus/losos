@@ -24,21 +24,23 @@ async fn info(app: bool, passkey: bool) -> Value {
         .expect("add");
     let service = Service::new(people, Store::memory().expect("store"));
     service
-        .store
+        .store()
         .rows(|rows| {
             if app {
                 rows.put_app("eva", b"sealed", 1, 1)?;
             }
             if passkey {
-                rows.add_passkey(&PasskeyRow {
-                    id: b"id".to_vec(),
-                    name: "eva".to_owned(),
-                    label: "Key".to_owned(),
-                    cose: Vec::new(),
-                    sign_count: 0,
-                    created: 1,
-                    used: None,
-                })?;
+                rows.add_passkey(
+                    &PasskeyRow::build()
+                        .id(b"id".to_vec())
+                        .name("eva".to_owned())
+                        .label("Key".to_owned())
+                        .cose(Vec::new())
+                        .sign_count(0)
+                        .created(1)
+                        .used(None)
+                        .done(),
+                )?;
             }
             Ok(())
         })

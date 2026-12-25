@@ -33,14 +33,16 @@ impl SentFiles {
             None | Some(Value::Null) => Vec::new(),
             Some(Value::Object(map)) => Self::each(map)?,
             Some(_) => {
-                return Err(Invalid("The files must be a map of names to text.".into()));
+                return Err(Invalid::new(
+                    "The files must be a map of names to text.".into(),
+                ));
             }
         };
         // A file and a folder of the same name cannot both exist.
         for (path, _) in &files {
             let folder = format!("{path}/");
             if files.iter().any(|(other, _)| other.starts_with(&folder)) {
-                return Err(Invalid(format!("{path} is both a file and a folder.")));
+                return Err(Invalid::new(format!("{path} is both a file and a folder.")));
             }
         }
         Ok(files)
@@ -48,7 +50,7 @@ impl SentFiles {
 
     fn each(map: &Map<String, Value>) -> Result<Vec<(String, String)>, Invalid> {
         if map.len() > Limit::Files.most() {
-            return Err(Invalid(format!(
+            return Err(Invalid::new(format!(
                 "An app can ship at most {} files.",
                 Limit::Files.most()
             )));
@@ -57,16 +59,18 @@ impl SentFiles {
         let mut total = 0;
         for (path, text) in map {
             if !Self::is_path(path) {
-                return Err(Invalid(format!(
+                return Err(Invalid::new(format!(
                     "The file name {path} is not one the box accepts."
                 )));
             }
             let Some(text) = text.as_str() else {
-                return Err(Invalid(format!("The file {path} must be text.")));
+                return Err(Invalid::new(format!("The file {path} must be text.")));
             };
             total += text.len();
             if total > Limit::Bytes.most() {
-                return Err(Invalid("The app's files are too large together.".into()));
+                return Err(Invalid::new(
+                    "The app's files are too large together.".into(),
+                ));
             }
             files.push((path.clone(), text.to_string()));
         }

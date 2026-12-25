@@ -65,19 +65,19 @@ impl Shots {
                 "C07A55E2918B4DF06A3C1B7E92D4F8A0613E5B29",
             ),
         };
-        HostRecord {
-            url: url.into(),
-            kind,
-            fingerprint: fingerprint.into(),
-            public_key: String::new(),
-            token: String::new(),
-            key_fingerprint: "8E41D07CB2A95F3361C0E7AD4B19F2C805D6A3E7".into(),
-            tls_pin: None,
-            edge_url: None,
-            access_token: None,
-            refresh_token: None,
-            expires_at: None,
-        }
+        HostRecord::build()
+            .url(url.into())
+            .kind(kind)
+            .fingerprint(fingerprint.into())
+            .public_key(String::new())
+            .token(String::new())
+            .key_fingerprint("8E41D07CB2A95F3361C0E7AD4B19F2C805D6A3E7".into())
+            .tls_pin(None)
+            .edge_url(None)
+            .access_token(None)
+            .refresh_token(None)
+            .expires_at(None)
+            .done()
     }
 
     fn app_frame(kind: HostKind, pane: PaneId, keys: &[Key], theme: Theme) -> Buffer {
@@ -102,7 +102,7 @@ impl Shots {
         let mut app = App::new(Shots::host(kind), Arc::new(Fixture::new(route)))
             .with_computer(Shots::computer());
         app.boot();
-        app.now = Some(1_791_960_021.0);
+        app.set_now(Some(1_791_960_021.0));
         app.open_at(pane);
         app.settle();
         let area = Rect::new(0, 0, COLS, ROWS);
@@ -124,10 +124,7 @@ impl Shots {
         let mut env = std::collections::HashMap::new();
         env.insert("XDG_CONFIG_HOME".to_string(), dir.display().to_string());
         env.insert("LOSOS_DEVICE".to_string(), "matus-laptop".to_string());
-        Computer {
-            keychain: Arc::new(MemoryKeychain::new()),
-            env,
-        }
+        Computer::new(Arc::new(MemoryKeychain::new()), env)
     }
 
     fn login_frame(theme: Theme) -> Buffer {

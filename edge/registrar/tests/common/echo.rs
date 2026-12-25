@@ -58,8 +58,8 @@ impl Echo {
                     "{path} differs over GraphQL"
                 );
                 let call = heard.expect("the route was called");
-                if let Payload::Json(received) = call.payload {
-                    assert_eq!(received, Self::unsigned(sent), "{path}");
+                if let Payload::Json(received) = call.payload() {
+                    assert_eq!(*received, Self::unsigned(sent), "{path}");
                 }
             }
         }
@@ -97,7 +97,7 @@ impl Echo {
             (200..300, value) | (_, value @ Value::Object(_)) => value,
             _ => json!({ "error": text }),
         };
-        Answer { status, body }
+        Answer::new(status, body)
     }
 
     fn unsigned(sent: &Value) -> Value {

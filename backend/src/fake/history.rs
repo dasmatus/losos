@@ -15,15 +15,17 @@ impl FakeLosos {
         let sha = format!("{:040x}", 0xa000_0000_u64 + self.app_commits.len() as u64);
         self.app_commits.insert(
             sha.clone(),
-            FakeAppCommit {
-                parent,
-                files: files
-                    .iter()
-                    .map(|(n, t)| (n.to_string(), t.clone()))
-                    .collect(),
-                subject: subject.to_string(),
-                body: body.to_string(),
-            },
+            FakeAppCommit::build()
+                .parent(parent)
+                .files(
+                    files
+                        .iter()
+                        .map(|(n, t)| (n.to_string(), t.clone()))
+                        .collect(),
+                )
+                .subject(subject.to_string())
+                .body(body.to_string())
+                .done(),
         );
         sha
     }
@@ -35,7 +37,7 @@ impl FakeLosos {
         let mut files: Vec<(String, String)> = parent
             .as_ref()
             .and_then(|p| self.app_commits.get(p))
-            .map_or_default(|c| c.files.clone().into_iter().collect());
+            .map_or_default(|c| c.files().clone().into_iter().collect());
         for (name, text) in changed {
             files.retain(|(n, _)| n != name);
             files.push((name.to_string(), text.clone()));
@@ -51,7 +53,7 @@ impl FakeLosos {
         let mut out = Vec::new();
         let mut at = Some(of.to_string());
         while let Some(sha) = at {
-            at = self.app_commits.get(&sha).and_then(|c| c.parent.clone());
+            at = self.app_commits.get(&sha).and_then(|c| c.parent().clone());
             out.push(sha);
         }
         out
@@ -60,8 +62,8 @@ impl FakeLosos {
     /// The commits a sha has behind it (and itself), from whichever side of
     /// the fake knows it; empty for a sha nobody has.
     pub(crate) fn history(&self, sha: &str) -> Vec<String> {
-        if let Some(i) = self.commits.iter().position(|c| c.sha == sha) {
-            return self.commits[..=i].iter().map(|c| c.sha.clone()).collect();
+        if let Some(i) = self.commits.iter().position(|c| *c.sha() == sha) {
+            return self.commits[..=i].iter().map(|c| c.sha().clone()).collect();
         }
         if let Some(i) = self.remote_commits.iter().position(|c| c == sha) {
             return self.remote_commits[..=i].to_vec();

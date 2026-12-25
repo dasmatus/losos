@@ -8,10 +8,10 @@ use serde::{Deserialize, Serialize};
 /// The manifest of a `.sheets` file.
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct Manifest {
-    pub format: String,
-    pub version: u32,
-    pub name: String,
-    pub sheets: Vec<String>,
+    format: String,
+    version: u32,
+    name: String,
+    sheets: Vec<String>,
 }
 
 impl Manifest {
@@ -47,20 +47,4 @@ impl Manifest {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::Manifest;
-    use alloc::vec::Vec;
-
-    #[test]
-    fn only_this_format_is_read() {
-        let mut manifest = Manifest::new("Budget".into(), Vec::new());
-        let read = Manifest::read(&manifest.to_bytes().unwrap()).unwrap();
-        assert_eq!(read.name, "Budget");
-        manifest.version = 2;
-        let refused = Manifest::read(&manifest.to_bytes().unwrap()).unwrap_err();
-        assert_eq!(refused, "unsupported .sheets format");
-        assert!(Manifest::read(b"{}")
-            .unwrap_err()
-            .starts_with("bad manifest"));
-    }
-}
+mod tests;

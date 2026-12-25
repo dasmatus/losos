@@ -7,16 +7,17 @@ use alloc::{format, vec};
 use core::cmp::Ordering;
 
 /// What the screen knows about the install while it runs.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, losos_fields::Fields)]
+#[fields(get(steps, current), set(current, network_wait), edit(activity), build)]
 pub struct Progress {
-    pub steps: Vec<Step>,
-    pub current: usize,
-    pub drives: Vec<String>,
-    pub tpm: bool,
+    steps: Vec<Step>,
+    current: usize,
+    drives: Vec<String>,
+    tpm: bool,
     /// Seconds spent waiting for the network so far, while waiting.
-    pub network_wait: Option<u64>,
+    network_wait: Option<u64>,
     /// Short, truthful sub-activity inside the current step.
-    pub activity: Option<String>,
+    activity: Option<String>,
 }
 
 impl Progress {
@@ -31,9 +32,9 @@ impl Progress {
         ];
         for (index, step) in self.steps.iter().enumerate() {
             rows.push(match index.cmp(&self.current) {
-                Ordering::Less => Row::Plain(format!("✓  {}", step.todo)),
-                Ordering::Equal => Row::Current(step.doing.into()),
-                Ordering::Greater => Row::Muted(step.todo.into()),
+                Ordering::Less => Row::Plain(format!("✓  {}", step.todo())),
+                Ordering::Equal => Row::Current(step.doing().into()),
+                Ordering::Greater => Row::Muted(step.todo().into()),
             });
         }
         if let Some(activity) = &self.activity {

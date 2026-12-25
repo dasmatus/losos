@@ -8,21 +8,23 @@ use alloc::vec::Vec;
 use alloc::{format, vec};
 
 /// What the medium was built with.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, losos_fields::Fields)]
+#[fields(get(tang), copy(fixed), set(tang), new)]
 pub struct Preset<Server> {
     /// A fixed way. None (`ask`): the installer decides by itself.
-    pub fixed: Option<Mode>,
+    fixed: Option<Mode>,
     /// A Tang server `URL#THUMBPRINT`, used when the fixed way is Tang.
-    pub tang: Option<Server>,
+    tang: Option<Server>,
 }
 
 /// What the installer does with the choice.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, losos_fields::Fields)]
+#[fields(get)]
 pub struct Plan<Server> {
     /// `Some(true)` is `--tpm`, `Some(false)` is `--no-tpm`.
-    pub explicit_tpm: Option<bool>,
-    pub tang: Vec<Server>,
-    pub tang_edge: bool,
+    explicit_tpm: Option<bool>,
+    tang: Vec<Server>,
+    tang_edge: bool,
 }
 
 impl<Server: Clone> Preset<Server> {

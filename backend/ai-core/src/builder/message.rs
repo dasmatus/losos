@@ -12,10 +12,10 @@ impl Request {
     /// language to write in.
     #[must_use]
     pub fn message(&self) -> String {
-        let lang = Self::language(&self.lang).unwrap_or("English");
-        let noun = self.kind.noun();
-        let mut text = format!("{}\n", self.prompt);
-        if let Some(base) = &self.base {
+        let lang = Self::language(self.lang()).unwrap_or("English");
+        let noun = self.kind().noun();
+        let mut text = format!("{}\n", self.prompt());
+        if let Some(base) = self.base() {
             let _ = write!(
                 text,
                 "\nChange this {noun}, the one the owner has now, and keep what the request does not ask to change. Answer with the whole changed {noun}.\n\n"
@@ -24,17 +24,17 @@ impl Request {
             for file in base {
                 // The names are checked (`is_file_name`), so they need no quoting.
                 if named {
-                    let _ = writeln!(text, "File: {}", file.name);
+                    let _ = writeln!(text, "File: {}", file.name());
                 }
                 let _ = writeln!(
                     text,
                     "```{}\n{}\n```",
-                    Self::fence_language(&file.name),
-                    file.content.trim_end()
+                    Self::fence_language(file.name()),
+                    file.content().trim_end()
                 );
             }
         }
-        let _ = match self.kind {
+        let _ = match self.kind() {
             Kind::Widget => write!(text, "\nWrite the summary in {lang}."),
             Kind::App => write!(text, "\nWrite the app's words and the summary in {lang}."),
         };

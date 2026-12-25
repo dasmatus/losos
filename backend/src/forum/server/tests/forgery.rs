@@ -22,25 +22,19 @@ fn with_reply(r: &Rig, zoe: &str) -> String {
         .forum
         .store
         .publish(
-            &Person {
-                name: "ana".into(),
-                admin: false,
-            },
+            &Person::build().name("ana".into()).admin(false).done(),
             None,
             "Out",
             "",
             "Hi",
         )
         .unwrap();
-    let reference = Reference::article("ana", &article.slug);
-    let who = Person {
-        name: "@zoe@social.example".into(),
-        admin: false,
-    };
-    let note = store::Federated {
-        note: "https://social.example/n/7",
-        actor: zoe,
-    };
+    let reference = Reference::article("ana", article.slug());
+    let who = Person::build()
+        .name("@zoe@social.example".into())
+        .admin(false)
+        .done();
+    let note = store::Federated::new("https://social.example/n/7", zoe);
     r.forum
         .store
         .comment(&who, &reference, "Out", "", "Nice", Some(note))

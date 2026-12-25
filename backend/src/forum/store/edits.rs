@@ -20,20 +20,20 @@ impl Store {
     /// of a topic is the topic, so that removes the topic.
     pub(crate) fn delete_post(&self, who: &Person, post: i64) -> Result<i64> {
         let p = self.post(post)?;
-        Rights::change(who, &p.author)?;
+        Rights::change(who, p.author())?;
         let first: i64 = self.db().query_row(
             "SELECT MIN(id) FROM posts WHERE topic_id = ?1",
-            [p.topic],
+            [p.topic()],
             |r| r.get(0),
         )?;
-        let topic = self.topic(p.topic)?;
+        let topic = self.topic(p.topic())?;
         if Rights::takes_topic(post, first, &topic) {
-            self.delete_topic(&Rights::raised(who), p.topic)?;
+            self.delete_topic(&Rights::raised(who), p.topic())?;
         } else {
             self.db()
                 .execute("DELETE FROM posts WHERE id = ?1", [post])?;
         }
-        Ok(p.topic)
+        Ok(p.topic())
     }
 
     /// Removes a reply that came from another server, when the actor whose
@@ -68,8 +68,8 @@ impl Store {
     ) -> Result<(Topic, Post)> {
         Words::reference(reference)?;
         if let Some(t) = self.topic_by_ref(reference)? {
-            let post = self.reply_as(who, t.id, body, remote)?;
-            Ok((self.topic(t.id)?, post))
+            let post = self.reply_as(who, t.id(), body, remote)?;
+            Ok((self.topic(t.id())?, post))
         } else {
             let t = self.start_topic_with(
                 who,
@@ -82,11 +82,11 @@ impl Store {
             if let Some(remote) = remote {
                 self.db().execute(
                     "UPDATE posts SET remote = ?2, remote_actor = ?3 WHERE topic_id = ?1",
-                    params![t.id, remote.note, remote.actor],
+                    params![t.id(), remote.note(), remote.actor()],
                 )?;
             }
             let post = self
-                .posts(t.id, 0)?
+                .posts(t.id(), 0)?
                 .into_iter()
                 .next()
                 .ok_or(Error::NotFound)?;

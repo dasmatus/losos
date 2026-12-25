@@ -328,10 +328,9 @@ jobs:
       matrix:
         include:
           - id: libs
-    # Mirrors devenv.nix's `lint-wasm`. In sequence it covers plugins,
-    # Diagrams' core and admin-ui/tui (mdx and sheets-core are
-    # losos-project/common's, linted there):
-    # its wasm32 build is the browser bundle nix's losos-tui-wasm packages
+    # Mirrors devenv.nix's `lint-wasm`. In sequence it covers plugins, Diagrams'
+    # core, the password rules and admin-ui/tui (mdx and sheets-core are
+    # losos-project/common's): its wasm32 build is nix's losos-tui-wasm
     # (the crate's own window is wasm32-only: the target table in Cargo.toml
     # switches the sources over). Same toolchain as the clippy job; nixpkgs'
     # rustc carries the wasm32 standard library.
@@ -351,6 +350,7 @@ jobs:
               check "$plugin" "$plugin" --target wasm32-unknown-unknown --all-targets
             done
             check lab-core admin-ui/lab/core/Cargo.toml --target wasm32-unknown-unknown --lib
+            check password-rules backend/password-rules-core/Cargo.toml --features web --target wasm32-unknown-unknown --lib
             check tui admin-ui/tui/Cargo.toml --target wasm32-unknown-unknown --all-targets
             if [ -n "$failed" ]; then
               echo "::error::clippy-wasm failed for:$failed"

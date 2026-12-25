@@ -2,6 +2,8 @@
 //! tty2, short ones quietly, each with the splash's activity line; the clone
 //! waits for a network and retries; notes and [`Extra`] use the installer's words.
 
+mod waiting;
+
 use crate::install_screen::Progress;
 use crate::installer::{Extra, Options};
 use crate::installer_io::{self, Splash};
@@ -13,14 +15,16 @@ use std::process::Command;
 
 /// The production runner, and the boot screen it reports to when the
 /// medium's splash hosts it.
+#[derive(losos_fields::Fields)]
+#[fields(edit(screen), build)]
 pub struct Console {
     /// The install's options, for the notes' words.
-    pub opts: Options,
+    opts: Options,
     /// The splash and what it shows, when there is one.
-    pub screen: Option<(Splash, Progress)>,
-    pub(crate) current: usize,
-    pub(crate) activity: Option<String>,
-    pub(crate) network_wait: Option<u64>,
+    screen: Option<(Splash, Progress)>,
+    current: usize,
+    activity: Option<String>,
+    network_wait: Option<u64>,
 }
 
 impl Console {
@@ -28,7 +32,7 @@ impl Console {
     pub fn set_activity(&mut self, activity: Option<&str>) {
         self.activity = activity.map(str::to_owned);
         if let Some((splash, progress)) = self.screen.as_mut() {
-            progress.activity.clone_from(&self.activity);
+            progress.activity_mut().clone_from(&self.activity);
             splash.show_progress(progress);
         }
         crate::install_watch::Watch::update_progress(
@@ -40,15 +44,6 @@ impl Console {
 
     pub fn set_current(&mut self, current: usize) {
         self.current = current;
-        self.sync_watch();
-    }
-
-    pub fn set_network_wait(&mut self, secs: Option<u64>) {
-        self.network_wait = secs;
-        if let Some((splash, progress)) = self.screen.as_mut() {
-            progress.network_wait = secs;
-            splash.show_progress(progress);
-        }
         self.sync_watch();
     }
 

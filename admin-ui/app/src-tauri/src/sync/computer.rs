@@ -14,13 +14,13 @@ use crate::Failure;
 
 impl Sync {
     pub(super) fn keep_going(_window: &WebviewWindow, syncing: &Syncing) {
-        if let Err(problem) = Sync::background(&syncing.url).and_then(|own| own.on()) {
-            eprintln!("losos: {}", problem.message);
+        if let Err(problem) = Sync::background(syncing.url()).and_then(|own| own.on()) {
+            eprintln!("losos: {}", problem.message());
         }
     }
 
     pub(super) fn rest(_window: &WebviewWindow, syncing: &Syncing) -> Result<(), Failure> {
-        Ok(Sync::background(&syncing.url)?.off()?)
+        Ok(Sync::background(syncing.url())?.off()?)
     }
 
     fn background(url: &str) -> losos::problem::Result<Background> {
@@ -64,15 +64,15 @@ impl Alone {
     pub fn run(url: &str) {
         let env = std::env::vars().collect();
         let done = Folder::of(url, &env, None).and_then(|folder| {
-            let syncing = Syncing {
-                url: url.to_string(),
-                folder,
-                keychain: Own::keychain(Path::new("")),
-            };
+            let syncing = Syncing::build()
+                .url(url.to_string())
+                .folder(folder)
+                .keychain(Own::keychain(Path::new("")))
+                .done();
             syncing.watch(|| true, |_| {})
         });
         if let Err(problem) = done {
-            eprintln!("losos: {}", problem.message);
+            eprintln!("losos: {}", problem.message());
         }
     }
 }

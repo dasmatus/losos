@@ -24,24 +24,26 @@ pub(crate) enum Graph {
 /// What a route answers to a body.
 pub(crate) type Says = fn(&str, &Value) -> (u16, Value);
 
-#[derive(Clone)]
+#[derive(Clone, losos_fields::Fields)]
+#[fields(get(base))]
 pub(crate) struct Stub {
-    pub(crate) base: String,
+    base: String,
     graph: Graph,
     says: Says,
     seen: Arc<Mutex<Seen>>,
 }
 
 /// The calls so far.
-#[derive(Default, Clone)]
+#[derive(Default, Clone, losos_fields::Fields)]
+#[fields(get)]
 pub(crate) struct Seen {
     /// How often `/graphql` was asked.
-    pub(crate) graph: usize,
+    graph: usize,
     /// The calls of the old routes, and of the routes behind GraphQL.
-    pub(crate) old: Vec<(String, Value)>,
-    pub(crate) fields: Vec<(String, Value)>,
+    old: Vec<(String, Value)>,
+    fields: Vec<(String, Value)>,
     /// Who signed the last GraphQL request.
-    pub(crate) who: (String, String),
+    who: (String, String),
 }
 
 impl Stub {
@@ -120,11 +122,15 @@ impl Stub {
 
 impl Carrier for Stub {
     fn carry(&self, call: Call) -> Carried {
-        let Payload::Json(input) = call.payload else {
+        let Payload::Json(input) = call.payload() else {
             panic!("{call:?}");
         };
-        let (status, body) = (self.says)(&call.target, &input);
-        self.seen.lock().unwrap().fields.push((call.target, input));
-        Box::pin(async move { Answer { status, body } })
+        let (status, body) = (self.says)(call.target(), input);
+        self.seen
+            .lock()
+            .unwrap()
+            .fields
+            .push((call.target().clone(), input.clone()));
+        Box::pin(async move { Answer::new(status, body) })
     }
 }

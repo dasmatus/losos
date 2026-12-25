@@ -38,7 +38,7 @@
 //! header check. The routes are in `server/vm.rs`, the fulfilment in
 //! `server/machines.rs`.
 
-use std::collections::BTreeSet;
+mod catalogue;
 
 use serde::{Deserialize, Serialize};
 
@@ -95,110 +95,57 @@ fn plain_url(url: &str) -> bool {
 }
 
 /// One image a buyer can start replicas of.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, losos_fields::Fields)]
+#[fields(
+    get(id, name, family, min_disk_gib, min_memory_mib, cloud_init, efi),
+    build
+)]
 pub struct Image {
     /// `ubuntu-24.04`, `losos`. Lowercase, digits, `.` and `-`.
-    pub id: String,
-    pub name: String,
+    id: String,
+    name: String,
     /// What it is a release of: Quickemu's own name for the system
     /// (`quickget <family>`), or `losos`.
-    pub family: String,
-    pub source: Source,
+    family: String,
+    source: Source,
     /// The smallest disk the image fits on; the replica gets the larger of
     /// this and the edge's `--vm-disk-gib`.
     #[serde(default)]
-    pub min_disk_gib: u64,
+    min_disk_gib: u64,
     /// The least memory it runs in; the replica gets the larger of this and
     /// the edge's `--vm-memory-mib`. `LosOS` runs two clusters and `LosOS` Cloud,
     /// so it asks for more than a cloud image does.
     #[serde(default)]
-    pub min_memory_mib: u64,
+    min_memory_mib: u64,
     /// Whether the image reads cloud-init, i.e. whether a buyer's user data
     /// does anything.
     #[serde(default)]
-    pub cloud_init: bool,
+    cloud_init: bool,
     /// Boots with UEFI firmware rather than BIOS. The `LosOS` image is GPT with
     /// an ESP and systemd-boot, and starts no other way.
     #[serde(default)]
-    pub efi: bool,
+    efi: bool,
 }
 
 /// A system Quickemu supports that the catalogue deliberately does not offer.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct NotOffered {
-    pub family: String,
-    pub why: String,
+    family: String,
+    why: String,
 }
 
 /// What the edge offers to run.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, losos_fields::Fields)]
+#[fields(get, take(installer_only, not_offered))]
 pub struct Catalogue {
-    pub images: Vec<Image>,
+    images: Vec<Image>,
     /// Quickemu systems that ship installer ISOs only. They need an install
     /// console, which the market does not have yet.
     #[serde(default)]
-    pub installer_only: Vec<String>,
+    installer_only: Vec<String>,
     /// Quickemu systems left out for another reason, with the reason.
     #[serde(default)]
-    pub not_offered: Vec<NotOffered>,
-}
-
-impl Catalogue {
-    /// Parse and check a catalogue.
-    ///
-    /// # Errors
-    /// A sentence naming the first entry that is wrong.
-    pub fn parse(text: &str) -> Result<Self, String> {
-        let catalogue: Catalogue =
-            serde_json::from_str(text).map_err(|e| format!("not a VM catalogue: {e}"))?;
-        let mut seen = BTreeSet::new();
-        for image in &catalogue.images {
-            if !image_id_ok(&image.id) || image.id.starts_with("upl") {
-                return Err(format!("image id {:?} is not valid", image.id));
-            }
-            if !seen.insert(image.id.as_str()) {
-                return Err(format!("image id {:?} appears twice", image.id));
-            }
-            if !display_name_ok(&image.name) {
-                return Err(format!("image {:?} has no usable name", image.id));
-            }
-            if !image.source.valid() {
-                return Err(format!(
-                    "image {:?}: the source must be an https:// or docker:// URL",
-                    image.id
-                ));
-            }
-            if image.min_disk_gib > MAX_DISK_GIB {
-                return Err(format!("image {:?} needs too large a disk", image.id));
-            }
-            if image.min_memory_mib > MAX_MEMORY_MIB {
-                return Err(format!("image {:?} needs too much memory", image.id));
-            }
-        }
-        if catalogue.images.is_empty() {
-            return Err("the catalogue offers no image".to_string());
-        }
-        Ok(catalogue)
-    }
-
-    /// The built-in catalogue, or the operator's file.
-    ///
-    /// # Errors
-    /// The file cannot be read or is not a valid catalogue.
-    pub fn load(path: Option<&str>) -> Result<Self, String> {
-        match path {
-            None => Self::parse(DEFAULT_CATALOGUE),
-            Some(p) => {
-                let text = std::fs::read_to_string(p).map_err(|e| format!("read {p}: {e}"))?;
-                Self::parse(&text)
-            }
-        }
-    }
-
-    #[must_use]
-    pub fn image(&self, id: &str) -> Option<&Image> {
-        self.images.iter().find(|i| i.id == id)
-    }
+    not_offered: Vec<NotOffered>,
 }
 
 /// `[a-z0-9][a-z0-9.-]{0,39}`.
@@ -265,11 +212,12 @@ pub fn replica_names(order_id: &str, replicas: u64) -> Vec<String> {
 }
 
 /// The size of one replica, the same for every machine on this edge.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, losos_fields::Fields)]
+#[fields(get, build)]
 pub struct Shape {
-    pub cpu: u32,
-    pub memory_mib: u64,
-    pub disk_gib: u64,
+    cpu: u32,
+    memory_mib: u64,
+    disk_gib: u64,
 }
 
 impl Default for Shape {
@@ -283,34 +231,40 @@ impl Default for Shape {
 }
 
 /// The `--vm-*` settings: present when the edge sells machines.
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, losos_fields::Fields)]
+#[fields(
+    get(catalogue, emulate, upload_dir, max_upload_bytes, domain),
+    copy(shape, edge_ports),
+    build
+)]
 pub struct VmOpts {
     /// `--vm-catalogue`; `None` is the built-in [`DEFAULT_CATALOGUE`].
-    pub catalogue: Option<String>,
-    pub shape: Shape,
+    catalogue: Option<String>,
+    shape: Shape,
     /// `--vm-port-range`: the loopback ports the edge reaches machines at.
-    pub edge_ports: (u16, u16),
+    edge_ports: (u16, u16),
     /// `--vm-emulate`: run machines without KVM, slowly.
-    pub emulate: bool,
+    emulate: bool,
     /// `--vm-upload-dir`: where buyers' images are kept. 0700.
-    pub upload_dir: String,
+    upload_dir: String,
     /// `--vm-upload-max-gib`, in bytes: the largest file one upload may be.
-    pub max_upload_bytes: u64,
+    max_upload_bytes: u64,
     /// `--vm-fetch-base`: this registrar's public https origin, which the
     /// machine on the hosting box fetches an upload from.
-    pub fetch_base: String,
+    fetch_base: String,
     /// `--vm-domain`: machines are published as `https://<order>.<domain>`.
     /// `None` publishes nothing.
-    pub domain: Option<String>,
+    domain: Option<String>,
 }
 
 /// An order's image, resolved to what a replica is made from.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, losos_fields::Fields)]
+#[fields(get, take(source))]
 pub struct Resolved {
-    pub source: Source,
-    pub disk_gib: u64,
-    pub memory_mib: u64,
-    pub efi: bool,
+    source: Source,
+    disk_gib: u64,
+    memory_mib: u64,
+    efi: bool,
 }
 
 impl VmOpts {
@@ -360,46 +314,52 @@ impl VmOpts {
 }
 
 /// One paid machine order the reconciler still has to create.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, losos_fields::Fields)]
+#[fields(get, build)]
 pub struct VmProvision {
-    pub order_id: String,
+    order_id: String,
     /// The hosting box's appliance id, which is its engine's `losos.node`
     /// label.
-    pub host: String,
-    pub replicas: u64,
-    pub source: Source,
-    pub disk_gib: u64,
-    pub memory_mib: u64,
-    pub efi: bool,
-    pub user_data: Option<String>,
+    host: String,
+    replicas: u64,
+    source: Source,
+    disk_gib: u64,
+    memory_mib: u64,
+    efi: bool,
+    user_data: Option<String>,
 }
 
 // ── uploads ──────────────────────────────────────────────────────────────
 
 /// A buyer's own image, kept on the edge.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, losos_fields::Fields)]
+#[fields(
+    get(id, owner, ticket, token, created_at),
+    set(ticket, size, virtual_size),
+    build
+)]
 pub struct Upload {
     /// `upl_<hex>`.
-    pub id: String,
-    pub owner: String,
-    pub name: String,
+    id: String,
+    owner: String,
+    name: String,
     /// The single-use capability the box streams the file to. Cleared once
     /// the file is stored.
     #[serde(default)]
-    pub ticket: Option<String>,
+    ticket: Option<String>,
     /// The capability a machine fetches the file with. Only ever told to the
     /// buyer's own machines.
-    pub token: String,
-    pub created_at: u64,
+    token: String,
+    created_at: u64,
     /// Bytes on the edge, once stored.
     #[serde(default)]
-    pub size: Option<u64>,
+    size: Option<u64>,
     /// The QCOW2's virtual disk size, once stored.
     #[serde(default)]
-    pub virtual_size: Option<u64>,
+    virtual_size: Option<u64>,
     /// The owner says it boots with UEFI.
     #[serde(default)]
-    pub efi: bool,
+    efi: bool,
 }
 
 impl Upload {
@@ -419,12 +379,12 @@ impl Upload {
 /// An upload as its owner sees it: no capabilities.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct UploadView {
-    pub id: String,
-    pub name: String,
-    pub stored: bool,
-    pub size: Option<u64>,
-    pub min_disk_gib: u64,
-    pub created_at: u64,
+    id: String,
+    name: String,
+    stored: bool,
+    size: Option<u64>,
+    min_disk_gib: u64,
+    created_at: u64,
 }
 
 impl UploadView {

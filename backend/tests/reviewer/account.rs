@@ -6,9 +6,9 @@ use super::{ask, Server};
 
 /// An account and a token, made the way lososd makes them.
 pub(crate) fn account(s: &Server, login: &str, admin: bool) -> String {
-    let a = format!("token {}", s.admin);
+    let a = format!("token {}", s.admin());
     let (status, body) = ask(
-        s.port,
+        s.port(),
         "adminAccountEnsure",
         Some(&a),
         json!({
@@ -18,7 +18,7 @@ pub(crate) fn account(s: &Server, login: &str, admin: bool) -> String {
     );
     assert_eq!(status, 200, "{body}");
     let (status, body) = ask(
-        s.port,
+        s.port(),
         "adminTokenCreate",
         Some(&a),
         json!({

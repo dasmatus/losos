@@ -53,8 +53,9 @@ impl TagName {
 }
 
 /// A Matrix user id, `@name:server`.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct MatrixUser<'a>(pub &'a str);
+#[derive(Debug, Clone, Copy, PartialEq, Eq, losos_fields::Fields)]
+#[fields(names(value), new)]
+pub struct MatrixUser<'a>(&'a str);
 
 impl<'a> MatrixUser<'a> {
     /// The name in front of the first `:`, which a name itself never
@@ -75,22 +76,4 @@ impl<'a> MatrixUser<'a> {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn matrix_localpart_keeps_the_tag_prefix() {
-        for assistant in ["losos-tag", "tag-losos-tag"] {
-            assert_eq!(TagName::matrix_localpart(assistant), "tag-losos-tag");
-        }
-    }
-
-    #[test]
-    fn a_name_ends_at_the_first_colon() {
-        let user = MatrixUser("@tag-gardener:box.local:8448");
-        assert_eq!(user.localpart(), Some("tag-gardener"));
-        assert_eq!(MatrixUser("tag-gardener:box").localpart(), None);
-        assert!(MatrixUser("@tag-gardener").is_assistant());
-        assert!(!MatrixUser("@eva:box.local").is_assistant());
-    }
-}
+mod tests;

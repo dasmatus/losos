@@ -27,7 +27,7 @@ pub(crate) trait SealingSubkeys {
 
 impl SealingSubkeys for SeededKey {
     fn sealing_subkeys(&self) -> Vec<&SignedPublicSubKey> {
-        let all = encryption_subkeys(&self.key);
+        let all = encryption_subkeys(self.key());
         let hybrid: Vec<_> = all
             .iter()
             .copied()
@@ -109,10 +109,10 @@ impl HostKey {
     /// file rewritten when it had none yet: a box made before it gets one on
     /// its next start, under the same fingerprint.
     pub(crate) fn upgraded(path: &Path, key: HostKey) -> Result<HostKey, KeyError> {
-        if HybridSubkey::present(&key.secret) {
+        if HybridSubkey::present(key.secret()) {
             return Ok(key);
         }
-        let mut secret = key.secret;
+        let mut secret = key.into_secret();
         HybridSubkey::bind(&mut secret)?;
         let key = HostKey::from_secret(secret)?;
         write_private(path, key.armored_secret()?.as_bytes()).map_err(|source| KeyError::Io {

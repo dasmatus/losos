@@ -76,17 +76,17 @@ impl Http {
             .set("Cookie", &format!("losos_session={session}"));
         let text = (!body.is_null()).then(|| body.to_string());
         let answer = self.send(request, text.as_deref())?;
-        Ok(Answer {
-            status: answer.status,
-            body: serde_json::from_str(&answer.body).unwrap_or(Value::String(answer.body)),
-            sealed: false,
-        })
+        Ok(Answer::build()
+            .status(answer.status)
+            .body(serde_json::from_str(&answer.body).unwrap_or(Value::String(answer.body)))
+            .sealed(false)
+            .done())
     }
 
     fn certificate_changed(&self) -> bool {
         *self
             .verifier
-            .changed
+            .changed()
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner)
     }

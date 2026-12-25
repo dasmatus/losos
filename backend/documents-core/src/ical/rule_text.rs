@@ -33,16 +33,16 @@ impl Rule {
     /// `None` for what this module cannot expand (hourly and finer); the
     /// event then shows once, at its start.
     pub(super) fn parse(value: &str) -> Option<Rule> {
-        let mut rule = Rule {
-            freq: Freq::Daily,
-            interval: 1,
-            count: None,
-            until: None,
-            by_day: Vec::new(),
-            by_month_day: Vec::new(),
-            by_month: Vec::new(),
-            by_set_pos: Vec::new(),
-        };
+        let mut rule = Rule::build()
+            .freq(Freq::Daily)
+            .interval(1)
+            .count(None)
+            .until(None)
+            .by_day(Vec::new())
+            .by_month_day(Vec::new())
+            .by_month(Vec::new())
+            .by_set_pos(Vec::new())
+            .done();
         let mut freq = None;
         for part in value.split(';') {
             let Some((key, value)) = part.split_once('=') else {
@@ -51,29 +51,31 @@ impl Rule {
             let positive = || value.trim().parse::<i64>().ok().filter(|n| *n >= 1);
             match key.trim().to_ascii_uppercase().as_str() {
                 "FREQ" => freq = Some(Freq::parse(value)?),
-                "INTERVAL" => rule.interval = positive()?,
-                "COUNT" => rule.count = Some(positive()?),
-                "UNTIL" => rule.until = Time::read(value, &[]),
+                "INTERVAL" => rule.set_interval(positive()?),
+                "COUNT" => rule.set_count(Some(positive()?)),
+                "UNTIL" => rule.set_until(Time::read(value, &[])),
                 "BYDAY" => {
                     for day in Rule::list(value).take(31) {
-                        rule.by_day.push(Rule::ordinal_day(day)?);
+                        rule.by_day_mut().push(Rule::ordinal_day(day)?);
                     }
                 }
                 "BYMONTHDAY" => {
-                    rule.by_month_day =
-                        Rule::numbers(value, 31, |day| day != 0 && (-31..=31).contains(&day));
+                    rule.set_by_month_day(Rule::numbers(value, 31, |day| {
+                        day != 0 && (-31..=31).contains(&day)
+                    }));
                 }
                 "BYMONTH" => {
-                    rule.by_month = Rule::numbers(value, 12, |month| (1..=12).contains(&month));
+                    rule.set_by_month(Rule::numbers(value, 12, |month| (1..=12).contains(&month)));
                 }
                 "BYSETPOS" => {
-                    rule.by_set_pos =
-                        Rule::numbers(value, 31, |at| at != 0 && (-366..=366).contains(&at));
+                    rule.set_by_set_pos(Rule::numbers(value, 31, |at| {
+                        at != 0 && (-366..=366).contains(&at)
+                    }));
                 }
                 _ => {}
             }
         }
-        rule.freq = freq?;
+        rule.set_freq(freq?);
         Some(rule)
     }
 
@@ -105,19 +107,19 @@ impl Rule {
 
     /// The RRULE value again.
     pub(super) fn text(&self) -> String {
-        let mut out = format!("FREQ={}", self.freq.name());
-        if self.interval > 1 {
-            let _ = write!(out, ";INTERVAL={}", self.interval);
+        let mut out = format!("FREQ={}", self.freq().name());
+        if self.interval() > 1 {
+            let _ = write!(out, ";INTERVAL={}", self.interval());
         }
-        if let Some(count) = self.count {
+        if let Some(count) = self.count() {
             let _ = write!(out, ";COUNT={count}");
         }
-        if let Some(until) = &self.until {
+        if let Some(until) = self.until() {
             let _ = write!(out, ";UNTIL={}", until.value());
         }
-        if !self.by_day.is_empty() {
+        if !self.by_day().is_empty() {
             let days: Vec<String> = self
-                .by_day
+                .by_day()
                 .iter()
                 .map(|(ordinal, day)| match (ordinal, Rule::day_name(*day)) {
                     (0, name) => name.to_owned(),
@@ -127,9 +129,9 @@ impl Rule {
             let _ = write!(out, ";BYDAY={}", days.join(","));
         }
         for (key, numbers) in [
-            ("BYMONTHDAY", &self.by_month_day),
-            ("BYMONTH", &self.by_month),
-            ("BYSETPOS", &self.by_set_pos),
+            ("BYMONTHDAY", self.by_month_day()),
+            ("BYMONTH", self.by_month()),
+            ("BYSETPOS", self.by_set_pos()),
         ] {
             if !numbers.is_empty() {
                 let numbers: Vec<String> = numbers.iter().map(ToString::to_string).collect();

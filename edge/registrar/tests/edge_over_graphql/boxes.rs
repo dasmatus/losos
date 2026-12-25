@@ -30,42 +30,42 @@ pub(crate) fn takes(path: &str, _body: &Value) -> (u16, Value) {
 
 pub(crate) fn announce_opts(dir: &TempDir, base: &str) -> AnnounceOpts {
     std::fs::write(dir.join("token"), GOOD_TOKEN).unwrap();
-    AnnounceOpts {
-        registrar_url: base.to_string(),
-        appliance_id: "mattbox".to_string(),
-        hostname: "mattbox.example".to_string(),
-        token_file: dir.path_str("token"),
-        heartbeat_interval: Duration::from_millis(50),
-        idle_load_threshold: 0.25,
-        relay_pass_file: None,
-        managed_file: None,
-        llm_lend_file: None,
-        hidden_file: None,
-        tls_ready_file: None,
-        tls_names_file: None,
-        hive_file: None,
-        candidates_file: Some(dir.path_str("candidates")),
-        refused_file: Some(dir.path_str("refused")),
-    }
+    AnnounceOpts::build()
+        .registrar_url(base.to_string())
+        .appliance_id("mattbox".to_string())
+        .hostname("mattbox.example".to_string())
+        .token_file(dir.path_str("token"))
+        .heartbeat_interval(Duration::from_millis(50))
+        .idle_load_threshold(0.25)
+        .relay_pass_file(None)
+        .managed_file(None)
+        .llm_lend_file(None)
+        .hidden_file(None)
+        .tls_ready_file(None)
+        .tls_names_file(None)
+        .hive_file(None)
+        .candidates_file(Some(dir.path_str("candidates")))
+        .refused_file(Some(dir.path_str("refused")))
+        .done()
 }
 
 pub(crate) fn join_opts(dir: &TempDir, base: &str) -> JoinOpts {
     std::fs::write(dir.join("token"), GOOD_TOKEN).unwrap();
-    JoinOpts {
-        registrar_url: base.to_string(),
-        appliance_id: "mattbox".to_string(),
-        node_name: "mattbox".to_string(),
-        token_file: dir.path_str("token"),
-        out_token_file: dir.path_str("swarm-token"),
-        share_compute: true,
-        window_start: "23:00".to_string(),
-        window_end: "07:00".to_string(),
-        window_tz: "Europe/Berlin".to_string(),
-        host_vms: false,
-        host_storage: false,
-        node_id: None,
-        expect_server_addr: None,
-    }
+    JoinOpts::build()
+        .registrar_url(base.to_string())
+        .appliance_id("mattbox".to_string())
+        .node_name("mattbox".to_string())
+        .token_file(dir.path_str("token"))
+        .out_token_file(dir.path_str("swarm-token"))
+        .share_compute(true)
+        .window_start("23:00".to_string())
+        .window_end("07:00".to_string())
+        .window_tz("Europe/Berlin".to_string())
+        .host_vms(false)
+        .host_storage(false)
+        .node_id(None)
+        .expect_server_addr(None)
+        .done()
 }
 
 pub(crate) fn paths(calls: &[(String, Value)]) -> Vec<&str> {
@@ -87,11 +87,13 @@ pub(crate) async fn spoke_of(hub: &str) -> Edge {
             "pin_file": dir.path_str("hub.pin"),
         });
         std::fs::write(dir.join("uplink.json"), uplink.to_string()).unwrap();
-        opts.uplink = Some(UplinkOpts {
-            file: dir.path_str("uplink.json"),
-            tunnel_config: dir.path_str("uplink-tunnel.json"),
-            interval: Duration::from_millis(50),
-        });
+        opts.set_uplink(Some(
+            UplinkOpts::build()
+                .file(dir.path_str("uplink.json"))
+                .tunnel_config(dir.path_str("uplink-tunnel.json"))
+                .interval(Duration::from_millis(50))
+                .done(),
+        ));
     });
     let spoke = spoke.await;
     let (status, body) = spoke

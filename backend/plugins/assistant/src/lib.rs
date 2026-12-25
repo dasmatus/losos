@@ -58,7 +58,7 @@ fn stop_key(id: &str) -> String {
 }
 
 fn save(kept: &Kept) {
-    Cache::set_json(&key(&kept.state.id), kept, KEEP_SECS);
+    Cache::set_json(&key(kept.state().id()), kept, KEEP_SECS);
 }
 
 /// The ask, if `caller` made it.
@@ -69,7 +69,7 @@ fn mine(req: &Request) -> Result<Kept, Response> {
         return Err(Response::error(404, "no such question"));
     }
     match Cache::get_json::<Kept>(&key(id)) {
-        Some(kept) if kept.owner == who => Ok(kept),
+        Some(kept) if *kept.owner() == who => Ok(kept),
         _ => Err(Response::error(404, "no such question")),
     }
 }
@@ -136,9 +136,9 @@ fn start(req: &Request) -> Response {
     }
     let ask = match model::parse_ask(&req.json_value()) {
         Ok(ask) => ask,
-        Err(model::Invalid(why)) => return Response::error(400, &why),
+        Err(invalid) => return Response::error(400, invalid.reason()),
     };
-    let office = ask.context == "office";
+    let office = *ask.context() == "office";
     if office && !office_ok() {
         return Response::error(
             403,
@@ -152,18 +152,18 @@ fn start(req: &Request) -> Response {
         );
     }
     let id = Random::hex(12);
-    let kept = Kept {
-        owner: who,
-        state: State {
-            id: id.clone(),
-            state: losos_states::State::Queued,
-            answer: String::new(),
-            cut: ask.cut,
-            thinking: false,
-            repeated: false,
-            error: None,
-        },
-    };
+    let kept = Kept::new(
+        who,
+        State::build()
+            .id(id.clone())
+            .status(losos_states::State::Queued)
+            .answer(String::new())
+            .cut(ask.cut())
+            .thinking(false)
+            .repeated(false)
+            .error(None)
+            .done(),
+    );
     save(&kept);
     let input = serde_json::to_vec(&json!({ "id": id, "ask": ask })).unwrap_or_default();
     if let Err(e) = Jobs::spawn("ask", &input) {
@@ -174,7 +174,7 @@ fn start(req: &Request) -> Response {
             &json!({ "error": "the box's AI is answering another question", "busy": true }),
         );
     }
-    Response::json(202, &serde_json::to_value(&kept.state).unwrap_or_default())
+    Response::json(202, &serde_json::to_value(kept.state()).unwrap_or_default())
 }
 
 pub struct AssistantPlugin;
@@ -185,17 +185,17 @@ impl Plugin for AssistantPlugin {
             ("GET", "/api/assistant") => Response::ok(&status()),
             ("POST", "/api/assistant/asks") => start(&req),
             ("GET", "/api/assistant/asks/{id}") => match mine(&req) {
-                Ok(kept) => Response::ok(&serde_json::to_value(&kept.state).unwrap_or_default()),
+                Ok(kept) => Response::ok(&serde_json::to_value(kept.state()).unwrap_or_default()),
                 Err(r) => r,
             },
             ("DELETE", "/api/assistant/asks/{id}") => match mine(&req) {
                 Ok(mut kept) => {
-                    Cache::set(&stop_key(&kept.state.id), b"1", KEEP_SECS);
-                    if !kept.state.state.is_over() {
-                        kept.state.state = losos_states::State::Stopped;
+                    Cache::set(&stop_key(kept.state().id()), b"1", KEEP_SECS);
+                    if !kept.state().status().is_over() {
+                        kept.state_mut().set_status(losos_states::State::Stopped);
                         save(&kept);
                     }
-                    Response::ok(&serde_json::to_value(&kept.state).unwrap_or_default())
+                    Response::ok(&serde_json::to_value(kept.state()).unwrap_or_default())
                 }
                 Err(r) => r,
             },
@@ -222,12 +222,12 @@ impl Plugin for AssistantPlugin {
             Ok(()) => {}
             Err(why) => {
                 losos_plugin::Log::warn(&format!("an ask failed: {why}"));
-                kept.state.state = losos_states::State::Failed;
-                kept.state.error = Some(why);
+                kept.state_mut().set_status(losos_states::State::Failed);
+                kept.state_mut().set_error(Some(why));
             }
         }
         if Cache::get(&stop_key(&id)).is_some() {
-            kept.state.state = losos_states::State::Stopped;
+            kept.state_mut().set_status(losos_states::State::Stopped);
         }
         save(&kept);
     }

@@ -4,7 +4,7 @@
 use actix_web::http::StatusCode;
 use actix_web::{web, HttpRequest, HttpResponse};
 
-use super::{audit_outcome, err, gate_at, remote_addr, Api, Principal};
+use super::{err, gate_at, remote_addr, Api, Guard, Principal};
 
 /// The handler every plugin route goes through.
 pub(super) struct PluginRoute;
@@ -26,9 +26,9 @@ impl PluginRoute {
             // The companion is its person, as their grants shape them.
             Some(Principal::Person(p) | Principal::Companion(p)) => {
                 t::Principal::Person(t::Person {
-                    name: p.name.clone(),
-                    display_name: p.display_name.clone(),
-                    groups: p.groups.clone(),
+                    name: p.name().clone(),
+                    display_name: p.display_name().clone(),
+                    groups: p.groups().clone(),
                     admin: p.is_admin(),
                 })
             }
@@ -121,7 +121,7 @@ impl PluginRoute {
         }
         let resp = resp.body(answer.body);
         if let (Some(who), true) = (&who, mutating) {
-            audit_outcome(&api, &req, &pattern, &resp, who);
+            Guard::audit_outcome(&api, &req, &pattern, &resp, who);
         }
         resp
     }

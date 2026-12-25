@@ -1,0 +1,19 @@
+[package]
+name = "losos-fields"
+description = "The getters, setters and builders of a struct whose fields are private, written by one derive"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+authors.workspace = true
+license.workspace = true
+
+[lib]
+proc-macro = true
+
+[dependencies]
+proc-macro2 = "1"
+quote = "1"
+syn = { version = "3", default-features = false, features = ["clone-impls", "derive", "parsing", "printing", "proc-macro"] }
+
+[lints]
+workspace = true

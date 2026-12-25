@@ -16,7 +16,7 @@ impl Listed {
     fn start() -> Listed {
         let daemon = Daemon::plain();
         let answer = daemon.send("GET", "/api/agents/tools", &[("Remote-User", "ada")], "");
-        let tools = answer.body["tools"].as_array().unwrap().clone();
+        let tools = answer.body()["tools"].as_array().unwrap().clone();
         Listed { daemon, tools }
     }
 
@@ -32,8 +32,8 @@ impl Listed {
         ];
         let body = json!({ "query": query, "variables": variables }).to_string();
         let mut reply = self.daemon.send("POST", "/api/graphql", &headers, &body);
-        assert_eq!(reply.body["errors"], Value::Null, "{name}: {reply:?}");
-        let data = reply.body["data"].as_object_mut().unwrap();
+        assert_eq!(reply.body()["errors"], Value::Null, "{name}: {reply:?}");
+        let data = reply.body_mut()["data"].as_object_mut().unwrap();
         data.values_mut().next().unwrap().take()
     }
 }

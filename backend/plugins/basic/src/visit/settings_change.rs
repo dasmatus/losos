@@ -17,17 +17,17 @@ impl Visit<'_> {
         form: &[(String, String)],
         pane: &str,
     ) -> Response {
-        let here = &self.ctx.here;
+        let here = self.ctx.here();
         let (switches, texts): (&[&'static str], &[&'static str]) = match pane {
             "network" => (pages::NETWORK_SWITCHES, pages::NETWORK_TEXTS),
             "hardware" => (pages::HARDWARE, &[]),
             _ => (pages::SECURITY, &[]),
         };
         let changes = settings::changes(form, switches, texts);
-        if let Some(c) = changes.iter().find(|c| c.key == "hostName") {
-            let name = c.value.as_str().unwrap_or_default();
+        if let Some(c) = changes.iter().find(|c| c.key() == "hostName") {
+            let name = c.value().as_str().unwrap_or_default();
             if !settings::host_name_ok(name) {
-                return self.host_name_refused(host, name, &c.value);
+                return self.host_name_refused(host, name, c.value());
             }
         }
         if changes.is_empty() {
@@ -35,18 +35,19 @@ impl Visit<'_> {
         }
         match settings::apply(host, &changes) {
             Ok(job) => {
-                let mine = Mine {
-                    job: if job.is_empty() {
+                let mine = Mine::new(
+                    if job.is_empty() {
                         "started".to_string()
                     } else {
                         job
                     },
-                    since: self.now,
-                };
+                    self.now,
+                );
                 web::see_other(here).header("set-cookie", &mine.cookie())
             }
-            Err(settings::NotStarted(why)) => {
-                let word = format!("nostart.{}", encode(&why.unwrap_or_default()));
+            Err(refused) => {
+                let why = refused.into_reason().unwrap_or_default();
+                let word = format!("nostart.{}", encode(&why));
                 web::see_other(here).header("set-cookie", &web::flash_cookie(&word))
             }
         }
@@ -70,10 +71,10 @@ impl Visit<'_> {
         };
         let mut shown = self.settings.clone().unwrap_or_default();
         shown["hostName"] = typed.clone();
-        let problem = ctx.m.t(key);
-        let idle = pages::Rebuild { watch: Watch::Idle };
+        let problem = ctx.m().t(key);
+        let idle = pages::Rebuild::new(Watch::Idle);
         let rebuild = self.rebuild.as_ref().unwrap_or(&idle);
-        let title = ctx.m.t("settings.panes.network.label");
+        let title = ctx.m().t("settings.panes.network.label");
         let domains = pages::domains(ctx, host.get("/api/domains").as_ref(), true);
         let main = pages::network(ctx, &shown, rebuild, Some(&problem), domains);
         self.finish(400, &title, main)

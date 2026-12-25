@@ -37,20 +37,22 @@ impl Wait {
 }
 
 /// What every link and request of this box shares.
+#[derive(losos_fields::Fields)]
+#[fields(get, build)]
 pub struct Service {
-    pub name: String,
+    name: String,
     /// Where other boxes reach this one's links, such as `ws://a.local:2334`.
-    pub url: String,
-    pub signer: Signer,
-    pub index: Index,
-    pub objects: PathBuf,
+    url: String,
+    signer: Signer,
+    index: Index,
+    objects: PathBuf,
     /// This box's id in version vectors.
-    pub me: u64,
-    pub pairing: Pairing,
+    me: u64,
+    pairing: Pairing,
     /// Whether this box shares its storage ([`Boxes::standby`]).
-    pub standby: bool,
+    standby: bool,
     /// The volume copies this box holds, where it is in the mesh's Swarm.
-    pub shelf: Option<Arc<Shelf>>,
+    shelf: Option<Arc<Shelf>>,
 }
 
 impl Service {
@@ -78,7 +80,11 @@ impl Service {
         let peers = self.index.peers().await.unwrap_or_default();
         peers
             .into_iter()
-            .filter_map(|p| PublicBytes::decode(&p.public).ok().map(|k| (p.name, k)))
+            .filter_map(|p| {
+                PublicBytes::decode(p.public())
+                    .ok()
+                    .map(|k| (p.name().clone(), k))
+            })
             .collect()
     }
 
@@ -102,15 +108,15 @@ impl Service {
 
     async fn answer_pair<S: AsyncRead + AsyncWrite + Unpin>(&self, ws: WebSocketStream<S>) {
         let public = self.signer.public();
-        let card = Card {
-            name: &self.name,
-            url: &self.url,
-            public: &public,
-        };
+        let card = Card::build()
+            .name(&self.name)
+            .url(&self.url)
+            .public(&public)
+            .done();
         match self.pairing.answer(ws, &card).await {
             Ok(peer) => match self.index.pair(&peer).await {
-                Ok(()) => eprintln!("<5>hivemind: paired with {}", peer.name),
-                Err(e) => eprintln!("<3>hivemind: {} could not be pinned: {e:?}", peer.name),
+                Ok(()) => eprintln!("<5>hivemind: paired with {}", peer.name()),
+                Err(e) => eprintln!("<3>hivemind: {} could not be pinned: {e:?}", peer.name()),
             },
             Err(e) => eprintln!("<4>hivemind: a pairing was refused: {e:?}"),
         }
@@ -122,10 +128,7 @@ impl Service {
         ws: WebSocketStream<S>,
     ) -> Option<Session<S>> {
         let pinned = self.pinned().await;
-        let me = Me {
-            name: &self.name,
-            signer: &self.signer,
-        };
+        let me = Me::new(&self.name, &self.signer);
         let answer = Session::answer(ws, &me, |n| pinned.get(n).cloned());
         let greeted = tokio::time::timeout(Wait::Handshake.duration(), answer).await;
         let session = greeted.ok().and_then(Result::ok);
@@ -139,16 +142,16 @@ impl Service {
         let Some(mut session) = self.greet(ws).await else {
             return;
         };
-        let boxes = Boxes {
-            root: self.objects.clone(),
-            index: &self.index,
-            standby: self.standby,
-        };
+        let boxes = Boxes::build()
+            .root(self.objects.clone())
+            .index(&self.index)
+            .standby(self.standby)
+            .done();
         while let Ok(frame) = session.recv().await {
-            let replies = match boxes.handle(&session.peer, frame).await {
+            let replies = match boxes.handle(session.peer(), frame).await {
                 Ok(r) => r,
                 Err(e) => {
-                    eprintln!("<3>hivemind: {}: {e:?}", session.peer);
+                    eprintln!("<3>hivemind: {}: {e:?}", session.peer());
                     break;
                 }
             };

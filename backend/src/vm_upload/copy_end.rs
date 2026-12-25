@@ -18,7 +18,7 @@ impl End {
                 Some(id) => End::Stored(id.to_string()),
                 None => End::Failed("the edge did not take the image".to_string()),
             },
-            Err(refused) => End::Failed(refused.message),
+            Err(refused) => End::Failed(refused.message().clone()),
         }
     }
 }

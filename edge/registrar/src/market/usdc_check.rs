@@ -12,7 +12,7 @@ impl Market {
         tracing::error!(
             target: Action::Market.target(),
             "USDC settlement on {} is misconfigured: {error}",
-            chain.network.key,
+            chain.network().key(),
         );
     }
 
@@ -22,7 +22,7 @@ impl Market {
         usdc: &UsdcOpts,
     ) -> Result<crate::evm_tx::Releaser, MarketError> {
         crate::evm_tx::Releaser::read(std::path::Path::new(
-            usdc.releaser_file
+            usdc.releaser_file()
                 .as_deref()
                 .ok_or(MarketError::Unconfigured)?,
         ))
@@ -48,13 +48,13 @@ impl Market {
             .map_err(MarketError::Conflict)?;
         let tip = crate::stablecoin::block_number(url).await?;
         crate::stablecoin::confirmed(&receipt, &tip).map_err(MarketError::Conflict)?;
-        let seller = crate::stablecoin::check_seller(url, chain, expected.seller)
+        let seller = crate::stablecoin::check_seller(url, chain, expected.seller())
                 .await?
                 .inspect_err(|why| {
                     tracing::warn!(
                         target: Action::Market.target(),
                         "order {order_id} was paid on {} to a seller who cannot receive it ({why}); refunding",
-                        chain.network.key,
+                        chain.network().key(),
                     );
                 })
                 .is_ok();
@@ -63,12 +63,20 @@ impl Market {
             account: None,
             deadline: None,
             seller_ok: seller,
-            keys: crate::escrow_boxes::DepositKeys {
-                buyer_box: format!("0x{}", crate::identity::to_hex(&expected.buyer_box)),
-                seller_box: format!("0x{}", crate::identity::to_hex(&expected.seller_box)),
-                gross: u64::try_from(expected.gross)
-                    .map_err(|_| MarketError::Conflict("the amount is too large"))?,
-            },
+            keys: crate::escrow_boxes::DepositKeys::build()
+                .buyer_box(format!(
+                    "0x{}",
+                    crate::identity::to_hex(&expected.buyer_box())
+                ))
+                .seller_box(format!(
+                    "0x{}",
+                    crate::identity::to_hex(&expected.seller_box())
+                ))
+                .gross(
+                    u64::try_from(expected.gross())
+                        .map_err(|_| MarketError::Conflict("the amount is too large"))?,
+                )
+                .done(),
         })
     }
 
@@ -83,32 +91,32 @@ impl Market {
         let releaser = Self::releaser(chain, usdc).await?;
         let releaser = crate::solana_escrow::SolanaReleaser::from_releaser(&releaser);
         let genesis = chain
-            .genesis
+            .genesis()
             .as_deref()
-            .or(chain.network.genesis)
+            .or(chain.network().genesis())
             .ok_or(MarketError::Unconfigured)?;
         crate::solana::check_genesis(url, genesis)
             .await
             .inspect_err(|e| Self::misconfigured(chain, e))?;
         crate::solana_escrow::check_config(
             url,
-            &expected.program,
-            &chain.treasury,
-            chain.network.usdc,
+            expected.program(),
+            chain.treasury(),
+            chain.network().usdc(),
             &releaser.address(),
         )
         .await
         .inspect_err(|e| Self::misconfigured(chain, e))?;
         // A test network may run a program still being worked on.
-        if !chain.network.test {
-            crate::solana_escrow::check_final(url, &expected.program)
+        if !chain.network().test() {
+            crate::solana_escrow::check_final(url, expected.program())
                 .await
                 .inspect_err(|e| Self::misconfigured(chain, e))?;
         }
         let found = crate::solana::fetch_transaction(url, tx).await?;
-        let account = crate::solana_escrow::deposit_of(&found, &expected.program)
+        let account = crate::solana_escrow::deposit_of(&found, expected.program())
             .map_err(MarketError::Conflict)?;
-        let deposit = crate::solana_escrow::read_deposit(url, &expected.program, &account)
+        let deposit = crate::solana_escrow::read_deposit(url, expected.program(), &account)
             .await?
             .ok_or(MarketError::Conflict(
                 "the escrow holds no such deposit; it may have been paid out already",
@@ -117,13 +125,13 @@ impl Market {
         Ok(HeldAt {
             deposit: 0,
             account: Some(account),
-            deadline: Some(expected.deadline),
+            deadline: Some(expected.deadline()),
             seller_ok: true,
-            keys: crate::escrow_boxes::DepositKeys {
-                buyer_box: crate::solana::base58_encode(&deposit.buyer_box),
-                seller_box: crate::solana::base58_encode(&deposit.seller_box),
-                gross: deposit.gross,
-            },
+            keys: crate::escrow_boxes::DepositKeys::build()
+                .buyer_box(crate::solana::base58_encode(&deposit.buyer_box()))
+                .seller_box(crate::solana::base58_encode(&deposit.seller_box()))
+                .gross(deposit.gross())
+                .done(),
         })
     }
 
@@ -135,9 +143,9 @@ impl Market {
         expected: &crate::solana::ExpectedTransfer,
     ) -> Result<(), MarketError> {
         let genesis = chain
-            .genesis
+            .genesis()
             .as_deref()
-            .or(chain.network.genesis)
+            .or(chain.network().genesis())
             .ok_or(MarketError::Unconfigured)?;
         crate::solana::check_genesis(url, genesis)
             .await

@@ -32,19 +32,19 @@ fn a_chat_is_held_to_the_edges_limits_before_it_leaves() {
         f(&mut a);
         ok(a)
     };
-    assert!(with(&|a| a.max_tokens = Some(1)).is_ok());
-    assert!(with(&|a| a.max_tokens = Some(0)).is_err());
-    assert!(with(&|a| a.max_tokens = Some(Amount::AnswerTokens.value() + 1)).is_err());
-    assert!(with(&|a| a.temperature = Some(2.0)).is_ok());
-    assert!(with(&|a| a.temperature = Some(2.1)).is_err());
-    assert!(with(&|a| a.temperature = Some(-0.1)).is_err());
-    assert!(with(&|a| a.temperature = Some(f64::NAN)).is_err());
-    assert!(with(&|a| a.top_p = Some(1.0)).is_ok());
-    assert!(with(&|a| a.top_p = Some(1.5)).is_err());
-    assert!(with(&|a| a.stop = vec!["a".to_string(); 4]).is_ok());
-    assert!(with(&|a| a.stop = vec!["a".to_string(); 5]).is_err());
-    assert!(with(&|a| a.stop = vec![String::new()]).is_err());
-    assert!(with(&|a| a.stop = vec!["a".repeat(65)]).is_err());
+    assert!(with(&|a| a.set_max_tokens(Some(1))).is_ok());
+    assert!(with(&|a| a.set_max_tokens(Some(0))).is_err());
+    assert!(with(&|a| a.set_max_tokens(Some(Amount::AnswerTokens.value() + 1))).is_err());
+    assert!(with(&|a| a.set_temperature(Some(2.0))).is_ok());
+    assert!(with(&|a| a.set_temperature(Some(2.1))).is_err());
+    assert!(with(&|a| a.set_temperature(Some(-0.1))).is_err());
+    assert!(with(&|a| a.set_temperature(Some(f64::NAN))).is_err());
+    assert!(with(&|a| a.set_top_p(Some(1.0))).is_ok());
+    assert!(with(&|a| a.set_top_p(Some(1.5))).is_err());
+    assert!(with(&|a| a.set_stop(vec!["a".to_string(); 4])).is_ok());
+    assert!(with(&|a| a.set_stop(vec!["a".to_string(); 5])).is_err());
+    assert!(with(&|a| a.set_stop(vec![String::new()])).is_err());
+    assert!(with(&|a| a.set_stop(vec!["a".repeat(65)])).is_err());
 }
 
 #[test]

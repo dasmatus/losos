@@ -9,15 +9,16 @@ use crate::block::Version;
 use crate::record::Record;
 
 /// A box as a place for copies.
-#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, losos_fields::Fields)]
+#[fields(get, with(shares), build)]
 pub struct About {
-    pub name: String,
-    pub peers: Vec<String>,
-    pub shares: bool,
-    pub free: u64,
+    name: String,
+    peers: Vec<String>,
+    shares: bool,
+    free: u64,
     /// What its copies take on its disk, in bytes; an older box leaves it out.
     #[serde(default)]
-    pub used: u64,
+    used: u64,
 }
 
 impl About {
@@ -30,13 +31,19 @@ impl About {
 }
 
 /// One copy as its box sees it.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, losos_fields::Fields)]
+#[fields(
+    get(record, epoch, promised, writer),
+    copy(version),
+    take(record, writer),
+    build
+)]
 pub struct State {
-    pub record: Record,
-    pub version: Version,
-    pub epoch: u32,
+    record: Record,
+    version: Version,
+    epoch: u32,
     /// The box that epoch was promised to.
-    pub promised: String,
+    promised: String,
     /// The same box while its lease runs, and so the one writing.
-    pub writer: Option<String>,
+    writer: Option<String>,
 }

@@ -89,7 +89,7 @@ pub(super) async fn a_signed_follow_is_accepted_and_posts_reach_the_follower() {
     assert_eq!(res.status(), StatusCode::ACCEPTED);
     let followers = r.forum.store.followers("ana").unwrap();
     assert_eq!(followers.len(), 1);
-    assert_eq!(followers[0].inbox, "https://social.example/inbox");
+    assert_eq!(*followers[0].inbox(), "https://social.example/inbox");
 
     // A post goes out to the follower, signed by ana's key.
     let res = test::call_service(
@@ -121,7 +121,7 @@ pub(super) async fn a_signed_follow_is_accepted_and_posts_reach_the_follower() {
     assert_eq!(url, "https://social.example/inbox");
     let sig = headers.iter().find(|(k, _)| k == "signature").unwrap();
     let sig = ap::Signatures::parse_signature(&sig.1).unwrap();
-    assert_eq!(sig.key_id, "https://box.edge.example/blog/ana#main-key");
+    assert_eq!(*sig.key_id(), "https://box.edge.example/blog/ana#main-key");
     let (public, _) = r
         .forum
         .store
@@ -146,7 +146,7 @@ pub(super) async fn a_signed_follow_is_accepted_and_posts_reach_the_follower() {
             "id": note,
             "type": "Note",
             "attributedTo": zoe,
-            "inReplyTo": format!("https://box.edge.example/blog/ana/{}", article.slug),
+            "inReplyTo": format!("https://box.edge.example/blog/ana/{}", article.slug()),
             "content": "<p>Nice <script>x</script>post</p>",
         },
     });
@@ -162,11 +162,11 @@ pub(super) async fn a_signed_follow_is_accepted_and_posts_reach_the_follower() {
     )
     .await;
     assert_eq!(res.status(), StatusCode::ACCEPTED);
-    let reference = Reference::article("ana", &article.slug);
+    let reference = Reference::article("ana", article.slug());
     let topic = r.forum.store.topic_by_ref(&reference).unwrap().unwrap();
-    let posts = r.forum.store.posts(topic.id, 0).unwrap();
+    let posts = r.forum.store.posts(topic.id(), 0).unwrap();
     assert_eq!(posts.len(), 1);
-    assert!(!posts[0].html.contains("<script"), "{}", posts[0].html);
+    assert!(!posts[0].html().contains("<script"), "{}", posts[0].html());
 
     let delete = json!({
         "id": "https://social.example/d/7",

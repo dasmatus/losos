@@ -13,18 +13,19 @@ use crate::fields::Fields;
 use crate::{Answers, Refused};
 
 /// One folder.
-#[derive(Debug, Clone, PartialEq, Serialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, losos_fields::Fields)]
+#[fields(get(id, name, role, parent_id, unread))]
 #[serde(rename_all = "camelCase")]
 pub struct Mailbox {
-    pub id: String,
-    pub name: String,
+    id: String,
+    name: String,
     /// `inbox`, `drafts`, `sent`, `junk`, `trash`, `archive`, or `null`.
-    pub role: Option<String>,
+    role: Option<String>,
     /// The folder it sits in, or `null` at the top. A person's own
     /// folders nest (backend/plugins/mail); LosOS Mail's stay at the top.
-    pub parent_id: Option<String>,
-    pub total: u64,
-    pub unread: u64,
+    parent_id: Option<String>,
+    total: u64,
+    unread: u64,
 }
 
 impl Mailbox {
@@ -54,7 +55,7 @@ impl Mailbox {
     }
 
     fn read(answer: &Value) -> Option<Mailbox> {
-        let fields = Fields(answer);
+        let fields = Fields::new(answer);
         Some(Mailbox {
             id: fields.text("id")?.to_string(),
             name: fields.text("name")?.to_string(),
@@ -67,8 +68,9 @@ impl Mailbox {
 }
 
 /// All of a person's folders, in the order the page lists them.
-#[derive(Debug, Clone, PartialEq)]
-pub struct Folders(pub Vec<Mailbox>);
+#[derive(Debug, Clone, PartialEq, losos_fields::Fields)]
+#[fields(names(value), get)]
+pub struct Folders(Vec<Mailbox>);
 
 impl Folders {
     pub(crate) fn call(account: &str) -> Value {
@@ -111,7 +113,7 @@ impl Folders {
     /// # Errors
     /// When the server refused, or answered something else.
     pub fn read(resp: &Value) -> Result<Folders, Refused> {
-        let list = Fields(Answers(resp).of("Mailbox/get", "m")?)
+        let list = Fields::new(Answers::new(resp).of("Mailbox/get", "m")?)
             .list("list")
             .ok_or_else(|| Refused::odd("Mailbox/get list"))?;
         let mut boxes: Vec<Mailbox> = list.iter().filter_map(Mailbox::read).collect();

@@ -54,7 +54,7 @@ fn every_manage_route_is_a_field_or_kept() {
     .collect();
 
     for (field, route) in ManageGraph::schema().unwrap().routes() {
-        let route = format!("{} {}", route.method, route.pattern);
+        let route = format!("{} {}", route.method(), route.pattern());
         assert!(served.remove(&route), "{field}: {route} is not served");
     }
     let kept: Value = serde_json::from_str(ManageGraph::kept()).unwrap();

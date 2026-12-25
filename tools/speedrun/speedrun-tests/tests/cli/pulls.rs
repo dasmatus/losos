@@ -13,14 +13,14 @@ fn a_pull_conflict_resolves_into_a_merge_both_sides_can_pull() {
     property((side.clone(), side), |_cx, (from_a, from_b)| {
         assume!(from_a != from_b && from_a != "base" && from_b != "base");
         let dir = TempDir::new("conflict");
-        let a = dir.0.join("a");
+        let a = dir.value().join("a");
         fs::create_dir_all(&a).unwrap();
         ok(&a, &["init"]);
         write(&a.join("f.txt"), "base\n");
         ok(&a, &["status"]);
-        let bare = dir.0.join("bare");
+        let bare = dir.value().join("bare");
         ok(&a, &["sync", "push", s(&bare)]);
-        let b = dir.0.join("b");
+        let b = dir.value().join("b");
         ok(&a, &["clone", s(&bare), s(&b)]);
 
         write(&a.join("f.txt"), format!("{from_a}\n"));
@@ -54,15 +54,15 @@ fn output_into_a_closed_pipe_is_not_a_panic() {
     // `diff` prints every added line: far past the pipe's buffer.
     property(gens::usize_range(5_000..=20_000), |_cx, n| {
         let dir = TempDir::new("pipe");
-        ok(&dir.0, &["init"]);
+        ok(dir.value(), &["init"]);
         let body = (0..n).fold(String::new(), |mut out, i| {
             let _ = writeln!(out, "line {i:08}");
             out
         });
-        write(&dir.0.join("f.txt"), body);
-        ok(&dir.0, &["snapshot"]);
+        write(&dir.value().join("f.txt"), body);
+        ok(dir.value(), &["snapshot"]);
         let mut child = Command::new(bin())
-            .current_dir(&dir.0)
+            .current_dir(dir.value())
             .arg("diff")
             .stdout(Stdio::piped())
             .stderr(Stdio::piped())

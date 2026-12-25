@@ -42,24 +42,38 @@ impl GrantType {
 }
 
 /// One client as the service uses it.
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, losos_fields::Fields)]
+#[fields(
+    get(
+        id,
+        name,
+        scopes,
+        access_seconds,
+        refresh_seconds,
+        secret,
+        introspect,
+        web_session,
+        vouches_for
+    ),
+    build
+)]
 pub struct Client {
-    pub id: String,
-    pub name: String,
-    pub grants: Vec<GrantType>,
-    pub scopes: Vec<String>,
+    id: String,
+    name: String,
+    grants: Vec<GrantType>,
+    scopes: Vec<String>,
     /// How long an access token lasts, in seconds.
-    pub access_seconds: u64,
+    access_seconds: u64,
     /// How long a refresh token lasts; 0 when the client gets none.
-    pub refresh_seconds: u64,
+    refresh_seconds: u64,
     /// The digest of its secret, for a client that asks about tokens.
-    pub secret: Option<super::digest::Digest>,
+    secret: Option<super::digest::Digest>,
     /// Whether it may use the introspection endpoint.
-    pub introspect: bool,
+    introspect: bool,
     /// Whether its access token opens a browser session (`oauth::handoff`).
-    pub web_session: bool,
+    web_session: bool,
     /// The clients that may trade its access token for one of their own.
-    pub vouches_for: Vec<String>,
+    vouches_for: Vec<String>,
 }
 
 impl Client {
@@ -87,12 +101,12 @@ impl Clients {
         read: &impl Fn(&str) -> anyhow::Result<String>,
     ) -> anyhow::Result<Clients> {
         let file: File = serde_json::from_str(text).context("the clients file")?;
-        if file.clients.is_empty() {
+        if file.clients().is_empty() {
             bail!("the clients file lists no client");
         }
-        let mut list: Vec<Client> = Vec::with_capacity(file.clients.len());
-        for entry in file.clients {
-            let id = entry.id.clone();
+        let mut list: Vec<Client> = Vec::with_capacity(file.clients().len());
+        for entry in file.into_clients() {
+            let id = entry.id().clone();
             let client = Entry::check(entry, read).with_context(|| format!("client {id:?}"))?;
             if list.iter().any(|known| known.id == client.id) {
                 bail!("client {id:?} is listed twice");

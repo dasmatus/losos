@@ -6,16 +6,16 @@ use super::*;
 #[test]
 fn every_template_is_mdx_that_names_its_standard() {
     for t in Template::all() {
-        let body = t.entry().body;
+        let body = t.entry().body();
         assert!(
             body.starts_with("---\n"),
             "{} has no front matter",
-            t.entry().slug
+            t.entry().slug()
         );
         assert!(
             body.contains("\nstandard: "),
             "{} names no standard",
-            t.entry().slug
+            t.entry().slug()
         );
         let page = losos_mdx::Flavour::Mdx
             .render(body, &losos_mdx::Plain)
@@ -23,13 +23,13 @@ fn every_template_is_mdx_that_names_its_standard() {
         assert!(
             page.problems.is_empty(),
             "{}: {:?}",
-            t.entry().slug,
+            t.entry().slug(),
             page.problems
         );
         assert!(
             page.properties.is_some(),
             "{}: {:?}",
-            t.entry().slug,
+            t.entry().slug(),
             page.properties_error
         );
     }

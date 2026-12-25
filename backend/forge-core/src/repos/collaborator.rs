@@ -37,7 +37,7 @@ impl CollaboratorAsk {
     /// 422 for the owner, for a level there is none of, and for a person
     /// from another box who would run the repository.
     pub fn level_for(&self, who: &User, repo: &Repo) -> Result<Permission, Refusal> {
-        if who.id == repo.owner_id {
+        if who.id() == repo.owner_id() {
             return Err(Refusal::bad("The owner already has every right."));
         }
         let level = Permission::parse(self.permission.as_deref().unwrap_or("write"))

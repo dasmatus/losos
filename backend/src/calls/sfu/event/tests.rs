@@ -23,21 +23,18 @@ fn rtc() -> Rtc {
 /// Member 1, whose page has agreed to get member 2's camera.
 fn listener(camera: Weak<Track<Mid>>) -> Client {
     let (out, mut said) = mpsc::unbounded_channel();
-    let mut client = Client {
-        seat: Seat {
-            pid: 1,
-            call: CallId("a".into()),
-        },
-        out,
-        rtc: rtc(),
-        ready: true,
-        pending: None,
-        sent: Sent::default(),
-        heard: Heard::new(false),
-        screen: false,
-        lost: Lost::default(),
-    };
-    client.heard.open(camera);
+    let mut client = Client::build()
+        .seat(Seat::new(1, CallId::new("a".into())))
+        .out(out)
+        .rtc(rtc())
+        .ready(true)
+        .pending(None)
+        .sent(Sent::default())
+        .heard(Heard::new(false))
+        .screen(false)
+        .lost(Lost::default())
+        .done();
+    client.heard_mut().open(camera);
     client.negotiate();
     let Ok(ServerMsg::Offer { sdp }) = said.try_recv() else {
         panic!("no offer");
@@ -53,7 +50,7 @@ fn a_member_stays_through_a_burst_of_frames() {
     let mut sender = Sent::default();
     let line = Mid::from("cam");
     let mut client = listener(sender.open(2, line, Kind::Video));
-    let params = client.rtc.codec_config().params();
+    let params = client.rtc_mut().codec_config().params();
     let params = *params
         .iter()
         .find(|one| one.spec().codec.is_video())
@@ -76,6 +73,6 @@ fn a_member_stays_through_a_burst_of_frames() {
             audio_start_of_talk_spurt: false,
         };
         client.media_out(2, &frame);
-        assert!(client.rtc.is_alive(), "dropped at frame {number}");
+        assert!(client.rtc().is_alive(), "dropped at frame {number}");
     }
 }

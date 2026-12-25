@@ -9,12 +9,12 @@ fn eva() -> Reader {
 }
 
 fn private_of(owner: &str) -> Area {
-    Area {
-        kind: "git".into(),
-        owner: owner.into(),
-        reference: "x/y".into(),
-        level: Visibility::Private,
-    }
+    Area::build()
+        .kind("git".into())
+        .owner(owner.into())
+        .reference("x/y".into())
+        .level(Visibility::Private)
+        .done()
 }
 
 #[test]
@@ -39,9 +39,6 @@ fn a_private_area_reads_only_for_its_own_person() {
     assert!(eva().reads_area(Some(&private_of("eva"))));
     assert!(eva().reads_area(Some(&private_of("everyone"))));
     assert!(!eva().reads_area(Some(&private_of("matus"))));
-    let internal = Area {
-        level: Visibility::Internal,
-        ..private_of("matus")
-    };
+    let internal = private_of("matus").with_level(Visibility::Internal);
     assert!(eva().reads_area(Some(&internal)));
 }

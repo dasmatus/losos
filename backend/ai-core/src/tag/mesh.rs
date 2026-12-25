@@ -10,12 +10,13 @@ use serde_json::{json, Value};
 use super::Limit;
 
 /// The mesh's head for one model.
-#[derive(Debug, Clone, Copy)]
+#[derive(Debug, Clone, Copy, losos_fields::Fields)]
+#[fields(new)]
 pub struct MeshHead<'a> {
     /// The endpoint, without the `/chat/completions` path.
-    pub url: &'a str,
+    url: &'a str,
     /// The model the head serves.
-    pub model: &'a str,
+    model: &'a str,
 }
 
 impl MeshHead<'_> {
@@ -58,27 +59,4 @@ impl MeshHead<'_> {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn a_long_answer_is_cut_to_a_turns_length() {
-        let most = Limit::AnswerChars.count();
-        let text = "é".repeat(most + 5);
-        let answer = json!({ "choices": [{ "message": { "content": text } }] });
-        let read = MeshHead::read(answer.to_string().as_bytes()).unwrap();
-        assert_eq!(read.chars().count(), most);
-        assert!(MeshHead::read(b"{}").unwrap_err().contains("nothing"));
-        assert!(MeshHead::read(b"<html>").unwrap_err().contains("not JSON"));
-    }
-
-    #[test]
-    fn the_question_goes_to_the_chat_endpoint() {
-        let head = MeshHead {
-            url: "http://head:8080/v1/",
-            model: "m",
-        };
-        assert_eq!(head.address(), "http://head:8080/v1/chat/completions");
-        assert_eq!(head.question("which?")["messages"][1]["content"], "which?");
-    }
-}
+mod tests;

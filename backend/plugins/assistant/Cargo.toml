@@ -12,6 +12,7 @@ crate-type = ["cdylib", "rlib"]
 
 [dependencies]
 losos-ai-guard.workspace = true
+losos-fields = { path = "../../fields" }
 losos-plugin.workspace = true
 losos-states.workspace = true
 serde.workspace = true

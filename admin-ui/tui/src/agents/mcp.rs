@@ -4,6 +4,7 @@
 //! each call is one GraphQL question with the companion's token. The last
 //! list is kept, so a box out of reach still lists its tools.
 
+use box_tools::BoxTool;
 use std::io::{BufRead, Write};
 use std::path::PathBuf;
 
@@ -17,7 +18,6 @@ pub mod box_tools;
 mod protocol;
 mod reply;
 
-pub use box_tools::BoxTool;
 pub use protocol::Protocol;
 use reply::Reply;
 
@@ -95,7 +95,7 @@ impl<'a> Server<'a> {
             "ping" => Reply::ok(&id, &json!({})),
             "tools/list" => match self.tools() {
                 Ok(tools) => {
-                    let listed: Vec<&Value> = tools.iter().map(|tool| &tool.listing).collect();
+                    let listed: Vec<&Value> = tools.iter().map(BoxTool::listing).collect();
                     Reply::ok(&id, &json!({ "tools": listed }))
                 }
                 Err(why) => Reply::failure(&id, -32603, &why),
@@ -155,7 +155,7 @@ impl<'a> Server<'a> {
         let question = match self.tools() {
             Err(why) => return Some(Reply::tool_error(&why)),
             Ok(tools) => {
-                let tool = tools.iter().find(|tool| tool.name == name)?;
+                let tool = tools.iter().find(|tool| *tool.name() == name)?;
                 tool.question(arguments)
             }
         };

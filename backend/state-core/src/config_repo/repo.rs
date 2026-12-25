@@ -6,33 +6,35 @@ use alloc::string::{String, ToString};
 
 /// The mirror's settings as the box's modules write them, each `None` when
 /// it is unset.
-#[derive(Debug, Clone, Default, PartialEq, Eq)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, losos_fields::Fields)]
+#[fields(with, build)]
 pub struct RepoSettings {
     /// The repository on LosOS Repos, as `owner/name`.
-    pub repo: Option<String>,
+    repo: Option<String>,
     /// A remote to use as it is, with no LosOS Repos in front of it.
-    pub remote_url: Option<String>,
+    remote_url: Option<String>,
     /// Where LosOS Repos listens.
-    pub git_url: Option<String>,
+    git_url: Option<String>,
     /// The file that holds its admin token.
-    pub token_file: Option<String>,
+    token_file: Option<String>,
 }
 
 /// Where the configuration repository lives.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, losos_fields::Fields)]
+#[fields(get(owner, name, git_url, token_file), with(remote_url), build)]
 pub struct RepoConfig {
     /// The account that owns the repository.
-    pub owner: String,
+    owner: String,
     /// The repository's name.
-    pub name: String,
+    name: String,
     /// LosOS Repos's origin.
-    pub git_url: String,
+    git_url: String,
     /// The file that holds LosOS Repos's admin token.
-    pub token_file: String,
+    token_file: String,
     /// A remote to use as it is, with no LosOS Repos in front of it. The VM
     /// test points this at a bare repository on disk; an owner who wants
     /// their configuration mirrored elsewhere could too.
-    pub remote_url: Option<String>,
+    remote_url: Option<String>,
 }
 
 impl RepoConfig {

@@ -7,10 +7,12 @@
 
 use crate::host::Host;
 use alloc::string::{String, ToString};
-use alloc::{format, vec, vec::Vec};
+use alloc::{format, vec::Vec};
+pub use nix::NixText;
 use serde_json::Value;
 
 mod mine;
+mod nix;
 pub use mine::Mine;
 
 /// The eleven lines: the name in overrides.nix, the key in
@@ -29,62 +31,6 @@ pub const OWNED: &[(&str, &str, bool)] = &[
     ("hardening.usbguard", "hardeningUsbguard", false),
 ];
 
-/// lib/api.ts's nixString.
-#[must_use]
-pub fn nix_string(value: &str) -> String {
-    format!(
-        "\"{}\"",
-        value
-            .replace('\\', "\\\\")
-            .replace('"', "\\\"")
-            .replace("${", "\\${")
-    )
-}
-
-/// Every line beyond the eleven the box's file has now, as the options
-/// document lists them (use-settings-form.ts's extrasOf).
-#[must_use]
-pub fn extras_of(options: &Value) -> Vec<(String, String)> {
-    let mut out: Vec<(String, String)> = Vec::new();
-    let owned = |name: &str| OWNED.iter().any(|(n, _, _)| *n == name);
-    for o in options["options"].as_array().into_iter().flatten() {
-        if let (Some(name), Some(set)) = (o["name"].as_str(), o["set"].as_str()) {
-            if !owned(name) {
-                out.push((name.to_string(), set.to_string()));
-            }
-        }
-    }
-    for s in options["stray"].as_array().into_iter().flatten() {
-        if let (Some(key), Some(value)) = (s["key"].as_str(), s["value"].as_str()) {
-            out.retain(|(k, _)| k != key);
-            out.push((key.to_string(), value.to_string()));
-        }
-    }
-    out.retain(|(k, _)| !owned(k));
-    out.sort();
-    out
-}
-
-/// The file: `settings` is `GET /api/settings` with the form's changes in.
-#[must_use]
-pub fn overrides_nix(settings: &Value, extras: &[(String, String)]) -> String {
-    let mut lines = vec!["{ ... }:".to_string(), "{".to_string()];
-    for (name, key, string) in OWNED {
-        let value = if *string {
-            nix_string(settings[*key].as_str().unwrap_or_default())
-        } else {
-            settings[*key].as_bool().unwrap_or(false).to_string()
-        };
-        lines.push(format!("  losos.{name} = {value};"));
-    }
-    for (name, value) in extras {
-        lines.push(format!("  losos.{name} = {value};"));
-    }
-    lines.push("}".to_string());
-    lines.push(String::new());
-    lines.join("\n")
-}
-
 /// lib/api.ts's `HOSTNAME_PATTERN`.
 #[must_use]
 pub fn host_name_ok(name: &str) -> bool {
@@ -98,10 +44,11 @@ pub fn host_name_ok(name: &str) -> bool {
 
 /// What one field of a pane's form says: the setting's key, the value the
 /// page showed and the one sent.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, losos_fields::Fields)]
+#[fields(get)]
 pub struct Change {
-    pub key: &'static str,
-    pub value: Value,
+    key: &'static str,
+    value: Value,
 }
 
 /// The fields of `form` that differ from what the page showed (`was.<key>`),
@@ -143,7 +90,9 @@ pub fn changes(
 }
 
 /// Why an apply did not start, in the box's words when it gave any.
-pub struct NotStarted(pub Option<String>);
+#[derive(losos_fields::Fields)]
+#[fields(names(reason), take(reason))]
+pub struct NotStarted(Option<String>);
 
 /// Write the changes over what the box has now and start the rebuild;
 /// the rebuild's job when it started.
@@ -154,24 +103,30 @@ pub fn apply(host: &mut dyn Host, changes: &[Change]) -> Result<String, NotStart
     for c in changes {
         settings[c.key] = c.value.clone();
     }
-    let extras = host.get("/api/options").map_or_default(|o| extras_of(&o));
-    let body = overrides_nix(&settings, &extras);
+    let extras = host
+        .get("/api/options")
+        .map_or_default(|o| NixText::extras_of(&o));
+    let body = NixText::overrides_nix(&settings, &extras);
     let answer = host.call("POST", "/api/apply", Some("text/plain"), body.as_bytes());
     if answer.ok() {
-        Ok(answer.json["job"].as_str().unwrap_or_default().to_string())
+        Ok(answer.json()["job"]
+            .as_str()
+            .unwrap_or_default()
+            .to_string())
     } else {
         Err(NotStarted(
-            answer.json["error"].as_str().map(str::to_string),
+            answer.json()["error"].as_str().map(str::to_string),
         ))
     }
 }
 
 /// `GET /api/status`, as the panes read it.
-#[derive(Debug, Clone, Default, PartialEq, Eq)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, losos_fields::Fields)]
+#[fields(get(state, message), edit(state))]
 pub struct Status {
-    pub state: losos_states::State,
-    pub message: String,
-    pub job: Option<String>,
+    state: losos_states::State,
+    message: String,
+    job: Option<String>,
 }
 
 impl Status {
@@ -213,7 +168,7 @@ pub enum Watch {
 
 #[must_use]
 pub fn watch(status: &Status, mine: Option<&Mine>, now: u64) -> Watch {
-    let ours = |s: &Status| mine.is_some_and(|m| s.job.as_deref() == Some(m.job.as_str()));
+    let ours = |s: &Status| mine.is_some_and(|m| s.job.as_deref() == Some(m.job().as_str()));
     if status.building() {
         return Watch::Building {
             ours: ours(status),
@@ -227,7 +182,7 @@ pub fn watch(status: &Status, mine: Option<&Mine>, now: u64) -> Watch {
             message: status.message.clone(),
         };
     }
-    if now.saturating_sub(m.since) < SETTLE_SECS {
+    if now.saturating_sub(m.since()) < SETTLE_SECS {
         Watch::Starting
     } else {
         Watch::Idle

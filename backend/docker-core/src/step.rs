@@ -79,7 +79,7 @@ impl Offer {
             return Step::Stay;
         }
         for (_, offer) in &heard {
-            let as_manager = offer.manager_count < Self::managers_wanted();
+            let as_manager = offer.manager_count() < Self::managers_wanted();
             if let Some((managers, token)) = offer.joinable(as_manager) {
                 return Step::Join {
                     managers,
@@ -100,20 +100,24 @@ impl Offer {
     /// that has more boxes, or as many and a lower-named box offering it.
     /// A Swarm with a second box or a service never moves.
     fn merge(own: &str, mine: &Self, heard: &[&(String, Self)]) -> Step {
-        if mine.nodes != 1 || mine.services != 0 {
+        if mine.nodes() != 1 || mine.services() != 0 {
             return Step::Stay;
         }
         let bigger = heard.iter().filter(|(name, offer)| {
-            offer.cluster.is_some()
-                && offer.cluster != mine.cluster
-                && (offer.nodes > 1 || name.as_str() < own)
+            offer.cluster().is_some()
+                && *offer.cluster() != *mine.cluster()
+                && (offer.nodes() > 1 || name.as_str() < own)
         });
-        let best = bigger
-            .max_by(|left, right| left.1.nodes.cmp(&right.1.nodes).then(right.0.cmp(&left.0)));
+        let best = bigger.max_by(|left, right| {
+            left.1
+                .nodes()
+                .cmp(&right.1.nodes())
+                .then(right.0.cmp(&left.0))
+        });
         let Some((_, offer)) = best else {
             return Step::Stay;
         };
-        let as_manager = offer.manager_count < Self::managers_wanted();
+        let as_manager = offer.manager_count() < Self::managers_wanted();
         offer
             .joinable(as_manager)
             .map_or(Step::Stay, |(managers, token)| Step::Move {

@@ -78,7 +78,7 @@ impl Unpacked {
         let manifest_bytes = self.member(MemberName::manifest())?;
         let document_bytes = self.member(MemberName::document())?;
         let manifest = Manifest::read(manifest_bytes)?;
-        let kind = manifest.kind;
+        let kind = manifest.kind();
         Self::check_mimetype(mimetype, kind)?;
         let document = core::str::from_utf8(document_bytes).map_err(|_| ArchiveError::NotUtf8)?;
         if document.len() > PackageLimits::document() {
@@ -87,7 +87,7 @@ impl Unpacked {
         let media = self.media(&manifest)?;
         let package = Package {
             kind,
-            name: manifest.name.clone(),
+            name: manifest.name().clone(),
             document: document.to_string(),
             media,
         };
@@ -113,9 +113,9 @@ impl Unpacked {
     /// The manifest media set and the `media/` members must match exactly.
     fn media(&self, manifest: &Manifest) -> Result<Vec<(String, Vec<u8>)>, ArchiveError> {
         let mut listed: Vec<&str> = manifest
-            .media
+            .media()
             .iter()
-            .map(|entry| entry.name.as_str())
+            .map(|entry| entry.name().as_str())
             .collect();
         listed.sort_unstable();
         let have: Vec<(&str, &Vec<u8>)> = self
@@ -131,17 +131,17 @@ impl Unpacked {
                 "media members do not match the manifest".to_string(),
             ));
         }
-        for entry in &manifest.media {
+        for entry in manifest.media() {
             let member = self
                 .members
-                .get(&MemberName::media(&entry.name))
+                .get(&MemberName::media(entry.name()))
                 .ok_or_else(|| {
-                    ArchiveError::Unexpected(format!("media member {:?} is missing", entry.name))
+                    ArchiveError::Unexpected(format!("media member {:?} is missing", entry.name()))
                 })?;
-            if entry.size != member.len() as u64 {
+            if entry.size() != member.len() as u64 {
                 return Err(ArchiveError::BadManifest(format!(
                     "media {:?} size does not match",
-                    entry.name
+                    entry.name()
                 )));
             }
         }

@@ -19,7 +19,7 @@ impl Bridge {
             .on_navigation(|webview, url| {
                 let app = webview.app_handle();
                 let place = app.state::<Desk>().place();
-                let asked = place.is_some_and(|(place, _)| Bridge::asks(url, &place.url));
+                let asked = place.is_some_and(|(place, _)| Bridge::asks(url, place.url()));
                 if asked {
                     let app = app.clone();
                     tauri::async_runtime::spawn(async move { Start::open(&app) });

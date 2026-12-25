@@ -26,9 +26,9 @@ fn share(root: &Path, id: &str, file: i64, folder: bool, person: &str, how: &str
 fn trip(root: &Path) -> (i64, i64) {
     let store = Store::open(root).unwrap();
     store.ensure_home("notshared").unwrap();
-    let folder = store.mkdir("notshared", "Trip").unwrap().id;
+    let folder = store.mkdir("notshared", "Trip").unwrap().id();
     let plan = store.write_bytes("notshared", "Trip/plan.md", b"1");
-    (folder, plan.unwrap().entry.id)
+    (folder, plan.unwrap().entry().id())
 }
 
 fn names(of: &[&str]) -> BTreeSet<String> {

@@ -12,7 +12,10 @@ import { IssueChip } from "./issue-chip";
 export class Embed {
   private readonly root: Root;
 
-  constructor(readonly host: HTMLElement) {
+  readonly #host: HTMLElement;
+  get host() { return this.#host; }
+  constructor(host: HTMLElement) {
+    this.#host = host;
     this.root = createRoot(host);
   }
 

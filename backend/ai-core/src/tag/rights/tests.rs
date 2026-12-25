@@ -6,27 +6,25 @@ use super::*;
 use alloc::vec;
 
 fn registry(granted: &[&str]) -> Registry {
-    Registry {
-        entries: vec![McpEntry {
-            slug: "notes".into(),
-            display: "Notes".into(),
-            transport: Transport::Stdio {
-                command: "socat".into(),
-                args: Vec::new(),
-            },
-            enabled: true,
-            owner: "eva".into(),
-            granted: granted.iter().map(|slug| String::from(*slug)).collect(),
-        }],
-    }
+    Registry::new(vec![McpEntry::build()
+        .slug("notes".into())
+        .display("Notes".into())
+        .transport(Transport::Stdio {
+            command: "socat".into(),
+            args: Vec::new(),
+        })
+        .enabled(true)
+        .owner("eva".into())
+        .granted(granted.iter().map(|slug| String::from(*slug)).collect())
+        .done()])
 }
 
 fn call(name: &str, arguments: &str) -> ToolCall {
-    ToolCall {
-        id: "a".into(),
-        name: name.into(),
-        arguments: arguments.into(),
-    }
+    ToolCall::build()
+        .id("a".into())
+        .name(name.into())
+        .arguments(arguments.into())
+        .done()
 }
 
 fn refusal(rights: Rights<'_>, name: &str, arguments: &str) -> String {
@@ -37,14 +35,8 @@ fn refusal(rights: Rights<'_>, name: &str, arguments: &str) -> String {
 fn an_mcp_needs_a_grant_and_a_clearance() {
     let (plain, open) = (registry(&[]), registry(&["*"]));
     let gardener = Garden::gardener();
-    let naming = Assistant {
-        mcps: vec!["notes".into()],
-        ..Garden::gardener()
-    };
-    let asleep = Assistant {
-        enabled: false,
-        ..naming.clone()
-    };
+    let naming = Garden::gardener().with_mcps(vec!["notes".into()]);
+    let asleep = naming.clone().with_enabled(false);
     let read = json!({ "function": { "name": "mcp__notes__read" } });
     let internal = Visibility::Internal;
     for (assistant, registry, clearance, may) in [

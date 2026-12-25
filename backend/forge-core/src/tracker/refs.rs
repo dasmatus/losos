@@ -67,11 +67,12 @@ impl Target {
     }
 }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, losos_fields::Fields)]
+#[fields(parts, new)]
 pub struct Reference {
-    pub target: Target,
+    target: Target,
     /// A closing word came before it.
-    pub closes: bool,
+    closes: bool,
 }
 
 impl Reference {

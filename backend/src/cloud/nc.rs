@@ -30,19 +30,14 @@ fn header<'a>(req: &'a HttpRequest, name: &str) -> Option<&'a str> {
 }
 
 pub fn status(cloud: &Cloud) -> HttpResponse {
-    let server = Discovery {
-        product: &cloud.config.product,
-    };
+    let server = Discovery::new(&cloud.config.product);
     HttpResponse::Ok()
         .insert_header(("Access-Control-Allow-Origin", "*"))
         .json(server.status())
 }
 
 pub fn capabilities(cloud: &Cloud) -> Value {
-    Discovery {
-        product: &cloud.config.product,
-    }
-    .capabilities()
+    Discovery::new(&cloud.config.product).capabilities()
 }
 
 /// An OCS answer: `data` on success, or a failure with `status` and a message.
@@ -60,7 +55,7 @@ pub(crate) fn ocs(
     } else {
         StatusCode::OK
     };
-    if envelope.json {
+    if envelope.json() {
         HttpResponse::build(http).json(envelope.document(code, message, data))
     } else {
         HttpResponse::build(http)
@@ -70,7 +65,7 @@ pub(crate) fn ocs(
 }
 
 pub fn user(req: &HttpRequest, cloud: &Cloud, who: &Who) -> HttpResponse {
-    let used = cloud.store.used(&who.login).unwrap_or(0);
+    let used = cloud.store.used(who.login()).unwrap_or(0);
     let free = cloud.store.free();
     let total = Account::total(used, free);
     let relative = if total > 0 {
@@ -78,15 +73,15 @@ pub fn user(req: &HttpRequest, cloud: &Cloud, who: &Who) -> HttpResponse {
     } else {
         0.0
     };
-    let account = Account {
-        login: &who.login,
-        name: &who.name,
-        email: &who.email,
-        last_login: crate::cloud::util::now() * 1000,
-        free,
-        used,
-        relative,
-    };
+    let account = Account::build()
+        .login(who.login())
+        .name(who.name())
+        .email(who.email())
+        .last_login(crate::cloud::util::now() * 1000)
+        .free(free)
+        .used(used)
+        .relative(relative)
+        .done();
     ocs(req, StatusCode::OK, "", &account.document())
 }
 
@@ -98,7 +93,7 @@ pub(crate) fn device_name(agent: &str) -> String {
 /// `getapppassword`: a real password in, an app password out. Refused for
 /// a request that already uses an app password.
 pub fn get_app_password(req: &HttpRequest, cloud: &Cloud, who: &Who) -> HttpResponse {
-    if matches!(who.via, Via::AppPassword(_)) {
+    if matches!(*who.via(), Via::AppPassword(_)) {
         return ocs(
             req,
             StatusCode::FORBIDDEN,
@@ -107,7 +102,7 @@ pub fn get_app_password(req: &HttpRequest, cloud: &Cloud, who: &Who) -> HttpResp
         );
     }
     let agent = header(req, "user-agent").unwrap_or("");
-    match cloud.auth.device_password(&cloud.store, &who.login, agent) {
+    match cloud.auth.device_password(&cloud.store, who.login(), agent) {
         Ok((_, pw)) => ocs(req, StatusCode::OK, "", &json!({ "apppassword": pw })),
         Err(_) => ocs(req, StatusCode::INTERNAL_SERVER_ERROR, "", &Value::Null),
     }
@@ -115,9 +110,9 @@ pub fn get_app_password(req: &HttpRequest, cloud: &Cloud, who: &Who) -> HttpResp
 
 /// An app signing out: its own app password goes.
 pub fn delete_app_password(req: &HttpRequest, cloud: &Cloud, who: &Who) -> HttpResponse {
-    match who.via {
+    match who.via() {
         Via::AppPassword(id) => {
-            let _ = crate::cloud::auth::Auth::revoke(&cloud.store, &who.login, id);
+            let _ = crate::cloud::auth::Auth::revoke(&cloud.store, who.login(), *id);
             ocs(req, StatusCode::OK, "", &json!([]))
         }
         Via::Header => ocs(req, StatusCode::FORBIDDEN, "no app password", &Value::Null),
@@ -135,7 +130,7 @@ pub fn flow_start(req: &HttpRequest, cloud: &Cloud) -> HttpResponse {
     match crate::cloud::auth::Auth::start_flow(&cloud.store, &client) {
         Ok((poll, login)) => {
             let origin = origin(req);
-            HttpResponse::Ok().json(Flow { origin: &origin }.started(&poll, &login))
+            HttpResponse::Ok().json(Flow::new(&origin).started(&poll, &login))
         }
         Err(_) => HttpResponse::InternalServerError().finish(),
     }
@@ -147,7 +142,7 @@ pub fn flow_poll(req: &HttpRequest, cloud: &Cloud, body: &[u8]) -> HttpResponse 
     match crate::cloud::auth::Auth::poll_flow(&cloud.store, &token) {
         Ok(Some((login, pw))) => {
             let origin = origin(req);
-            HttpResponse::Ok().json(Flow { origin: &origin }.granted(&login, &pw))
+            HttpResponse::Ok().json(Flow::new(&origin).granted(&login, &pw))
         }
         Ok(None) => HttpResponse::NotFound().json(json!([])),
         Err(_) => HttpResponse::InternalServerError().finish(),

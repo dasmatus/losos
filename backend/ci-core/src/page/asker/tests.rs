@@ -12,13 +12,13 @@ impl Asker {
     }
 
     fn rights_with(&self, permission: &str) -> (bool, bool) {
-        let info = RepoInfo {
-            private: true,
-            default_branch: "main".to_string(),
-            permission: permission.to_string(),
-            r#ref: "refs/heads/main".to_string(),
-            sha: None,
-        };
+        let info = RepoInfo::build()
+            .private(true)
+            .default_branch("main".to_string())
+            .permission(permission.to_string())
+            .r#ref("refs/heads/main".to_string())
+            .sha(None)
+            .done();
         let rights = self.rights(Some(&info));
         (rights.can_read(), rights.can_write())
     }

@@ -98,7 +98,7 @@ impl Share {
                 return Answer::Nobody;
             }
         };
-        if person.groups.iter().any(|g| MARKS.contains(&g.as_str())) {
+        if person.groups().iter().any(|g| MARKS.contains(&g.as_str())) {
             return Answer::Nobody;
         }
         let key = fingerprint(&name, &password, &hash);
@@ -142,18 +142,18 @@ impl Share {
     /// exists. The owner's always does. A failure is only logged: the
     /// request goes on and LosOS Cloud answers it.
     fn arrive(&self, backend: &mut impl Losos, person: &Person) {
-        if person.groups.iter().any(|g| g == OWNER) {
+        if person.groups().iter().any(|g| g == OWNER) {
             return;
         }
         {
             let arrived = self.arrived.lock().unwrap_or_else(PoisonError::into_inner);
-            if arrived.contains(&person.name) {
+            if arrived.contains(person.name()) {
                 return;
             }
         }
         let request = crate::pins::CloudRequest::Arrive {
-            user: &person.name,
-            display_name: &person.display_name,
+            user: person.name(),
+            display_name: person.display_name(),
         };
         match backend.cloud_request(&request) {
             // A redirect onwards; anything else is LosOS Cloud's error page.
@@ -161,10 +161,10 @@ impl Share {
                 self.arrived
                     .lock()
                     .unwrap_or_else(PoisonError::into_inner)
-                    .insert(person.name.clone());
+                    .insert(person.name().clone());
             }
             Ok((status, _)) => {
-                tracing::warn!(status, person = %person.name, "LosOS Cloud did not take the person");
+                tracing::warn!(status, person = %person.name(), "LosOS Cloud did not take the person");
             }
             Err(e) => tracing::warn!(error = %e, "could not reach LosOS Cloud"),
         }
@@ -175,8 +175,8 @@ impl Share {
 /// the name is one LosOS Login could have.
 pub(crate) fn basic_credentials(header: &str) -> Option<(String, String)> {
     let sent = Basic::read(header)?;
-    crate::people::validate_name(&sent.name).ok()?;
-    Some((sent.name, sent.password))
+    crate::people::validate_name(sent.name()).ok()?;
+    Some(sent.into_parts())
 }
 
 fn fingerprint(name: &str, password: &str, hash: &str) -> [u8; 32] {

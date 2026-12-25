@@ -12,14 +12,14 @@ use crate::repo::Repo;
 
 impl Repo {
     pub(crate) fn cargo_target_dir(&self, job: &CheckJob, rustc_id: &str) -> Option<PathBuf> {
-        if job.program != "cargo" {
+        if *job.program() != "cargo" {
             return None;
         }
-        let mode = match job.args.first().map(std::string::String::as_str) {
+        let mode = match job.args().first().map(std::string::String::as_str) {
             Some(m @ ("test" | "clippy")) => m.to_string(),
             _ => return None,
         };
-        let cwd_name = job.cwd.as_deref().unwrap_or("");
+        let cwd_name = job.cwd().as_deref().unwrap_or("");
         let slug: String = if cwd_name.is_empty() {
             "root".to_string()
         } else {
@@ -29,10 +29,16 @@ impl Repo {
         // dir shared across worktrees anchors cargo's dep-info to the
         // first builder's absolute paths and can run another worktree's
         // stale test binary.
-        let material = format!("{}|{}|{}|{}", self.root.display(), cwd_name, mode, rustc_id);
+        let material = format!(
+            "{}|{}|{}|{}",
+            self.root().display(),
+            cwd_name,
+            mode,
+            rustc_id
+        );
         let short = &ObjectId::from_bytes(material.as_bytes()).to_hex()[..12];
         let dir = self
-            .common
+            .common()
             .join("cache/cargo")
             .join(format!("{slug}-{mode}-{short}"));
         let _ = fs::create_dir_all(&dir);
@@ -104,11 +110,11 @@ impl JobKey for CheckJob {
     fn cache_key(&self, relevant: &[String], files: &FileMap, version: &str) -> String {
         let mut buf: Vec<u8> = Vec::new();
         buf.push_segment("speedrun-check-v2");
-        buf.push_segment(&self.program);
-        for a in &self.args {
+        buf.push_segment(self.program());
+        for a in self.args() {
             buf.push_segment(a);
         }
-        buf.push_segment(self.cwd.as_deref().unwrap_or(""));
+        buf.push_segment(self.cwd().as_deref().unwrap_or(""));
         buf.push_segment(version);
         for name in KeyEnv::all().iter().map(|v| v.name()) {
             if let Ok(v) = std::env::var(name) {

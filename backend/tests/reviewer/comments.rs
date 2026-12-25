@@ -8,7 +8,7 @@ impl Bot {
     /// The box's check on line 4 and the model's finding on line 9; the
     /// model's line 40 is not in the diff and is gone. The first's id.
     pub(crate) fn line_comments(&self, number: i64) -> i64 {
-        let (_, lines) = self.api("lineComments", &self.jana, json!({ "number": number }));
+        let (_, lines) = self.api("lineComments", self.jana(), json!({ "number": number }));
         let lines = lines.as_array().unwrap().clone();
         let at: Vec<(String, i64)> = lines
             .iter()
@@ -33,7 +33,7 @@ impl Bot {
     /// Progress and the result are on the head commit, for the Checks box;
     /// it was among the reviewers while it worked, and the review answers that.
     pub(crate) fn checks(&self, number: i64, head: &str) {
-        let (_, statuses) = self.api("checks", &self.jana, json!({ "sha": head }));
+        let (_, statuses) = self.api("checks", self.jana(), json!({ "sha": head }));
         let mine = statuses["statuses"]
             .as_array()
             .unwrap()
@@ -45,13 +45,13 @@ impl Bot {
         assert_eq!(mine["description"], "Left 2 comments");
         let files = format!("/repos/notshared/app/pulls/{number}/files");
         assert_eq!(mine["targetUrl"], files);
-        let (_, progress) = self.api("aiReview", &self.jana, json!({ "number": number }));
+        let (_, progress) = self.api("aiReview", self.jana(), json!({ "number": number }));
         assert_eq!(progress["state"], "done");
         assert_eq!(progress["filesTotal"], 2);
         assert_eq!(progress["comments"], 2);
         let deadline = Instant::now() + Duration::from_secs(5);
         loop {
-            let (_, doc) = self.api("pull", &self.jana, json!({ "number": number }));
+            let (_, doc) = self.api("pull", self.jana(), json!({ "number": number }));
             let bot = doc["reviewers"]
                 .as_array()
                 .and_then(|all| all.iter().find(|who| who["login"] == "losos-reviewer"))
@@ -70,13 +70,13 @@ impl Bot {
     pub(crate) fn answered(&self, number: i64, first: i64) {
         let (status, _) = self.api(
             "lineCommentReply",
-            &self.jana,
+            self.jana(),
             json!({ "number": number, "input": { "in_reply_to": first, "body": "Right, fixed." } }),
         );
         assert_eq!(status, 200);
         let (status, resolved) = self.api(
             "lineCommentResolve",
-            &self.jana,
+            self.jana(),
             json!({ "id": first, "input": { "resolved": true } }),
         );
         assert_eq!(status, 200, "{resolved}");
@@ -87,7 +87,7 @@ impl Bot {
     pub(crate) fn again(&self, number: i64, work: &Path) {
         let (status, doc) = self.api(
             "reviewersRequest",
-            &self.jana,
+            self.jana(),
             json!({ "number": number, "input": { "reviewers": ["losos-reviewer"] } }),
         );
         assert_eq!(status, 200, "{doc}");
@@ -109,12 +109,12 @@ impl Bot {
     /// Every question was kept to the builder's context size and to
     /// loopback; turned off, a push gets no review.
     pub(crate) fn turned_off(&self, number: i64, work: &Path) {
-        let all = self.asked.lock().unwrap().clone();
+        let all = self.asked().lock().unwrap().clone();
         assert!(all.iter().all(|asked| asked["options"]["num_ctx"] == 12288));
         let asked_before = all.len();
         let (status, _) = self.api(
             "aiReviewSet",
-            &self.owner,
+            self.owner(),
             json!({ "input": { "enabled": false } }),
         );
         assert_eq!(status, 200);
@@ -122,13 +122,13 @@ impl Bot {
         git(work, &["commit", "-qam", "Later"]);
         git(work, &["push", "-q"]);
         std::thread::sleep(Duration::from_secs(2));
-        let (_, progress) = self.api("aiReview", &self.jana, json!({ "number": number }));
+        let (_, progress) = self.api("aiReview", self.jana(), json!({ "number": number }));
         assert_ne!(progress["state"], "queued");
         assert_ne!(progress["state"], "reviewing");
-        assert_eq!(self.asked.lock().unwrap().len(), asked_before);
+        assert_eq!(self.asked().lock().unwrap().len(), asked_before);
         let (status, _) = self.api(
             "reviewersRequest",
-            &self.jana,
+            self.jana(),
             json!({ "number": number, "input": { "reviewers": ["losos-reviewer"] } }),
         );
         assert_eq!(status, 422, "it cannot be asked while it is off");

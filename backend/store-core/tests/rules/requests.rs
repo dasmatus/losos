@@ -34,8 +34,8 @@ fn a_share_keeps_the_time_the_clock_side_reads() {
     let read =
         |when| ShareRequest::parse(&doc(when), |raw| (raw == "soon").then(|| "later".into()));
     let share = read(json!(" soon ")).unwrap();
-    assert_eq!(share.expires_at.as_deref(), Some("later"));
-    assert_eq!(read(json!(null)).unwrap().expires_at, None);
+    assert_eq!(share.expires_at().as_deref(), Some("later"));
+    assert_eq!(*read(json!(null)).unwrap().expires_at(), None);
     let refused = |when| read(when).unwrap_err().to_string();
     assert_eq!(
         refused(json!("never")),

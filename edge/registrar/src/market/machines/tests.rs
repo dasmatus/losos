@@ -42,14 +42,11 @@ fn a_machine_an_older_edge_ran_is_paid_back_not_released() {
 fn once_it_ran_on_the_swarm_it_counts_as_delivered() {
     let mut order = from_an_older_edge();
     let vm = order.vm.as_mut().expect("a machine order");
-    vm.places = vec![Place {
-        slot: 0,
-        edge_port: 24000,
-    }];
+    vm.set_places(vec![Place::new(0, 24000)]);
     // Its services exist, and the guest may never start.
     assert!(!delivered(&order));
     assert_eq!(refunds(order.clone()), (1, EscrowStep::Refund));
-    order.vm.as_mut().expect("a machine order").ran = true;
+    order.vm.as_mut().expect("a machine order").set_ran(true);
     assert!(delivered(&order));
     assert_eq!(refunds(order), (0, EscrowStep::Held));
 }
@@ -59,11 +56,8 @@ fn a_half_made_order_is_switched_off_and_keeps_its_place_until_then() {
     let mut order = from_an_older_edge();
     let vm = order.vm.as_mut().expect("a machine order");
     // Its place is written down, and making a replica failed.
-    vm.created = false;
-    vm.places = vec![Place {
-        slot: 0,
-        edge_port: 24000,
-    }];
+    vm.set_created(false);
+    vm.set_places(vec![Place::new(0, 24000)]);
     let (id, lapse) = (order.id.clone(), order.expires_at.expect("an end") + 1);
     let mut state = MarketState::default();
     state.orders.insert(id.clone(), order);
@@ -71,7 +65,7 @@ fn a_half_made_order_is_switched_off_and_keeps_its_place_until_then() {
     assert_eq!(available(&state, &offer("lst_1", "vm"), lapse), 15);
 
     let order = state.orders.get_mut(&id).expect("the order");
-    order.vm.as_mut().expect("a machine order").halted = true;
+    order.vm.as_mut().expect("a machine order").set_halted(true);
     assert_eq!(lapsed_vms(&state, lapse), []);
     assert_eq!(available(&state, &offer("lst_1", "vm"), lapse), 16);
 }

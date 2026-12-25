@@ -9,19 +9,19 @@ impl<Way: Reach> Places<Way> {
     /// Delete this box's copies of volumes that most of their boxes were
     /// told to delete.
     pub async fn tidy(&self) {
-        let me = self.link(&self.me.name);
+        let me = self.link(self.me().name());
         let Ok(answer) = me.ask_soon(Request::List).await else {
             return;
         };
-        let Reply::Volumes { records } = answer.head else {
+        let Reply::Volumes { records } = answer.head() else {
             return;
         };
         for record in records {
-            if self.was_deleted(&record).await {
-                tracing::info!("{}: clearing a copy of a deleted volume", record.name);
+            if self.was_deleted(record).await {
+                tracing::info!("{}: clearing a copy of a deleted volume", record.name());
                 // The other boxes see to theirs: what this one was told may
                 // not be so for them.
-                self.drop_on(&record, [&self.me.name]).await;
+                self.drop_on(record, [self.me().name()]).await;
             }
         }
     }

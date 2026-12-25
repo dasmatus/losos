@@ -18,15 +18,15 @@ fn token(fixture: &Fixture, client: &str, name: &str) -> String {
 fn token_at(fixture: &Fixture, client: &str, by: (&str, Level)) -> String {
     let at = now();
     let code = fixture
-        .oauth
+        .oauth()
         .authorize(client, Some("openid profile"), "box.local", at)
         .expect("code");
-    assert!(fixture.oauth.decide(&code.user_code, by, true, at));
+    assert!(fixture.oauth().decide(code.user_code(), by, true, at));
     fixture
-        .oauth
-        .poll(client, &code.device_code, at)
+        .oauth()
+        .poll(client, code.device_code(), at)
         .expect("tokens")
-        .access_token
+        .into_access_token()
 }
 
 fn ask(bearer: &str) -> TestRequest {
@@ -37,7 +37,7 @@ fn ask(bearer: &str) -> TestRequest {
 #[actix_web::test]
 async fn the_terminals_token_opens_a_session_of_one_factor() {
     let dir = tempfile::tempdir().expect("dir");
-    let box_ = Fixture::on(&dir, &[Someone("eva", &[], Level::OneFactor)]);
+    let box_ = Fixture::on(&dir, &[Someone::new("eva", &[], Level::OneFactor)]);
     let app = app!(box_);
     let access = token(&box_, "losos-tui", "eva");
     let r = call_service(&app, ask(&access).to_request()).await;
@@ -45,15 +45,18 @@ async fn the_terminals_token_opens_a_session_of_one_factor() {
     let set = header(&r, "set-cookie");
     assert!(set.contains("Secure; HttpOnly; SameSite=Lax; Max-Age=2592000"));
     let session = Cookie::Session.read(&set).expect("a session");
-    let verdict = box_.service.check(Some(&session), "/", now());
-    assert_eq!(verdict.person.expect("eva").name, "eva");
-    assert_eq!(verdict.session.expect("session").level, Level::OneFactor);
+    let verdict = box_.service().check(Some(&session), "/", now());
+    assert_eq!(*verdict.person().as_ref().expect("eva").name(), "eva");
+    assert_eq!(
+        verdict.session().as_ref().expect("session").level(),
+        Level::OneFactor
+    );
 }
 
 #[actix_web::test]
 async fn a_second_step_passed_at_the_approval_is_not_asked_again() {
     let dir = tempfile::tempdir().expect("dir");
-    let people = [Someone("eva", &["losos-two-factor"], Level::TwoFactor)];
+    let people = [Someone::new("eva", &["losos-two-factor"], Level::TwoFactor)];
     let box_ = Fixture::on(&dir, &people);
     let app = app!(box_);
     for (level, asked) in [(Level::TwoFactor, false), (Level::OneFactor, true)] {
@@ -62,7 +65,7 @@ async fn a_second_step_passed_at_the_approval_is_not_asked_again() {
         let session = Cookie::Session
             .read(&header(&r, "set-cookie"))
             .expect("a session");
-        let waiting = box_.service.waiting(&session, now()).is_some();
+        let waiting = box_.service().waiting(&session, now()).is_some();
         assert_eq!(waiting, asked, "approved at {level:?}");
     }
 }
@@ -73,13 +76,13 @@ async fn no_other_token_opens_one() {
     let box_ = Fixture::on(
         &dir,
         &[
-            Someone("eva", &[], Level::OneFactor),
-            Someone("ada", &[], Level::OneFactor),
+            Someone::new("eva", &[], Level::OneFactor),
+            Someone::new("ada", &[], Level::OneFactor),
         ],
     );
     let app = app!(box_);
     let ended = token(&box_, "losos-tui", "eva");
-    box_.oauth.revoke("losos-tui", &ended).expect("revoked");
+    box_.oauth().revoke("losos-tui", &ended).expect("revoked");
     let held = token(&box_, "losos-tui", "ada");
     let file = dir.path().join("users.yml");
     let mut people: serde_json::Value =

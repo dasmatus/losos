@@ -16,7 +16,9 @@ fn package(entries: &[(&str, &[u8])]) -> Vec<u8> {
 }
 
 fn prepared(name: &str, entries: &[(&str, &[u8])]) -> String {
-    prepare_office_import(name, &package(entries)).unwrap().html
+    prepare_office_import(name, &package(entries))
+        .unwrap()
+        .into_html()
 }
 
 #[test]

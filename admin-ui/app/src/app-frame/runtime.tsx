@@ -21,6 +21,7 @@ import "../styles/type.css";
 import "./ui.css";
 import { UI } from "./ui";
 import { setSnapshot, setWriter, tally, useCollection, useStored, type Op, type Snapshot } from "./data";
+import { Boundary } from "./boundary";
 
 type Message = Record<string, unknown>;
 
@@ -70,7 +71,7 @@ setWriter((op: Op) =>
 );
 
 const errors: string[] = [];
-function report(message: string): void {
+export function report(message: string): void {
   errors.push(message.slice(0, 200));
   send({ losos: "error", message: message.slice(0, 500) });
 }
@@ -170,27 +171,6 @@ async function tryIt(): Promise<Record<string, unknown>> {
     errors: errors.slice(0, Math.min(thrownBefore, 3)),
     threwOnPress: errors.slice(thrownBefore, thrownBefore + 2),
   };
-}
-
-class Boundary extends React.Component<{ children: React.ReactNode }, { error: string | null }> {
-  override state = { error: null as string | null };
-  static getDerivedStateFromError(error: unknown) {
-    return { error: error instanceof Error ? error.message : String(error) };
-  }
-  override componentDidCatch(error: unknown) {
-    report(error instanceof Error ? error.message : String(error));
-  }
-  override render() {
-    if (this.state.error !== null) {
-      return (
-        <div className="lx-crash" role="alert">
-          <strong>The app stopped.</strong>
-          <code>{this.state.error}</code>
-        </div>
-      );
-    }
-    return this.props.children;
-  }
 }
 
 let root: Root | null = null;

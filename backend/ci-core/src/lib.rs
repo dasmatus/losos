@@ -14,5 +14,6 @@ pub mod edge;
 pub mod expr;
 pub mod glob;
 pub mod page;
+pub mod record;
 pub mod runner;
 pub mod workflow;

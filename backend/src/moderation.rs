@@ -20,6 +20,8 @@
 //! is one JSON document, `/var/lib/losos/moderation.json`, and every action is
 //! a line of `/var/lib/losos/moderation.log`.
 
+mod lifting;
+
 use std::collections::BTreeMap;
 use std::io::Write;
 use std::os::unix::fs::OpenOptionsExt;
@@ -125,7 +127,7 @@ impl Moderation {
     pub(crate) fn report(&self, by: &str, new: NewReport, now: u64) -> anyhow::Result<String> {
         let guard = self.guard();
         let mut doc = self.read()?;
-        let about = new.about.clone();
+        let about = new.about().clone();
         let (id, words) = match doc.file(by, new, now)? {
             Filed::New { id, words } => (id, words),
             Filed::Repeat(id) => return Ok(id),
@@ -156,7 +158,7 @@ impl Moderation {
         let done = doc.settle(id, act, by, now)?;
         self.write(&doc)?;
         drop(guard);
-        self.note(now, by, act.as_str(), done.about.as_deref(), &done.id);
+        self.note(now, by, act.as_str(), done.about().as_deref(), done.id());
         Ok(done)
     }
 
@@ -169,42 +171,42 @@ impl Moderation {
 
     /// The mute on `name` that holds now, if any.
     pub fn muted(&self, name: &str, now: u64) -> Option<Hold> {
-        let mute = self.holds().remove(name)?.muted;
+        let mute = self.holds().remove(name)?.into_muted();
         mute.filter(|hold| hold.live(now))
     }
 
     /// The suspension on `name`, if any.
     pub fn suspended(&self, name: &str, now: u64) -> Option<Hold> {
-        let suspension = self.holds().remove(name)?.suspended;
+        let suspension = self.holds().remove(name)?.into_suspended();
         suspension.filter(|hold| hold.live(now))
     }
 
     /// Mute `name`, or change how long for.
     pub(crate) fn mute(&self, name: &str, hold: Hold) -> anyhow::Result<()> {
-        let (at, by, words) = (hold.at, hold.by.clone(), hold.words());
-        self.set(name, |holds| holds.muted = Some(hold))?;
+        let (at, by, words) = (hold.at(), hold.by().clone(), hold.words());
+        self.set(name, |holds| holds.set_muted(Some(hold)))?;
         self.note(at, &by, "mute", Some(name), &words);
         Ok(())
     }
 
     /// Let `name` speak again.
     pub(crate) fn unmute(&self, name: &str, by: &str, now: u64) -> anyhow::Result<()> {
-        self.set(name, |holds| holds.muted = None)?;
+        self.set(name, |holds| holds.set_muted(None))?;
         self.note(now, by, "unmute", Some(name), "");
         Ok(())
     }
 
     /// Record a suspension; the caller has disabled the account.
     pub(crate) fn suspend(&self, name: &str, hold: Hold) -> anyhow::Result<()> {
-        let (at, by, words) = (hold.at, hold.by.clone(), hold.words());
-        self.set(name, |holds| holds.suspended = Some(hold))?;
+        let (at, by, words) = (hold.at(), hold.by().clone(), hold.words());
+        self.set(name, |holds| holds.set_suspended(Some(hold)))?;
         self.note(at, &by, "suspend", Some(name), &words);
         Ok(())
     }
 
     /// Record the end of a suspension; the caller enables the account.
     pub(crate) fn unsuspend(&self, name: &str, by: &str, now: u64) -> anyhow::Result<()> {
-        self.set(name, |holds| holds.suspended = None)?;
+        self.set(name, |holds| holds.set_suspended(None))?;
         self.note(now, by, "unsuspend", Some(name), "");
         Ok(())
     }
@@ -214,34 +216,6 @@ impl Moderation {
         let mut doc = self.read()?;
         doc.hold(name, change);
         self.write(&doc)
-    }
-
-    /// End the holds whose time has come: mutes are dropped, and each
-    /// suspension that ended is handed to `enable` and dropped once it
-    /// says the account is open again. Returns the names let back in.
-    pub(crate) fn lift_due(
-        &self,
-        now: u64,
-        mut enable: impl FnMut(&str) -> anyhow::Result<()>,
-    ) -> anyhow::Result<Vec<String>> {
-        let guard = self.guard();
-        let mut doc = self.read()?;
-        let lifted = doc.lift_due(now, |name| {
-            enable(name)
-                .inspect_err(|e| tracing::warn!(error = ?e, name, "a suspension could not end"))
-                .is_ok()
-        });
-        if !lifted.is_empty() {
-            self.write(&doc)?;
-        }
-        drop(guard);
-        for name in &lifted.unmuted {
-            self.note(now, "box", "mute ended", Some(name), "");
-        }
-        for name in &lifted.back {
-            self.note(now, "box", "suspension ended", Some(name), "");
-        }
-        Ok(lifted.back)
     }
 
     /// Whether mail `id` of `name`'s is held.

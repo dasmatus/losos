@@ -4,22 +4,41 @@ use super::Visibility;
 use alloc::string::String;
 use serde::Serialize;
 
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, losos_fields::Fields)]
+#[fields(
+    get(
+        id,
+        owner_id,
+        owner,
+        name,
+        description,
+        private,
+        default_branch,
+        fork_of,
+        created,
+        updated,
+        chat_room
+    ),
+    copy(visibility),
+    set(description),
+    with(id, visibility, updated),
+    build
+)]
 pub struct Repo {
-    pub id: i64,
-    pub owner_id: i64,
-    pub owner: String,
-    pub name: String,
-    pub description: String,
+    id: i64,
+    owner_id: i64,
+    owner: String,
+    name: String,
+    description: String,
     /// Not public: what the API and the events call private.
-    pub private: bool,
-    pub visibility: Visibility,
-    pub default_branch: String,
-    pub fork_of: Option<i64>,
-    pub created: String,
-    pub updated: String,
+    private: bool,
+    visibility: Visibility,
+    default_branch: String,
+    fork_of: Option<i64>,
+    created: String,
+    updated: String,
     /// The repository's chat room, when its owner asked for one.
-    pub chat_room: Option<String>,
+    chat_room: Option<String>,
 }
 
 /// What a person may do in one repository, weakest first.
@@ -55,14 +74,15 @@ impl Permission {
 }
 
 /// One checkout of a repository on someone's computer, as its pushes name it.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, losos_fields::Fields)]
+#[fields(get(id, owner, computer, name, branch, head, updated), build)]
 pub struct Worktree {
-    pub id: i64,
-    pub repo_id: i64,
-    pub owner: String,
-    pub computer: String,
-    pub name: String,
-    pub branch: String,
-    pub head: String,
-    pub updated: String,
+    id: i64,
+    repo_id: i64,
+    owner: String,
+    computer: String,
+    name: String,
+    branch: String,
+    head: String,
+    updated: String,
 }

@@ -90,7 +90,7 @@ fn a_problem_is_read_sent_and_dismissed_by_forms() {
         1000,
     );
     assert_eq!(location(&r), "/basic/settings/problems");
-    assert!(!f.calls.iter().any(|(_, p, _)| p.contains("people")));
+    assert!(!f.calls().iter().any(|(_, p, _)| p.contains("people")));
     handle_with(
         &mut f,
         &request("POST", route, at, "", "dismiss=0badc0de", &[]),

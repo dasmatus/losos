@@ -5,15 +5,16 @@ use crate::tracker::LabelColor;
 use alloc::string::String;
 
 /// A board as the cloud kept it.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, losos_fields::Fields)]
+#[fields(get(id, title, owner, repo, archived), build)]
 pub struct Board {
-    pub id: i64,
-    pub title: String,
-    pub color: Option<String>,
-    pub owner: String,
+    id: i64,
+    title: String,
+    color: Option<String>,
+    owner: String,
     /// `owner/name` when it is a repository's board.
-    pub repo: Option<String>,
-    pub archived: bool,
+    repo: Option<String>,
+    archived: bool,
 }
 
 impl Board {
@@ -38,14 +39,4 @@ impl Board {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn members_keep_what_they_could_do() {
-        assert_eq!(Board::role(true, true), Permission::Admin);
-        assert_eq!(Board::role(false, true), Permission::Admin);
-        assert_eq!(Board::role(true, false), Permission::Write);
-        assert_eq!(Board::role(false, false), Permission::Read);
-    }
-}
+mod tests;

@@ -28,13 +28,13 @@ fn setup() -> Box_ {
 }
 
 fn account(name: &str, hash: &str, groups: &[&str]) -> Account {
-    Account {
-        name: name.into(),
-        display_name: name.to_uppercase(),
-        groups: groups.iter().map(ToString::to_string).collect(),
-        disabled: false,
-        hash: hash.into(),
-    }
+    Account::build()
+        .name(name.into())
+        .display_name(name.to_uppercase())
+        .groups(groups.iter().map(ToString::to_string).collect())
+        .disabled(false)
+        .hash(hash.into())
+        .done()
 }
 
 fn read(path: PathBuf) -> String {
@@ -47,11 +47,11 @@ fn a_learned_password_opens_the_persons_cloud_files() {
     let matus = account("matus", "$argon-1", &[OWNER, "losos-admins"]);
     let eva = account("eva", "$argon-2", &[]);
     let all = [matus.clone(), eva.clone()];
-    assert!(!b.w.status(&matus).ready);
+    assert!(!b.w.status(&matus).ready());
     let password = String::from_utf8(vec![b'p', b'a', b's', b's', b'w', b'o', b'r', b'd']).unwrap();
     b.w.learn(&matus, &Secret::new(&password), &all);
-    assert!(b.w.status(&matus).ready);
-    assert!(!b.w.status(&eva).ready);
+    assert!(b.w.status(&matus).ready());
+    assert!(!b.w.status(&eva).ready());
 
     let nt = losos_windows_core::NtHash::of(&password).hex();
     assert_eq!(nt, "8846F7EAEE8FB117AD06BDD830B7586C");

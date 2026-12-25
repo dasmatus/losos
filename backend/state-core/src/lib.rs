@@ -10,6 +10,7 @@ extern crate alloc;
 pub mod add_disk;
 pub mod autoprovision;
 pub mod backup;
+pub mod box_id;
 pub mod config_repo;
 pub mod erase;
 pub mod host_name;

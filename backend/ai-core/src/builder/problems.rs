@@ -17,7 +17,7 @@ impl Mistakes {
     pub fn of(files: &[WidgetFile]) -> Vec<String> {
         let all: String = files
             .iter()
-            .map(|file| file.content.as_str())
+            .map(|file| file.content().as_str())
             .collect::<Vec<_>>()
             .join("\n");
         let mut found = Vec::new();

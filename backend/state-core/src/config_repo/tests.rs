@@ -83,5 +83,5 @@ fn a_report_carries_the_time_it_is_given() {
     );
     // A report from before the times reads too.
     let old: SyncReport = serde_json::from_str(r#"{"state":"ok","detail":"x"}"#).unwrap();
-    assert_eq!(old.synced_at, None);
+    assert_eq!(*old.synced_at(), None);
 }

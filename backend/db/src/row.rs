@@ -4,10 +4,12 @@ use crate::{Error, FromSql, Result, Value};
 use std::marker::PhantomData;
 
 /// A row, good until the next one is asked for.
+#[derive(losos_fields::Fields)]
+#[fields(build)]
 pub struct Row<'rows> {
-    pub(crate) values: Vec<Value>,
-    pub(crate) names: std::rc::Rc<[String]>,
-    pub(crate) held: PhantomData<&'rows ()>,
+    values: Vec<Value>,
+    names: std::rc::Rc<[String]>,
+    held: PhantomData<&'rows ()>,
 }
 
 /// A column by its place or its name.

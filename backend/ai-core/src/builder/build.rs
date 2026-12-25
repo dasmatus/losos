@@ -50,38 +50,67 @@ impl Fault {
 }
 
 /// One build, as the page sees it.
-#[derive(Debug, Clone, PartialEq, Serialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, losos_fields::Fields)]
+#[fields(
+    get(
+        id,
+        finished_at,
+        lines,
+        files,
+        code,
+        problems,
+        notes,
+        fixing,
+        steps,
+        trial
+    ),
+    copy(status, fault),
+    set(
+        status,
+        finished_at,
+        lines,
+        fault,
+        at_limit,
+        files,
+        name,
+        code,
+        notes,
+        fixing,
+        trial
+    ),
+    edit(problems)
+)]
 pub struct Build {
-    pub id: String,
-    pub kind: Kind,
-    pub status: Status,
-    pub prompt: String,
+    id: String,
+    kind: Kind,
+    status: Status,
+    prompt: String,
     /// Whether the owner asked to change a widget rather than start one.
-    pub revision: bool,
-    pub created_at: u64,
-    pub finished_at: Option<u64>,
+    revision: bool,
+    created_at: u64,
+    finished_at: Option<u64>,
     /// Lines of the answer written so far.
-    pub lines: u32,
-    pub fault: Option<Fault>,
+    lines: u32,
+    fault: Option<Fault>,
     /// The answer ran into `Limit::AnswerTokens`; the widget may be
     /// unfinished.
-    pub at_limit: bool,
-    pub files: Option<Vec<WidgetFile>>,
+    at_limit: bool,
+    files: Option<Vec<WidgetFile>>,
     /// The name the model gave an app.
-    pub name: Option<String>,
+    name: Option<String>,
     /// An app compiled for the frame, so the page can show it before it is
     /// saved. `None` for a widget, or an app that does not compile.
-    pub code: Option<String>,
+    code: Option<String>,
     /// What the checks still find wrong with what was made, as sentences.
-    pub problems: Vec<String>,
+    problems: Vec<String>,
     /// What the model says it made.
-    pub notes: Option<String>,
+    notes: Option<String>,
     /// The model is writing again, fixing what was found wrong.
-    pub fixing: bool,
+    fixing: bool,
     /// What the build has done so far, in order.
-    pub steps: Vec<Step>,
+    steps: Vec<Step>,
     /// An app the page is asked to try now.
-    pub trial: Option<Trial>,
+    trial: Option<Trial>,
 }
 
 impl Build {
@@ -90,10 +119,10 @@ impl Build {
     pub fn new(id: String, req: &Request, now: u64) -> Build {
         Build {
             id,
-            kind: req.kind,
+            kind: req.kind(),
             status: Status::Running,
-            prompt: req.prompt.clone(),
-            revision: req.base.is_some(),
+            prompt: req.prompt().clone(),
+            revision: req.base().is_some(),
             created_at: now,
             finished_at: None,
             lines: 0,
@@ -122,16 +151,16 @@ impl Build {
     /// End the step under way with what it found.
     pub fn end(&mut self, problems: &[String], shown: Vec<String>, skipped: bool) {
         if let Some(step) = self.steps.last_mut() {
-            step.running = false;
-            step.problems = problems.to_vec();
-            step.shown = shown;
-            step.skipped = skipped;
+            step.set_running(false);
+            step.set_problems(problems.to_vec());
+            step.set_shown(shown);
+            step.set_skipped(skipped);
         }
     }
 
     /// Ask the page to try `trial`, and show the app meanwhile.
     pub fn ask(&mut self, trial: Trial) {
-        self.code = Some(trial.code.clone());
+        self.code = Some(trial.code().clone());
         self.trial = Some(trial);
     }
 

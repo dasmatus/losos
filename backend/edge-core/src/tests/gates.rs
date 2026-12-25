@@ -9,88 +9,63 @@ use losos_state_core::model::{Settings, Switch};
 use crate::Gate;
 
 fn settings(sharing: bool, cluster: bool) -> Settings {
-    Settings {
-        sharing_my_storage: sharing.into(),
-        cluster_enable: cluster.into(),
-        ..Settings::default()
-    }
+    Settings::default()
+        .with_sharing_my_storage(sharing.into())
+        .with_cluster_enable(cluster.into())
 }
 
 fn locally(on: bool) -> Settings {
-    Settings {
-        sharing_locally: on.into(),
-        ..Settings::default()
-    }
+    Settings::default().with_sharing_locally(on.into())
 }
 
 fn edge_of(tier: Tier) -> Edge {
-    Edge {
-        name: "gw".into(),
-        url: "http://gw.local:8443".into(),
-        source: Source::Lan,
-        official: false,
-        gateway: None,
-        tunnel: Some("gw.local:2333".into()),
-        on_network: true,
-        tier,
-        cluster: None,
-        member: None,
-        official_cluster: None,
-        latency_ms: None,
-        version: None,
-    }
+    Edge::build()
+        .name("gw".into())
+        .url("http://gw.local:8443".into())
+        .source(Source::Lan)
+        .official(false)
+        .gateway(None)
+        .tunnel(Some("gw.local:2333".into()))
+        .on_network(true)
+        .tier(tier)
+        .cluster(None)
+        .member(None)
+        .official_cluster(None)
+        .latency_ms(None)
+        .version(None)
+        .done()
 }
 
 #[test]
 fn the_edgeless_gate_refuses_turning_on_and_never_off() {
     // Settings::default() mirrors the committed overrides.nix, so say
     // every switch the gate reads.
-    let off = Settings {
-        sharing_my_storage: false.into(),
-        cluster_enable: false.into(),
-        sharing_locally: false.into(),
-        ..Settings::default()
-    };
-    let share = Settings {
-        sharing_my_storage: true.into(),
-        ..off.clone()
-    };
-    let cluster = Settings {
-        cluster_enable: true.into(),
-        ..off.clone()
-    };
-    let local = Settings {
-        sharing_locally: true.into(),
-        ..off.clone()
-    };
-    let proxy = Settings {
-        proxy_enable: Switch::On,
-        ..off.clone()
-    };
-    let lend = Settings {
-        lend_enable: true.into(),
-        ..off.clone()
-    };
-    let compute = Settings {
-        share_compute: Switch::On,
-        ..off.clone()
-    };
+    let off = Settings::default()
+        .with_sharing_my_storage(false.into())
+        .with_cluster_enable(false.into())
+        .with_sharing_locally(false.into());
+    let share = off.clone().with_sharing_my_storage(true.into());
+    let cluster = off.clone().with_cluster_enable(true.into());
+    let local = off.clone().with_sharing_locally(true.into());
+    let proxy = off.clone().with_proxy_enable(Switch::On);
+    let lend = off.clone().with_lend_enable(true.into());
+    let compute = off.clone().with_share_compute(Switch::On);
     assert_eq!(
-        Gate::edgeless(&off, &share, true).unwrap_err().setting,
+        Gate::edgeless(&off, &share, true).unwrap_err().setting(),
         "losos.sharingMyStorage"
     );
     assert!(Gate::edgeless(&off, &cluster, true).is_ok());
     assert!(Gate::edgeless(&off, &compute, true).is_ok());
     assert_eq!(
-        Gate::edgeless(&off, &local, true).unwrap_err().setting,
+        Gate::edgeless(&off, &local, true).unwrap_err().setting(),
         "losos.sharingLocally"
     );
     assert_eq!(
-        Gate::edgeless(&off, &proxy, true).unwrap_err().setting,
+        Gate::edgeless(&off, &proxy, true).unwrap_err().setting(),
         "losos.edgeGateway.tunnel.enable"
     );
     assert_eq!(
-        Gate::edgeless(&off, &lend, true).unwrap_err().setting,
+        Gate::edgeless(&off, &lend, true).unwrap_err().setting(),
         "losos.inference.lend.enable"
     );
     assert!(Gate::edgeless(&share, &off, true).is_ok());
@@ -129,7 +104,7 @@ fn sharing_locally_needs_a_local_gateway_not_any_edge() {
 fn the_gate_refuses_turning_sharing_on_without_an_edge() {
     let none = EdgeStatus::found(Vec::new(), true, None);
     let err = Gate::sharing(&settings(false, false), &settings(true, false), &none).unwrap_err();
-    assert_eq!(err.setting, "losos.sharingMyStorage");
+    assert_eq!(err.setting(), "losos.sharingMyStorage");
     assert!(err.to_string().contains("Local use keeps working"));
     assert!(Gate::sharing(&settings(false, false), &settings(false, true), &none).is_ok());
 }
@@ -146,21 +121,21 @@ fn the_gate_lets_an_unrelated_change_through_while_sharing_stays_on() {
 #[test]
 fn the_gate_opens_when_an_edge_answers() {
     let some = EdgeStatus::found(
-        vec![Edge {
-            name: "edge".into(),
-            url: "http://edge.local:8443".into(),
-            source: Source::Lan,
-            official: false,
-            gateway: None,
-            tunnel: Some("edge.local:2333".into()),
-            on_network: true,
-            tier: Tier::Secondary,
-            cluster: None,
-            member: None,
-            official_cluster: None,
-            latency_ms: None,
-            version: None,
-        }],
+        vec![Edge::build()
+            .name("edge".into())
+            .url("http://edge.local:8443".into())
+            .source(Source::Lan)
+            .official(false)
+            .gateway(None)
+            .tunnel(Some("edge.local:2333".into()))
+            .on_network(true)
+            .tier(Tier::Secondary)
+            .cluster(None)
+            .member(None)
+            .official_cluster(None)
+            .latency_ms(None)
+            .version(None)
+            .done()],
         true,
         None,
     );

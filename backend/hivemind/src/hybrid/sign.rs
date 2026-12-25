@@ -86,10 +86,10 @@ impl Signer {
 
     #[must_use]
     pub fn public(&self) -> SignPublic {
-        SignPublic {
-            ecdsa: self.ecdsa.public_key().as_ref().to_vec(),
-            mldsa: self.mldsa.public_key().as_ref().to_vec(),
-        }
+        SignPublic::new(
+            self.ecdsa.public_key().as_ref().to_vec(),
+            self.mldsa.public_key().as_ref().to_vec(),
+        )
     }
 
     /// # Errors
@@ -106,10 +106,7 @@ impl Signer {
             .sign(&framed, &mut mldsa)
             .map_err(|_| Error::Unsealed)?;
         mldsa.truncate(n);
-        Ok(HybridSignature {
-            ecdsa: ecdsa.as_ref().to_vec(),
-            mldsa,
-        })
+        Ok(HybridSignature::new(ecdsa.as_ref().to_vec(), mldsa))
     }
 }
 
@@ -118,11 +115,11 @@ impl SignPublic {
     /// [`Error::WrongId`] unless both halves verify.
     pub fn verify(&self, msg: &[u8], sig: &HybridSignature) -> Result<(), Error> {
         let framed = Self::framed(msg);
-        UnparsedPublicKey::new(&ECDSA_P521_SHA512_ASN1, &self.ecdsa)
-            .verify(&framed, &sig.ecdsa)
+        UnparsedPublicKey::new(&ECDSA_P521_SHA512_ASN1, self.ecdsa())
+            .verify(&framed, sig.ecdsa())
             .map_err(|_| Error::WrongId)?;
-        UnparsedPublicKey::new(&ML_DSA_87, &self.mldsa)
-            .verify(&framed, &sig.mldsa)
+        UnparsedPublicKey::new(&ML_DSA_87, self.mldsa())
+            .verify(&framed, sig.mldsa())
             .map_err(|_| Error::WrongId)
     }
 

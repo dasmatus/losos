@@ -48,13 +48,14 @@ pub(super) struct Code {
 }
 
 /// A passkey's answer, where it was going, and whether to stay signed in.
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, losos_fields::Fields)]
+#[fields(parts)]
 pub(super) struct Signed {
-    pub(super) response: Credential<AssertionReply>,
+    response: Credential<AssertionReply>,
     #[serde(default, rename = "targetURL")]
-    pub(super) target_url: Option<String>,
+    target_url: Option<String>,
     #[serde(default, rename = "keepMeLoggedIn")]
-    pub(super) keep_me_logged_in: bool,
+    keep_me_logged_in: bool,
 }
 
 /// The handlers.
@@ -62,7 +63,7 @@ pub(super) struct Api;
 
 impl Api {
     pub(super) fn passed(asked: &Asked, target: Option<&str>) -> HttpResponse {
-        let target = target.and_then(|t| Target::check(t, &asked.host));
+        let target = target.and_then(|t| Target::check(t, asked.host()));
         let data = target.map(|t| json!({ "redirect": t.as_str() }));
         Envelope::Ok.answer(HttpResponse::Ok(), data)
     }
@@ -83,8 +84,8 @@ impl Api {
     ) -> HttpResponse {
         let asked = Asked::of(&req);
         let (Some(token), true) = (
-            asked.token.clone(),
-            SignInPage::same_site(&req, &asked.host),
+            asked.token().clone(),
+            SignInPage::same_site(&req, asked.host()),
         ) else {
             return Self::refused(Refusal::Wrong);
         };
@@ -92,7 +93,7 @@ impl Api {
             token: code,
             target_url,
         } = body.into_inner();
-        let address = asked.address.clone();
+        let address = asked.address().clone();
         let outcome =
             web::block(move || service.second_by_app(&token, &code, &address, Asked::now())).await;
         match outcome {
@@ -108,10 +109,10 @@ impl Api {
         service: web::Data<Service>,
     ) -> HttpResponse {
         let asked = Asked::of(&req);
-        let Some(token) = asked.token.clone() else {
+        let Some(token) = asked.token().clone() else {
             return Self::refused(Refusal::Wrong);
         };
-        let host = asked.host.clone();
+        let host = asked.host().clone();
         let options = web::block(move || service.second_options(&token, &host, Asked::now())).await;
         match options {
             Ok(Some(options)) => Envelope::Ok.answer(HttpResponse::Ok(), Some(options)),
@@ -127,8 +128,8 @@ impl Api {
     ) -> HttpResponse {
         let asked = Asked::of(&req);
         let (Some(token), true) = (
-            asked.token.clone(),
-            SignInPage::same_site(&req, &asked.host),
+            asked.token().clone(),
+            SignInPage::same_site(&req, asked.host()),
         ) else {
             return Self::refused(Refusal::Wrong);
         };
@@ -137,7 +138,7 @@ impl Api {
             target_url,
             ..
         } = body.into_inner();
-        let (host, address) = (asked.host.clone(), asked.address.clone());
+        let (host, address) = (asked.host().clone(), asked.address().clone());
         let outcome = web::block(move || {
             service.second_by_passkey(&token, &host, &response, &address, Asked::now())
         })

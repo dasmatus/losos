@@ -19,8 +19,8 @@ fn systemd_says_a_crash_and_a_failure() {
         ("__REALTIME_TIMESTAMP", "1793246400000000"),
     ]))
     .unwrap();
-    assert_eq!(crash.problem.kind, Kind::Crashed);
-    assert_eq!(crash.problem.signal.as_deref(), Some("SEGV"));
+    assert_eq!(crash.problem.kind(), Kind::Crashed);
+    assert_eq!(crash.problem.signal().as_deref(), Some("SEGV"));
     assert_eq!(crash.at, 1_793_246_400);
 
     // A stop is not a crash, and an exit code is the failure's to say.
@@ -42,8 +42,8 @@ fn systemd_says_a_crash_and_a_failure() {
         ("MESSAGE", "app.service: Failed with result 'timeout'."),
     ]))
     .unwrap();
-    assert_eq!(failed.problem.result.as_deref(), Some("timeout"));
-    assert_eq!(failed.problem.unit.as_deref(), Some("app.service"));
+    assert_eq!(failed.problem.result().as_deref(), Some("timeout"));
+    assert_eq!(failed.problem.unit().as_deref(), Some("app.service"));
 }
 
 #[test]
@@ -56,8 +56,8 @@ fn the_kernel_says_out_of_memory_and_segfault() {
         ),
     ]))
     .unwrap();
-    assert_eq!(oom.problem.kind, Kind::OutOfMemory);
-    assert_eq!(oom.problem.process.as_deref(), Some("dockerd"));
+    assert_eq!(oom.problem.kind(), Kind::OutOfMemory);
+    assert_eq!(oom.problem.process().as_deref(), Some("dockerd"));
     let segv = event_of(&entry(&[
         ("_TRANSPORT", "kernel"),
         (
@@ -66,7 +66,7 @@ fn the_kernel_says_out_of_memory_and_segfault() {
         ),
     ]))
     .unwrap();
-    assert_eq!(segv.problem.process.as_deref(), Some("ollama"));
+    assert_eq!(segv.problem.process().as_deref(), Some("ollama"));
     let gp = event_of(&entry(&[
         ("_TRANSPORT", "kernel"),
         (
@@ -75,7 +75,7 @@ fn the_kernel_says_out_of_memory_and_segfault() {
         ),
     ]))
     .unwrap();
-    assert_eq!(gp.problem.process.as_deref(), Some("dendrite"));
+    assert_eq!(gp.problem.process().as_deref(), Some("dendrite"));
     assert_eq!(
         event_of(&entry(&[
             ("_TRANSPORT", "kernel"),
@@ -91,13 +91,13 @@ fn the_kernel_says_out_of_memory_and_segfault() {
 #[test]
 fn a_problem_seen_again_counts_and_a_dismissed_one_comes_back() {
     let e = |at| Event {
-        problem: Problem {
-            kind: Kind::Failed,
-            unit: Some(format!("losos-rebuild-{at}.service")),
-            process: None,
-            signal: None,
-            result: Some("exit-code".into()),
-        },
+        problem: Problem::build()
+            .kind(Kind::Failed)
+            .unit(Some(format!("losos-rebuild-{at}.service")))
+            .process(None)
+            .signal(None)
+            .result(Some("exit-code".into()))
+            .done(),
         at,
     };
     let mut state = State::default();

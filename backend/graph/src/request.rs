@@ -10,14 +10,15 @@ use crate::bulk::Bulk;
 
 /// The request: `{"query", "variables"?, "operationName"?}`, or the same
 /// three in the query string of a GET.
-#[derive(Debug, Clone, Default, Deserialize)]
+#[derive(Debug, Clone, Default, Deserialize, losos_fields::Fields)]
+#[fields(get(query), with(query), build)]
 #[serde(rename_all = "camelCase")]
 pub struct Asked {
-    pub query: String,
+    query: String,
     #[serde(default)]
-    pub variables: Value,
+    variables: Value,
     #[serde(default)]
-    pub operation_name: Option<String>,
+    operation_name: Option<String>,
 }
 
 /// Why a request is refused as a whole.

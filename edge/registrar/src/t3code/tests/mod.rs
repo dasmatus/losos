@@ -12,16 +12,16 @@ use crate::config::TenantView;
 
 /// A live box as the reconciler sees it.
 fn tenant(id: &str, token: &str) -> TenantView {
-    TenantView {
-        id: id.to_string(),
-        hostname: format!("{id}.edge.test"),
-        tunnel_port: 7000,
-        token: token.to_string(),
-        llm_port: None,
-        tls: None,
-        serve_port: None,
-        rented: Vec::new(),
-    }
+    TenantView::build()
+        .id(id.to_string())
+        .hostname(format!("{id}.edge.test"))
+        .tunnel_port(7000)
+        .token(token.to_string())
+        .llm_port(None)
+        .tls(None)
+        .serve_port(None)
+        .rented(Vec::new())
+        .done()
 }
 
 fn opts(socket: PathBuf, boxes: &[&str], first_port: u16) -> T3Opts {

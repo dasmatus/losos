@@ -33,7 +33,7 @@ impl Filter {
         keys: &BTreeMap<i64, String>,
         cx: &Context<'_>,
     ) -> Vec<Ticket> {
-        let key = |ticket: &Ticket| keys.get(&ticket.project_id).map_or("", String::as_str);
+        let key = |ticket: &Ticket| keys.get(&ticket.project_id()).map_or("", String::as_str);
         let mut list: Vec<Ticket> = tickets
             .into_iter()
             .filter(|ticket| self.matches(ticket, key(ticket), cx))

@@ -13,19 +13,21 @@ use crate::{Invalid, Taken, Text};
 /// A custom source is only ever `owner/repo[subpath][#ref]`: no scheme, no
 /// host, no query, no traversal, no wildcard. It is turned into GitHub's API
 /// and raw URLs here, never fetched as given.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, losos_fields::Fields)]
+#[fields(get(owner, reference), build)]
 pub struct SkillSource {
-    pub owner: String,
-    pub repo: String,
-    pub subpath: String,
-    pub reference: String,
+    owner: String,
+    repo: String,
+    subpath: String,
+    reference: String,
 }
 
 impl SkillSource {
     /// # Errors
     /// When the source is not of that shape.
     pub fn parse(raw: &str) -> Result<Self, Invalid> {
-        let text = Text::clean(raw, 300).ok_or_else(|| Invalid("not a skill source".into()))?;
+        let text =
+            Text::clean(raw, 300).ok_or_else(|| Invalid::new("not a skill source".into()))?;
         let (path, reference) = text.split_once('#').unwrap_or((text.as_str(), "main"));
         if !reference
             .chars()
@@ -33,14 +35,14 @@ impl SkillSource {
             || reference.starts_with('.')
             || reference.contains("..")
         {
-            return Err(Invalid("a skill source ref is not usable".into()));
+            return Err(Invalid::new("a skill source ref is not usable".into()));
         }
         let parts: Vec<&str> = path.split('/').collect();
         if parts.len() < 2 || parts.len() > 10 {
-            return Err(Invalid("a skill source is owner/repo[subpath]".into()));
+            return Err(Invalid::new("a skill source is owner/repo[subpath]".into()));
         }
         if !parts.iter().all(|part| Self::usable(part)) {
-            return Err(Invalid(
+            return Err(Invalid::new(
                 "a skill source has a part that is not usable".into(),
             ));
         }

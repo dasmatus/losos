@@ -37,24 +37,14 @@
  */
 
 import { t } from "@/lib/i18n";
+import { ExprError } from "./expr-error";
+export { ExprError } from "./expr-error";
 
 // ── Errors ────────────────────────────────────────────────────────────────
 
 /* Messages are translated where they are thrown. Everything quoted inside one
  * — a name, a token, an operator — is the owner's own source text or part of
  * the language's syntax, and stays exactly as typed. */
-
-/** A message meant for the person typing the expression, not for a log. */
-export class ExprError extends Error {
-  /** 0-based offset into the source, when the failure has a place. */
-  readonly at: number | null;
-
-  constructor(message: string, at: number | null = null) {
-    super(message);
-    this.name = "ExprError";
-    this.at = at;
-  }
-}
 
 // ── Limits ────────────────────────────────────────────────────────────────
 

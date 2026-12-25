@@ -32,7 +32,7 @@ impl RepoSignals {
             groups.entry(group).or_default().push(f);
         }
         if groups.is_empty() {
-            for p in changed.paths.iter().filter(|p| p.ends_with(manifest)) {
+            for p in changed.paths().iter().filter(|p| p.ends_with(manifest)) {
                 let dir = p.rsplit_once('/').map(|(d, _)| d.to_string());
                 groups.entry(dir).or_default();
             }

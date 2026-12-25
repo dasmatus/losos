@@ -1,20 +1,11 @@
 {
-  "admin-ui/app/src/cloud/collab/cursors.ts": {
-    "open-field": 2
-  },
   "admin-ui/app/src/cloud/error.ts": {
     "open-field": 2
   },
   "admin-ui/app/src/cloud/notes/publish.tsx": {
     "lint-silencer": 1
   },
-  "admin-ui/app/src/cloud/office/api.ts": {
-    "open-field": 2
-  },
   "admin-ui/app/src/cloud/office/paper/editor.tsx": {
     "lint-silencer": 1
-  },
-  "admin-ui/app/src/cloud/office/paper/sync.ts": {
-    "open-field": 3
   }
 }

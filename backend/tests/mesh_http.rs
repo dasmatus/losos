@@ -2,6 +2,9 @@
 //! HTTP servers, and two editors connected to them the way the web app is,
 //! one per box, typing into one file.
 
+#[path = "mesh_http/off_the_mesh.rs"]
+mod off_the_mesh;
+
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -44,17 +47,17 @@ fn start_with(
     let mut dialer = Dialer::default();
     for (n, p) in peers {
         dialer
-            .urls
+            .urls_mut()
             .insert(n.to_string(), format!("ws://127.0.0.1:{p}/mesh/v1/link"));
     }
     let mesh = mesh::start(
         &cloud,
-        mesh::Options {
-            name: name.into(),
-            dir: root.join(".mesh"),
-            dialer,
-            networked,
-        },
+        mesh::Options::build()
+            .name(name.into())
+            .dir(root.join(".mesh"))
+            .dialer(dialer)
+            .networked(networked)
+            .done(),
     )
     .unwrap();
     let routes = server::Served::inside(cloud.clone(), true);
@@ -175,16 +178,21 @@ async fn two_boxes_over_websockets() {
     let a = start("mattbox", la, &[("kitchenbox", pb)]);
     let b = start("kitchenbox", lb, &[("mattbox", pa)]);
     // The owner of mattbox: files under `notshared`, signed in as matus.
-    a.cloud.store.ensure_home("notshared").unwrap();
+    a.cloud.store().ensure_home("notshared").unwrap();
     let file = a
         .cloud
-        .store
+        .store()
         .write_bytes("notshared", "Holiday 2026.md", b"# Holiday 2026\n")
         .unwrap()
-        .entry
-        .id;
+        .entry()
+        .id();
     let content = |c: &Cloud| {
-        String::from_utf8(c.store.read_bytes("notshared", "Holiday 2026.md").unwrap()).unwrap()
+        String::from_utf8(
+            c.store()
+                .read_bytes("notshared", "Holiday 2026.md")
+                .unwrap(),
+        )
+        .unwrap()
     };
 
     // Not signed in.
@@ -205,7 +213,7 @@ async fn two_boxes_over_websockets() {
     assert_eq!(status, 201, "{share}");
     let id = share["id"].as_str().unwrap().to_string();
     // eva cannot share matus's file on to someone else.
-    a.cloud.store.ensure_home("eva").unwrap();
+    a.cloud.store().ensure_home("eva").unwrap();
     let (status, _) = json(
         a.port,
         Some(EVA),
@@ -317,7 +325,7 @@ async fn two_boxes_over_websockets() {
     // The editor's writes are versions like any other.
     assert_ne!(
         a.cloud
-            .store
+            .store()
             .versions("notshared", "Holiday 2026.md")
             .unwrap(),
         [] as [losos_ctl::cloud::store::Version; 0]
@@ -327,14 +335,14 @@ async fn two_boxes_over_websockets() {
     let now = content(&a.cloud);
     let w = a
         .cloud
-        .store
+        .store()
         .write_bytes(
             "notshared",
             "Holiday 2026.md",
             format!("{now}Pack the boots.\n").as_bytes(),
         )
         .unwrap();
-    a.cloud.changed("notshared", &w.entry);
+    a.cloud.changed("notshared", w.entry());
     eventually("the outside edit reaches eva", || {
         eva.text().contains("boots") && eva.text().contains("Vienna")
     })
@@ -385,57 +393,4 @@ async fn json_from(port: u16, who: As, origin: &str, method: &str, path: &str) -
     let mut out = Vec::new();
     s.read_to_end(&mut out).await.unwrap();
     (String::from_utf8_lossy(&out)[9..12].parse().unwrap(), ())
-}
-
-#[actix_web::test]
-async fn a_box_off_the_mesh_still_edits_together() {
-    let l = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
-    let a = start_with("homebox", l, &[], false);
-    a.cloud.store.ensure_home("notshared").unwrap();
-    let file = a
-        .cloud
-        .store
-        .write_bytes("notshared", "Groceries.md", b"Milk\n")
-        .unwrap()
-        .entry
-        .id;
-    // Nothing for other boxes: no sharing calls, and the link's address is
-    // the catch-all's, which wants a person.
-    let (status, _) = json(a.port, Some(MATUS), "GET", "/cloud/api/mesh/box", None).await;
-    assert_eq!(status, 404);
-    let (status, _) = json(a.port, None, "GET", "/mesh/v1/link", None).await;
-    assert_eq!(status, 401);
-    // Two windows of the owner's type into one file.
-    let (status, meta) = json(
-        a.port,
-        Some(MATUS),
-        "GET",
-        &format!("/cloud/api/collab/doc?file={file}"),
-        None,
-    )
-    .await;
-    assert_eq!(status, 200, "{meta}");
-    assert_eq!(meta["me"]["address"], "matus@homebox");
-    let one = editor(a.port, MATUS, &format!("file={file}")).await;
-    let two = editor(a.port, MATUS, &format!("file={file}")).await;
-    eventually("both windows have the file", || {
-        one.text() == "Milk\n" && two.text() == "Milk\n"
-    })
-    .await;
-    one.replace_text("Milk\nEggs\n");
-    eventually("the second window has Eggs", || two.text().contains("Eggs")).await;
-    two.replace_text(&format!("# Groceries\n{}", two.text()));
-    eventually("the windows agree", || {
-        one.text() == "# Groceries\nMilk\nEggs\n" && two.text() == one.text()
-    })
-    .await;
-    eventually("the file has both lines", || {
-        a.cloud
-            .store
-            .read_bytes("notshared", "Groceries.md")
-            .ok()
-            .as_deref()
-            == Some(b"# Groceries\nMilk\nEggs\n".as_slice())
-    })
-    .await;
 }

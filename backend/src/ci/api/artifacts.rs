@@ -60,18 +60,18 @@ impl Artifacts {
     }
 
     fn kept(ci: &Ci, who: &Asker, id: i64, name: &str) -> Asked<Vec<u8>> {
-        let Some(run) = ci.store.run(id)? else {
+        let Some(run) = ci.store().run(id)? else {
             return Ok(Err(Denied::NoArtifact));
         };
-        let rights = Page::rights(ci, who, &run.owner, &run.repo);
+        let rights = Page::rights(ci, who, run.owner(), run.repo());
         if let Err(why) = rights.to_read(Denied::NoArtifact) {
             return Ok(Err(why));
         }
         let kept = ci.run_artifacts(id)?;
-        let Some(artifact) = kept.iter().find(|artifact| artifact.name == name) else {
+        let Some(artifact) = kept.iter().find(|artifact| *artifact.name() == name) else {
             return Ok(Err(Denied::NoArtifact));
         };
-        let path = ci.artifacts().path(artifact.job, &artifact.name);
+        let path = ci.artifacts().path(artifact.job(), artifact.name());
         let bytes = path.map(std::fs::read).transpose()?;
         Ok(bytes.ok_or(Denied::NoArtifact))
     }

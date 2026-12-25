@@ -166,22 +166,24 @@ impl Found {
 
     fn item(&self, query: ServiceQuery) -> StoreItem {
         let name = &self.repo_name;
-        StoreItem {
-            id: StoreItem::id_for("service:dockerhub", name),
-            kind: StoreKind::Service,
-            name: query.title().into(),
-            summary: Text::clean(self.short_description.as_deref().unwrap_or(""), 600)
-                .unwrap_or_else(|| format!("Published as {name} on Docker Hub.")),
-            source: "Docker Hub".into(),
-            publisher: if self.is_official {
+        StoreItem::build()
+            .id(StoreItem::id_for("service:dockerhub", name))
+            .kind(StoreKind::Service)
+            .name(query.title().into())
+            .summary(
+                Text::clean(self.short_description.as_deref().unwrap_or(""), 600)
+                    .unwrap_or_else(|| format!("Published as {name} on Docker Hub.")),
+            )
+            .source("Docker Hub".into())
+            .publisher(if self.is_official {
                 "Docker Official Images".into()
             } else {
                 self.parts().0.into()
-            },
-            verified: self.is_official.then_some(true),
-            category: Some(query.category().into()),
-            install_ref: format!("{name}:latest"),
-            icon_url: None,
-        }
+            })
+            .verified(self.is_official.then_some(true))
+            .category(Some(query.category().into()))
+            .install_ref(format!("{name}:latest"))
+            .icon_url(None)
+            .done()
     }
 }

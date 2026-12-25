@@ -39,17 +39,17 @@ impl Column {
 impl Store<'_> {
     /// A page that is one catalogue.
     pub(super) fn catalogue(&self) -> Html {
-        if self.shelf.list.is_none() {
+        if self.shelf.list().is_none() {
             return self.retry("crit", &self.messages().t("store.failed"));
         }
-        let category = self.asked.view.category();
+        let category = self.asked.view().category();
         let items: Vec<&Value> = self
             .shelf
             .items()
             .iter()
             .filter(|item| category.is_none_or(|word| item["category"] == word))
             .collect();
-        let from = if self.asked.view == StoreView::Skills {
+        let from = if self.asked.view() == StoreView::Skills {
             Column::Repository
         } else {
             Column::Publisher
@@ -65,7 +65,7 @@ impl Store<'_> {
         if !items.is_empty() {
             self.table(items, from)
         } else if self.shelf.refreshing() {
-            ui::spinner(20, &m.t("store.loading"), "mx-auto my-16")
+            ui::Spinner::spinner(20, &m.t("store.loading"), "mx-auto my-16")
         } else {
             Self::nothing(&m.t("store.nothing"))
         }
@@ -74,7 +74,7 @@ impl Store<'_> {
     /// The first rows of the catalogue the Store's own page previews that
     /// are not on the box yet.
     pub(super) fn preview(&self) -> Html {
-        if self.shelf.list.is_none() {
+        if self.shelf.list().is_none() {
             return self.retry("crit", &self.messages().t("store.failed"));
         }
         let items: Vec<&Value> = self
@@ -90,7 +90,7 @@ impl Store<'_> {
     /// The document templates, a fold per kind of letter.
     pub(super) fn templates(&self) -> Html {
         let m = self.messages();
-        if self.shelf.list.is_none() {
+        if self.shelf.list().is_none() {
             return self.retry("crit", &m.t("store.failed"));
         }
         let mut out = self.unread();

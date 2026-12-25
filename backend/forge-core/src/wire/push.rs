@@ -5,18 +5,20 @@ use alloc::string::{String, ToString};
 use alloc::vec::Vec;
 
 /// One ref a push updates.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, losos_fields::Fields)]
+#[fields(get(new, name))]
 pub struct RefUpdate {
-    pub old: String,
-    pub new: String,
-    pub name: String,
+    old: String,
+    new: String,
+    name: String,
 }
 
 /// The refs a push updates and its push options.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, losos_fields::Fields)]
+#[fields(get)]
 pub struct Push {
-    pub updates: Vec<RefUpdate>,
-    pub options: Vec<String>,
+    updates: Vec<RefUpdate>,
+    options: Vec<String>,
 }
 
 impl Push {

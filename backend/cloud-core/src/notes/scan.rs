@@ -14,23 +14,25 @@ use serde::Serialize;
 pub type Decode = fn(&str) -> Option<String>;
 
 /// A link as written: the note or file named, before `#` and `|`.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, losos_fields::Fields)]
+#[fields(get(target), new)]
 pub struct Link {
-    pub target: String,
+    target: String,
     /// `![[…]]`: shown inside the note rather than linked.
-    pub embed: bool,
+    embed: bool,
 }
 
-#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, losos_fields::Fields)]
+#[fields(get, set(title), edit(aliases, tags, private))]
 pub struct Scanned {
     /// The `title` property, when there is one.
-    pub title: Option<String>,
-    pub aliases: Vec<String>,
+    title: Option<String>,
+    aliases: Vec<String>,
     /// Without the `#`, as written, properties' and the text's together.
-    pub tags: Vec<String>,
-    pub links: Vec<Link>,
+    tags: Vec<String>,
+    links: Vec<Link>,
     /// `publish: false` or `private: true`: never on a knowledge base.
-    pub private: bool,
+    private: bool,
 }
 
 impl Scanned {
@@ -47,8 +49,8 @@ impl Scanned {
             let Some(shown) = spoken.take(line) else {
                 continue;
             };
-            let shown = Line(&shown);
-            Line(shown.without_heading()).tags(&mut out.tags);
+            let shown = Line::new(&shown);
+            Line::new(shown.without_heading()).tags(&mut out.tags);
             shown.wikilinks(&mut out.links);
             shown.markdown_links(decode, &mut out.links);
         }

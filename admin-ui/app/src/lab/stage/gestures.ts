@@ -28,8 +28,11 @@ function nearestSide(n: CardNode, w: Point): Side {
 }
 
 export class Gestures {
-  drag: Drag | null = null;
-  space = false;
+  #drag: Drag | null = null;
+  get drag() { return this.#drag; }
+  #space = false;
+  get space() { return this.#space; }
+  set space(value: boolean) { this.#space = value; }
   private readonly steps: DragSteps;
 
   constructor(
@@ -46,7 +49,7 @@ export class Gestures {
   }
 
   private start(ev: PointerEvent, drag: Drag): void {
-    this.drag = drag;
+    this.#drag = drag;
     this.svg()?.setPointerCapture(ev.pointerId);
   }
 
@@ -56,7 +59,7 @@ export class Gestures {
     const s = this.s;
     const w = this.toCanvas(ev);
     const cam = s.cam;
-    if (ev.button === 1 || this.space || s.ui.tool === "hand" || (ev.pointerType === "touch" && !target.closest("[data-node],[data-edge]"))) {
+    if (ev.button === 1 || this.#space || s.ui.tool === "hand" || (ev.pointerType === "touch" && !target.closest("[data-node],[data-edge]"))) {
       this.start(ev, { kind: "pan", sx: ev.clientX, sy: ev.clientY, ox: cam.x, oy: cam.y, moved: false });
       return;
     }
@@ -119,7 +122,7 @@ export class Gestures {
   move(ev: PointerEvent): void {
     const w = this.toCanvas(ev);
     live()?.point(w);
-    const d = this.drag;
+    const d = this.#drag;
     if (!d) return;
     if (d.kind === "pan") {
       const dx = ev.clientX - d.sx;
@@ -136,11 +139,11 @@ export class Gestures {
   }
 
   up(ev: PointerEvent): void {
-    const d = this.drag;
-    this.drag = null;
+    const d = this.#drag;
+    this.#drag = null;
     this.show({ marquee: null, wire: null, guides: [] });
     if (!d) return;
-    if ((d.kind === "pan" && !d.moved && this.s.ui.tool === "select" && !this.space) || (d.kind === "marquee" && !d.moved && d.keep.nodes.length + d.keep.edges.length === 0)) {
+    if ((d.kind === "pan" && !d.moved && this.s.ui.tool === "select" && !this.#space) || (d.kind === "marquee" && !d.moved && d.keep.nodes.length + d.keep.edges.length === 0)) {
       ops().cards.clear();
     } else if (d.kind === "move" && !d.moved && !ev.shiftKey && this.s.ui.sel.nodes.length > 1) {
       ops().cards.select({ nodes: [d.pick], edges: [] });

@@ -12,6 +12,7 @@ description = "Run-once jobs on a Docker Swarm: the request, the service, the st
 license = "AGPL-3.0-or-later"
 
 [dependencies]
+losos-fields = { path = "../fields" }
 serde = { workspace = true }
 serde_json = { workspace = true }
 thiserror = { workspace = true }

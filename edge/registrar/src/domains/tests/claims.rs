@@ -81,10 +81,14 @@ fn the_view_hides_the_token_until_buyers_can_pay() {
 fn only_a_payable_seller_with_the_box_uuid_vouches() {
     use crate::market::Seller;
     let uuid = Machine::Uuid.text();
-    let s = |uuid: Option<&str>| Seller {
-        box_uuid: uuid.map(str::to_string),
-        payout: Some("0x00000000000000000000000000000000000000aa".to_string()),
-        payout_solana: None,
+    let s = |uuid: Option<&str>| {
+        Seller::build()
+            .box_uuid(uuid.map(str::to_string))
+            .payout(Some(
+                "0x00000000000000000000000000000000000000aa".to_string(),
+            ))
+            .payout_solana(None)
+            .done()
     };
     let v = Vouched::from_seller("t", Some(&s(Some(uuid)))).unwrap();
     assert_eq!((v.box_uuid.as_str(), v.tenant.as_str()), (uuid, "t"));

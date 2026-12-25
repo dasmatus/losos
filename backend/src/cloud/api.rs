@@ -56,7 +56,7 @@ pub fn store_error(e: &StoreError) -> HttpResponse {
 }
 
 fn param(req: &HttpRequest, name: &str) -> Option<String> {
-    Query(req.query_string()).value(name)
+    Query::new(req.query_string()).value(name)
 }
 
 fn path_param(req: &HttpRequest) -> Result<String, Box<HttpResponse>> {
@@ -81,7 +81,8 @@ mod files;
 mod packing;
 
 /// One call to `/cloud/api/…`, as each group of routes sees it.
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, losos_fields::Fields)]
+#[fields(get(method), build)]
 struct Call<'a> {
     req: &'a HttpRequest,
     cloud: &'a Cloud,
@@ -97,7 +98,7 @@ pub async fn handle(
     who: &Who,
     body: web::Payload,
 ) -> HttpResponse {
-    let login = who.login.as_str();
+    let login = who.login().as_str();
     if let Err(e) = cloud.store.ensure_home(login) {
         return store_error(&e);
     }

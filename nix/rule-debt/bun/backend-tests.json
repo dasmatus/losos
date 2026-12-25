@@ -11,7 +11,7 @@
   "backend/tests/rebuild_log_tail.rs": {
     "em-dash": 3
   },
-  "backend/tests/rebuild_supervisor.rs": {
+  "backend/tests/rebuild_supervisor/systemctl.rs": {
     "em-dash": 1
   },
   "backend/tests/state_writes.rs": {

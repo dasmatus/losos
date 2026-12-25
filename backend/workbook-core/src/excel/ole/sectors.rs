@@ -44,10 +44,10 @@ impl Sectors {
     /// The FAT, its sectors found through the DIFAT.
     pub(super) fn fat(bytes: &[u8], sector: usize, fat_count: usize) -> Result<Vec<u32>, String> {
         let mut difat = (0..109)
-            .filter_map(|i| Le(bytes).u32(0x4C + i * 4).ok())
+            .filter_map(|i| Le::new(bytes).u32(0x4C + i * 4).ok())
             .filter(|v| *v < 0xFFFF_FFF0)
             .collect::<Vec<_>>();
-        let mut next_difat = Le(bytes).u32(0x4C + 109 * 4)?;
+        let mut next_difat = Le::new(bytes).u32(0x4C + 109 * 4)?;
         let mut guard = 0;
         while next_difat < 0xFFFF_FFF0 && guard < 4096 {
             let begin = (next_difat as usize + 1) * sector;
@@ -55,12 +55,12 @@ impl Sectors {
                 .get(begin..begin + sector)
                 .ok_or_else(|| "DIFAT sector is out of range".to_string())?;
             for i in 0..sector / 4 - 1 {
-                let v = Le(s).u32(i * 4)?;
+                let v = Le::new(s).u32(i * 4)?;
                 if v < 0xFFFF_FFF0 {
                     difat.push(v);
                 }
             }
-            next_difat = Le(s).u32(sector - 4)?;
+            next_difat = Le::new(s).u32(sector - 4)?;
             guard += 1;
         }
         let mut fat = Vec::new();
@@ -70,7 +70,7 @@ impl Sectors {
                 .get(begin..begin + sector)
                 .ok_or_else(|| "FAT sector is out of range".to_string())?;
             for i in 0..sector / 4 {
-                fat.push(Le(block).u32(i * 4)?);
+                fat.push(Le::new(block).u32(i * 4)?);
             }
         }
         Ok(fat)

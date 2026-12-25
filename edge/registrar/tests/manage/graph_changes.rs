@@ -28,7 +28,7 @@ async fn the_uplink_is_set_and_cleared() {
     let refused = gateway.refusal(set, json!({ "input": input })).await;
     let words = "the tunnel endpoint must be host:port".to_string();
     assert_eq!(refused, (words, json!(400)));
-    let file = gateway.edge.dir.join("edge/uplink.json");
+    let file = gateway.edge().dir().join("edge/uplink.json");
     assert!(!file.exists());
 
     input["tunnelEndpoint"] = json!("relay.example.test:2333");
@@ -36,7 +36,7 @@ async fn the_uplink_is_set_and_cleared() {
         .field("uplinkSet", set, json!({ "input": input }))
         .await;
     assert_eq!(said, json!({ "set": true }));
-    let token = std::fs::read_to_string(gateway.edge.dir.join("edge/uplink.token")).unwrap();
+    let token = std::fs::read_to_string(gateway.edge().dir().join("edge/uplink.token")).unwrap();
     assert_eq!(token, "hub-token");
     let view = gateway.same_gateway().await;
     assert_eq!(view["uplink"]["set"]["id"], "acme", "{view}");
@@ -45,7 +45,7 @@ async fn the_uplink_is_set_and_cleared() {
     let said = gateway.field("uplinkClear", clear, json!({})).await;
     assert_eq!(said, json!({ "set": false }));
     assert!(!file.exists());
-    gateway.edge.shutdown().await;
+    gateway.shutdown().await;
 }
 
 #[tokio::test]
@@ -66,15 +66,15 @@ async fn a_cluster_is_started_once_and_left() {
     let leave = "mutation { clusterLeave { joined { name } } }";
     let said = gateway.field("clusterLeave", leave, json!({})).await;
     assert_eq!(said, json!({ "joined": null }));
-    assert!(!gateway.edge.dir.join("edge/cluster.json").exists());
-    gateway.edge.shutdown().await;
+    assert!(!gateway.edge().dir().join("edge/cluster.json").exists());
+    gateway.shutdown().await;
 }
 
 #[tokio::test]
 async fn a_box_is_forgotten_once() {
     let gateway = Gateway::start().await;
     let (status, body) = gateway
-        .edge
+        .edge()
         .register("newbox", "newbox.example.test", common::GOOD_TOKEN)
         .await;
     assert_eq!(status, 200, "{body}");
@@ -90,7 +90,7 @@ async fn a_box_is_forgotten_once() {
     assert_eq!(refused, (words, json!(404)));
     let refused = gateway.refusal(forget, json!({ "id": "a/../b" })).await;
     assert_eq!(refused, ("not a box id".to_string(), json!(400)));
-    gateway.edge.shutdown().await;
+    gateway.shutdown().await;
 }
 
 #[tokio::test]
@@ -99,7 +99,7 @@ async fn a_settings_draft_is_the_routes_own() {
     let old = json!({ "version": 1,
         "passport": { "statement": "s", "signature": "g", "key": "k" },
         "fees": { "losos_bps": 200, "owner_bps": 200, "losos": {} } });
-    let measured = gateway.edge.dir.join("gateway/measured-settings.json");
+    let measured = gateway.edge().dir().join("gateway/measured-settings.json");
     std::fs::write(&measured, old.to_string()).unwrap();
 
     let draft =
@@ -108,8 +108,11 @@ async fn a_settings_draft_is_the_routes_own() {
     let said = gateway
         .field("settingsDraft", draft, json!({ "input": input }))
         .await;
-    let url = format!("{}/manage/api/gateway/settings/draft", gateway.edge.base);
-    let request = gateway.edge.client.post(url).bearer_auth(&gateway.key);
+    let url = format!(
+        "{}/manage/api/gateway/settings/draft",
+        gateway.edge().base()
+    );
+    let request = gateway.edge().client().post(url).bearer_auth(gateway.key());
     let route: Value = request
         .json(&input)
         .send()
@@ -127,5 +130,5 @@ async fn a_settings_draft_is_the_routes_own() {
     let refused = gateway.refusal(draft, high).await;
     let words = "the market fee must be at most 1000 basis points (10%)".to_string();
     assert_eq!(refused, (words, json!(400)));
-    gateway.edge.shutdown().await;
+    gateway.shutdown().await;
 }

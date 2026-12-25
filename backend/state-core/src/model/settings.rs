@@ -8,41 +8,66 @@ use serde::{Deserialize, Serialize};
 ///
 /// Field order matters: this is serialized straight to the settings response
 /// and the admin SPA reads these exact key names.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, losos_fields::Fields)]
+#[fields(
+    get(host_name, compute_window_start, compute_window_end),
+    copy(
+        sharing_my_storage,
+        sharing_locally,
+        gpu_enable,
+        proxy_enable,
+        cluster_enable,
+        share_compute,
+        lend_enable,
+        hardening_malloc,
+        hardening_nosmt,
+        hardening_usbguard
+    ),
+    with(
+        sharing_my_storage,
+        sharing_locally,
+        proxy_enable,
+        cluster_enable,
+        share_compute,
+        lend_enable
+    ),
+    take(host_name, compute_window_start, compute_window_end),
+    build
+)]
 pub struct Settings {
     /// `losos.sharingMyStorage`: share storage with the mesh.
-    pub sharing_my_storage: Switch,
+    sharing_my_storage: Switch,
     /// `losos.sharingLocally`: share as `kindashared`, with the local
     /// gateways of this box's own network only.
-    pub sharing_locally: Switch,
+    sharing_locally: Switch,
     /// `losos.hostName`, the box's name on the network.
-    pub host_name: String,
+    host_name: String,
     /// `losos.gpu.enable`.
-    pub gpu_enable: Switch,
+    gpu_enable: Switch,
     /// `losos.edgeGateway.tunnel.enable`, the tunnel to the edge.
-    pub proxy_enable: Switch,
+    proxy_enable: Switch,
     /// `losos.cluster.enable`: join the mesh.
-    pub cluster_enable: Switch,
+    cluster_enable: Switch,
     /// `losos.cluster.shareCompute`: lend CPU at night.
-    pub share_compute: Switch,
+    share_compute: Switch,
     /// `losos.inference.lend.enable`: lend memory to AI models.
-    pub lend_enable: Switch,
+    lend_enable: Switch,
     /// The start of the nightly compute window, `HH:MM`, as
     /// `<input type="time">` writes it.
-    pub compute_window_start: String,
+    compute_window_start: String,
     /// Its end. Earlier than the start is legal and wraps midnight, as the
     /// default does.
-    pub compute_window_end: String,
+    compute_window_end: String,
     /// `losos.hardening.malloc`, a hardened allocator, at the cost of
     /// throughput. This file is the only way to change an option on a box
     /// nobody can log in to. `hardening.enable`, the layer that costs
     /// nothing, is not here: nobody switches that off from a web form.
-    pub hardening_malloc: Switch,
+    hardening_malloc: Switch,
     /// `losos.hardening.nosmt`, which halves the core count.
-    pub hardening_nosmt: Switch,
+    hardening_nosmt: Switch,
     /// `losos.hardening.usbguard`, which can lock out a keyboard attached to
     /// recover the box.
-    pub hardening_usbguard: Switch,
+    hardening_usbguard: Switch,
 }
 
 impl Default for Settings {

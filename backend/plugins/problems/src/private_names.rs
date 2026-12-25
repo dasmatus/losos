@@ -7,8 +7,9 @@ use alloc::{borrow::ToOwned, string::String, vec, vec::Vec};
 use serde_json::Value;
 
 /// The names a report's text is cleaned of.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct PrivateNames(pub Vec<String>);
+#[derive(Debug, Clone, PartialEq, Eq, losos_fields::Fields)]
+#[fields(names(names), take(names))]
+pub struct PrivateNames(Vec<String>);
 
 /// Why there are none to clean a report with.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

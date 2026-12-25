@@ -58,33 +58,32 @@ impl WalkLevel for std::path::Path {
                     .and_then(|md| md.stat_of(link).ok())
                     .map(|(size, mtime, mode)| (size, mtime, mode, link))
             };
-            if skipped_dir || ctx.patterns.matches(&rel) {
+            if skipped_dir || ctx.patterns().matches(&rel) {
                 if ft.is_dir() || ft.is_file() || link {
                     let stat = if ft.is_dir() { None } else { stat_now() };
-                    out.held.push(Held {
-                        rel,
-                        abs: entry.path(),
-                        dir: ft.is_dir(),
-                        stat,
-                    });
+                    out.held_mut().push(
+                        Held::build()
+                            .rel(rel)
+                            .abs(entry.path())
+                            .dir(ft.is_dir())
+                            .stat(stat)
+                            .done(),
+                    );
                 }
                 continue;
             }
             if ft.is_dir() {
-                if ctx.track_gitlinks && entry.path().join(".git").exists() {
+                if ctx.track_gitlinks() && entry.path().join(".git").exists() {
                     // A nested repository (a submodule checkout): its
                     // files are not ours to flatten into this tree.
                     // Record the path; ensure_snapshot reattaches the
                     // head tree's gitlink entry for it.
-                    out.gitlinks.push(rel);
+                    out.gitlinks_mut().push(rel);
                     continue;
                 }
                 subdirs.push((rel, entry.path()));
             } else if ft.is_file() || link {
-                out.files.push(WalkEntry {
-                    rel,
-                    stat: stat_now(),
-                });
+                out.files_mut().push(WalkEntry::new(rel, stat_now()));
             }
         }
         Ok(subdirs)

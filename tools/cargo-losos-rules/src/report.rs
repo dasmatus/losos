@@ -6,10 +6,11 @@ use crate::baseline::{Baseline, Counts, Verdict};
 use crate::rule::{Finding, Rule};
 
 /// The findings of one run, file by file.
-#[derive(Default)]
+#[derive(Default, losos_fields::Fields)]
+#[fields(get(found), edit(found))]
 pub(crate) struct Report {
     /// Counts of the ratcheted rules, per file, for `--update`.
-    pub(crate) found: BTreeMap<String, Counts>,
+    found: BTreeMap<String, Counts>,
     broken: Vec<String>,
     fell: Vec<String>,
     checked: usize,
@@ -20,8 +21,8 @@ impl Report {
         for finding in findings {
             into.push(format!(
                 "  {file}: {} ({})",
-                finding.what,
-                finding.rule.name()
+                finding.what(),
+                finding.rule().name()
             ));
         }
     }
@@ -30,7 +31,7 @@ impl Report {
     pub(crate) fn add(&mut self, file: &str, findings: &[Finding], baseline: &Baseline) {
         self.checked += 1;
         for rule in Rule::all() {
-            let of_rule: Vec<&Finding> = findings.iter().filter(|f| f.rule == rule).collect();
+            let of_rule: Vec<&Finding> = findings.iter().filter(|f| f.rule() == rule).collect();
             if !rule.is_baselined() {
                 Self::list(file, &of_rule, &mut self.broken);
                 continue;
@@ -88,7 +89,7 @@ impl Report {
         println!(
             "cargo losos-rules: {} files checked, {} baselined and not getting worse",
             self.checked,
-            baseline.baseline.len()
+            baseline.baseline().len()
         );
         true
     }

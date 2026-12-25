@@ -59,9 +59,11 @@ impl Val {
 }
 
 /// One sheet; its first row holds the field names.
+#[derive(losos_fields::Fields)]
+#[fields(get, new)]
 pub struct Table {
-    pub name: String,
-    pub rows: Vec<Vec<Val>>,
+    name: String,
+    rows: Vec<Vec<Val>>,
 }
 
 /// The sheets of one export so far.
@@ -78,14 +80,14 @@ impl Tables {
         cells.push(
             fields
                 .iter()
-                .map(|field| Val::Text(field.name.to_string()))
+                .map(|field| Val::Text(field.name().to_string()))
                 .collect::<Vec<_>>(),
         );
         for row in rows {
             cells.push(
                 fields
                     .iter()
-                    .map(|field| Val::of(field.value(row), field.number))
+                    .map(|field| Val::of(field.value(row), field.number()))
                     .collect(),
             );
         }

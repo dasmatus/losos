@@ -7,18 +7,22 @@ use std::thread::JoinHandle;
 
 use serde_json::{json, Value};
 
-use crate::graph::Graph;
+use crate::curl::Curl;
 
 /// One request, as it came.
+#[derive(losos_fields::Fields)]
+#[fields(get)]
 pub(crate) struct Asked {
     /// The request line and the headers.
-    pub(crate) head: String,
-    pub(crate) body: Value,
+    head: String,
+    body: Value,
 }
 
 /// The stand-in, while it still answers.
+#[derive(losos_fields::Fields)]
+#[fields(get(lososd))]
 pub(crate) struct FakeBox {
-    pub(crate) graph: Graph,
+    lososd: Curl,
     asked: JoinHandle<Vec<Asked>>,
 }
 
@@ -35,7 +39,7 @@ impl FakeBox {
                 .collect()
         });
         FakeBox {
-            graph: Graph::at(&address, "ada-token"),
+            lososd: Curl::at(&address, "ada-token"),
             asked,
         }
     }

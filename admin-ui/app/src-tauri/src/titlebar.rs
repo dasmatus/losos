@@ -18,11 +18,11 @@ use crate::agent::Controls;
 /// The window's buttons, as `frame.js` reads them.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
 pub(crate) struct Titlebar {
-    pub(crate) left: Vec<String>,
-    pub(crate) right: Vec<String>,
+    left: Vec<String>,
+    right: Vec<String>,
     /// The icon theme's pictures by button, as `data:` addresses. A button
     /// without one keeps the app's own drawing.
-    pub(crate) icons: BTreeMap<String, String>,
+    icons: BTreeMap<String, String>,
 }
 
 impl Titlebar {

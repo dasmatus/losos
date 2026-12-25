@@ -17,7 +17,7 @@ impl Closed {
     #[must_use]
     pub fn reason(&self) -> Option<&'static str> {
         match self {
-            Self::Gate(gate) => gate.reason.map(losos_gate::Reason::as_str),
+            Self::Gate(gate) => gate.reason().map(losos_gate::Reason::as_str),
             Self::Account(why) => Some(why.as_str()),
         }
     }

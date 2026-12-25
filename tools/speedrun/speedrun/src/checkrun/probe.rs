@@ -78,9 +78,9 @@ impl ToolVersions for std::path::Path {
         let mut needed: BTreeSet<String> = planned
             .iter()
             .filter(|j| j.cacheable())
-            .map(|j| j.program.clone())
+            .map(|j| j.program().clone())
             .collect();
-        let any_cargo = planned.iter().any(|j| j.program == "cargo");
+        let any_cargo = planned.iter().any(|j| *j.program() == "cargo");
         if any_cargo {
             needed.insert("cargo".to_string());
         }

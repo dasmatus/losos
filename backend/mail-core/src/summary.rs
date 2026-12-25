@@ -13,22 +13,38 @@ use crate::fields::Fields;
 use crate::{Address, Openpgp};
 
 /// A message as the list shows it.
-#[derive(Debug, Clone, PartialEq, Serialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, losos_fields::Fields)]
+#[fields(
+    get(
+        id,
+        subject,
+        from,
+        to,
+        received_at,
+        preview,
+        seen,
+        flagged,
+        has_attachment,
+        pgp
+    ),
+    set(pgp),
+    edit(seen)
+)]
 #[serde(rename_all = "camelCase")]
 pub struct Summary {
-    pub id: String,
-    pub thread_id: String,
-    pub subject: String,
-    pub from: Vec<Address>,
-    pub to: Vec<Address>,
-    pub received_at: String,
-    pub preview: String,
-    pub seen: bool,
-    pub flagged: bool,
-    pub has_attachment: bool,
+    id: String,
+    thread_id: String,
+    subject: String,
+    from: Vec<Address>,
+    to: Vec<Address>,
+    received_at: String,
+    preview: String,
+    seen: bool,
+    flagged: bool,
+    has_attachment: bool,
     /// `encrypted` or `signed` for `OpenPGP` mail (PGP/MIME, or an armoured
     /// block in the text), `null` for anything else.
-    pub pgp: Option<&'static str>,
+    pgp: Option<&'static str>,
 }
 
 impl Summary {
@@ -50,7 +66,7 @@ impl Summary {
     }
 
     pub(crate) fn read(email: &Value) -> Option<Summary> {
-        let fields = Fields(email);
+        let fields = Fields::new(email);
         Some(Summary {
             id: fields.text("id")?.to_string(),
             thread_id: fields.owned("threadId"),

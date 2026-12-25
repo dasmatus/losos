@@ -13,13 +13,16 @@ pub use losos_hivemind_server_core::role::Role;
 
 /// The open index. Its one connection refuses a second query while one
 /// runs, so each method holds it until its answer is read.
+#[derive(losos_fields::Fields)]
+#[fields(get)]
 pub struct Index {
-    pub(crate) conn: Mutex<Connection>,
+    conn: Mutex<Connection>,
 }
 
 /// Why the index failed.
-#[derive(Debug)]
-pub struct IndexError(pub String);
+#[derive(Debug, losos_fields::Fields)]
+#[fields(names(value), get)]
+pub struct IndexError(String);
 
 impl From<turso::Error> for IndexError {
     fn from(e: turso::Error) -> Self {

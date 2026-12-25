@@ -53,9 +53,9 @@ fn an_older_builds_rows_come_over_and_its_files_stay() {
     an_older_box(dir.path());
     let store = Store::open(dir.path()).unwrap();
     assert_eq!(store.instance(), "ocoldbuild01");
-    assert_eq!(store.stat("notshared", "Booth plan.md").unwrap().id, 41);
+    assert_eq!(store.stat("notshared", "Booth plan.md").unwrap().id(), 41);
     let mesh = Db::open(&dir.path().join(".mesh/mesh.db")).unwrap();
-    assert_eq!(mesh.outgoing("oldshare01").unwrap().file_id, 41);
+    assert_eq!(*mesh.outgoing("oldshare01").unwrap().file_id(), 41);
     for file in ["cloud.db", ".mesh/mesh.db"] {
         let kept = dir.path().join(format!("{file}.before-turso"));
         assert!(kept.exists(), "{file}");
@@ -76,5 +76,5 @@ fn processes_that_start_at_once_carry_an_old_file_once() {
     }
     let store = Store::open(dir.path()).unwrap();
     assert_eq!(store.recent("alice", 100).unwrap().len(), 60);
-    assert_eq!(store.stat("notshared", "Booth plan.md").unwrap().id, 41);
+    assert_eq!(store.stat("notshared", "Booth plan.md").unwrap().id(), 41);
 }

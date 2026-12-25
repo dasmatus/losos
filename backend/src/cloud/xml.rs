@@ -42,7 +42,7 @@ pub(crate) fn parse(body: &str) -> Result<Element, XmlError> {
             Event::Empty(e) => {
                 let el = element(&ns, &e)?;
                 match stack.last_mut() {
-                    Some((parent, _)) => parent.children.push(el),
+                    Some((parent, _)) => parent.children_mut().push(el),
                     None => root = Some(el),
                 }
             }
@@ -52,20 +52,20 @@ pub(crate) fn parse(body: &str) -> Result<Element, XmlError> {
                     .ok_or_else(|| XmlError::Malformed("unbalanced end tag".into()))?;
                 body.get(inner_start..start_pos)
                     .unwrap_or_default()
-                    .clone_into(&mut el.inner_xml);
+                    .clone_into(el.inner_xml_mut());
                 match stack.last_mut() {
-                    Some((parent, _)) => parent.children.push(el),
+                    Some((parent, _)) => parent.children_mut().push(el),
                     None => root = Some(el),
                 }
             }
             Event::Text(t) => {
                 if let Some((el, _)) = stack.last_mut() {
-                    el.text.push_str(&t.xml10_content());
+                    el.text_mut().push_str(&t.xml10_content());
                 }
             }
             Event::CData(t) => {
                 if let Some((el, _)) = stack.last_mut() {
-                    el.text.push_str(&t.xml10_content());
+                    el.text_mut().push_str(&t.xml10_content());
                 }
             }
             Event::GeneralRef(r) => {
@@ -73,7 +73,7 @@ pub(crate) fn parse(body: &str) -> Result<Element, XmlError> {
                 let value = Element::entity(&name)
                     .ok_or_else(|| XmlError::Malformed(format!("unknown entity {name}")))?;
                 if let Some((el, _)) = stack.last_mut() {
-                    el.text.push_str(&value);
+                    el.text_mut().push_str(&value);
                 }
             }
             Event::DocType(_) => return Err(XmlError::Malformed("doctype".into())),
@@ -100,7 +100,7 @@ fn element(ns: &str, e: &quick_xml::events::BytesStart<'_>) -> Result<Element, X
         attrs.push((key, value));
     }
     let mut el = Element::new(Name::new(ns, &local));
-    el.attrs = attrs;
+    el.set_attrs(attrs);
     Ok(el)
 }
 

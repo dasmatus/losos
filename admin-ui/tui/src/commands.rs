@@ -1,6 +1,8 @@
 //! The commands. `losos --help` lists them; docs/terminal-access.md and
 //! docs/edge-terminal.md are the contract behind each one.
 
+use super::agents::Tool;
+use keys_in::KeysIn;
 use std::collections::HashMap;
 use std::io::{self, IsTerminal, Read, Write};
 use std::process::{Command as Process, Stdio};
@@ -27,7 +29,7 @@ use crate::keychain::{Keychain, SecretTool};
 use crate::oidc::OauthError;
 use crate::problem::{Problem, Result};
 use crate::prompt::{read_hidden, read_piped};
-use crate::theme::{detect_mode, detect_truecolor, Theme};
+use crate::theme::{Detect, Theme};
 use crate::tr;
 #[cfg(not(target_arch = "wasm32"))]
 use crate::tui::app::App;
@@ -43,6 +45,7 @@ mod credentials;
 mod devices;
 mod event;
 mod graph;
+mod keys_in;
 #[cfg(not(target_arch = "wasm32"))]
 mod login_box;
 #[cfg(not(target_arch = "wasm32"))]
@@ -57,15 +60,17 @@ pub use event::Event;
 
 /// What a command reads and writes, so the suite can run every command
 /// without a terminal, a Secret Service or a network of its own.
+#[derive(losos_fields::Fields)]
+#[fields(get(out, env), edit(out), build)]
 pub struct Io {
-    pub out: Box<dyn Write>,
-    pub err: Box<dyn Write>,
-    pub stdin: Box<dyn Read>,
-    pub env: HashMap<String, String>,
-    pub keychain: Arc<dyn Keychain + Send + Sync>,
-    pub stdin_tty: bool,
-    pub stdout_tty: bool,
-    pub stderr_tty: bool,
+    out: Box<dyn Write>,
+    err: Box<dyn Write>,
+    stdin: Box<dyn Read>,
+    env: HashMap<String, String>,
+    keychain: Arc<dyn Keychain + Send + Sync>,
+    stdin_tty: bool,
+    stdout_tty: bool,
+    stderr_tty: bool,
 }
 
 impl Io {
@@ -114,10 +119,7 @@ impl Io {
 
     /// This computer, for the commands that set it up.
     fn computer(&self) -> Computer {
-        Computer {
-            keychain: self.keychain.clone(),
-            env: self.env.clone(),
-        }
+        Computer::new(self.keychain.clone(), self.env.clone())
     }
 
     fn ci_mode(&self) -> bool {
@@ -155,16 +157,16 @@ fn run_in(args: &[String], io: &mut Io, locale: Locale) -> u8 {
             return u8::try_from(e.exit_code()).unwrap_or(2);
         }
     };
-    if cli.global.events {
+    if cli.global().events() {
         io.speak_json();
     }
-    crate::logging::init(cli.global.verbose, io.var("LOSOS_LOG"));
+    crate::logging::init(cli.global().verbose(), io.var("LOSOS_LOG"));
     tracing::debug!(locale = locale.code(), "losos {}", crate::VERSION);
     match dispatch(cli, io) {
         Ok(code) => code,
         Err(problem) => {
             report(io, &problem);
-            problem.exit
+            problem.status()
         }
     }
 }
@@ -192,11 +194,12 @@ pub fn report(io: &mut Io, problem: &Problem) {
 fn dispatch(cli: Cli, io: &mut Io) -> Result<u8> {
     let env = |k: &str| io.var(k);
     let theme = Theme::new(
-        detect_mode(cli.global.theme.as_deref(), &env),
-        detect_truecolor(&env),
+        Detect::detect_mode(cli.global().theme().as_deref(), &env),
+        Detect::detect_truecolor(&env),
     );
-    let host = cli.global.host.clone();
-    match cli.command {
+    let host = cli.global().host().clone();
+    let url = cli.url().clone();
+    match cli.into_command() {
         Some(Command::Call { method, path, json }) => {
             call(io, host.as_deref(), &method, &path, json.as_deref())
         }
@@ -211,18 +214,23 @@ fn dispatch(cli: Cli, io: &mut Io) -> Result<u8> {
             dry_run,
         }) => crate::bfs::run(
             io,
-            &crate::bfs::Request {
-                edge,
-                flake,
-                out_link,
-                out_dir,
-                no_container,
-                dry_run,
-            },
+            &crate::bfs::Request::build()
+                .edge(edge)
+                .flake(flake)
+                .out_link(out_link)
+                .out_dir(out_dir)
+                .no_container(no_container)
+                .dry_run(dry_run)
+                .done(),
         ),
-        Some(Command::SelfUpdate { check, tag, force }) => {
-            crate::self_update::Update::run(io, &crate::self_update::Options { check, tag, force })
-        }
+        Some(Command::SelfUpdate { check, tag, force }) => crate::self_update::Update::run(
+            io,
+            &crate::self_update::Options::build()
+                .check(check)
+                .tag(tag)
+                .force(force)
+                .done(),
+        ),
         Some(Command::Mcp) => mcp(io, host.as_deref()),
         Some(Command::Agents {
             command: Some(AgentsCommand::Hint),
@@ -236,7 +244,7 @@ fn dispatch(cli: Cli, io: &mut Io) -> Result<u8> {
         command => {
             io.keychain.probe()?;
             match command {
-                None => open(io, host.as_deref().or(cli.url.as_deref()), theme),
+                None => open(io, host.as_deref().or(url.as_deref()), theme),
                 Some(Command::Open { url }) => open(io, host.as_deref().or(url.as_deref()), theme),
                 Some(Command::Login {
                     url,
@@ -304,72 +312,18 @@ fn key_problem(e: &losos_access::KeyError) -> Problem {
     Problem::new("losos::key", e.to_string())
 }
 
-fn import_key(io: &mut Io, armored: &str) -> Result<()> {
-    let key = UserKey::from_armored(armored)?;
-    let fingerprint = key.fingerprint().to_string();
-    let label = format!(
-        "losos gpg-key {}",
-        key.user_ids()
-            .first()
-            .cloned()
-            .unwrap_or_else(|| fingerprint.clone())
-    );
-    let secret = key.armored_secret().map_err(|e| key_problem(&e))?;
-    io.vault().put_key(&fingerprint, &secret, &label)?;
-    tracing::info!(%fingerprint, "stored the key");
-    io.line(tr!(
-        "tui.key.imported",
-        fingerprint = group_fingerprint(&fingerprint)
-    ));
-    for id in key.user_ids() {
-        io.line(format!("  {id}"));
-    }
-    if key.needs_passphrase() {
-        io.line(tr!("tui.key.protected"));
-    }
-    Ok(())
-}
-
-fn export_from_gpg(io: &Io, id: &str) -> Result<String> {
-    let gpg = io.var("LOSOS_GPG").unwrap_or_else(|| "gpg".into());
-    let output = Process::new(&gpg)
-        .args(["--export-secret-keys", "--armor", id])
-        .env_clear()
-        .envs(&io.env)
-        .stdin(Stdio::inherit())
-        .output()
-        .map_err(|_| Problem::new("losos::gpg", tr!("tui.key.noGpg")))?;
-    let stdout = String::from_utf8_lossy(&output.stdout).into_owned();
-    if !output.status.success() || stdout.trim().is_empty() {
-        let stderr = String::from_utf8_lossy(&output.stderr).trim().to_string();
-        let detail = if stderr.is_empty() {
-            format!(
-                "exit {}",
-                output.status.code().map_or("?".into(), |c| c.to_string())
-            )
-        } else {
-            stderr
-        };
-        return Err(Problem::new(
-            "losos::gpg",
-            tr!("tui.key.gpgFailed", id = id, detail = detail),
-        ));
-    }
-    Ok(stdout)
-}
-
 fn key(io: &mut Io, command: KeyCommand) -> Result<u8> {
     let vault = io.vault();
     match command {
         KeyCommand::Import { file, gpg } => {
             let armored = match (gpg, file) {
-                (Some(id), _) => export_from_gpg(io, &id)?,
+                (Some(id), _) => KeysIn::export_from_gpg(io, &id)?,
                 (None, Some(file)) => std::fs::read_to_string(&file).map_err(|_| {
                     Problem::new("losos::file", tr!("tui.key.unreadable", file = &file))
                 })?,
                 (None, None) => unreachable!("clap requires one"),
             };
-            import_key(io, &armored)?;
+            KeysIn::import_key(io, &armored)?;
         }
         KeyCommand::List => {
             let keys = stored_keys(&vault)?;
@@ -397,8 +351,8 @@ fn key(io: &mut Io, command: KeyCommand) -> Result<u8> {
             let users: Vec<String> = vault
                 .list_hosts()?
                 .into_iter()
-                .filter(|h| same_fingerprint(&h.key_fingerprint, found.fingerprint()))
-                .map(|h| h.url)
+                .filter(|h| same_fingerprint(h.key_fingerprint(), found.fingerprint()))
+                .map(HostRecord::into_url)
                 .collect();
             vault.remove_key(found.fingerprint())?;
             io.line(tr!(
@@ -469,10 +423,10 @@ fn fetch_host_key(url: &str) -> Result<Option<Served>> {
             ),
             other @ crate::http::HttpError::CertificateChanged => unreachable(url, other),
         })?;
-        if response.status != 200 {
+        if response.status() != 200 {
             continue;
         }
-        let Ok(doc) = serde_json::from_str::<Value>(&response.body) else {
+        let Ok(doc) = serde_json::from_str::<Value>(response.body()) else {
             continue;
         };
         let Some(public_key) = doc.get("publicKey").and_then(Value::as_str) else {
@@ -487,7 +441,7 @@ fn fetch_host_key(url: &str) -> Result<Option<Served>> {
         // The served fingerprint must be the key's own; a mismatch is not a
         // host key.
         if let Some(said) = doc.get("fingerprint").and_then(Value::as_str) {
-            if !same_fingerprint(said, &key.fingerprint) {
+            if !same_fingerprint(said, key.fingerprint()) {
                 return Err(Problem::new(
                     "losos::host_key",
                     tr!("tui.login.inconsistent"),
@@ -500,7 +454,7 @@ fn fetch_host_key(url: &str) -> Result<Option<Served>> {
         }
         return Ok(Some(Served {
             kind,
-            fingerprint: key.fingerprint,
+            fingerprint: key.into_fingerprint(),
             public_key: public_key.to_string(),
             tls_pin,
             edge_url: edge_url(kind, &doc),
@@ -519,7 +473,7 @@ fn pick_host(vault: &Vault, wanted: Option<&str>, kind: Option<HostKind>) -> Res
     let hosts: Vec<HostRecord> = vault
         .list_hosts()?
         .into_iter()
-        .filter(|h| kind.is_none_or(|k| h.kind == k))
+        .filter(|h| kind.is_none_or(|k| h.kind() == k))
         .collect();
     match hosts.len() {
         0 => Err(Problem::new(
@@ -537,7 +491,7 @@ fn pick_host(vault: &Vault, wanted: Option<&str>, kind: Option<HostKind>) -> Res
                 "tui.host.several",
                 hosts = hosts
                     .iter()
-                    .map(|h| h.url.as_str())
+                    .map(|h| h.url().as_str())
                     .collect::<Vec<_>>()
                     .join(", ")
             ),
@@ -566,37 +520,37 @@ fn unlock(io: &mut Io, key: &UserKey) -> Result<Unlocked> {
 }
 
 fn transport_for(io: &mut Io, host: &HostRecord) -> Result<Arc<dyn Transport>> {
-    if host.kind == HostKind::Edge {
+    if host.kind() == HostKind::Edge {
         return Ok(Arc::new(session_for(io, host)?));
     }
     if host.legacy_box() {
         return Err(
-            Problem::new("losos::login", tr!("tui.login.legacy", url = &host.url))
-                .help(tr!("tui.login.legacyHelp", url = &host.url)),
+            Problem::new("losos::login", tr!("tui.login.legacy", url = host.url()))
+                .help(tr!("tui.login.legacyHelp", url = host.url())),
         );
     }
     if !host.login_session() {
         return Err(Problem::new(
             "losos::host",
-            tr!("tui.host.unknown", url = &host.url),
+            tr!("tui.host.unknown", url = host.url()),
         ));
     }
     Ok(Arc::new(io.box_link(host)))
 }
 
 fn session_for(io: &mut Io, host: &HostRecord) -> Result<Session> {
-    let armored = io.vault().get_key(&host.key_fingerprint)?.ok_or_else(|| {
+    let armored = io.vault().get_key(host.key_fingerprint())?.ok_or_else(|| {
         Problem::new(
             "losos::key",
             tr!(
                 "tui.host.keyGone",
-                fingerprint = group_fingerprint(&host.key_fingerprint)
+                fingerprint = group_fingerprint(host.key_fingerprint())
             ),
         )
     })?;
     let key = UserKey::from_armored(&armored)?;
     let user = unlock(io, &key)?;
-    let trust = host.tls_pin.clone().map_or(Trust::Public, Trust::Pinned);
+    let trust = host.tls_pin().clone().map_or(Trust::Public, Trust::Pinned);
     Session::new(host, user, Http::new(trust))
 }
 
@@ -617,19 +571,19 @@ fn ci_session(io: &Io) -> Result<Session> {
     let public_key = need("LOSOS_EDGE_HOST_KEY")?;
     let host_key = SeededKey::from_armored(&public_key)
         .map_err(|_| Problem::new("losos::pin", tr!("tui.host.pinBroken")))?;
-    let record = HostRecord {
-        url,
-        kind: HostKind::Edge,
-        fingerprint: host_key.fingerprint.clone(),
-        public_key,
-        token: need("LOSOS_EDGE_TOKEN")?.trim().to_string(),
-        key_fingerprint: key.fingerprint().to_string(),
-        tls_pin: None,
-        edge_url: None,
-        access_token: None,
-        refresh_token: None,
-        expires_at: None,
-    };
+    let record = HostRecord::build()
+        .url(url)
+        .kind(HostKind::Edge)
+        .fingerprint(host_key.fingerprint().clone())
+        .public_key(public_key)
+        .token(need("LOSOS_EDGE_TOKEN")?.trim().to_string())
+        .key_fingerprint(key.fingerprint().to_string())
+        .tls_pin(None)
+        .edge_url(None)
+        .access_token(None)
+        .refresh_token(None)
+        .expires_at(None)
+        .done();
     Session::new(&record, key.unlock("")?, Http::new(Trust::Public))
 }
 
@@ -716,7 +670,7 @@ fn hosts(io: &mut Io) -> Result<u8> {
         io.line(tr!("tui.host.none"));
     }
     for h in hosts {
-        io.line(format!("{}  {}", h.url, h.kind.word()));
+        io.line(format!("{}  {}", h.url(), h.kind().word()));
         if h.login_session() {
             io.line(format!("  {}", tr!("tui.hosts.viaLogin")));
         } else if h.legacy_box() {
@@ -725,16 +679,16 @@ fn hosts(io: &mut Io) -> Result<u8> {
             io.line(format!(
                 "  {}: {}",
                 tr!("tui.login.hostKey"),
-                group_fingerprint(&h.fingerprint)
+                group_fingerprint(h.fingerprint())
             ));
             io.line(format!(
                 "  {}: {}",
                 tr!("tui.about.userKey"),
-                group_fingerprint(&h.key_fingerprint)
+                group_fingerprint(h.key_fingerprint())
             ));
         }
-        if let Some(edge) = &h.edge_url {
-            if h.kind == HostKind::Edge {
+        if let Some(edge) = h.edge_url() {
+            if h.kind() == HostKind::Edge {
                 io.line(format!("  {}: {edge}", tr!("tui.host.edgeUrl")));
             }
         }
@@ -761,18 +715,18 @@ fn open(io: &mut Io, named: Option<&str>, theme: Theme) -> Result<u8> {
             _ => {
                 let mut picker = Picker::new(hosts.clone());
                 term::run(&mut picker, theme)?;
-                match picker.outcome {
-                    Some(Some(i)) => hosts.remove(i),
+                match picker.outcome() {
+                    Some(Some(i)) => hosts.remove(*i),
                     _ => return Ok(0),
                 }
             }
         }
     };
     let transport = transport_for(io, &host)?;
-    let me = if host.kind == HostKind::Box {
+    let me = if host.kind() == HostKind::Box {
         match transport.query(crate::graph::Ask::Whoami) {
             Ok(me) => Some(me),
-            Err(e) if e.code == "losos::login" => return Err(e),
+            Err(e) if e.code() == "losos::login" => return Err(e),
             Err(_) => None,
         }
     } else {
@@ -818,13 +772,13 @@ fn call(
         let host = pick_host(&io.vault(), host, None)?;
         transport_for(io, &host)?.request(method, path, body)?
     };
-    let note = if answer.sealed {
+    let note = if answer.sealed() {
         String::new()
     } else {
         format!(", {}", tr!("tui.call.notSealed"))
     };
-    let _ = writeln!(io.err, "{}{note}", answer.status);
-    io.line(show(&answer.body));
+    let _ = writeln!(io.err, "{}{note}", answer.status());
+    io.line(show(answer.body()));
     Ok(u8::from(!answer.ok()))
 }
 
@@ -842,10 +796,10 @@ fn edge_session(io: &mut Io, host: Option<&str>) -> Result<Session> {
         return ci_session(io);
     }
     let record = pick_host(&io.vault(), host, Some(HostKind::Edge))?;
-    if record.kind != HostKind::Edge {
+    if record.kind() != HostKind::Edge {
         return Err(Problem::new(
             "losos::host",
-            tr!("tui.edge.notEdge", url = &record.url),
+            tr!("tui.edge.notEdge", url = record.url()),
         ));
     }
     session_for(io, &record)
@@ -1019,10 +973,10 @@ fn options(io: &mut Io, host: Option<&str>, command: Option<OptionsCommand>) -> 
     use crate::options_cli;
 
     let record = pick_host(&io.vault(), host, Some(HostKind::Box))?;
-    if record.kind != HostKind::Box {
+    if record.kind() != HostKind::Box {
         return Err(Problem::new(
             "losos::host",
-            tr!("tui.options.notBox", url = &record.url),
+            tr!("tui.options.notBox", url = record.url()),
         ));
     }
     let session = transport_for(io, &record)?;
@@ -1089,8 +1043,8 @@ fn apply_change(
         io.line(tr!("tui.options.nothingChanged"));
         return Ok(());
     }
-    if change.danger && !yes {
-        let question = tr!("tui.options.dangerAsk", name = &change.name);
+    if change.danger() && !yes {
+        let question = tr!("tui.options.dangerAsk", name = change.name());
         if io.stdin_tty {
             if !io.ask(&question)? {
                 return Err(Problem::cancelled());
@@ -1098,21 +1052,21 @@ fn apply_change(
         } else {
             return Err(Problem::new(
                 "losos::options",
-                tr!("tui.options.dangerNeedsYes", name = &change.name),
+                tr!("tui.options.dangerNeedsYes", name = change.name()),
             )
             .help(tr!("tui.options.dangerNeedsYesHelp")));
         }
     }
     let ack = session.mutate(
         crate::graph::Ask::SettingsApply,
-        json!({ "text": change.new_body }),
+        json!({ "text": change.new_body() }),
     )?;
     let job = ack
         .get("job")
         .and_then(Value::as_str)
         .unwrap_or("")
         .to_string();
-    io.line(tr!("tui.options.applied", job = job, name = &change.name));
+    io.line(tr!("tui.options.applied", job = job, name = change.name()));
     Ok(())
 }
 
@@ -1179,7 +1133,7 @@ fn ci_setup(io: &mut Io, edge: &str, repo: &str, print: bool) -> Result<u8> {
     let host = vault
         .get_host(&url)?
         .ok_or_else(|| Problem::new("losos::ci", tr!("tui.ci.notLoggedIn", url = &url)))?;
-    if host.kind != HostKind::Edge {
+    if host.kind() != HostKind::Edge {
         return Err(Problem::new(
             "losos::host",
             tr!("tui.edge.notEdge", url = &url),
@@ -1234,7 +1188,7 @@ fn ci_setup(io: &mut Io, edge: &str, repo: &str, print: bool) -> Result<u8> {
         },
         Value4 {
             name: "LOSOS_EDGE_HOST_KEY",
-            value: host.public_key.clone(),
+            value: host.public_key().clone(),
             secret: false,
         },
     ];
@@ -1318,9 +1272,7 @@ impl Io {
     }
 
     fn desk(&self) -> Desk {
-        Desk {
-            env: self.env.clone(),
-        }
+        Desk::new(self.env.clone())
     }
 
     /// This program, by its full path, for the tools to start.
@@ -1353,25 +1305,25 @@ fn pick_tools(desk: &Desk, named: &[String]) -> Result<Vec<Found>> {
                         "tui.agents.knownTools",
                         tools = agents::TOOLS
                             .iter()
-                            .map(|t| t.id)
+                            .map(Tool::id)
                             .collect::<Vec<_>>()
                             .join(", ")
                     ),
                 ),
             );
         };
-        if picked.iter().any(|f: &Found| f.tool.id == tool.id) {
+        if picked.iter().any(|f: &Found| f.tool().id() == tool.id()) {
             continue;
         }
         // Named, it is taken even where it was not found: an app put
         // somewhere LosOS does not look still reads its usual settings.
-        picked.push(match found.iter().find(|f| f.tool.id == tool.id) {
+        picked.push(match found.iter().find(|f| f.tool().id() == tool.id()) {
             Some(f) => f.clone(),
-            None => Found {
-                tool,
-                program: tool.programs.iter().find_map(|p| desk.which(p)),
-                installed: false,
-            },
+            None => Found::build()
+                .tool(tool)
+                .program(tool.programs().iter().find_map(|p| desk.which(p)))
+                .installed(false)
+                .done(),
         });
     }
     Ok(picked)
@@ -1388,37 +1340,41 @@ fn agents_list(io: &mut Io) -> Result<u8> {
             "tui.agents.looksFor",
             tools = agents::TOOLS
                 .iter()
-                .map(|t| t.name)
+                .map(Tool::name)
                 .collect::<Vec<_>>()
                 .join(", ")
         ));
         return Ok(0);
     }
     io.line(tr!("tui.agents.found"));
-    let width = found.iter().map(|f| f.tool.name.len()).max().unwrap_or(0);
+    let width = found
+        .iter()
+        .map(|f| f.tool().name().len())
+        .max()
+        .unwrap_or(0);
     for f in &found {
-        let state = if f.installed {
+        let state = if f.installed() {
             tr!("tui.agents.stateIn")
         } else if f.can_install() {
             tr!("tui.agents.stateOut")
         } else {
             tr!(
                 "tui.agents.stateNoProgram",
-                program = f.tool.programs.first().copied().unwrap_or("")
+                program = f.tool().programs().first().copied().unwrap_or("")
             )
         };
         io.line(format!(
             "  {:<width$}  {:<14}  {:<8}  {state}",
-            f.tool.name,
-            f.tool.id,
-            kind_word(f.tool.kind),
+            f.tool().name(),
+            f.tool().id(),
+            kind_word(f.tool().kind()),
         ));
     }
     let companions = companion::list(io.keychain.as_ref()).unwrap_or_default();
     for c in &companions {
-        io.line(tr!("tui.agents.companionFor", url = &c.url));
+        io.line(tr!("tui.agents.companionFor", url = c.url()));
     }
-    if found.iter().any(|f| !f.installed && f.can_install()) {
+    if found.iter().any(|f| !f.installed() && f.can_install()) {
         io.line(tr!("tui.agents.installHint"));
     }
     Ok(0)
@@ -1426,14 +1382,14 @@ fn agents_list(io: &mut Io) -> Result<u8> {
 
 fn agents_hint(io: &mut Io) -> Result<u8> {
     let found = agents::detect(&io.desk())?;
-    if found.is_empty() || found.iter().any(|f| f.installed) {
+    if found.is_empty() || found.iter().any(Found::installed) {
         return Ok(0);
     }
     io.line(tr!(
         "tui.agents.hint",
         tools = found
             .iter()
-            .map(|f| f.tool.name)
+            .map(|f| f.tool().name())
             .collect::<Vec<_>>()
             .join(", ")
     ));
@@ -1457,15 +1413,15 @@ fn companion_target(io: &mut Io, host: Option<&str>, yes: bool) -> Result<Target
         None => Some(pick_host(&vault, None, Some(HostKind::Box))?),
     };
     if let Some(record) = known {
-        if record.kind != HostKind::Box {
+        if record.kind() != HostKind::Box {
             return Err(Problem::new(
                 "losos::host",
-                tr!("tui.agents.notBox", url = &record.url),
+                tr!("tui.agents.notBox", url = record.url()),
             ));
         }
         return Ok(Target {
-            url: record.url,
-            tls_pin: record.tls_pin,
+            url: record.url().clone(),
+            tls_pin: record.into_tls_pin(),
         });
     }
     let url = parse_url(host.unwrap_or_default())?;
@@ -1520,18 +1476,18 @@ fn agents_install(io: &mut Io, host: Option<&str>, named: &[String], yes: bool) 
         if !f.can_install() {
             io.line(tr!(
                 "tui.agents.skipNoProgram",
-                tool = f.tool.name,
-                program = f.tool.programs.first().copied().unwrap_or("")
+                tool = f.tool().name(),
+                program = f.tool().programs().first().copied().unwrap_or("")
             ));
             continue;
         }
         let question = tr!(
-            if f.installed {
+            if f.installed() {
                 "tui.agents.askAgain"
             } else {
                 "tui.agents.ask"
             },
-            tool = f.tool.name
+            tool = f.tool().name()
         );
         if yes || io.ask(&question)? {
             chosen.push(f);
@@ -1548,10 +1504,10 @@ fn agents_install(io: &mut Io, host: Option<&str>, named: &[String], yes: bool) 
     for f in &chosen {
         match agents::install(&desk, f, &launch) {
             Ok(done) => {
-                let id = f.tool.id.to_string();
-                let text = tr!("tui.agents.installed", tool = f.tool.name);
+                let id = f.tool().id().to_string();
+                let text = tr!("tui.agents.installed", tool = f.tool().name());
                 io.tell(&Event::Installed { id }, text);
-                for path in &done.backups {
+                for path in done.backups() {
                     io.line(tr!(
                         "tui.agents.backedUp",
                         path = path.display().to_string()
@@ -1573,19 +1529,19 @@ fn agents_remove(io: &mut Io, named: &[String], yes: bool) -> Result<u8> {
     let desk = io.desk();
     let found: Vec<Found> = pick_tools(&desk, named)?
         .into_iter()
-        .filter(|f| f.installed || !named.is_empty())
+        .filter(|f| f.installed() || !named.is_empty())
         .collect();
     let mut failed = 0;
     let mut removed = 0;
     for f in &found {
-        if !yes && !io.ask(&tr!("tui.agents.askRemove", tool = f.tool.name))? {
+        if !yes && !io.ask(&tr!("tui.agents.askRemove", tool = f.tool().name()))? {
             continue;
         }
         match agents::remove(&desk, f) {
             Ok(done) => {
                 removed += 1;
-                io.line(tr!("tui.agents.removed", tool = f.tool.name));
-                for path in &done.backups {
+                io.line(tr!("tui.agents.removed", tool = f.tool().name()));
+                for path in done.backups() {
                     io.line(tr!(
                         "tui.agents.backedUp",
                         path = path.display().to_string()
@@ -1602,17 +1558,17 @@ fn agents_remove(io: &mut Io, named: &[String], yes: bool) -> Result<u8> {
         io.line(tr!("tui.agents.nothingChanged"));
     }
     // With the companion in no tool, its sign-in has no use left.
-    if !agents::detect(&desk)?.iter().any(|f| f.installed) {
+    if !agents::detect(&desk)?.iter().any(Found::installed) {
         for c in &companion::list(io.keychain.as_ref())? {
-            let ended = companion::sign_out(c);
-            companion::forget(io.keychain.as_ref(), &c.url)?;
+            let ended = companion::SessionEnd::sign_out(c);
+            companion::forget(io.keychain.as_ref(), c.url())?;
             io.line(tr!(
                 if ended {
                     "tui.agents.forgot"
                 } else {
                     "tui.agents.forgotOffline"
                 },
-                url = &c.url
+                url = c.url()
             ));
         }
     }
@@ -1624,7 +1580,7 @@ fn kept_companion(keychain: &dyn Keychain, host: Option<&str>) -> Result<Compani
     let wanted = host.map(parse_url).transpose()?;
     let all = companion::list(keychain)?;
     let chosen = match &wanted {
-        Some(url) => all.into_iter().find(|c| &c.url == url),
+        Some(url) => all.into_iter().find(|c| c.url() == url),
         None if all.len() == 1 => all.into_iter().next(),
         None => None,
     };
@@ -1680,7 +1636,7 @@ fn mcp(io: &mut Io, host: Option<&str>) -> Result<u8> {
     let dir = io.desk().companion_dir()?;
     let lock = dir.join("refresh.lock");
     let connect = move || -> Result<Box<dyn Transport>> {
-        let url = kept_companion(keychain.as_ref(), host.as_deref())?.url;
+        let url = kept_companion(keychain.as_ref(), host.as_deref())?.into_url();
         Ok(Box::new(companion::Link::new(
             keychain.clone(),
             &url,

@@ -12,7 +12,7 @@ use serde_json::json;
 #[test]
 fn https_walks_from_the_password_to_the_desktop() {
     let mut fake = Bench::fresh();
-    fake.login_after = 2;
+    fake.set_login_after(2);
     let mut browser = Browser::on("https");
     let first = browser.get(&mut fake, "/basic/setup");
     assert!(first.contains("data-step=\"password\"") && first.contains("name=\"username\""));
@@ -21,7 +21,7 @@ fn https_walks_from_the_password_to_the_desktop() {
     let to = browser.sent(&mut fake, "POST", "/basic/setup", Bench::form());
     assert_eq!(to, "/basic/setup?step=key");
     let claim = fake
-        .asked
+        .asked()
         .iter()
         .find(|ask| ask.0 == "POST /api/setup/claim");
     let body = json!({"name": "matus", "password": "Correct-Horse-9"});
@@ -31,7 +31,7 @@ fn https_walks_from_the_password_to_the_desktop() {
     );
     // No cookie holds the password, and the session is LosOS Login's.
     assert!(browser
-        .cookies
+        .cookies()
         .iter()
         .all(|(_, value)| !value.contains("Horse")));
     assert_eq!(browser.cookie("losos_session"), Some("s1"));
@@ -90,7 +90,7 @@ fn plain_http_starts_with_the_certificate_and_ends_with_the_spare_key() {
         "http drops a Secure cookie"
     );
     assert_eq!(browser.cookie("losos_session"), None);
-    assert!(fake.logins.is_empty(), "LosOS Login is on https only");
+    assert!(fake.logins().is_empty(), "LosOS Login is on https only");
     assert_eq!(
         browser.sent(&mut fake, "GET", "/basic/setup?step=finish", ""),
         "/basic/"
@@ -115,7 +115,7 @@ fn a_form_with_a_fault_comes_back_with_the_name_and_no_password() {
     let resp = browser.send(&mut fake, "POST", "/basic/setup", &bad);
     assert!(String::from_utf8_lossy(&resp.body).contains("wizard.signin.badName"));
     assert!(fake
-        .asked
+        .asked()
         .iter()
         .all(|ask| ask.0 != "POST /api/setup/claim"));
 }
@@ -138,12 +138,12 @@ fn a_box_not_ready_is_waited_for() {
 #[test]
 fn a_slow_login_is_asked_again_on_the_last_step() {
     let mut fake = Bench::fresh();
-    fake.login_after = 50;
+    fake.set_login_after(50);
     let mut browser = Browser::on("https");
     browser.send(&mut fake, "POST", "/basic/setup", Bench::form());
     let wait = browser.get(&mut fake, "/basic/setup?step=finish");
     assert!(wait.contains("setup-starting") && wait.contains("http-equiv=\"refresh\""));
-    fake.login_after = 0;
+    fake.set_login_after(0);
     let ask = browser.get(&mut fake, "/basic/setup?step=finish");
     assert!(ask.contains("name=\"password\"") && ask.contains("value=\"matus\""));
     let form = "do=sign-in&username=matus&password=Correct-Horse-9";
@@ -151,15 +151,17 @@ fn a_slow_login_is_asked_again_on_the_last_step() {
     assert_eq!(to, "/basic/setup?step=finish&tried=1");
     assert_eq!(browser.sent(&mut fake, "GET", &to, ""), "/basic/");
     // An address LosOS Login has no cookie for: the spare key stays.
-    browser.cookies.retain(|(name, _)| name != "losos_session");
+    browser
+        .cookies_mut()
+        .retain(|(name, _)| name != "losos_session");
     let mut lost = Browser::on("https");
-    lost.cookies = vec![
+    lost.set_cookies(vec![
         ("losos_spare".into(), Bench::key()),
         (
             "losos_basic_setup".into(),
             "finish:notshared:matus::".into(),
         ),
-    ];
+    ]);
     lost.sent(&mut fake, "GET", &to, "");
     assert_eq!(
         lost.cookie("losos_basic_setup"),
@@ -170,7 +172,7 @@ fn a_slow_login_is_asked_again_on_the_last_step() {
 #[test]
 fn an_unclaimed_box_sends_the_sign_in_page_to_setup() {
     let mut fake = Bench::fresh();
-    fake.login_after = 9;
+    fake.set_login_after(9);
     let sent = Browser::on("https").sent(&mut fake, "GET", "/basic/sign-in", "");
     assert_eq!(sent, "/basic/setup");
 }
@@ -178,11 +180,9 @@ fn an_unclaimed_box_sends_the_sign_in_page_to_setup() {
 #[test]
 fn a_refused_claim_says_why() {
     let mut fake = Bench::fresh();
-    let taken = Answer {
-        status: 409,
-        json: json!({"error": "This box has an owner."}),
-    };
-    fake.direct.insert("POST /api/setup/claim".into(), taken);
+    let taken = Answer::new(409, json!({"error": "This box has an owner."}));
+    fake.direct_mut()
+        .insert("POST /api/setup/claim".into(), taken);
     let resp = Browser::on("https").send(&mut fake, "POST", "/basic/setup", Bench::form());
     let page = String::from_utf8_lossy(&resp.body);
     assert_eq!(resp.status, 409);

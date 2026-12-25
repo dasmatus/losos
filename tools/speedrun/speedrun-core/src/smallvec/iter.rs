@@ -8,17 +8,17 @@ impl<T: Copy + Default, const N: usize> IntoIterator for InlineVec<T, N> {
 
     fn into_iter(self) -> Self::IntoIter {
         InlineVecIntoIter {
-            buf: self.buf,
+            back: self.len(),
+            buf: self.into_buf(),
             front: 0,
-            back: self.len,
         }
     }
 }
 
 pub struct InlineVecIntoIter<T: Copy + Default, const N: usize> {
-    pub(crate) buf: [T; N],
-    pub(crate) front: usize,
-    pub(crate) back: usize,
+    buf: [T; N],
+    front: usize,
+    back: usize,
 }
 
 impl<T: Copy + Default, const N: usize> Iterator for InlineVecIntoIter<T, N> {

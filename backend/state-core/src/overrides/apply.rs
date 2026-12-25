@@ -19,7 +19,9 @@ impl<'a> Overrides<'a> {
         if !self.0.contains('{') {
             return Err("nix config must be a module body (missing '{')");
         }
-        Body(self.0).check_shape().map_err(ShapeError::message)?;
+        Body::new(self.0)
+            .check_shape()
+            .map_err(ShapeError::message)?;
         self.check_host_name()?;
         self.check_time(
             "cluster.computeWindow.start",
@@ -36,7 +38,7 @@ impl<'a> Overrides<'a> {
         let Some(raw) = self.lookup("hostName") else {
             return Ok(());
         };
-        let name = Raw(&raw).unquoted();
+        let name = Raw::new(&raw).unquoted();
         // The name's own rule excludes `$` too; this says what is wrong.
         if name.contains("${") {
             return Err("hostName must not contain Nix interpolation");
@@ -51,7 +53,7 @@ impl<'a> Overrides<'a> {
 
     fn check_time(self, key: &str, sentence: &'static str) -> Result<(), &'static str> {
         match self.lookup(key) {
-            Some(raw) if !TimeOfDay::is_valid(Raw(&raw).unquoted()) => Err(sentence),
+            Some(raw) if !TimeOfDay::is_valid(Raw::new(&raw).unquoted()) => Err(sentence),
             _ => Ok(()),
         }
     }

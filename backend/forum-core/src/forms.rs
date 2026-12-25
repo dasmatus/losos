@@ -3,30 +3,33 @@
 use alloc::string::{String, ToString};
 use serde::Deserialize;
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, losos_fields::Fields)]
+#[fields(get, take)]
 pub struct BodyForm {
-    pub body: String,
+    body: String,
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, losos_fields::Fields)]
+#[fields(get)]
 pub struct TopicForm {
-    pub title: String,
-    pub body: String,
+    title: String,
+    body: String,
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, losos_fields::Fields)]
+#[fields(get)]
 pub struct CategoryForm {
-    pub slug: String,
-    pub name: String,
+    slug: String,
+    name: String,
     #[serde(default)]
-    pub description: String,
-    pub kind: String,
+    description: String,
+    kind: String,
 }
 
 #[derive(Debug, Deserialize)]
 pub struct ModerateForm {
-    pub pinned: Option<String>,
-    pub locked: Option<String>,
+    pinned: Option<String>,
+    locked: Option<String>,
 }
 
 impl ModerateForm {
@@ -38,14 +41,15 @@ impl ModerateForm {
     }
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, losos_fields::Fields)]
+#[fields(get(title, summary, body))]
 pub struct ArticleForm {
-    pub title: String,
+    title: String,
     #[serde(default)]
-    pub slug: String,
+    slug: String,
     #[serde(default)]
-    pub summary: String,
-    pub body: String,
+    summary: String,
+    body: String,
 }
 
 impl ArticleForm {
@@ -57,30 +61,5 @@ impl ArticleForm {
     }
 }
 
-#[test]
-fn a_flag_is_one_or_off_or_not_sent() {
-    let form = ModerateForm {
-        pinned: Some("1".into()),
-        locked: None,
-    };
-    assert_eq!(form.flags(), (Some(true), None));
-    let form = ModerateForm {
-        pinned: None,
-        locked: Some("0".into()),
-    };
-    assert_eq!(form.flags(), (None, Some(false)));
-}
-
-#[test]
-fn a_rewritten_post_keeps_its_address() {
-    let mut form = ArticleForm {
-        title: "x".into(),
-        slug: " typed ".into(),
-        summary: String::new(),
-        body: "y".into(),
-    };
-    assert_eq!(form.wanted(Some("old".into())).as_deref(), Some("old"));
-    assert_eq!(form.wanted(None).as_deref(), Some("typed"));
-    form.slug = " ".into();
-    assert_eq!(form.wanted(None), None);
-}
+#[cfg(test)]
+mod tests;

@@ -8,7 +8,7 @@ fn a_machine_order_is_checked_like_any_other_order() {
     use crate::market::Op;
     let mut f = crate::fake::FakeLosos::new();
     let mut state = f.load_state().unwrap();
-    state.sharing = true;
+    state.set_sharing(true);
     f.save_state(&state).unwrap();
     let mine = f.escrow_keys().unwrap().unwrap().evm_address();
     let order = Op::VmOrder {
@@ -26,10 +26,11 @@ fn a_machine_order_is_checked_like_any_other_order() {
             ("POST /market/orders", 201, reply),
         ];
         for (route, status, body) in routes {
-            f.market_routes.insert(route.to_string(), (status, body));
+            f.market_routes_mut()
+                .insert(route.to_string(), (status, body));
         }
         let answered = cmd_vm_op(&mut f, &order);
-        (answered, f.market_ops.clone())
+        (answered, f.market_ops().clone())
     };
     let (ordered, asked) = answer(&mine);
     assert_eq!(ordered.unwrap()["order_id"], "ord_1");

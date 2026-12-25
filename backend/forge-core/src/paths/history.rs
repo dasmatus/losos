@@ -7,23 +7,23 @@ use serde_json::{json, Value};
 /// One commit of the history.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct CommitRow<'a> {
-    pub sha: &'a str,
-    pub author_name: &'a str,
-    pub author_email: &'a str,
-    pub date: &'a str,
-    pub subject: &'a str,
-    pub body: &'a str,
+    sha: &'a str,
+    author_name: &'a str,
+    author_email: &'a str,
+    date: &'a str,
+    subject: &'a str,
+    body: &'a str,
 }
 
 impl<'a> From<&'a Commit> for CommitRow<'a> {
     fn from(commit: &'a Commit) -> CommitRow<'a> {
         CommitRow {
-            sha: &commit.sha,
-            author_name: &commit.author_name,
-            author_email: &commit.author_email,
-            date: &commit.date,
-            subject: &commit.subject,
-            body: &commit.body,
+            sha: commit.sha(),
+            author_name: commit.author_name(),
+            author_email: commit.author_email(),
+            date: commit.date(),
+            subject: commit.subject(),
+            body: commit.body(),
         }
     }
 }
@@ -48,12 +48,13 @@ impl CommitRow<'_> {
 }
 
 /// One branch, and the commit it is on when git could read it.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, losos_fields::Fields)]
+#[fields(build)]
 pub struct BranchRow<'a> {
-    pub name: &'a str,
-    pub default: bool,
-    pub sha: &'a str,
-    pub last: Option<CommitRow<'a>>,
+    name: &'a str,
+    default: bool,
+    sha: &'a str,
+    last: Option<CommitRow<'a>>,
 }
 
 impl BranchRow<'_> {
@@ -80,40 +81,4 @@ impl BranchRow<'_> {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn a_page_of_history_is_one_to_a_hundred_commits() {
-        assert_eq!(CommitRow::page(None), 30);
-        assert_eq!(CommitRow::page(Some(0)), 1);
-        assert_eq!(CommitRow::page(Some(5000)), 100);
-    }
-
-    #[test]
-    fn the_default_branch_comes_first_then_by_name() {
-        let commit = CommitRow {
-            sha: "abc",
-            author_name: "Eva",
-            author_email: "eva@box",
-            date: "2026-01-01",
-            subject: "Fix",
-            body: "",
-        };
-        assert_eq!(commit.json()["author"]["email"], "eva@box");
-        let rows = [("Zoo", false), ("alpha", false), ("main", true)].map(|(name, default)| {
-            let last = (name != "alpha").then_some(commit);
-            BranchRow {
-                name,
-                default,
-                sha: "abc",
-                last,
-            }
-        });
-        let listed = BranchRow::listed(rows.to_vec());
-        let names: Vec<_> = listed.iter().map(|row| row["name"].clone()).collect();
-        assert_eq!(names, ["main", "alpha", "Zoo"]);
-        assert_eq!(listed[0]["commit"]["subject"], "Fix");
-        assert_eq!(listed[1]["commit"]["author"], Value::Null);
-    }
-}
+mod tests;

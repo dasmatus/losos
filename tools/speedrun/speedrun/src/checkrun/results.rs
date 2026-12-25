@@ -1,6 +1,7 @@
 //! The shared store of green results under `.speedrun/cache/`.
 
 use crate::prelude::*;
+use crate::repo::StatEntry;
 use std::collections::{BTreeMap, HashMap};
 use std::fs;
 use std::path::PathBuf;
@@ -14,8 +15,8 @@ use crate::error::Result;
 use crate::repo::Repo;
 
 pub(crate) struct CacheEntry {
-    pub(crate) job_id: String,
-    pub(crate) millis: u128,
+    job_id: String,
+    millis: u128,
 }
 
 impl Repo {
@@ -25,8 +26,8 @@ impl Repo {
     pub(crate) fn load_legacy_cache(&self) -> BTreeMap<String, CacheEntry> {
         let mut out: BTreeMap<String, CacheEntry> = BTreeMap::new();
         let legacy = [
-            self.meta_dir(&self.workspace).join("check-cache"),
-            self.common.join("cache/check-cache"),
+            self.meta_dir(self.workspace()).join("check-cache"),
+            self.common().join("cache/check-cache"),
         ];
         for path in &legacy {
             if let Ok(text) = fs::read_to_string(path) {
@@ -56,7 +57,7 @@ impl Repo {
         key: &str,
         legacy: &mut Option<BTreeMap<String, CacheEntry>>,
     ) -> bool {
-        if self.common.join("cache/checks").join(key).exists() {
+        if self.common().join("cache/checks").join(key).exists() {
             return true;
         }
         legacy
@@ -65,7 +66,7 @@ impl Repo {
     }
 
     pub(crate) fn write_cache_entry(&self, key: &str, entry: &CacheEntry) -> Result<()> {
-        let dir = self.common.join("cache/checks");
+        let dir = self.common().join("cache/checks");
         fs::create_dir_all(&dir)?;
         let tmp = dir.join(format!(".tmp-{key}-{}", std::process::id()));
         fs::write(&tmp, format!("{}\t{}\n", entry.job_id, entry.millis))?;
@@ -80,35 +81,39 @@ impl Repo {
         let outputs_dir = self.outputs_dir();
         let mut verified: HashMap<(String, ObjectId, i128), bool> = HashMap::new();
         for r in results {
-            let Outcome::Passed(text) = &r.outcome else {
+            let Outcome::Passed(text) = r.outcome() else {
                 continue;
             };
-            let job = &planned[r.index];
+            let job = &planned[r.index()];
             if !job.cacheable() {
                 continue;
             }
-            let unchanged = r.expected.iter().all(|(path, id, st)| {
-                let sig = (path.clone(), *id, st.as_ref().map_or(0, |s| s.mtime_ns));
+            let unchanged = r.expected().iter().all(|(path, id, st)| {
+                let sig = (
+                    path.clone(),
+                    *id,
+                    st.as_ref().map_or(0, StatEntry::mtime_ns),
+                );
                 *verified.entry(sig).or_insert_with(|| {
                     self.current_blob(path, id, st.as_ref()).as_ref() == Some(id)
                 })
             });
             if !unchanged {
-                tracing::warn!(check = %job.id, "inputs changed during the run; not caching");
+                tracing::warn!(check = %job.id(), "inputs changed during the run; not caching");
                 continue;
             }
             let entry = CacheEntry {
-                job_id: job.id.clone(),
+                job_id: job.id().clone(),
                 millis: SystemTime::now().epoch_millis(),
             };
-            if let Err(e) = self.write_cache_entry(&r.key, &entry) {
-                tracing::warn!(check = %job.id, "could not write cache entry: {e}");
+            if let Err(e) = self.write_cache_entry(r.key(), &entry) {
+                tracing::warn!(check = %job.id(), "could not write cache entry: {e}");
                 continue;
             }
             if !text.trim().is_empty() && fs::create_dir_all(&outputs_dir).is_ok() {
-                let tmp = outputs_dir.join(format!(".tmp{}-{}", std::process::id(), r.key));
+                let tmp = outputs_dir.join(format!(".tmp{}-{}", std::process::id(), r.key()));
                 if fs::write(&tmp, text).is_ok() {
-                    let _ = fs::rename(&tmp, outputs_dir.join(format!("{}.log", r.key)));
+                    let _ = fs::rename(&tmp, outputs_dir.join(format!("{}.log", r.key())));
                 }
             }
         }
@@ -116,6 +121,6 @@ impl Repo {
 
     /// Where a green result's output waits to be replayed.
     pub(crate) fn outputs_dir(&self) -> PathBuf {
-        self.common.join("cache/check-outputs")
+        self.common().join("cache/check-outputs")
     }
 }

@@ -27,6 +27,8 @@
 //! with it. An edge settles on one or
 //! more networks of the same mode; the buyer picks one per order.
 
+mod opts;
+
 use std::path::Path;
 use std::time::Duration;
 
@@ -72,19 +74,20 @@ pub enum Family {
 /// A chain this market can settle on, with Circle's USDC on it. The token is
 /// in this table, not in the config, so a config cannot point the market at
 /// a lookalike token.
-#[derive(Debug, PartialEq, Eq)]
+#[derive(Debug, PartialEq, Eq, losos_fields::Fields)]
+#[fields(get(key, chain_id, test, usdc, genesis), copy(family), edit(usdc))]
 pub struct Network {
     /// What the config, the wire and the credential name use.
-    pub key: &'static str,
-    pub name: &'static str,
-    pub family: Family,
+    key: &'static str,
+    name: &'static str,
+    family: Family,
     /// EVM chain id. `None` on Solana.
-    pub chain_id: Option<u64>,
-    pub test: bool,
+    chain_id: Option<u64>,
+    test: bool,
     /// Circle's USDC: a lowercase `0x` address, or the SPL mint.
-    pub usdc: &'static str,
+    usdc: &'static str,
     /// Solana's genesis hash, which is what tells devnet from mainnet.
-    pub genesis: Option<&'static str>,
+    genesis: Option<&'static str>,
 }
 
 pub const NETWORKS: &[Network] = &[
@@ -179,20 +182,21 @@ pub fn ens_chain(test: bool) -> u64 {
 }
 
 /// One network this edge settles on.
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, losos_fields::Fields)]
+#[fields(get, set(network, pay, treasury), build)]
 pub struct UsdcChain {
-    pub network: &'static Network,
+    network: &'static Network,
     /// Decrypted systemd credential: one URL, read per request.
-    pub rpc_file: String,
+    rpc_file: String,
     /// `LososEscrow` on an EVM chain, the `losos-escrow` program on Solana.
     /// `None` only on a Solana network paid straight to the seller.
-    pub pay: Option<String>,
+    pay: Option<String>,
     /// EVM: a lowercase `0x` address. Solana: the owner whose USDC account
     /// takes the fee.
-    pub treasury: String,
+    treasury: String,
     /// Solana: the genesis hash the endpoint must report. The network's own,
     /// unless a test network names a local validator.
-    pub genesis: Option<String>,
+    genesis: Option<String>,
 }
 
 impl UsdcChain {
@@ -212,71 +216,18 @@ impl UsdcChain {
 
 /// What `--market-usdc` and `--market-ens-rpc-file` captured. Every chain is
 /// of one mode; the parser refuses a mix.
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, losos_fields::Fields)]
+#[fields(get, set(chains, price_sources, releaser_file), edit(chains), build)]
 pub struct UsdcOpts {
-    pub chains: Vec<UsdcChain>,
+    chains: Vec<UsdcChain>,
     /// Ethereum or Sepolia, for ENS names only.
-    pub ens_rpc_file: Option<String>,
+    ens_rpc_file: Option<String>,
     /// Where the prices of ETH and SOL come from, so a page can compare the
     /// network fee of a payment across networks in dollars.
-    pub price_sources: [crate::coins::PriceSource; 2],
+    price_sources: [crate::coins::PriceSource; 2],
     /// The escrow's releaser key, a decrypted credential. Needed whenever an
     /// EVM chain is configured; one key for every EVM chain.
-    pub releaser_file: Option<String>,
-}
-
-impl UsdcOpts {
-    #[must_use]
-    pub fn test(&self) -> bool {
-        self.chains.first().is_some_and(|c| c.network.test)
-    }
-
-    #[must_use]
-    pub fn chain(&self, key: &str) -> Option<&UsdcChain> {
-        self.chains.iter().find(|c| c.network.key == key)
-    }
-
-    #[must_use]
-    pub fn has(&self, family: Family) -> bool {
-        self.chains.iter().any(|c| c.network.family == family)
-    }
-
-    /// Whether a Solana network here holds payments in the escrow program.
-    #[must_use]
-    pub fn solana_escrowed(&self) -> bool {
-        self.chains
-            .iter()
-            .any(|c| c.network.family == Family::Solana && c.pay.is_some())
-    }
-
-    /// The chain id an EVM payout signature names: the first EVM chain's. The
-    /// address is the same on every EVM chain, so one signature covers them.
-    #[must_use]
-    pub fn payout_chain_id(&self) -> Option<u64> {
-        self.chains.iter().find_map(|c| c.network.chain_id)
-    }
-
-    /// The network key a Solana payout signature names.
-    #[must_use]
-    pub fn payout_solana(&self) -> Option<&'static str> {
-        self.chains
-            .iter()
-            .find(|c| c.network.family == Family::Solana)
-            .map(|c| c.network.key)
-    }
-
-    #[must_use]
-    pub fn public(&self) -> UsdcPublic {
-        UsdcPublic {
-            test: self.test(),
-            chain_id: self.payout_chain_id(),
-            solana: self.payout_solana(),
-            chains: self.chains.iter().map(UsdcChain::public).collect(),
-            ens_chain_id: self.ens_rpc_file.as_ref().map(|_| ens_chain(self.test())),
-            prices: std::collections::BTreeMap::new(),
-            onramp: None,
-        }
-    }
+    releaser_file: Option<String>,
 }
 
 /// EVM JSON-RPC methods the registrar will forward. `eth_sendRawTransaction`
@@ -315,22 +266,23 @@ const MAX_RPC_REPLY: usize = 256 * 1024;
 pub const CONFIRMATIONS: u64 = 2;
 
 /// What one paid order must look like on chain.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, losos_fields::Fields)]
+#[fields(get(gross), copy(seller, buyer_box, seller_box), build)]
 pub struct ExpectedPayment {
     /// The escrow contract.
-    pub pay: [u8; 20],
-    pub seller: [u8; 20],
-    pub order_id_hash: [u8; 32],
-    pub gross: u128,
-    pub fee: u128,
+    pay: [u8; 20],
+    seller: [u8; 20],
+    order_id_hash: [u8; 32],
+    gross: u128,
+    fee: u128,
     /// When the payer may take the deposit back alone. The invoice names it,
     /// so the edge knows it has until then to release.
-    pub deadline: u64,
+    deadline: u64,
     /// The keys the buyer's and the seller's boxes registered
     /// (`crate::escrow_boxes`): two of these and the edge's move the
     /// deposit, so a payment that names others is not counted.
-    pub buyer_box: [u8; 20],
-    pub seller_box: [u8; 20],
+    buyer_box: [u8; 20],
+    seller_box: [u8; 20],
 }
 
 /// How long after an order's hold the payer may take an unreleased deposit
@@ -509,94 +461,102 @@ fn raw_tx_ok(params: &Value) -> bool {
 }
 
 /// What the browser is allowed to know. No RPC URL.
-#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize)]
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, losos_fields::Fields)]
+#[fields(
+    get(test, solana, chains, ens_chain_id),
+    set(solana, prices, onramp),
+    edit(chains)
+)]
 pub struct UsdcPublic {
-    pub test: bool,
+    test: bool,
     /// The chain id an EVM payout signature names, when the edge settles on
     /// an EVM chain.
-    pub chain_id: Option<u64>,
+    chain_id: Option<u64>,
     /// The network a Solana payout signature names, when it settles there.
-    pub solana: Option<&'static str>,
-    pub chains: Vec<ChainPublic>,
+    solana: Option<&'static str>,
+    chains: Vec<ChainPublic>,
     /// Where the page may look ENS names up through the relay, when the
     /// operator gave the edge an endpoint for it.
-    pub ens_chain_id: Option<u64>,
+    ens_chain_id: Option<u64>,
     /// The fee coins' prices two sources agree on, micro-dollars per whole
     /// coin as text, keyed `eth` and `sol`. Missing while they disagree or
     /// are out of reach.
     #[serde(skip_serializing_if = "std::collections::BTreeMap::is_empty")]
-    pub prices: std::collections::BTreeMap<&'static str, String>,
+    prices: std::collections::BTreeMap<&'static str, String>,
     /// Who sells USDC on Base for euros through this edge (`binance`), when
     /// anyone does (`crate::onramp`).
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub onramp: Option<&'static str>,
+    onramp: Option<&'static str>,
 }
 
 /// One network as a page sees it.
-#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize)]
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, losos_fields::Fields)]
+#[fields(get(network, chain_id, usdc, pay), copy(family), edit(usdc))]
 pub struct ChainPublic {
-    pub network: &'static str,
-    pub name: &'static str,
-    pub family: Family,
-    pub chain_id: Option<u64>,
-    pub usdc: &'static str,
-    pub pay: Option<String>,
-    pub treasury: String,
+    network: &'static str,
+    name: &'static str,
+    family: Family,
+    chain_id: Option<u64>,
+    usdc: &'static str,
+    pay: Option<String>,
+    treasury: String,
 }
 
 /// One network an invoice may be paid on, and whom it pays there.
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize)]
 pub struct InvoiceChain {
     #[serde(flatten)]
-    pub chain: ChainPublic,
+    chain: ChainPublic,
     /// The seller's payout address on this network's family.
-    pub seller: String,
+    seller: String,
     /// The buyer's and the seller's box keys on this network's family, the
     /// two arguments of the escrow's `pay` after the deadline. Absent on a
     /// network that pays the seller directly.
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub buyer_box: Option<String>,
+    buyer_box: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub seller_box: Option<String>,
+    seller_box: Option<String>,
 }
 
 /// What the buyer's wallet pays. Amounts are decimal strings of USDC base
 /// units (6 decimals), so a page does not have to put a `u128` in a JSON
 /// number. `chains` are the networks the order may be paid on: the edge's,
 /// less any family the seller has no payout address for.
-#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize)]
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, losos_fields::Fields)]
+#[fields(get(chains), set(fee_offset, coins), edit(chains))]
 pub struct StablecoinInvoice {
-    pub order_id: String,
-    pub order_id_hash: String,
+    order_id: String,
+    order_id_hash: String,
     /// Gross, USDC base units, decimal.
-    pub gross: String,
+    gross: String,
     /// Platform fee, USDC base units, decimal. Includes `fee_offset`.
-    pub fee: String,
+    fee: String,
     /// The part of `fee` that goes toward platform fees the seller owes on
     /// earlier coin sales, USDC base units, decimal. Absent when none: the
     /// buyer pays `gross` either way, only the seller's share is smaller.
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub fee_offset: Option<String>,
+    fee_offset: Option<String>,
     /// Unix seconds. The order holds its units until then, so a wallet
     /// should not start paying after it: a later payment is honoured only
     /// while the units are still free.
-    pub pay_before: u64,
+    pay_before: u64,
     /// Unix seconds, the `deadline` argument of `LososEscrow.pay`: after it
     /// the payer may take an unreleased deposit back. The edge counts a
     /// payment only with this exact deadline.
-    pub deadline: u64,
-    pub chains: Vec<InvoiceChain>,
+    deadline: u64,
+    chains: Vec<InvoiceChain>,
     /// Coins other than USDC the seller takes for this order (`btc`); the
     /// buyer asks the edge for an address in one of them.
     #[serde(skip_serializing_if = "Vec::is_empty")]
-    pub coins: Vec<&'static str>,
+    coins: Vec<&'static str>,
 }
 
 /// The seller's payout addresses an order was invoiced to, one per family.
-#[derive(Debug, Clone, Copy, Default)]
+#[derive(Debug, Clone, Copy, Default, losos_fields::Fields)]
+#[fields(new)]
 pub struct PayTo<'a> {
-    pub evm: Option<&'a str>,
-    pub solana: Option<&'a str>,
+    evm: Option<&'a str>,
+    solana: Option<&'a str>,
 }
 
 impl PayTo<'_> {
@@ -639,7 +599,7 @@ pub fn invoice(
                 };
                 let (buyer_box, seller_box) = match (c.pay.is_some(), boxes) {
                     (false, _) => (None, None),
-                    (true, Some(b)) => (Some(keys(&b.buyer)?), Some(keys(&b.seller)?)),
+                    (true, Some(b)) => (Some(keys(b.buyer())?), Some(keys(b.seller())?)),
                     (true, None) => return None,
                 };
                 Some(InvoiceChain {
@@ -1029,14 +989,16 @@ pub fn decode_tap(answer: &[u8]) -> Option<Option<crate::meter::ChainTap>> {
         return Some(None);
     }
     let closed_at = small(5)?;
-    Some(Some(crate::meter::ChainTap {
-        buyer,
-        seller: key(1)?,
-        rate: small(2)?,
-        fee_bps: u32::try_from(small(3)?).ok()?,
-        settled_at: small(4)?,
-        closed_at: (closed_at > 0).then_some(closed_at),
-    }))
+    Some(Some(
+        crate::meter::ChainTap::build()
+            .buyer(buyer)
+            .seller(key(1)?)
+            .rate(small(2)?)
+            .fee_bps(u32::try_from(small(3)?).ok()?)
+            .settled_at(small(4)?)
+            .closed_at((closed_at > 0).then_some(closed_at))
+            .done(),
+    ))
 }
 
 async fn escrow_call(rpc_url: &str, escrow: &str, data: &[u8]) -> Result<Vec<u8>, MarketError> {
@@ -1072,15 +1034,17 @@ pub(crate) async fn wallet_view(
     let balance = escrow_call(rpc_url, escrow, &crate::evm_tx::balances_data(wallet)).await?;
     let ask = escrow_call(rpc_url, escrow, &crate::evm_tx::withdrawals_data(wallet)).await?;
     let small = |b: &[u8], i| word_u128(b, i).and_then(|v| u64::try_from(v).ok());
-    Ok(crate::meter::WalletView {
-        balance: small(&balance, 0).ok_or_else(bad)?,
+    Ok(crate::meter::WalletView::build()
+        .balance(small(&balance, 0).ok_or_else(bad)?)
         // The escrow keeps an ask as asked, up to 2^128 - 1, and pays out
         // at most the balance; more than u64 holds reads as all of it.
-        asked: word_u128(&ask, 0)
-            .map(|v| u64::try_from(v).unwrap_or(u64::MAX))
-            .ok_or_else(bad)?,
-        not_before: small(&ask, 1).ok_or_else(bad)?,
-    })
+        .asked(
+            word_u128(&ask, 0)
+                .map(|v| u64::try_from(v).unwrap_or(u64::MAX))
+                .ok_or_else(bad)?,
+        )
+        .not_before(small(&ask, 1).ok_or_else(bad)?)
+        .done())
 }
 
 /// Whether an ENS endpoint is on the chain names are looked up on for this

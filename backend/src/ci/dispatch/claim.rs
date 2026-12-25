@@ -2,24 +2,24 @@
 
 use super::Ci;
 use crate::ci::db::{Job, Run};
-use crate::ci::net::Claimed;
 use losos_ci_core::dispatch::{Handover, Placement};
 use serde_json::Value;
 use std::time::{Duration, Instant};
 
 /// A job for this box's runner, from this box's own queue or the edge's.
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, losos_fields::Fields)]
+#[fields(get)]
 pub struct Work {
     /// `box`: this box's queue, `id` is the job's row. `mesh`: the edge's,
     /// `id` is the edge's job id.
-    pub kind: &'static str,
-    pub id: String,
+    kind: &'static str,
+    id: String,
     /// The box the job came from.
-    pub origin: String,
-    pub name: String,
-    pub payload: Value,
-    pub timeout_secs: u32,
-    pub archive: Vec<u8>,
+    origin: String,
+    name: String,
+    payload: Value,
+    timeout_secs: u32,
+    archive: Vec<u8>,
 }
 
 impl Ci {
@@ -31,29 +31,25 @@ impl Ci {
             if let Some(job) = self.store.take_box_job(&self.box_id)? {
                 let run = self.run_of(&job)?;
                 let archive = std::fs::read(self.archive_path(&run)).unwrap_or_default();
-                let archive = self.job_archive(&run, job.id, archive);
-                self.append_log(job.id, &format!("Taken by this box ({}).\n", self.box_id));
-                return Ok(Some(self.own_work("box", job, &run, archive)));
+                let archive = self.job_archive(&run, job.id(), archive);
+                self.append_log(job.id(), &format!("Taken by this box ({}).\n", self.box_id));
+                return Ok(Some(self.own_work("box", &job, &run, archive)));
             }
             let left = deadline.saturating_duration_since(Instant::now());
             if self.mesh.reachable() {
                 let wait = left.as_secs().min(5) as u32;
                 match self.mesh.claim(self.lending_now(), wait) {
-                    Ok(Some(Claimed {
-                        id,
-                        origin,
-                        job,
-                        archive,
-                    })) => {
+                    Ok(Some(claimed)) => {
+                        let (id, origin, job, archive) = claimed.into_parts();
                         return Ok(Some(Work {
                             kind: "mesh",
                             id,
                             origin,
-                            name: job.name,
-                            payload: job.payload,
-                            timeout_secs: job.timeout_secs,
+                            name: job.name().clone(),
+                            payload: job.payload().clone(),
+                            timeout_secs: job.timeout_secs(),
                             archive,
-                        }))
+                        }));
                     }
                     Ok(None) => {}
                     Err(e) => {
@@ -83,9 +79,9 @@ impl Ci {
         loop {
             if let Some(job) = self.store.take_placed_job(&placement, computer)? {
                 let run = self.run_of(&job)?;
-                Self::held(&self.heard).insert(job.id, Instant::now());
-                self.append_log(job.id, &format!("Taken by {computer}.\n"));
-                return Ok(Some(self.own_work("desktop", job, &run, Vec::new())));
+                Self::held(&self.heard).insert(job.id(), Instant::now());
+                self.append_log(job.id(), &format!("Taken by {computer}.\n"));
+                return Ok(Some(self.own_work("desktop", &job, &run, Vec::new())));
             }
             let left = deadline.saturating_duration_since(Instant::now());
             if left.is_zero() {
@@ -97,19 +93,19 @@ impl Ci {
 
     fn run_of(&self, job: &Job) -> anyhow::Result<Run> {
         self.store
-            .run(job.run_id)?
-            .ok_or_else(|| anyhow::anyhow!("job {} has no run", job.id))
+            .run(job.run_id())?
+            .ok_or_else(|| anyhow::anyhow!("job {} has no run", job.id()))
     }
 
     /// A job of this box's own run, for whoever took it.
-    fn own_work(&self, kind: &'static str, job: Job, run: &Run, archive: Vec<u8>) -> Work {
+    fn own_work(&self, kind: &'static str, job: &Job, run: &Run, archive: Vec<u8>) -> Work {
         Work {
             kind,
-            id: job.id.to_string(),
+            id: job.id().to_string(),
             origin: self.box_id.clone(),
-            name: Handover::title(&run.workflow_name, &job.name),
-            timeout_secs: Handover::seconds(&job.payload),
-            payload: job.payload,
+            name: Handover::title(run.workflow_name(), job.name()),
+            timeout_secs: Handover::seconds(job.payload()),
+            payload: job.payload().clone(),
             archive,
         }
     }

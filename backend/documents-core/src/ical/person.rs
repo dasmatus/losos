@@ -9,24 +9,25 @@ use alloc::vec::Vec;
 use serde::{Deserialize, Serialize};
 
 /// Someone an event names: its organizer or an attendee.
-#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, losos_fields::Fields)]
+#[fields(get, set(email, status), with(email, name, matrix))]
 #[serde(default, rename_all = "camelCase")]
 pub struct Person {
-    pub email: String,
+    email: String,
     #[serde(skip_serializing_if = "String::is_empty")]
-    pub name: String,
+    name: String,
     /// `NEEDS-ACTION`, `ACCEPTED`, `DECLINED`, `TENTATIVE`, `DELEGATED`.
     #[serde(skip_serializing_if = "String::is_empty")]
-    pub status: String,
+    status: String,
     /// Their Matrix ID, when the page knew it (`X-LOSOS-MATRIX`), for a
     /// chat or a call with them.
     #[serde(skip_serializing_if = "String::is_empty")]
-    pub matrix: String,
+    matrix: String,
 }
 
 impl Person {
     pub(super) fn from_line(line: &Line) -> Option<Person> {
-        let value = line.value.trim();
+        let value = line.value().trim();
         let email = value
             .strip_prefix("mailto:")
             .or_else(|| value.strip_prefix("MAILTO:"))
@@ -50,28 +51,30 @@ impl Person {
 
     /// The `ORGANIZER` or `ATTENDEE` line for them.
     pub(super) fn line(&self, name: &str, attendee: bool) -> String {
-        let mut line = Line {
-            name: name.to_owned(),
-            params: Vec::new(),
-            value: format!("mailto:{}", self.email),
-        };
+        let mut line = Line::build()
+            .name(name.to_owned())
+            .params(Vec::new())
+            .value(format!("mailto:{}", self.email))
+            .done();
         if !self.name.is_empty() {
-            line.params.push(("CN".into(), self.name.clone()));
+            line.params_mut().push(("CN".into(), self.name.clone()));
         }
         if attendee {
-            line.params.push(("ROLE".into(), "REQ-PARTICIPANT".into()));
+            line.params_mut()
+                .push(("ROLE".into(), "REQ-PARTICIPANT".into()));
             let status = if self.status.is_empty() {
                 "NEEDS-ACTION"
             } else {
                 &self.status
             };
-            line.params.push(("PARTSTAT".into(), status.to_owned()));
+            line.params_mut()
+                .push(("PARTSTAT".into(), status.to_owned()));
             if status == "NEEDS-ACTION" {
-                line.params.push(("RSVP".into(), "TRUE".into()));
+                line.params_mut().push(("RSVP".into(), "TRUE".into()));
             }
         }
         if !self.matrix.is_empty() {
-            line.params
+            line.params_mut()
                 .push(("X-LOSOS-MATRIX".into(), self.matrix.clone()));
         }
         line.text()

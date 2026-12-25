@@ -33,7 +33,7 @@ fn a_person_joins_and_a_guest_comes_in_on_a_link() {
         agent: false,
     };
     assert_eq!(member.to_string(), "@eva:b");
-    assert_eq!(person, Ok((CallId(Who::call()), member)));
+    assert_eq!(person, Ok((CallId::new(Who::call()), member)));
 
     let guest = Who::Guest {
         invite: "i".to_string(),
@@ -41,7 +41,7 @@ fn a_person_joins_and_a_guest_comes_in_on_a_link() {
     };
     assert_eq!(guest.to_string(), "guest \"Jan\"");
     let joined = Who::from_first(&Who::guest(), None);
-    assert_eq!(joined, Ok((CallId(Who::call()), guest)));
+    assert_eq!(joined, Ok((CallId::new(Who::call()), guest)));
 }
 
 #[test]

@@ -14,25 +14,28 @@ use crate::problem::{Problem, Result};
 use crate::tr;
 
 /// What a pass came to.
-#[derive(Debug, Clone, Default, PartialEq, Eq)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, losos_fields::Fields)]
+#[fields(get(skipped, again))]
 pub struct Report {
-    pub changed: usize,
+    changed: usize,
     /// The paths both sides now have the same at.
-    pub settled: Vec<String>,
+    settled: Vec<String>,
     /// Files left as they are, and why.
-    pub skipped: Vec<String>,
+    skipped: Vec<String>,
     /// What moved meanwhile, so another pass finds more to do.
-    pub again: Vec<String>,
+    again: Vec<String>,
 }
 
 /// A pass, ready to run.
+#[derive(losos_fields::Fields)]
+#[fields(get(folder), build)]
 pub struct Pass<'a> {
-    pub folder: &'a Folder,
-    pub credential: &'a Credential,
+    folder: &'a Folder,
+    credential: &'a Credential,
     /// The certificate the box is held to.
-    pub pin: Option<&'a str>,
+    pin: Option<&'a str>,
     /// This computer's name, for a second copy.
-    pub device: &'a str,
+    device: &'a str,
 }
 
 impl Pass<'_> {
@@ -56,79 +59,74 @@ impl Pass<'_> {
         let moving = all.again.iter();
         all.skipped
             .extend(moving.map(|path| tr!("tui.sync.moving", path = path)));
-        seen(&Status {
-            stage: Stage::Synced,
-            skipped: all.skipped.clone(),
-            ..self.status()
-        });
+        seen(
+            &self
+                .status()
+                .with_stage(Stage::Synced)
+                .with_skipped(all.skipped.clone()),
+        );
         Ok(all)
     }
 
     /// The first word of a pass: looking.
     pub(super) fn status(&self) -> Status {
-        Status {
-            stage: Stage::Syncing,
-            folder: self.folder.at.display().to_string(),
-            ..Status::default()
-        }
+        Status::default()
+            .with_stage(Stage::Syncing)
+            .with_folder(self.folder.at().display().to_string())
     }
 
     fn run(&self, seen: &mut impl FnMut(&Status)) -> Result<Report> {
         let mut base = self.base()?;
-        let local = Local::new(self.folder.at.clone());
+        let local = Local::new(self.folder.at().clone());
         let remote = Remote::new(self.credential, self.pin);
         let there = remote.look(&base)?;
-        if base.cloud != there.cloud {
+        if *base.cloud() != *there.cloud() {
             // Another cloud agreed on nothing yet.
-            base.agreed.clear();
-            base.cloud.clone_from(&there.cloud);
+            base.agreed_mut().clear();
+            base.cloud_mut().clone_from(there.cloud());
         }
         let here = local.scan().map_err(|error| Pass::disk(&error))?;
-        let sides = Sides {
-            here: &here,
-            there: &there.tree,
-            base: &base.agreed,
-        };
+        let sides = Sides::build()
+            .here(&here)
+            .there(there.tree())
+            .base(base.agreed())
+            .done();
         let steps = sides.steps();
         let total = steps.iter().filter(|step| step.counts()).count();
         // Until all of it is done, what is saved must not pass for the whole.
-        base.etag.clear();
+        base.etag_mut().clear();
         let mut report = Report::default();
         report.skipped.extend(
             there
-                .unfit
+                .unfit()
                 .iter()
                 .map(|path| tr!("tui.sync.unfit", path = path)),
         );
-        let mut apply = Apply {
-            local: &local,
-            remote: &remote,
-            here: &here,
-            there: &there.tree,
-            base: &mut base,
-            device: self.device,
-        };
+        let mut apply = Apply::build()
+            .local(&local)
+            .remote(&remote)
+            .here(&here)
+            .there(there.tree())
+            .base(&mut base)
+            .device(self.device)
+            .done();
         for (at, step) in steps.iter().enumerate() {
             let outcome = apply.step(step);
-            self.note(&mut report, step, outcome, apply.base)?;
+            self.note(&mut report, step, outcome, apply.base_mut())?;
             if step.counts() {
-                seen(&Status {
-                    done: report.changed,
-                    total,
-                    ..self.status()
-                });
+                seen(&self.status().with_done(report.changed).with_total(total));
             }
             if at % 50 == 49 {
                 apply
-                    .base
-                    .save(&self.folder.state)
+                    .base()
+                    .save(self.folder.state())
                     .map_err(|error| Pass::disk(&error))?;
             }
         }
         if report.changed == 0 && report.skipped.is_empty() && report.again.is_empty() {
-            base.etag.clone_from(&there.etag);
+            base.etag_mut().clone_from(there.etag());
         }
-        base.save(&self.folder.state)
+        base.save(self.folder.state())
             .map_err(|error| Pass::disk(&error))?;
         Ok(report)
     }
@@ -157,7 +155,7 @@ impl Pass<'_> {
             }
             Err(problem) => {
                 base.doubt(step.path());
-                base.save(&self.folder.state)
+                base.save(self.folder.state())
                     .map_err(|error| Pass::disk(&error))?;
                 return Err(problem);
             }
@@ -169,15 +167,17 @@ impl Pass<'_> {
     /// synced before and is not there now, or is a drive that is not
     /// plugged in, stops here: to go on would empty the cloud.
     fn base(&self) -> Result<Base> {
-        let (at, credential) = (&self.folder.at, self.credential);
-        let base = Base::load(&self.folder.state);
-        if base.anothers(at, &credential.user) {
+        let (at, credential) = (self.folder.at(), self.credential);
+        let base = Base::load(self.folder.state());
+        if base.anothers(at, credential.user()) {
             let said = tr!("tui.sync.person", folder = at.display().to_string());
             return Err(Problem::new("losos::sync::person", said));
         }
-        let same = base.folder == *at && base.user == credential.user && base.url == credential.url;
+        let same = *base.folder() == *at
+            && *base.user() == *credential.user()
+            && *base.url() == *credential.url();
         let mark = at.join(".losos-part-sync");
-        if same && !base.agreed.is_empty() {
+        if same && !base.agreed().is_empty() {
             if !mark.exists() {
                 let said = tr!("tui.sync.gone", folder = at.display().to_string());
                 return Err(Problem::new("losos::sync::gone", said).help(tr!("tui.sync.goneHelp")));
@@ -187,8 +187,8 @@ impl Pass<'_> {
         fs::create_dir_all(at).map_err(|error| Pass::disk(&error))?;
         Local::mark(&mark).map_err(|error| Pass::disk(&error))?;
         // Whose files these are is known before the first of them comes.
-        let base = base.turned(&credential.url, &credential.user, at);
-        base.save(&self.folder.state)
+        let base = base.turned(credential.url(), credential.user(), at);
+        base.save(self.folder.state())
             .map_err(|error| Pass::disk(&error))?;
         Ok(base)
     }

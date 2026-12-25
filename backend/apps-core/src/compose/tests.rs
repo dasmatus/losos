@@ -10,12 +10,12 @@ mod labels;
 mod shares;
 
 fn ctx() -> ShapeCtx {
-    ShapeCtx {
-        release: "board".into(),
-        run_as: RunAs::Notshared,
-        reserved: vec![8082, 3000],
-        taken: vec![(9000, "other".into())],
-    }
+    ShapeCtx::build()
+        .release("board".into())
+        .run_as(RunAs::Notshared)
+        .reserved(vec![8082, 3000])
+        .taken(vec![(9000, "other".into())])
+        .done()
 }
 
 fn compose(doc: Value) -> Result<Project, Refusal> {
@@ -54,7 +54,7 @@ fn a_compose_service_runs_on_the_host_network_as_notshared_and_nothing_more() {
         "volumes": { "data": {} },
     }))
     .unwrap();
-    let web = &p.compose["services"]["web"];
+    let web = &p.compose()["services"]["web"];
     assert_eq!(web["user"], "1000:1000");
     assert_eq!(web["cap_drop"], json!(["ALL"]));
     assert_eq!(web["extra_hosts"], json!(["web:127.0.0.1", "db:127.0.0.1"]));
@@ -72,13 +72,13 @@ fn a_compose_service_runs_on_the_host_network_as_notshared_and_nothing_more() {
             { "type": "volume", "target": "/tmp/cache" },
         ])
     );
-    let db = &p.compose["services"]["db"];
+    let db = &p.compose()["services"]["db"];
     assert_eq!(db["restart"], "always");
     assert_eq!(db["environment"], json!({ "POSTGRES_PASSWORD": "secret" }));
-    assert_eq!(p.listeners.len(), 2);
-    assert_eq!(p.dirs, vec!["/home/notshared/data/apps/board/data"]);
-    assert_eq!(p.ports, vec![5432, 8080]);
-    assert_eq!(p.primary, Some(8080));
+    assert_eq!(p.listeners().len(), 2);
+    assert_eq!(*p.dirs(), vec!["/home/notshared/data/apps/board/data"]);
+    assert_eq!(*p.ports(), vec![5432, 8080]);
+    assert_eq!(p.primary(), Some(8080));
 }
 
 #[test]
@@ -88,9 +88,9 @@ fn the_box_picks_the_web_port_when_the_app_names_none() {
         "ui": { "image": "b", "ports": [{ "target": 8443, "published": 443 }, "5353:5353/udp"] },
     }}))
     .unwrap();
-    assert_eq!(p.ports, vec![7000, 8443]);
+    assert_eq!(*p.ports(), vec![7000, 8443]);
     // A service called ui or web is the one with the page.
-    assert_eq!(p.primary, Some(8443));
+    assert_eq!(p.primary(), Some(8443));
 }
 
 #[test]
@@ -133,20 +133,20 @@ fn what_reaches_past_the_rules_refuses_with_the_service_named() {
         ),
     ] {
         let e = compose(json!({ "services": { "web": svc } })).unwrap_err();
-        assert!(e.0.contains(why), "{why}: {e}");
+        assert!(e.value().contains(why), "{why}: {e}");
     }
     let e = compose(json!({ "services": {}, "include": ["x.yaml"] })).unwrap_err();
-    assert!(e.0.contains("include"), "{e}");
+    assert!(e.value().contains("include"), "{e}");
     let e = compose(
         json!({ "services": { "w": { "image": "a" } }, "volumes": { "v": { "external": true } } }),
     )
     .unwrap_err();
-    assert!(e.0.contains("outside the app"), "{e}");
+    assert!(e.value().contains("outside the app"), "{e}");
     let e = compose(
         json!({ "x-losos": { "images": ["/home/x.tar"] }, "services": { "w": { "image": "a" } } }),
     )
     .unwrap_err();
-    assert!(e.0.contains("Nix store"), "{e}");
+    assert!(e.value().contains("Nix store"), "{e}");
 }
 
 #[test]
@@ -156,7 +156,7 @@ fn nix_built_images_are_listed_for_loading() {
         "services": { "w": { "image": "losos.local/board:1" } },
     }))
     .unwrap();
-    assert_eq!(p.images, vec!["/nix/store/abc-board.tar.gz"]);
+    assert_eq!(*p.images(), vec!["/nix/store/abc-board.tar.gz"]);
 }
 
 #[test]
@@ -164,7 +164,7 @@ fn a_service_name_has_room_beside_the_stacks() {
     let named = |name: &str| compose(json!({ "services": { name: { "image": "a" } } }));
     assert!(named(&"w".repeat(53)).is_ok());
     let e = named(&"w".repeat(54)).unwrap_err();
-    assert!(e.0.contains("53 characters"), "{e}");
+    assert!(e.value().contains("53 characters"), "{e}");
 }
 
 #[test]
@@ -174,5 +174,5 @@ fn a_page_port_no_service_lists_makes_every_service_a_listener() {
         "services": { "one": { "image": "a" }, "two": { "image": "b", "expose": [7000] } },
     }))
     .unwrap();
-    assert_eq!(p.listeners.len(), 2);
+    assert_eq!(p.listeners().len(), 2);
 }

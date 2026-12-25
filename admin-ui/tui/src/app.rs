@@ -8,6 +8,7 @@
 //! - [`Client::hosts`]: every host the keychain holds.
 //! Sign-in is `losos auth login`, run by [`Program`].
 
+use super::vault::HostRecord;
 use std::net::SocketAddr;
 use std::sync::Arc;
 use std::time::Duration;
@@ -15,19 +16,18 @@ use std::time::Duration;
 use serde::Serialize;
 
 use crate::discover::{self, Found};
-use crate::envelope::unreachable;
-use crate::http::{Http, HttpError, Trust};
 use crate::keychain::Keychain;
 use crate::problem::{Problem, Result};
 use crate::tr;
 use crate::vault::{normalize_url, HostKind, Vault};
 
+mod check;
 mod pin;
 mod program;
 mod running;
 mod session;
 mod syncing;
-#[cfg(all(test, unix))]
+#[cfg(test)]
 mod tests;
 pub use pin::Pin;
 pub use program::Program;
@@ -35,33 +35,35 @@ pub use running::{Running, Stop};
 pub use syncing::{Kept, Phone, Syncing, Window};
 
 /// One host the keychain holds.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, losos_fields::Fields)]
+#[fields(get(url, signed_in, pinned), copy(kind), new)]
 #[serde(rename_all = "camelCase")]
 pub struct Host {
-    pub url: String,
-    pub kind: HostKind,
+    url: String,
+    kind: HostKind,
     /// A box with a `LosOS` Login session in the keychain, from this app or
     /// the terminal client.
-    pub signed_in: bool,
+    signed_in: bool,
     /// The pinned certificate's SHA-256, hex, for a self-signed box.
-    pub pinned: Option<String>,
+    pinned: Option<String>,
 }
 
 /// What a box showed before any sign-in.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, losos_fields::Fields)]
+#[fields(get(url, certificate, pinned), set(pinned, changed), take(certificate))]
 #[serde(rename_all = "camelCase")]
 pub struct Probe {
     /// The address as the keychain spells it.
-    pub url: String,
+    url: String,
     /// The certificate's SHA-256, hex, when no public authority vouches
     /// for it. The person confirms this one before signing in.
-    pub certificate: Option<String>,
+    certificate: Option<String>,
     /// The certificate pinned at an earlier sign-in, if any.
-    pub pinned: Option<String>,
+    pinned: Option<String>,
     /// The box shows another certificate than the pinned one.
-    pub changed: bool,
+    changed: bool,
     #[serde(skip)]
-    pub certificate_der: Option<Vec<u8>>,
+    certificate_der: Option<Vec<u8>>,
 }
 
 /// The app's handle on the keychain and the boxes in it.
@@ -86,7 +88,7 @@ impl Client {
     /// When the mDNS socket cannot be opened.
     pub fn discover(&self, window_ms: u64) -> Result<Vec<Found>> {
         let window = Duration::from_millis(window_ms.clamp(500, 5_000));
-        self.unsaved(discover::browse(window))
+        self.unsaved(discover::Browse::browse(window))
     }
 
     /// [`Client::discover`] asking `target` instead of the mDNS group, for
@@ -95,7 +97,7 @@ impl Client {
     /// When the socket cannot be opened.
     pub fn discover_at(&self, target: SocketAddr, window_ms: u64) -> Result<Vec<Found>> {
         let window = Duration::from_millis(window_ms.clamp(50, 5_000));
-        let found = discover::browse_at(target, window).unwrap_or_default();
+        let found = discover::Browse::browse_at(target, window).unwrap_or_default();
         self.unsaved(found)
     }
 
@@ -104,11 +106,11 @@ impl Client {
             .vault()
             .list_hosts()?
             .into_iter()
-            .map(|h| h.url)
+            .map(HostRecord::into_url)
             .collect();
         Ok(found
             .into_iter()
-            .filter(|f| normalize_url(&f.url).is_ok_and(|u| !saved.contains(&u)))
+            .filter(|f| normalize_url(f.url()).is_ok_and(|u| !saved.contains(&u)))
             .collect())
     }
 
@@ -122,75 +124,11 @@ impl Client {
             .into_iter()
             .map(|h| Host {
                 signed_in: h.login_session(),
-                url: h.url,
-                kind: h.kind,
-                pinned: h.tls_pin,
+                url: h.url().clone(),
+                kind: h.kind(),
+                pinned: h.into_tls_pin(),
             })
             .collect())
-    }
-
-    /// Reach the box anonymously and learn its certificate. Sends no token.
-    /// # Errors
-    /// When the address is not a URL or the box cannot be reached.
-    pub fn probe(&self, raw: &str) -> Result<Probe> {
-        let url = parse(raw)?;
-        let http = Http::new(Trust::FirstUse);
-        http.get(&format!("{url}/api/health"), "application/json")
-            .map_err(|e| match e {
-                HttpError::Unreachable(detail) | HttpError::NoConnection(detail) => Problem::new(
-                    "losos::unreachable",
-                    tr!("tui.login.unreachable", url = &url, detail = detail),
-                ),
-                other @ HttpError::CertificateChanged => unreachable(&url, other),
-            })?;
-        let certificate = http.taken_certificate();
-        let certificate_der = if certificate.is_some() {
-            http.taken_certificate_der()
-        } else {
-            None
-        };
-        let pinned = self.vault().get_host(&url)?.and_then(|h| h.tls_pin);
-        let changed =
-            matches!((&pinned, &certificate), (Some(old), Some(new)) if !Pin::same(old, new));
-        Ok(Probe {
-            url,
-            certificate,
-            pinned,
-            changed,
-            certificate_der,
-        })
-    }
-
-    /// The guard the app runs before it opens a box's web UI; a confirmed
-    /// certificate is the caller's to remember.
-    /// # Errors
-    /// When the box cannot be reached or its certificate changed.
-    pub fn check(&self, raw: &str, accepted: Option<&str>) -> Result<Probe> {
-        let probe = self.probe(raw)?;
-        let url = probe.url.clone();
-        if probe.changed {
-            return Err(Problem::new(
-                "losos::certificate_changed",
-                tr!("tui.login.certChanged2", url = &url),
-            )
-            .help(tr!("tui.login.changed4", url = &url))
-            .exit(2));
-        }
-        if let Some(pin) = probe.certificate.as_deref() {
-            let pinned = probe
-                .pinned
-                .as_deref()
-                .is_some_and(|old| Pin::same(old, pin));
-            let confirmed = accepted.is_some_and(|said| Pin::same(said, pin));
-            if !pinned && !confirmed {
-                return Err(Problem::new(
-                    "losos::certificate_unconfirmed",
-                    tr!("tui.app.confirmCertificate", url = &url),
-                )
-                .exit(2));
-            }
-        }
-        Ok(probe)
     }
 }
 

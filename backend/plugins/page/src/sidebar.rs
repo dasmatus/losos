@@ -11,8 +11,10 @@ use crate::ui::icon;
 use alloc::{format, string::ToString};
 
 /// The frame's sidebar, drawn beside the page or in the phone's sheet.
+#[derive(losos_fields::Fields)]
+#[fields(new)]
 pub struct Sidebar<'f, 'a> {
-    pub frame: &'f Frame<'a>,
+    frame: &'f Frame<'a>,
 }
 
 impl Sidebar<'_, '_> {
@@ -20,7 +22,7 @@ impl Sidebar<'_, '_> {
     #[must_use]
     pub fn beside(&self, main: Html) -> Html {
         let f = self.frame;
-        let rail = f.prefs.rail;
+        let rail = f.prefs().rail();
         el("div")
             .attr("data-slot", "sidebar-wrapper")
             .attr("data-shell-body", "")
@@ -32,9 +34,9 @@ impl Sidebar<'_, '_> {
                     .attr("data-collapsible", if rail { "icon" } else { "" })
                     .attr_opt(
                         "data-moved",
-                        f.rail_moved.then_some(if rail { "in" } else { "out" }),
+                        f.rail_moved().then_some(if rail { "in" } else { "out" }),
                     )
-                    .attr("aria-label", &f.m.t("shell.nav.label"))
+                    .attr("aria-label", &f.m().t("shell.nav.label"))
                     .class("group/sidebar sticky top-0 flex h-dvh w-(--sidebar-width) shrink-0 flex-col self-start border-r border-line bg-sunk transition-[width] duration-200 ease-out data-[collapsible=icon]:w-(--sidebar-width-icon) max-md:hidden")
                     .child(self.header())
                     .child(shell::menu_list(f, "d", rail))
@@ -52,15 +54,15 @@ impl Sidebar<'_, '_> {
     /// and the button that narrows the panel to a rail.
     fn header(&self) -> Html {
         let f = self.frame;
-        let m = f.m;
-        let rail = f.prefs.rail;
+        let m = f.m();
+        let rail = f.prefs().rail();
         let label = m.t(if rail {
             "shell.nav.expand"
         } else {
             "shell.nav.collapse"
         });
         let name = f
-            .box_name
+            .box_name()
             .map_or_else(|| m.t("home.header.thisBox"), str::to_string);
         let word = m.t("home.header.answering");
         let tip = if rail {
@@ -82,7 +84,7 @@ impl Sidebar<'_, '_> {
                             .class("inline-flex shrink-0 rounded-full focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent")
                             .child(
                                 el("img")
-                                    .attr("src", &f.assets.logo)
+                                    .attr("src", f.assets().logo())
                                     .attr("alt", "LosOS")
                                     .attr("width", "32")
                                     .attr("height", "32")
@@ -156,8 +158,12 @@ impl Sidebar<'_, '_> {
                 el("div")
                     .attr("data-testid", "sidebar-account-footer")
                     .class("flex flex-row items-center gap-1 group-data-[collapsible=icon]/sidebar:flex-col-reverse")
-                    .child(match f.person {
-                        Some(p) => PersonMenu { frame: f, person: p, full: true }.render(),
+                    .child(match f.person() {
+                        Some(p) => PersonMenu::build()
+.frame(f)
+.person(p)
+.full(true)
+.done().render(),
                         None => shell::display_menu(f),
                     }),
             )

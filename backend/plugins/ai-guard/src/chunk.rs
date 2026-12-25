@@ -4,14 +4,15 @@ use alloc::string::{String, ToString};
 use serde_json::Value;
 
 /// What one line carried.
-#[derive(Debug, Clone, PartialEq, Eq, Default)]
+#[derive(Debug, Clone, PartialEq, Eq, Default, losos_fields::Fields)]
+#[fields(get, with(text, thinking, done))]
 pub struct Chunk {
     /// A piece of the answer.
-    pub text: String,
+    text: String,
     /// A piece of the reasoning before it.
-    pub thinking: String,
-    pub done: bool,
-    pub error: Option<String>,
+    thinking: String,
+    done: bool,
+    error: Option<String>,
 }
 
 impl Chunk {

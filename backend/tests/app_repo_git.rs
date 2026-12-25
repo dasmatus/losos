@@ -65,7 +65,7 @@ fn start(state: &Path) -> (u16, Server) {
 
 /// Asks LosOS Repos for one field over GraphQL; status and value.
 fn ask(port: u16, field: &str, token: &str, given: Value) -> (u16, Value) {
-    let question = Question { field, given };
+    let question = Question::new(field, given);
     let body = question.body();
 
     let mut req = format!(
@@ -133,13 +133,13 @@ fn an_app_lives_in_a_private_repository_and_takes_what_its_owner_pushes() {
     // A save commits; the sync makes the repository and pushes.
     cmd_put(
         &mut l,
-        &Draft {
-            id: None,
-            name: "Chores".into(),
-            summary: Some("Who does what.".into()),
-            prompt: Some("a chore list for the kids".into()),
-            source: SOURCE.into(),
-        },
+        &Draft::build()
+            .id(None)
+            .name("Chores".into())
+            .summary(Some("Who does what.".into()))
+            .prompt(Some("a chore list for the kids".into()))
+            .source(SOURCE.into())
+            .done(),
     )
     .unwrap();
     let out = cmd_sync(&mut l).unwrap();
@@ -168,19 +168,19 @@ fn an_app_lives_in_a_private_repository_and_takes_what_its_owner_pushes() {
     let out = cmd_sync(&mut l).unwrap();
     assert_eq!(out["apps"][0]["repo"]["state"], "synced", "{out}");
     let apps = l.load_user_apps().unwrap();
-    assert_eq!(apps.apps[0].source, changed);
-    assert!(apps.apps[0].code.contains("House jobs"));
+    assert_eq!(*apps.apps()[0].source(), changed);
+    assert!(apps.apps()[0].code().contains("House jobs"));
 
     // A save on the box after that keeps the owner's file.
     cmd_put(
         &mut l,
-        &Draft {
-            id: Some("u1".into()),
-            name: "Chores".into(),
-            summary: None,
-            prompt: None,
-            source: SOURCE.into(),
-        },
+        &Draft::build()
+            .id(Some("u1".into()))
+            .name("Chores".into())
+            .summary(None)
+            .prompt(None)
+            .source(SOURCE.into())
+            .done(),
     )
     .unwrap();
     cmd_sync(&mut l).unwrap();
@@ -200,7 +200,7 @@ fn an_app_lives_in_a_private_repository_and_takes_what_its_owner_pushes() {
         .as_str()
         .unwrap()
         .contains("does not compile"));
-    assert_eq!(l.load_user_apps().unwrap().apps[0].source, SOURCE);
+    assert_eq!(*l.load_user_apps().unwrap().apps()[0].source(), SOURCE);
     git(&clone, &["pull", "-q", "--ff-only"]);
     assert_eq!(
         git(&clone, &["log", "-1", "--format=%s"]),
@@ -209,5 +209,5 @@ fn an_app_lives_in_a_private_repository_and_takes_what_its_owner_pushes() {
     assert_eq!(read(&clone.join("app.jsx")), SOURCE);
 
     // The box's copy is a bare repository beside the list.
-    assert!(l.paths.app_repo_dir("u1").join("HEAD").exists());
+    assert!(l.paths().app_repo_dir("u1").join("HEAD").exists());
 }

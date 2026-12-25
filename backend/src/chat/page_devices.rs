@@ -1,5 +1,6 @@
 //! The list of the devices LosOS Chat's pages hold, on disk.
 
+use losos_people_core::person::Listed;
 use std::path::Path;
 
 use losos_chat_core::chat::DeviceList;
@@ -45,14 +46,14 @@ impl Inner {
         }
         let service = self.service()?;
         let everyone = people.list().map_err(|_| ChatError::NotUp)?;
-        let list = service.devices_of_all(everyone.into_iter().map(|person| person.name))?;
+        let list = service.devices_of_all(everyone.into_iter().map(Listed::into_name))?;
         self.write_page_devices(&list)?;
         *devices = Some(PageDevices::Listed(list));
         Ok(())
     }
 
     fn read_page_devices(&self) -> PageDevices {
-        let Some(path) = &self.config.page_devices else {
+        let Some(path) = self.config.page_devices() else {
             return PageDevices::Listed(DeviceList::default());
         };
         let read = std::fs::read(path)
@@ -70,7 +71,7 @@ impl Inner {
     }
 
     fn write_page_devices(&self, list: &DeviceList) -> Result<(), ChatError> {
-        let Some(path) = &self.config.page_devices else {
+        let Some(path) = self.config.page_devices() else {
             return Ok(());
         };
         Self::replace(path, list).map_err(|error| {

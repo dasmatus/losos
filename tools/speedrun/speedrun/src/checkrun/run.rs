@@ -23,59 +23,63 @@ impl Repo {
         force: bool,
     ) -> Result<()> {
         let snap = self.ensure_snapshot(store, jobs)?;
-        let changed: Vec<String> = if all || snap.head.is_none() {
-            snap.files.keys().cloned().collect()
+        let changed: Vec<String> = if all || snap.head().is_none() {
+            snap.files().keys().cloned().collect()
         } else {
             store
                 .snapshot_changes(&snap)?
                 .into_iter()
-                .map(|c| c.path)
+                .map(|c| c.path().clone())
                 .collect()
         };
         if changed.is_empty() {
             out!("no relevant checks for 0 changed file(s)");
             return Ok(());
         }
-        let planned = (self.gather_signals(&snap.files)).detect(&changed);
+        let planned = (self.gather_signals(snap.files())).detect(&changed);
         if planned.is_empty() {
             out!("no relevant checks for {} changed file(s)", changed.len());
             return Ok(());
         }
         for j in &planned {
-            info!(check = %j.id, program = %j.program, reason = %j.reason, "planned");
+            info!(check = %j.id(), program = %j.program(), reason = %j.reason(), "planned");
         }
-        let (versions, rustc_id) = self.root.probe_versions(&planned);
+        let (versions, rustc_id) = self.root().probe_versions(&planned);
 
         let mut legacy: Option<BTreeMap<String, CacheEntry>> = None;
         let mut results: Vec<JobResult> = Vec::new();
         let mut pending: Vec<Pending> = Vec::new();
         for (index, job) in planned.iter().enumerate() {
-            let relevant = job.relevant_files(&changed, &snap.files);
-            let version = versions.get(&job.program).map_or("", String::as_str);
-            let key = job.cache_key(&relevant, &snap.files, version);
+            let relevant = job.relevant_files(&changed, snap.files());
+            let version = versions.get(job.program()).map_or("", String::as_str);
+            let key = job.cache_key(&relevant, snap.files(), version);
             if job.cacheable() && !force && self.cache_hit(&key, &mut legacy) {
-                results.push(JobResult {
-                    index,
-                    outcome: Outcome::Cached,
-                    millis: 0,
-                    key,
-                    expected: Vec::new(),
-                });
+                results.push(
+                    JobResult::build()
+                        .index(index)
+                        .outcome(Outcome::Cached)
+                        .millis(0)
+                        .key(key)
+                        .expected(Vec::new())
+                        .done(),
+                );
             } else {
-                pending.push(Pending {
-                    index,
-                    job: job.clone(),
-                    key,
-                    target: self.cargo_target_dir(job, &rustc_id),
-                    expected: snap.expected_blobs(&relevant),
-                });
+                pending.push(
+                    Pending::build()
+                        .index(index)
+                        .job(job.clone())
+                        .key(key)
+                        .target(self.cargo_target_dir(job, &rustc_id))
+                        .expected(snap.expected_blobs(&relevant))
+                        .done(),
+                );
             }
         }
         if !pending.is_empty() {
             results.extend(self.run_all(&pending, jobs, ("sccache").on_path()));
             self.persist_results(&planned, &results);
         }
-        results.sort_by_key(|r| r.index);
+        results.sort_by_key(JobResult::index);
         self.report_check(&planned, &results)
     }
 
@@ -85,12 +89,12 @@ impl Repo {
         let outputs = self.outputs_dir();
         let mut failed: Vec<String> = Vec::new();
         for r in results {
-            let job = &planned[r.index];
-            match &r.outcome {
-                Outcome::Passed(_) => out!("✓ {} ({} ms)", job.id, r.millis),
+            let job = &planned[r.index()];
+            match r.outcome() {
+                Outcome::Passed(_) => out!("✓ {} ({} ms)", job.id(), r.millis()),
                 Outcome::Cached => {
-                    out!("↷ {} (cached)", job.id);
-                    if let Ok(text) = fs::read_to_string(outputs.join(format!("{}.log", r.key))) {
+                    out!("↷ {} (cached)", job.id());
+                    if let Ok(text) = fs::read_to_string(outputs.join(format!("{}.log", r.key()))) {
                         let text = text.trim_end();
                         if !text.is_empty() {
                             out!("{text}");
@@ -98,12 +102,12 @@ impl Repo {
                     }
                 }
                 Outcome::Skipped(why) => {
-                    out!("- {} skipped: {why}", job.id);
-                    tracing::warn!(check = %job.id, "{why}");
+                    out!("- {} skipped: {why}", job.id());
+                    tracing::warn!(check = %job.id(), "{why}");
                 }
                 Outcome::Failed(detail) => {
-                    out!("✗ {} ({} ms)", job.id, r.millis);
-                    failed.push(format!("{}:\n{detail}", job.id));
+                    out!("✗ {} ({} ms)", job.id(), r.millis());
+                    failed.push(format!("{}:\n{detail}", job.id()));
                 }
             }
         }
@@ -124,8 +128,8 @@ impl Snapshot {
         relevant
             .iter()
             .filter_map(|path| {
-                let (_, id): &(Mode, ObjectId) = self.files.get(path)?;
-                Some((path.clone(), *id, self.stats.get(path).cloned()))
+                let (_, id): &(Mode, ObjectId) = self.files().get(path)?;
+                Some((path.clone(), *id, self.stats().get(path).cloned()))
             })
             .collect()
     }

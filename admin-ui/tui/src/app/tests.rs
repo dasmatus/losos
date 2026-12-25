@@ -1,6 +1,8 @@
 //! Finding, downloading and running `losos` for the app, against scripts
 //! that stand in for it.
 
+#![cfg(unix)]
+
 use std::path::Path;
 
 use sha2::{Digest, Sha256};
@@ -14,11 +16,11 @@ struct Fake;
 
 impl Fake {
     fn machine() -> Machine {
-        Machine {
-            os: "linux".into(),
-            arch: "x86_64".into(),
-            key: None,
-        }
+        Machine::build()
+            .os("linux".into())
+            .arch("x86_64".into())
+            .key(None)
+            .done()
     }
 
     /// A `losos` that knows `auth` and answers with two events and a stray line.
@@ -105,7 +107,7 @@ fn a_download_that_is_not_the_published_file_is_not_kept() {
     let home = tempfile::tempdir().unwrap();
     let api = Fake::release(Fake::current(), "something else");
     let problem = Program::download(&api, home.path(), &Fake::machine()).unwrap_err();
-    assert_eq!(problem.code, "losos::self_update::sha256");
+    assert_eq!(problem.code(), "losos::self_update::sha256");
     assert!(!Program::home(home.path()).exists());
 }
 
@@ -114,8 +116,8 @@ fn a_release_without_auth_says_so() {
     let home = tempfile::tempdir().unwrap();
     let api = Fake::release(Fake::old(), Fake::old());
     let problem = Program::download(&api, home.path(), &Fake::machine()).unwrap_err();
-    assert_eq!(problem.code, "losos::app::too_old");
-    assert!(problem.message.contains("v9.9.9"));
+    assert_eq!(problem.code(), "losos::app::too_old");
+    assert!(problem.message().contains("v9.9.9"));
 }
 
 #[test]

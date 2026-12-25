@@ -59,14 +59,14 @@ fn secret_of(uri: &str) -> Vec<u8> {
 async fn a_person_with_an_app_is_asked_for_its_code_on_the_page() {
     let dir = tempfile::tempdir().expect("dir");
     let eva = Eva::on(&dir, &[]);
-    let s = eva.service;
+    let s = eva.service();
     let app = init_service(
         App::new()
             .configure(|c| Route::register(c, s.clone()))
             .configure(|c| SignInPage::register(c, Assets::default())),
     )
     .await;
-    let login = format!("username=eva&password={}&rd=%2Fcloud%2F", eva.password);
+    let login = format!("username=eva&password={}&rd=%2Fcloud%2F", eva.password());
     let signed = call_service(&app, form("/auth/", "", &login).to_request()).await;
     let cookie = header(&signed, "set-cookie")
         .split(';')
@@ -79,7 +79,7 @@ async fn a_person_with_an_app_is_asked_for_its_code_on_the_page() {
         "no factor yet: straight on"
     );
 
-    let elevate = json!({ "password": eva.password });
+    let elevate = json!({ "password": eva.password() });
     let req = on_box(
         TestRequest::post().uri("/auth/api/user/session/elevation"),
         &cookie,

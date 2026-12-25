@@ -14,13 +14,17 @@ impl Frame<'_> {
     #[must_use]
     pub fn document(&self, body: &Html) -> Html {
         let frame = self;
-        let (locale, theme, title, assets) =
-            (frame.m.locale, frame.prefs.theme, frame.title, frame.assets);
-        let accent = frame.person.and_then(|p| p.page_accent.as_deref());
+        let (locale, theme, title, assets) = (
+            frame.m().locale(),
+            frame.prefs().theme(),
+            frame.title(),
+            frame.assets(),
+        );
+        let accent = frame.person().and_then(|p| p.page_accent().as_deref());
         let mut head = Html::trusted(
             "<meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width, initial-scale=1, viewport-fit=cover\"><meta name=\"color-scheme\" content=\"light dark\"><meta name=\"referrer\" content=\"same-origin\">",
         );
-        if let Some(seconds) = frame.refresh {
+        if let Some(seconds) = frame.refresh() {
             head.push(
                 el("meta")
                     .attr("http-equiv", "refresh")
@@ -28,15 +32,15 @@ impl Frame<'_> {
             );
         }
         head.push(el("title").text(title));
-        if !assets.logo.is_empty() {
+        if !assets.logo().is_empty() {
             head.push(
                 el("link")
                     .attr("rel", "icon")
                     .attr("type", "image/png")
-                    .attr("href", &assets.logo),
+                    .attr("href", assets.logo()),
             );
         }
-        for sheet in &assets.styles {
+        for sheet in assets.styles() {
             head.push(el("link").attr("rel", "stylesheet").attr("href", sheet));
         }
         let theme_attr = match theme {
@@ -45,7 +49,7 @@ impl Frame<'_> {
         };
         // Page names are lowercase words joined by dots (blocks.json).
         let page_attr = frame
-            .page
+            .page()
             .filter(|p| {
                 p.chars()
                     .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '.')

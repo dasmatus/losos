@@ -40,7 +40,7 @@ impl<Port: Link> Writer<Port> {
         if self.is_over() {
             return;
         }
-        let volume = self.claim.get();
+        let volume = self.claim().get();
         self.ask_all(&Request::Renew { volume }).await;
     }
 
@@ -49,13 +49,13 @@ impl<Port: Link> Writer<Port> {
     pub async fn release(&self) {
         self.give_up();
         // A commit still being sent ends first.
-        drop(self.inner.read().await);
-        let volume = self.claim.get();
+        drop(self.inner().read().await);
+        let volume = self.claim().get();
         self.ask_all(&Request::Release { volume }).await;
     }
 
     async fn ask_all(&self, asked: &Request) {
-        let asks = self.ports.iter().map(|port| port.ask_soon(asked.clone()));
+        let asks = self.ports().iter().map(|port| port.ask_soon(asked.clone()));
         join_all(asks).await;
     }
 }

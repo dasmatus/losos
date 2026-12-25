@@ -12,31 +12,32 @@ use serde_json::{json, Value};
 /// One entry of a plan, for one object type. A value `{"$ref":
 /// ["x:Domain", "name", "box.home.arpa"]}` stands for the id of that
 /// object, found or made by an earlier entry.
-#[derive(Debug, Clone, Deserialize, PartialEq)]
+#[derive(Debug, Clone, Deserialize, PartialEq, losos_fields::Fields)]
+#[fields(get, edit(items))]
 #[serde(deny_unknown_fields)]
 pub struct Entry {
     /// The object type, `x:NetworkListener` and so on.
     #[serde(rename = "type")]
-    pub kind: String,
+    kind: String,
     /// The one object of the type; `value` holds what to set.
     #[serde(default)]
-    pub singleton: bool,
+    singleton: bool,
     /// The singleton's properties.
     #[serde(default)]
-    pub value: Option<Value>,
+    value: Option<Value>,
     /// The property that names an item.
     #[serde(default)]
-    pub key: Option<String>,
+    key: Option<String>,
     /// Objects found by their `key`, made when missing and changed where
     /// they differ.
     #[serde(default)]
-    pub items: Vec<Value>,
+    items: Vec<Value>,
     /// Destroy every object of the type the items do not name.
     #[serde(default)]
-    pub only: bool,
+    only: bool,
     /// Properties every existing object gets.
     #[serde(default)]
-    pub all: Option<Value>,
+    all: Option<Value>,
 }
 
 impl Entry {
@@ -91,10 +92,11 @@ impl Entry {
 }
 
 /// A plan as `modules/mail.nix` writes it.
-#[derive(Debug, Clone, Deserialize, PartialEq)]
+#[derive(Debug, Clone, Deserialize, PartialEq, losos_fields::Fields)]
+#[fields(get, edit)]
 #[serde(deny_unknown_fields)]
 pub struct Plan {
-    pub entries: Vec<Entry>,
+    entries: Vec<Entry>,
 }
 
 impl Plan {

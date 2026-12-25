@@ -7,16 +7,17 @@ use losos_plugin::{http, Config, Log};
 use serde_json::Value;
 
 /// One such request.
-#[derive(Debug, Clone, Default)]
+#[derive(Debug, Clone, Default, losos_fields::Fields)]
+#[fields(get, with(method, path, key), build)]
 pub struct Direct<'a> {
-    pub method: &'a str,
-    pub path: &'a str,
+    method: &'a str,
+    path: &'a str,
     /// The spare key, when it is asked with it.
-    pub key: Option<&'a str>,
+    key: Option<&'a str>,
     /// Whose browser this is for: lososd checks the claim's `Host` and
     /// `Origin` itself, so it is given the browser's own.
-    pub from: Option<&'a Forwarded>,
-    pub body: Option<&'a Value>,
+    from: Option<&'a Forwarded>,
+    body: Option<&'a Value>,
 }
 
 /// How long a claim may take: it makes the owner's account.

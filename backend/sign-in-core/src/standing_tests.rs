@@ -13,27 +13,18 @@ impl Case {
     }
 
     fn rules(two_factor: bool, password_days: u32) -> Rules {
-        Rules {
-            two_factor,
-            password_days,
-        }
+        Rules::new(two_factor, password_days)
     }
 
     fn app() -> Factors {
-        Factors {
-            app: true,
-            ..Factors::default()
-        }
+        Factors::default().with_app(true)
     }
 }
 
 #[test]
 fn the_rules_hold_people_to_their_account() {
     let none = Factors::default();
-    let key = Factors {
-        passkeys: vec!["laptop".into()],
-        ..Factors::default()
-    };
+    let key = Factors::default().with_passkeys(vec!["laptop".into()]);
     let off = Rules::default();
     assert_eq!(off.reasons(&none, 0, Case::days(10)), [] as [Reason; 0]);
     let two = Case::rules(true, 0);

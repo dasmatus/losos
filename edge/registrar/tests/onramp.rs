@@ -8,7 +8,10 @@
 //! move an order.
 
 pub mod common;
+#[path = "onramp/encoding.rs"]
+mod encoding;
 
+use encoding::{b64, b64_decode};
 use std::collections::BTreeMap;
 use std::sync::Arc;
 use tokio::sync::Mutex;
@@ -30,38 +33,6 @@ const CLIENT_ID: &str = "losos-test-partner";
 const ACCESS_TOKEN: &str = "test-sign-access-token";
 const WALLET: &str = "0xF39Fd6e51aad88F6F4ce6aB8827279cffFb92266";
 const TX: &str = "0x5c504ed432cb51138bcf09aa5e8a410dd4a1e204ef84bfed1be16dfba1b22060";
-
-fn b64(bytes: &[u8]) -> String {
-    const T: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
-    let mut out = String::new();
-    for c in bytes.chunks(3) {
-        let n = (u32::from(c[0]) << 16)
-            | (u32::from(*c.get(1).unwrap_or(&0)) << 8)
-            | u32::from(*c.get(2).unwrap_or(&0));
-        for i in 0..4 {
-            out.push(if i <= c.len() {
-                T[((n >> (18 - 6 * i)) & 63) as usize] as char
-            } else {
-                '='
-            });
-        }
-    }
-    out
-}
-
-fn b64_decode(text: &str) -> Vec<u8> {
-    const T: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
-    let (mut acc, mut bits, mut out) = (0u32, 0, Vec::new());
-    for c in text.trim_end_matches('=').bytes() {
-        acc = (acc << 6) | u32::try_from(T.iter().position(|t| *t == c).expect("base64")).unwrap();
-        bits += 6;
-        if bits >= 8 {
-            bits -= 8;
-            out.push((acc >> bits).to_le_bytes()[0]);
-        }
-    }
-    out
-}
 
 /// An RSA key as an operator makes one: PKCS#8 DER, and the public half as
 /// `SubjectPublicKeyInfo` DER.
@@ -208,15 +179,18 @@ async fn start(tag: &str) -> Fixture {
             format!("{ACCESS_TOKEN}\n"),
         )
         .unwrap();
-        opts.onramp = Some(OnrampOpts {
-            api_url,
-            client_id: CLIENT_ID.to_string(),
-            key_file: dir.path_str("binance-connect-key"),
-            token_file: dir.path_str("binance-connect-token"),
-            webhook_key: losos_registrar::onramp::parse_public_key(&b64(&binance_spki))
-                .expect("spki"),
-            state_file: dir.path_str("onramp.json"),
-        });
+        opts.set_onramp(Some(
+            OnrampOpts::build()
+                .api_url(api_url)
+                .client_id(CLIENT_ID.to_string())
+                .key_file(dir.path_str("binance-connect-key"))
+                .token_file(dir.path_str("binance-connect-token"))
+                .webhook_key(
+                    losos_registrar::onramp::parse_public_key(&b64(&binance_spki)).expect("spki"),
+                )
+                .state_file(dir.path_str("onramp.json"))
+                .done(),
+        ));
     })
     .await;
     Fixture {
@@ -254,8 +228,8 @@ async fn webhook(f: &Fixture, client: &str, key: &[u8], doc: &Value) -> u16 {
     .to_string();
     let sig = sign(key, format!("{body}{ts}").as_bytes());
     f.edge
-        .client
-        .post(format!("{}/market/onramp/webhook", f.edge.base))
+        .client()
+        .post(format!("{}/market/onramp/webhook", f.edge.base()))
         .header("Content-Type", "application/json")
         .header("X-BN-Connect-For", client)
         .header("X-BN-Connect-Timestamp", ts)
@@ -354,7 +328,7 @@ async fn a_signed_pre_order_hands_the_box_binances_checkout() {
 
     // The order survives a restart of the store.
     let saved: Value =
-        serde_json::from_slice(&std::fs::read(f.edge.dir.join("onramp.json")).unwrap()).unwrap();
+        serde_json::from_slice(&std::fs::read(f.edge.dir().join("onramp.json")).unwrap()).unwrap();
     assert_eq!(saved["orders"][&id]["status"], 20);
     f.edge.shutdown().await;
 }

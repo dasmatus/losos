@@ -40,11 +40,12 @@ impl Gathered {
 
     /// Add what the shelf `wanted` has to show.
     pub fn add(&mut self, wanted: &Shelf, shown: Shown) {
-        self.reading |= shown.reading;
-        self.slow |= shown.slow;
-        match shown.items {
+        self.reading |= shown.reading();
+        self.slow |= shown.slow();
+        let failed = shown.failed();
+        match shown.into_items() {
             Some(items) => self.items.extend(items),
-            None if shown.failed && !self.unread.iter().any(|name| name == wanted.source()) => {
+            None if failed && !self.unread.iter().any(|name| name == wanted.source()) => {
                 self.unread.push(wanted.source().into());
             }
             None => {}
@@ -89,14 +90,14 @@ impl Gathered {
 
     fn finish<Gate>(self, kind: StoreKind, cap: usize) -> StoreList<Gate> {
         let items = Self::one_each(self.items, cap);
-        StoreList {
-            kind: Some(kind),
-            total: items.len(),
-            items,
-            gate: None,
-            refreshing: self.reading,
-            unread: self.unread,
-        }
+        StoreList::build()
+            .kind(Some(kind))
+            .total(items.len())
+            .items(items)
+            .gate(None)
+            .refreshing(self.reading)
+            .unread(self.unread)
+            .done()
     }
 
     /// The first `cap` whole rows with an id of their own, by name.
@@ -105,12 +106,12 @@ impl Gathered {
         let mut out: Vec<StoreItem> = items
             .into_iter()
             .filter(|item| {
-                !item.id.is_empty() && !item.name.is_empty() && !item.install_ref.is_empty()
+                !item.id().is_empty() && !item.name().is_empty() && !item.install_ref().is_empty()
             })
-            .filter(|item| seen.insert(item.id.clone()))
+            .filter(|item| seen.insert(item.id().clone()))
             .take(cap)
             .collect();
-        out.sort_by_key(|item| item.name.to_ascii_lowercase());
+        out.sort_by_key(|item| item.name().to_ascii_lowercase());
         out
     }
 }

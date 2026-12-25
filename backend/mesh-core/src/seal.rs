@@ -105,11 +105,11 @@ impl Seal {
         ) {
             return Err(Fault::Forged);
         }
-        Ok(Signed {
-            box_name: box_name.to_string(),
-            key: key.to_string(),
-            at,
-        })
+        Ok(Signed::build()
+            .box_name(box_name.to_string())
+            .key(key.to_string())
+            .at(at)
+            .done())
     }
 }
 

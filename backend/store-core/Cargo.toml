@@ -10,6 +10,7 @@ license.workspace = true
 [dependencies]
 losos-apps-core = { path = "../apps-core" }
 losos-documents-core = { path = "../documents-core" }
+losos-fields = { path = "../fields" }
 serde = { workspace = true }
 serde_json = { workspace = true }
 sha2 = { version = "0.11", default-features = false }

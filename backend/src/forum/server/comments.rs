@@ -3,13 +3,13 @@ use super::{json, Caller, Deserialize, Error, Forum, Given, Refusal, Reply};
 #[derive(Deserialize)]
 pub(super) struct ApiComment {
     #[serde(rename = "ref")]
-    pub(super) reference: String,
-    pub(super) title: String,
-    pub(super) url: Option<String>,
-    pub(super) body: String,
+    reference: String,
+    title: String,
+    url: Option<String>,
+    body: String,
     /// Only the signed-in person may be the author over HTTP; a different
     /// name is refused rather than taken.
-    pub(super) author: Option<String>,
+    author: Option<String>,
 }
 
 /// The blogs' comment contract, for any app on the box.
@@ -25,7 +25,7 @@ impl Comments {
         }
         let topic = forum.store.topic_by_ref(&reference)?;
         let posts = match &topic {
-            Some(topic) => forum.store.posts(topic.id, 0)?,
+            Some(topic) => forum.store.posts(topic.id(), 0)?,
             None => Vec::new(),
         };
         Ok(json!({ "topic": topic, "posts": posts }))
@@ -36,7 +36,7 @@ impl Comments {
     pub(super) fn comment(forum: &Forum, caller: &Caller, given: &Given<'_>) -> Reply {
         let who = caller.writer(forum)?;
         let new: ApiComment = given.input()?;
-        if new.author.is_some_and(|author| author != who.name) {
+        if new.author.is_some_and(|author| author != *who.name()) {
             return Err(Refusal::Store(Error::Forbidden));
         }
         let url = new.url.unwrap_or_default();

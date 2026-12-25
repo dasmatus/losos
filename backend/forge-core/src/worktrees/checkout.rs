@@ -6,14 +6,15 @@ use crate::wire::Push;
 use alloc::string::{String, ToString};
 
 /// What a push that named its worktree says about it.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(losos_fields::Fields, Debug, Clone, PartialEq, Eq)]
+#[fields(parts)]
 pub struct Checkout {
-    pub name: String,
+    name: String,
     /// Empty when the push did not say.
-    pub computer: String,
+    computer: String,
     /// The last branch the push updated is the one the worktree is on.
-    pub branch: String,
-    pub head: String,
+    branch: String,
+    head: String,
 }
 
 impl Checkout {
@@ -36,16 +37,16 @@ impl Checkout {
     #[must_use]
     pub fn of_push(preamble: &[u8]) -> Option<Checkout> {
         let push = Push::parse(preamble)?;
-        let (name, computer) = Self::named_in(&push.options)?;
-        push.updates
+        let (name, computer) = Self::named_in(push.options())?;
+        push.updates()
             .iter()
             .rev()
-            .filter(|update| update.new != CommitId::none())
+            .filter(|update| *update.new() != CommitId::none())
             .find_map(|update| {
                 update
-                    .name
+                    .name()
                     .strip_prefix("refs/heads/")
-                    .map(|branch| (update.new.clone(), branch.to_string()))
+                    .map(|branch| (update.new().clone(), branch.to_string()))
             })
             .map(|(head, branch)| Checkout {
                 name,
@@ -57,48 +58,4 @@ impl Checkout {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-    use crate::wire::PktLine;
-    use alloc::format;
-    use alloc::vec::Vec;
-
-    fn push(option: &str) -> Vec<u8> {
-        let zero = CommitId::none();
-        let head = "a".repeat(40);
-        let mut body = PktLine::of(&format!(
-            "{zero} {head} refs/heads/fix\0report-status push-options\n"
-        ));
-        body.extend(PktLine::of(&format!("{zero} {head} refs/tags/v1\n")));
-        body.extend(PktLine::of(&format!("{head} {zero} refs/heads/old\n")));
-        body.extend(PktLine::flush());
-        body.extend(PktLine::of(&format!("{option}\n")));
-        body.extend(PktLine::flush());
-        body
-    }
-
-    #[test]
-    fn options_name_a_worktree_and_its_computer() {
-        let options = ["worktree=fix-backup", "computer=laptop", "ci.skip"].map(String::from);
-        assert_eq!(
-            Checkout::named_in(&options),
-            Some(("fix-backup".to_string(), "laptop".to_string()))
-        );
-        assert_eq!(Checkout::named_in(&[]), None);
-        assert_eq!(Checkout::named_in(&["worktree=".into()]), None);
-        assert_eq!(
-            Checkout::named_in(&["worktree=x".into()]),
-            Some(("x".to_string(), String::new()))
-        );
-    }
-
-    #[test]
-    fn the_last_branch_pushed_is_the_one_the_worktree_is_on() {
-        let found = Checkout::of_push(&push("worktree=w")).unwrap();
-        assert_eq!(found.branch, "fix");
-        assert_eq!(found.head, "a".repeat(40));
-        assert_eq!((found.name.as_str(), found.computer.as_str()), ("w", ""));
-        assert_eq!(Checkout::of_push(&push("ci.skip")), None);
-        assert_eq!(Checkout::of_push(b"garbage"), None);
-    }
-}
+mod tests;

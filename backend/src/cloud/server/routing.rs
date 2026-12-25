@@ -69,11 +69,7 @@ impl Routing {
         }
         match Door::of(&path) {
             Door::Dav => {
-                let ctx = dav::Ctx {
-                    cloud,
-                    who: &who,
-                    req: &req,
-                };
+                let ctx = dav::Ctx::build().cloud(cloud).who(&who).req(&req).done();
                 dav::handle(ctx, body).await
             }
             Door::Calendar(parts) => {

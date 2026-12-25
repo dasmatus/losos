@@ -27,7 +27,7 @@ fn a_parent_is_named_only_when_there_is_one() {
     let mut ticket = Sample::ticket(4);
     let mut page = page(None);
     assert_eq!(page.show(issues, &ticket).get("parent"), None);
-    ticket.parent_id = Some(3);
+    ticket.set_parent_id(Some(3));
     assert_eq!(page.show(issues, &ticket).get("parent"), Some(&Value::Null));
     page.parent = Some(Sample::ticket(3));
     assert_eq!(page.show(issues, &ticket)["parent"]["key"], "LOS-3");

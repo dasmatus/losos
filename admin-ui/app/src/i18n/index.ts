@@ -6,7 +6,7 @@ import access from "./access";
 import account from "./account";
 import ownFactors from "./own-factors";
 import passwordRules from "./password-rules";
-import passwordRuleSentences from "./password-rule-sentences";
+import passwordRuleExamples from "./password-rule-examples";
 import advanced from "./advanced";
 import apps from "./apps";
 import basic from "./basic";
@@ -142,7 +142,7 @@ export const MESSAGES = {
   ...users,
   ...moderation,
   ...account, ...ownFactors,
-  ...passwordRules, ...passwordRuleSentences,
+  ...passwordRules, ...passwordRuleExamples,
   ...profile, ...profilePage,
   ...diagrams,
   ...diagramsCards,

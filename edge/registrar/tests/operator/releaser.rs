@@ -5,7 +5,7 @@ use axum::{Json, Router};
 use losos_access::HostKey;
 
 use super::common::{self, Edge, TenantSpec};
-use super::{fake_github, host_key, operator_on, tokens_post, Terminal};
+use super::{github::fake_github, host_key, operator_on, tokens_post, Terminal};
 
 /// The seal script's stand-in for the releaser: `--list` reports whether
 /// `sealed-usdc-releaser-key` exists, and a name writes stdin beside it.
@@ -71,12 +71,14 @@ async fn the_edge_makes_the_escrow_key_and_shows_only_its_address() {
         None,
         move |opts, dir| {
             operator_on(opts, dir, &public, releaser_seal_script(), github);
-            let market = opts.market.as_mut().expect("market on");
-            market.usdc.chains[0].pay = Some(format!("0x{}", "11".repeat(20)));
-            market.usdc.chains[0].treasury = format!("0x{}", "44".repeat(20));
+            let market = opts.market_mut().as_mut().expect("market on");
+            market.usdc_mut().chains_mut()[0].set_pay(Some(format!("0x{}", "11".repeat(20))));
+            market.usdc_mut().chains_mut()[0].set_treasury(format!("0x{}", "44".repeat(20)));
             // Where systemd would put the credential once the restarted
             // registrar loads it; read per request.
-            market.usdc.releaser_file = Some(dir.path_str("sealed-usdc-releaser-key"));
+            market
+                .usdc_mut()
+                .set_releaser_file(Some(dir.path_str("sealed-usdc-releaser-key")));
         },
     )
     .await;
@@ -104,10 +106,10 @@ async fn the_edge_makes_the_escrow_key_and_shows_only_its_address() {
         .call("GET", "/escrow/releaser", serde_json::Value::Null)
         .await
         .unwrap();
-    assert_eq!(before.status, 200, "{:?}", before.body);
-    assert!(before.body["address"].is_null());
-    assert_eq!(before.body["networks"][0]["network"], "base-sepolia");
-    assert!(before.body["networks"][0]["balanceWei"].is_null());
+    assert_eq!(before.status(), 200, "{:?}", *before.body());
+    assert!(before.body()["address"].is_null());
+    assert_eq!(before.body()["networks"][0]["network"], "base-sepolia");
+    assert!(before.body()["networks"][0]["balanceWei"].is_null());
 
     // A key cannot be handed in, and a read token cannot make one.
     let pasted = term
@@ -118,7 +120,7 @@ async fn the_edge_makes_the_escrow_key_and_shows_only_its_address() {
         )
         .await
         .unwrap();
-    assert_eq!(pasted.status, 400);
+    assert_eq!(pasted.status(), 400);
     assert_eq!(
         reader
             .call("POST", "/escrow/releaser", serde_json::Value::Null)
@@ -133,15 +135,15 @@ async fn the_edge_makes_the_escrow_key_and_shows_only_its_address() {
         .call("POST", "/escrow/releaser", serde_json::Value::Null)
         .await
         .unwrap();
-    assert_eq!(made.status, 200, "{:?}", made.body);
-    let first = made.body["address"].as_str().unwrap().to_string();
-    let sealed = std::fs::read_to_string(edge.dir.join("sealed-usdc-releaser-key")).unwrap();
+    assert_eq!(made.status(), 200, "{:?}", *made.body());
+    let first = made.body()["address"].as_str().unwrap().to_string();
+    let sealed = std::fs::read_to_string(edge.dir().join("sealed-usdc-releaser-key")).unwrap();
     assert_eq!(Releaser::from_hex(&sealed).unwrap().address_hex(), first);
     assert!(
-        !made.body.to_string().contains(&sealed),
+        !made.body().to_string().contains(&sealed),
         "the key came back"
     );
-    let args = std::fs::read_to_string(edge.dir.join("seal-args")).unwrap();
+    let args = std::fs::read_to_string(edge.dir().join("seal-args")).unwrap();
     assert!(!args.contains(&sealed), "the key reached an argument");
     chain_side(&term, &reader, &first, &escrow_releaser).await;
 }
@@ -159,15 +161,15 @@ async fn chain_side(
         .call("POST", "/escrow/releaser", serde_json::Value::Null)
         .await
         .unwrap();
-    assert_eq!(again.status, 409);
+    assert_eq!(again.status(), 409);
 
     // The chain side: gas, and whether the escrow takes orders from it yet.
     let shown = reader
         .call("GET", "/escrow/releaser", serde_json::Value::Null)
         .await
         .unwrap();
-    assert_eq!(shown.body["address"], first);
-    let row = &shown.body["networks"][0];
+    assert_eq!(shown.body()["address"], first);
+    let row = &shown.body()["networks"][0];
     assert_eq!(row["balanceWei"], "10000000000000000");
     assert_eq!(row["escrowAgrees"], false);
     *escrow_releaser.lock().unwrap() = first.to_string();
@@ -175,7 +177,7 @@ async fn chain_side(
         .call("GET", "/escrow/releaser", serde_json::Value::Null)
         .await
         .unwrap();
-    assert_eq!(shown.body["networks"][0]["escrowAgrees"], true);
+    assert_eq!(shown.body()["networks"][0]["escrowAgrees"], true);
 
     let replaced = term
         .call(
@@ -185,7 +187,7 @@ async fn chain_side(
         )
         .await
         .unwrap();
-    assert_eq!(replaced.status, 200);
-    assert_eq!(replaced.body["replaced"], true);
-    assert_ne!(replaced.body["address"], first);
+    assert_eq!(replaced.status(), 200);
+    assert_eq!(replaced.body()["replaced"], true);
+    assert_ne!(replaced.body()["address"], first);
 }

@@ -9,11 +9,12 @@ use serde_json::{json, Value};
 use super::{ChatError, Homeserver, Reply, Service};
 
 /// One call as it was made.
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, losos_fields::Fields)]
+#[fields(get, take(path))]
 pub(super) struct Call {
-    pub(super) method: String,
-    pub(super) path: String,
-    pub(super) body: Value,
+    method: String,
+    path: String,
+    body: Value,
 }
 
 /// The homeserver: its answer to everything, and the calls so far.
@@ -68,10 +69,10 @@ impl Homeserver for Scripted {
             path: path.to_string(),
             body: body.cloned().unwrap_or(Value::Null),
         });
-        Ok(Reply {
-            status: self.status,
-            headers: Vec::new(),
-            body: self.body.clone(),
-        })
+        Ok(Reply::build()
+            .status(self.status)
+            .headers(Vec::new())
+            .body(self.body.clone())
+            .done())
     }
 }

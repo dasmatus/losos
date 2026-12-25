@@ -7,7 +7,8 @@ use std::path::PathBuf;
 
 /// An rqlite node, and the files that open it. Both are read again for
 /// each connection, because rqlite makes its certificate as it starts.
-#[derive(Debug, Clone, clap::Args)]
+#[derive(Debug, Clone, clap::Args, losos_fields::Fields)]
+#[fields(get, edit(url), with(url), build)]
 pub struct RqliteAt {
     /// The `https://` URL of the rqlite node everything is kept in.
     // Clap would ask for the three on every start, given or not, so each
@@ -19,7 +20,7 @@ pub struct RqliteAt {
         required = false,
         requires_all = ["password_file", "certificate"]
     )]
-    pub url: String,
+    url: String,
     /// The file holding rqlite's password.
     #[arg(
         long = "rqlite-password-file",
@@ -27,7 +28,7 @@ pub struct RqliteAt {
         required = false,
         requires = "rqlite"
     )]
-    pub password_file: PathBuf,
+    password_file: PathBuf,
     /// The one certificate (PEM) rqlite may answer with.
     #[arg(
         long = "rqlite-cert",
@@ -35,7 +36,7 @@ pub struct RqliteAt {
         required = false,
         requires = "rqlite"
     )]
-    pub certificate: PathBuf,
+    certificate: PathBuf,
 }
 
 impl RqliteAt {

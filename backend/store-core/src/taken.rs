@@ -10,7 +10,7 @@ use alloc::{
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[repr(u8)]
 pub enum ToolServer {
-    /// `backend/src/bin/losos-mcp/tools.rs`, on the box, whose tests hold
+    /// `backend/mcp-core/src/tools.rs`, on the box, whose tests hold
     /// the two equal.
     Box,
     /// `admin-ui/tui/src/agents/mcp.rs`, on a person's computer.

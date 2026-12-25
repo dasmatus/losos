@@ -45,9 +45,10 @@ impl IntoResponse for CiError {
     }
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, losos_fields::Fields)]
+#[fields(get(appliance_id))]
 pub(super) struct Auth {
-    pub(super) appliance_id: String,
+    appliance_id: String,
     token: String,
 }
 
@@ -84,7 +85,7 @@ async fn submit(State(st): State<AppState>, Json(req): Json<SubmitReq>) -> Respo
         Ok(ci) => ci,
         Err(r) => return *r,
     };
-    let Ok(_permit) = ci.inflight.try_acquire() else {
+    let Ok(_permit) = ci.inflight().try_acquire() else {
         return busy();
     };
     let Ok(archive) = base64::engine::general_purpose::STANDARD.decode(req.archive.as_bytes())
@@ -115,7 +116,7 @@ async fn claim(State(st): State<AppState>, Json(req): Json<ClaimReq>) -> Respons
         Ok(ci) => ci,
         Err(r) => return *r,
     };
-    let Ok(_permit) = ci.inflight.try_acquire() else {
+    let Ok(_permit) = ci.inflight().try_acquire() else {
         return busy();
     };
     match ci
@@ -127,11 +128,11 @@ async fn claim(State(st): State<AppState>, Json(req): Json<ClaimReq>) -> Respons
         .await
     {
         Ok(Some(c)) => {
-            let archive = base64::engine::general_purpose::STANDARD.encode(&c.archive);
+            let archive = base64::engine::general_purpose::STANDARD.encode(c.archive());
             Json(serde_json::json!({
-                "id": c.id,
-                "origin": c.origin,
-                "job": c.job,
+                "id": c.id(),
+                "origin": c.origin(),
+                "job": c.job(),
                 "archive": archive,
             }))
             .into_response()

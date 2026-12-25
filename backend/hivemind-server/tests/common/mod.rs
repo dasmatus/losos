@@ -12,10 +12,12 @@ use losos_volumes::shelf::Shelf;
 use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
 use tokio::net::{TcpListener, UnixListener, UnixStream};
 
+#[derive(losos_fields::Fields)]
+#[fields(get)]
 pub(crate) struct Running {
-    pub(crate) control: PathBuf,
-    pub(crate) url: String,
-    pub(crate) objects: PathBuf,
+    control: PathBuf,
+    url: String,
+    objects: PathBuf,
 }
 
 impl Running {
@@ -30,19 +32,23 @@ impl Running {
         let volumes = dir.join(format!("{name}.volumes.sock"));
         let volume_desk = UnixListener::bind(&volumes).expect("volume socket");
         let signer = Signer::generate().expect("key");
-        let service = Arc::new(Service {
-            me: Service::writer_id(&signer.public()),
-            name: name.into(),
-            url: url.clone(),
-            signer,
-            index: Index::open(&dir.join(format!("{name}.db")))
-                .await
-                .expect("index"),
-            objects: objects.clone(),
-            pairing: Pairing::default(),
-            standby: name != "home.local",
-            shelf: Some(Arc::new(Shelf::new(copies, Shelf::usual_lease()))),
-        });
+        let service = Arc::new(
+            Service::build()
+                .me(Service::writer_id(&signer.public()))
+                .name(name.into())
+                .url(url.clone())
+                .signer(signer)
+                .index(
+                    Index::open(&dir.join(format!("{name}.db")))
+                        .await
+                        .expect("index"),
+                )
+                .objects(objects.clone())
+                .pairing(Pairing::default())
+                .standby(name != "home.local")
+                .shelf(Some(Arc::new(Shelf::new(copies, Shelf::usual_lease()))))
+                .done(),
+        );
         tokio::spawn(service.clone().desk(desk));
         tokio::spawn(service.clone().volume_desk(volume_desk));
         tokio::spawn(service.run(links));

@@ -27,12 +27,12 @@ impl AppFolder for Folder<'_> {
 
 /// An app with the files `files`, as the stack of the release `board`.
 fn stack(doc: Value, files: &[(&str, &str)]) -> Result<Stack, Refusal> {
-    let ctx = ShapeCtx {
-        release: "board".into(),
-        run_as: RunAs::Notshared,
-        reserved: Vec::new(),
-        taken: Vec::new(),
-    };
+    let ctx = ShapeCtx::build()
+        .release("board".into())
+        .run_as(RunAs::Notshared)
+        .reserved(Vec::new())
+        .taken(Vec::new())
+        .done();
     let shipped: Vec<String> = files.iter().map(|(name, _)| (*name).to_string()).collect();
     let project = Project::shape(doc, &ctx, &shipped)?;
     Stack::build(&project, RunAs::Notshared, "board", Some(&Folder(files)))
@@ -121,14 +121,14 @@ fn secrets_and_configs_are_named_by_what_they_hold() {
 fn names_fit_swarms_64_characters() {
     let source = Folder(&[("pw", "x")]);
     let release = "r".repeat(40);
-    let project = Project {
-        compose: json!({ "services": {}, "secrets": { "pw": "pw" }, "configs": {} }),
-        dirs: Vec::new(),
-        listeners: BTreeSet::new(),
-        ports: Vec::new(),
-        primary: None,
-        images: Vec::new(),
-    };
+    let project = Project::build()
+        .compose(json!({ "services": {}, "secrets": { "pw": "pw" }, "configs": {} }))
+        .dirs(Vec::new())
+        .listeners(BTreeSet::new())
+        .ports(Vec::new())
+        .primary(None)
+        .images(Vec::new())
+        .done();
     let made = Stack::build(&project, RunAs::Notshared, &release, Some(&source)).unwrap();
     let name = made.doc["secrets"]["pw"]["name"].as_str().unwrap();
     assert!(name.len() <= 64, "{name}");

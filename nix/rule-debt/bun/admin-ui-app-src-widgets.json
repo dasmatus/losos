@@ -12,7 +12,6 @@
     "em-dash": 4
   },
   "admin-ui/app/src/widgets/expr.ts": {
-    "open-field": 1,
     "em-dash": 9
   },
   "admin-ui/app/src/widgets/format.ts": {

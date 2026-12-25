@@ -24,9 +24,9 @@ impl Login {
         let rules = self.rules();
         let mut marks = BTreeMap::new();
         for person in people {
-            let factors = self.store.factors(&person.name)?;
-            let set_at = self.password_set(&person.name, now);
-            marks.insert(person.name.clone(), rules.marks(&factors, set_at, now));
+            let factors = self.store.factors(person.name())?;
+            let set_at = self.password_set(person.name(), now);
+            marks.insert(person.name().clone(), rules.marks(&factors, set_at, now));
         }
         Ok(marks)
     }

@@ -4,7 +4,6 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use losos_volumes::message::{Holder, Message, Reply, Request};
-use losos_volumes::record::Record;
 
 use crate::common::Mesh;
 
@@ -12,14 +11,13 @@ use crate::common::Mesh;
 fn two_volumes_never_share_a_name() {
     for _ in 0..20 {
         let mesh = Mesh::empty(1);
-        let host = &mesh.hosts[0];
+        let host = &mesh.hosts()[0];
         let make = |id: &str| {
-            let record = Record {
-                id: id.into(),
-                ..mesh.record.clone()
-            };
-            let made = host.shelf.answer("box0", Request::Create { record }.into());
-            matches!(made.head, Reply::Done { .. })
+            let record = mesh.record().clone().with_id(id.into());
+            let made = host
+                .shelf()
+                .answer("box0", Request::Create { record }.into());
+            matches!(*made.head(), Reply::Done { .. })
         };
         let (one, two) = std::thread::scope(|scope| {
             let one = scope.spawn(|| make("one"));
@@ -27,12 +25,12 @@ fn two_volumes_never_share_a_name() {
             (one.join().expect("one"), two.join().expect("two"))
         });
         assert!(one != two, "one of them has the name");
-        let name = mesh.record.name.clone();
-        let there = host.shelf.answer("box0", Request::Find { name }.into());
-        let Reply::Found { state: Some(state) } = there.head else {
+        let name = mesh.record().name().clone();
+        let there = host.shelf().answer("box0", Request::Find { name }.into());
+        let Reply::Found { state: Some(state) } = there.head() else {
             panic!("{there:?}");
         };
-        assert_eq!(state.record.id, if one { "one" } else { "two" });
+        assert_eq!(*state.record().id(), if one { "one" } else { "two" });
     }
 }
 
@@ -40,16 +38,18 @@ fn two_volumes_never_share_a_name() {
 async fn a_copying_ends_when_a_later_one_begins() {
     let mesh = Mesh::new(1);
     let writer = mesh.open("box0").await.expect("open");
-    let volume = Holder {
-        name: mesh.record.name.clone(),
-        id: mesh.record.id.clone(),
-        writer: "box0".into(),
-        epoch: 1,
-    };
+    let volume = Holder::build()
+        .name(mesh.record().name().clone())
+        .id(mesh.record().id().clone())
+        .writer("box0".into())
+        .epoch(1)
+        .done();
     let ask = |head: Request| {
         let blocks = Vec::new();
-        let answer = mesh.hosts[0].shelf.answer("box0", Message { head, blocks });
-        matches!(answer.head, Reply::Done { .. })
+        let answer = mesh.hosts()[0]
+            .shelf()
+            .answer("box0", Message::new(head, blocks));
+        matches!(*answer.head(), Reply::Done { .. })
     };
     let stage = |turn, first| Request::Stage {
         volume: volume.clone(),
@@ -62,7 +62,7 @@ async fn a_copying_ends_when_a_later_one_begins() {
     let adopt = |turn| Request::Adopt {
         volume: volume.clone(),
         turn,
-        to: losos_volumes::block::Version(9),
+        to: losos_volumes::block::Version::new(9),
         forget: Vec::new(),
     };
     assert!(!ask(adopt(1)));

@@ -37,7 +37,7 @@ async fn a_refused_caller_can_send_all_of_a_large_body_and_hears_why() {
         &json!({ "mode": "local", "sharing": false }),
         |_| {},
     );
-    let port = here.port;
+    let port = here.port();
     let ask = |key: String| actix_web::web::block(move || sent(port, &key, 30 << 20).unwrap());
     let known = ask("0".repeat(64));
     let stranger = ask("1".repeat(64));

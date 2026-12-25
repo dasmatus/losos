@@ -2,6 +2,8 @@
 //! them. A copy takes writes only from the box and epoch it last promised,
 //! so a writer that lost its place can change nothing.
 
+mod names;
+
 use std::collections::HashMap;
 use std::os::unix::fs::MetadataExt as _;
 use std::path::PathBuf;
@@ -15,21 +17,30 @@ use crate::state::State;
 use crate::store::Store;
 
 /// A copy in use and when its writer was last heard.
+#[derive(losos_fields::Fields)]
+#[fields(
+    get(store, turn, gone),
+    copy(heard),
+    set(heard, turn, gone),
+    edit(store)
+)]
 pub(crate) struct Held {
-    pub(crate) store: Store,
-    pub(crate) heard: Option<Instant>,
+    store: Store,
+    heard: Option<Instant>,
     /// The copying that may put blocks aside here.
-    pub(crate) turn: Option<u64>,
+    turn: Option<u64>,
     /// Its file was deleted, for whoever still waits for this copy.
-    pub(crate) gone: bool,
+    gone: bool,
 }
 
 /// The folder of this box's copies.
+#[derive(losos_fields::Fields)]
+#[fields(get(root, held), copy(lease), edit(held))]
 pub struct Shelf {
-    pub(crate) root: PathBuf,
+    root: PathBuf,
     /// How long a silent writer keeps its place.
-    pub(crate) lease: Duration,
-    pub(crate) held: Mutex<Copies>,
+    lease: Duration,
+    held: Mutex<Copies>,
     since: Instant,
 }
 
@@ -71,25 +82,9 @@ impl Shelf {
         sizes.sum()
     }
 
-    /// The names of the volumes with a copy here.
-    pub(crate) fn names(&self) -> anyhow::Result<Vec<String>> {
-        let mut names = Vec::new();
-        for entry in std::fs::read_dir(&self.root)? {
-            let file = entry?.file_name();
-            let file = file.to_str().unwrap_or_default();
-            let name = file.strip_suffix(".volume");
-            // One being moved to a new file may have only its note.
-            let name = name.or_else(|| file.strip_suffix(".moving"));
-            names.extend(name.map(str::to_string));
-        }
-        names.sort();
-        names.dedup();
-        Ok(names)
-    }
-
     /// The copy of `name`, opened on first use. Its last writer counts as
     /// just heard: this box may have been away for less than its lease.
-    fn held(&self, name: &str) -> anyhow::Result<Option<Arc<Mutex<Held>>>> {
+    fn copy_of(&self, name: &str) -> anyhow::Result<Option<Arc<Mutex<Held>>>> {
         let mut held = self.held.lock().unwrap_or_else(PoisonError::into_inner);
         self.held_in(&mut held, name)
     }
@@ -111,9 +106,9 @@ impl Shelf {
             return Ok(None);
         }
         let store = Store::open(&file)?;
-        let id = store.owner()?.0.id;
+        let id = store.owner()?.0.into_id();
         let copy = Arc::new(Mutex::new(Held::new(store, Some(Instant::now()))));
-        held.insert(name.to_string(), (id, copy.clone()));
+        held.insert(name.to_string(), (id.clone(), copy.clone()));
         Ok(Some(copy))
     }
 
@@ -128,7 +123,7 @@ impl Shelf {
     }
 
     fn act(&self, peer: &str, asked: Message<Request>) -> anyhow::Result<Message<Reply>> {
-        let Message { head, blocks } = asked;
+        let (head, blocks) = asked.into_parts();
         match head {
             Request::About => anyhow::bail!("a shelf does not know its box"),
             Request::List => {
@@ -153,8 +148,8 @@ impl Shelf {
                 let Some(volume) = other.volume() else {
                     anyhow::bail!("a request with no volume");
                 };
-                anyhow::ensure!(volume.writer == peer, "a request in another box's name");
-                let Some(copy) = self.held(&volume.name)? else {
+                anyhow::ensure!(*volume.writer() == peer, "a request in another box's name");
+                let Some(copy) = self.copy_of(volume.name())? else {
                     return Ok(Reply::Missing.into());
                 };
                 let mut copy = copy.lock().unwrap_or_else(PoisonError::into_inner);
@@ -178,7 +173,7 @@ impl Shelf {
     }
 
     pub(crate) fn state(&self, name: &str) -> anyhow::Result<Option<State>> {
-        let Some(copy) = self.held(name)? else {
+        let Some(copy) = self.copy_of(name)? else {
             return Ok(None);
         };
         let mut copy = copy.lock().unwrap_or_else(PoisonError::into_inner);

@@ -11,7 +11,7 @@ impl Carrier for Calls {
     fn carry(&self, call: Call) -> Carried {
         self.0.lock().unwrap().push(call);
         let body = json!({ "error": "asked" });
-        Box::pin(async move { Answer { status: 418, body } })
+        Box::pin(async move { Answer::new(418, body) })
     }
 }
 
@@ -108,7 +108,7 @@ async fn every_request_fits_the_schema_and_reaches_its_route() {
         (room(), "PATCH /api/v1/repos/eva/site"),
     ] {
         let made = call(&op).await;
-        assert_eq!(format!("{} {}", made.method, made.target), route);
+        assert_eq!(format!("{} {}", made.method(), made.target()), route);
     }
 }
 
@@ -118,15 +118,15 @@ async fn what_is_not_said_is_not_sent() {
         Payload::Json(input) => input,
         other => panic!("{other:?}"),
     };
-    let input = sent(call(&user(None)).await.payload);
+    let input = sent(call(&user(None)).await.payload().clone());
     assert_eq!(
         input,
         json!({ "full_name": "Jana Novak", "email": "" }),
         "an unsaid admin flag is left as it is"
     );
-    let input = sent(call(&user(Some(true))).await.payload);
+    let input = sent(call(&user(Some(true))).await.payload().clone());
     assert_eq!(input["admin"], true);
-    let input = sent(call(&room()).await.payload);
+    let input = sent(call(&room()).await.payload().clone());
     assert_eq!(input, json!({ "chat_room": "" }), "empty unlinks it");
 }
 

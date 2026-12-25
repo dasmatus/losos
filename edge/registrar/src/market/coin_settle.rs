@@ -6,12 +6,14 @@ use crate::action::Action;
 use crate::coins::{Coin, Quote, Received, Settlement};
 
 /// What a pass found for one order.
+#[derive(losos_fields::Fields)]
+#[fields(parts, build)]
 pub(super) struct Found {
-    pub(super) id: String,
-    pub(super) settlement: Settlement,
-    pub(super) txs: Vec<String>,
-    pub(super) network: Option<String>,
-    pub(super) first_seen: std::collections::BTreeMap<String, u64>,
+    id: String,
+    settlement: Settlement,
+    txs: Vec<String>,
+    network: Option<String>,
+    first_seen: std::collections::BTreeMap<String, u64>,
 }
 
 impl Market {
@@ -30,7 +32,7 @@ impl Market {
                     let key = state
                         .coin_sellers
                         .get(&o.seller)
-                        .and_then(|s| s.keys.get(c.quote.coin.key()))
+                        .and_then(|s| s.keys.get(c.quote.coin().key()))
                         .cloned();
                     Some((o.id.clone(), c, key))
                 })
@@ -44,7 +46,7 @@ impl Market {
         // Zcash: one scan for every order the edge waits on, whichever of
         // them were asked about, so each server's memory keeps them all.
         let zec_scan = match self.zec.as_ref() {
-            Some(zec) if work.iter().any(|(_, c, _)| c.quote.coin == Coin::Zec) => {
+            Some(zec) if work.iter().any(|(_, c, _)| c.quote.coin() == Coin::Zec) => {
                 Some(zec.scan(self.zec_watches().await, now).await)
             }
             _ => None,
@@ -66,9 +68,9 @@ impl Market {
                     continue;
                 }
             };
-            let fresh = if now > c.quote.pay_before {
-                match self.coin_price(c.quote.coin, now).await {
-                    Some(p) => Quote::new(c.quote.coin, c.quote.usd_cents, p, now),
+            let fresh = if now > c.quote.pay_before() {
+                match self.coin_price(c.quote.coin(), now).await {
+                    Some(p) => Quote::new(c.quote.coin(), c.quote.usd_cents(), p, now),
                     None => None,
                 }
             } else {
@@ -76,13 +78,13 @@ impl Market {
             };
             let settlement = Settlement::of(&c.quote, &received, fresh.as_ref());
             let mut first_seen = c.first_seen.clone();
-            if c.quote.coin == Coin::Zec {
+            if c.quote.coin() == Coin::Zec {
                 for r in &received {
-                    first_seen.entry(r.tx.clone()).or_insert(r.first_seen);
+                    first_seen.entry(r.tx().clone()).or_insert(r.first_seen());
                 }
             }
-            let txs: Vec<String> = received.into_iter().map(|r| r.tx).collect();
-            let network = match c.quote.coin {
+            let txs: Vec<String> = received.into_iter().map(Received::into_tx).collect();
+            let network = match c.quote.coin() {
                 Coin::Btc if settlement.is_paid() => self.btc_network(&mut btc_network).await,
                 _ => None,
             };
@@ -106,7 +108,7 @@ impl Market {
         key: Option<&CoinKey>,
         zec_scan: Option<&Result<crate::zcash::Agreed, MarketError>>,
     ) -> Option<Result<Vec<Received>, MarketError>> {
-        Some(match payment.quote.coin {
+        Some(match payment.quote.coin() {
             // Only payments the node saw from the moment the address was
             // the order's count.
             Coin::Btc => match self.opts.btc.as_ref() {
@@ -115,7 +117,7 @@ impl Market {
                     .await
                     .map(|r| {
                         r.into_iter()
-                            .filter(|r| r.first_seen >= payment.issued)
+                            .filter(|r| r.first_seen() >= payment.issued)
                             .collect()
                     }),
                 None => Err(MarketError::Unconfigured),
@@ -135,16 +137,16 @@ impl Market {
                 Some(Ok(agreed)) => {
                     let since = payment.issued_height.unwrap_or(0);
                     if since.saturating_add(crate::zcash::MAX_SCAN_BLOCKS)
-                        < agreed.tip.saturating_add(crate::zcash::RESCAN_DEPTH)
+                        < agreed.tip().saturating_add(crate::zcash::RESCAN_DEPTH)
                     {
                         // Older than a pass reads back: it keeps the
                         // state it last had.
                         return None;
                     }
-                    let mut got = agreed.received.get(id).cloned().unwrap_or_default();
+                    let mut got = agreed.received().get(id).cloned().unwrap_or_default();
                     for r in &mut got {
-                        if let Some(t) = payment.first_seen.get(&r.tx) {
-                            r.first_seen = r.first_seen.min(*t);
+                        if let Some(t) = payment.first_seen.get(r.tx()) {
+                            r.set_first_seen(r.first_seen().min(*t));
                         }
                     }
                     Ok(got)

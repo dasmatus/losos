@@ -18,31 +18,36 @@ export const rolledAt = ({index, part}: Turn): number => index + smooth(part);
 /** A row of pictures on one canvas, each turning into the next a cell at a
  * time, left to right, through the two teals of the palette. */
 export class Dissolve {
-  readonly cell = 50;
-  readonly pen: CanvasRenderingContext2D;
-  readonly pictures: HTMLImageElement[];
-  at = 0;
+  readonly #cell = 50;
+  get cell() { return this.#cell; }
+  readonly #pen: CanvasRenderingContext2D;
+  get pen() { return this.#pen; }
+  readonly #pictures: HTMLImageElement[];
+  #at = 0;
 
+  readonly #canvas: HTMLCanvasElement;
+  get canvas() { return this.#canvas; }
   constructor(
-    readonly canvas: HTMLCanvasElement,
+    canvas: HTMLCanvasElement,
     sources: string[],
   ) {
-    this.pen = canvas.getContext('2d')!;
-    this.pictures = sources.map((source) => {
+    this.#canvas = canvas;
+    this.#pen = canvas.getContext('2d')!;
+    this.#pictures = sources.map((source) => {
       const picture = new Image();
-      picture.onload = () => this.draw(this.at);
+      picture.onload = () => this.draw(this.#at);
       picture.src = source;
       return picture;
     });
   }
 
   draw(at: number): void {
-    this.at = at;
-    const {index, part} = turnAt(at, this.pictures.length);
+    this.#at = at;
+    const {index, part} = turnAt(at, this.#pictures.length);
     const {canvas, pen} = this;
-    const now = this.pictures[index];
+    const now = this.#pictures[index];
     if (now.naturalWidth) pen.drawImage(now, 0, 0, canvas.width, canvas.height);
-    if (part) this.drawNext(this.pictures[index + 1], index, part);
+    if (part) this.drawNext(this.#pictures[index + 1], index, part);
   }
 
   drawNext(next: HTMLImageElement, index: number, part: number): void {
@@ -65,6 +70,6 @@ export class Dissolve {
   }
 
   rolled(): number {
-    return rolledAt(turnAt(this.at, this.pictures.length));
+    return rolledAt(turnAt(this.#at, this.#pictures.length));
   }
 }

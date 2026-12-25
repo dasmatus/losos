@@ -9,16 +9,17 @@ use serde_json::Value;
 use super::Limit;
 
 /// A mute or a suspension.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, losos_fields::Fields)]
+#[fields(get(at, by), build)]
 #[serde(rename_all = "camelCase")]
 pub struct Hold {
-    pub at: u64,
-    pub by: String,
+    at: u64,
+    by: String,
     /// When it ends by itself, in seconds since 1970; `None` until lifted.
     #[serde(default)]
-    pub until: Option<u64>,
+    until: Option<u64>,
     #[serde(default)]
-    pub reason: String,
+    reason: String,
 }
 
 impl Hold {
@@ -81,12 +82,13 @@ impl Hold {
 }
 
 /// What holds one person.
-#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize, losos_fields::Fields)]
+#[fields(get, set, take)]
 pub struct Holds {
     #[serde(default)]
-    pub muted: Option<Hold>,
+    muted: Option<Hold>,
     #[serde(default)]
-    pub suspended: Option<Hold>,
+    suspended: Option<Hold>,
 }
 
 impl Holds {
@@ -97,33 +99,4 @@ impl Holds {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::{Hold, Limit};
-    use serde_json::json;
-
-    #[test]
-    fn a_hold_lasts_the_minutes_given_or_until_lifted() {
-        let until = |doc| Hold::parse(&doc, "mo", 100).map(|hold| hold.until);
-        assert_eq!(until(json!({ "minutes": 2 })), Ok(Some(220)));
-        assert_eq!(until(json!({ "minutes": null })), Ok(None));
-        assert_eq!(until(json!({})), Ok(None));
-        for odd in [json!(0), json!(527_041), json!("2"), json!(-1)] {
-            let said = until(json!({ "minutes": odd })).unwrap_err();
-            assert_eq!(said, "minutes is 1 to 527040, or null until lifted");
-        }
-        let hold = Hold::parse(&json!({ "reason": "a\nb" }), "mo", 1).unwrap();
-        assert_eq!(
-            (hold.reason.as_str(), hold.words()),
-            ("a b", "until lifted: a b".into())
-        );
-    }
-
-    #[test]
-    fn a_reason_is_one_short_line() {
-        assert_eq!(Hold::clean_reason(" spam\nlinks "), "spam links");
-        assert_eq!(
-            Hold::clean_reason(&"x".repeat(900)).len(),
-            Limit::Reason.value()
-        );
-    }
-}
+mod tests;

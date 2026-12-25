@@ -9,33 +9,30 @@ use serde::{Deserialize, Serialize};
 use super::{Limit, Slug};
 
 /// One skill, the box's own or a person's.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, losos_fields::Fields)]
+#[fields(get, edit(display, prompt), build)]
 pub struct Skill {
     /// Lowercase letters, digits and `-`; unique per owner.
-    pub slug: String,
+    slug: String,
     /// The name the ask's buttons show.
-    pub display: String,
+    display: String,
     /// What it says: plain instruction, no tools beyond the ask's own.
-    pub prompt: String,
+    prompt: String,
     /// Who wrote it; `everyone` comes on every box. Absent on the wire is
     /// the caller's own, or everyone's from the spare key.
     #[serde(default)]
-    pub owner: String,
+    owner: String,
     /// A seeded LosOS skill: read-only for people, changed by
     /// administrators only.
     #[serde(default, skip_serializing_if = "core::ops::Not::not")]
-    pub builtin: bool,
+    builtin: bool,
 }
 
 impl Skill {
     /// # Errors
     /// The reason, when it cannot be kept.
     pub fn checked(&self) -> Result<(), String> {
-        Slug {
-            name: &self.slug,
-            what: "a skill's slug",
-        }
-        .check()?;
+        Slug::new(&self.slug, "a skill's slug").check()?;
         if self.display.trim().is_empty()
             || self.display.chars().count() > Limit::DisplayChars.count()
         {
@@ -53,28 +50,4 @@ impl Skill {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn skills_never_raise_a_clearance() {
-        let skill = Skill {
-            slug: "mine".into(),
-            display: "Mine".into(),
-            prompt: "x".repeat(Limit::SkillChars.count() + 1),
-            owner: "eva".into(),
-            builtin: false,
-        };
-        assert!(skill.checked().is_err());
-        let good = Skill {
-            prompt: "short".into(),
-            ..skill
-        };
-        assert!(good.checked().is_ok());
-        let bad = Skill {
-            slug: "mine!".into(),
-            ..good
-        };
-        assert!(bad.checked().is_err());
-    }
-}
+mod tests;

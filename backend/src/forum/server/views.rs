@@ -13,68 +13,68 @@ impl Views {
     }
 
     pub(super) fn post_view(f: &Forum, p: &Post) -> PostView {
-        PostView {
-            id: p.id,
-            author: p.author.clone(),
-            author_label: if p.remote.is_some() {
-                p.author.clone()
+        PostView::build()
+            .id(p.id())
+            .author(p.author().clone())
+            .author_label(if p.remote().is_some() {
+                p.author().clone()
             } else {
-                Views::label(f, &p.author)
-            },
-            html: p.html.clone(),
-            body: p.body.clone(),
-            when: Times::page(p.created),
-            edited: p.edited.is_some(),
-            remote: p.remote.is_some(),
-        }
+                Views::label(f, p.author())
+            })
+            .html(p.html().clone())
+            .body(p.body().clone())
+            .when(Times::page(p.created()))
+            .edited(p.edited().is_some())
+            .remote(p.remote().is_some())
+            .done()
     }
 
     pub(super) fn topic_view(f: &Forum, t: &Topic, names: &[store::Category]) -> TopicView {
-        TopicView {
-            id: t.id,
-            category: t.category.clone(),
-            category_name: t.category_name(names),
-            title: t.title.clone(),
-            author: Views::label(f, &t.author),
-            when: Times::page(t.bumped),
-            replies: t.replies,
-            pinned: t.pinned,
-            locked: t.locked,
-            url: t.url.clone(),
-        }
+        TopicView::build()
+            .id(t.id())
+            .category(t.category().clone())
+            .category_name(t.category_name(names))
+            .title(t.title().clone())
+            .author(Views::label(f, t.author()))
+            .when(Times::page(t.bumped()))
+            .replies(t.replies())
+            .pinned(t.pinned())
+            .locked(t.locked())
+            .url(t.url().clone())
+            .done()
     }
 
     pub(super) fn category_view(c: &store::Category) -> CategoryView {
-        CategoryView {
-            slug: c.slug.clone(),
-            name: c.name.clone(),
-            description: c.description.clone(),
-            kind: c.kind.clone(),
-            topics: c.topics,
-            posts: c.posts,
-            last: c.last.as_ref().map(|l| {
+        CategoryView::build()
+            .slug(c.slug().clone())
+            .name(c.name().clone())
+            .description(c.description().clone())
+            .kind(c.kind().clone())
+            .topics(c.topics())
+            .posts(c.posts())
+            .last(c.last().as_ref().map(|l| {
                 (
-                    l.topic,
-                    l.title.clone(),
-                    l.author.clone(),
-                    Times::page(l.at),
+                    l.topic(),
+                    l.title().clone(),
+                    l.author().clone(),
+                    Times::page(l.at()),
                 )
-            }),
-        }
+            }))
+            .done()
     }
 
     pub(super) fn article_view(f: &Forum, a: &Article) -> ArticleView {
-        ArticleView {
-            author: a.author.clone(),
-            author_label: Views::label(f, &a.author),
-            slug: a.slug.clone(),
-            title: a.title.clone(),
-            summary: a.summary.clone(),
-            html: a.html.clone(),
-            body: a.body.clone(),
-            when: Times::page(a.published),
-            updated: a.updated.map(Times::page),
-        }
+        ArticleView::build()
+            .author(a.author().clone())
+            .author_label(Views::label(f, a.author()))
+            .slug(a.slug().clone())
+            .title(a.title().clone())
+            .summary(a.summary().clone())
+            .html(a.html().clone())
+            .body(a.body().clone())
+            .when(Times::page(a.published()))
+            .updated(a.updated().map(Times::page))
+            .done()
     }
 
     pub(super) fn page_number(req: &HttpRequest) -> usize {
@@ -85,13 +85,13 @@ impl Views {
         let c = Frames::ctx(&f, &req);
         let closed = Frames::closed_text(&c);
         let mut cx = c.context();
-        cx.closed = closed.as_deref();
-        let main = page::Views::missing(&c.m, &cx);
+        cx.set_closed(closed.as_deref());
+        let main = page::Views::missing(c.m(), &cx);
         Frames::render(
             &f,
             &req,
             &c,
-            &c.m.t("forum.missing.title"),
+            &c.m().t("forum.missing.title"),
             "forum",
             StatusCode::NOT_FOUND,
             main,

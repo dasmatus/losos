@@ -19,10 +19,10 @@ impl Io {
         command: CredentialsCommand,
     ) -> Result<u8> {
         let record = pick_host(&self.vault(), host, Some(HostKind::Box))?;
-        if record.kind != HostKind::Box {
+        if record.kind() != HostKind::Box {
             return Err(Problem::new(
                 "losos::host",
-                tr!("tui.credentials.notBox", url = &record.url),
+                tr!("tui.credentials.notBox", url = record.url()),
             ));
         }
         let session = transport_for(self, &record)?;

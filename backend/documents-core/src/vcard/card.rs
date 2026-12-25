@@ -11,18 +11,20 @@ use super::unfold::Unfold;
 use super::{Bound, Contact};
 
 /// One card from a file: the contact and the photo it carried, if any.
-#[derive(Debug, Clone, Default, PartialEq, Eq)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, losos_fields::Fields)]
+#[fields(get, take)]
 pub struct Card {
-    pub contact: Contact,
-    pub photo: Option<Vec<u8>>,
+    contact: Contact,
+    photo: Option<Vec<u8>>,
 }
 
 /// What a file held.
-#[derive(Debug, Default)]
+#[derive(Debug, Default, losos_fields::Fields)]
+#[fields(get, edit(cards), take(cards))]
 pub struct Parsed {
-    pub cards: Vec<Card>,
+    cards: Vec<Card>,
     /// Cards with nothing to call the contact by.
-    pub skipped: usize,
+    skipped: usize,
 }
 
 impl Parsed {
@@ -67,7 +69,7 @@ impl Card {
         let mut contact = Contact::default();
         let mut photo = None;
         for line in lines {
-            match line.name.as_str() {
+            match line.name().as_str() {
                 "PHOTO" if photo.is_none() => photo = Self::photo_of(line),
                 _ => contact.read(line, &labels),
             }
@@ -79,7 +81,7 @@ impl Card {
     /// `ENCODING=b`, 2.1's `ENCODING=BASE64`) or a 4.0 `data:` URI. A photo
     /// by URL is left out: the box does not fetch what a file points at.
     fn photo_of(line: &Line) -> Option<Vec<u8>> {
-        let raw = line.raw.trim();
+        let raw = line.raw().trim();
         let encoded = if let Some(rest) = raw.strip_prefix("data:") {
             let (meta, data) = rest.split_once(',')?;
             if !meta.ends_with(";base64") || !meta.starts_with("image/") {

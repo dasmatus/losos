@@ -41,7 +41,7 @@ Stránka môže uviesť ešte dva dôvody:
 | Dôvod            | Význam                                                          |
 | ---------------- | --------------------------------------------------------------- |
 | `noOfficialEdge` | Žiadny dosiahnuteľný edge gateway neprevádzkuje LosOS, nič sa nepredá. |
-| `notOffered`     | Okrajový server nespúšťa stroje (`losos.edgeGateway.vms.enable`).      |
+| `notOffered`     | Okrajový server nepredáva stroje (`losos.edgeGateway.vms.enable`).     |
 
 ## Čo sa dá spustiť {#what-you-can-start}
 

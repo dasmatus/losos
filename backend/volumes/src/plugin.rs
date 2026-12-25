@@ -19,9 +19,11 @@ use crate::options::Options;
 use crate::record::Record;
 
 /// The plugin as one account's Docker sees it.
+#[derive(losos_fields::Fields)]
+#[fields(new)]
 pub struct Plugin {
-    pub account: Account,
-    pub mounts: Arc<Mounts>,
+    account: Account,
+    mounts: Arc<Mounts>,
 }
 
 impl Plugin {
@@ -48,17 +50,18 @@ impl Plugin {
     }
 
     async fn act(&self, call: &str, given: Call) -> anyhow::Result<Value> {
-        let account = &self.account.name;
+        let account = self.account.name();
         ensure!(self.mounts.admitted(account), "{account} is switched off");
-        let name = given.name.as_str();
+        let name = given.name().as_str();
         match call {
             "Plugin.Activate" => {
-                self.mounts.forget(&self.account.name).await;
+                self.mounts.forget(self.account.name()).await;
                 Ok(json!({ "Implements": ["VolumeDriver"] }))
             }
             "VolumeDriver.Capabilities" => Ok(json!({ "Capabilities": { "Scope": "global" } })),
             "VolumeDriver.Create" => {
-                self.create(name, &given.opts.unwrap_or_default()).await?;
+                self.create(name, &given.opts().clone().unwrap_or_default())
+                    .await?;
                 Ok(json!({ "Err": "" }))
             }
             "VolumeDriver.Remove" => {
@@ -67,12 +70,12 @@ impl Plugin {
             }
             "VolumeDriver.Mount" => {
                 let full = self.account.volume(name)?;
-                let at = self.mounts.mount(&self.account, &full, &given.id).await?;
+                let at = self.mounts.mount(&self.account, &full, given.id()).await?;
                 Ok(json!({ "Mountpoint": at, "Err": "" }))
             }
             "VolumeDriver.Unmount" => {
                 let full = self.account.volume(name)?;
-                self.mounts.unmount(&full, &given.id).await?;
+                self.mounts.unmount(&full, given.id()).await?;
                 Ok(json!({ "Err": "" }))
             }
             "VolumeDriver.Path" => {
@@ -87,7 +90,7 @@ impl Plugin {
             }
             "VolumeDriver.List" => {
                 let all = self.mounts.places().await?.list().await;
-                let own = all.iter().filter_map(|one| self.account.own(&one.name));
+                let own = all.iter().filter_map(|one| self.account.own(one.name()));
                 let volumes: Vec<Value> = own.map(|name| json!({ "Name": name })).collect();
                 Ok(json!({ "Volumes": volumes, "Err": "" }))
             }
@@ -124,12 +127,12 @@ impl Plugin {
     /// A volume as `docker volume inspect` shows it. Only the box that has
     /// it mounted knows which copies have every write.
     async fn shown(&self, name: &str, record: &Record) -> Value {
-        let slot = self.mounts.slot(&record.name).await;
+        let slot = self.mounts.slot(record.name()).await;
         let slot = slot.lock().await;
-        let current = slot.as_ref().map(|active| active.writer.in_step());
-        let here = current.as_ref().map(|current| Mounted {
-            at: self.mounts.path(&record.name).display().to_string(),
-            current,
+        let current = slot.as_ref().map(|active| active.writer().in_step());
+        let here = current.as_ref().map(|current| {
+            let at = self.mounts.path(record.name()).display().to_string();
+            Mounted::new(at, current)
         });
         record.shown(name, here.as_ref())
     }

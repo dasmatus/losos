@@ -17,48 +17,53 @@ enum Zoom {
 }
 
 export class Camera {
-  cam: Cam = { x: 0, y: 0, k: 1 };
+  #cam: Cam = { x: 0, y: 0, k: 1 };
+  get cam() { return this.#cam; }
   /** The canvas's size on screen, measured by the stage. */
-  width = 0;
-  height = 0;
+  #width = 0;
+  get width() { return this.#width; }
+  set width(value: number) { this.#width = value; }
+  #height = 0;
+  get height() { return this.#height; }
+  set height(value: number) { this.#height = value; }
 
   constructor(private readonly changed: () => void) {}
 
   set(cam: Cam): void {
-    this.cam = cam;
+    this.#cam = cam;
     this.changed();
   }
 
   /** The canvas point under a point of the stage. */
   toCanvas(sx: number, sy: number): { x: number; y: number } {
-    const c = this.cam;
+    const c = this.#cam;
     return { x: (sx - c.x) / c.k, y: (sy - c.y) / c.k };
   }
 
   /** The middle of what is on screen, in canvas units. */
   centre(): { x: number; y: number } {
-    return this.toCanvas(this.width / 2, this.height / 2);
+    return this.toCanvas(this.#width / 2, this.#height / 2);
   }
 
   /** Zooms by `factor` keeping the stage point (mx, my) still. */
   zoomAt(mx: number, my: number, factor: number): void {
-    const c = this.cam;
+    const c = this.#cam;
     const k = Math.max(Zoom.Min, Math.min(Zoom.Max, c.k * factor));
     this.set({ k, x: mx - (mx - c.x) * (k / c.k), y: my - (my - c.y) * (k / c.k) });
   }
 
   /** Zooms round the middle of the stage. */
   zoomBy(factor: number): void {
-    this.zoomAt(this.width / 2, this.height / 2, factor);
+    this.zoomAt(this.#width / 2, this.#height / 2, factor);
   }
 
   /** Back to 100 %, round the middle. */
   actualSize(): void {
-    this.zoomBy(1 / this.cam.k);
+    this.zoomBy(1 / this.#cam.k);
   }
 
   pan(dx: number, dy: number): void {
-    this.set({ ...this.cam, x: this.cam.x + dx, y: this.cam.y + dy });
+    this.set({ ...this.#cam, x: this.#cam.x + dx, y: this.#cam.y + dy });
   }
 
   /** Shows every rectangle given; an empty canvas at 1:1 round the origin. */

@@ -80,10 +80,10 @@ impl Rooms {
         let account = crate::app_names::OWNER_ACCOUNT;
         let who = |login: &str| RoomNames::address(login, server, account, owner);
         let said = Wording::notice(event, &format!("https://{server}"), &who)?;
-        Some(crate::chat::Notice {
-            text: said.text,
-            html: said.html,
-        })
+        Some(crate::chat::Notice::new(
+            said.text().clone(),
+            said.html().clone(),
+        ))
     }
 }
 

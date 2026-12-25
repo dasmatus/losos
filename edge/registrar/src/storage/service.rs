@@ -7,12 +7,13 @@ use super::Berth;
 use crate::machines::{Hosts, Label};
 
 /// A paid storage order still to be made: what was bought, and from whom.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, losos_fields::Fields)]
+#[fields(get(order_id, gib), build)]
 pub struct Bought {
-    pub order_id: String,
+    order_id: String,
     /// The seller's box.
-    pub host: String,
-    pub gib: u64,
+    host: String,
+    gib: u64,
 }
 
 impl Bought {
@@ -30,12 +31,13 @@ impl Bought {
 }
 
 /// An order's server, ready to be made.
-#[derive(Debug, Clone, Copy)]
+#[derive(Debug, Clone, Copy, losos_fields::Fields)]
+#[fields(build)]
 pub struct StoreServer<'a> {
-    pub order: &'a Bought,
-    pub berth: Berth,
+    order: &'a Bought,
+    berth: Berth,
     /// The id of the secret with [`StoreServer::htpasswd`].
-    pub secret: &'a str,
+    secret: &'a str,
 }
 
 impl StoreServer<'_> {

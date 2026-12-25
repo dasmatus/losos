@@ -7,13 +7,14 @@ use std::sync::Arc;
 
 use common::Running;
 use losos_volumes::placing::Places;
-use losos_volumes::record::Record;
 use losos_volumes::relay::Hivemind;
 use losos_volumes::writer::Writer;
 
 async fn look(dir: &Path, name: &str) -> Places {
     let socket = dir.join(format!("{name}.volumes.sock"));
-    Places::look(Hivemind(socket)).await.expect("it answers")
+    Places::look(Hivemind::new(socket))
+        .await
+        .expect("it answers")
 }
 
 #[tokio::test]
@@ -38,7 +39,7 @@ async fn a_mounted_volume_is_not_deleted_from_another_box() {
             "kept"
         );
     }
-    let objects = std::fs::read_dir(&two.objects).map_or(0, Iterator::count);
+    let objects = std::fs::read_dir(two.objects()).map_or(0, Iterator::count);
     assert_eq!(objects, 0, "asking left nothing behind");
     writer.release().await;
     there.remove(&made).await.expect("let go");
@@ -53,10 +54,7 @@ async fn a_box_alone_deletes_nothing() {
     let alone = places.create("db", 16, 1).await.expect("create");
     // The same volume, had it copies on two boxes that are off.
     let boxes = ["off.local", "one.local", "out.local"];
-    let wide = Record {
-        boxes: boxes.map(Into::into).into(),
-        ..alone.clone()
-    };
+    let wide = alone.clone().with_boxes(boxes.map(Into::into).into());
     let refused = places.remove(&wide).await.expect_err("no majority");
     assert_eq!(refused.to_string(), "1 of its 3 boxes answer");
     assert_eq!(places.list().await.as_slice(), [alone], "kept");

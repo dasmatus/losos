@@ -13,21 +13,22 @@ use alloc::vec::Vec;
 use serde_json::{json, Map, Value};
 
 /// One combination of a job's matrix, with what the planner worked out.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, losos_fields::Fields)]
+#[fields(get, build)]
 pub struct Planned {
     /// The check's name: `test (20, ubuntu)`.
-    pub name: String,
-    pub matrix: Map<String, Value>,
+    name: String,
+    matrix: Map<String, Value>,
     /// What the runner gets (`exec`).
-    pub payload: Value,
-    pub timeout_minutes: u32,
+    payload: Value,
+    timeout_minutes: u32,
     /// `runs-on` names `self-hosted`: the job stays on this box.
-    pub self_hosted: bool,
+    self_hosted: bool,
     /// `runs-on: [losos-desktop, <computer>]`: the job waits on this box
     /// for that joined LosOS Desktop computer ([`DesktopJob`]).
-    pub desktop: Option<String>,
+    desktop: Option<String>,
     /// `continue-on-error`: a failure does not fail the run.
-    pub continue_on_error: bool,
+    continue_on_error: bool,
 }
 
 /// A job whose needs are done.
@@ -61,11 +62,9 @@ impl Workflow {
             needs,
         };
         let contexts = planner.contexts();
-        let scope = Scope {
-            failed: needs_failed,
-            cancelled,
-            ..Scope::new(&contexts)
-        };
+        let scope = Scope::new(&contexts)
+            .with_failed(needs_failed)
+            .with_cancelled(cancelled);
         planner.plan(&scope)
     }
 }
@@ -101,7 +100,7 @@ impl Planner<'_> {
         let fail_fast = strategy.get("fail-fast").is_none_or(Loose::truthy);
         let mut out = Vec::new();
         for (index, matrix) in combos.into_iter().enumerate() {
-            let mut contexts = scope.contexts.clone();
+            let mut contexts = scope.contexts().clone();
             contexts.insert("matrix".into(), Value::Object(matrix.clone()));
             contexts.insert(
                 "strategy".into(),
@@ -120,11 +119,7 @@ impl Planner<'_> {
     ) -> Result<Planned, String> {
         let (id, job) = (self.id, self.job);
         let scope = Scope::new(contexts);
-        let fields = JobFields {
-            id,
-            job,
-            scope: &scope,
-        };
+        let fields = JobFields::build().id(id).job(job).scope(&scope).done();
         let name = fields.name(&matrix)?;
         let labels = Self::labels(&fields.value("runs-on")?);
         if labels.is_empty() && job.get("container").is_none() {
@@ -145,8 +140,8 @@ impl Planner<'_> {
                 "workflow": self.workflow.name,
                 "jobId": id,
                 "name": name,
-                "desktop": desktop.computer,
-                "steps": desktop.steps,
+                "desktop": desktop.computer(),
+                "steps": desktop.steps(),
                 "timeoutMinutes": timeout_minutes,
             }),
             None => json!({
@@ -178,7 +173,7 @@ impl Planner<'_> {
                 && labels
                     .iter()
                     .any(|label| label.eq_ignore_ascii_case("self-hosted")),
-            desktop: desktop.map(|desktop| desktop.computer),
+            desktop: desktop.map(|desktop| desktop.computer().clone()),
             name,
             matrix,
             payload,

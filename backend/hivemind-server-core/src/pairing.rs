@@ -19,21 +19,23 @@ enum Role {
 }
 
 /// The pairing code as the owner sees it: 20 characters of base32.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Code(pub String);
+#[derive(Debug, Clone, PartialEq, Eq, losos_fields::Fields)]
+#[fields(names(value), get, edit, take, new)]
+pub struct Code(String);
 
 /// What a side says about itself: its name and where its link answers.
-#[derive(Debug, Clone, Copy)]
+#[derive(Debug, Clone, Copy, losos_fields::Fields)]
+#[fields(with, new)]
 pub struct Claim<'a> {
-    pub name: &'a str,
-    pub url: &'a str,
+    name: &'a str,
+    url: &'a str,
 }
 
 /// One side's key and its proof of the code.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Offer {
-    pub public: SignPublic,
-    pub proof: [u8; 32],
+    public: SignPublic,
+    proof: [u8; 32],
 }
 
 impl Code {
@@ -64,9 +66,9 @@ impl Code {
         w.byte(role as u8);
         w.bytes(claim.name.as_bytes());
         w.bytes(claim.url.as_bytes());
-        w.bytes(&public.ecdsa);
-        w.bytes(&public.mldsa);
-        *blake3::keyed_hash(&self.key(), &w.0).as_bytes()
+        w.bytes(public.ecdsa());
+        w.bytes(public.mldsa());
+        *blake3::keyed_hash(&self.key(), w.value()).as_bytes()
     }
 
     /// The offer of the box that showed the code.
@@ -117,22 +119,22 @@ impl Offer {
     #[must_use]
     pub fn encode(&self) -> Vec<u8> {
         let mut w = Writer::default();
-        w.bytes(&self.public.ecdsa);
-        w.bytes(&self.public.mldsa);
-        w.0.extend_from_slice(&self.proof);
-        w.0
+        w.bytes(self.public.ecdsa());
+        w.bytes(self.public.mldsa());
+        w.value_mut().extend_from_slice(&self.proof);
+        w.into_value()
     }
 
     /// # Errors
     /// [`Error::Malformed`] when `bytes` is not one offer.
     pub fn decode(bytes: &[u8]) -> Result<Self, Error> {
-        let mut r = Reader(bytes);
+        let mut r = Reader::new(bytes);
         let ecdsa = r.bytes()?.to_vec();
         let mldsa = r.bytes()?.to_vec();
         let proof = r.take(32)?.try_into().map_err(|_| Error::Malformed)?;
         r.end()?;
         Ok(Self {
-            public: SignPublic { ecdsa, mldsa },
+            public: SignPublic::new(ecdsa, mldsa),
             proof,
         })
     }

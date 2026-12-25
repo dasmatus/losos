@@ -8,7 +8,7 @@ fn the_ai_refusals_reach_the_owner_with_their_status() {
     let refused = |op: &Op, status, body: &str| {
         let e = op.classify(status, body).unwrap_err();
         let r = e.downcast_ref::<Refused>().expect("a refusal").clone();
-        (r.status, r.message)
+        (r.status(), r.message().clone())
     };
     assert_eq!(
         refused(&chat, 402, "the balance cannot cover this request"),
@@ -72,14 +72,14 @@ fn owner_actionable_refusals_keep_the_registrars_words_and_never_become_404() {
     let e = Outcome::classify(409, "not enough units available").unwrap_err();
     let r = e.downcast_ref::<Refused>().expect("a refusal");
     assert_eq!(
-        (r.status, r.message.as_str()),
+        (r.status(), r.message().as_str()),
         (409, "not enough units available")
     );
     let e = Outcome::classify(404, "no such listing or order").unwrap_err();
-    assert_eq!(e.downcast_ref::<Refused>().unwrap().status, 400);
+    assert_eq!(e.downcast_ref::<Refused>().unwrap().status(), 400);
     let e = Outcome::classify(400, "x\u{7}y").unwrap_err();
     assert_eq!(
-        e.downcast_ref::<Refused>().unwrap().message,
+        *e.downcast_ref::<Refused>().unwrap().message(),
         "the market refused the request"
     );
 }

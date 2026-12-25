@@ -26,7 +26,7 @@ fn data_writes_are_bounded() {
     let chunk = "y".repeat(30 * 1024);
     let add = op(&json!({"op": "add", "collection": "notes", "value": {"t": chunk}}));
     let full = (0..80).find_map(|_| data.apply(&add, 0).err()).unwrap();
-    assert!(full.0.contains("at most 2 MiB"));
+    assert!(full.reason().contains("at most 2 MiB"));
 }
 
 #[test]
@@ -61,7 +61,7 @@ fn an_added_entry_gets_its_id_and_time_and_keeps_the_id() {
         updated["item"],
         json!({"t": 2, "id": "i1", "createdAt": 7000})
     );
-    assert_eq!(data.next_id, 2);
+    assert_eq!(data.next_id(), 2);
 }
 
 #[test]
@@ -98,11 +98,11 @@ fn a_document_from_before_ids_starts_at_one() {
 #[test]
 fn a_draft_is_read_and_its_name_and_size_checked() {
     let draft = Draft::parse(&json!({"name": " Notes ", "summary": " ", "source": " x "})).unwrap();
-    assert_eq!(draft.name, "Notes");
-    assert_eq!(draft.summary, None);
-    assert_eq!(draft.source, " x ");
+    assert_eq!(*draft.name(), "Notes");
+    assert_eq!(*draft.summary(), None);
+    assert_eq!(*draft.source(), " x ");
     assert!(Draft::parse(&json!({"name": "Notes"})).is_none());
-    let said = |name: &str, source: &str| Draft::check(name, source).unwrap_err().0;
+    let said = |name: &str, source: &str| Draft::check(name, source).unwrap_err().into_reason();
     assert_eq!(said("", ""), "give the app a name");
     assert_eq!(
         said(&"č".repeat(61), ""),
@@ -117,9 +117,9 @@ fn a_draft_is_read_and_its_name_and_size_checked() {
 #[test]
 fn app_ids_are_the_boxs_own() {
     for good in ["u1", "u24", "u1234567890123456789"] {
-        assert!(Name(good).is_app_id(), "{good}");
+        assert!(Name::new(good).is_app_id(), "{good}");
     }
     for bad in ["", "u", "1", "u1a", "u../x", "u12345678901234567890"] {
-        assert!(!Name(bad).is_app_id(), "{bad}");
+        assert!(!Name::new(bad).is_app_id(), "{bad}");
     }
 }

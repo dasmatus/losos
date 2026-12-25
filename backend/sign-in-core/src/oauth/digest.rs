@@ -88,12 +88,12 @@ impl Digest {
                 salt,
                 hash,
             } => stretching.matches(
-                Stretched {
-                    wide: *wide,
-                    rounds: *rounds,
-                    salt,
-                    hash,
-                },
+                Stretched::build()
+                    .wide(*wide)
+                    .rounds(*rounds)
+                    .salt(salt)
+                    .hash(hash)
+                    .done(),
                 secret.as_bytes(),
             ),
         }

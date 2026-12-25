@@ -50,7 +50,8 @@ export function hookCratesFor(files: string): string[] {
       want.add("admin-ui/tui");
     }
     if (f.startsWith("backend/installer-core/") || f.startsWith("backend/state-core/")) want.add("backend");
-    if (/^backend\/(agents|edge|market|mesh|owner)-core\//.test(f)) want.add("backend");
+    if (/^backend\/(agents|edge|market|mcp|mesh|owner)-core\//.test(f)) want.add("backend");
+    if (/^backend\/agents(-core\/|\.json$)/.test(f)) want.add("backend/mcp-core"); // it takes the tool catalogue from there
     if (f.startsWith("backend/state-core/")) for (const c of ["edge", "market", "mesh"]) want.add(`backend/${c}-core`);
     if (/^backend\/(agents|schema|sections)\.json$/.test(f)) want.add("backend/agents-core"); // its tests read them
     if (f.startsWith("backend/states/")) {
@@ -83,7 +84,7 @@ export function hookCratesFor(files: string): string[] {
     if (f.startsWith("backend/plugins/") || f.startsWith("backend/db/")) want.add("backend");
     if (f.startsWith("backend/plugins/names/")) want.add("backend/apps-core");
     if (f.startsWith("backend/plugins/names/") || f.startsWith("backend/apps-core/")) want.add("backend/store-core");
-    if (f === "Cargo.toml" || f === "Cargo.lock") for (const c of hookCrates()) want.add(c); // the workspace's
+    if (f === "Cargo.toml" || f === "Cargo.lock" || f.startsWith("backend/fields/")) for (const c of hookCrates()) want.add(c); // every crate reads them
     if (f.startsWith("edge/registrar/")) want.add("edge/vercel");
     // Its end-to-end test runs the registrar's own door.
     if (f.startsWith("edge/registrar/src/t3code/")) want.add("backend/t3-agent");

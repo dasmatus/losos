@@ -4,11 +4,14 @@
 //! companion's entry is one member replaced, added or cut, found by parsing
 //! where each member sits; every other byte, comment and blank line stays.
 
+mod scalars;
+
 use serde_json::{Map, Value};
 
 /// Why a file could not be edited.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Unreadable(pub String);
+#[derive(Debug, Clone, PartialEq, Eq, losos_fields::Fields)]
+#[fields(names(value), get)]
+pub struct Unreadable(String);
 
 /// Where a parsed value sits.
 #[derive(Debug, Clone)]
@@ -155,34 +158,6 @@ impl Parser<'_> {
             }
         }
         Ok(self.leaf(Value::Array(items), start))
-    }
-
-    fn string(&mut self) -> Result<String, Unreadable> {
-        let start = self.at;
-        self.at += 1;
-        loop {
-            match self.peek() {
-                None | Some(b'\n') => return self.fail("a string that never ends"),
-                Some(b'\\') => self.at += 2,
-                Some(b'"') => {
-                    self.at += 1;
-                    break;
-                }
-                Some(_) => self.at += 1,
-            }
-        }
-        serde_json::from_str(&self.text[start..self.at]).or_else(|_| self.fail("a bad string"))
-    }
-
-    fn scalar(&mut self) -> Result<Node, Unreadable> {
-        let start = self.at;
-        while matches!(self.peek(), Some(b) if b.is_ascii_alphanumeric() || b"+-.".contains(&b)) {
-            self.at += 1;
-        }
-        match serde_json::from_str::<Value>(&self.text[start..self.at]) {
-            Ok(v) if start < self.at => Ok(self.leaf(v, start)),
-            _ => self.fail("expected a value"),
-        }
     }
 }
 

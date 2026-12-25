@@ -46,7 +46,7 @@ impl<'a> OnDisk<'a> {
         MountedFiles::new(self.run_as, self.release)
             .lay_out(stack, source)
             .map_err(|e| format!("The app's files could not be laid out ({e})."))?;
-        for dir in &project.dirs {
+        for dir in project.dirs() {
             self.make_data(Path::new(dir)).map_err(|e| {
                 format!(
                     "The app's folder could not be made in the {} side ({e}).",
@@ -70,17 +70,17 @@ impl<'a> OnDisk<'a> {
             .create(&held)?;
         let lines = |all: Vec<String>| {
             all.iter()
-                .fold(String::new(), |text, one| text + one + "\n")
+                .fold(String::new(), |text, one| text + one.as_str() + "\n")
         };
-        let wanted = stack.images.iter().map(Image::line);
+        let wanted = stack.images().iter().map(Image::line);
         std::fs::write(held.join("images.txt"), lines(wanted.collect()))?;
-        std::fs::write(held.join("archives.txt"), lines(project.images.clone()))?;
-        for (name, bytes) in &stack.shares {
+        std::fs::write(held.join("archives.txt"), lines(project.images().clone()))?;
+        for (name, bytes) in stack.shares() {
             std::fs::write(held.join(name), bytes)?;
         }
         std::fs::write(
             held.join("stack.json"),
-            serde_json::to_vec_pretty(&stack.doc)?,
+            serde_json::to_vec_pretty(stack.doc())?,
         )
     }
 
@@ -90,10 +90,7 @@ impl<'a> OnDisk<'a> {
         let apps_root = PathBuf::from(self.run_as.apps_root());
         let home = PathBuf::from("/home").join(self.run_as.as_str());
         if let Some(daemon) = self.daemon {
-            let search = AccessGrant {
-                uid: daemon,
-                perm: 1,
-            };
+            let search = AccessGrant::new(daemon, 1);
             let mut at = Tree::open_dir(CWD, &home)?;
             search.put_on(&at, fstat(&at)?.st_mode)?;
             at = Tree::open_dir(&at, Path::new("data"))?;
@@ -148,7 +145,7 @@ impl<'a> OnDisk<'a> {
             fchmod(&at, mode)?;
             if let Some(daemon) = self.daemon {
                 let (uid, perm) = if is_data { (account, 5) } else { (daemon, 1) };
-                AccessGrant { uid, perm }.put_on(&at, 0o750)?;
+                AccessGrant::new(uid, perm).put_on(&at, 0o750)?;
             }
         }
         Ok(())

@@ -4,9 +4,10 @@ use super::Release;
 use serde_json::{json, Value};
 
 /// A server under the name the apps show for it.
-#[derive(Debug, Clone, Copy)]
+#[derive(Debug, Clone, Copy, losos_fields::Fields)]
+#[fields(new)]
 pub struct Discovery<'a> {
-    pub product: &'a str,
+    product: &'a str,
 }
 
 impl Discovery<'_> {
@@ -105,23 +106,4 @@ impl Discovery<'_> {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn the_version_is_the_same_wherever_it_is_said() {
-        let server = Discovery { product: "Box" };
-        let status = server.status();
-        assert_eq!(status["version"], "34.0.4.1");
-        assert_eq!(status["versionstring"], "34.0.4");
-        assert_eq!(status["productname"], "Box");
-        let can = server.capabilities();
-        assert_eq!(can["version"]["string"], "34.0.4");
-        assert_eq!(can["version"]["major"], 34);
-        assert_eq!(can["capabilities"]["theming"]["name"], "Box");
-        assert_eq!(
-            can["capabilities"]["files_sharing"]["api_enabled"],
-            json!(false)
-        );
-    }
-}
+mod tests;

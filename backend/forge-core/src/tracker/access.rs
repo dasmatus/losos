@@ -10,7 +10,7 @@ impl ProjectAccess {
     /// What anyone signed in to the box may do in the project.
     #[must_use]
     pub fn open(project: &Project) -> Permission {
-        if project.visibility == "internal" {
+        if *project.visibility() == "internal" {
             Permission::Write
         } else {
             Permission::None
@@ -32,15 +32,4 @@ impl ProjectAccess {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn a_token_does_no_more_than_its_scopes() {
-        let held = |best, reads, writes| ProjectAccess::scoped(best, reads, writes);
-        assert_eq!(held(Permission::Admin, true, true), Permission::Admin);
-        assert_eq!(held(Permission::Admin, true, false), Permission::Read);
-        assert_eq!(held(Permission::Read, true, false), Permission::Read);
-        assert_eq!(held(Permission::Read, false, false), Permission::None);
-    }
-}
+mod tests;

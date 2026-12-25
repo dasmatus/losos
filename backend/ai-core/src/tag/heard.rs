@@ -9,14 +9,15 @@ use serde_json::Value;
 use super::State;
 
 /// A text message a person sent.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, losos_fields::Fields)]
+#[fields(get)]
 pub struct Heard {
-    pub id: String,
-    pub sender: String,
-    pub text: String,
+    id: String,
+    sender: String,
+    text: String,
     /// The Matrix ids in `m.mentions`, where every Matrix app puts the
     /// people a message names or replies to.
-    pub named: Vec<String>,
+    named: Vec<String>,
 }
 
 impl Heard {

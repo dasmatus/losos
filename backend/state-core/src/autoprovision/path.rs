@@ -30,10 +30,11 @@ impl MirrorPath {
 }
 
 /// The record one provisioned box leaves on the mirror.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, losos_fields::Fields)]
+#[fields(get, new)]
 pub struct Record<'a> {
     /// The box's name ([`super::BoxName`]).
-    pub name: &'a str,
+    name: &'a str,
 }
 
 impl Record<'_> {

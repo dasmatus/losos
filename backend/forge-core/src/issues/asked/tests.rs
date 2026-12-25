@@ -5,7 +5,7 @@ fn a_list_is_open_unless_asked_and_the_route_decides_the_kind() {
     let asked = |text: &str| serde_json::from_str::<IssueQuery>(text).unwrap();
     let found = |text: &str, pulls| {
         let filter = asked(text).filter(pulls).unwrap();
-        (filter.closed, filter.pulls)
+        (filter.closed(), filter.pulls())
     };
     assert_eq!(found("{}", None), (Some(false), None));
     assert_eq!(
@@ -20,7 +20,7 @@ fn a_list_is_open_unless_asked_and_the_route_decides_the_kind() {
         found(r#"{"type":"x"}"#, Some(true)),
         (Some(false), Some(true))
     );
-    let refused = |text: &str| asked(text).filter(None).unwrap_err().message;
+    let refused = |text: &str| asked(text).filter(None).unwrap_err().into_message();
     assert_eq!(
         refused(r#"{"state":"x","type":"y"}"#),
         "\"x\" is not open, closed or all."

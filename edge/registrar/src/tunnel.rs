@@ -41,6 +41,7 @@
 //! QUIC. A link another took over keeps its open streams for half a minute.
 
 use bytes::Bytes;
+pub use identity::TunnelIdentity;
 use miette::{miette, IntoDiagnostic, Result, WrapErr};
 use quinn::crypto::rustls::{QuicClientConfig, QuicServerConfig};
 use rustls::client::danger::{HandshakeSignatureValid, ServerCertVerified, ServerCertVerifier};
@@ -62,6 +63,7 @@ use tokio::sync::watch;
 use tokio_rustls::client::TlsStream as TlsClientStream;
 use tokio_rustls::{TlsAcceptor, TlsConnector};
 
+mod identity;
 mod late;
 
 /// The ALPN both sides insist on.
@@ -93,55 +95,59 @@ const MAX_STREAMS: u32 = 4096;
 
 /// The file the registrar writes and the server reads: every service the
 /// edge carries, keyed by name. Absent means none yet.
-#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, losos_fields::Fields)]
+#[fields(get, edit, new)]
 pub struct ServerFile {
     #[serde(default)]
-    pub services: BTreeMap<String, ServerService>,
+    services: BTreeMap<String, ServerService>,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, losos_fields::Fields)]
+#[fields(get(token), copy(bind), new)]
 pub struct ServerService {
     /// What a client proves to take the service.
-    pub token: String,
+    token: String,
     /// The loopback TCP port Traefik (or the model head) connects to.
-    pub bind: SocketAddr,
+    bind: SocketAddr,
 }
 
 /// The client's file: where the edge is, its pin, and what this side serves.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, losos_fields::Fields)]
+#[fields(get, edit(services), build)]
 pub struct ClientFile {
     /// The edge's tunnel, `host:port` (UDP).
-    pub remote: String,
+    remote: String,
     /// SHA-256 of the edge's certificate, 64 hex characters.
-    pub pin: String,
+    pin: String,
     #[serde(default)]
-    pub services: BTreeMap<String, ClientService>,
+    services: BTreeMap<String, ClientService>,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, losos_fields::Fields)]
+#[fields(get, new)]
 pub struct ClientService {
-    pub token: String,
+    token: String,
     /// Where a stream for this service is delivered, `host:port`.
-    pub local: String,
+    local: String,
 }
 
 /// What a client names when it connects.
 #[derive(Debug, Serialize, Deserialize)]
 pub struct Hello {
-    pub services: Vec<Claim>,
+    services: Vec<Claim>,
 }
 
 #[derive(Debug, Serialize, Deserialize)]
 pub struct Claim {
-    pub name: String,
-    pub token: String,
+    name: String,
+    token: String,
 }
 
 /// The edge's answer to a [`Hello`].
 #[derive(Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Welcome {
-    pub accepted: Vec<String>,
-    pub refused: Vec<String>,
+    accepted: Vec<String>,
+    refused: Vec<String>,
 }
 
 // ── Identity ────────────────────────────────────────────────────────────
@@ -176,63 +182,6 @@ pub(crate) fn parse_pin(s: &str) -> Option<[u8; 32]> {
         *byte = u8::from_str_radix(&s[2 * i..2 * i + 2], 16).ok()?;
     }
     Some(out)
-}
-
-/// The certificate in `dir`, or a new one made there on first start:
-/// `cert.der`, `key.der` (0600) and `pin` (0644). Kept across restarts:
-/// every box holds the pin, and a new one would cut them all off.
-/// # Errors
-/// When the files cannot be read, made or written.
-pub fn load_or_make_identity(dir: &Path) -> Result<Identity> {
-    let cert_path = dir.join("cert.der");
-    let key_path = dir.join("key.der");
-    let identity =
-        if let (Ok(cert), Ok(key)) = (std::fs::read(&cert_path), std::fs::read(&key_path)) {
-            Identity {
-                cert: CertificateDer::from(cert),
-                key,
-            }
-        } else {
-            let made = rcgen::generate_simple_self_signed(vec![SERVER_NAME.to_string()])
-                .into_diagnostic()
-                .wrap_err("make the tunnel's certificate")?;
-            std::fs::create_dir_all(dir)
-                .into_diagnostic()
-                .wrap_err_with(|| format!("create {}", dir.display()))?;
-            let identity = Identity {
-                cert: made.cert.der().clone(),
-                key: made.signing_key.serialize_der(),
-            };
-            write_mode(&key_path, &identity.key, 0o600)?;
-            write_mode(&cert_path, identity.cert.as_ref(), 0o644)?;
-            tracing::info!("made the tunnel's certificate in {}", dir.display());
-            identity
-        };
-    write_mode(
-        &dir.join("pin"),
-        format!("{}\n", identity.pin()).as_bytes(),
-        0o644,
-    )?;
-    Ok(identity)
-}
-
-fn write_mode(path: &Path, bytes: &[u8], mode: u32) -> Result<()> {
-    use std::os::unix::fs::{OpenOptionsExt, PermissionsExt};
-    let tmp = path.with_extension("new");
-    let mut f = std::fs::OpenOptions::new()
-        .write(true)
-        .create(true)
-        .truncate(true)
-        .mode(mode)
-        .open(&tmp)
-        .into_diagnostic()
-        .wrap_err_with(|| format!("write {}", tmp.display()))?;
-    std::io::Write::write_all(&mut f, bytes).into_diagnostic()?;
-    f.sync_all().into_diagnostic()?;
-    std::fs::set_permissions(&tmp, std::fs::Permissions::from_mode(mode)).into_diagnostic()?;
-    std::fs::rename(&tmp, path)
-        .into_diagnostic()
-        .wrap_err_with(|| format!("rename into {}", path.display()))
 }
 
 // ── Transport ───────────────────────────────────────────────────────────
@@ -593,15 +542,16 @@ fn tls_client(pin: [u8; 32]) -> Result<TlsConnector> {
 // ── Server ──────────────────────────────────────────────────────────────
 
 /// What `tunnel-server` was given.
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, losos_fields::Fields)]
+#[fields(get(identity_dir, config), copy(listen), edit(config), build)]
 pub struct ServerOpts {
     /// Where boxes reach the tunnel: this UDP port for QUIC, and the same
     /// TCP port for the fallback.
-    pub listen: SocketAddr,
+    listen: SocketAddr,
     /// Where the certificate lives ([`load_or_make_identity`]).
-    pub identity_dir: PathBuf,
+    identity_dir: PathBuf,
     /// The registrar's [`ServerFile`].
-    pub config: PathBuf,
+    config: PathBuf,
 }
 
 /// A box's connection, either transport.
@@ -720,7 +670,7 @@ impl Bound {
 /// # Errors
 /// When the identity or the sockets cannot be had, or the endpoint fails.
 pub async fn serve(opts: ServerOpts) -> Result<()> {
-    let id = load_or_make_identity(&opts.identity_dir)?;
+    let id = TunnelIdentity::load_or_make_identity(&opts.identity_dir)?;
     let bound = bind_server(opts.listen, &id)?;
     tracing::info!(
         "tunnel on udp and tcp {}, certificate {}",
@@ -1064,7 +1014,7 @@ async fn hold(services: &Services, link: Link, hello: &Hello, welcome: &Welcome)
         link.peer(),
         welcome.accepted.join(", ")
     );
-    late::Held(services, &link, hello).until_closed().await;
+    late::Held::new(services, &link, hello).until_closed().await;
     let mut map = services.lock().expect("services");
     for s in map.values_mut() {
         s.holder.send_if_modified(|h| {

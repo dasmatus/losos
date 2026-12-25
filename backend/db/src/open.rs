@@ -84,8 +84,8 @@ impl Open {
         // half made and call the file damaged, so they come in one by one.
         let turn = Beside::of(path).folder()?;
         turn.lock()?;
-        Idle(path).refuse_kept_here()?;
-        if !self.shared && Idle(path).is_open_here() {
+        Idle::new(path).refuse_kept_here()?;
+        if !self.shared && Idle::new(path).is_open_here() {
             let why = "this program has it open already; use that connection, or Open::shared";
             return Err(Error::Busy(format!("{name}: {why}")));
         }
@@ -94,12 +94,12 @@ impl Open {
         }
         if !self.shared {
             let connection = self.connect(name)?;
-            Idle(path).refuse_journal()?;
+            Idle::new(path).refuse_journal()?;
             self.keep_names(&turn)?;
             return Ok(connection);
         }
         let guard = Guard::take(path, self.read_only)?;
-        Idle(path).refuse_journal()?;
+        Idle::new(path).refuse_journal()?;
         if let Some(guard) = &guard {
             if guard.forget_the_log(path)? && self.read_only {
                 // The engine makes the note only for a writer, and without

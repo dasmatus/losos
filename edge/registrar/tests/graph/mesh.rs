@@ -27,12 +27,14 @@ async fn with_names(tag: &str) -> Edge {
         }});
         let file = dir.join("addresses.json");
         std::fs::write(file, names.to_string()).expect("the addresses");
-        opts.hidden = Some(HiddenOpts {
-            dir: dir.path_str("hidden"),
-            addresses_file: dir.path_str("addresses.json"),
-            http_port: 8480,
-            https_port: 8481,
-        });
+        opts.set_hidden(Some(
+            HiddenOpts::build()
+                .dir(dir.path_str("hidden"))
+                .addresses_file(dir.path_str("addresses.json"))
+                .http_port(8480)
+                .https_port(8481)
+                .done(),
+        ));
     })
     .await
 }
@@ -139,7 +141,7 @@ async fn only_an_official_edge_makes_a_guest_link() {
     plain.shutdown().await;
 
     let edge = Edge::start_custom("graph-guest-official", &boxes(), |opts, dir| {
-        opts.gateway = Some(claimed_gateway(&dir.join("gateway")));
+        opts.set_gateway(Some(claimed_gateway(&dir.join("gateway"))));
     })
     .await;
     let matt = Twin::new(&edge, "mattbox", GOOD_TOKEN);
@@ -157,7 +159,7 @@ async fn a_box_keeps_its_domains() {
     }}});
     let mut tenants = boxes();
     for tenant in &mut tenants {
-        tenant.market = true;
+        tenant.set_market(true);
     }
     let scratch = crate::common::TempDir::new("graph-domains");
     let gateway = Some(claimed_gateway(&scratch.join("gateway")));

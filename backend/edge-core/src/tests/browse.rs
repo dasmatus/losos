@@ -42,11 +42,11 @@ fn an_instance_stays_until_its_last_family_is_removed() {
         // resolved repeats itself after a cache revisit; still one.
         entry("added", 2, 2)
     ]}));
-    let links: Vec<u32> = present.to_resolve().iter().map(|i| i.ifindex).collect();
+    let links: Vec<u32> = present.to_resolve().iter().map(Instance::ifindex).collect();
     assert_eq!(links, [2, 3]);
     present
         .apply(&json!({"browserServiceData": [entry("removed", 10, 2), entry("removed", 2, 3)]}));
-    let links: Vec<u32> = present.to_resolve().iter().map(|i| i.ifindex).collect();
+    let links: Vec<u32> = present.to_resolve().iter().map(Instance::ifindex).collect();
     assert_eq!(links, [2]);
     present.apply(&json!({"browserServiceData": [entry("removed", 2, 2)]}));
     assert_eq!(present.to_resolve(), [] as [Instance; 0]);
@@ -68,7 +68,7 @@ fn one_edge_seen_on_two_interfaces_is_one_candidate() {
     .collect();
     let c = candidates(&adverts);
     assert_eq!(c.len(), 2, "{c:?}");
-    assert_eq!(c[0].url, "http://edge.local:8443");
-    assert_eq!(c[1].url, "http://10.0.0.3:8443");
-    assert!(c.iter().all(|e| e.source == Source::Lan));
+    assert_eq!(*c[0].url(), "http://edge.local:8443");
+    assert_eq!(*c[1].url(), "http://10.0.0.3:8443");
+    assert!(c.iter().all(|e| e.source() == Source::Lan));
 }

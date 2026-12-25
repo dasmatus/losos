@@ -2,7 +2,7 @@
 //! send one, the browser's upload, and removing one.
 
 use super::vms::bodies::{Bodies, RemoveImage};
-use super::{audit_outcome, err, error_response, field_str, gate_at, Api};
+use super::{err, error_response, field_str, gate_at, Api, Guard};
 use crate::losos::Losos;
 use crate::market::{ConfigEnv, Op, Refused};
 use crate::vm_upload::edge_pipe::EdgePipe;
@@ -38,7 +38,8 @@ impl Ticket {
         };
         let registrar_url = ConfigEnv::read()
             .context("the registrar is unset")?
-            .registrar_url;
+            .registrar_url()
+            .clone();
         // Before the ticket, which the edge would hold for an hour.
         let edge = api.backend.clone().edge_status()?;
         crate::edge::MarketGate::check(&edge)?;
@@ -47,7 +48,7 @@ impl Ticket {
         let ticket = crate::losos::cmd_vm_op(&mut api.backend.clone(), &op)?;
         Ok(Self {
             tls_key,
-            registrar_url,
+            registrar_url: registrar_url.clone(),
             upload_path: field_str(&ticket, "upload_path")
                 .context("the edge's upload ticket named no path")?,
             upload_id: field_str(&ticket, "upload_id"),
@@ -58,11 +59,9 @@ impl Ticket {
     /// Start sending an image of `size` bytes.
     pub(super) fn open(&self, size: u64) -> anyhow::Result<EdgePipe> {
         if self.max_bytes.is_some_and(|most| size > most) {
-            return Err(Refused {
-                status: 413,
-                message: "that image is larger than the edge takes".to_string(),
-            }
-            .into());
+            return Err(
+                Refused::new(413, "that image is larger than the edge takes".to_string()).into(),
+            );
         }
         self.pipe()
     }
@@ -123,7 +122,7 @@ impl super::Routes {
             Err(refused) => return *refused,
         };
         let answer = Self::upload(&api, query.into_inner(), payload).await;
-        audit_outcome(&api, &req, route, &answer, &who);
+        Guard::audit_outcome(&api, &req, route, &answer, &who);
         answer
     }
 

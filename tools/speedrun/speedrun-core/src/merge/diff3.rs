@@ -4,11 +4,12 @@
 use crate::diff::Lcs;
 use alloc::vec::Vec;
 
-#[derive(Clone)]
+#[derive(Clone, losos_fields::Fields)]
+#[fields(get)]
 pub(crate) struct Edit<T> {
-    pub(crate) start: usize,
-    pub(crate) end: usize,
-    pub(crate) repl: Vec<T>,
+    start: usize,
+    end: usize,
+    repl: Vec<T>,
 }
 
 impl<T: PartialEq> Edit<T> {

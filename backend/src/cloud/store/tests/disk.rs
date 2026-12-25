@@ -105,10 +105,7 @@ fn versions_are_capped_and_restorable() {
             "alice",
             "f.txt",
             temp,
-            Commit {
-                mtime: Some(1000 + i.signed()),
-                ..Commit::default()
-            },
+            Commit::default().with_mtime(Some(1000 + i.signed())),
         )
         .unwrap();
     }

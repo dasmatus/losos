@@ -4,7 +4,9 @@ use alloc::vec::Vec;
 use core::net::IpAddr;
 
 /// The Swarm's boxes in the order one pass asks them.
-pub struct Turn(pub Vec<IpAddr>);
+#[derive(losos_fields::Fields)]
+#[fields(names(hosts), get)]
+pub struct Turn(Vec<IpAddr>);
 
 impl Turn {
     /// `boxes`, sorted, from the one after `last`, which failed the pass

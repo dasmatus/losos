@@ -44,7 +44,7 @@ struct Jsx;
 impl Jsx {
     /// The syntax errors of `source`, as a failed check; `None` when it parses.
     fn syntax(source: &str) -> Option<Checked> {
-        let text = SourceText(source);
+        let text = SourceText::new(source);
         let mut problems = Vec::new();
         let allocator = Allocator::default();
         let parsed = Parser::new(&allocator, source, SourceType::jsx()).parse();
@@ -68,10 +68,7 @@ impl Jsx {
             if problems.is_empty() {
                 problems.push(Problem::NotJsx.to_string());
             }
-            return Some(Checked {
-                code: None,
-                problems,
-            });
+            return Some(Checked::new(None, problems));
         }
         None
     }
@@ -104,7 +101,7 @@ impl Jsx {
                 ModuleDeclaration::ImportDeclaration(import) => {
                     let package = import.source.value.as_str().unwrap_or("");
                     if !Names::is_known_package(package) {
-                        let line = SourceText(source).line_of(import.span.start);
+                        let line = SourceText::new(source).line_of(import.span.start);
                         problems.push(Problem::Package { line, package }.to_string());
                     }
                     Jsx::blank(&mut text, import.span);
@@ -276,7 +273,7 @@ pub fn check(source: &str) -> Checked {
         return Checked::stopped(&Problem::NotJsx);
     };
 
-    let text = SourceText(&stripped);
+    let text = SourceText::new(&stripped);
     let allocator = Allocator::default();
     let parsed = Parser::new(&allocator, &stripped, SourceType::jsx()).parse();
     if !parsed.diagnostics.is_empty() {
@@ -319,14 +316,11 @@ pub fn check(source: &str) -> Checked {
             .map_or(1, |label| text.line_of(label.offset()));
         let message = &transformed.diagnostics[0].message;
         problems.push(Problem::Compile { line, message }.to_string());
-        return Checked {
-            code: None,
-            problems,
-        };
+        return Checked::new(None, problems);
     }
     let body = Codegen::new().build(&program).code;
     let code = entry.map(|entry| Checked::mounted(&body, entry));
-    Checked { code, problems }
+    Checked::new(code, problems)
 }
 
 #[cfg(test)]

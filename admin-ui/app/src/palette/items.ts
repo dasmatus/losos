@@ -61,8 +61,8 @@ export function pageItems(): Item[] {
     items.push({
       id: `page-${pane.id}`,
       group: "pages",
-      title: pane.label,
-      detail: pane.summary,
+      title: t(pane.labelKey),
+      detail: t(pane.summaryKey),
       icon: pane.icon,
       words: [
         template(pane.labelKey, undefined, "en"),

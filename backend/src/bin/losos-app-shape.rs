@@ -90,21 +90,21 @@ impl Cli {
             Ok(list) => list.unwrap_or_default(),
             Err(e) => return self.fail(&format!("The app's files could not be read ({e}).")),
         };
-        let ctx = ShapeCtx {
-            release: self.release.clone(),
-            run_as,
-            reserved: self.reserved_ports(),
-            taken: self.taken_ports(),
-        };
+        let ctx = ShapeCtx::build()
+            .release(self.release.clone())
+            .run_as(run_as)
+            .reserved(self.reserved_ports())
+            .taken(self.taken_ports())
+            .done();
         let project = match Project::shape(doc, &ctx, &shipped) {
             Ok(p) => p,
-            Err(refusal) => return self.fail(&refusal.0),
+            Err(refusal) => return self.fail(refusal.value()),
         };
         let source = self.source.as_deref();
-        let folder = source.map(SourceFolder);
+        let folder = source.map(SourceFolder::new);
         let stack = match Stack::build(&project, run_as, &self.release, folder.as_ref()) {
             Ok(stack) => stack,
-            Err(refusal) => return self.fail(&refusal.0),
+            Err(refusal) => return self.fail(refusal.value()),
         };
         let disk = OnDisk::new(run_as, &self.release, Some(self.daemon_uid));
         if let Err(why) = disk.write(&project, &stack, source) {
@@ -112,7 +112,7 @@ impl Cli {
         }
         self.report(&json!({
             "ok": true,
-            "port": project.primary,
+            "port": project.primary(),
         }));
         ExitCode::SUCCESS
     }

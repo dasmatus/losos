@@ -11,9 +11,9 @@ fn a_refused_send_says_why() {
         ["EmailSubmission/set", { "notCreated": { "send": { "type": "forbiddenFrom", "description": "You are not allowed to send from this address." } } }, "s"],
     ]});
     let r = Written::sent(&resp, false).unwrap_err();
-    assert_eq!(r.status, 422);
+    assert_eq!(r.status(), 422);
     assert_eq!(
-        r.message,
+        *r.message(),
         "the message was not sent: You are not allowed to send from this address."
     );
     let ok = json!({ "methodResponses": [
@@ -26,18 +26,18 @@ fn a_refused_send_says_why() {
 #[test]
 fn a_call_the_server_refused_is_not_mistaken_for_an_answer() {
     let resp = json!({ "methodResponses": [["error", { "type": "serverFail" }, "m"]] });
-    assert_eq!(Folders::read(&resp).unwrap_err().status, 502);
+    assert_eq!(Folders::read(&resp).unwrap_err().status(), 502);
     let resp = json!({ "methodResponses": [["error", { "type": "invalidArguments" }, "s"]] });
-    assert_eq!(Change::made(&resp).unwrap_err().status, 404);
+    assert_eq!(Change::made(&resp).unwrap_err().status(), 404);
 }
 
 #[test]
 fn flags_are_set_and_cleared_and_a_move_replaces_the_folders() {
-    let c = Change {
-        seen: Some(false),
-        flagged: Some(true),
-        mailbox: Some("b".into()),
-    };
+    let c = Change::build()
+        .seen(Some(false))
+        .flagged(Some(true))
+        .mailbox(Some("b".into()))
+        .done();
     let calls = c.calls("c", "m1");
     assert_eq!(
         calls[0][1]["update"]["m1"],
@@ -68,7 +68,7 @@ fn deleting_checks_only_mailbox_membership_without_marking_read() {
             ["Email/get", { "list": [] }, "g"]
         ]}))
         .unwrap_err()
-        .status,
+        .status(),
         404
     );
 }

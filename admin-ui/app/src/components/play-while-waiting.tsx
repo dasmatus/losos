@@ -96,14 +96,16 @@ class Fallen extends React.Component<
   { message: string; close: string; onClose: () => void; children: React.ReactNode },
   { failed: boolean }
 > {
-  override state = { failed: false };
+  #state = { failed: false };
+  get state() { return this.#state; }
+  set state(value: { failed: boolean }) { this.#state = value; }
 
   static getDerivedStateFromError() {
     return { failed: true };
   }
 
   override render() {
-    if (!this.state.failed) return this.props.children;
+    if (!this.#state.failed) return this.props.children;
     return (
       <div
         role="status"

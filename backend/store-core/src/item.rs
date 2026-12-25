@@ -32,22 +32,28 @@ impl StoreKind {
 }
 
 /// One entry of a catalogue. Mirrors the UI's `StoreItem` exactly.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, losos_fields::Fields)]
+#[fields(
+    get(id, name, summary, source, publisher, verified, category, install_ref),
+    copy(kind),
+    set(kind, install_ref),
+    build
+)]
 pub struct StoreItem {
-    pub id: String,
-    pub kind: StoreKind,
-    pub name: String,
-    pub summary: String,
-    pub source: String,
-    pub publisher: String,
+    id: String,
+    kind: StoreKind,
+    name: String,
+    summary: String,
+    source: String,
+    publisher: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub verified: Option<bool>,
+    verified: Option<bool>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub category: Option<String>,
+    category: Option<String>,
     #[serde(rename = "installRef")]
-    pub install_ref: String,
+    install_ref: String,
     #[serde(default, rename = "iconUrl", skip_serializing_if = "Option::is_none")]
-    pub icon_url: Option<String>,
+    icon_url: Option<String>,
 }
 
 impl StoreItem {
@@ -92,18 +98,25 @@ impl StoreItem {
 
 /// Answer of `GET /api/store/{mcps,services,skills}`. `Gate` is the
 /// connection gate as the pages draw it, which lososd reads.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, losos_fields::Fields)]
+#[fields(
+    get(items, total, refreshing, unread),
+    copy(kind),
+    set(gate),
+    take(items),
+    build
+)]
 pub struct StoreList<Gate> {
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub kind: Option<StoreKind>,
-    pub items: Vec<StoreItem>,
-    pub total: usize,
+    kind: Option<StoreKind>,
+    items: Vec<StoreItem>,
+    total: usize,
     /// On the MCP list only: whether add-ons may be installed and run on
     /// this box now. Browsing stays open either way.
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub gate: Option<Gate>,
+    gate: Option<Gate>,
     /// Some source is being read now; asking again soon shows more.
-    pub refreshing: bool,
+    refreshing: bool,
     /// The sources that did not answer and have nothing kept.
-    pub unread: Vec<String>,
+    unread: Vec<String>,
 }

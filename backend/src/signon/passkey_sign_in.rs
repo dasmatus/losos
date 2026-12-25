@@ -19,7 +19,7 @@ impl Service {
     #[must_use]
     pub fn passkey_options(&self, host: &str, now: u64) -> Option<Value> {
         let party = Party::of(host)?;
-        let challenge = self.pending.challenge(Purpose::SignIn, now).ok()?;
+        let challenge = self.pending().challenge(Purpose::SignIn, now).ok()?;
         Some(Options::get(&party, &challenge, &[]))
     }
 
@@ -41,46 +41,46 @@ impl Service {
         };
         let party = Party::of(host).ok_or(Refusal::Wrong)?;
         let asserted = Asserted::read(&party, reply).ok_or_else(|| refused(""))?;
-        if self.pending.take(&asserted.challenge, now) != Some(Purpose::SignIn) {
+        if self.pending().take(asserted.challenge(), now) != Some(Purpose::SignIn) {
             return Err(refused(""));
         }
         let stored = self
-            .store
-            .rows(|rows| rows.passkey(&asserted.id))
+            .store()
+            .rows(|rows| rows.passkey(asserted.id()))
             .ok()
             .flatten();
         let Some(key) = stored else {
             return Err(refused(""));
         };
         let handle = self
-            .store
-            .rows(|rows| rows.handle_of(&key.id, &key.name))
+            .store()
+            .rows(|rows| rows.handle_of(key.id(), key.name()))
             .ok()
             .flatten();
         let serves = self
-            .store
-            .rows(|rows| rows.serves(&key.id, &party.id))
+            .store()
+            .rows(|rows| rows.serves(key.id(), party.id()))
             .unwrap_or(false);
-        let same_person = serves && handle.is_some() && asserted.user_handle == handle;
-        let count = asserted.verify(&RingCrypto, &party, &key.cose, key.sign_count, true);
-        let person = self.people.get(&key.name).ok().flatten();
+        let same_person = serves && handle.is_some() && *asserted.user_handle() == handle;
+        let count = asserted.verify(&RingCrypto, &party, key.cose(), key.sign_count(), true);
+        let person = self.people().get(key.name()).ok().flatten();
         let (Some(count), Some(person), true) = (count, person, same_person) else {
-            return Err(refused(&key.name));
+            return Err(refused(key.name()));
         };
         if let Err(e) = self
-            .store
-            .rows(|rows| rows.touch_passkey(&key.id, count, now))
+            .store()
+            .rows(|rows| rows.touch_passkey(key.id(), count, now))
         {
             tracing::error!(error = %e, "counting a passkey's use");
         }
         let token = self
-            .store
-            .begin(&person.name, Level::TwoFactor, remember, now)
+            .store()
+            .begin(person.name(), Level::TwoFactor, remember, now)
             .map_err(|e| {
                 tracing::error!(error = %e, "writing a session");
                 Refusal::Wrong
             })?;
-        Event::PasskeySignIn.record(&person.name, address);
+        Event::PasskeySignIn.record(person.name(), address);
         Ok(token)
     }
 }

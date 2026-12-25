@@ -59,7 +59,7 @@ impl ViewFields {
     pub fn changed_query(&self, old: &View) -> Value {
         self.query
             .as_ref()
-            .map_or_else(|| old.query.clone(), Self::kept)
+            .map_or_else(|| old.query().clone(), Self::kept)
     }
 
     fn kept(query: &Filter) -> Value {
@@ -69,13 +69,13 @@ impl ViewFields {
     /// The new view called `name`.
     #[must_use]
     pub fn new_spec<'a>(&'a self, name: &'a str, query: &'a Value) -> ViewSpec<'a> {
-        ViewSpec {
-            name,
-            query,
-            layout: self.layout.as_deref().unwrap_or("list"),
-            group_by: self.group_by.as_deref().unwrap_or("state"),
-            shared: self.shared.unwrap_or(false),
-        }
+        ViewSpec::build()
+            .name(name)
+            .query(query)
+            .layout(self.layout.as_deref().unwrap_or("list"))
+            .group_by(self.group_by.as_deref().unwrap_or("state"))
+            .shared(self.shared.unwrap_or(false))
+            .done()
     }
 
     /// `old`, called `name`, with what was sent in place of what it had.
@@ -86,13 +86,13 @@ impl ViewFields {
         name: Option<&'a str>,
         query: &'a Value,
     ) -> ViewSpec<'a> {
-        ViewSpec {
-            name: name.unwrap_or(&old.name),
-            query,
-            layout: self.layout.as_deref().unwrap_or(&old.layout),
-            group_by: self.group_by.as_deref().unwrap_or(&old.group_by),
-            shared: self.shared.unwrap_or(old.shared),
-        }
+        ViewSpec::build()
+            .name(name.unwrap_or(old.name()))
+            .query(query)
+            .layout(self.layout.as_deref().unwrap_or(old.layout()))
+            .group_by(self.group_by.as_deref().unwrap_or(old.group_by()))
+            .shared(self.shared.unwrap_or(old.shared()))
+            .done()
     }
 }
 

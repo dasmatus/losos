@@ -47,7 +47,7 @@ fn a_claim_takes_the_box_and_hands_back_the_token() {
     assert_eq!(v["claimed"], true);
     assert_eq!(v["token"], TOKEN);
     assert_eq!(v["user"], "notshared");
-    assert!(l.load_state().unwrap().claimed);
+    assert!(l.load_state().unwrap().claimed());
     let v = cmd_claim_state(&mut l).unwrap();
     assert_eq!(v["claimed"], true);
 }
@@ -64,7 +64,7 @@ fn a_password_the_rules_refuse_leaves_the_box_claimable() {
     )
     .unwrap_err();
     assert!(err.to_string().contains("at least"), "{err}");
-    assert!(!l.load_state().unwrap().claimed);
+    assert!(!l.load_state().unwrap().claimed());
 }
 
 // ── A reply lost in transit can be asked for again ───────────────────────────

@@ -28,5 +28,5 @@ fn only_a_waited_for_box_becomes_a_peer() {
     assert_eq!(take(None), Shown::Nothing);
     assert_eq!(take(Some(key(9))), Shown::Nothing);
     assert_eq!(take(Some(key(1))), Shown::Peer);
-    assert_eq!(peers.0.len(), 1);
+    assert_eq!(peers.list().len(), 1);
 }

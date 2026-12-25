@@ -45,13 +45,17 @@ const config = (id: string): StoreItem => ({
 });
 
 class FakeStore {
-  readonly stub: StoreStub = { hits: [], sent: [] };
+  readonly #stub: StoreStub = { hits: [], sent: [] };
+  get stub() { return this.#stub; }
   readonly #asked = new Map<string, number>();
   readonly #shares = new Map<string, StoreShare>();
   #installed: StoreInstalled[];
   #made = 0;
 
-  constructor(readonly options: StubOptions) {
+  readonly #options: StubOptions;
+  get options() { return this.#options; }
+  constructor(options: StubOptions) {
+    this.#options = options;
     this.#installed = options.installed ?? storeInstalled();
   }
 
@@ -59,7 +63,7 @@ class FakeStore {
     const request = route.request();
     const url = new URL(request.url());
     const path = url.pathname.replace('/api/store/', '');
-    this.stub.hits.push(`${request.method()} ${url.pathname}${url.search}`);
+    this.#stub.hits.push(`${request.method()} ${url.pathname}${url.search}`);
     const id = decodeURIComponent(path.split('/').at(-1) ?? '');
     switch (`${request.method()} ${path.split('/')[0] ?? ''}`) {
       case 'GET mcps':
@@ -97,13 +101,13 @@ class FakeStore {
       total: items.length,
       ...(path === 'services' ? { runAs: ['notshared', 'shared'] } : {}),
     };
-    const given = this.options.list === undefined ? answer : this.options.list(path, answer, asked);
+    const given = this.#options.list === undefined ? answer : this.#options.list(path, answer, asked);
     return given === null ? json(route, 502, { error: 'the box is starting' }) : json(route, 200, given);
   }
 
   #install(route: Route, body: StoreInstallRequest): Promise<void> {
-    this.stub.sent.push(body);
-    if (this.options.refuse !== undefined) return json(route, this.options.refuse.status, this.options.refuse.body);
+    this.#stub.sent.push(body);
+    if (this.#options.refuse !== undefined) return json(route, this.#options.refuse.status, this.#options.refuse.body);
     const item = storeItems().find((entry) => entry.id === body.itemId);
     if (item === undefined) return json(route, 400, { error: `no such store item: ${body.itemId}` });
     const { itemId, target, assistantSlug, runAs } = body;

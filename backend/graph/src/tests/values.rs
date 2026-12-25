@@ -13,8 +13,8 @@ async fn sent(query: &str, variables: Value) -> Result<Value, String> {
         assert!(recorder.calls.lock().unwrap().is_empty());
         return Err(message.to_string());
     }
-    match recorder.only_call().payload {
-        Payload::Json(body) => Ok(body),
+    match recorder.only_call().payload() {
+        Payload::Json(body) => Ok(body.clone()),
         other => panic!("{other:?}"),
     }
 }

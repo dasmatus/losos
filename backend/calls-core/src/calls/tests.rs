@@ -21,7 +21,7 @@ impl Sample {
     }
 
     fn call(n: u8) -> CallId {
-        CallId(format!("{n:032x}"))
+        CallId::new(format!("{n:032x}"))
     }
 
     fn home() -> &'static str {
@@ -59,6 +59,6 @@ impl Calls<Duration> {
     fn call_of(&self, pid: ParticipantId) -> Option<(&CallId, &Call<Duration>)> {
         self.held
             .iter()
-            .find(|(_, call)| call.members.contains_key(&pid))
+            .find(|(_, call)| call.members().contains_key(&pid))
     }
 }

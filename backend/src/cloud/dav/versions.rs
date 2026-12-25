@@ -39,11 +39,11 @@ impl Versions {
                 let mut out = vec![r];
                 if depth(ctx.req) != Some(0) {
                     out.extend(list.iter().map(|v| {
-                        let version = Earlier {
-                            file: id,
-                            mtime: v.mtime,
-                            size: v.size,
-                        };
+                        let version = Earlier::build()
+                            .file(id)
+                            .mtime(v.mtime())
+                            .size(v.size())
+                            .done();
                         version.response(&target.base, &req)
                     }));
                 }
@@ -61,13 +61,11 @@ impl Versions {
                     Ok(p) => serve_file(
                         ctx.req,
                         &p,
-                        Served {
-                            name: &e.name,
-                            content_type: &e.mime,
-                            mtime,
-                            download: true,
-                            ..Served::default()
-                        },
+                        Served::default()
+                            .with_name(e.name())
+                            .with_content_type(e.mime())
+                            .with_mtime(mtime)
+                            .with_download(true),
                     ),
                     Err(e) => store_error(&e),
                 }

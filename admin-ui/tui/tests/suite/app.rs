@@ -30,44 +30,46 @@ fn client(keychain: Arc<MemoryKeychain>) -> Client {
 fn a_self_signed_box_needs_its_certificate_confirmed() {
     let me = owner();
     let cert = Cert::new();
-    let host = mock_tls(false, me.key.armored_public(), handler(), &cert);
+    let host = mock_tls(false, me.key().armored_public(), handler(), &cert);
     let keychain = Arc::new(MemoryKeychain::new());
     let app = client(keychain.clone());
 
-    let probe = app.probe(&host.url).unwrap();
-    assert_eq!(probe.certificate.as_deref(), Some(cert.pin().as_str()));
+    let probe = app.probe(host.url()).unwrap();
+    assert_eq!(probe.certificate().as_deref(), Some(cert.pin().as_str()));
 
-    let e = app.check(&host.url, None).unwrap_err();
-    assert_eq!(e.code, "losos::certificate_unconfirmed");
-    let e = app.check(&host.url, Some("00ff")).unwrap_err();
-    assert_eq!(e.code, "losos::certificate_unconfirmed");
+    let e = app.check(host.url(), None).unwrap_err();
+    assert_eq!(e.code(), "losos::certificate_unconfirmed");
+    let e = app.check(host.url(), Some("00ff")).unwrap_err();
+    assert_eq!(e.code(), "losos::certificate_unconfirmed");
 
     let checked = app
-        .check(&host.url, Some(&cert.pin().to_uppercase()))
+        .check(host.url(), Some(&cert.pin().to_uppercase()))
         .unwrap();
-    assert_eq!(checked.certificate.as_deref(), Some(cert.pin().as_str()));
+    assert_eq!(checked.certificate().as_deref(), Some(cert.pin().as_str()));
 
     // A keychain pin that differs from the shown certificate.
-    let url = checked.url.clone();
+    let url = checked.url().clone();
     Vault::new(keychain.clone())
-        .put_host(&HostRecord {
-            url: url.clone(),
-            kind: HostKind::Box,
-            fingerprint: String::new(),
-            public_key: String::new(),
-            token: String::new(),
-            key_fingerprint: String::new(),
-            tls_pin: Some("0".repeat(64)),
-            edge_url: None,
-            access_token: None,
-            refresh_token: None,
-            expires_at: None,
-        })
+        .put_host(
+            &HostRecord::build()
+                .url(url.clone())
+                .kind(HostKind::Box)
+                .fingerprint(String::new())
+                .public_key(String::new())
+                .token(String::new())
+                .key_fingerprint(String::new())
+                .tls_pin(Some("0".repeat(64)))
+                .edge_url(None)
+                .access_token(None)
+                .refresh_token(None)
+                .expires_at(None)
+                .done(),
+        )
         .unwrap();
     let e = app.check(&url, None).unwrap_err();
-    assert_eq!(e.code, "losos::certificate_changed");
-    assert_eq!(e.exit, 2);
-    assert!(e.help.is_some());
+    assert_eq!(e.code(), "losos::certificate_changed");
+    assert_eq!(e.status(), 2);
+    assert!(e.hint().is_some());
 }
 
 #[test]
@@ -75,25 +77,27 @@ fn hosts_shows_the_terminals_own_sign_ins() {
     let keychain = Arc::new(MemoryKeychain::new());
     let app = client(keychain.clone());
     Vault::new(keychain)
-        .put_host(&HostRecord {
-            url: "https://box.example".into(),
-            kind: HostKind::Box,
-            fingerprint: String::new(),
-            public_key: String::new(),
-            token: String::new(),
-            key_fingerprint: String::new(),
-            tls_pin: Some("abcd".into()),
-            edge_url: None,
-            access_token: Some("at".into()),
-            refresh_token: Some("rt".into()),
-            expires_at: None,
-        })
+        .put_host(
+            &HostRecord::build()
+                .url("https://box.example".into())
+                .kind(HostKind::Box)
+                .fingerprint(String::new())
+                .public_key(String::new())
+                .token(String::new())
+                .key_fingerprint(String::new())
+                .tls_pin(Some("abcd".into()))
+                .edge_url(None)
+                .access_token(Some("at".into()))
+                .refresh_token(Some("rt".into()))
+                .expires_at(None)
+                .done(),
+        )
         .unwrap();
 
     let hosts = app.hosts().unwrap();
     assert_eq!(hosts.len(), 1);
-    assert!(hosts[0].signed_in, "the terminal client's own sign-ins");
-    assert_eq!(hosts[0].pinned, Some("abcd".into()));
+    assert!(hosts[0].signed_in(), "the terminal client's own sign-ins");
+    assert_eq!(*hosts[0].pinned(), Some("abcd".into()));
 }
 
 /// One DNS name, uncompressed.
@@ -169,9 +173,9 @@ fn boxes_on_the_network_are_listed_and_nothing_is_trusted_for_it() {
         query.windows(7).any(|w| w == b"\x06_losos"),
         "asks for _losos._tcp"
     );
-    let urls: Vec<&str> = found.iter().map(|f| f.url.as_str()).collect();
+    let urls: Vec<&str> = found.iter().map(|f| f.url().as_str()).collect();
     assert_eq!(urls, ["https://mattbox.local", "https://officebox.local"]);
-    assert_eq!(found[0].version.as_deref(), Some("26.12"));
+    assert_eq!(found[0].version().as_deref(), Some("26.12"));
     assert!(
         app.hosts().unwrap().is_empty(),
         "being found saves and pins nothing; the box still needs probe, its certificate and LosOS Login"

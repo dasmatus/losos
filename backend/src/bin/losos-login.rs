@@ -64,19 +64,21 @@ impl Cli {
         let Some(rqlite) = self.rqlite else {
             anyhow::bail!("--rqlite is needed");
         };
-        Ok(Serve {
-            listen,
-            people,
-            rqlite,
-            factor_key: self.factor_key,
-            assets: Assets {
-                tokens: self.tokens,
-                logo: self.logo,
-                field: self.field,
-                still: self.field_still,
-            },
-            oauth_clients: self.oauth_clients,
-        })
+        Ok(Serve::build()
+            .listen(listen)
+            .people(people)
+            .rqlite(rqlite)
+            .factor_key(self.factor_key)
+            .assets(
+                Assets::build()
+                    .tokens(self.tokens)
+                    .logo(self.logo)
+                    .field(self.field)
+                    .still(self.field_still)
+                    .done(),
+            )
+            .oauth_clients(self.oauth_clients)
+            .done())
     }
 }
 

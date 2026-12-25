@@ -5,37 +5,37 @@ use crate::cloud::util::now;
 /// A board as it comes in from elsewhere, written in one transaction.
 #[derive(Debug, Clone, Default)]
 struct NewBoard {
-    pub title: String,
-    pub color: Option<String>,
-    pub owner: String,
-    pub archived: bool,
-    pub updated: Option<i64>,
+    title: String,
+    color: Option<String>,
+    owner: String,
+    archived: bool,
+    updated: Option<i64>,
     /// (login, edit, share, manage)
-    pub members: Vec<(String, bool, bool, bool)>,
-    pub labels: Vec<(String, Option<String>)>,
-    pub columns: Vec<NewColumn>,
+    members: Vec<(String, bool, bool, bool)>,
+    labels: Vec<(String, Option<String>)>,
+    columns: Vec<NewColumn>,
 }
 
 #[derive(Debug, Clone, Default)]
 struct NewColumn {
-    pub title: String,
-    pub cards: Vec<NewCard>,
+    title: String,
+    cards: Vec<NewCard>,
 }
 
 #[derive(Debug, Clone, Default)]
 struct NewCard {
-    pub title: String,
-    pub description: String,
-    pub due: Option<i64>,
-    pub archived: bool,
-    pub done_at: Option<i64>,
-    pub created: Option<i64>,
-    pub updated: Option<i64>,
+    title: String,
+    description: String,
+    due: Option<i64>,
+    archived: bool,
+    done_at: Option<i64>,
+    created: Option<i64>,
+    updated: Option<i64>,
     /// Indexes into [`NewBoard::labels`].
-    pub labels: Vec<usize>,
-    pub assignees: Vec<String>,
+    labels: Vec<usize>,
+    assignees: Vec<String>,
     /// (author, body, created)
-    pub comments: Vec<(String, String, i64)>,
+    comments: Vec<(String, String, i64)>,
 }
 
 fn insert(store: &Store, b: &NewBoard) -> Result<i64> {

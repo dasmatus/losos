@@ -4,27 +4,29 @@ use alloc::string::String;
 
 use crate::ids::UserId;
 
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, losos_fields::Fields)]
+#[fields(get, set(agent), build)]
 pub struct Member {
     /// A person of the room; for a guest, a made-up id under
     /// `guest.invalid` that no homeserver hands out.
-    pub user: UserId,
+    user: UserId,
     /// The Matrix device the browser says it is. Unchecked: it only tells
     /// the other members which device to send their media key to, and a
     /// wrong one just gets no key.
-    pub device: String,
+    device: String,
     /// A guest who came in through a link, with the name they gave.
-    pub guest: Option<Guest>,
+    guest: Option<Guest>,
     /// An agent a person added to the call: it speaks as that person's
     /// user and device, and is not a person of the room itself.
-    pub agent: bool,
+    agent: bool,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, losos_fields::Fields)]
+#[fields(get, new)]
 pub struct Guest {
-    pub name: String,
+    name: String,
     /// The invite they came in on: one guest at a time per link.
-    pub invite: String,
+    invite: String,
 }
 
 impl Member {

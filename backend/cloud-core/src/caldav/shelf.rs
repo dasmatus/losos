@@ -10,20 +10,21 @@ use alloc::vec::Vec;
 use core::fmt::Write;
 
 /// A calendar or address book, as its row has it.
-#[derive(Debug, Clone, Copy)]
+#[derive(Debug, Clone, Copy, losos_fields::Fields)]
+#[fields(get(kind), take(kind), build)]
 pub struct Shelf<'a> {
-    pub kind: Kind,
-    pub owner: &'a str,
-    pub uri: &'a str,
-    pub name: &'a str,
-    pub description: &'a str,
-    pub color: Option<&'a str>,
+    kind: Kind,
+    owner: &'a str,
+    uri: &'a str,
+    name: &'a str,
+    description: &'a str,
+    color: Option<&'a str>,
     /// Calendars: which components it takes, `VEVENT,VTODO`.
-    pub components: &'a str,
-    pub timezone: Option<&'a str>,
-    pub position: i64,
+    components: &'a str,
+    timezone: Option<&'a str>,
+    position: i64,
     /// The current sync token's number.
-    pub sync: i64,
+    sync: i64,
 }
 
 impl Shelf<'_> {

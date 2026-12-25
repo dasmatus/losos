@@ -10,16 +10,17 @@ use super::{Area, TagName, Visibility};
 
 /// The person a search runs for, with what LosOS Cloud, LosOS Repos and
 /// LosOS Chat would show them themselves.
-#[derive(Debug, Clone, Default, PartialEq, Eq)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, losos_fields::Fields)]
+#[fields(get(name, rooms), with, build)]
 pub struct Reader {
     /// Their LosOS Login name, or `admin` for the spare key.
-    pub name: String,
+    name: String,
     /// An administrator reads every repository, as `/api/repos/text` does.
-    pub admin: bool,
+    admin: bool,
     /// The owner, whose LosOS Cloud files the cloud index holds.
-    pub owner: bool,
+    owner: bool,
     /// The rooms they have joined; a room's messages read only for these.
-    pub rooms: BTreeSet<String>,
+    rooms: BTreeSet<String>,
 }
 
 impl Reader {
@@ -58,9 +59,9 @@ impl Reader {
     #[must_use]
     pub fn reads_area(&self, area: Option<&Area>) -> bool {
         area.is_none_or(|area| {
-            area.level != Visibility::Private
-                || area.owner == self.name
-                || area.owner == TagName::Everyone.text()
+            area.level() != Visibility::Private
+                || *area.owner() == self.name
+                || *area.owner() == TagName::Everyone.text()
         })
     }
 }

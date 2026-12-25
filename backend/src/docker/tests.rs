@@ -49,7 +49,7 @@ fn fake(
             .unwrap();
         }
     });
-    (dir, Daemon { socket }, rx)
+    (dir, Daemon::new(socket), rx)
 }
 
 #[test]
@@ -74,9 +74,9 @@ fn a_manager_hands_out_its_tokens() {
         panic!("not a manager");
     };
     assert_eq!(cluster, "c1");
-    assert_eq!(join.managers, ["192.168.1.2:2377"]);
-    assert_eq!(join.worker_token, "SWMTKN-w");
-    assert_eq!(join.manager_token, "SWMTKN-m");
+    assert_eq!(*join.managers(), ["192.168.1.2:2377"]);
+    assert_eq!(*join.worker_token(), "SWMTKN-w");
+    assert_eq!(*join.manager_token(), "SWMTKN-m");
 }
 
 #[test]
@@ -95,11 +95,11 @@ fn a_worker_is_told_apart() {
 #[test]
 fn join_listens_everywhere_and_advertises_the_lan() {
     let (_dir, daemon, rx) = fake(vec![(200, "")]);
-    let join = SwarmJoin {
-        managers: vec!["192.168.1.2:2377".into()],
-        worker_token: "SWMTKN-w".into(),
-        manager_token: "SWMTKN-m".into(),
-    };
+    let join = SwarmJoin::build()
+        .managers(vec!["192.168.1.2:2377".into()])
+        .worker_token("SWMTKN-w".into())
+        .manager_token("SWMTKN-m".into())
+        .done();
     daemon.swarm_join(&join, "192.168.1.3").unwrap();
     let (line, body) = rx.recv().unwrap();
     assert_eq!(line, "POST /swarm/join HTTP/1.0");
@@ -132,14 +132,14 @@ fn nodes_come_from_the_nodes_endpoint() {
     let (_dir, daemon, rx) = fake(vec![(200, body)]);
     assert_eq!(
         daemon.swarm_nodes().unwrap(),
-        [SwarmNode {
-            id: "n1".into(),
-            hostname: "kitchen".into(),
-            role: "manager".into(),
-            status: losos_states::State::Ready,
-            availability: "active".into(),
-            addr: "192.168.1.2".into(),
-        }]
+        [SwarmNode::build()
+            .id("n1".into())
+            .hostname("kitchen".into())
+            .role("manager".into())
+            .status(losos_states::State::Ready)
+            .availability("active".into())
+            .addr("192.168.1.2".into())
+            .done()]
     );
     assert_eq!(rx.recv().unwrap().0, "GET /nodes HTTP/1.0");
 }
@@ -165,19 +165,17 @@ fn status_hides_tokens_unless_asked_and_survives_no_socket() {
     let nodes = r#"[{"ID":"n1","Description":{"Hostname":"kitchen"},"Spec":{"Role":"manager","Availability":"active"},"Status":{"State":"ready","Addr":"192.168.1.2"},"ManagerStatus":{"Leader":true}}]"#;
     let (_dir, daemon, _rx) = fake(vec![(200, info), (200, tokens), (200, nodes)]);
     let hidden = Mesh::status_of(&daemon, false);
-    assert!(hidden.available && hidden.state == losos_states::State::Manager);
-    assert_eq!(hidden.cluster.as_deref(), Some("c1"));
-    assert_eq!(hidden.managers, ["192.168.1.2:2377"]);
-    assert_eq!(hidden.nodes.len(), 1);
-    assert_eq!(hidden.worker_token, None);
+    assert!(hidden.available() && *hidden.state() == losos_states::State::Manager);
+    assert_eq!(hidden.cluster().as_deref(), Some("c1"));
+    assert_eq!(*hidden.managers(), ["192.168.1.2:2377"]);
+    assert_eq!(hidden.nodes().len(), 1);
+    assert_eq!(*hidden.worker_token(), None);
     let (_dir, daemon, _rx) = fake(vec![(200, info), (200, tokens), (200, nodes)]);
     assert_eq!(
-        Mesh::status_of(&daemon, true).manager_token.as_deref(),
+        Mesh::status_of(&daemon, true).manager_token().as_deref(),
         Some("SWMTKN-m")
     );
-    let gone = Daemon {
-        socket: tempfile::tempdir().unwrap().path().join("gone.sock"),
-    };
+    let gone = Daemon::new(tempfile::tempdir().unwrap().path().join("gone.sock"));
     let down = Mesh::status_of(&gone, true);
-    assert!(!down.available && down.state == losos_states::State::Unavailable);
+    assert!(!down.available() && *down.state() == losos_states::State::Unavailable);
 }

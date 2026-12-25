@@ -19,7 +19,7 @@ fn line_of(efi: bool, engine: Engine, port: &str) -> String {
         engine,
     }
     .program()
-    .words
+    .words()
     .join(" ")
 }
 

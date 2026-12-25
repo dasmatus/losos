@@ -49,10 +49,10 @@ impl TagThreads {
         let mut running: HashMap<String, JoinHandle<()>> = HashMap::new();
         loop {
             running.retain(|_, listener| !listener.is_finished());
-            for assistant in api.tag.state().assistants {
-                if assistant.enabled && !running.contains_key(&assistant.slug) {
-                    let slug = assistant.slug.clone();
-                    let listener = Listener::new(api.clone(), assistant);
+            for assistant in api.tag.state().assistants() {
+                if assistant.enabled() && !running.contains_key(assistant.slug()) {
+                    let slug = assistant.slug().clone();
+                    let listener = Listener::new(api.clone(), assistant.clone());
                     running.insert(slug, std::thread::spawn(move || listener.run()));
                 }
             }

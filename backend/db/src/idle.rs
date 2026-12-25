@@ -14,7 +14,9 @@ use std::path::Path;
 use std::time::{Duration, Instant};
 
 /// A file another process may have open.
-pub(crate) struct Idle<'path>(pub(crate) &'path Path);
+#[derive(losos_fields::Fields)]
+#[fields(names(path), new)]
+pub(crate) struct Idle<'path>(&'path Path);
 
 impl Idle<'_> {
     /// Wait until no other process has the file open, and keep them out

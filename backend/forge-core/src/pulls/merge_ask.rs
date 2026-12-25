@@ -40,18 +40,19 @@ impl MergeStyle {
 }
 
 /// What the Merge button sends.
-#[derive(Debug, Clone, Default, Deserialize)]
+#[derive(Debug, Clone, Default, Deserialize, losos_fields::Fields)]
+#[fields(get(message), with(style, head_commit_id, delete_branch))]
 pub struct MergeAsk {
     /// `merge` (the default), `squash` or `fast-forward`.
     #[serde(default)]
-    pub style: Option<String>,
+    style: Option<String>,
     #[serde(default)]
-    pub message: Option<String>,
+    message: Option<String>,
     /// The head the person saw; the merge is refused if it moved.
     #[serde(default)]
-    pub head_commit_id: Option<String>,
+    head_commit_id: Option<String>,
     #[serde(default)]
-    pub delete_branch: bool,
+    delete_branch: bool,
 }
 
 impl MergeAsk {
@@ -60,10 +61,10 @@ impl MergeAsk {
     /// # Errors
     /// That it is merged or closed, or what is wrong with the request.
     pub fn check(&self, pull: &Issue) -> Result<MergeStyle, Refusal> {
-        if pull.merged {
+        if pull.merged() {
             return Err(Refusal::conflict("The pull request is merged already."));
         }
-        if pull.closed {
+        if pull.closed() {
             return Err(Refusal::bad("The pull request is closed. Reopen it first."));
         }
         let style = MergeStyle::parse(self.style.as_deref().unwrap_or("merge"))?;

@@ -8,15 +8,16 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
 /// One node of the Swarm, as the engine's `/nodes` reports it.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, losos_fields::Fields)]
+#[fields(get(id, hostname, role, status), build)]
 #[serde(rename_all = "camelCase")]
 pub struct SwarmNode {
-    pub id: String,
-    pub hostname: String,
-    pub role: String,
-    pub status: State,
-    pub availability: String,
-    pub addr: String,
+    id: String,
+    hostname: String,
+    role: String,
+    status: State,
+    availability: String,
+    addr: String,
 }
 
 impl SwarmNode {
@@ -54,10 +55,11 @@ impl SwarmNode {
 
 /// What a box says of its own node: its id in the Swarm, and whether its
 /// engine starts containers in KVM.
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Debug, Default, PartialEq, Eq, losos_fields::Fields)]
+#[fields(get)]
 pub struct NodeFacts {
-    pub node: Option<String>,
-    pub kvm: bool,
+    node: Option<String>,
+    kvm: bool,
 }
 
 impl NodeFacts {

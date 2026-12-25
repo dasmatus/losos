@@ -13,27 +13,39 @@ use str0m::media::Mid;
 use str0m::{Input, Output, Rtc};
 use tokio::sync::mpsc;
 
+#[derive(losos_fields::Fields)]
+#[fields(
+    get,
+    set(ready, pending, screen),
+    edit(rtc, pending, sent, heard, lost),
+    build
+)]
 pub(super) struct Client {
-    pub(super) seat: Seat,
-    pub(super) out: mpsc::UnboundedSender<ServerMsg>,
-    pub(super) rtc: Rtc,
+    seat: Seat,
+    out: mpsc::UnboundedSender<ServerMsg>,
+    rtc: Rtc,
     /// The page's first offer is answered; the SFU may offer from now on.
-    pub(super) ready: bool,
-    pub(super) pending: Option<SdpPendingOffer>,
-    pub(super) sent: Sent<Mid>,
-    pub(super) heard: Heard<Mid>,
+    ready: bool,
+    pending: Option<SdpPendingOffer>,
+    sent: Sent<Mid>,
+    heard: Heard<Mid>,
     /// The page says it is sharing its screen.
-    pub(super) screen: bool,
-    pub(super) lost: Lost<Instant>,
+    screen: bool,
+    lost: Lost<Instant>,
 }
 
 impl Client {
+    /// The connection and what the page is sent, to change together.
+    pub(super) fn both_mut(&mut self) -> (&mut Rtc, &mut Heard<Mid>) {
+        (&mut self.rtc, &mut self.heard)
+    }
+
     pub(super) fn input(&mut self, input: Input) {
         if !self.rtc.is_alive() {
             return;
         }
         if let Err(e) = self.rtc.handle_input(input) {
-            tracing::info!("p{}: {e}", self.seat.pid);
+            tracing::info!("p{}: {e}", self.seat.pid());
             self.rtc.disconnect();
         }
     }
@@ -54,7 +66,7 @@ impl Client {
             let output = match self.rtc.poll_output() {
                 Ok(output) => output,
                 Err(e) => {
-                    tracing::info!("p{}: {e}", self.seat.pid);
+                    tracing::info!("p{}: {e}", self.seat.pid());
                     self.rtc.disconnect();
                     return Instant::now();
                 }
@@ -65,12 +77,13 @@ impl Client {
                         return look;
                     }
                     let grace = Lost::<Instant>::grace().as_secs();
-                    tracing::info!("p{} lost for {grace}s", self.seat.pid);
+                    tracing::info!("p{} lost for {grace}s", self.seat.pid());
                     self.rtc.disconnect();
                     return Instant::now();
                 }
                 Output::Transmit(packet) => {
-                    if let Some(socket) = sockets.iter().find(|one| one.offered == packet.source) {
+                    if let Some(socket) = sockets.iter().find(|one| one.offered() == packet.source)
+                    {
                         socket.send(&packet.contents, packet.destination);
                     }
                 }

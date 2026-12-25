@@ -26,13 +26,14 @@ impl ReplyError {
 }
 
 /// One answer.
-#[derive(Debug, Clone, Default, PartialEq)]
+#[derive(Debug, Clone, Default, PartialEq, losos_fields::Fields)]
+#[fields(get, take(text))]
 pub struct Reply {
-    pub text: String,
+    text: String,
     /// The likeliest first tokens and their probabilities, when asked for.
-    pub first: Vec<(String, f64)>,
-    pub prompt_tokens: u64,
-    pub answer_tokens: u64,
+    first: Vec<(String, f64)>,
+    prompt_tokens: u64,
+    answer_tokens: u64,
 }
 
 impl Reply {

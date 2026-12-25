@@ -15,18 +15,25 @@ pub enum Freq {
 }
 
 /// An RRULE, the parts of it this module expands.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, losos_fields::Fields)]
+#[fields(
+    get(interval, count, until, by_day, by_month_day, by_month, by_set_pos),
+    copy(freq),
+    set(freq, interval, count, until, by_month_day, by_month, by_set_pos),
+    edit(by_day),
+    build
+)]
 pub struct Rule {
-    pub freq: Freq,
-    pub interval: i64,
-    pub count: Option<i64>,
-    pub until: Option<Time>,
+    freq: Freq,
+    interval: i64,
+    count: Option<i64>,
+    until: Option<Time>,
     /// (ordinal, weekday): ordinal 0 for every one, 1 the first, -1 the
     /// last; Monday 0.
-    pub by_day: Vec<(i64, i64)>,
-    pub by_month_day: Vec<i64>,
-    pub by_month: Vec<i64>,
-    pub by_set_pos: Vec<i64>,
+    by_day: Vec<(i64, i64)>,
+    by_month_day: Vec<i64>,
+    by_month: Vec<i64>,
+    by_set_pos: Vec<i64>,
 }
 
 impl Rule {

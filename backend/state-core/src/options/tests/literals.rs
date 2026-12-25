@@ -3,15 +3,15 @@ use alloc::vec;
 
 #[test]
 fn nix_string_lists_parse_and_refuse_bare_words() {
-    assert_eq!(Literal("[ ]").string_list(), Some(vec![]));
-    assert_eq!(Literal("[]").string_list(), Some(vec![]));
+    assert_eq!(Literal::new("[ ]").string_list(), Some(vec![]));
+    assert_eq!(Literal::new("[]").string_list(), Some(vec![]));
     assert_eq!(
-        Literal("[ \"a\" \"b c\" ]").string_list(),
+        Literal::new("[ \"a\" \"b c\" ]").string_list(),
         Some(vec!["a".into(), "b c".into()])
     );
-    assert_eq!(Literal("[\"a\"\"b\"]").string_list(), None);
-    assert_eq!(Literal("[ a ]").string_list(), None);
-    assert_eq!(Literal("[ \"a\" 1 ]").string_list(), None);
+    assert_eq!(Literal::new("[\"a\"\"b\"]").string_list(), None);
+    assert_eq!(Literal::new("[ a ]").string_list(), None);
+    assert_eq!(Literal::new("[ \"a\" 1 ]").string_list(), None);
 }
 
 #[test]

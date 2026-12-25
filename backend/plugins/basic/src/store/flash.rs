@@ -45,7 +45,10 @@ impl Flash {
         let (how, why) = if answer.ok() {
             ("done", "")
         } else {
-            ("failed", answer.json["error"].as_str().unwrap_or_default())
+            (
+                "failed",
+                answer.json()["error"].as_str().unwrap_or_default(),
+            )
         };
         let (id, name, why) = (self.id(), encode(name), encode(why));
         format!("store-{id}.{how}.{name}.{why}")
@@ -60,13 +63,15 @@ impl Flash {
         let why = web::decode(parts.next()?);
         let change = Self::every().into_iter().find(|flash| flash.id() == what)?;
         let (worked, failed) = change.words();
-        Some(Toast {
-            tone: if done { "success" } else { "error" },
-            title: messages.tv(
-                if done { worked } else { failed },
-                &[("name", Var::Text(name))],
-            ),
-            body: why,
-        })
+        Some(
+            Toast::build()
+                .tone(if done { "success" } else { "error" })
+                .title(messages.tv(
+                    if done { worked } else { failed },
+                    &[("name", Var::Text(name))],
+                ))
+                .body(why)
+                .done(),
+        )
     }
 }

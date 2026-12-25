@@ -88,7 +88,7 @@ impl Companion {
     /// token of the companion's or the backups' issued at `host`.
     pub fn check(&self, token: &str, host: &str) -> Option<Grant> {
         let asked = Introspection::of(token, host)?;
-        let key = crate::boxid::sha256(asked.key().as_bytes());
+        let key = crate::box_id::BoxId::sha256(asked.key().as_bytes());
         let now = self.started.elapsed();
         if let Some(grant) = self.kept().recall(&key, now) {
             return Some(grant);
@@ -107,11 +107,11 @@ impl Companion {
 
     /// Who LosOS Login's `answer` names, by this box's own clients and names.
     fn judge(answer: &serde_json::Value, now_secs: i64) -> Option<(Grant, u64)> {
-        let clients = ClientIds {
-            companion: COMPANION_CLIENT_ID,
-            backups: BACKUPS_CLIENT_ID,
-            tui: TUI_CLIENT_ID,
-        };
+        let clients = ClientIds::build()
+            .companion(COMPANION_CLIENT_ID)
+            .backups(BACKUPS_CLIENT_ID)
+            .tui(TUI_CLIENT_ID)
+            .done();
         Grant::judge(answer, now_secs, &clients, &|name| {
             crate::people::validate_name(name).is_ok()
         })
@@ -133,13 +133,13 @@ impl Companion {
         stream.write_all(asked.request(secret).as_bytes())?;
         stream.flush()?;
         let inner = crate::access::Inner::read(BufReader::new(stream))?;
-        if inner.status != 200 {
+        if inner.status() != 200 {
             return Err(Error::other(format!(
                 "introspection answered {}",
-                inner.status
+                inner.status()
             )));
         }
-        Ok(inner.body)
+        Ok(inner.into_body())
     }
 }
 

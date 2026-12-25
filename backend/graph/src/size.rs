@@ -22,18 +22,19 @@ enum Most {
 }
 
 /// What a document, or a part of it, comes to.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, losos_fields::Fields)]
+#[fields(get)]
 pub(crate) struct Size {
     /// The selections, spreads written out.
-    pub(crate) fields: usize,
+    fields: usize,
     /// The bytes of the arguments, each variable written out where it is
     /// used: that is how often the validation copies it.
-    pub(crate) argued: usize,
+    argued: usize,
     /// How often one of introspection's lists is opened inside another.
     /// Each time multiplies the answer by the length of the schema.
-    pub(crate) lists: usize,
+    lists: usize,
     /// Whether it asks for the schema.
-    pub(crate) introspects: bool,
+    introspects: bool,
 }
 
 /// Counts a document, each fragment once.

@@ -24,8 +24,9 @@ pub use shape::{Body, ShapeError};
 pub use value::{HostName, TimeOfDay};
 
 /// An `overrides.nix` body.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct Overrides<'a>(pub &'a str);
+#[derive(Debug, Clone, Copy, PartialEq, Eq, losos_fields::Fields)]
+#[fields(names(value), new)]
+pub struct Overrides<'a>(&'a str);
 
 impl<'a> Overrides<'a> {
     /// The body a factory reset writes, and what a missing file reads as.
@@ -56,8 +57,8 @@ impl<'a> Overrides<'a> {
     fn parsed(self) -> impl Iterator<Item = (String, String)> + 'a {
         self.0
             .lines()
-            .flat_map(|line| Line(line).statements())
-            .filter_map(|statement| Line(statement).assignment())
+            .flat_map(|line| Line::new(line).statements())
+            .filter_map(|statement| Line::new(statement).assignment())
     }
 
     /// The value of `losos.<key>`: the first assignment of it wins.

@@ -37,14 +37,14 @@ fn only_chat_ids_and_addresses_can_be_trusted() {
 fn changes_are_read_strictly() {
     assert_eq!(
         Change::parse(&json!({"blur": "strangers", "nudityCheck": true})).unwrap(),
-        Change {
-            blur: Some(Blur::Strangers),
-            nudity_check: Some(true),
-            details_check: None,
-        }
+        Change::build()
+            .blur(Some(Blur::Strangers))
+            .nudity_check(Some(true))
+            .details_check(None)
+            .done()
     );
     let quiet = Change::parse(&json!({"detailsCheck": false, "blur": null})).unwrap();
-    assert_eq!(quiet.details_check, Some(false));
+    assert_eq!(quiet.details_check(), Some(false));
     for bad in [
         json!({"blur": "some"}),
         json!({"nudityCheck": "yes"}),

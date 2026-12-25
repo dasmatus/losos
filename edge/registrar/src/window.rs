@@ -45,11 +45,12 @@ use serde::{Deserialize, Serialize};
 /// `share_compute == false` still carries a window: the owner may flip sharing
 /// back on from the admin UI without touching the hours, and the edge should
 /// then already know them.
-#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, losos_fields::Fields)]
+#[fields(get, with(share_compute, window_start, window_end, tz), build)]
 pub struct ComputeWindow {
-    pub share_compute: bool,
-    pub window_start: String,
-    pub window_end: String,
+    share_compute: bool,
+    window_start: String,
+    window_end: String,
     /// The IANA zone the two bounds are wall-clock times *in* — the
     /// appliance's own `time.timeZone`, sent at join time.
     ///
@@ -66,22 +67,22 @@ pub struct ComputeWindow {
     /// `#[serde(default)]` so a registry written before this field existed
     /// still loads: a failed load is fatal at boot for the registrar.
     #[serde(default = "default_tz")]
-    pub tz: String,
+    tz: String,
     /// Whether the box hosts other people's virtual machines
     /// (`crate::vms`). Its owner turns that on with the shared storage, and
     /// it holds around the clock: a hosted machine tolerates the window's
     /// taint. Defaulted so a registry from before machines still loads.
     #[serde(default)]
-    pub host_vms: bool,
+    host_vms: bool,
     /// Whether the box holds storage it sells: its shared storage is on and
     /// it has the volumes and the server for it. Off for an older box.
     #[serde(default)]
-    pub host_storage: bool,
+    host_storage: bool,
     /// The box's node id in the Swarm, which it reads from its own daemon
     /// once it has joined. `None` before that, and from an older box: then
     /// no machine is placed on it.
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub node_id: Option<String>,
+    node_id: Option<String>,
 }
 
 /// `UTC` — what a window means when its row predates the `tz` field.
@@ -93,14 +94,15 @@ fn default_tz() -> String {
 }
 
 /// One row of the published file.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, losos_fields::Fields)]
+#[fields(get(tz, idle))]
 pub struct NodeWindow {
-    pub node_name: String,
-    pub share_compute: bool,
-    pub window_start: String,
-    pub window_end: String,
+    node_name: String,
+    share_compute: bool,
+    window_start: String,
+    window_end: String,
     #[serde(default = "default_tz")]
-    pub tz: String,
+    tz: String,
     /// Whether this box was idle as of its last heartbeat.
     ///
     /// The window says which hours the owner is willing to lend the machine
@@ -108,7 +110,7 @@ pub struct NodeWindow {
     /// only when both agree, and this one can only ever withdraw availability
     /// inside a window, never grant it outside one.
     #[serde(default)]
-    pub idle: bool,
+    idle: bool,
 }
 
 /// The published file itself. A named `nodes` field rather than a bare array
@@ -116,7 +118,7 @@ pub struct NodeWindow {
 /// already indexes `.nodes`.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ComputeWindows {
-    pub nodes: Vec<NodeWindow>,
+    nodes: Vec<NodeWindow>,
 }
 
 /// Render the windows the registry holds into the bytes of

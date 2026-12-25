@@ -21,9 +21,11 @@ pub(crate) enum Phase {
     },
 }
 
+#[derive(losos_fields::Fields)]
+#[fields(new)]
 pub(crate) struct Finish<'a> {
-    pub(crate) messages: &'a Messages,
-    pub(crate) progress: &'a Progress,
+    messages: &'a Messages,
+    progress: &'a Progress,
 }
 
 impl Finish<'_> {
@@ -53,7 +55,7 @@ impl Finish<'_> {
 
     fn starting(&self) -> Html {
         let messages = self.messages;
-        let who = self.progress.login.as_ref().map_or_else(
+        let who = self.progress.login().as_ref().map_or_else(
             || messages.t("wizard.desktop.signingIn"),
             |login| {
                 let vars = [("name", login.as_str().into())];
@@ -78,7 +80,7 @@ impl Finish<'_> {
     fn password(&self, refused: bool) -> Html {
         let messages = self.messages;
         let words = |part: &str| messages.t(&format!("wizard.desktop.password.{part}"));
-        let who = match &self.progress.login {
+        let who = match self.progress.login() {
             Some(login) => ui::hidden("username", login),
             None => ui::field()
                 .child(ui::field_label("setup-login", &words("name")))
@@ -133,7 +135,7 @@ impl Finish<'_> {
     pub(crate) fn home(&self, signed: Signed, back: Step) -> Html {
         let messages = self.messages;
         let body: Html = if signed == Signed::Person {
-            let words = match &self.progress.login {
+            let words = match self.progress.login() {
                 None => Html::text(&messages.t("wizard.desktop.ready")),
                 Some(login) => {
                     // The sentence with a mark where the name goes.

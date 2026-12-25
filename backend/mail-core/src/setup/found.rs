@@ -70,7 +70,7 @@ impl Found {
     /// Remember the ids of an entry's items, from the objects the server
     /// had and the ones the `set` made.
     pub fn remember(&mut self, entry: &Entry, existing: &[Value], set: Option<&Value>) {
-        let Some(key) = entry.key.as_deref() else {
+        let Some(key) = entry.key().as_deref() else {
             return;
         };
         for current in existing {
@@ -78,7 +78,7 @@ impl Found {
                 current.get("id").and_then(Value::as_str),
                 current.get(key).and_then(Value::as_str),
             ) {
-                self.put(&entry.kind, key, name, id);
+                self.put(entry.kind(), key, name, id);
             }
         }
         let Some(created) = set
@@ -87,13 +87,13 @@ impl Found {
         else {
             return;
         };
-        for (n, item) in entry.items.iter().enumerate() {
+        for (n, item) in entry.items().iter().enumerate() {
             let made = created.get(&format!("i{n}"));
             if let (Some(id), Some(name)) = (
                 made.and_then(|m| m.get("id")).and_then(Value::as_str),
                 item.get(key).and_then(Value::as_str),
             ) {
-                self.put(&entry.kind, key, name, id);
+                self.put(entry.kind(), key, name, id);
             }
         }
     }

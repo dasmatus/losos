@@ -24,19 +24,19 @@ impl Garden {
     fn with_head_saying(answer: &str) -> Self {
         let dir = tempfile::tempdir().unwrap();
         let tag = Arc::new(Tag::new(dir.path().join("tag.json")));
-        let gardener = Assistant {
-            slug: "gardener".into(),
-            display: "Gardener".into(),
-            prompt: String::new(),
-            clearance: Visibility::Public,
-            owner: "everyone".into(),
-            enabled: true,
-            minted: false,
-            mcps: Vec::new(),
-            model: String::new(),
-            color: String::new(),
-            icon: String::new(),
-        };
+        let gardener = Assistant::build()
+            .slug("gardener".into())
+            .display("Gardener".into())
+            .prompt(String::new())
+            .clearance(Visibility::Public)
+            .owner("everyone".into())
+            .enabled(true)
+            .minted(false)
+            .mcps(Vec::new())
+            .model(String::new())
+            .color(String::new())
+            .icon(String::new())
+            .done();
         tag.put_assistant("eva", true, gardener).unwrap();
         let joined = json!({
             "state_key": "@tag-gardener:box.local", "content": { "membership": "join" },
@@ -51,27 +51,28 @@ impl Garden {
     }
 
     fn runner(&self) -> Runner {
-        Runner {
-            mesh_url: Some(self.head.url()),
-            ..Runner::default()
-        }
+        Runner::default().with_mesh_url(Some(self.head.url()))
     }
 
     /// Eva's own ask, with what a search found for it.
     fn ask(assistant: &str) -> Job {
         let mut job = Fresh::ask("eva", assistant, Origin::Mention, "What do I owe?");
-        job.room = Some(Self::room().into());
-        job.material = Some(json!({ "hits": [
+        job.set_room(Some(Self::room().into()));
+        job.set_material(Some(json!({ "hits": [
             { "path": "tax.md", "snippet": ["412 euro"], "source": "cloud" },
             { "path": Self::room(), "snippet": ["a quoted answer"], "source": "chat" },
-        ] }));
+        ] })));
         job
     }
 
     /// The ask that the last answer handed to Gardener.
     fn handed_on(&self) -> Job {
-        let jobs = self.tag.state().jobs;
-        jobs.into_iter().find(|job| job.handoffs == 1).unwrap()
+        let state = self.tag.state();
+        let jobs = state.jobs();
+        jobs.iter()
+            .find(|job| job.handoffs() == 1)
+            .cloned()
+            .unwrap()
     }
 }
 
@@ -82,13 +83,13 @@ fn an_answer_from_graded_material_is_not_asked_of_the_mesh() {
     let prompts = garden
         .tag
         .prompts(&ask, "you are tag", Visibility::Internal);
-    assert!(prompts.local.contains("412 euro"));
+    assert!(prompts.local().contains("412 euro"));
     let answer = "You owe 412 euro. @gardener can plan around it.";
     garden.tag.answered(&ask, answer, prompts.made_from(false));
 
     let handed = garden.handed_on();
-    assert_eq!(handed.question, answer);
-    assert_eq!(handed.question_from, Some(MadeFrom::Guarded));
+    assert_eq!(*handed.question(), answer);
+    assert_eq!(handed.question_from(), Some(MadeFrom::Guarded));
     assert!(turn(&garden.tag, &garden.runner(), &handed, &|_| {}).is_err());
     assert!(garden.head.is_unused());
 }
@@ -97,14 +98,14 @@ fn an_answer_from_graded_material_is_not_asked_of_the_mesh() {
 fn an_answer_from_public_data_may_be_handed_on() {
     let garden = Garden::with_head_saying("@gardener knows when to water");
     let mut ask = Fresh::ask("eva", "tag-losos-tag", Origin::Mention, "When?");
-    ask.room = Some(Garden::room().into());
+    ask.set_room(Some(Garden::room().into()));
     let post: Arc<dyn Post> = Arc::new(Record::default());
     let ask = garden.tag.enqueue(ask).unwrap();
     take(&garden.tag, &post, &garden.runner(), &ask).unwrap();
     assert!(garden.head.next().contains("Question: When?"));
 
     let handed = garden.handed_on();
-    assert_eq!(handed.question_from, Some(MadeFrom::Public));
+    assert_eq!(handed.question_from(), Some(MadeFrom::Public));
     turn(&garden.tag, &garden.runner(), &handed, &|_| {}).unwrap();
     assert!(garden.head.next().contains("knows when to water"));
 }

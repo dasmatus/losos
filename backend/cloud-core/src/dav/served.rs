@@ -3,12 +3,13 @@
 use alloc::string::String;
 
 /// The file a download sends. `download` forces an attachment.
-#[derive(Debug, Default)]
+#[derive(Debug, Default, losos_fields::Fields)]
+#[fields(with, parts, build)]
 pub struct Served<'a> {
-    pub name: &'a str,
-    pub content_type: &'a str,
-    pub etag: Option<&'a str>,
-    pub mtime: i64,
-    pub file_id: Option<String>,
-    pub download: bool,
+    name: &'a str,
+    content_type: &'a str,
+    etag: Option<&'a str>,
+    mtime: i64,
+    file_id: Option<String>,
+    download: bool,
 }

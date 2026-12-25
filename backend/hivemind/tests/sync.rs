@@ -36,7 +36,7 @@ impl Trip {
             }
             for id in wants {
                 asked += 1;
-                let sealed = from.store.get(&id).expect("home holds it");
+                let sealed = from.store().get(&id).expect("home holds it");
                 walk.receive(to, id, sealed).expect("checks out");
             }
         }
@@ -70,15 +70,15 @@ fn opening_one_file_fetches_only_that_file() {
         .expect("lookup")
         .expect("there");
     assert_eq!(
-        standby.read_file(&entry.id).expect("read"),
+        standby.read_file(&entry.id()).expect("read"),
         Text::of(200_000, 2)
     );
     let other = home
         .lookup(&root, &["docs", "a.txt"])
         .expect("a")
         .expect("a");
-    assert_eq!(standby.read_file(&other.id), Err(Error::Missing));
-    assert!(standby.store.bytes_in < home.store.bytes_in / 2);
+    assert_eq!(standby.read_file(&other.id()), Err(Error::Missing));
+    assert!(standby.store().bytes_in() < home.store().bytes_in() / 2);
 }
 
 #[test]
@@ -86,7 +86,7 @@ fn a_one_line_edit_moves_a_few_chunks() {
     let (mut home, root) = Trip::home_with_files();
     let mut standby = Boxes::hive(2);
     Trip::fetch(&home, &mut standby, root, Scope::Everything);
-    let before = standby.store.bytes_in;
+    let before = standby.store().bytes_in();
     let mut body = Text::of(200_000, 2);
     body[100_000..100_010].copy_from_slice(b"0123456789");
     let id = home.write_file(&body).expect("write");
@@ -102,7 +102,7 @@ fn a_one_line_edit_moves_a_few_chunks() {
         )
         .expect("change");
     let objects = Trip::fetch(&home, &mut standby, new_root, Scope::Everything);
-    let moved = standby.store.bytes_in - before;
+    let moved = standby.store().bytes_in() - before;
     assert!(objects <= 6, "{objects} objects moved");
     println!("ten-byte edit: {objects} objects, {moved} bytes");
     assert!(moved < 40_000, "{moved} bytes moved for a ten-byte edit");
@@ -113,15 +113,15 @@ fn the_push_skips_what_a_complete_box_holds() {
     let (home, root) = Trip::home_with_files();
     let mut copy = Boxes::hive(2);
     Trip::fetch(&home, &mut copy, root, Scope::Everything);
-    let none = home.missing_for(&root, Receiver::Complete, &|id| copy.store.has(id));
+    let none = home.missing_for(&root, Receiver::Complete, &|id| copy.store().has(id));
     assert_eq!(none, Ok(Vec::new()));
     let lazy = Boxes::hive(3);
     let all = home
-        .missing_for(&root, Receiver::Partial, &|id| lazy.store.has(id))
+        .missing_for(&root, Receiver::Partial, &|id| lazy.store().has(id))
         .expect("plan");
     assert_eq!(
         all.len(),
-        copy.store.objects.len(),
+        copy.store().objects().len(),
         "everything the root reaches"
     );
 }
@@ -130,7 +130,7 @@ fn the_push_skips_what_a_complete_box_holds() {
 fn a_standby_holds_no_plaintext() {
     let (home, _) = Trip::home_with_files();
     let needle = &Text::of(200_000, 1)[..64];
-    for sealed in home.store.objects.values() {
+    for sealed in home.store().objects().values() {
         assert!(!sealed.windows(needle.len()).any(|w| w == needle));
     }
 }
@@ -138,14 +138,11 @@ fn a_standby_holds_no_plaintext() {
 #[test]
 fn equal_heads_need_nothing_and_cost_little() {
     let (_, root) = Trip::home_with_files();
-    let head = Head {
-        root,
-        clock: losos_hivemind::VersionVector::first(1),
-    };
+    let head = Head::new(root, losos_hivemind::VersionVector::first(1));
     assert_eq!(head.next_step(&head.clone()), Step::Nothing);
     assert!(head.encode().len() < 100);
     assert_eq!(Head::decode(&head.encode()), Ok(head.clone()));
-    let later = head.advanced(ObjectId([1; 32]), 2);
+    let later = head.advanced(ObjectId::new([1; 32]), 2);
     assert_eq!(head.next_step(&later), Step::Take);
 }
 
@@ -153,7 +150,7 @@ fn equal_heads_need_nothing_and_cost_little() {
 fn a_tampered_object_is_refused() {
     let (home, root) = Trip::home_with_files();
     let mut standby = Boxes::hive(2);
-    let mut sealed = home.store.get(&root).expect("root");
+    let mut sealed = home.store().get(&root).expect("root");
     sealed[0] ^= 1;
     let walk = Walk::new(root, Scope::Everything);
     assert_eq!(

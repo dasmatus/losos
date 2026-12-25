@@ -49,7 +49,7 @@ fn a_widget_is_edited_in_place() {
     assert_eq!(doc["widget"]["span"], "full");
     assert_eq!(l.look.widgets.len(), 1);
     assert_eq!(l.look.widgets[0].files.len(), 2);
-    assert_eq!(l.look.widgets[0].files[1].name, "clock.css");
+    assert_eq!(*l.look.widgets[0].files[1].name(), "clock.css");
 
     let missing = WidgetDraft {
         id: Some("w9".to_string()),

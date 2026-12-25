@@ -176,12 +176,12 @@ impl Rig {
 }
 
 async fn start_edge(rig: &Rig, prices: [PriceSource; 2]) -> Edge {
-    let xmr = XmrOpts {
-        wallet_rpc: rig.edge_wallet_rpc.clone(),
-        login_file: rig.login_file.to_string_lossy().into_owned(),
-        daemon_rpc: rig.daemon.clone(),
-    };
-    start_coin_edge("monero", prices, move |market| market.xmr = Some(xmr)).await
+    let xmr = XmrOpts::build()
+        .wallet_rpc(rig.edge_wallet_rpc.clone())
+        .login_file(rig.login_file.to_string_lossy().into_owned())
+        .daemon_rpc(rig.daemon.clone())
+        .done();
+    start_coin_edge("monero", prices, move |market| market.set_xmr(Some(xmr))).await
 }
 
 async fn set_key(edge: &Edge, address: &str, view_key: &str) -> (u16, String) {

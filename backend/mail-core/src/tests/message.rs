@@ -24,17 +24,17 @@ fn opening_a_message_marks_it_read_and_reads_its_parts() {
         ["Email/set", { "updated": { "m1": null } }, "s"],
     ]});
     let m = Message::read(&resp, true).unwrap();
-    assert!(m.summary.seen);
-    assert_eq!(m.text, "line one\nline two");
-    assert!(m.has_html);
-    assert_eq!(m.mailbox_ids, ["a"]);
-    assert_eq!(m.cc[0].email, "c@x.org");
-    assert_eq!(m.attachments[1].name, "attachment");
-    assert_eq!(m.attachments[1].kind, "application/octet-stream");
+    assert!(m.summary().seen());
+    assert_eq!(*m.text(), "line one\nline two");
+    assert!(m.has_html());
+    assert_eq!(*m.mailbox_ids(), ["a"]);
+    assert_eq!(*m.cc()[0].email(), "c@x.org");
+    assert_eq!(*m.attachments()[1].name(), "attachment");
+    assert_eq!(*m.attachments()[1].kind(), "application/octet-stream");
 
     let missing =
         json!({ "methodResponses": [["Email/get", { "list": [], "notFound": ["m9"] }, "g"]] });
-    assert_eq!(Message::read(&missing, true).unwrap_err().status, 404);
+    assert_eq!(Message::read(&missing, true).unwrap_err().status(), 404);
 }
 
 #[test]
@@ -48,7 +48,7 @@ fn the_companion_opens_a_message_and_leaves_it_unread() {
         "hasAttachment": false, "mailboxIds": { "a": true },
         "textBody": [], "htmlBody": [], "attachments": [], "bodyValues": {},
     }] }, "g"]] });
-    assert!(!Message::read(&resp, false).unwrap().summary.seen);
+    assert!(!Message::read(&resp, false).unwrap().summary().seen());
 }
 
 #[test]

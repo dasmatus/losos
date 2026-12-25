@@ -18,31 +18,31 @@ impl OnBox {
     /// # Errors
     /// The box's settings cannot be read.
     pub fn accounts<L: Losos + ?Sized>(losos: &mut L) -> anyhow::Result<Accounts> {
-        let settings = crate::overrides::Overrides(&losos.read_overrides()?).settings();
+        let written = losos.read_overrides()?;
+        let settings = crate::overrides::Overrides::new(&written).settings();
         Ok(Self::sharing(&settings))
     }
 
     /// The accounts `settings` open.
     fn sharing(settings: &Settings) -> Accounts {
-        Accounts::of(Sides {
-            storage: settings.sharing_my_storage.on(),
-            cluster: settings.cluster_enable.on(),
-            locally: settings.sharing_locally.on(),
-        })
+        Accounts::of(
+            Sides::build()
+                .storage(settings.sharing_my_storage().on())
+                .cluster(settings.cluster_enable().on())
+                .locally(settings.sharing_locally().on())
+                .done(),
+        )
     }
 
     /// The names nothing in the store may repeat.
     pub(super) fn taken() -> Taken {
         let skills = crate::tag::Skill::predefined();
-        Taken::with_skills(skills.iter().map(|skill| skill.slug.as_str()))
+        Taken::with_skills(skills.iter().map(|skill| skill.slug().as_str()))
     }
 
     /// What a read of a skills repository needs.
     pub(crate) fn skill_rules() -> SkillRules {
-        SkillRules {
-            taken: Self::taken(),
-            encode: str::percent_encoded,
-        }
+        SkillRules::new(Self::taken(), str::percent_encoded)
     }
 
     /// `expiresAt` of a share as the store keeps it, or nothing when it is

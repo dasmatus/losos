@@ -11,21 +11,22 @@ use counts::Counts;
 use patches::Patches;
 
 /// One file of a diff.
-#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize)]
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, losos_fields::Fields)]
+#[fields(get, build)]
 pub struct FileDiff {
-    pub path: String,
+    path: String,
     /// Where a renamed or copied file came from.
-    pub old_path: Option<String>,
+    old_path: Option<String>,
     /// `added`, `modified`, `deleted`, `renamed`, `copied` or `changed`
     /// (its type, as a file turned link).
-    pub status: &'static str,
-    pub additions: i64,
-    pub deletions: i64,
-    pub binary: bool,
+    status: &'static str,
+    additions: i64,
+    deletions: i64,
+    binary: bool,
     /// The unified diff from the first `@@`, or `None` for a binary file and
     /// for one too large to show.
-    pub patch: Option<String>,
-    pub too_large: bool,
+    patch: Option<String>,
+    too_large: bool,
 }
 
 /// How much of a diff's patches a page is given.

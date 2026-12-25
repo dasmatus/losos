@@ -80,9 +80,9 @@ async fn a_symlink_stays_one_and_is_never_followed() {
         },
     );
     let put = Put::new(Pair::path("work/link/file"), None, stamp, true);
-    let _ = pair.edge.put(put);
+    let _ = pair.edge_mut().put(put);
     let end = losos_t3_core::Reading::default().end().digest();
-    let _ = pair.edge.piece(losos_t3_core::Piece::End(end));
+    let _ = pair.edge_mut().piece(losos_t3_core::Piece::End(end));
     assert_eq!(fs::read_dir(&outside).unwrap().count(), 0);
     assert!(pair.on_edge("link").is_symlink());
 }
@@ -105,9 +105,9 @@ async fn a_path_outside_the_folders_ends_the_session() {
     for path in ["/etc/passwd", "/home/coder/.bashrc", "/home/coder/workshop"] {
         let path = FilePath::new(path).unwrap();
         let put = Put::new(path.clone(), None, Stamp::new(0o755, Kind::Folder), true);
-        assert!(pair.edge.put(put.clone()).is_err());
-        assert!(pair.worker.put(put).is_err());
-        assert!(pair.edge.gone(&Gone::new(path, None)).is_err());
+        assert!(pair.edge_mut().put(put.clone()).is_err());
+        assert!(pair.worker_mut().put(put).is_err());
+        assert!(pair.edge_mut().gone(&Gone::new(path, None)).is_err());
     }
 }
 

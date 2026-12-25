@@ -84,7 +84,7 @@ impl Graph {
         state: web::Data<State>,
         door: web::Data<Door>,
     ) -> HttpResponse {
-        let body = Body(body).read(Limit::Body as usize).await;
+        let body = Body::new(body).read(Limit::Body as usize).await;
         let asked = Self::admitted(&req, &state).and_then(|()| {
             let body = body.map_err(|unread| Fail::new(unread.status(), unread.sentence()))?;
             let kind = req.headers().get(CONTENT_TYPE);
@@ -155,8 +155,8 @@ impl Graph {
     /// where every GraphQL error is.
     fn refusal(fail: &Fail) -> HttpResponse {
         let error = json!({
-            "message": fail.message,
-            "extensions": { "status": fail.status.as_u16() },
+            "message": fail.message(),
+            "extensions": { "status": fail.status().as_u16() },
         });
         let body = json!({ "data": null, "errors": [error] }).to_string();
         fail.error_response().set_body(BoxBody::new(body))

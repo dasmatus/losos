@@ -5,16 +5,17 @@ use alloc::string::{String, ToString};
 use serde_json::{json, Value};
 
 /// How the box runs chat.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, losos_fields::Fields)]
+#[fields(get(homeserver, server_name, login))]
 pub struct Settings {
     /// `host:port` of Synapse on loopback.
-    pub homeserver: String,
+    homeserver: String,
     /// The part after the colon in every user ID.
-    pub server_name: String,
+    server_name: String,
     /// `host:port` of LosOS Login on loopback.
-    pub login: String,
+    login: String,
     /// Whether other servers may reach this one.
-    pub federation: bool,
+    federation: bool,
 }
 
 impl Settings {
@@ -61,21 +62,4 @@ impl Settings {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::{json, Settings};
-
-    #[test]
-    fn what_is_missing_has_its_default() {
-        let settings = Settings::from_values("127.0.0.1:8008", " box.local\n", None, None);
-        assert_eq!(settings.server_name, "box.local");
-        assert_eq!(settings.login, "127.0.0.1:9091");
-        assert!(!settings.federation);
-        assert!(Settings::is_loopback(&settings.homeserver));
-        assert!(!Settings::is_loopback("192.168.1.2:8008"));
-        assert_eq!(
-            settings.view(false),
-            json!({ "available": false, "reason": "starting",
-                    "serverName": "box.local", "federation": false })
-        );
-    }
-}
+mod tests;

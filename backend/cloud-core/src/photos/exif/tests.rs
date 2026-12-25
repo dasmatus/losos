@@ -13,7 +13,7 @@ fn ratio(numerator: f64, denominator: f64) -> Reading {
 fn exposure(numerator: f64, denominator: f64) -> Option<String> {
     Summary::sized(1, 1)
         .with(&|wanted| (wanted == Wanted::ExposureTime).then(|| ratio(numerator, denominator)))
-        .exposure
+        .into_exposure()
 }
 
 #[test]
@@ -44,13 +44,13 @@ fn a_short_exposure_is_rounded_as_the_standard_library_rounds() {
 fn a_value_is_trimmed_grouped_and_cut() {
     let make = Field::new(Block::Tiff, "Make".to_string(), " \"NIKON\" ").unwrap();
     assert_eq!(
-        (make.group.as_str(), make.value.as_str()),
+        (make.group().as_str(), make.value().as_str()),
         ("camera", "NIKON")
     );
     assert_eq!(Field::new(Block::Gps, "GPSLatitude".into(), "\"\""), None);
     let long = Field::new(Block::Exif, "UserComment".into(), &"a".repeat(201)).unwrap();
-    assert_eq!(long.value.chars().count(), 201);
-    assert!(long.value.ends_with('…'));
+    assert_eq!(long.value().chars().count(), 201);
+    assert!(long.value().ends_with('…'));
     assert!(!Field::listed("MakerNote", None));
     assert!(Field::listed("SceneType", Some(64)));
     assert!(!Field::listed("SceneType", Some(65)));

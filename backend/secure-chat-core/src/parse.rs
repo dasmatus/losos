@@ -27,8 +27,9 @@ impl Membership {
 }
 
 /// A `SimpleX` answer whose shape is already checked.
-#[derive(Clone, Copy)]
-pub(crate) struct Reply<'answer>(pub(crate) &'answer Value);
+#[derive(Clone, Copy, losos_fields::Fields)]
+#[fields(names(value), new)]
+pub(crate) struct Reply<'answer>(&'answer Value);
 
 impl<'answer> Reply<'answer> {
     /// The text at `path`, the first non-empty one of `paths`.
@@ -52,11 +53,13 @@ impl<'answer> Reply<'answer> {
                 let entry = Reply(contact);
                 let name = entry.text_at(&[&["localDisplayName"]]).unwrap_or("");
                 let status = entry.text_at(&[&["activeConn", "connStatus", "type"]]);
-                Some(Contact {
-                    id,
-                    name: name.into(),
-                    ready: status == Some("ready"),
-                })
+                Some(
+                    Contact::build()
+                        .id(id)
+                        .name(name.into())
+                        .ready(status == Some("ready"))
+                        .done(),
+                )
             })
             .collect())
     }
@@ -76,12 +79,14 @@ impl<'answer> Reply<'answer> {
                     .text_at(&[&["membership", "memberStatus"]])
                     .unwrap_or("");
                 let ready = Membership::from_status(status) == Membership::Active;
-                Some(Chat {
-                    kind: "group".into(),
-                    id,
-                    name: name.unwrap_or("").into(),
-                    ready,
-                })
+                Some(
+                    Chat::build()
+                        .kind("group".into())
+                        .id(id)
+                        .name(name.unwrap_or("").into())
+                        .ready(ready)
+                        .done(),
+                )
             })
             .collect())
     }
@@ -125,13 +130,15 @@ impl<'answer> Reply<'answer> {
         } else {
             Reply(direction).text_at(&member)
         };
-        Some(Message {
-            id: meta.get("itemId")?.as_i64()?,
-            at: meta.get("itemTs")?.as_str()?.to_string(),
-            mine,
-            from: from.unwrap_or("").to_string(),
-            text: text.to_string(),
-        })
+        Some(
+            Message::build()
+                .id(meta.get("itemId")?.as_i64()?)
+                .at(meta.get("itemTs")?.as_str()?.to_string())
+                .mine(mine)
+                .from(from.unwrap_or("").to_string())
+                .text(text.to_string())
+                .done(),
+        )
     }
 
     /// The link in a connection's links: `connShortLink`, or `connFullLink`

@@ -59,17 +59,13 @@ pub trait ApplyChanges: Store + Sized {
             if ops[i].0.len() == 1 {
                 match ops[i].1 {
                     Some((mode, id)) => {
-                        let e = TreeEntry {
-                            name: head,
-                            mode,
-                            id,
-                        };
-                        match entries.iter_mut().find(|x| x.name == e.name) {
+                        let e = TreeEntry::build().name(head).mode(mode).id(id).done();
+                        match entries.iter_mut().find(|x| *x.name() == *e.name()) {
                             Some(slot) => *slot = e,
                             None => entries.push(e),
                         }
                     }
-                    None => entries.retain(|x| x.name != head),
+                    None => entries.retain(|x| *x.name() != head),
                 }
                 i += 1;
                 continue;
@@ -82,9 +78,9 @@ pub trait ApplyChanges: Store + Sized {
                 .iter()
                 .map(|(comps, op)| (comps[1..].to_vec(), *op))
                 .collect();
-            let existing = entries.iter().find(|x| x.name == head);
+            let existing = entries.iter().find(|x| *x.name() == head);
             let base_sub = match existing {
-                Some(e) if e.mode == Mode::Dir => Some(e.id),
+                Some(e) if e.mode() == Mode::Dir => Some(e.id()),
                 _ => None,
             };
             if base_sub.is_none() && sub_ops.iter().all(|(_, op)| op.is_none()) {
@@ -96,21 +92,17 @@ pub trait ApplyChanges: Store + Sized {
             let new_sub = self.apply_ops(base_sub, &sub_ops)?;
             match new_sub {
                 Some(id) => {
-                    let e = TreeEntry {
-                        name: head,
-                        mode: Mode::Dir,
-                        id,
-                    };
-                    match entries.iter_mut().find(|x| x.name == e.name) {
+                    let e = TreeEntry::build().name(head).mode(Mode::Dir).id(id).done();
+                    match entries.iter_mut().find(|x| *x.name() == *e.name()) {
                         Some(slot) => *slot = e,
                         None => entries.push(e),
                     }
                 }
-                None => entries.retain(|x| x.name != head),
+                None => entries.retain(|x| *x.name() != head),
             }
             i = j;
         }
-        entries.sort_by(|a, b| a.name.cmp(&b.name));
+        entries.sort_by(|a, b| a.name().cmp(b.name()));
         if entries == base_entries {
             return Ok(base);
         }

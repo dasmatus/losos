@@ -6,14 +6,15 @@ use alloc::vec::Vec;
 use serde::{Deserialize, Serialize};
 
 /// A name split into its parts (`N`).
-#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, losos_fields::Fields)]
+#[fields(get, edit, with(family, given), build)]
 #[serde(default, rename_all = "camelCase")]
 pub struct Name {
-    pub family: String,
-    pub given: String,
-    pub additional: String,
-    pub prefix: String,
-    pub suffix: String,
+    family: String,
+    given: String,
+    additional: String,
+    prefix: String,
+    suffix: String,
 }
 
 impl Name {
@@ -47,24 +48,32 @@ impl Name {
 
 /// An email, phone or link with what kind it is: `home`, `work`,
 /// `mobile`, `fax`, `other`, or a label the exporter wrote.
-#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, losos_fields::Fields)]
+#[fields(get, set, take(label), new)]
 #[serde(default)]
 pub struct Labelled {
-    pub value: String,
-    pub label: String,
+    value: String,
+    label: String,
 }
 
 /// A postal address (`ADR`), without the post office box and extended
 /// parts, which nobody fills in.
-#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, losos_fields::Fields)]
+#[fields(
+    get,
+    set(label),
+    edit(street, locality, region, code, country),
+    with(street, locality, country, label),
+    build
+)]
 #[serde(default, rename_all = "camelCase")]
 pub struct Address {
-    pub street: String,
-    pub locality: String,
-    pub region: String,
-    pub code: String,
-    pub country: String,
-    pub label: String,
+    street: String,
+    locality: String,
+    region: String,
+    code: String,
+    country: String,
+    label: String,
 }
 
 impl Address {
@@ -84,44 +93,54 @@ impl Address {
 
 /// One contact, as a card gave it and as the Contacts page edits it. The
 /// photo is not here: it travels apart ([`super::Card::photo`]).
-#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, losos_fields::Fields)]
+#[fields(
+    get,
+    set(name, n, nickname, org, title, tags, birthday, note, matrix, mesh, uid),
+    edit(
+        name, n, nickname, org, title, emails, phones, addresses, urls, tags, uid
+    ),
+    with(
+        name, n, org, emails, phones, addresses, urls, tags, birthday, note, matrix, mesh
+    )
+)]
 #[serde(default, rename_all = "camelCase")]
 pub struct Contact {
     /// What the contact is called (`FN`).
-    pub name: String,
+    name: String,
     #[serde(skip_serializing_if = "Name::is_empty")]
-    pub n: Name,
+    n: Name,
     #[serde(skip_serializing_if = "String::is_empty")]
-    pub nickname: String,
+    nickname: String,
     #[serde(skip_serializing_if = "String::is_empty")]
-    pub org: String,
+    org: String,
     #[serde(skip_serializing_if = "String::is_empty")]
-    pub title: String,
+    title: String,
     #[serde(skip_serializing_if = "Vec::is_empty")]
-    pub emails: Vec<Labelled>,
+    emails: Vec<Labelled>,
     #[serde(skip_serializing_if = "Vec::is_empty")]
-    pub phones: Vec<Labelled>,
+    phones: Vec<Labelled>,
     #[serde(skip_serializing_if = "Vec::is_empty")]
-    pub addresses: Vec<Address>,
+    addresses: Vec<Address>,
     #[serde(skip_serializing_if = "Vec::is_empty")]
-    pub urls: Vec<Labelled>,
+    urls: Vec<Labelled>,
     /// The card's `CATEGORIES`: the person's own words for this contact,
     /// such as "Family" or "Work". Stored in the card, so a phone sees them.
     #[serde(skip_serializing_if = "Vec::is_empty")]
-    pub tags: Vec<String>,
+    tags: Vec<String>,
     /// `YYYY-MM-DD`, or `--MM-DD` when the year is not known.
     #[serde(skip_serializing_if = "String::is_empty")]
-    pub birthday: String,
+    birthday: String,
     #[serde(skip_serializing_if = "String::is_empty")]
-    pub note: String,
+    note: String,
     /// A Matrix user ID, `@name:server`, to chat with or call.
     #[serde(skip_serializing_if = "String::is_empty")]
-    pub matrix: String,
+    matrix: String,
     /// The person's mesh address, `name@box`, to share files with.
     #[serde(skip_serializing_if = "String::is_empty")]
-    pub mesh: String,
+    mesh: String,
     /// The card's `UID`, so importing the same file again updates rather
     /// than doubles.
     #[serde(skip_serializing_if = "String::is_empty")]
-    pub uid: String,
+    uid: String,
 }

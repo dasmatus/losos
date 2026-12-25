@@ -9,8 +9,8 @@ use losos_forge_core::git::Ref;
 impl Pulls<'_> {
     /// The commit its head is at, on record or in the branch.
     fn head(&self, pull: &Issue) -> Option<String> {
-        pull.head_sha.clone().or_else(|| {
-            let branch = pull.head_branch.as_deref()?;
+        pull.head_sha().clone().or_else(|| {
+            let branch = pull.head_branch().as_deref()?;
             self.commit(branch).ok().flatten()
         })
     }
@@ -21,16 +21,16 @@ impl Pulls<'_> {
         let full = |branch: &Option<String>| Ref::head(branch.as_deref().unwrap_or_default());
         events::pull_request(
             action,
-            self.repo,
-            events::PullRequest {
-                number: pull.number,
-                title: pull.title.clone(),
-                head_ref: full(&pull.head_branch),
-                head_sha: self.head(pull).unwrap_or_default(),
-                base_ref: full(&pull.base_branch),
-                author: pull.poster.clone(),
-                actor: actor.to_string(),
-            },
+            self.repo(),
+            events::PullRequest::build()
+                .number(pull.number())
+                .title(pull.title().clone())
+                .head_ref(full(pull.head_branch()))
+                .head_sha(self.head(pull).unwrap_or_default())
+                .base_ref(full(pull.base_branch()))
+                .author(pull.poster().clone())
+                .actor(actor.to_string())
+                .done(),
         );
     }
 
@@ -38,18 +38,18 @@ impl Pulls<'_> {
     /// is the one asked.
     pub(super) fn review_requested(&self, pull: &Issue, who: &User) {
         tracing::info!(
-            repo = format!("{}/{}", self.repo.owner, self.repo.name),
-            number = pull.number,
-            reviewer = who.login.as_str(),
+            repo = format!("{}/{}", self.repo().owner(), self.repo().name()),
+            number = pull.number(),
+            reviewer = who.login().as_str(),
             "review requested"
         );
         if let Some(head) = self.head(pull) {
-            crate::forge::reviewer::worker::review_requested(
-                self.state,
-                self.repo.id,
-                pull.id,
+            crate::forge::reviewer::worker::Asked::review_requested(
+                self.state(),
+                self.repo().id(),
+                pull.id(),
                 &head,
-                who.id,
+                who.id(),
             );
         }
     }

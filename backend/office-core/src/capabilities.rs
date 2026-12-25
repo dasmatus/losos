@@ -21,16 +21,17 @@ pub enum OfficeMode {
 }
 
 /// One supported extension.
-#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize)]
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, losos_fields::Fields)]
+#[fields(get(extension, edit, import_target), copy(mode))]
 #[serde(rename_all = "camelCase")]
 pub struct OfficeType {
-    pub extension: String,
-    pub mode: OfficeMode,
+    extension: String,
+    mode: OfficeMode,
     /// Whether the web app can edit this type directly (native editor).
-    pub edit: bool,
+    edit: bool,
     /// The native target kind for imports, when known.
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub import_target: Option<&'static str>,
+    import_target: Option<&'static str>,
 }
 
 #[derive(Debug, Clone, Default)]
@@ -110,33 +111,4 @@ impl Capabilities {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn native_formats_are_editable() {
-        let types = Capabilities::native();
-        for ext in [
-            "md", "paper", "slides", "tmplt", "paperx", "slidesx", "tmpltx",
-        ] {
-            let kind = types.action(ext).unwrap();
-            assert_eq!(kind.mode, OfficeMode::Native);
-            assert!(kind.edit);
-        }
-    }
-
-    #[test]
-    fn legacy_formats_are_importable() {
-        let types = Capabilities::native();
-        let docx = types.action("docx").unwrap();
-        assert_eq!(docx.mode, OfficeMode::Import);
-        assert!(!docx.edit);
-        assert_eq!(docx.import_target, Some("paper"));
-    }
-
-    #[test]
-    fn pdf_is_view_only() {
-        let types = Capabilities::native();
-        assert_eq!(types.action("PDF").unwrap().mode, OfficeMode::View);
-    }
-}
+mod tests;

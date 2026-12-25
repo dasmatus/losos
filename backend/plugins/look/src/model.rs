@@ -36,8 +36,10 @@ use alloc::string::{String, ToString};
 use alloc::{format, vec, vec::Vec};
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
+pub use widget_id::WidgetId;
 
 mod whose;
+mod widget_id;
 pub use whose::Whose;
 
 mod background;
@@ -135,11 +137,11 @@ pub enum Span {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(from = "StoredWidget")]
 pub struct HandWidget {
-    pub id: String,
-    pub name: String,
-    pub span: Span,
+    id: String,
+    name: String,
+    span: Span,
     /// `index.html`, rendered in the frame, and the files it links.
-    pub files: Vec<WidgetFile>,
+    files: Vec<WidgetFile>,
 }
 
 /// A widget as `look.json` may hold it: with files, or, written before a
@@ -180,28 +182,30 @@ impl From<StoredWidget> for HandWidget {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Look {
     #[serde(default = "one")]
-    pub version: u32,
+    version: u32,
     #[serde(default)]
-    pub background: Background,
+    background: Background,
     /// [`Mine::chosen`], for the box's own.
     #[serde(default)]
-    pub chosen: bool,
+    chosen: bool,
     #[serde(default = "default_veil")]
-    pub veil: u8,
+    veil: u8,
     #[serde(default)]
-    pub widgets: Vec<HandWidget>,
+    widgets: Vec<HandWidget>,
     /// Ids are never reused, so a tile on some browser's board that names a
     /// deleted widget can never silently pick up a different one.
     #[serde(default = "one_u64", rename = "nextId")]
-    pub next_id: u64,
+    next_id: u64,
 }
 
 fn one() -> u32 {
     1
 }
+
 fn one_u64() -> u64 {
     1
 }
+
 fn default_veil() -> u8 {
     DEFAULT_VEIL
 }
@@ -220,7 +224,7 @@ impl Default for Look {
 }
 
 fn invalid<T>(message: impl Into<String>) -> anyhow::Result<T> {
-    Err(anyhow::Error::new(Invalid(message.into())))
+    Err(anyhow::Error::new(Invalid::new(message.into())))
 }
 
 // ── The picture ───────────────────────────────────────────────────────────
@@ -266,10 +270,11 @@ pub enum BackgroundChoice {
 
 /// A change to the look that is not a picture upload. Absent fields are left
 /// as they are, so the page can send one knob at a time.
-#[derive(Debug, Clone, Default, PartialEq, Eq)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, losos_fields::Fields)]
+#[fields(new)]
 pub struct LookPatch {
-    pub background: Option<BackgroundChoice>,
-    pub veil: Option<u8>,
+    background: Option<BackgroundChoice>,
+    veil: Option<u8>,
 }
 
 /// Read a patch out of the request body. `None` for a body that is not the
@@ -302,10 +307,10 @@ pub fn parse_patch(doc: &Value) -> Option<LookPatch> {
 /// new; with one it replaces the widget of that id.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct WidgetDraft {
-    pub id: Option<String>,
-    pub name: String,
-    pub span: Span,
-    pub files: Vec<WidgetFile>,
+    id: Option<String>,
+    name: String,
+    span: Span,
+    files: Vec<WidgetFile>,
 }
 
 /// Read a draft out of the request body, or `None` for a body that is not
@@ -344,34 +349,25 @@ pub fn parse_draft(doc: &Value) -> Option<WidgetDraft> {
 pub fn validate_draft(draft: &WidgetDraft) -> Result<(), Invalid> {
     let name = draft.name.trim();
     if name.is_empty() {
-        return Err(Invalid("the widget needs a name".to_string()));
+        return Err(Invalid::new("the widget needs a name".to_string()));
     }
     if name.chars().count() > MAX_NAME_CHARS {
-        return Err(Invalid(format!(
+        return Err(Invalid::new(format!(
             "the name is longer than {MAX_NAME_CHARS} characters"
         )));
     }
     if name.chars().any(char::is_control) {
-        return Err(Invalid(
+        return Err(Invalid::new(
             "the name has a control character in it".to_string(),
         ));
     }
     validate_files(&draft.files)?;
     if let Some(id) = &draft.id {
-        if !is_widget_id(id) {
-            return Err(Invalid("that is not a widget id".to_string()));
+        if !WidgetId::is_widget_id(id) {
+            return Err(Invalid::new("that is not a widget id".to_string()));
         }
     }
     Ok(())
-}
-
-/// Ids are `w` and digits, minted here, never by the page.
-#[must_use]
-pub fn is_widget_id(id: &str) -> bool {
-    id.len() > 1
-        && id.len() <= 24
-        && id.starts_with('w')
-        && id[1..].bytes().all(|b| b.is_ascii_digit())
 }
 
 // ── Commands ──────────────────────────────────────────────────────────────
@@ -393,11 +389,11 @@ pub fn mine<S: Store>(l: &mut S, whose: &Whose) -> anyhow::Result<Mine> {
                 return Ok(Mine::default());
             }
             let mut copy = Mine::of_box(l.load_look());
-            if matches!(copy.background, Background::Upload { .. }) {
+            if matches!(*copy.background(), Background::Upload { .. }) {
                 // The bytes first, as on an upload.
                 match l.read_picture(None)? {
                     Some(bytes) => l.write_picture(Some(name), &bytes)?,
-                    None => copy.background = Background::default(),
+                    None => copy.set_background(Background::default()),
                 }
             }
             l.save_person(name, &copy)?;
@@ -410,9 +406,9 @@ fn save_mine<S: Store>(l: &mut S, whose: &Whose, mine: &Mine) -> anyhow::Result<
     match whose {
         Whose::Box => {
             let mut look = l.load_look();
-            look.background = mine.background.clone();
-            look.chosen = mine.chosen;
-            look.veil = mine.veil;
+            look.background = mine.background().clone();
+            look.chosen = mine.chosen();
+            look.veil = mine.veil();
             l.save_look(&look)
         }
         Whose::Person { name, .. } => l.save_person(name, mine),
@@ -425,7 +421,7 @@ fn save_mine<S: Store>(l: &mut S, whose: &Whose, mine: &Mine) -> anyhow::Result<
 /// the box's.
 #[must_use]
 pub fn render(look: &Look, mine: &Mine, whose: &Whose) -> Value {
-    let background = match &mine.background {
+    let background = match mine.background() {
         Background::None => json!({ "kind": "none" }),
         Background::Shipped { name } => json!({ "kind": "shipped", "name": name }),
         Background::Upload {
@@ -441,7 +437,7 @@ pub fn render(look: &Look, mine: &Mine, whose: &Whose) -> Value {
     json!({
         "version": look.version,
         "background": background,
-        "veil": mine.veil,
+        "veil": mine.veil(),
         "personal": matches!(whose, Whose::Person { .. }),
         "widgets": look.widgets,
         "shipped": SHIPPED,
@@ -484,7 +480,7 @@ pub fn cmd_patch_look<S: Store>(
                 "the veil must be between {MIN_VEIL} and {MAX_VEIL} percent"
             ));
         }
-        mine.veil = veil;
+        mine.set_veil(veil);
     }
     if let Some(choice) = &patch.background {
         let next = match choice {
@@ -496,11 +492,11 @@ pub fn cmd_patch_look<S: Store>(
                 Background::Shipped { name: name.clone() }
             }
         };
-        if matches!(mine.background, Background::Upload { .. }) {
+        if matches!(*mine.background(), Background::Upload { .. }) {
             l.remove_picture(whose.name())?;
         }
-        mine.background = next;
-        mine.chosen = true;
+        mine.set_background(next);
+        mine.set_chosen(true);
     }
     save_mine(l, whose, &mine)?;
     Ok(render(&l.load_look(), &mine, whose))
@@ -525,18 +521,18 @@ pub fn cmd_upload_background<S: Store>(
         return invalid("the picture must be a PNG, JPEG, GIF or WebP");
     };
     let mut mine = mine(l, whose)?;
-    let version = match mine.background {
+    let version = match mine.background() {
         Background::Upload { version, .. } => version + 1,
         _ => 1,
     };
     // The bytes first, then the document that points at them: a crash in
     // between leaves a picture nothing names, never a name with no picture.
     l.write_picture(whose.name(), bytes)?;
-    mine.background = Background::Upload {
+    mine.set_background(Background::Upload {
         version,
         content_type: content_type.to_string(),
-    };
-    mine.chosen = true;
+    });
+    mine.set_chosen(true);
     save_mine(l, whose, &mine)?;
     Ok(render(&l.load_look(), &mine, whose))
 }
@@ -553,7 +549,7 @@ pub fn cmd_read_background<S: Store>(
     let background = match name {
         None => l.load_look().background,
         Some(name) => match l.load_person(name) {
-            Some(mine) => mine.background,
+            Some(mine) => mine.into_background(),
             None => return Ok(None),
         },
     };
@@ -603,7 +599,7 @@ pub fn cmd_put_widget<S: Store>(l: &mut S, draft: &WidgetDraft) -> anyhow::Resul
 /// # Errors
 /// Why it was refused, or why the store failed.
 pub fn cmd_delete_widget<S: Store>(l: &mut S, id: &str) -> anyhow::Result<Value> {
-    if !is_widget_id(id) {
+    if !WidgetId::is_widget_id(id) {
         return invalid("that is not a widget id");
     }
     let mut look = l.load_look();

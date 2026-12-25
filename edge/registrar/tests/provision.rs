@@ -130,11 +130,11 @@ async fn start_fake(fake: Fake) -> (String, Arc<Fake>) {
 }
 
 fn github(base: &str) -> Github {
-    Github {
-        oauth_url: base.to_string(),
-        api_url: base.to_string(),
-        client_id: "Iv1.test".to_string(),
-    }
+    Github::build()
+        .oauth_url(base.to_string())
+        .api_url(base.to_string())
+        .client_id("Iv1.test".to_string())
+        .done()
 }
 
 fn client() -> reqwest::Client {
@@ -162,10 +162,10 @@ async fn the_device_flow_signs_a_listed_operator_in() {
     })
     .await;
     let session = sign_in(&base, None, "").await.expect("Matus is listed");
-    assert_eq!(session.user.login, "dasmatus");
-    assert_eq!(session.user.id, MATUS_ID);
-    assert_eq!(session.operator.github_login, "dasmatus");
-    assert_eq!(session.token, "gho_matus");
+    assert_eq!(*session.user().login(), "dasmatus");
+    assert_eq!(session.user().id(), MATUS_ID);
+    assert_eq!(*session.operator().github_login(), "dasmatus");
+    assert_eq!(*session.token(), "gho_matus");
     // Two pending answers, one slow_down, then the token: four polls.
     assert_eq!(fake.polls.load(Ordering::SeqCst), 4);
     // A plain sign-in asks GitHub for nothing beyond the public profile.
@@ -199,8 +199,8 @@ async fn a_renamed_login_still_passes_because_the_id_is_the_key() {
     })
     .await;
     let session = sign_in(&base, None, "").await.expect("same id, new login");
-    assert_eq!(session.user.login, "dichhead");
-    assert_eq!(session.operator.github_login, "dasmatus");
+    assert_eq!(*session.user().login(), "dichhead");
+    assert_eq!(*session.operator().github_login(), "dasmatus");
 }
 
 #[tokio::test]
@@ -223,7 +223,7 @@ async fn a_given_token_skips_the_browser_but_not_the_list() {
     let session = sign_in(&base, Some("gho_matus"), "")
         .await
         .expect("token for Matus");
-    assert_eq!(session.user.id, MATUS_ID);
+    assert_eq!(session.user().id(), MATUS_ID);
     assert_eq!(fake.polls.load(Ordering::SeqCst), 0, "no device flow ran");
     let err = sign_in(&base, Some("gho_stranger"), "")
         .await
@@ -281,11 +281,11 @@ fn the_binary_has_the_committed_client_id_or_says_where_it_goes() {
         None,
         &ops,
     );
-    if ops.github_oauth_client_id.is_empty() {
+    if ops.github_oauth_client_id().is_empty() {
         let err = r.expect_err("no client id yet");
         assert!(format!("{err}").contains("operators.json"), "{err}");
     } else {
-        assert_eq!(r.unwrap().client_id, ops.github_oauth_client_id);
+        assert_eq!(*r.unwrap().client_id(), *ops.github_oauth_client_id());
     }
     let given = Github::resolve(
         "https://github.com/",
@@ -294,8 +294,8 @@ fn the_binary_has_the_committed_client_id_or_says_where_it_goes() {
         &ops,
     )
     .unwrap();
-    assert_eq!(given.oauth_url, "https://github.com");
-    assert_eq!(given.client_id, "Iv1.x");
+    assert_eq!(*given.oauth_url(), "https://github.com");
+    assert_eq!(*given.client_id(), "Iv1.x");
     let _ = ProvisionGithub::default();
 }
 

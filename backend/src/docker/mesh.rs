@@ -33,7 +33,7 @@ impl Mesh {
         let is_manager = matches!(swarm, Swarm::Manager { .. });
         let mut status = SwarmStatus::of(swarm, advertise_addr, include_tokens);
         if is_manager {
-            status.nodes = engine.swarm_nodes().unwrap_or_default();
+            status.set_nodes(engine.swarm_nodes().unwrap_or_default());
         }
         status
     }

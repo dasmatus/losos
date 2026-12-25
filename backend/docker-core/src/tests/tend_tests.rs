@@ -7,18 +7,18 @@ use alloc::vec::Vec;
 use serde_json::json;
 
 fn offer(node: &str, drain: bool) -> Offer {
-    Offer {
-        node: Some(node.into()),
-        labels: [
-            ("losos.box".to_owned(), "another's".to_owned()),
-            ("losos.window".to_owned(), "open".to_owned()),
-            ("other".to_owned(), "dropped".to_owned()),
-        ]
-        .into_iter()
-        .collect(),
-        drain,
-        ..Offer::default()
-    }
+    Offer::default()
+        .with_node(Some(node.into()))
+        .with_labels(
+            [
+                ("losos.box".to_owned(), "another's".to_owned()),
+                ("losos.window".to_owned(), "open".to_owned()),
+                ("other".to_owned(), "dropped".to_owned()),
+            ]
+            .into_iter()
+            .collect(),
+        )
+        .with_drain(drain)
 }
 
 #[test]
@@ -29,9 +29,9 @@ fn every_offer_naming_a_node_is_a_wish_under_the_name_that_signed_it() {
     ];
     let wishes = NodeWish::from_offers("node-a", &offer("nodea", false), &heard);
     assert_eq!(wishes.len(), 2);
-    assert_eq!(wishes[0].availability, "active");
-    assert_eq!(wishes[1].availability, "drain");
-    let labels: Vec<_> = wishes[1].labels.iter().collect();
+    assert_eq!(wishes[0].availability(), "active");
+    assert_eq!(wishes[1].availability(), "drain");
+    let labels: Vec<_> = wishes[1].labels().iter().collect();
     assert_eq!(labels, [(&"losos.box".to_owned(), &"b".to_owned())]);
 }
 
@@ -102,10 +102,10 @@ fn a_pause_and_a_hand_made_drain_stay_but_our_drain_is_undone() {
 #[test]
 fn a_drain_wish_does_not_claim_a_drain_made_by_hand() {
     let mut fake = offer("nodea", true);
-    fake.labels
+    fake.labels_mut()
         .insert("losos.drained".to_owned(), "1".to_owned());
     let wish = &NodeWish::from_offers("node-a", &fake, &[])[0];
-    assert!(!wish.labels.contains_key("losos.drained"));
+    assert!(!wish.labels().contains_key("losos.drained"));
     let by_hand = json!({"Availability": "drain", "Labels": {"losos.box": "node-a"}});
     assert_eq!(wish.apply(&by_hand), None);
 }

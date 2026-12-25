@@ -7,8 +7,9 @@ use core::fmt::Display;
 
 /// One request to the edge at this checked address
 /// ([`crate::target_file::EdgeKey::address`]).
-#[derive(Debug, Clone, Copy)]
-pub struct EdgeRequest<'text>(pub &'text str);
+#[derive(Debug, Clone, Copy, losos_fields::Fields)]
+#[fields(names(value), new)]
+pub struct EdgeRequest<'text>(&'text str);
 
 impl EdgeRequest<'_> {
     /// Curl's options. The body comes on stdin.

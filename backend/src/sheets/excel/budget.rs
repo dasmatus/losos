@@ -16,7 +16,7 @@ impl Unpack for Budget {
             .take(self.most_unpacked() + 1)
             .read_to_end(&mut out)
             .map_err(|e| e.to_string())?;
-        self.unpacked(out.len() as u64)?;
+        self.charge_unpacked(out.len() as u64)?;
         Ok(out)
     }
 }

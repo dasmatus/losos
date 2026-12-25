@@ -10,7 +10,7 @@ impl HostName {
     /// The name `overrides.nix` assigns, or the stock one when it assigns none.
     #[must_use]
     pub fn read_from(overrides: &str) -> Self {
-        Self(Overrides(overrides).settings().host_name)
+        Self(Overrides::new(overrides).settings().host_name().clone())
     }
 
     /// `overrides` with its `losos.hostName` line set to this name: in place,
@@ -21,7 +21,7 @@ impl HostName {
         let mut lines: Vec<String> = overrides.lines().map(str::to_string).collect();
         match lines
             .iter()
-            .position(|line| Overrides(line).lookup("hostName").is_some())
+            .position(|line| Overrides::new(line).lookup("hostName").is_some())
         {
             Some(index) => lines[index] = named,
             None => match lines.iter().rposition(|line| line.trim() == "}") {

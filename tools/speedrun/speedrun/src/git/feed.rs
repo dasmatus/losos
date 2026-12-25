@@ -16,11 +16,13 @@ use crate::error::{Fail, Result};
 
 type Item = std::result::Result<ExportItem, String>;
 
+#[derive(losos_fields::Fields)]
+#[fields(get(items))]
 pub(crate) struct Feed {
     child: Child,
     stderr: JoinHandle<String>,
     producer: JoinHandle<()>,
-    pub(crate) items: Receiver<Item>,
+    items: Receiver<Item>,
 }
 
 impl Feed {

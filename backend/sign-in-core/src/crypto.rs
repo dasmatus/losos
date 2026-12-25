@@ -27,13 +27,14 @@ pub trait Signatures {
 }
 
 /// A PBKDF2 hash as it is kept.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, losos_fields::Fields)]
+#[fields(get, take(rounds), build)]
 pub struct Stretched<'h> {
     /// HMAC-SHA-512, else HMAC-SHA-256.
-    pub wide: bool,
-    pub rounds: NonZeroU32,
-    pub salt: &'h [u8],
-    pub hash: &'h [u8],
+    wide: bool,
+    rounds: NonZeroU32,
+    salt: &'h [u8],
+    hash: &'h [u8],
 }
 
 /// Checks secrets kept stretched.

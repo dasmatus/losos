@@ -5,7 +5,7 @@ use serde_json::{json, Value};
 /// What the page gets when the edge answers `code` with `body`.
 fn page(code: u16, body: &Value) -> Value {
     let body = body.to_string().into_bytes();
-    serde_json::to_value(T3Edge::read(&Ok(Answer { code, body }))).unwrap()
+    serde_json::to_value(T3Edge::read(&Ok(Answer::new(code, body)))).unwrap()
 }
 
 fn without(reason: &str) -> Value {

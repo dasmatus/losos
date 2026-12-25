@@ -7,7 +7,10 @@
 //! Apply, and Apply asks before it starts a rebuild. The shell polls
 //! `boxStatus` while one runs.
 
+mod write;
+
 use std::collections::{BTreeMap, BTreeSet};
+pub use write::OverridesFile;
 
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
@@ -16,20 +19,25 @@ use super::toggle::Toggle;
 use crate::i18n::t;
 
 /// What `settings` answers: the eleven settings the panes own.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, losos_fields::Fields)]
+#[fields(
+    get(host_name, compute_window_start, compute_window_end),
+    copy(sharing_my_storage, proxy_enable, cluster_enable, share_compute),
+    build
+)]
 #[serde(rename_all = "camelCase")]
 pub struct Settings {
-    pub sharing_my_storage: Toggle,
-    pub host_name: String,
-    pub gpu_enable: Toggle,
-    pub proxy_enable: Toggle,
-    pub cluster_enable: Toggle,
-    pub share_compute: Toggle,
-    pub compute_window_start: String,
-    pub compute_window_end: String,
-    pub hardening_malloc: Toggle,
-    pub hardening_nosmt: Toggle,
-    pub hardening_usbguard: Toggle,
+    sharing_my_storage: Toggle,
+    host_name: String,
+    gpu_enable: Toggle,
+    proxy_enable: Toggle,
+    cluster_enable: Toggle,
+    share_compute: Toggle,
+    compute_window_start: String,
+    compute_window_end: String,
+    hardening_malloc: Toggle,
+    hardening_nosmt: Toggle,
+    hardening_usbguard: Toggle,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -158,86 +166,6 @@ pub const OWNED_NAMES: [&str; 11] = [
     "hardening.usbguard",
 ];
 
-/// The full `modules/overrides.nix` body, as the web UI's
-/// `buildOverridesNix` writes it: the eleven, then every other line the
-/// file carries, sorted, so the commit lososd makes shows only what changed.
-#[must_use]
-pub fn build_overrides_nix(s: &Settings, extra: &[(String, String)]) -> String {
-    let mut extra: Vec<&(String, String)> = extra
-        .iter()
-        .filter(|(name, _)| !OWNED_NAMES.contains(&name.as_str()))
-        .collect();
-    extra.sort_by(|a, b| a.0.cmp(&b.0));
-    let mut lines = vec![
-        "{ ... }:".to_string(),
-        "{".to_string(),
-        format!(
-            "  losos.sharingMyStorage = {};",
-            nix_bool(s.sharing_my_storage.on())
-        ),
-        format!("  losos.hostName = {};", nix_string(&s.host_name)),
-        format!("  losos.gpu.enable = {};", nix_bool(s.gpu_enable.on())),
-        format!(
-            "  losos.edgeGateway.tunnel.enable = {};",
-            nix_bool(s.proxy_enable.on())
-        ),
-        format!(
-            "  losos.cluster.enable = {};",
-            nix_bool(s.cluster_enable.on())
-        ),
-        format!(
-            "  losos.cluster.shareCompute = {};",
-            nix_bool(s.share_compute.on())
-        ),
-        format!(
-            "  losos.cluster.computeWindow.start = {};",
-            nix_string(&s.compute_window_start)
-        ),
-        format!(
-            "  losos.cluster.computeWindow.end = {};",
-            nix_string(&s.compute_window_end)
-        ),
-        format!(
-            "  losos.hardening.malloc = {};",
-            nix_bool(s.hardening_malloc.on())
-        ),
-        format!(
-            "  losos.hardening.nosmt = {};",
-            nix_bool(s.hardening_nosmt.on())
-        ),
-        format!(
-            "  losos.hardening.usbguard = {};",
-            nix_bool(s.hardening_usbguard.on())
-        ),
-    ];
-    for (name, value) in extra {
-        lines.push(format!("  losos.{name} = {value};"));
-    }
-    lines.push("}".to_string());
-    lines.push(String::new());
-    lines.join("\n")
-}
-
-/// Every other `losos.<name>` the box's file carries now: the options the
-/// Advanced pane reports as set, and the stray lines.
-#[must_use]
-pub fn extras_of(options: &Value) -> Vec<(String, String)> {
-    let mut extra = Vec::new();
-    for option in options["options"].as_array().into_iter().flatten() {
-        if let (Some(name), Some(set)) = (option["name"].as_str(), option["set"].as_str()) {
-            if !OWNED_NAMES.contains(&name) {
-                extra.push((name.to_string(), set.to_string()));
-            }
-        }
-    }
-    for stray in options["stray"].as_array().into_iter().flatten() {
-        if let (Some(key), Some(value)) = (stray["key"].as_str(), stray["value"].as_str()) {
-            extra.push((key.to_string(), value.to_string()));
-        }
-    }
-    extra
-}
-
 #[must_use]
 pub fn is_valid_time(value: &str) -> bool {
     let b = value.as_bytes();
@@ -263,10 +191,11 @@ pub fn is_valid_host_name(value: &str) -> bool {
         && b.iter().all(|c| alnum(c) || *c == b'-')
 }
 
-#[derive(Debug, Clone, Default, PartialEq, Eq)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, losos_fields::Fields)]
+#[fields(get, take(compute_window))]
 pub struct Problems {
-    pub host_name: Option<String>,
-    pub compute_window: Option<String>,
+    host_name: Option<String>,
+    compute_window: Option<String>,
 }
 
 pub fn problems_of(draft: Option<&Settings>) -> Problems {
@@ -291,26 +220,31 @@ pub fn problems_of(draft: Option<&Settings>) -> Problems {
 }
 
 /// A rebuild in flight: its title and the box's last line.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, losos_fields::Fields)]
+#[fields(get, new)]
 pub struct Rebuild {
-    pub title: String,
-    pub message: String,
+    title: String,
+    message: String,
 }
 
-#[derive(Debug, Clone, Default)]
+#[derive(Debug, Clone, Default, losos_fields::Fields)]
+#[fields(
+    get(saved, draft, options, load_error, rebuild, job),
+    set(load_error, rebuild, job)
+)]
 pub struct Form {
-    pub saved: Option<Settings>,
-    pub draft: Option<Settings>,
+    saved: Option<Settings>,
+    draft: Option<Settings>,
     /// What `optionsList` answers, or `{available: false}` when the box has none.
-    pub options: Option<Value>,
+    options: Option<Value>,
     /// The other `losos.*` lines, as the web UI's `form.extra`: a live
     /// draft Apply writes, not a reread of the option document.
-    pub extra: Vec<(String, String)>,
-    pub saved_extra: Vec<(String, String)>,
-    pub load_error: Option<String>,
-    pub rebuild: Option<Rebuild>,
+    extra: Vec<(String, String)>,
+    saved_extra: Vec<(String, String)>,
+    load_error: Option<String>,
+    rebuild: Option<Rebuild>,
     /// The rebuild job being watched.
-    pub job: Option<String>,
+    job: Option<String>,
 }
 
 fn extra_changes(saved: &[(String, String)], extra: &[(String, String)]) -> usize {
@@ -333,7 +267,7 @@ impl Form {
     }
 
     pub fn loaded(&mut self, settings: Settings, options: Value) {
-        let extra = extras_of(&options);
+        let extra = OverridesFile::extras_of(&options);
         self.saved = Some(settings.clone());
         self.draft = Some(settings);
         self.options = Some(options);
@@ -410,7 +344,7 @@ impl Form {
     #[must_use]
     pub fn apply_body(&self) -> Option<String> {
         let draft = self.draft.as_ref().filter(|_| self.valid())?;
-        Some(build_overrides_nix(draft, &self.extra))
+        Some(OverridesFile::build_overrides_nix(draft, &self.extra))
     }
 
     /// The installer fixed this box to keyfile unlock: no TPM.

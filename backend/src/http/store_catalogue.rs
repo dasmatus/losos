@@ -6,7 +6,7 @@ use std::collections::BTreeMap;
 
 use actix_web::{web, Handler, HttpRequest, HttpResponse};
 
-use super::{guarded, run, store_value, Api};
+use super::{run, store_value, Api, Guard};
 use crate::losos::Losos;
 use crate::store::{Catalogue, Look};
 
@@ -40,10 +40,10 @@ impl StoreCatalogue {
     /// `GET /api/store/mcps`, with whether add-ons may run here now.
     pub(super) fn mcps(api: &web::Data<Api>, req: &HttpRequest) -> HttpResponse {
         let look = Self::asked(req).look();
-        guarded(api, req, "/api/store/mcps", false, || {
+        Guard::guarded(api, req, "/api/store/mcps", false, || {
             run(api, |losos| {
                 let mut list = Catalogue::mcps(losos, look);
-                list.gate = Some(losos.connection_gate().view());
+                list.set_gate(Some(losos.connection_gate().view()));
                 store_value(Ok(list))
             })
         })
@@ -53,7 +53,7 @@ impl StoreCatalogue {
     /// (sections.json keeps it admin-only).
     pub(super) fn services(api: &web::Data<Api>, req: &HttpRequest) -> HttpResponse {
         let look = Self::asked(req).look();
-        guarded(api, req, "/api/store/services", false, || {
+        Guard::guarded(api, req, "/api/store/services", false, || {
             run(api, |losos| {
                 store_value(Catalogue::services_with_accounts(losos, look))
             })
@@ -65,7 +65,7 @@ impl StoreCatalogue {
     pub(super) fn skills(api: &web::Data<Api>, req: &HttpRequest) -> HttpResponse {
         let asked = Self::asked(req);
         let added = asked.0.get("sources").map_or("", String::as_str);
-        guarded(api, req, "/api/store/skills", false, || {
+        Guard::guarded(api, req, "/api/store/skills", false, || {
             run(api, |losos| {
                 store_value(Ok(Catalogue::skills(losos, added, asked.look())))
             })

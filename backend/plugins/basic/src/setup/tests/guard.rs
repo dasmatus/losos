@@ -22,13 +22,14 @@ fn a_claimed_box_is_not_set_up_twice() {
 fn a_page_on_another_name_cannot_call_itself_the_box() {
     let mut fake = Bench::fresh();
     let mut browser = Browser::on("http");
-    let claimed_at = |fake: &crate::tests::fake::Fake| fake.from.clone().map(|from| from.host);
+    let claimed_at =
+        |fake: &crate::tests::fake::Fake| fake.from().as_ref().map(|from| from.host().clone());
     // The address nginx saw stands: lososd refuses the claim by it.
-    browser.named = "192.168.1.5";
+    browser.set_named("192.168.1.5");
     browser.send(&mut fake, "POST", "/basic/setup", Bench::form());
     assert_eq!(claimed_at(&fake).as_deref(), Some("losos.local"));
-    browser.named = "losos.local:8080";
-    browser.cookies.clear();
+    browser.set_named("losos.local:8080");
+    browser.cookies_mut().clear();
     browser.send(&mut fake, "POST", "/basic/setup", Bench::form());
     assert_eq!(claimed_at(&fake).as_deref(), Some("losos.local:8080"));
 }
@@ -37,14 +38,14 @@ fn a_page_on_another_name_cannot_call_itself_the_box() {
 fn plain_http_never_signs_in_to_losos_login() {
     let mut fake = Bench::fresh();
     let mut browser = Browser::on("http");
-    browser.cookies = vec![(
+    browser.set_cookies(vec![(
         "losos_basic_setup".into(),
         "finish:notshared:matus::".into(),
-    )];
+    )]);
     let form = "do=sign-in&username=matus&password=Correct-Horse-9";
     let to = browser.sent(&mut fake, "POST", "/basic/setup", form);
     assert_eq!(to, "/basic/setup");
-    assert!(fake.logins.is_empty(), "LosOS Login is on https only");
+    assert!(fake.logins().is_empty(), "LosOS Login is on https only");
     assert_eq!(browser.cookie("losos_session"), None);
 }
 
@@ -66,12 +67,9 @@ fn back_from_the_desktop_offers_no_password_it_cannot_set() {
 fn a_claim_without_an_answer_can_be_sent_again() {
     let mut fake = Bench::fresh();
     let claim = "POST /api/setup/claim";
-    let answer = fake.direct.get(claim).cloned().expect("a claim");
-    let silent = Answer {
-        status: 502,
-        json: Value::Null,
-    };
-    fake.direct.insert(claim.into(), silent);
+    let answer = fake.direct().get(claim).cloned().expect("a claim");
+    let silent = Answer::new(502, Value::Null);
+    fake.direct_mut().insert(claim.into(), silent);
     let mut browser = Browser::on("https");
     let resp = browser.send(&mut fake, "POST", "/basic/setup", Bench::form());
     assert_eq!(resp.status, 502);
@@ -81,7 +79,7 @@ fn a_claim_without_an_answer_can_be_sent_again() {
     assert!(page.contains("wizard.signin.err.lost") && page.contains("new-password"));
     let other = Browser::on("https").sent(&mut fake, "GET", "/basic/setup", "");
     assert_eq!(other, "/basic/", "only the browser that sent it");
-    fake.direct.insert(claim.into(), answer);
+    fake.direct_mut().insert(claim.into(), answer);
     let to = browser.sent(&mut fake, "POST", "/basic/setup", Bench::form());
     assert_eq!(to, "/basic/setup?step=key");
     assert_eq!(browser.cookie("losos_spare"), Some(Bench::key().as_str()));
@@ -91,13 +89,14 @@ fn a_claim_without_an_answer_can_be_sent_again() {
 fn a_box_someone_else_took_lets_go_of_a_lost_claim() {
     let mut fake = Bench::fresh();
     Bench::put(&mut fake, "GET /api/setup/claim", json!({"claimed": true}));
-    let taken = Answer {
-        status: 409,
-        json: json!({"error": "This box has an owner."}),
-    };
-    fake.direct.insert("POST /api/setup/claim".into(), taken);
+    let taken = Answer::new(409, json!({"error": "This box has an owner."}));
+    fake.direct_mut()
+        .insert("POST /api/setup/claim".into(), taken);
     let mut browser = Browser::on("https");
-    browser.cookies = vec![("losos_basic_setup".into(), "password:::::lost".into())];
+    browser.set_cookies(vec![(
+        "losos_basic_setup".into(),
+        "password:::::lost".into(),
+    )]);
     let resp = browser.send(&mut fake, "POST", "/basic/setup", Bench::form());
     assert_eq!(resp.status, 409);
     let to = browser.sent(&mut fake, "GET", "/basic/setup", "");

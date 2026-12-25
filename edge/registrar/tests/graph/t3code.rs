@@ -16,7 +16,7 @@ async fn t3_code_is_told_the_same_both_ways() {
         let listed = vec!["den".to_string()];
         let status = Some(dir.join("status.json"));
         let t3code = T3Opts::new(dir.join("door.sock"), listed, (26980, 26989), status);
-        opts.t3code = Some(t3code.expect("options"));
+        opts.set_t3code(Some(t3code.expect("options")));
     })
     .await;
     let den = Twin::new(&edge, "den", GOOD_TOKEN);
@@ -26,7 +26,7 @@ async fn t3_code_is_told_the_same_both_ways() {
     assert_eq!(told["code"], Value::Null);
 
     let waiting = r#"{"state":"waiting","code":"ABCD-1234"}"#;
-    std::fs::write(edge.dir.join("status.json"), waiting).expect("write");
+    std::fs::write(edge.dir().join("status.json"), waiting).expect("write");
     let (_, told) = den.same("/t3code", json!({})).await;
     assert_eq!(told["code"], "ABCD-1234");
 

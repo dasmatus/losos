@@ -12,11 +12,12 @@ use std::thread::JoinHandle;
 use std::time::Duration;
 
 /// The reports about one job.
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, losos_fields::Fields)]
+#[fields(new)]
 pub(super) struct Progress<'a> {
-    pub(super) work: &'a Work,
+    work: &'a Work,
     /// The daemon's.
-    pub(super) socket: &'a Path,
+    socket: &'a Path,
 }
 
 impl Progress<'_> {
@@ -30,7 +31,7 @@ impl Progress<'_> {
     ) -> JoinHandle<()> {
         let (buf, stop, done) = (buf.clone(), stop.clone(), done.clone());
         let socket: PathBuf = self.socket.to_path_buf();
-        let (kind, id) = (self.work.kind.clone(), self.work.id.clone());
+        let (kind, id) = (self.work.kind().clone(), self.work.id().clone());
         std::thread::spawn(move || {
             while !done.load(Ordering::Relaxed) {
                 std::thread::sleep(Duration::from_secs(2));
@@ -55,7 +56,7 @@ impl Progress<'_> {
                 Report::piece(chunk)
             };
             let mut tries = 0;
-            while let Err(err) = report(self.socket, &self.work.kind, &self.work.id, &end) {
+            while let Err(err) = report(self.socket, self.work.kind(), self.work.id(), &end) {
                 tries += 1;
                 tracing::warn!("reporting the end: {err:#}");
                 if tries >= 10 {

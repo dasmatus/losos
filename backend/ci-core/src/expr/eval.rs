@@ -34,7 +34,7 @@ impl Node {
                     .iter()
                     .map(|arg| arg.eval(scope))
                     .collect::<Result<_, _>>()?;
-                Call { args: &args, scope }.run(name)?
+                Call::new(&args, scope).run(name)?
             }
         })
     }

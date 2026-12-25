@@ -7,18 +7,19 @@ use alloc::vec::Vec;
 use serde_json::{json, Value};
 
 /// `base...head`, for the page that opens one.
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, losos_fields::Fields)]
+#[fields(build)]
 pub struct Comparison {
     /// Each branch with the commit it is at.
-    pub base: (String, String),
-    pub head: (String, String),
-    pub merge_base: Option<String>,
-    pub ahead: i64,
-    pub behind: i64,
-    pub mergeable: bool,
+    base: (String, String),
+    head: (String, String),
+    merge_base: Option<String>,
+    ahead: i64,
+    behind: i64,
+    mergeable: bool,
     /// Oldest first.
-    pub commits: Vec<Commit>,
-    pub files: Vec<FileDiff>,
+    commits: Vec<Commit>,
+    files: Vec<FileDiff>,
 }
 
 impl Comparison {

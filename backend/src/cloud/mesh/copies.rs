@@ -17,11 +17,11 @@ impl Mesh {
         file: FileId,
     ) -> Result<(Arc<Doc>, Access), MeshError> {
         let s = self.incoming_of(login, id)?;
-        if s.state != State::Accepted {
+        if *s.state() != State::Accepted {
             return Err(MeshError::Forbidden);
         }
         let doc = self.open_kept(id, file).await?;
-        let access = Access::from(s.perm);
+        let access = Access::from(s.perm());
         self.keep(s, file, doc.clone());
         Ok((doc, access))
     }

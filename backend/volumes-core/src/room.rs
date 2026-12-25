@@ -7,7 +7,9 @@ use alloc::vec::Vec;
 use crate::state::About;
 
 /// The free bytes of the boxes that take copies.
-pub struct Room(pub Vec<u64>);
+#[derive(losos_fields::Fields)]
+#[fields(names(words), get)]
+pub struct Room(Vec<u64>);
 
 impl Room {
     /// The boxes that can hold copies of one volume, picked as a new one
@@ -15,14 +17,14 @@ impl Room {
     /// their storage and are paired with every box before them.
     pub fn together<'a>(me: &'a About, others: impl Iterator<Item = &'a About>) -> Self {
         let mut others: Vec<&About> = others.collect();
-        others.sort_by_key(|about| (core::cmp::Reverse(about.free), &about.name));
+        others.sort_by_key(|about| (core::cmp::Reverse(about.free()), about.name()));
         let mut group = vec![me];
         for about in others {
-            if about.shares && group.iter().all(|one| one.paired_with(about)) {
+            if about.shares() && group.iter().all(|one| one.paired_with(about)) {
                 group.push(about);
             }
         }
-        Self(group.into_iter().map(|about| about.free).collect())
+        Self(group.into_iter().map(About::free).collect())
     }
 
     /// The most new data that fits in `copies` copies. One roomy box cannot

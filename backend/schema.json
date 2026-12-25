@@ -378,7 +378,7 @@
             "noOfficialEdge",
             "notOffered"
           ],
-          "description": "Present only with `available: false`. `notSharing`: this box does not share its disk (losos.sharingMyStorage), and machines are offered only to boxes that do. `noOfficialEdge`: no edge in reach is one LosOS runs. `notOffered`: the edge runs no machines, or does not answer for them."
+          "description": "Present only with `available: false`. `notSharing`: this box does not share its disk (losos.sharingMyStorage), and machines are offered only to boxes that do. `noOfficialEdge`: no edge in reach is one LosOS runs. `notOffered`: the edge sells no machines (they run on boxes, never on an edge), or does not answer for them."
         },
         "catalogue": {
           "type": "object",
@@ -1854,14 +1854,14 @@
       },
       "GET /api/password-rules": {
         "auth": true,
-        "out": "{\"rules\": [{\"label\"?: \"...\", \"check\": {\"kind\": \"...\", ...}}]}",
-        "note": "The rules an administrator added for new passwords (backend/src/password_rules.rs), over the four every password keeps. Kinds: length{min}, count{of: lower|upper|digit|symbol, min}, contains{any: [..], times}, avoids{any: [..]}, avoidsName, digitSum{total}, month, roman, romanProduct{total}, element, elementSum{total}, leapYear, moonPhase, ownLength, primeLength, pattern{regex}. Anyone signed in."
+        "out": "{\"script\": \"...\"}",
+        "note": "The rules an administrator wrote for new passwords, over the four every password keeps, in the language of backend/password-rules-core (handbook: reference/password-rules): rule \"At least 16 characters\" { password.len() >= 16 }. Empty for none. Rules an older box kept as data come back written in the language. Anyone signed in."
       },
       "POST /api/people/password-rules": {
         "auth": true,
-        "in": "{\"rules\": {\"rules\": [...]}, \"example\": \"...\"}",
-        "out": "{\"rules\": [...]}",
-        "note": "Replace the box's own password rules, at most 30. `example` is a password that keeps the four every password keeps and all of these; it is checked, never stored, and needed unless `rules` is empty, so rules no password meets are a 400. New passwords are held to the rules from then on (POST /api/people, /api/people/password, /api/set-password); passwords already set stay. Administrators only."
+        "in": "{\"script\": \"...\", \"example\": \"...\"}",
+        "out": "{\"script\": \"...\"}",
+        "note": "Replace the box's own password rules: a script of at most 64 KiB with at most 30 rules, or an empty one for none. `example` is a password that keeps the four every password keeps and all of these; it is checked, never stored, and needed unless `script` is empty, so a script that does not run and rules no password meets are a 400. New passwords are held to the rules from then on (POST /api/people, /api/people/password, /api/set-password); passwords already set stay. Administrators only."
       },
       "POST /api/people/two-factor/reset": {
         "auth": true,

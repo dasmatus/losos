@@ -12,8 +12,7 @@
 //! it (`Fixes LOS-12`, `Closes #12`) links to it, and closes it when the
 //! commit reaches the default branch or the pull request is merged
 //! ([`hooks`], the words in [`losos_forge_core::tracker::refs`]). Everyone who opened, was given,
-//! commented on or was mentioned in an issue follows it and hears what
-//! happens to it in their inbox.
+//! commented on or was mentioned in an issue follows it in their inbox.
 //!
 //! Where it came from: the issues a repository had before ([`adopt`], on
 //! every start) and the boards of LosOS Cloud ([`boards`], once, by
@@ -26,6 +25,7 @@ pub mod hooks;
 pub mod pull_issue;
 pub mod store;
 
+use losos_forge_core::tracker::records::Ticket;
 pub use losos_forge_core::tracker::{Category, Patch};
 
 /// The tables, the seventh entry of `db::MIGRATIONS`.
@@ -191,13 +191,13 @@ pub const MIGRATION: &str = "
 
 /// Tell LosOS Repos's listeners (a repository's chat room) about an issue
 /// of a repository. An issue with no repository says nothing.
-pub fn announce(store: &super::db::Store, t: &store::Ticket, action: &str, author: &str) {
-    let Some(r) = &t.repo else {
+pub fn announce(store: &super::db::Store, t: &Ticket, action: &str, author: &str) {
+    let Some(r) = t.repo() else {
         return;
     };
-    match store.repo(&r.owner, &r.name) {
+    match store.repo(r.owner(), r.name()) {
         Ok(Some(repo)) => {
-            super::events::issue(action, &repo, r.number, Some(&t.key), &t.title, author);
+            super::events::issue(action, &repo, r.number(), Some(t.key()), t.title(), author);
         }
         Ok(None) => {}
         Err(e) => tracing::debug!(error = %e, "an issue event was not sent"),

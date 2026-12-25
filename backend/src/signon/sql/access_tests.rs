@@ -27,7 +27,7 @@ fn rqlite_is_given_whole_or_not_at_all() {
         "--rqlite-cert=cert",
     ];
     let given = Program::try_parse_from(["program"].iter().chain(&whole)).unwrap();
-    assert_eq!(given.rqlite.unwrap().url, "https://node");
+    assert_eq!(*given.rqlite.unwrap().url(), "https://node");
     for left_out in 0..whole.len() {
         let mut rest = whole.to_vec();
         rest.remove(left_out);

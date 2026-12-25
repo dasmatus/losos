@@ -1,16 +1,18 @@
 //! A job as its buyer sees it. The box it runs on is left out, as it is
 //! from the shelf.
 
+use crate::market::ComputeDraw;
 use losos_jobs::{Ask, Outcome, Rules, State};
 use serde::Serialize;
 
 use crate::market::RentedJob;
 
 /// A buyer's jobs, and what this edge lets the next one use.
-#[derive(Debug, Serialize)]
+#[derive(Debug, Serialize, losos_fields::Fields)]
+#[fields(new)]
 pub(super) struct JobsView {
-    pub(super) rules: Rules,
-    pub(super) jobs: Vec<JobView>,
+    rules: Rules,
+    jobs: Vec<JobView>,
 }
 
 #[derive(Debug, Serialize)]
@@ -37,19 +39,19 @@ pub(super) struct JobView {
 
 impl JobView {
     pub(super) fn of(job: &RentedJob, logs: Option<String>) -> Self {
-        let record = &job.record;
+        let record = job.record();
         Self {
-            id: record.id.clone(),
+            id: record.id().clone(),
             state: record.state(),
-            outcome: record.outcome,
-            ask: record.ask.clone(),
-            created_at: record.created_at,
-            started_at: record.started_at,
-            ended_at: record.ended_at,
-            exit_code: record.exit_code,
-            why: record.why.clone(),
-            order: job.paid.as_ref().map(|draw| draw.order_id.clone()),
-            vcpu_hours_drawn: job.paid.as_ref().map_or(0, |draw| draw.vcpu_hours),
+            outcome: record.outcome(),
+            ask: record.ask().clone(),
+            created_at: record.created_at(),
+            started_at: record.started_at(),
+            ended_at: record.ended_at(),
+            exit_code: record.exit_code(),
+            why: record.why().clone(),
+            order: job.paid().as_ref().map(|draw| draw.order_id().clone()),
+            vcpu_hours_drawn: job.paid().as_ref().map_or(0, ComputeDraw::vcpu_hours),
             vcpu_hours_charged: job.charged(),
             logs,
         }

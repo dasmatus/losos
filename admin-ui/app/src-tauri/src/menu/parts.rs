@@ -12,18 +12,22 @@ use crate::setup::Setup;
 type Made<Part> = tauri::Result<Part>;
 
 /// Makes the parts for one app.
+#[derive(losos_fields::Fields)]
+#[fields(new)]
 pub(super) struct Parts<'a> {
-    pub(super) app: &'a AppHandle,
+    app: &'a AppHandle,
 }
 
 /// The choices that need a page of the box, greyed out without one.
+#[derive(losos_fields::Fields)]
+#[fields(get)]
 pub(super) struct Paged {
-    pub(super) settings: MenuItem<Wry>,
-    pub(super) search: MenuItem<Wry>,
-    pub(super) sidebar: MenuItem<Wry>,
-    pub(super) handbook: MenuItem<Wry>,
-    pub(super) folder: MenuItem<Wry>,
-    pub(super) sync: MenuItem<Wry>,
+    settings: MenuItem<Wry>,
+    search: MenuItem<Wry>,
+    sidebar: MenuItem<Wry>,
+    handbook: MenuItem<Wry>,
+    folder: MenuItem<Wry>,
+    sync: MenuItem<Wry>,
 }
 
 impl Parts<'_> {

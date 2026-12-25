@@ -45,10 +45,10 @@ impl Desktop {
         let wait = body.seconds();
         match Answer::blocking(move || ci.claim_desktop(&computer, wait)).await {
             Ok(Some(w)) => HttpResponse::Ok().json(json!({
-                "id": w.id,
-                "name": w.name,
-                "payload": w.payload,
-                "timeoutSecs": w.timeout_secs,
+                "id": w.id(),
+                "name": w.name(),
+                "payload": w.payload(),
+                "timeoutSecs": w.timeout_secs(),
             })),
             Ok(None) => HttpResponse::NoContent().finish(),
             Err(e) => Answer::failed(&e),

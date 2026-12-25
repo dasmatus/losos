@@ -32,10 +32,10 @@ impl Oauth {
             .strip_prefix("Bearer ")
             .ok_or(Problem::InvalidGrant)?;
         let (row, client) = self.live_access(token.trim(), host, now)?;
-        if !client.web_session {
+        if !client.web_session() {
             return Err(Problem::InvalidGrant);
         }
-        Ok((row.name, row.level))
+        Ok((row.name().clone(), row.level()))
     }
 }
 
@@ -51,7 +51,7 @@ impl Service {
         address: &str,
         now: u64,
     ) -> anyhow::Result<Token> {
-        let token = self.store.begin(name, level, true, now)?;
+        let token = self.store().begin(name, level, true, now)?;
         Event::TokenSignIn.record(name, address);
         Ok(token)
     }
@@ -71,7 +71,7 @@ impl OauthRoute {
             .unwrap_or_default()
             .to_owned();
         let host = Self::host(&req).unwrap_or_default();
-        let address = Asked::of(&req).address;
+        let address = Asked::of(&req).into_address();
         let begun = Self::run(move || {
             let now = Asked::now();
             let (name, level) = oauth.session_holder(&header, &host, now)?;

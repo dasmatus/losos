@@ -4,29 +4,33 @@
 use alloc::vec::Vec;
 
 /// What other boxes pin for this box.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, losos_fields::Fields)]
+#[fields(get, new)]
 pub struct SignPublic {
-    pub ecdsa: Vec<u8>,
-    pub mldsa: Vec<u8>,
+    ecdsa: Vec<u8>,
+    mldsa: Vec<u8>,
 }
 
 /// One signature of each kind over the same message.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, losos_fields::Fields)]
+#[fields(get, set(mldsa), take(mldsa), new)]
 pub struct HybridSignature {
-    pub ecdsa: Vec<u8>,
-    pub mldsa: Vec<u8>,
+    ecdsa: Vec<u8>,
+    mldsa: Vec<u8>,
 }
 
 /// The public half another box encapsulates to.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, losos_fields::Fields)]
+#[fields(get, new)]
 pub struct KemPublic {
-    pub ecdh: Vec<u8>,
-    pub mlkem: Vec<u8>,
+    ecdh: Vec<u8>,
+    mlkem: Vec<u8>,
 }
 
 /// What travels to the holder of the secret half.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, losos_fields::Fields)]
+#[fields(get, edit(mlkem), new)]
 pub struct KemCiphertext {
-    pub ecdh: Vec<u8>,
-    pub mlkem: Vec<u8>,
+    ecdh: Vec<u8>,
+    mlkem: Vec<u8>,
 }

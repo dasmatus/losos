@@ -6,22 +6,27 @@ use alloc::{format, vec::Vec};
 use serde_json::{json, Value};
 use std::collections::HashMap;
 
-#[derive(Default)]
+#[derive(Default, losos_fields::Fields)]
+#[fields(
+    get(answers, calls, login, logins, direct, asked, from),
+    set(key, state, login_after),
+    edit(answers, login, direct)
+)]
 pub(crate) struct Fake {
-    pub(crate) answers: HashMap<String, Answer>,
-    pub(crate) calls: Vec<(String, String, Vec<u8>)>,
-    pub(crate) login: HashMap<String, LoginAnswer>,
-    pub(crate) logins: Vec<(String, Option<String>, Option<Value>)>,
-    pub(crate) key: Option<String>,
-    pub(crate) files: bool,
+    answers: HashMap<String, Answer>,
+    calls: Vec<(String, String, Vec<u8>)>,
+    login: HashMap<String, LoginAnswer>,
+    logins: Vec<(String, Option<String>, Option<Value>)>,
+    key: Option<String>,
+    files: bool,
     /// lososd's routes asked past the caller, `POST /api/…`, by the key.
-    pub(crate) direct: HashMap<String, Answer>,
-    pub(crate) asked: Vec<(String, Option<String>, Option<Value>)>,
+    direct: HashMap<String, Answer>,
+    asked: Vec<(String, Option<String>, Option<Value>)>,
     /// The address the last call that named one was made from.
-    pub(crate) from: Option<Forwarded>,
-    pub(crate) state: Option<Value>,
+    from: Option<Forwarded>,
+    state: Option<Value>,
     /// LosOS Login answers from this many pauses on.
-    pub(crate) login_after: u32,
+    login_after: u32,
 }
 
 impl Fake {
@@ -56,7 +61,7 @@ impl Fake {
 
     pub(crate) fn set(&mut self, path: &str, json: Value) {
         self.answers
-            .insert(path.to_string(), Answer { status: 200, json });
+            .insert(path.to_string(), Answer::new(200, json));
     }
 
     pub(crate) fn posted(&self, path: &str) -> Option<String> {
@@ -71,10 +76,10 @@ impl Host for Fake {
     fn call(&mut self, method: &str, path: &str, _ct: Option<&str>, body: &[u8]) -> Answer {
         self.calls
             .push((method.to_string(), path.to_string(), body.to_vec()));
-        self.answers.get(path).cloned().unwrap_or(Answer {
-            status: 404,
-            json: Value::Null,
-        })
+        self.answers
+            .get(path)
+            .cloned()
+            .unwrap_or(Answer::new(404, Value::Null))
     }
 
     fn login(
@@ -97,14 +102,14 @@ impl Host for Fake {
     }
 
     fn direct(&mut self, ask: &Direct<'_>) -> Answer {
-        let route = format!("{} {}", ask.method, ask.path);
-        let key = ask.key.map(str::to_string);
-        self.from = ask.from.cloned().or(self.from.take());
-        self.asked.push((route.clone(), key, ask.body.cloned()));
-        self.direct.get(&route).cloned().unwrap_or(Answer {
-            status: 404,
-            json: Value::Null,
-        })
+        let route = format!("{} {}", ask.method(), ask.path());
+        let key = ask.key().map(str::to_string);
+        self.from = ask.from().cloned().or(self.from.take());
+        self.asked.push((route.clone(), key, ask.body().cloned()));
+        self.direct
+            .get(&route)
+            .cloned()
+            .unwrap_or(Answer::new(404, Value::Null))
     }
 
     fn setup_state(&mut self) -> Option<Value> {

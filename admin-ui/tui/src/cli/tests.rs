@@ -9,7 +9,7 @@ fn args(list: &[&str]) -> Vec<String> {
 
 #[test]
 fn the_command_is_consistent() {
-    localized().debug_assert();
+    Words::localized().debug_assert();
 }
 
 #[test]
@@ -127,7 +127,7 @@ fn help_is_in_the_language_asked_for() {
         Some("de")
     );
     let help = crate::i18n::with_locale(crate::i18n::Locale::De, || {
-        localized().render_help().to_string()
+        Words::localized().render_help().to_string()
     });
     assert!(help.contains(&crate::i18n::template(
         "tui.help.cmd.hosts",

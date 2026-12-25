@@ -122,11 +122,11 @@ fn main() -> anyhow::Result<()> {
             std::fs::write(&report, text + "\n")?;
             println!(
                 "boards: {}, cards: {}, linked: {}, comments: {}, projects: {}",
-                done.boards,
-                done.cards,
-                done.linked,
-                done.comments,
-                done.projects.join(" ")
+                done.boards(),
+                done.cards(),
+                done.linked(),
+                done.comments(),
+                done.projects().join(" ")
             );
             Ok(())
         }
@@ -152,30 +152,34 @@ fn main() -> anyhow::Result<()> {
                 losos_ctl::forge::events::deliver_to(path);
             }
             server::run(
-                Config {
-                    state_dir,
-                    git,
-                    speedrun,
-                    hooks,
-                    require_sign_in,
-                    default_private: !public_by_default,
-                    push_create,
-                    base_path,
-                    matrix: losos_ctl::forge::matrix::MatrixConfig {
-                        self_signed: matrix_self_signed,
-                        urls: matrix_server_url
-                            .iter()
-                            .filter_map(|s| s.split_once('='))
-                            .map(|(n, u)| (n.to_string(), u.to_string()))
-                            .collect(),
-                        own: matrix_server_name,
-                    },
-                },
-                server::Listen {
-                    socket,
-                    tcp: listen,
-                    internal: internal_socket,
-                },
+                Config::build()
+                    .state_dir(state_dir)
+                    .git(git)
+                    .speedrun(speedrun)
+                    .hooks(hooks)
+                    .require_sign_in(require_sign_in)
+                    .default_private(!public_by_default)
+                    .push_create(push_create)
+                    .base_path(base_path)
+                    .matrix(
+                        losos_ctl::forge::matrix::MatrixConfig::build()
+                            .self_signed(matrix_self_signed)
+                            .urls(
+                                matrix_server_url
+                                    .iter()
+                                    .filter_map(|s| s.split_once('='))
+                                    .map(|(n, u)| (n.to_string(), u.to_string()))
+                                    .collect(),
+                            )
+                            .own(matrix_server_name)
+                            .done(),
+                    )
+                    .done(),
+                server::Listen::build()
+                    .socket(socket)
+                    .tcp(listen)
+                    .internal(internal_socket)
+                    .done(),
             )
         }
     }

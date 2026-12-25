@@ -1,7 +1,7 @@
 //! Jobs of joined LosOS Desktop computers that never came or went quiet.
 
 use super::Ci;
-use crate::ci::db;
+use crate::ci::db::Store;
 use losos_ci_core::dispatch::{DesktopWait, Placement};
 use losos_states::State;
 use std::time::Instant;
@@ -11,24 +11,24 @@ impl Ci {
     /// quiet while running it, ends as an error rather than holding its run
     /// open.
     pub(super) fn expire_desktop_jobs(&self) -> anyhow::Result<()> {
-        let now = db::now();
+        let now = Store::now();
         for run in self.store.active_runs()? {
-            for job in self.store.jobs(run.id)? {
-                let Some(Placement::Desktop(computer)) = Placement::read(&job.placement) else {
+            for job in self.store.jobs(run.id())? {
+                let Some(Placement::Desktop(computer)) = Placement::read(job.placement()) else {
                     continue;
                 };
-                let wait = DesktopWait { computer };
-                let why = match job.state {
-                    State::Queued => wait.unasked(now - job.created),
-                    State::Running => self.silent(job.id, wait),
+                let wait = DesktopWait::new(computer);
+                let why = match job.state() {
+                    State::Queued => wait.unasked(now - job.created()),
+                    State::Running => self.silent(job.id(), wait),
                     _ => None,
                 };
                 let Some(why) = why else {
                     continue;
                 };
-                self.append_log(job.id, &format!("\n{why}\n"));
+                self.append_log(job.id(), &format!("\n{why}\n"));
                 self.store
-                    .set_job_state(job.id, State::Error, None, None, None)?;
+                    .set_job_state(job.id(), State::Error, None, None, None)?;
             }
         }
         Ok(())

@@ -32,8 +32,8 @@ impl Session {
 impl Cli {
     /// Run the command these arguments name.
     pub(crate) fn run(self) -> Result<()> {
-        let session = Session::with_jobs(self.jobs);
-        match self.cmd {
+        let session = Session::with_jobs(self.jobs());
+        match self.into_cmd() {
             Cmd::Init { path } => path.init_at().map(|_| ()),
             Cmd::Clone { src, dst } => {
                 let dst = dst.unwrap_or_else(|| src.clone_dir_name());
@@ -88,7 +88,7 @@ impl Repo {
         let cwd = std::env::current_dir()?;
         let repo = match Repo::discover(&cwd) {
             Ok(repo) => repo,
-            Err(e) if e.code == "speedrun::not-a-repo" => cwd.init_at()?,
+            Err(e) if e.code() == "speedrun::not-a-repo" => cwd.init_at()?,
             Err(e) => return Err(e),
         };
         let store = repo.store();

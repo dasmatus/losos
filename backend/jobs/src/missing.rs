@@ -21,7 +21,7 @@ impl Record {
     /// new and it may still appear, and that it is lost after that.
     #[must_use]
     pub fn missing(&self, now: u64) -> Option<Seen> {
-        let appeared = self.created_at + Patience::Appear.seconds();
+        let appeared = self.created_at() + Patience::Appear.seconds();
         (now >= appeared).then(Seen::lost)
     }
 }

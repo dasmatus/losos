@@ -26,16 +26,17 @@ pub enum Listen {
 }
 
 /// Everything the service is started with.
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, losos_fields::Fields)]
+#[fields(build)]
 pub struct Serve {
-    pub listen: Listen,
-    pub people: PathBuf,
+    listen: Listen,
+    people: PathBuf,
     /// Where sessions, second factors and grants are kept.
-    pub rqlite: RqliteAt,
-    pub factor_key: Option<PathBuf>,
-    pub assets: Assets,
+    rqlite: RqliteAt,
+    factor_key: Option<PathBuf>,
+    assets: Assets,
     /// The OAuth clients file; without it the device flow does not answer.
-    pub oauth_clients: Option<PathBuf>,
+    oauth_clients: Option<PathBuf>,
 }
 
 /// How often expired sessions and grants are swept, in seconds.

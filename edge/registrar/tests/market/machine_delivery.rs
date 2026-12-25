@@ -44,7 +44,7 @@ fn made_order() -> Value {
 
 /// Whether the edge's ledger says every replica of the order ran.
 fn ran(rig: &Rig) -> bool {
-    let raw = std::fs::read(rig.edge.dir.join("market-test.json")).expect("the ledger");
+    let raw = std::fs::read(rig.edge().dir().join("market-test.json")).expect("the ledger");
     let ledger: Value = serde_json::from_slice(&raw).expect("JSON");
     ledger["orders"]["ord_aaaabbbbccccddddeeeeffff"]["vm"]["ran"] == true
 }
@@ -56,13 +56,13 @@ async fn remove_image(rig: &Rig) -> u16 {
         json!({ "upload_id": "upl_a" }),
     );
     let path = "/market/vm-images/remove";
-    rig.edge.post(path, ask).await.0
+    rig.edge().post(path, ask).await.0
 }
 
 /// How often the edge has asked what the machines do.
 fn asked(rig: &Rig) -> usize {
-    let state = rig.engine.state();
-    let calls = state.calls.iter();
+    let state = rig.engine().state();
+    let calls = state.calls().iter();
     calls.filter(|call| call.contains("/tasks")).count()
 }
 
@@ -74,12 +74,12 @@ async fn a_machine_that_never_starts_is_not_delivered() {
         "Mode": { "Replicated": { "Replicas": 1 } },
     });
     let rig = Rig::seeded("vm-stuck", 1 << 20, Some(made_order()), vec![service]).await;
-    assert!(rig.edge.wait_for(|| asked(&rig) > 1).await);
+    assert!(rig.edge().wait_for(|| asked(&rig) > 1).await);
     assert!(!ran(&rig), "delivered though it never ran");
     assert_eq!(remove_image(&rig).await, 409, "it may still be copying");
 
-    rig.engine.state().services[0]["Labels"] = json!({});
-    assert!(rig.edge.wait_for(|| ran(&rig)).await);
+    rig.engine().state().services_mut()[0]["Labels"] = json!({});
+    assert!(rig.edge().wait_for(|| ran(&rig)).await);
     assert_eq!(remove_image(&rig).await, 204);
     // Once it ran, nothing asks again.
     tokio::time::sleep(Duration::from_millis(200)).await;
@@ -95,7 +95,8 @@ async fn a_box_that_joins_again_keeps_its_machines() {
     ledger["orders"]["ord_aaaabbbbccccddddeeeeffff"]["vm"]["ran"] = json!(true);
     let rig = Rig::seeded("vm-rejoin", 1 << 20, Some(ledger), Vec::new()).await;
     rig.join(true).await;
-    let named = || rig.engine.state().nodes[0]["Spec"]["Labels"]["losos.appliance"] == "seller-box";
-    assert!(rig.edge.wait_for(named).await, "no order starts or stops");
+    let named =
+        || rig.engine().state().nodes()[0]["Spec"]["Labels"]["losos.appliance"] == "seller-box";
+    assert!(rig.edge().wait_for(named).await, "no order starts or stops");
     rig.end().await;
 }

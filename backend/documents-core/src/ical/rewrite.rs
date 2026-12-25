@@ -20,19 +20,19 @@ impl Fields {
         let (head, components) = Component::all(&Line::unfold(old));
         let main = components
             .iter()
-            .position(|component| component.name == "VEVENT" && !component.is_instance())
+            .position(|component| *component.name() == "VEVENT" && !component.is_instance())
             .ok_or("the object has no event")?;
-        let before = Event::read(&components[main].lines).ok_or("the event has no start")?;
+        let before = Event::read(components[main].lines()).ok_or("the event has no start")?;
         let mut out = vec!["BEGIN:VCALENDAR".to_owned()];
         out.extend(
             head.into_iter()
-                .filter(|line| Line::parse(line).name != "METHOD"),
+                .filter(|line| *Line::parse(line).name() != "METHOD"),
         );
         for (i, component) in components.iter().enumerate() {
             if i == main {
                 out.extend(self.edited(component, &before, now)?);
-            } else if self.repeat.is_some() || self.keep_repeat || !component.is_instance() {
-                out.extend(component.lines.iter().cloned());
+            } else if self.repeat().is_some() || self.keep_repeat() || !component.is_instance() {
+                out.extend(component.lines().iter().cloned());
             }
         }
         out.push("END:VCALENDAR".into());
@@ -47,23 +47,25 @@ impl Fields {
         now: i64,
     ) -> Result<Vec<String>, String> {
         // The EXDATEs stay with the repeat while it starts at the same time.
-        let same_start = self.times().is_ok_and(|(start, _)| start == before.start);
+        let same_start = self
+            .times()
+            .is_ok_and(|(start, _)| start == *before.start());
         let exdates: Vec<String> = component
-            .lines
+            .lines()
             .iter()
-            .filter(|line| same_start && Line::parse(line).name == "EXDATE")
+            .filter(|line| same_start && *Line::parse(line).name() == "EXDATE")
             .cloned()
             .collect();
         let mut out = vec!["BEGIN:VEVENT".to_owned()];
         out.extend(
-            OwnLines {
-                uid: &before.uid,
-                sequence: before.sequence + 1,
-                now,
-                answered: &before.attendees,
-                exdates: &exdates,
-            }
-            .of(self)?,
+            OwnLines::build()
+                .uid(before.uid())
+                .sequence(before.sequence() + 1)
+                .now(now)
+                .answered(before.attendees())
+                .exdates(&exdates)
+                .done()
+                .of(self)?,
         );
         out.extend(self.kept(component));
         out.push("END:VEVENT".into());
@@ -75,10 +77,10 @@ impl Fields {
         let mut kept = Vec::new();
         let mut depth = 0usize;
         let mut in_alarm = false;
-        let keeps_repeat = self.repeat.is_none() && self.keep_repeat;
-        for line in &component.lines {
+        let keeps_repeat = self.repeat().is_none() && self.keep_repeat();
+        for line in component.lines() {
             let parsed = Line::parse(line);
-            match parsed.name.as_str() {
+            match parsed.name().as_str() {
                 "BEGIN" => {
                     depth += 1;
                     if depth == 2 && parsed.says("VALARM") {
@@ -100,8 +102,8 @@ impl Fields {
                 }
                 _ => {}
             }
-            let repeat = keeps_repeat && matches!(parsed.name.as_str(), "RRULE" | "EXDATE");
-            let replaced = depth == 1 && OwnLines::has(&parsed.name) && !repeat;
+            let repeat = keeps_repeat && matches!(parsed.name().as_str(), "RRULE" | "EXDATE");
+            let replaced = depth == 1 && OwnLines::has(parsed.name()) && !repeat;
             if !in_alarm && !replaced {
                 kept.push(line.clone());
             }

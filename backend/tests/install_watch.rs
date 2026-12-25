@@ -2,6 +2,7 @@
 
 use losos_ctl::install_screen::Step;
 use losos_ctl::install_watch::server::ServerHandle;
+use losos_ctl::install_watch::state::LogEntry;
 use losos_ctl::install_watch::state::{InstallStatus, StepStatus, WatchState};
 use std::io::{Read, Write};
 use std::net::{SocketAddr, TcpStream};
@@ -13,14 +14,8 @@ struct Steps;
 impl Steps {
     fn plan() -> [Step; 2] {
         [
-            Step {
-                todo: "Download",
-                doing: "Downloading",
-            },
-            Step {
-                todo: "Install",
-                doing: "Installing",
-            },
+            Step::new("Download", "Downloading"),
+            Step::new("Install", "Installing"),
         ]
     }
 }
@@ -40,11 +35,13 @@ fn logs_are_monotonic_and_capped() {
     for i in 0..600 {
         state.push_log(&format!("line {i}"));
     }
-    let logs = state.snapshot().logs;
+    let logs = state.snapshot().into_logs();
     assert_eq!(logs.len(), 500);
-    assert_eq!(logs.first().map(|entry| entry.seq), Some(101));
-    assert_eq!(logs.last().map(|entry| entry.seq), Some(600));
-    assert!(logs.windows(2).all(|pair| pair[0].seq + 1 == pair[1].seq));
+    assert_eq!(logs.first().map(LogEntry::seq), Some(101));
+    assert_eq!(logs.last().map(LogEntry::seq), Some(600));
+    assert!(logs
+        .windows(2)
+        .all(|pair| pair[0].seq() + 1 == pair[1].seq()));
 }
 
 #[test]
@@ -53,10 +50,10 @@ fn empty_and_ansi_only_lines_are_dropped() {
     state.push_log("   ");
     state.push_log("\x1b[0m\r");
     state.push_log("kept");
-    let logs = state.snapshot().logs;
+    let logs = state.snapshot().into_logs();
     assert_eq!(logs.len(), 1);
-    assert_eq!(logs[0].seq, 1);
-    assert_eq!(logs[0].line, "kept");
+    assert_eq!(logs[0].seq(), 1);
+    assert_eq!(*logs[0].line(), "kept");
 }
 
 #[test]
@@ -64,18 +61,18 @@ fn succeeded_and_failed_are_terminal() {
     let state = fixture();
     state.mark_succeeded(true);
     let snapshot = state.snapshot();
-    assert_eq!(snapshot.status, InstallStatus::Succeeded);
-    assert!(snapshot.rebooting);
+    assert_eq!(*snapshot.status(), InstallStatus::Succeeded);
+    assert!(snapshot.rebooting());
     assert!(snapshot
-        .steps
+        .steps()
         .iter()
-        .all(|step| step.status == StepStatus::Done));
+        .all(|step| *step.status() == StepStatus::Done));
 
     let failed = fixture();
     failed.mark_failed("boom".to_owned());
     let snapshot = failed.snapshot();
-    assert_eq!(snapshot.status, InstallStatus::Failed);
-    assert_eq!(snapshot.error.as_deref(), Some("boom"));
+    assert_eq!(*snapshot.status(), InstallStatus::Failed);
+    assert_eq!(snapshot.error().as_deref(), Some("boom"));
 }
 
 fn http_get(addr: SocketAddr, path: &str) -> String {

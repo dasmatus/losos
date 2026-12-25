@@ -103,24 +103,29 @@ async fn a_copy_promised_elsewhere_comes_back_to_the_real_writer() {
 #[test]
 fn a_deleted_volume_stays_deleted() {
     let mesh = Mesh::new(1);
-    let ask = |asked: Request| mesh.hosts[0].shelf.answer("box0", asked.into()).head;
-    let id = mesh.record.id.clone();
+    let ask = |asked: Request| {
+        mesh.hosts()[0]
+            .shelf()
+            .answer("box0", asked.into())
+            .into_head()
+    };
+    let id = mesh.record().id().clone();
     let deleted = || ask(Request::Deleted { id: id.clone() });
     assert_eq!(deleted(), Reply::Missing);
 
-    let volume = Holder {
-        name: mesh.record.name.clone(),
-        id: id.clone(),
-        writer: "box0".into(),
-        epoch: 0,
-    };
+    let volume = Holder::build()
+        .name(mesh.record().name().clone())
+        .id(id.clone())
+        .writer("box0".into())
+        .epoch(0)
+        .done();
     assert!(matches!(
         ask(Request::Remove { volume }),
         Reply::Done { .. }
     ));
     assert!(matches!(deleted(), Reply::Done { .. }));
     // A writer that missed the delete cannot bring it back as an empty one.
-    let record = mesh.record.clone();
+    let record = mesh.record().clone();
     assert!(matches!(
         ask(Request::Create { record }),
         Reply::Refused { .. }

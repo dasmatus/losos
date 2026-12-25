@@ -31,23 +31,23 @@ impl Asked {
 #[test]
 fn lososds_word_counts_over_the_groups() {
     let asked = Asked::said(json!({ "name": "eva", "admin": false }));
-    assert!(asked.up() && !asked.me().admin && asked.pins().is_some());
+    assert!(asked.up() && !asked.me().admin() && asked.pins().is_some());
 }
 
 #[test]
 fn without_lososd_the_groups_count() {
     let down = Asked::of(&Answer::Down);
-    assert!(!down.up() && down.me().admin && down.pins().is_none());
-    assert_eq!(down.me().name.as_deref(), Some("eva"));
+    assert!(!down.up() && down.me().admin() && down.pins().is_none());
+    assert_eq!(down.me().name().as_deref(), Some("eva"));
     let failing = Asked::of(&Answer::Status(500));
-    assert!(failing.up() && failing.me().admin && failing.pins().is_none());
+    assert!(failing.up() && failing.me().admin() && failing.pins().is_none());
 }
 
 #[test]
 fn whom_lososd_does_not_know_is_as_nginx_names_them() {
     let asked = Asked::said(json!({ "name": null }));
     assert!(asked.up() && asked.pins().is_none());
-    assert_eq!(asked.me().name.as_deref(), Some("eva"));
+    assert_eq!(asked.me().name().as_deref(), Some("eva"));
 }
 
 #[test]

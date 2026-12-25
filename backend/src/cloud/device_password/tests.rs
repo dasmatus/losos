@@ -11,10 +11,10 @@ fn a_computer_set_up_again_keeps_one_entry() {
     mint("ada", "LosOS on laptop");
     let (last, _) = mint("eva", "LosOS on laptop");
     let kept = Auth::app_passwords(&store, "eva").unwrap();
-    let mut names: Vec<&str> = kept.iter().map(|d| d.name.as_str()).collect();
+    let mut names: Vec<&str> = kept.iter().map(|d| d.name().as_str()).collect();
     names.sort_unstable();
     assert_eq!(names, ["LosOS on laptop", "LosOS on windows-desktop"]);
-    assert!(kept.iter().any(|d| d.id == last));
+    assert!(kept.iter().any(|d| d.id() == last));
     assert_eq!(Auth::app_passwords(&store, "ada").unwrap().len(), 1);
 }
 

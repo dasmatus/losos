@@ -85,12 +85,10 @@ impl Caller {
             Self::Person { name, .. } => Some(name.clone()),
             Self::Spare | Self::Nobody => None,
         };
-        Me {
-            name,
-            admin: self.admin_by_groups(),
-            spare_key: *self == Self::Spare,
-            ..Me::default()
-        }
+        Me::default()
+            .with_name(name)
+            .with_admin(self.admin_by_groups())
+            .with_spare_key(*self == Self::Spare)
     }
 }
 

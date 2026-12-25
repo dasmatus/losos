@@ -12,16 +12,17 @@ use serde_json::{json, Map, Value};
 use super::{DataOp, Invalid, Limit, Name};
 
 /// What one app keeps.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, losos_fields::Fields)]
+#[fields(get)]
 pub struct AppData {
     /// Collections by name; every object has a string `id`.
     #[serde(default)]
-    pub collections: BTreeMap<String, Vec<Map<String, Value>>>,
+    collections: BTreeMap<String, Vec<Map<String, Value>>>,
     /// Values by name.
     #[serde(default)]
-    pub stored: BTreeMap<String, Value>,
+    stored: BTreeMap<String, Value>,
     #[serde(default = "AppData::first_id", rename = "nextId")]
-    pub next_id: u64,
+    next_id: u64,
 }
 
 impl Default for AppData {
@@ -176,7 +177,7 @@ impl AppData {
     }
 
     fn check_key(name: &str, names: usize, exists: bool) -> Result<(), Invalid> {
-        if !Name(name).is_key() {
+        if !Name::new(name).is_key() {
             return Err(Invalid::new(
                 "a collection or value name is letters, digits, - and _, at most 40",
             ));

@@ -5,15 +5,16 @@ use std::path::PathBuf;
 use super::Settings;
 
 /// How the box runs chat, and the files that go with it.
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, losos_fields::Fields)]
+#[fields(get, build)]
 pub struct Config {
-    pub settings: Settings,
+    settings: Settings,
     /// The application service token, read at each use.
-    pub as_token_file: PathBuf,
+    as_token_file: PathBuf,
     /// Where the devices LosOS Chat's pages hold are kept, so they keep
     /// needing a LosOS Login session across restarts. `None` keeps them in
     /// memory only.
-    pub page_devices: Option<PathBuf>,
+    page_devices: Option<PathBuf>,
 }
 
 impl Config {

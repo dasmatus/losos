@@ -123,13 +123,13 @@ impl Releaser {
 /// What one escrow call costs and where it goes.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Call {
-    pub chain_id: u64,
-    pub nonce: u64,
-    pub max_priority_fee: u128,
-    pub max_fee: u128,
-    pub gas: u64,
-    pub to: [u8; 20],
-    pub data: Vec<u8>,
+    chain_id: u64,
+    nonce: u64,
+    max_priority_fee: u128,
+    max_fee: u128,
+    gas: u64,
+    to: [u8; 20],
+    data: Vec<u8>,
 }
 
 /// `release(uint256,bytes[])` on the escrow, with the box signatures that

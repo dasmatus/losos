@@ -35,8 +35,8 @@ fn assets_must_match_exactly() {
         ],
     );
     let matched = good.match_assets("linux", "x86_64").unwrap();
-    assert_eq!(matched.binary_name, "losos-linux-x86_64-v1.2.3");
-    assert!(matched.sha256_url.ends_with(".sha256"));
+    assert_eq!(*matched.binary_name(), "losos-linux-x86_64-v1.2.3");
+    assert!(matched.sha256_url().ends_with(".sha256"));
     for names in [
         &["losos-linux-x86_64-v1.2.3.sha256"][..],
         &["losos-linux-x86_64-v1.2.3"][..],
@@ -44,7 +44,7 @@ fn assets_must_match_exactly() {
         let error = sample_release("v1.2.3", names)
             .match_assets("linux", "x86_64")
             .unwrap_err();
-        assert_eq!(error.code, "losos::self_update::asset");
+        assert_eq!(error.code(), "losos::self_update::asset");
     }
 }
 
@@ -86,8 +86,8 @@ fn nix_store_installs_are_refused() {
     let error =
         install::Install::check_writable_install(Path::new("/nix/store/abc-losos/bin/losos"))
             .unwrap_err();
-    assert_eq!(error.code, "losos::self_update::nix_store");
-    assert!(error.help.unwrap().contains("nixos-rebuild"));
+    assert_eq!(error.code(), "losos::self_update::nix_store");
+    assert!(error.hint().unwrap().contains("nixos-rebuild"));
     let dir = tempfile::tempdir().unwrap();
     let exe = dir.path().join("losos");
     std::fs::write(&exe, b"old").unwrap();

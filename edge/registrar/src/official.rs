@@ -26,14 +26,15 @@ use crate::secondary::plain_url;
 pub const MAX_OFFICIALS: usize = 64;
 
 /// One official edge, as another official edge lists it.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, losos_fields::Fields)]
+#[fields(get)]
 pub struct OfficialPeer {
     /// Its official cluster: the load balancer it sits behind.
-    pub cluster: String,
+    cluster: String,
     /// Its registrar API.
-    pub url: String,
+    url: String,
     /// `host:port` of its tunnel server.
-    pub tunnel: String,
+    tunnel: String,
 }
 
 impl OfficialPeer {
@@ -87,9 +88,9 @@ pub fn plain_endpoint(s: &str) -> bool {
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Bans {
     #[serde(default)]
-    pub edges: Vec<String>,
+    edges: Vec<String>,
     #[serde(default)]
-    pub clusters: Vec<String>,
+    clusters: Vec<String>,
 }
 
 impl Bans {

@@ -14,7 +14,7 @@ impl Store {
     pub(crate) fn owner(&self) -> anyhow::Result<(Record, String)> {
         let sql = "SELECT record, writer FROM meta";
         let read = |row: &losos_db::Row<'_>| Ok((row.get(0)?, row.get(1)?));
-        let (record, writer): (String, String) = self.db.query_row(sql, [], read)?;
+        let (record, writer): (String, String) = self.db().query_row(sql, [], read)?;
         Ok((serde_json::from_str(&record)?, writer))
     }
 
@@ -25,7 +25,7 @@ impl Store {
     /// The engine's, or something is left in the log.
     pub fn settle(self) -> anyhow::Result<()> {
         let left: i64 = self
-            .db
+            .db()
             .query_row("PRAGMA wal_checkpoint(TRUNCATE)", [], |row| row.get(0))?;
         anyhow::ensure!(left == 0, "the log is still in use");
         Ok(())
@@ -47,7 +47,7 @@ impl Store {
     /// The engine's.
     pub fn lacks(&self, places: &[u64]) -> Sql<Vec<Block>> {
         let sql = "SELECT 1 FROM blocks WHERE place = ?1";
-        let mut find = self.db.prepare_cached(sql)?;
+        let mut find = self.db().prepare_cached(sql)?;
         let mut lacking = Vec::new();
         for index in places {
             if !find.exists([Self::place(*index)])? {
@@ -59,15 +59,15 @@ impl Store {
 
     /// The next blocks past the place `after`, by place.
     pub(crate) fn next(&self, after: Option<u64>) -> Sql<Vec<Block>> {
-        let mut list = self.db.prepare_cached(
+        let mut list = self.db().prepare_cached(
             "SELECT place, stamp, data FROM blocks WHERE place > ?1 ORDER BY place LIMIT 1024",
         )?;
         let rows = list.query_map([after.map_or(-1, Self::place)], |row| {
-            Ok(Block {
-                index: u64::try_from(row.get::<_, i64>(0)?).unwrap_or_default(),
-                stamp: Version(row.get(1)?),
-                data: row.get(2)?,
-            })
+            Ok(Block::build()
+                .index(u64::try_from(row.get::<_, i64>(0)?).unwrap_or_default())
+                .stamp(Version::new(row.get(1)?))
+                .data(row.get(2)?)
+                .done())
         })?;
         rows.collect()
     }

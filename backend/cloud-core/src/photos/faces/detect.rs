@@ -5,27 +5,30 @@ use alloc::vec::Vec;
 use losos_convert::Single;
 
 /// A face, in the picture's own pixels.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, losos_fields::Fields)]
+#[fields(get(score), copy(rect, points), build)]
 pub struct Found {
-    pub score: f32,
+    score: f32,
     /// Left, top, width, height.
-    pub rect: [f32; 4],
-    pub points: [[f32; 2]; 5],
+    rect: [f32; 4],
+    points: [[f32; 2]; 5],
 }
 
 /// What the maths needs of the platform's floats.
-#[derive(Debug, Clone, Copy)]
+#[derive(Debug, Clone, Copy, losos_fields::Fields)]
+#[fields(new)]
 pub struct Maths {
-    pub sqrt: fn(f32) -> f32,
-    pub exp: fn(f32) -> f32,
+    sqrt: fn(f32) -> f32,
+    exp: fn(f32) -> f32,
 }
 
 /// The square the detector looked at: `scale` times the picture, starting
 /// at `at` in that scaled copy.
-#[derive(Debug, Clone, Copy)]
+#[derive(Debug, Clone, Copy, losos_fields::Fields)]
+#[fields(new)]
 pub struct View {
-    pub scale: f32,
-    pub at: (u32, u32),
+    scale: f32,
+    at: (u32, u32),
 }
 
 impl View {
@@ -37,13 +40,14 @@ impl View {
 }
 
 /// One of the detector's three grids, by the pixels between its cells.
-#[derive(Debug, Clone, Copy)]
+#[derive(Debug, Clone, Copy, losos_fields::Fields)]
+#[fields(build)]
 pub struct Head<'a> {
-    pub stride: usize,
-    pub scores: &'a [f32],
-    pub objects: &'a [f32],
-    pub boxes: &'a [f32],
-    pub points: &'a [f32],
+    stride: usize,
+    scores: &'a [f32],
+    objects: &'a [f32],
+    boxes: &'a [f32],
+    points: &'a [f32],
 }
 
 impl Head<'_> {

@@ -36,14 +36,16 @@ impl<'a> Resolved<'a> {
         }
         let address = Self::address(service)?.to_string();
         let txt = reply.txt()?;
-        Some(Advert {
-            name: name.to_string(),
-            host,
-            address,
-            port,
-            url: Self::record(&txt, "url"),
-            tunnel: Self::record(&txt, "tunnel"),
-        })
+        Some(
+            Advert::build()
+                .name(name.to_string())
+                .host(host)
+                .address(address)
+                .port(port)
+                .url(Self::record(&txt, "url"))
+                .tunnel(Self::record(&txt, "tunnel"))
+                .done(),
+        )
     }
 
     /// The address to dial. IPv4 is preferred: the box's own network is

@@ -47,26 +47,26 @@ impl Reader {
 
     /// The common reader's filter as the pane draws it.
     pub(super) fn shown(filter: &losos_logs::Filter) -> Filter {
-        Filter {
-            unit: filter.unit.clone(),
-            priority: filter.priority,
-            span: filter.span.clone(),
-            text: filter.text.clone(),
-            follow: filter.follow,
-        }
+        Filter::build()
+            .unit(filter.unit.clone())
+            .priority(filter.priority)
+            .span(filter.span.clone())
+            .text(filter.text.clone())
+            .follow(filter.follow)
+            .done()
     }
 
     /// An entry as the pane draws it, in the box's own time zone.
     pub(super) fn line(entry: &Entry) -> Line {
         let at = entry.stamp();
-        Line {
-            date: at.date,
-            time: at.time,
-            stamp: at.rfc3339,
-            unit: entry.unit.clone(),
-            pid: entry.pid,
-            priority: entry.priority,
-            message: entry.message.clone(),
-        }
+        Line::build()
+            .date(at.date)
+            .time(at.time)
+            .stamp(at.rfc3339)
+            .unit(entry.unit.clone())
+            .pid(entry.pid)
+            .priority(entry.priority)
+            .message(entry.message.clone())
+            .done()
     }
 }

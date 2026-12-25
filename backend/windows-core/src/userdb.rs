@@ -14,13 +14,15 @@ use crate::{Account, Ready};
 /// One person's records: the account and a group of its own, which is what
 /// the share names, as Samba's share list matches a person by group and not
 /// by user name.
+#[derive(losos_fields::Fields)]
+#[fields(get)]
 pub struct Records {
     /// The two files, each with its name and bytes.
-    pub files: [(String, Vec<u8>); 2],
+    files: [(String, Vec<u8>); 2],
     /// The two links, each with its name and target. A lookup by number,
     /// which Samba makes at every sign-in, finds a record only through
     /// `<uid>.user` and `<gid>.group`.
-    pub links: [(String, String); 2],
+    links: [(String, String); 2],
 }
 
 impl Records {
@@ -29,12 +31,12 @@ impl Records {
     /// # Errors
     /// A record is not JSON, which its shape rules out.
     pub fn of(person: &Ready<'_>) -> serde_json::Result<Self> {
-        let Ready { user, uid, .. } = person;
+        let (user, uid) = (person.user(), person.uid());
         let account = json!({
             "userName": user,
             "uid": uid,
             "gid": uid,
-            "realName": person.account.display_name,
+            "realName": person.account().display_name(),
             "homeDirectory": "/var/empty",
             "shell": "/run/current-system/sw/bin/nologin",
             "disposition": "regular",
@@ -78,18 +80,4 @@ impl Kept {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn only_records_made_here_are_removed() {
-        let mut kept = Kept::default();
-        kept.0.insert("losos-win-eva.user".into());
-        assert!(!kept.is_stale("losos-win-eva.user", None));
-        assert!(kept.is_stale("losos-win-ada.user", None));
-        assert!(kept.is_stale("59000.group", Some("losos-win-ada.group")));
-        assert!(!kept.is_stale("59000.group", Some("someone.group")));
-        assert!(!kept.is_stale("someone.user", None));
-        assert!(!kept.is_stale("losos-win-ada.txt", None));
-    }
-}
+mod tests;

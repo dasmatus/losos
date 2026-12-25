@@ -30,7 +30,7 @@ impl Wait {
 /// Commands to simplex-chat on loopback, one WebSocket per call.
 /// Frames whose `corrId` is not ours are skipped; nothing is logged.
 pub struct WsTransport {
-    pub addr: String,
+    addr: String,
     /// Calls made so far, for the next `corrId`.
     calls: AtomicU32,
 }
@@ -64,7 +64,7 @@ impl WsTransport {
         let (mut ws, _response) = tungstenite::client::client(url.as_str(), stream)
             .map_err(|_| Error::SimpleX("handshake".into()))?;
         let call = self.calls.fetch_add(1, Ordering::Relaxed);
-        let frame = Frame(format!("losos-{}-{call}", std::process::id()));
+        let frame = Frame::new(format!("losos-{}-{call}", std::process::id()));
         ws.send(tungstenite::Message::text(frame.request(cmd)?))?;
         loop {
             match ws.read()? {

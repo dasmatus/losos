@@ -4,15 +4,17 @@ use alloc::{format, string::String};
 
 /// A request the owner can act on, in a sentence. The HTTP layer answers it
 /// as a 400.
-#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
+#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error, losos_fields::Fields)]
+#[fields(names(reason), get, new)]
 #[error("{0}")]
-pub struct Invalid(pub String);
+pub struct Invalid(String);
 
 /// An install that cannot happen on this box right now: apps off, a name
 /// already in use, a job already running. The HTTP layer answers it as a 409.
-#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
+#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error, losos_fields::Fields)]
+#[fields(names(value), new)]
 #[error("{0}")]
-pub struct Conflict(pub String);
+pub struct Conflict(String);
 
 impl Conflict {
     /// A job for `release` still runs.
@@ -25,9 +27,10 @@ impl Conflict {
 }
 
 /// An app this box will not run, and why, in a sentence for the owner.
-#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
+#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error, losos_fields::Fields)]
+#[fields(names(value), get, take, new)]
 #[error("{0}")]
-pub struct Refusal(pub String);
+pub struct Refusal(String);
 
 impl Refusal {
     /// The refusal as the answer of whatever was being checked.

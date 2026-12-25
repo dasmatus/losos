@@ -27,10 +27,12 @@ pub(super) enum Step {
 }
 
 /// The three trees of a pass.
+#[derive(losos_fields::Fields)]
+#[fields(build)]
 pub(super) struct Sides<'a> {
-    pub(super) here: &'a Tree<Here>,
-    pub(super) there: &'a Tree<There>,
-    pub(super) base: &'a Tree<Agreed>,
+    here: &'a Tree<Here>,
+    there: &'a Tree<There>,
+    base: &'a Tree<Agreed>,
 }
 
 impl Sides<'_> {
@@ -81,24 +83,24 @@ impl Sides<'_> {
         match (self.here.get(path), self.there.get(path)) {
             (Some(Here::Other), _) => None,
             (None, None) => base.map(|_| Step::Forget(own)),
-            (Some(Here::Folder), Some(there)) if there.folder => base
-                .is_none_or(|agreed| agreed.etag != there.etag)
+            (Some(Here::Folder), Some(there)) if there.folder() => base
+                .is_none_or(|agreed| *agreed.etag() != *there.etag())
                 .then_some(Step::Agree(own)),
             (Some(Here::Folder), None) => Some(match base {
-                Some(agreed) if agreed.folder => Step::FolderGoneHere(own),
+                Some(agreed) if agreed.folder() => Step::FolderGoneHere(own),
                 _ => Step::FolderThere(own),
             }),
-            (None, Some(there)) if there.folder => Some(match base {
-                Some(agreed) if agreed.folder => Step::FolderGoneThere(own),
+            (None, Some(there)) if there.folder() => Some(match base {
+                Some(agreed) if agreed.folder() => Step::FolderGoneThere(own),
                 _ => Step::FolderHere(own),
             }),
-            (Some(Here::File(stamp)), Some(there)) if !there.folder => {
-                let agreed = base.filter(|agreed| !agreed.folder);
-                let mine = agreed.is_none_or(|agreed| agreed.stamp != *stamp);
-                let theirs = agreed.is_none_or(|agreed| agreed.etag != there.etag);
+            (Some(Here::File(stamp)), Some(there)) if !there.folder() => {
+                let agreed = base.filter(|agreed| !agreed.folder());
+                let mine = agreed.is_none_or(|agreed| *agreed.stamp() != *stamp);
+                let theirs = agreed.is_none_or(|agreed| *agreed.etag() != *there.etag());
                 match (mine, theirs) {
                     (false, false) => None,
-                    (true, false) => Some(Step::Upload(own, Some(there.etag.clone()))),
+                    (true, false) => Some(Step::Upload(own, Some(there.etag().clone()))),
                     (false, true) => Some(Step::Download(own)),
                     (true, true) => Some(Step::Compare(own)),
                 }
@@ -106,11 +108,13 @@ impl Sides<'_> {
             // A file on one side and a folder on the other.
             (Some(_), Some(_)) => Some(Step::Compare(own)),
             (Some(Here::File(stamp)), None) => Some(match base {
-                Some(agreed) if !agreed.folder && agreed.stamp == *stamp => Step::DeleteHere(own),
+                Some(agreed) if !agreed.folder() && *agreed.stamp() == *stamp => {
+                    Step::DeleteHere(own)
+                }
                 _ => Step::Upload(own, None),
             }),
             (None, Some(there)) => Some(match base {
-                Some(agreed) if !agreed.folder && agreed.etag == there.etag => {
+                Some(agreed) if !agreed.folder() && *agreed.etag() == *there.etag() => {
                     Step::DeleteThere(own)
                 }
                 _ => Step::Download(own),

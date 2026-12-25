@@ -93,7 +93,7 @@ impl Manage {
     /// The key file cannot be read or written, or holds something that is
     /// not a key.
     pub(crate) fn load(opts: &ManageOpts) -> Result<Self> {
-        let key = load_or_make_key(Path::new(&opts.key_file))?;
+        let key = load_or_make_key(Path::new(opts.key_file()))?;
         let http = reqwest::Client::builder()
             .timeout(RELAY_TIMEOUT)
             // The box is on this host's loopback, through its tunnel; a proxy
@@ -106,11 +106,11 @@ impl Manage {
         Ok(Manage {
             key,
             graph: graph::ManageApi::schema().into_diagnostic()?,
-            ui: opts.ui_dir.as_ref().map(PathBuf::from),
+            ui: opts.ui_dir().as_ref().map(PathBuf::from),
             managed: std::sync::Mutex::new(HashMap::new()),
             relays: Semaphore::new(MAX_RELAYS),
             http,
-            metrics: opts.traefik_metrics.clone(),
+            metrics: opts.traefik_metrics().clone(),
             stats: std::sync::Mutex::new(Ring::default()),
         })
     }
@@ -241,17 +241,17 @@ async fn boxes(State(st): State<AppState>, headers: HeaderMap) -> Response {
     if !manage.signed_in(&headers) {
         return unauthorized();
     }
-    let ttl = st.opts.heartbeat_ttl;
+    let ttl = st.opts.heartbeat_ttl();
     let snapshot = st.reg.export().await;
     let mut rows: Vec<_> = snapshot
-        .tenants
+        .tenants()
         .iter()
-        .filter(|(_, t)| t.via.is_none())
+        .filter(|(_, t)| t.via().is_none())
         .map(|(id, t)| {
             serde_json::json!({
                 "id": id,
-                "hostname": t.hostname,
-                "seenAgoSecs": t.seen_ago_secs,
+                "hostname": t.hostname(),
+                "seenAgoSecs": t.seen_ago_secs(),
                 "managed": manage.is_managed(id, ttl),
             })
         })
@@ -396,7 +396,7 @@ async fn relay(
     if !plain_route(&rest) || !query.as_deref().is_none_or(plain_query) {
         return plain(StatusCode::BAD_REQUEST, "not a route on the box");
     }
-    if !manage.is_managed(&id, st.opts.heartbeat_ttl) {
+    if !manage.is_managed(&id, st.opts.heartbeat_ttl()) {
         return plain(
             StatusCode::FORBIDDEN,
             "this box's owner has not let this edge manage it",
@@ -407,8 +407,8 @@ async fn relay(
         .views()
         .await
         .into_iter()
-        .find(|v| v.id == id)
-        .map(|v| v.tunnel_port)
+        .find(|v| *v.id() == id)
+        .map(|v| v.tunnel_port())
     else {
         return plain(StatusCode::NOT_FOUND, "no box by that name");
     };
@@ -477,7 +477,7 @@ async fn relay(
 
 /// The box's own token, which it enrolled with and its lososd checks.
 async fn box_token(st: &AppState, id: &str) -> Option<String> {
-    let tenants = st.tenants.load(&st.opts.tenants_file).await.ok()?;
+    let tenants = st.tenants.load(st.opts.tenants_file()).await.ok()?;
     let entry = lookup_tenant(st, &tenants, id).await.ok()??;
     let token = tokio::fs::read_to_string(&entry.token_file).await.ok()?;
     let token = token.trim();
@@ -576,50 +576,4 @@ fn content_type(path: &Path) -> &'static str {
 pub(super) type Shared = Option<Arc<Manage>>;
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn only_plain_routes_are_relayed() {
-        assert!(plain_route("apps"));
-        assert!(plain_route("apps/install"));
-        assert!(plain_route("cloud/apps.json"));
-        assert!(!plain_route(""));
-        assert!(!plain_route("../setup/claim"));
-        assert!(!plain_route("apps/../people"));
-        assert!(!plain_route("apps//install"));
-        assert!(!plain_route("apps/%2e%2e"));
-        assert!(!plain_route("apps?x=1"));
-    }
-
-    #[test]
-    fn only_plain_queries_are_relayed() {
-        assert!(plain_query("q=losos%20news&page=2"));
-        assert!(plain_query(""));
-        // What encodeURIComponent leaves as it is.
-        assert!(plain_query("q=it%27s(a)*!"));
-        assert!(plain_query("q=it's(a)*!"));
-        assert!(!plain_query("q=a#frag"));
-        assert!(!plain_query("q=a b"));
-        assert!(!plain_query("q=@evil.example/"));
-        assert!(!plain_query(&"a".repeat(513)));
-    }
-
-    #[test]
-    fn a_key_is_made_once_and_kept() {
-        use std::os::unix::fs::PermissionsExt;
-        let dir = std::env::temp_dir().join(format!("losos-manage-key-{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&dir);
-        let file = dir.join("manage-key");
-        let first = load_or_make_key(&file).unwrap();
-        assert_eq!(first.len(), 64);
-        assert_eq!(load_or_make_key(&file).unwrap(), first);
-        assert_eq!(
-            std::fs::metadata(&file).unwrap().permissions().mode() & 0o777,
-            0o600
-        );
-        std::fs::write(&file, "not a key").unwrap();
-        assert!(load_or_make_key(&file).is_err());
-        let _ = std::fs::remove_dir_all(&dir);
-    }
-}
+mod tests;

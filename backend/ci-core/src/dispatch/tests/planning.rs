@@ -68,12 +68,12 @@ jobs:
 ";
     let workflow = Workflow::from_document("ci.yml", serde_yaml::from_str(text).unwrap()).unwrap();
     let run = Fixture::new(&[], &[("build", state)]);
-    Round {
-        workflow: &workflow,
-        github: &json!({}),
-        jobs: &run.run(),
-    }
-    .plan(key)
+    Round::build()
+        .workflow(&workflow)
+        .github(&json!({}))
+        .jobs(&run.run())
+        .done()
+        .plan(key)
 }
 
 #[test]
@@ -81,8 +81,8 @@ fn a_round_plans_what_its_needs_allow() {
     assert!(plan("build", State::Success).is_none(), "planned already");
     assert!(plan("test", State::Running).is_none(), "still waits");
     let planned = plan("test", State::Success).unwrap().unwrap().unwrap();
-    assert_eq!(planned[0].name, "test");
-    let needs = &planned[0].payload["contexts"]["needs"];
+    assert_eq!(*planned[0].name(), "test");
+    let needs = &planned[0].payload()["contexts"]["needs"];
     assert_eq!(needs["build"]["result"], "success");
     assert_eq!(plan("test", State::Failure).unwrap(), Ok(None), "skipped");
     assert_eq!(plan("mourn", State::Success).unwrap(), Ok(None));

@@ -15,13 +15,13 @@ impl Me {
             return None;
         }
         let at = |to: &str| path == to.trim_end_matches('/') || path.starts_with(to);
-        let child = |key: &str, to: &str, label: &str, glyph, current| NavEntry {
-            key: key.to_string(),
-            href: Some(to.to_string()),
-            label: messages.t(label),
-            glyph,
-            current,
-            ..NavEntry::default()
+        let child = |key: &str, to: &str, label: &str, glyph, current| {
+            NavEntry::default()
+                .with_key(key.to_string())
+                .with_href(Some(to.to_string()))
+                .with_label(messages.t(label))
+                .with_glyph(glyph)
+                .with_current(current)
         };
         let latest = path == "/forum/latest";
         let mut children = vec![
@@ -49,15 +49,15 @@ impl Me {
                 at("/blog/"),
             ));
         }
-        Some(NavEntry {
-            key: "forum".to_string(),
-            href: Some("/forum/".to_string()),
-            rail_href: Some("/forum/".to_string()),
-            label: messages.t("shell.nav.forum"),
-            glyph: icons::USER_MULTIPLE,
-            children,
-            ..NavEntry::default()
-        })
+        Some(
+            NavEntry::default()
+                .with_key("forum".to_string())
+                .with_href(Some("/forum/".to_string()))
+                .with_rail_href(Some("/forum/".to_string()))
+                .with_label(messages.t("shell.nav.forum"))
+                .with_glyph(icons::USER_MULTIPLE)
+                .with_children(children),
+        )
     }
 
     /// Settings' fold: the panes this person may open, if any.
@@ -88,14 +88,16 @@ impl Me {
         .filter(|id| self.pane_open(id))
         .map(&leaf)
         .collect();
-        (!settings.is_empty()).then(|| NavEntry {
-            key: "settings".to_string(),
-            href: None,
-            rail_href: Some(shell::href("/settings")),
-            label: messages.t("shell.nav.settings"),
-            glyph: icons::SETTINGS_01,
-            current: false,
-            children: settings,
+        (!settings.is_empty()).then(|| {
+            NavEntry::build()
+                .key("settings".to_string())
+                .href(None)
+                .rail_href(Some(shell::href("/settings")))
+                .label(messages.t("shell.nav.settings"))
+                .glyph(icons::SETTINGS_01)
+                .current(false)
+                .children(settings)
+                .done()
         })
     }
 }

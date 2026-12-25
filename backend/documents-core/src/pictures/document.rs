@@ -59,7 +59,7 @@ impl Document {
     pub fn marks(self) -> BTreeMap<String, Mark> {
         self.people
             .into_iter()
-            .filter_map(|(name, settings)| settings.age.map(|mark| (name, mark)))
+            .filter_map(|(name, settings)| settings.age().map(|mark| (name, mark)))
             .collect()
     }
 

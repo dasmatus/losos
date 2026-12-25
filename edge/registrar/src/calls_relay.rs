@@ -32,6 +32,7 @@ use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 use tokio::net::UdpSocket;
 
+mod boxes;
 mod spill;
 
 /// The ALPN both sides insist on.
@@ -47,16 +48,17 @@ pub const PEER_TTL: Duration = Duration::from_mins(1);
 const MAX_PEERS: usize = 1024;
 
 /// What `--calls-relay-*` set.
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, losos_fields::Fields)]
+#[fields(build)]
 pub struct CallsRelayOpts {
     /// Where boxes reach the relay (UDP, QUIC).
-    pub listen: SocketAddr,
+    listen: SocketAddr,
     /// The UDP ports handed to boxes, one each, inclusive.
-    pub media_ports: (u16, u16),
+    media_ports: (u16, u16),
     /// `(bind, offered)`: an address to take media on, and the address
     /// browsers are told, which differ behind a 1:1 NAT. Empty: every
     /// address of every interface that is up, as itself.
-    pub addresses: Vec<(IpAddr, IpAddr)>,
+    addresses: Vec<(IpAddr, IpAddr)>,
 }
 
 /// How the relay asks whether `(id, token)` is a box of this edge.
@@ -77,8 +79,8 @@ pub struct Relay {
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Info {
-    pub port: u16,
-    pub cert_sha256: String,
+    port: u16,
+    cert_sha256: String,
 }
 
 impl Relay {
@@ -240,29 +242,6 @@ struct Hello {
 struct Boxes {
     by_id: HashMap<String, quinn::Connection>,
     ports: BTreeSet<u16>,
-}
-
-impl Boxes {
-    fn claim(&mut self, id: &str, conn: &quinn::Connection, range: (u16, u16)) -> Option<u16> {
-        if let Some(old) = self.by_id.remove(id) {
-            old.close(2u32.into(), b"replaced");
-        }
-        let port = (range.0..=range.1).find(|p| !self.ports.contains(p))?;
-        self.ports.insert(port);
-        self.by_id.insert(id.to_string(), conn.clone());
-        Some(port)
-    }
-
-    fn release(&mut self, id: &str, conn: &quinn::Connection, port: u16) {
-        self.ports.remove(&port);
-        if self
-            .by_id
-            .get(id)
-            .is_some_and(|c| c.stable_id() == conn.stable_id())
-        {
-            self.by_id.remove(id);
-        }
-    }
 }
 
 /// Accept boxes until the endpoint fails.

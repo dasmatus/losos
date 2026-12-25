@@ -3,18 +3,11 @@ use crate::{Budget, Chunk, Mode};
 use alloc::{format, vec::Vec};
 
 fn thought(text: &str) -> Chunk {
-    Chunk {
-        thinking: text.into(),
-        ..Chunk::default()
-    }
+    Chunk::default().with_thinking(text.into())
 }
 
 fn said(text: &str, done: bool) -> Chunk {
-    Chunk {
-        text: text.into(),
-        done,
-        ..Chunk::default()
-    }
+    Chunk::default().with_text(text.into()).with_done(done)
 }
 
 #[test]

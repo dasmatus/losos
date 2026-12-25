@@ -7,10 +7,11 @@ use alloc::format;
 use alloc::string::{String, ToString};
 
 /// One member of a packed document, ready to be written.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, losos_fields::Fields)]
+#[fields(get, new)]
 pub struct Member<'package> {
-    pub name: String,
-    pub data: Cow<'package, [u8]>,
+    name: String,
+    data: Cow<'package, [u8]>,
 }
 
 /// The names of a packed document's members and the checks on them.

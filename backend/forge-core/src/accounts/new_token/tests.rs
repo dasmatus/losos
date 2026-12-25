@@ -15,11 +15,11 @@ fn a_token_needs_a_name_and_then_a_scope() {
     );
     for name in ["  ", "two\nlines", &"n".repeat(101)] {
         let refused = asked(name, &["sudo"]).checked().unwrap_err();
-        assert_eq!(refused.status, 422);
-        assert!(refused.message.starts_with("A token needs a name"));
+        assert_eq!(refused.status(), 422);
+        assert!(refused.message().starts_with("A token needs a name"));
     }
     let refused = asked("laptop", &["sudo"]).checked().unwrap_err();
-    assert_eq!(refused.message, "\"sudo\" is not a scope");
+    assert_eq!(*refused.message(), "\"sudo\" is not a scope");
 }
 
 #[test]

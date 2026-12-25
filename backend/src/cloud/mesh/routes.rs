@@ -50,7 +50,7 @@ impl FromRequest for Person {
             )));
         }
         // Only nginx names the LosOS Login name, as it names the person.
-        let public = match who.via {
+        let public = match who.via() {
             Via::Header => req
                 .headers()
                 .get(LOGIN_HEADER)
@@ -59,10 +59,10 @@ impl FromRequest for Person {
                 .map(str::to_string),
             Via::AppPassword(_) => None,
         }
-        .unwrap_or_else(|| who.login.clone());
-        let name = Caller::display_name(&who.name, &public);
+        .unwrap_or_else(|| who.login().clone());
+        let name = Caller::display_name(who.name(), &public);
         std::future::ready(Ok(Person {
-            login: who.login,
+            login: who.login().clone(),
             public,
             name,
         }))
@@ -122,7 +122,7 @@ async fn list_out(
     let all = mesh.outgoing(&who.login);
     let shown: Vec<_> = all
         .into_iter()
-        .filter(|s| q.file_id.is_none_or(|f| s.file_id == f))
+        .filter(|s| q.file_id.is_none_or(|f| *s.file_id() == f))
         .collect();
     HttpResponse::Ok().json(shown)
 }

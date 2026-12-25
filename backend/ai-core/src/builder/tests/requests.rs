@@ -11,21 +11,21 @@ use crate::builder::{Limit, Request};
 #[test]
 fn a_request_is_a_description_and_maybe_a_widget_to_change() {
     let r = Request::parse(&json!({ "prompt": "  a clock \n", "lang": "sk" })).unwrap();
-    assert_eq!(r.prompt, "a clock");
-    assert_eq!(r.lang, "sk");
-    assert_eq!(r.base, None);
-    assert_eq!(Request::parse(&Given::prompt("x")).unwrap().lang, "en");
+    assert_eq!(*r.prompt(), "a clock");
+    assert_eq!(*r.lang(), "sk");
+    assert_eq!(*r.base(), None);
+    assert_eq!(*Request::parse(&Given::prompt("x")).unwrap().lang(), "en");
 
     let r = Request::parse(&json!({ "prompt": "bigger", "base": "<p>hi</p>" })).unwrap();
-    assert_eq!(r.base, Some(vec![WidgetFile::entry("<p>hi</p>")]));
+    assert_eq!(*r.base(), Some(vec![WidgetFile::entry("<p>hi</p>")]));
     let files = json!([{ "name": "index.html", "content": "<p>x</p>" }, { "name": "app.js", "content": "1" }]);
     let r = Request::parse(&json!({ "prompt": "bigger", "base": files })).unwrap();
-    assert_eq!(r.base.unwrap().len(), 2);
+    assert_eq!(r.base().as_ref().unwrap().len(), 2);
 }
 
 #[test]
 fn a_request_the_builder_would_not_act_on_is_refused_with_a_sentence() {
-    let refused = |doc: Value| Request::parse(&doc).unwrap_err().message;
+    let refused = |doc: Value| Request::parse(&doc).unwrap_err().into_message();
     assert_eq!(refused(json!({})), "describe the widget you want");
     assert_eq!(
         refused(json!({ "kind": "app" })),

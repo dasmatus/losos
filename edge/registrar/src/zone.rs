@@ -28,6 +28,8 @@
 //! terminates TLS and the tunnel to the box begins. A box's own address
 //! never appears in public DNS.
 
+mod names;
+
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt::Write as _;
 
@@ -38,61 +40,21 @@ pub const TTL: u32 = 300;
 
 /// The zone's records, apart from SOA, NS and glue: relative owner names
 /// (labels under the zone), each resolving to the edge's addresses.
-#[derive(Debug, Clone, Default, PartialEq, Eq)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, losos_fields::Fields)]
+#[fields(with(ech))]
 pub struct ZoneNames {
-    pub names: BTreeSet<String>,
+    names: BTreeSet<String>,
     /// TXT records, by relative owner name; each name is in `names` too.
-    pub txt: BTreeMap<String, BTreeSet<String>>,
+    txt: BTreeMap<String, BTreeSet<String>>,
     /// The edge's `ECHConfigList` as base64 ([`crate::ech`]): with it, every
     /// name in the zone, the apex included, gets an HTTPS record saying the
     /// edge answers HTTP/3 and HTTP/2 there and carrying the ECH key.
-    pub ech: Option<String>,
+    ech: Option<String>,
     /// Names, relative like `names`, that get no HTTPS record: the boxes
     /// that end TLS themselves (`crate::passthrough`). The edge cannot hand
     /// such a box a decrypted `ClientHello`, and Traefik has no HTTP/3 to
     /// pass through, so neither `ech` nor `h3` would be true there.
-    pub no_https: BTreeSet<String>,
-}
-
-impl ZoneNames {
-    /// Leave the HTTPS record off `fqdn`, if it lies strictly inside `zone`.
-    pub fn skip_https(&mut self, fqdn: &str, zone: &str) {
-        let fqdn = fqdn.trim().trim_end_matches('.').to_ascii_lowercase();
-        if let Some(rel) = fqdn.strip_suffix(&format!(".{zone}")) {
-            if !rel.is_empty() {
-                self.no_https.insert(rel.to_string());
-            }
-        }
-    }
-
-    /// Add `fqdn` if it lies strictly inside `zone`; returns whether it did.
-    pub fn add_fqdn(&mut self, fqdn: &str, zone: &str) -> bool {
-        let fqdn = fqdn.trim().trim_end_matches('.').to_ascii_lowercase();
-        let Some(rel) = fqdn.strip_suffix(&format!(".{zone}")) else {
-            return false;
-        };
-        if rel.is_empty() || !valid_relative(rel) {
-            return false;
-        }
-        self.names.insert(rel.to_string());
-        true
-    }
-
-    /// Add `fqdn` with a TXT record holding `text` as one character-string;
-    /// returns whether it did. Text a master file cannot carry in one
-    /// string (over 255 bytes, not printable ASCII) is refused.
-    pub fn add_txt(&mut self, fqdn: &str, zone: &str, text: &str) -> bool {
-        if text.len() > 255 || !text.bytes().all(|b| (0x20..0x7f).contains(&b)) {
-            return false;
-        }
-        if !self.add_fqdn(fqdn, zone) {
-            return false;
-        }
-        let fqdn = fqdn.trim().trim_end_matches('.').to_ascii_lowercase();
-        let rel = fqdn[..fqdn.len() - zone.len() - 1].to_string();
-        self.txt.entry(rel).or_default().insert(text.to_string());
-        true
-    }
+    no_https: BTreeSet<String>,
 }
 
 /// `text` as a quoted character-string of a master file.
@@ -122,7 +84,7 @@ fn valid_relative(rel: &str) -> bool {
 /// Render the zone. `serial` goes into the SOA; [`next_serial`] chooses it.
 #[must_use]
 pub fn render(opts: &DomainsOpts, names: &ZoneNames, serial: u32) -> String {
-    let zone = &opts.zone;
+    let zone = opts.zone();
     let mut out = String::new();
     let _ = writeln!(
         out,
@@ -131,16 +93,16 @@ pub fn render(opts: &DomainsOpts, names: &ZoneNames, serial: u32) -> String {
     let _ = writeln!(out, "$ORIGIN {zone}.");
     let _ = writeln!(out, "$TTL {TTL}");
     let primary = opts
-        .nameservers
+        .nameservers()
         .first()
         .cloned()
         .unwrap_or_else(|| format!("ns1.{zone}"));
     let _ = writeln!(
         out,
         "@ IN SOA {primary}. {hm}. {serial} 3600 600 1209600 {TTL}",
-        hm = opts.hostmaster.trim_end_matches('.'),
+        hm = opts.hostmaster().trim_end_matches('.'),
     );
-    for ns in &opts.nameservers {
+    for ns in opts.nameservers() {
         let _ = writeln!(out, "@ IN NS {}.", ns.trim_end_matches('.'));
     }
     address_records(&mut out, "@", opts);
@@ -149,7 +111,7 @@ pub fn render(opts: &DomainsOpts, names: &ZoneNames, serial: u32) -> String {
     // Glue for name servers inside the zone, then every box name. A set, so
     // a tenant hostname that happens to equal a name server is written once.
     let mut owners: BTreeSet<String> = BTreeSet::new();
-    for ns in &opts.nameservers {
+    for ns in opts.nameservers() {
         let mut glue = ZoneNames::default();
         if glue.add_fqdn(ns, zone) {
             owners.extend(glue.names);
@@ -167,10 +129,10 @@ pub fn render(opts: &DomainsOpts, names: &ZoneNames, serial: u32) -> String {
 }
 
 fn address_records(out: &mut String, owner: &str, opts: &DomainsOpts) {
-    for a in &opts.ipv4 {
+    for a in opts.ipv4() {
         let _ = writeln!(out, "{owner} IN A {a}");
     }
-    for a in &opts.ipv6 {
+    for a in opts.ipv6() {
         let _ = writeln!(out, "{owner} IN AAAA {a}");
     }
 }

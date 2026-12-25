@@ -21,33 +21,37 @@ pub const HEADER_EMAIL: &str = "x-losos-cloud-email";
 pub const HEADER_AS: &str = "x-losos-as";
 
 /// What every handler shares.
+#[derive(losos_fields::Fields)]
+#[fields(get(config, store, git, reviewer), edit(config, store), build)]
 pub struct State {
-    pub config: Config,
-    pub store: Store,
-    pub git: Git,
+    config: Config,
+    store: Store,
+    git: Git,
     /// SHA-256 of the admin token.
-    pub admin_hash: String,
+    admin_hash: String,
     /// LosOS Reviewer's model and its worker's bell.
-    pub reviewer: super::reviewer::worker::Handle,
+    reviewer: super::reviewer::worker::Handle,
 }
 
 /// Which listener a request came in on.
-#[derive(Debug, Clone, Copy)]
+#[derive(Debug, Clone, Copy, losos_fields::Fields)]
+#[fields(new)]
 pub struct Listener {
     /// The socket only nginx opens: the person header is believed.
-    pub trusted: bool,
+    trusted: bool,
 }
 
 /// Where the process listens.
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, losos_fields::Fields)]
+#[fields(build)]
 pub struct Listen {
     /// `/run/losos-repos/http.sock`, for nginx.
-    pub socket: Option<PathBuf>,
+    socket: Option<PathBuf>,
     /// `127.0.0.1:3000`, tokens only.
-    pub tcp: Option<String>,
+    tcp: Option<String>,
     /// `/run/losos-repos-peers/internal.sock`, for services on the box
     /// (`super::internal`). Its directory is the gate.
-    pub internal: Option<PathBuf>,
+    internal: Option<PathBuf>,
 }
 
 fn header<'a>(req: &'a HttpRequest, name: &str) -> Option<std::borrow::Cow<'a, str>> {
@@ -183,7 +187,7 @@ pub(crate) fn adopt_repositories(state: &State) -> anyhow::Result<usize> {
                 .run(&repo_dir.path(), &["symbolic-ref", "--short", "HEAD"])
                 .map_or_else(|_| "main".to_string(), |s| s.trim().to_string());
             state.store.create_repo(
-                user.id,
+                user.id(),
                 name,
                 "",
                 super::db::Visibility::Private,
@@ -255,10 +259,10 @@ pub fn run(config: Config, listen: Listen) -> anyhow::Result<()> {
         // meanwhile (the store's lock orders the two).
         let reconciling = state.clone();
         std::thread::spawn(move || {
-            let done = super::store::Stores(&reconciling.config).reconcile();
+            let done = super::store::Stores::new(&reconciling.config).reconcile();
             tracing::info!(
-                ok = done.ok,
-                failed = done.failed,
+                ok = done.ok(),
+                failed = done.failed(),
                 "speedrun stores reconciled"
             );
         });
@@ -337,39 +341,4 @@ pub fn run(config: Config, listen: Listen) -> anyhow::Result<()> {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-    use actix_web::test::TestRequest;
-
-    #[test]
-    fn the_admin_token_file_must_hold_a_token_shaped_secret() {
-        let dir = tempfile::tempdir().unwrap();
-        let p = dir.path().join("admin-token");
-        // A token the box made goes on working.
-        let made = super::super::db::new_token().unwrap();
-        std::fs::write(&p, format!("{made}\n")).unwrap();
-        assert_eq!(ensure_admin_token(&p).unwrap(), made);
-        // A file that is not a token (a config dump, a note) is replaced.
-        for junk in ["", "a short one", "line one\nline two\nanother line"] {
-            std::fs::write(&p, junk).unwrap();
-            let t = ensure_admin_token(&p).unwrap();
-            assert_eq!(t.len(), 40);
-            assert!(t.bytes().all(|b| b.is_ascii_alphanumeric()));
-            assert_eq!(ensure_admin_token(&p).unwrap(), t, "kept after the remake");
-        }
-    }
-
-    #[test]
-    fn a_sender_is_read_from_its_headers() {
-        let post = || TestRequest::post().insert_header(("host", "box.local"));
-        let sent = |request: TestRequest| cross_site(&request.to_http_request());
-        assert!(sent(post().insert_header(("sec-fetch-site", "cross-site"))));
-        assert!(sent(
-            post().insert_header(("origin", "https://evil.example"))
-        ));
-        assert!(!sent(post().insert_header(("origin", "https://box.local"))));
-        assert!(!sent(post()), "git sends neither");
-        let get = TestRequest::get().insert_header(("sec-fetch-site", "cross-site"));
-        assert!(!sent(get), "a GET changes nothing");
-    }
-}
+mod tests;

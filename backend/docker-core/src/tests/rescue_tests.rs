@@ -7,14 +7,12 @@ use alloc::vec;
 
 #[test]
 fn a_box_with_a_lost_key_joins_again_only_where_a_swarm_is_offered() {
-    let offered = Offer {
-        cluster: Some("c1".into()),
-        managers: vec!["192.168.1.2:2377".into()],
-        worker_token: Some("SWMTKN-w".into()),
-        manager_token: Some("SWMTKN-m".into()),
-        manager_count: 2,
-        ..Offer::default()
-    };
+    let offered = Offer::default()
+        .with_cluster(Some("c1".into()))
+        .with_managers(vec!["192.168.1.2:2377".into()])
+        .with_worker_token(Some("SWMTKN-w".into()))
+        .with_manager_token(Some("SWMTKN-m".into()))
+        .with_manager_count(2);
     let mine = Offer::default();
     let heard = vec![("beta".to_owned(), offered)];
     let step = |lock, heard: &[(String, Offer)]| Offer::rescue("alpha", &mine, lock, heard);

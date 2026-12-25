@@ -8,10 +8,11 @@ use super::Stores;
 use losos_forge_core::store::{Direction, Sides};
 
 /// How many repositories agree now, and how many could not be made to.
-#[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq, losos_fields::Fields)]
+#[fields(get)]
 pub(crate) struct Reconciled {
-    pub(crate) ok: usize,
-    pub(crate) failed: usize,
+    ok: usize,
+    failed: usize,
 }
 
 impl Stores<'_> {

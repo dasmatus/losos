@@ -8,11 +8,13 @@ use losos_ctl::installer_io::Splash;
 use losos_report::install;
 
 /// A finished install, shown on the splash.
+#[derive(losos_fields::Fields)]
+#[fields(build)]
 pub(crate) struct Finished {
-    pub(crate) splash: Splash,
+    splash: Splash,
     /// The disk was written, not only planned.
-    pub(crate) installed: bool,
-    pub(crate) tpm: bool,
+    installed: bool,
+    tpm: bool,
 }
 
 impl Finished {

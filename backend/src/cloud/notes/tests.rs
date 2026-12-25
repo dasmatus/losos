@@ -40,22 +40,22 @@ fn a_vault_lists_notes_and_files_but_not_dot_folders() {
     write(&cloud, "Elsewhere.md", "not in the vault");
     let cache = Cache::default();
     let v = vault(&cloud, &cache, "ann", "Vault").unwrap();
-    let notes: Vec<&str> = v.notes.iter().map(|n| n.path.as_str()).collect();
+    let notes: Vec<&str> = v.notes().iter().map(|n| n.path().as_str()).collect();
     assert_eq!(notes, ["Home.md", "Plan.note", "Sub/Ideas.md"]);
-    assert_eq!(v.files.len(), 1);
-    assert_eq!(v.files[0].path, "pic.png");
-    assert_eq!(v.folders, ["Sub"]);
-    assert_eq!(v.notes[0].scanned.tags, ["start"]);
-    assert_eq!(v.notes[1].scanned.tags, ["mdx"]);
-    assert_eq!(v.notes[1].scanned.links[0].target, "Home");
-    assert_eq!(v.notes[2].scanned.aliases, ["Thoughts"]);
+    assert_eq!(v.files().len(), 1);
+    assert_eq!(*v.files()[0].path(), "pic.png");
+    assert_eq!(*v.folders(), ["Sub"]);
+    assert_eq!(*v.notes()[0].scanned().tags(), ["start"]);
+    assert_eq!(*v.notes()[1].scanned().tags(), ["mdx"]);
+    assert_eq!(*v.notes()[1].scanned().links()[0].target(), "Home");
+    assert_eq!(*v.notes()[2].scanned().aliases(), ["Thoughts"]);
     // Read again only when the note changes.
-    let first = v.notes[0].scanned.clone();
+    let first = v.notes()[0].scanned().clone();
     let again = vault(&cloud, &cache, "ann", "Vault").unwrap();
-    assert!(Arc::ptr_eq(&first, &again.notes[0].scanned));
+    assert!(Arc::ptr_eq(&first, again.notes()[0].scanned()));
     write(&cloud, "Vault/Home.md", "#changed");
     let changed = vault(&cloud, &cache, "ann", "Vault").unwrap();
-    assert_eq!(changed.notes[0].scanned.tags, ["changed"]);
+    assert_eq!(*changed.notes()[0].scanned().tags(), ["changed"]);
 }
 
 #[test]
@@ -67,12 +67,12 @@ fn canvases_are_listed_with_their_links() {
         r#"{"nodes":[{"id":"a","type":"file","file":"Notes/Home.md","x":0,"y":0,"width":1,"height":1},{"id":"b","type":"text","text":"See [[Ideas]]","x":0,"y":0,"width":1,"height":1}],"edges":[]}"#,
     );
     let v = vault(&cloud, &Cache::default(), "ann", "V").unwrap();
-    assert!(v.notes.is_empty());
-    let links: Vec<&str> = v.canvases[0]
-        .scanned
-        .links
+    assert!(v.notes().is_empty());
+    let links: Vec<&str> = v.canvases()[0]
+        .scanned()
+        .links()
         .iter()
-        .map(|l| l.target.as_str())
+        .map(|l| l.target().as_str())
         .collect();
     assert_eq!(links, ["Notes/Home.md", "Ideas"]);
 }
@@ -108,8 +108,8 @@ fn the_whole_home_is_a_vault_too() {
     let (_d, cloud) = cloud();
     write(&cloud, "a.md", "x");
     let v = vault(&cloud, &Cache::default(), "ann", "").unwrap();
-    assert_eq!(v.notes[0].path, "a.md");
-    assert_eq!(v.name, "");
+    assert_eq!(*v.notes()[0].path(), "a.md");
+    assert_eq!(*v.name(), "");
 }
 
 #[test]
@@ -132,8 +132,8 @@ fn search_finds_lines_with_every_word_names_first() {
         "The garden plan is late\nplan\nGarden PLAN again",
     );
     let v = vault(&cloud, &Cache::default(), "ann", "V").unwrap();
-    let hits = search(&cloud, &v, "ann", "garden plan");
-    let got: Vec<(&str, usize)> = hits.iter().map(|h| (h.path.as_str(), h.line)).collect();
+    let hits = Found::search(&cloud, &v, "ann", "garden plan");
+    let got: Vec<(&str, usize)> = hits.iter().map(|h| (h.path().as_str(), h.line())).collect();
     assert_eq!(got, [("Garden plan.md", 0), ("Log.md", 0), ("Log.md", 2)]);
-    assert!(search(&cloud, &v, "ann", "  ").is_empty());
+    assert!(Found::search(&cloud, &v, "ann", "  ").is_empty());
 }

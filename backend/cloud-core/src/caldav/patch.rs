@@ -6,9 +6,10 @@ use alloc::string::String;
 use alloc::vec::Vec;
 
 /// The changes of one PROPPATCH.
-#[derive(Debug)]
+#[derive(Debug, losos_fields::Fields)]
+#[fields(get(fields), edit(fields))]
 pub struct Patch {
-    pub fields: Fields,
+    fields: Fields,
     set: Vec<Name>,
     removed: Vec<Name>,
     refused: Vec<Name>,
@@ -21,17 +22,17 @@ impl Patch {
         let mut removed = Vec::new();
         for change in changes {
             match change {
-                PropChange::Set(element) => prop.children.push(element),
+                PropChange::Set(element) => prop.children_mut().push(element),
                 PropChange::Remove(name) => removed.push(name),
             }
         }
         let (mut fields, refused) = Fields::read(&prop);
         for name in &removed {
             match name.known() {
-                (Some(Namespace::Apple), "calendar-color") => fields.color = Some(String::new()),
+                (Some(Namespace::Apple), "calendar-color") => fields.set_color(Some(String::new())),
                 (Some(Namespace::Caldav), "calendar-description")
                 | (Some(Namespace::Carddav), "addressbook-description") => {
-                    fields.description = Some(String::new());
+                    fields.set_description(Some(String::new()));
                 }
                 _ => {}
             }
@@ -58,7 +59,7 @@ impl Patch {
             } else {
                 "424 Failed Dependency"
             };
-            response.other.push((name.clone(), status));
+            response.other_mut().push((name.clone(), status));
         }
         Some(response)
     }
@@ -67,12 +68,13 @@ impl Patch {
     #[must_use]
     pub fn done(self, href: String) -> Response {
         let mut response = Response::new(href);
-        response.found = self
-            .set
-            .into_iter()
-            .chain(self.removed)
-            .map(|name| (name, String::new()))
-            .collect();
+        response.set_found(
+            self.set
+                .into_iter()
+                .chain(self.removed)
+                .map(|name| (name, String::new()))
+                .collect(),
+        );
         response
     }
 }

@@ -16,11 +16,11 @@ fn party() -> Party {
 }
 
 fn holder() -> Holder<'static> {
-    Holder {
-        handle: b"0123456789abcdef",
-        name: "eva",
-        display_name: "Eva",
-    }
+    Holder::build()
+        .handle(b"0123456789abcdef")
+        .name("eva")
+        .display_name("Eva")
+        .done()
 }
 
 fn registered(key: &mut SoftKey) -> super::register::NewKey {
@@ -31,7 +31,7 @@ fn registered(key: &mut SoftKey) -> super::register::NewKey {
 }
 
 fn asserted(key: &mut SoftKey, origin: &str) -> Asserted {
-    let options = Options::get(&party(), b"challenge-two", std::slice::from_ref(&key.id));
+    let options = Options::get(&party(), b"challenge-two", std::slice::from_ref(key.id()));
     let reply: Credential<_> = serde_json::from_value(key.get(&options, origin)).expect("shape");
     Asserted::read(&party(), &reply).expect("read")
 }
@@ -40,10 +40,10 @@ fn asserted(key: &mut SoftKey, origin: &str) -> Asserted {
 fn a_new_key_is_taken_with_its_challenge() {
     let mut key = SoftKey::new();
     let new = registered(&mut key);
-    assert_eq!(new.challenge, b"challenge-one");
-    assert_eq!(new.id, key.id);
-    assert!(CoseKey::parse(&new.cose).is_some());
-    assert_eq!(key.handle, b"0123456789abcdef");
+    assert_eq!(*new.challenge(), b"challenge-one");
+    assert_eq!(*new.id(), *key.id());
+    assert!(CoseKey::parse(new.cose()).is_some());
+    assert_eq!(*key.handle(), b"0123456789abcdef");
 }
 
 #[test]
@@ -65,20 +65,23 @@ fn a_signature_passes_once_per_counter() {
     let mut key = SoftKey::new();
     let new = registered(&mut key);
     let first = asserted(&mut key, "https://box.local");
-    assert_eq!(first.challenge, b"challenge-two");
-    assert_eq!(first.user_handle.as_deref(), Some(&b"0123456789abcdef"[..]));
+    assert_eq!(*first.challenge(), b"challenge-two");
+    assert_eq!(
+        first.user_handle().as_deref(),
+        Some(&b"0123456789abcdef"[..])
+    );
     let count = first
-        .verify(&RingCrypto, &party(), &new.cose, 0, true)
+        .verify(&RingCrypto, &party(), new.cose(), 0, true)
         .expect("signed");
     assert_eq!(count, 1);
     assert_eq!(
-        first.verify(&RingCrypto, &party(), &new.cose, count, false),
+        first.verify(&RingCrypto, &party(), new.cose(), count, false),
         None,
         "a replay"
     );
     let second = asserted(&mut key, "https://box.local");
     assert_eq!(
-        second.verify(&RingCrypto, &party(), &new.cose, count, false),
+        second.verify(&RingCrypto, &party(), new.cose(), count, false),
         Some(2)
     );
 }
@@ -98,7 +101,7 @@ fn another_key_or_page_or_an_unchecked_person_is_refused() {
     let from_elsewhere = key.get(&options, "https://evil.example");
     let reply: Credential<_> = serde_json::from_value(from_elsewhere).expect("shape");
     assert!(Asserted::read(&party(), &reply).is_none());
-    stranger.checks_person = false;
+    stranger.set_checks_person(false);
     let _ = registered(&mut stranger);
     let lax = asserted(&mut stranger, "https://box.local");
     assert_eq!(
@@ -110,7 +113,7 @@ fn another_key_or_page_or_an_unchecked_person_is_refused() {
         Some(1)
     );
     assert_eq!(
-        signed.verify(&RingCrypto, &party(), &new.cose, 0, false),
+        signed.verify(&RingCrypto, &party(), new.cose(), 0, false),
         Some(1)
     );
 }

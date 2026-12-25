@@ -19,6 +19,8 @@
 //! height and the same decrypted output in it; a payment still in the mempool
 //! counts as seen only when two operators show it too.
 
+mod viewing;
+
 use std::collections::{BTreeMap, BTreeSet};
 use std::time::Duration;
 
@@ -95,21 +97,23 @@ pub(crate) fn network_fits(network: Network, test: bool) -> bool {
 }
 
 /// The servers the edge asks and the network it expects them on.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, losos_fields::Fields)]
+#[fields(get, new)]
 pub struct ZecOpts {
     /// lightwalletd-protocol gRPC endpoints, `https://host:port`. Plain http
     /// only to 127.0.0.1, which tests use. At least two operators.
-    pub servers: Vec<String>,
-    pub network: Network,
+    servers: Vec<String>,
+    network: Network,
 }
 
 // ── Keys and addresses ────────────────────────────────────────────────────
 
 /// A seller's key as the edge keeps it: the incoming viewing key of the
 /// Orchard part, and the network it was made for.
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, losos_fields::Fields)]
+#[fields(get(network))]
 pub struct ViewingKey {
-    pub network: NetworkType,
+    network: NetworkType,
     ivk: IncomingViewingKey,
 }
 
@@ -233,43 +237,6 @@ fn encode_address(address: &orchard::Address, network: NetworkType) -> String {
         .encode(&network)
 }
 
-impl ViewingKey {
-    /// The key as the edge stores it: an incoming viewing key with the
-    /// Orchard part alone (`uivk…`), whatever the seller pasted.
-    pub(crate) fn encode(&self) -> String {
-        unified::Uivk::try_from_items(
-            REVISION,
-            vec![unified::Uitem::Data(unified::Ivk::Orchard(
-                self.ivk.to_bytes(),
-            ))],
-        )
-        .expect("one Orchard item is a valid unified viewing key")
-        .encode(&self.network)
-    }
-
-    /// The Orchard-only unified address of order number `n`.
-    #[must_use]
-    pub fn order_address(&self, n: u32) -> String {
-        encode_address(&self.ivk.address_at(order_index(n)), self.network)
-    }
-
-    /// The wallet's own first address, diversifier index 0, shown back to
-    /// the seller so they can tell which wallet the edge pays to.
-    pub(crate) fn wallet_address(&self) -> String {
-        encode_address(&self.ivk.address_at(0u32), self.network)
-    }
-
-    /// Order number `n`'s, if `address` is one of this key's order addresses.
-    fn order_of(&self, address: &orchard::Address) -> Option<u32> {
-        let j = self.ivk.diversifier_index(address)?;
-        let bytes = j.as_bytes();
-        if bytes[10] != 1 || bytes[4..10].iter().any(|b| *b != 0) {
-            return None;
-        }
-        Some(u32::from_le_bytes([bytes[0], bytes[1], bytes[2], bytes[3]]))
-    }
-}
-
 // ── The lightwalletd protocol, as far as the edge reads it ────────────────
 
 /// The messages of lightwalletd's `service.proto` and
@@ -282,78 +249,85 @@ pub mod proto {
     #[derive(Clone, PartialEq, prost::Message)]
     pub struct ChainSpec {}
 
-    #[derive(Clone, PartialEq, prost::Message)]
+    #[derive(Clone, PartialEq, prost::Message, losos_fields::Fields)]
+    #[fields(get(height), new)]
     pub struct BlockId {
         #[prost(uint64, tag = "1")]
-        pub height: u64,
+        height: u64,
         #[prost(bytes = "vec", tag = "2")]
-        pub hash: Vec<u8>,
+        hash: Vec<u8>,
     }
 
-    #[derive(Clone, PartialEq, prost::Message)]
+    #[derive(Clone, PartialEq, prost::Message, losos_fields::Fields)]
+    #[fields(get, new)]
     pub struct BlockRange {
         #[prost(message, optional, tag = "1")]
-        pub start: Option<BlockId>,
+        start: Option<BlockId>,
         #[prost(message, optional, tag = "2")]
-        pub end: Option<BlockId>,
+        end: Option<BlockId>,
     }
 
-    #[derive(Clone, PartialEq, prost::Message)]
+    #[derive(Clone, PartialEq, prost::Message, losos_fields::Fields)]
+    #[fields(get(chain_name), take(chain_name), build)]
     pub struct LightdInfo {
         #[prost(string, tag = "1")]
-        pub version: String,
+        version: String,
         #[prost(string, tag = "2")]
-        pub vendor: String,
+        vendor: String,
         #[prost(string, tag = "4")]
-        pub chain_name: String,
+        chain_name: String,
         #[prost(uint64, tag = "7")]
-        pub block_height: u64,
+        block_height: u64,
     }
 
-    #[derive(Clone, PartialEq, prost::Message)]
+    #[derive(Clone, PartialEq, prost::Message, losos_fields::Fields)]
+    #[fields(new)]
     pub struct GetMempoolTxRequest {
         #[prost(bytes = "vec", repeated, tag = "1")]
-        pub exclude_txid_suffixes: Vec<Vec<u8>>,
+        exclude_txid_suffixes: Vec<Vec<u8>>,
     }
 
-    #[derive(Clone, PartialEq, prost::Message)]
+    #[derive(Clone, PartialEq, prost::Message, losos_fields::Fields)]
+    #[fields(get(height, hash, time, vtx), build)]
     pub struct CompactBlock {
         #[prost(uint64, tag = "2")]
-        pub height: u64,
+        height: u64,
         #[prost(bytes = "vec", tag = "3")]
-        pub hash: Vec<u8>,
+        hash: Vec<u8>,
         #[prost(bytes = "vec", tag = "4")]
-        pub prev_hash: Vec<u8>,
+        prev_hash: Vec<u8>,
         #[prost(uint32, tag = "5")]
-        pub time: u32,
+        time: u32,
         #[prost(message, repeated, tag = "7")]
-        pub vtx: Vec<CompactTx>,
+        vtx: Vec<CompactTx>,
     }
 
-    #[derive(Clone, PartialEq, prost::Message)]
+    #[derive(Clone, PartialEq, prost::Message, losos_fields::Fields)]
+    #[fields(get(txid, actions, ironwood_actions), build)]
     pub struct CompactTx {
         #[prost(uint64, tag = "1")]
-        pub index: u64,
+        index: u64,
         /// The txid in protocol order (the reverse of how it is shown).
         #[prost(bytes = "vec", tag = "2")]
-        pub txid: Vec<u8>,
+        txid: Vec<u8>,
         #[prost(message, repeated, tag = "6")]
-        pub actions: Vec<CompactOrchardAction>,
+        actions: Vec<CompactOrchardAction>,
         /// NU6.3 onward: the Ironwood pool's actions, Orchard-shaped.
         #[prost(message, repeated, tag = "9")]
-        pub ironwood_actions: Vec<CompactOrchardAction>,
+        ironwood_actions: Vec<CompactOrchardAction>,
     }
 
-    #[derive(Clone, PartialEq, prost::Message)]
+    #[derive(Clone, PartialEq, prost::Message, losos_fields::Fields)]
+    #[fields(get, build)]
     pub struct CompactOrchardAction {
         #[prost(bytes = "vec", tag = "1")]
-        pub nullifier: Vec<u8>,
+        nullifier: Vec<u8>,
         #[prost(bytes = "vec", tag = "2")]
-        pub cmx: Vec<u8>,
+        cmx: Vec<u8>,
         #[prost(bytes = "vec", tag = "3")]
-        pub ephemeral_key: Vec<u8>,
+        ephemeral_key: Vec<u8>,
         #[prost(bytes = "vec", tag = "4")]
-        pub ciphertext: Vec<u8>,
+        ciphertext: Vec<u8>,
     }
 
     /// The service every lightwalletd-protocol server answers.
@@ -402,27 +376,27 @@ pub struct Server {
 /// A server's answers, kept apart from the others' until they are compared.
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub struct View {
-    pub operator: String,
+    operator: String,
     /// The best block the server knows.
-    pub tip: u64,
+    tip: u64,
     /// The block hash it gave at each height it served.
-    pub hashes: BTreeMap<u64, Vec<u8>>,
+    hashes: BTreeMap<u64, Vec<u8>>,
     /// What it showed paying the watched orders.
-    pub found: Vec<Found>,
+    found: Vec<Found>,
 }
 
 /// One payment to one order's address, as one server showed it: every
 /// output of one transaction to that address, added up.
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]
 pub struct Found {
-    pub order: String,
+    order: String,
     /// The txid as wallets and explorers show it.
-    pub tx: String,
-    pub amount: u64,
+    tx: String,
+    amount: u64,
     /// The block it is in, `None` while in the mempool.
-    pub height: Option<u64>,
+    height: Option<u64>,
     /// The block's time; 0 in the mempool.
-    pub time: u64,
+    time: u64,
 }
 
 const GRPC_TIMEOUT: Duration = Duration::from_mins(1);
@@ -511,7 +485,7 @@ impl Server {
             )
             .await
             .map_err(|e| self.status("GetLatestBlock", &e))?;
-        Ok((info.chain_name, latest.into_inner().height))
+        Ok((info.into_chain_name(), latest.into_inner().height()))
     }
 
     /// The compact blocks from `start` to `end`, both included.
@@ -521,16 +495,10 @@ impl Server {
         end: u64,
     ) -> Result<Vec<proto::CompactBlock>, MarketError> {
         let mut grpc = self.grpc().await?;
-        let range = proto::BlockRange {
-            start: Some(proto::BlockId {
-                height: start,
-                hash: Vec::new(),
-            }),
-            end: Some(proto::BlockId {
-                height: end,
-                hash: Vec::new(),
-            }),
-        };
+        let range = proto::BlockRange::new(
+            Some(proto::BlockId::new(start, Vec::new())),
+            Some(proto::BlockId::new(end, Vec::new())),
+        );
         let mut stream = grpc
             .server_streaming(
                 tonic::Request::new(range),
@@ -556,9 +524,7 @@ impl Server {
         let mut grpc = self.grpc().await?;
         let mut stream = grpc
             .server_streaming(
-                tonic::Request::new(proto::GetMempoolTxRequest {
-                    exclude_txid_suffixes: Vec::new(),
-                }),
+                tonic::Request::new(proto::GetMempoolTxRequest::new(Vec::new())),
                 Self::path("GetMempoolTx")?,
                 tonic_prost::ProstCodec::<proto::GetMempoolTxRequest, proto::CompactTx>::default(),
             )
@@ -581,13 +547,14 @@ impl Server {
 
 /// An order the edge is watching: its address is the order address number
 /// `index` of `key`.
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, losos_fields::Fields)]
+#[fields(build)]
 pub struct Watch {
-    pub order: String,
-    pub key: ViewingKey,
-    pub index: u32,
+    order: String,
+    key: ViewingKey,
+    index: u32,
     /// The best block when the address was issued: payments count from here.
-    pub since: u64,
+    since: u64,
 }
 
 /// The txid of a compact transaction as it is shown: protocol order reversed,
@@ -599,10 +566,10 @@ pub fn txid_hex(txid: &[u8]) -> String {
 }
 
 fn compact_action(a: &proto::CompactOrchardAction) -> Option<CompactAction> {
-    let nf: [u8; 32] = a.nullifier.as_slice().try_into().ok()?;
-    let cmx: [u8; 32] = a.cmx.as_slice().try_into().ok()?;
-    let epk: [u8; 32] = a.ephemeral_key.as_slice().try_into().ok()?;
-    let ct: [u8; 52] = a.ciphertext.as_slice().try_into().ok()?;
+    let nf: [u8; 32] = a.nullifier().as_slice().try_into().ok()?;
+    let cmx: [u8; 32] = a.cmx().as_slice().try_into().ok()?;
+    let epk: [u8; 32] = a.ephemeral_key().as_slice().try_into().ok()?;
+    let ct: [u8; 52] = a.ciphertext().as_slice().try_into().ok()?;
     Some(CompactAction::from_parts(
         Option::from(orchard::note::Nullifier::from_bytes(&nf))?,
         Option::from(orchard::note::ExtractedNoteCommitment::from_bytes(&cmx))?,
@@ -633,7 +600,7 @@ pub fn decrypt(
     }
     let mut out: BTreeMap<(String, String), u64> = BTreeMap::new();
     for tx in txs {
-        let pools = [(false, &tx.actions), (true, &tx.ironwood_actions)];
+        let pools = [(false, tx.actions()), (true, tx.ironwood_actions())];
         for (ironwood, actions) in pools {
             for action in actions.iter().filter_map(compact_action) {
                 for (prepared, key) in &keys {
@@ -664,7 +631,7 @@ pub fn decrypt(
                             continue;
                         }
                         let slot = out
-                            .entry((w.order.clone(), txid_hex(&tx.txid)))
+                            .entry((w.order.clone(), txid_hex(tx.txid())))
                             .or_default();
                         *slot = slot.saturating_add(note.value().inner());
                     }
@@ -688,10 +655,11 @@ pub fn decrypt(
 
 /// What servers of two operators agree on: the best block both have, and
 /// the payments both showed, per order.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, losos_fields::Fields)]
+#[fields(get)]
 pub struct Agreed {
-    pub tip: u64,
-    pub received: BTreeMap<String, Vec<Received>>,
+    tip: u64,
+    received: BTreeMap<String, Vec<Received>>,
 }
 
 /// The best block at least two operators have reached: each operator's best
@@ -745,25 +713,25 @@ pub(crate) fn agree(views: &[View], now: u64) -> Option<Agreed> {
         .collect();
     for f in &agreed {
         let r = match f.height {
-            Some(h) => Received {
-                tx: f.tx.clone(),
-                amount: u128::from(f.amount),
-                confirmations: tip.saturating_sub(h) + 1,
-                first_seen: f.time,
-            },
+            Some(h) => Received::build()
+                .tx(f.tx.clone())
+                .amount(u128::from(f.amount))
+                .confirmations(tip.saturating_sub(h) + 1)
+                .first_seen(f.time)
+                .done(),
             None if mined.contains(&(f.order.as_str(), f.tx.as_str())) => continue,
-            None => Received {
-                tx: f.tx.clone(),
-                amount: u128::from(f.amount),
-                confirmations: 0,
-                first_seen: now,
-            },
+            None => Received::build()
+                .tx(f.tx.clone())
+                .amount(u128::from(f.amount))
+                .confirmations(0)
+                .first_seen(now)
+                .done(),
         };
         let list = received.entry(f.order.clone()).or_default();
         // Two blocks of different hashes can both win a vote only if the
         // chain split between the servers; keep the deeper one.
-        match list.iter_mut().find(|x| x.tx == r.tx) {
-            Some(x) if x.confirmations < r.confirmations => *x = r,
+        match list.iter_mut().find(|x| *x.tx() == *r.tx()) {
+            Some(x) if x.confirmations() < r.confirmations() => *x = r,
             Some(_) => {}
             None => list.push(r),
         }
@@ -941,9 +909,14 @@ async fn view_of(
         let (hashes, found) = tokio::task::spawn_blocking(move || {
             let mut found = Vec::new();
             let mut hashes = BTreeMap::new();
-            for b in blocks.iter().filter(|b| (from..=tip).contains(&b.height)) {
-                hashes.insert(b.height, b.hash.clone());
-                found.extend(decrypt(&scan, &b.vtx, Some(b.height), u64::from(b.time)));
+            for b in blocks.iter().filter(|b| (from..=tip).contains(&b.height())) {
+                hashes.insert(b.height(), b.hash().clone());
+                found.extend(decrypt(
+                    &scan,
+                    b.vtx(),
+                    Some(b.height()),
+                    u64::from(b.time()),
+                ));
             }
             (hashes, found)
         })

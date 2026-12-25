@@ -2,6 +2,7 @@
 //! The shapes are the web UI's (admin-ui/app/src/lib/api.ts) and the edge's
 //! (edge/registrar/src/server/operator.rs).
 
+pub(crate) use config::config;
 use std::sync::Mutex;
 
 use super::graph::Graph;
@@ -9,6 +10,8 @@ use losos::envelope::{Answer, Transport};
 use losos::problem::Result;
 use serde_json::{json, Value};
 
+#[path = "fixtures/config.rs"]
+mod config;
 #[path = "edges.rs"]
 mod edges;
 #[path = "options.rs"]
@@ -180,56 +183,6 @@ pub(crate) fn box_route_found_lan(method: &str, path: &str, body: &Value) -> (u1
         return (200, edges::found_lan());
     }
     box_route(method, path, body)
-}
-
-pub(crate) fn config() -> Value {
-    json!({
-      "enabled": true,
-      "repository": {
-        "owner": "matus",
-        "name": "losos-config",
-        "url": "/repos/matus/losos-config",
-        "clone": "http://127.0.0.1:3000/matus/losos-config.git",
-        "viaServer": true
-      },
-      "head": {
-        "sha": "4f2a9c1e0b7d",
-        "branch": "main"
-      },
-      "log": [
-        {
-          "sha": "4f2a9c1e0b7d",
-          "when": "2026-10-13T21:04:00Z",
-          "subject": "Lend compute 23:00 to 07:00"
-        },
-        {
-          "sha": "b81d3e5f2c90",
-          "when": "2026-10-12T18:30:00Z",
-          "subject": "Turn on hardened malloc"
-        },
-        {
-          "sha": "09ac77d1e4b2",
-          "when": "2026-10-10T09:12:00Z",
-          "subject": "Install the box"
-        }
-      ],
-      "sync": {
-        "state": "ok",
-        "detail": "Up to date with LosOS Repos.",
-        "syncedAt": "2026-10-14T08:00:00Z",
-        "remoteHead": "4f2a9c1e0b7d"
-      },
-      "upstream": {
-        "url": "https://github.com/dasmatus/losos",
-        "branch": "main",
-        "report": {
-          "state": "ok",
-          "detail": "Following the published tree.",
-          "syncedAt": "2026-10-14T03:00:00Z",
-          "remoteHead": "c0ffee123456"
-        }
-      }
-    })
 }
 
 pub(crate) fn backup() -> Value {
@@ -468,9 +421,11 @@ pub(crate) fn edge_route(method: &str, path: &str, body: &Value) -> (u16, Value)
 }
 
 /// A transport that answers from a route table and records every call.
+#[derive(losos_fields::Fields)]
+#[fields(get(calls))]
 pub(crate) struct Fixture {
     route: fn(&str, &str, &Value) -> (u16, Value),
-    pub calls: Mutex<Vec<(String, String, Value)>>,
+    calls: Mutex<Vec<(String, String, Value)>>,
     graph: Graph,
 }
 
@@ -495,10 +450,10 @@ impl Transport for Fixture {
             calls.push((method.to_string(), path.to_string(), body.clone()));
             (self.route)(method, path, &body)
         };
-        Ok(Answer {
-            status,
-            body,
-            sealed: true,
-        })
+        Ok(Answer::build()
+            .status(status)
+            .body(body)
+            .sealed(true)
+            .done())
     }
 }

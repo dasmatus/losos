@@ -30,13 +30,13 @@ fn frames(from: &mut Sync, path: &FilePath) -> Vec<losos_t3_core::Frame> {
 /// Both send at the same time, and then each takes what the other sent.
 fn cross(pair: &mut Pair, name: &str) {
     let path = Pair::path(name);
-    let from_edge = frames(&mut pair.edge, &path);
-    let from_worker = frames(&mut pair.worker, &path);
+    let from_edge = frames(pair.edge_mut(), &path);
+    let from_worker = frames(pair.worker_mut(), &path);
     for frame in from_edge {
-        assert_eq!(Pair::take(&mut pair.worker, frame), Todo::Nothing);
+        assert_eq!(Pair::take(pair.worker_mut(), frame), Todo::Nothing);
     }
     for frame in from_worker {
-        assert_eq!(Pair::take(&mut pair.edge, frame), Todo::Nothing);
+        assert_eq!(Pair::take(pair.edge_mut(), frame), Todo::Nothing);
     }
 }
 

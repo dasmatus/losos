@@ -10,20 +10,27 @@ use serde::{Deserialize, Serialize};
 use super::Limit;
 
 /// One mapping of a piece of the box's data to a visibility.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, losos_fields::Fields)]
+#[fields(
+    get(kind, owner, reference),
+    copy(level),
+    set(owner),
+    with(owner, level),
+    build
+)]
 pub struct Area {
     /// One of [`Area::kinds`].
-    pub kind: String,
+    kind: String,
     /// Whose data this covers: a person's name, or `everyone` when an
     /// administrator grades shared ground. Absent on the wire grades the
     /// caller's own, or everyone's from the spare key.
     #[serde(default)]
-    pub owner: String,
+    owner: String,
     /// What it grades, in the kind's `ref` shape.
     #[serde(rename = "ref")]
-    pub reference: String,
+    reference: String,
     /// The visibility it carries.
-    pub level: Visibility,
+    level: Visibility,
 }
 
 impl Area {
@@ -70,28 +77,4 @@ impl Area {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::super::fixtures::Garden;
-    use super::*;
-
-    #[test]
-    fn an_area_needs_a_kind_and_a_visibility() {
-        let good = Garden::area("git", "eva/wallet", Visibility::Internal);
-        assert!(good.checked().is_ok());
-        let bad = Area {
-            kind: "photos".into(),
-            ..good
-        };
-        assert!(bad.checked().is_err());
-    }
-
-    #[test]
-    fn an_unknown_visibility_is_rejected() {
-        // The wire shape rejects anything but the three.
-        for level in ["secret", "everyday"] {
-            let area =
-                format!(r#"{{"kind":"git","owner":"eva","ref":"eva/wallet","level":"{level}"}}"#);
-            assert!(serde_json::from_str::<Area>(&area).is_err());
-        }
-    }
-}
+mod tests;

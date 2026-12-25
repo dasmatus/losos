@@ -39,13 +39,13 @@ pub fn network_ok(name: &str) -> bool {
 /// on an EVM network, 32 to 44 base58 characters on Solana.
 #[must_use]
 pub fn address_ok(network: &str, address: &str) -> bool {
-    Payout { network, address }.address_ok()
+    Payout::new(network, address).address_ok()
 }
 
 /// The address as compared: EVM hex in lower case, Solana as written.
 #[must_use]
 pub fn normalize_address(network: &str, address: &str) -> String {
-    Payout { network, address }.normalized()
+    Payout::new(network, address).normalized()
 }
 
 fn key_err(e: impl std::fmt::Display) -> PassportError {
@@ -80,10 +80,10 @@ pub fn check_owner_key(armored: &str, now: i64) -> Result<(SignedPublicKey, Owne
     if expires.is_some_and(|at| now >= at) {
         return Err(PassportError::Key("the key has expired".into()));
     }
-    let owner = Owner {
-        fingerprint: fingerprint_hex(&key.fingerprint()),
-        user_id: String::from_utf8_lossy(user.id.id()).into_owned(),
-    };
+    let owner = Owner::new(
+        fingerprint_hex(&key.fingerprint()),
+        String::from_utf8_lossy(user.id.id()).into_owned(),
+    );
     Ok((key, owner))
 }
 

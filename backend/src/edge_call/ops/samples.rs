@@ -170,26 +170,28 @@ impl Samples {
                 meter: meter(),
                 wallet: Self::maybe(all, "0xab"),
             },
-            Op::LlmChat(ChatAsk {
-                meter: meter(),
-                messages: vec![(Self::text("user"), Self::text("hi"))],
-                max_tokens: Some(8),
-                temperature: None,
-                top_p: None,
-                stop: Vec::new(),
-            }),
+            Op::LlmChat(
+                ChatAsk::build()
+                    .meter(meter())
+                    .messages(vec![(Self::text("user"), Self::text("hi"))])
+                    .max_tokens(Some(8))
+                    .temperature(None)
+                    .top_p(None)
+                    .stop(Vec::new())
+                    .done(),
+            ),
             Op::Compute(Compute::Rent {
-                ask: Ask {
-                    image: Self::text("alpine@sha256:0"),
-                    vcpu: 1,
-                    memory_mib: 512,
-                    max_seconds: 60,
-                    command: if all {
+                ask: Ask::build()
+                    .image(Self::text("alpine@sha256:0"))
+                    .vcpu(1)
+                    .memory_mib(512)
+                    .max_seconds(60)
+                    .command(if all {
                         vec![Self::text("true")]
                     } else {
                         vec![]
-                    },
-                },
+                    })
+                    .done(),
                 paid: all,
             }),
         ]

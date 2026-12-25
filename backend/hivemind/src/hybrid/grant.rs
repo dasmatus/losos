@@ -27,17 +27,18 @@ enum Lifetime {
     Max = 60,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, losos_fields::Fields)]
+#[fields(get(key_wrap), copy(level), set(expires), build)]
 pub struct Grant {
-    pub person: String,
-    pub home: u64,
-    pub candidate: u64,
-    pub groups: Vec<String>,
-    pub issued: u64,
-    pub expires: u64,
-    pub nonce: [u8; 32],
-    pub level: SessionLevel,
-    pub key_wrap: Option<KeyWrap>,
+    person: String,
+    home: u64,
+    candidate: u64,
+    groups: Vec<String>,
+    issued: u64,
+    expires: u64,
+    nonce: [u8; 32],
+    level: SessionLevel,
+    key_wrap: Option<KeyWrap>,
 }
 
 impl Grant {
@@ -50,9 +51,9 @@ impl Grant {
         let sig = signer.sign(&body)?;
         let mut w = Writer::default();
         w.bytes(&body);
-        w.bytes(&sig.ecdsa);
-        w.bytes(&sig.mldsa);
-        Ok(w.0)
+        w.bytes(sig.ecdsa());
+        w.bytes(sig.mldsa());
+        Ok(w.into_value())
     }
 
     /// The grant in `bytes`, if `home` signed it for box `me` and it is
@@ -62,12 +63,9 @@ impl Grant {
     /// [`Error::WrongId`] for a bad signature or another box,
     /// [`Error::Expired`] outside its minute, [`Error::Malformed`].
     pub fn verify(bytes: &[u8], home: &SignPublic, me: u64, now: u64) -> Result<Self, Error> {
-        let mut r = Reader(bytes);
+        let mut r = Reader::new(bytes);
         let body = r.bytes()?;
-        let sig = HybridSignature {
-            ecdsa: r.bytes()?.to_vec(),
-            mldsa: r.bytes()?.to_vec(),
-        };
+        let sig = HybridSignature::new(r.bytes()?.to_vec(), r.bytes()?.to_vec());
         r.end()?;
         home.verify(body, &sig)?;
         let grant = Self::decode(body)?;
@@ -92,17 +90,17 @@ impl Grant {
         }
         w.number(self.issued);
         w.number(self.expires);
-        w.0.extend_from_slice(&self.nonce);
+        w.value_mut().extend_from_slice(&self.nonce);
         w.byte(self.level as u8);
         w.byte(u8::from(self.key_wrap.is_some()));
         if let Some(wrap) = &self.key_wrap {
             wrap.encode_into(&mut w);
         }
-        w.0
+        w.into_value()
     }
 
     fn decode(bytes: &[u8]) -> Result<Self, Error> {
-        let mut r = Reader(bytes);
+        let mut r = Reader::new(bytes);
         let text = |raw: &[u8]| String::from_utf8(raw.to_vec()).map_err(|_| Error::Malformed);
         let person = text(r.bytes()?)?;
         let (home, candidate) = (r.number()?, r.number()?);

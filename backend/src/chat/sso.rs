@@ -20,7 +20,7 @@ impl Chat {
         redirect: &str,
     ) -> Result<String, ChatError> {
         let inner = self.inner()?;
-        if Self::is_held(&person.groups) {
+        if Self::is_held(person.groups()) {
             return Err(ChatError::held());
         }
         Ticket::check_redirect(redirect)?;
@@ -32,12 +32,12 @@ impl Chat {
         rand::fill(&mut random);
         let id = Ticket::id(&random);
         let mut tickets = Inner::lock(&inner.tickets);
-        let ticket = Ticket {
-            name: person.name.clone(),
-            display_name: who.shown().to_string(),
-            redirect: redirect.to_string(),
-            made: inner.now(),
-        };
+        let ticket = Ticket::build()
+            .name(person.name().clone())
+            .display_name(who.shown().to_string())
+            .redirect(redirect.to_string())
+            .made(inner.now())
+            .done();
         tickets.put(id.clone(), ticket)?;
         Ok(Ticket::next(redirect, &id))
     }

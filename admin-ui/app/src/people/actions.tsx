@@ -1,5 +1,6 @@
 import { buttonVariants } from "@/components/ui/button";
 import { KeylineIcon, type IconComponent } from "@/lib/icon";
+import { useMe } from "@/lib/api";
 import { useT } from "@/lib/i18n-react";
 import { canHandTo, chatWithHref, composeMailHref } from "@/lib/intents";
 import { Mail, MessageSquare, Phone } from "@keyline-icons/react";
@@ -18,6 +19,7 @@ function Reach({ href, icon, label }: { href: string; icon: IconComponent; label
  *  the card their name opens and on their profile page. */
 export function Reaching({ met }: { met: Met }) {
   const t = useT();
+  useMe(); // what the person may use decides the buttons
   const chat = canHandTo("chat") ? met.matrixId : undefined;
   const mail = canHandTo("mail") ? met.emails[0] : undefined;
   return (

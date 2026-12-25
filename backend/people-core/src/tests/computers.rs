@@ -22,17 +22,11 @@ fn answers_split_into_status_and_body() {
     let raw = b"HTTP/1.0 201 Created\r\nContent-Type: application/json\r\n\r\n{\"sha1\":\"abc\"}";
     assert_eq!(
         HttpAnswer::read(raw),
-        Some(HttpAnswer {
-            status: 201,
-            body: "{\"sha1\":\"abc\"}".to_string()
-        })
+        Some(HttpAnswer::new(201, "{\"sha1\":\"abc\"}".to_string()))
     );
     assert_eq!(
         HttpAnswer::read(b"HTTP/1.1 204 No Content\r\n\r\n"),
-        Some(HttpAnswer {
-            status: 204,
-            body: String::new()
-        })
+        Some(HttpAnswer::new(204, String::new()))
     );
     assert_eq!(HttpAnswer::read(b"garbage"), None);
 }

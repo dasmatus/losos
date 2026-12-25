@@ -7,17 +7,19 @@ use losos_db::{params, Transaction};
 use serde_json::json;
 
 /// The issue as it was before the change.
+#[derive(losos_fields::Fields)]
+#[fields(get(priority, estimate, assignee_id, cycle_id, parent_id, due, project_id))]
 pub(super) struct Old {
-    pub(super) title: String,
-    pub(super) body: String,
-    pub(super) state_id: i64,
-    pub(super) priority: i64,
-    pub(super) estimate: Option<i64>,
-    pub(super) assignee_id: Option<i64>,
-    pub(super) cycle_id: Option<i64>,
-    pub(super) parent_id: Option<i64>,
-    pub(super) due: Option<String>,
-    pub(super) project_id: i64,
+    title: String,
+    body: String,
+    state_id: i64,
+    priority: i64,
+    estimate: Option<i64>,
+    assignee_id: Option<i64>,
+    cycle_id: Option<i64>,
+    parent_id: Option<i64>,
+    due: Option<String>,
+    project_id: i64,
 }
 
 impl Old {
@@ -45,21 +47,23 @@ impl Old {
 }
 
 /// A change being applied: what it touched so far.
+#[derive(losos_fields::Fields)]
+#[fields(get, set(touch), edit(changed), build)]
 pub(super) struct Apply<'a, 'c> {
-    pub(super) tx: &'a Transaction<'c>,
-    pub(super) id: i64,
-    pub(super) actor: &'a Actor,
-    pub(super) at: String,
-    pub(super) old: Old,
-    pub(super) changed: Vec<String>,
-    pub(super) touch: bool,
+    tx: &'a Transaction<'c>,
+    id: i64,
+    actor: &'a Actor,
+    at: String,
+    old: Old,
+    changed: Vec<String>,
+    touch: bool,
 }
 
 impl Apply<'_, '_> {
     /// A new title.
     pub(super) fn title(&mut self, change: &Change) -> anyhow::Result<()> {
         let (tx, id, actor, at, old) = (self.tx, self.id, self.actor, &self.at, &self.old);
-        if let Some(t) = &change.title {
+        if let Some(t) = change.title() {
             if *t != old.title {
                 tx.execute(
                     "UPDATE tickets SET title = ?2 WHERE id = ?1",
@@ -82,7 +86,7 @@ impl Apply<'_, '_> {
     /// A new description; who it newly mentions is told.
     pub(super) fn body(&mut self, change: &Change) -> anyhow::Result<()> {
         let (tx, id, actor, at, old) = (self.tx, self.id, self.actor, &self.at, &self.old);
-        if let Some(b) = &change.body {
+        if let Some(b) = change.body() {
             if *b != old.body {
                 tx.execute("UPDATE tickets SET body = ?2 WHERE id = ?1", params![id, b])?;
                 record(tx, id, actor, "description", &json!({}), at)?;
@@ -93,11 +97,11 @@ impl Apply<'_, '_> {
                         continue;
                     }
                     subscribe_tx(tx, id, uid)?;
-                    if Some(uid) != actor.id {
+                    if Some(uid) != actor.id() {
                         tx.execute(
                             "INSERT INTO inbox (user_id, ticket_id, kind, actor_name, detail, created)
                              VALUES (?1, ?2, 'mention', ?3, '{}', ?4)",
-                            params![uid, id, actor.name, at],
+                            params![uid, id, actor.name(), at],
                         )?;
                     }
                 }
@@ -109,11 +113,11 @@ impl Apply<'_, '_> {
     /// A move to another state of the workflow.
     pub(super) fn state(&mut self, change: &Change) -> anyhow::Result<()> {
         let (tx, id, actor, at, old) = (self.tx, self.id, self.actor, &self.at, &self.old);
-        if let Some(s) = change.state_id {
+        if let Some(s) = change.state_id() {
             if s != old.state_id {
                 let from = state_of(tx, old.state_id)?;
                 let to = state_of(tx, s)?;
-                if to.project_id != old.project_id {
+                if to.project_id() != old.project_id {
                     return Err(Refused::State.into());
                 }
                 tx.execute(
@@ -123,7 +127,7 @@ impl Apply<'_, '_> {
                          completed_at = CASE WHEN ?3 = 'done' THEN ?4 ELSE NULL END,
                          canceled_at = CASE WHEN ?3 = 'canceled' THEN ?4 ELSE NULL END
                      WHERE id = ?1",
-                    params![id, s, to.category.as_str(), at],
+                    params![id, s, to.category().as_str(), at],
                 )?;
                 let detail = Detail::state(&from, &to);
                 record(tx, id, actor, "state", &detail, at)?;

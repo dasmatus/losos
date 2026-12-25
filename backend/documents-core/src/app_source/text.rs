@@ -9,8 +9,9 @@ use alloc::{
 use super::{Names, Problem};
 
 /// An app's source.
-#[derive(Debug, Clone, Copy)]
-pub struct SourceText<'a>(pub &'a str);
+#[derive(Debug, Clone, Copy, losos_fields::Fields)]
+#[fields(names(value), new)]
+pub struct SourceText<'a>(&'a str);
 
 impl SourceText<'_> {
     /// The line, from 1, that a byte offset is on.

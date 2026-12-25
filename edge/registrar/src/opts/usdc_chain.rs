@@ -31,19 +31,19 @@ impl UsdcChain {
             .get("network")
             .copied()
             .ok_or_else(|| miette!("--market-usdc {spec:?} has no network"))?;
-        let names: Vec<&str> = NETWORKS.iter().map(|n| n.key).collect();
+        let names: Vec<&str> = NETWORKS.iter().map(Network::key).collect();
         let network = crate::stablecoin::network(key).ok_or_else(|| {
             miette!(
                 "--market-usdc network {key:?} is not one of {}",
                 names.join(", ")
             )
         })?;
-        if before.iter().any(|c| c.network.key == key) {
+        if before.iter().any(|c| c.network().key() == key) {
             return Err(miette!("--market-usdc names {key} twice"));
         }
         if before
             .first()
-            .is_some_and(|c| c.network.test != network.test)
+            .is_some_and(|c| c.network().test() != network.test())
         {
             return Err(miette!(
                 "--market-usdc mixes test and live networks; one edge settles in one mode"
@@ -60,7 +60,7 @@ impl UsdcChain {
             .get("treasury")
             .copied()
             .ok_or_else(|| miette!("--market-usdc {key} has no treasury"))?;
-        match network.family {
+        match network.family() {
             Family::Evm => Self::evm(network, rpc, treasury, &fields),
             Family::Solana => Self::solana(network, rpc, treasury, &fields),
         }
@@ -73,7 +73,7 @@ impl UsdcChain {
         treasury: &str,
         fields: &BTreeMap<&str, &str>,
     ) -> Result<Self> {
-        let key = network.key;
+        let key = network.key();
         let pay = fields
             .get("pay")
             .copied()
@@ -90,13 +90,13 @@ impl UsdcChain {
         if fields.contains_key("genesis") {
             return Err(miette!("--market-usdc genesis is for Solana networks"));
         }
-        Ok(Self {
-            network,
-            rpc_file: rpc,
-            pay: Some(pay),
-            treasury,
-            genesis: None,
-        })
+        Ok(Self::build()
+            .network(network)
+            .rpc_file(rpc)
+            .pay(Some(pay))
+            .treasury(treasury)
+            .genesis(None)
+            .done())
     }
 
     /// A Solana network: `pay` is the escrow program, or absent for an edge
@@ -107,7 +107,7 @@ impl UsdcChain {
         treasury: &str,
         fields: &BTreeMap<&str, &str>,
     ) -> Result<Self> {
-        let key = network.key;
+        let key = network.key();
         let pay = fields
             .get("pay")
             .map(|p| {
@@ -125,7 +125,7 @@ impl UsdcChain {
         // name one, so a live edge always checks mainnet's.
         let genesis = match fields.get("genesis") {
             None => None,
-            Some(_) if !network.test => {
+            Some(_) if !network.test() => {
                 return Err(miette!(
                     "--market-usdc {key} genesis is only for test networks"
                 ));
@@ -138,12 +138,12 @@ impl UsdcChain {
         if pay.as_deref() == Some(treasury.as_str()) {
             return Err(miette!("--market-usdc {key} pay and treasury must differ"));
         }
-        Ok(Self {
-            network,
-            rpc_file: rpc,
-            pay,
-            treasury,
-            genesis,
-        })
+        Ok(Self::build()
+            .network(network)
+            .rpc_file(rpc)
+            .pay(pay)
+            .treasury(treasury)
+            .genesis(genesis)
+            .done())
     }
 }

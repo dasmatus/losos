@@ -8,8 +8,9 @@ use super::pe::{PeError, PeImage};
 use super::tpm::Pcr;
 
 /// A unified kernel image, as built.
-#[derive(Clone, Copy)]
-pub struct UnifiedKernel<'a>(pub &'a [u8]);
+#[derive(Clone, Copy, losos_fields::Fields)]
+#[fields(names(value), new)]
+pub struct UnifiedKernel<'a>(&'a [u8]);
 
 impl UnifiedKernel<'_> {
     /// The sections systemd-stub measures, in the order it measures them
@@ -29,8 +30,8 @@ impl UnifiedKernel<'_> {
     /// # Errors
     /// Why the image does not read.
     pub fn pcr11(self) -> Result<[u8; 32], PeError> {
-        let image = PeImage(self.0);
-        if image.sections()?.iter().any(|s| s.name == ".profile") {
+        let image = PeImage::new(self.0);
+        if image.sections()?.iter().any(|s| *s.name() == ".profile") {
             return Err(PeError::Malformed("a unified kernel image with profiles"));
         }
         let mut pcr = Pcr::default();
@@ -42,7 +43,7 @@ impl UnifiedKernel<'_> {
                 pcr = pcr.extend(&label.finalize()).extend(&Sha256::digest(data));
             }
         }
-        Ok(pcr.0)
+        Ok(pcr.value())
     }
 }
 

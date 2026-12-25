@@ -8,21 +8,28 @@ use serde_json::{json, Value};
 use super::{Accent, Kind, Page, Stored};
 
 /// What a person set on their profile.
-#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, losos_fields::Fields)]
+#[fields(
+    get(pronouns, about, picture, banner, page),
+    copy(accent),
+    set(pronouns, about, accent, page),
+    edit(page),
+    take(page)
+)]
 pub struct Profile {
     #[serde(default)]
-    pub pronouns: String,
+    pronouns: String,
     #[serde(default)]
-    pub about: String,
+    about: String,
     /// `None`: the colour [`Accent::of_name`] gives them.
     #[serde(default)]
-    pub accent: Option<Accent>,
+    accent: Option<Accent>,
     #[serde(default)]
-    pub picture: Option<Stored>,
+    picture: Option<Stored>,
     #[serde(default)]
-    pub banner: Option<Stored>,
+    banner: Option<Stored>,
     #[serde(default)]
-    pub page: Page,
+    page: Page,
 }
 
 impl Profile {

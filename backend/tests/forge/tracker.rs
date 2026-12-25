@@ -4,13 +4,15 @@
 use super::*;
 
 /// The box, its scratch folder and the three people of the tracker.
+#[derive(losos_fields::Fields)]
+#[fields(get)]
 pub(crate) struct Tracker {
-    pub(crate) s: Server,
-    pub(crate) dir: PathBuf,
-    pub(crate) owner: String,
-    pub(crate) jana_token: String,
-    pub(crate) jana: String,
-    pub(crate) eva: String,
+    s: Server,
+    dir: PathBuf,
+    owner: String,
+    jana_token: String,
+    jana: String,
+    eva: String,
 }
 
 impl Tracker {
@@ -156,5 +158,5 @@ fn issues_are_tracked_and_closed_by_commits_and_pull_requests() {
     let work = tracker.commit_closes();
     tracker.pull_closes(&work);
     tracker.sub_issue();
-    tracker.eva();
+    tracker.eva_is_kept_out();
 }

@@ -2,8 +2,9 @@
 //! package reaches the sync worker: no flag, no space, no path trick.
 
 /// One package reference, as a runtime takes it.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) struct Package<'a>(pub(crate) &'a str);
+#[derive(Debug, Clone, Copy, PartialEq, Eq, losos_fields::Fields)]
+#[fields(names(value), new)]
+pub(crate) struct Package<'a>(&'a str);
 
 impl Package<'_> {
     /// `name` or `@scope/name`, with `@version` after it or not.

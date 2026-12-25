@@ -212,44 +212,36 @@ cannot hold you as well. The spare admin key is never held.
 ## Password rules
 
 Every password on the box has at least 12 characters, a capital and a small
-letter, a digit and a symbol. An administrator can add rules of their own
-under **Settings > Users > Password rules**:
+letter, a digit and a symbol. An administrator can write rules of their own
+under **Settings > Users > Password rules**. A rule is a sentence people read
+and a check:
 
-- **Choose ready-made rules** has a switch for each. Three make a password
-  harder to guess: 16 characters, no sign-in name, no common words. The
-  others come from [The Password Game](https://neal.fun/password-game/) by
-  Neal Agarwal.
-- **Write a rule** makes one from a length, a kind of character, words to
-  contain or leave out, a sum, or a regular expression. You can put it in
-  your own words.
+```rust
+rule "At least 16 characters" {
+    password.len() >= 16
+}
+```
 
-![The Password rules section: a few rules from the game, and an example password that keeps them all.](../img/password-rules.png)
+[The language of password rules](../reference/password-rules.md) lists what a
+check can use. **Examples** shows finished rules, and **Add** copies one into
+the editor, where you can change it. The first four make a password harder to
+guess. The others are rules from
+[The Password Game](https://neal.fun/password-game/) by Neal Agarwal, written
+in the same language.
 
-To save, type an example password that keeps every rule. It proves that people
-can still choose one. The box checks the example and does not store it, so
-make one up rather than typing your own.
+![The Password rules section: two rules in the editor, and an example password that keeps them both.](../img/password-rules.png)
+
+While you type, the page names a mistake with its line. To save, type an
+example password that keeps every rule. It proves that people can still choose
+one. The box checks the example and does not store it, so make one up rather
+than typing your own.
 
 The rules hold for every password set from then on, the owner's included, and
 each form for a new password lists them. Passwords already set keep working. To
 have people choose new ones, switch on **Passwords run out**.
 
-The game's rules, and how the box reads them:
-
-| Rule | What counts |
-| --- | --- |
-| The digits add up to 25 | Every digit from 0 to 9, one by one |
-| A month of the year | In English, Slovak or German |
-| A Roman numeral | The capitals I, V, X, L, C, D and M |
-| Roman numerals multiply to 35 | Each unbroken run of those capitals is one number, so `V-VII` is 35 |
-| A sponsor | Pepsi, Starbucks or Shell |
-| A two-letter element | Written as in the periodic table, such as `He` |
-| Atomic numbers add up to 200 | Every element, left to right; two letters take priority over one, so `Co` is cobalt |
-| Today's moon | The emoji of the moon's phase today, a day either way |
-| A leap year | Four digits in a row, from 1000 on |
-| 🥚, 🏋️ and three 🐛 | The emoji itself |
-| An affirmation | I am loved, I am worthy or I am enough |
-| Its own length | The number of characters, written in digits |
-| A prime length | The number of characters is a prime |
+Rules made before the box had this language keep working. The editor shows
+them written in it.
 
 :::warning[Harder is not always stronger]
 A password people cannot remember gets written on a note beside the screen,

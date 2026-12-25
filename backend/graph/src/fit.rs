@@ -8,11 +8,12 @@ use crate::inputs::{Fields, Inputs};
 use crate::{Call, Route};
 
 /// A root field's route and what its arguments take.
-#[derive(Debug)]
+#[derive(Debug, losos_fields::Fields)]
+#[fields(build)]
 pub(crate) struct Fit {
-    pub(crate) route: Route,
-    pub(crate) taken: Fields,
-    pub(crate) inputs: Arc<Inputs>,
+    route: Route,
+    taken: Fields,
+    inputs: Arc<Inputs>,
 }
 
 impl Fit {

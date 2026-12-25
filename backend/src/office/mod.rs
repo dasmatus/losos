@@ -58,10 +58,11 @@ pub enum OpenError {
     Unsupported(String),
 }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, losos_fields::Fields)]
+#[fields(get(display_name), build)]
 pub struct Person {
-    pub login: String,
-    pub display_name: String,
+    login: String,
+    display_name: String,
 }
 
 /// Resolve how `file_id` should be opened for `person`.
@@ -72,26 +73,26 @@ pub(crate) fn open(
     file_id: &str,
 ) -> Result<OpenResponse, OpenError> {
     let info = store.stat(&person.login, file_id)?;
-    let ext = extension(&info.name).unwrap_or_default();
+    let ext = extension(info.name()).unwrap_or_default();
     let action = capabilities
         .action(&ext)
         .ok_or_else(|| OpenError::Unsupported(ext.clone()))?;
-    Ok(match action.mode {
+    Ok(match action.mode() {
         OfficeMode::Native => OpenResponse::Native {
             file_id: file_id.to_string(),
-            name: info.name,
-            writable: info.writable && action.edit,
+            name: info.name().clone(),
+            writable: info.writable() && action.edit(),
             extension: ext,
         },
         OfficeMode::Import => OpenResponse::Import {
             file_id: file_id.to_string(),
-            name: info.name,
+            name: info.into_name(),
             extension: ext,
-            import_target: action.import_target.map(str::to_string),
+            import_target: action.import_target().map(str::to_string),
         },
         OfficeMode::View => OpenResponse::View {
             file_id: file_id.to_string(),
-            name: info.name,
+            name: info.into_name(),
             extension: ext,
         },
     })

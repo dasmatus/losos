@@ -8,6 +8,7 @@ description = "What LosOS boxes sign for each other: the mesh configuration and 
 license = "AGPL-3.0-or-later"
 
 [dependencies]
+losos-fields = { path = "../fields" }
 # The box's name rule and the settings of an `overrides.nix`.
 losos-state-core = { path = "../state-core" }
 serde.workspace = true

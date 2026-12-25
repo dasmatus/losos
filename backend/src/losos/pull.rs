@@ -8,10 +8,12 @@ use crate::model::RebuildState;
 use losos_states::State;
 
 /// One fast-forward from the box's `head` to the pushed `remote`.
+#[derive(losos_fields::Fields)]
+#[fields(build)]
 pub(super) struct Pull<'a, L: Losos> {
-    pub(super) appliance: &'a mut L,
-    pub(super) head: &'a str,
-    pub(super) remote: &'a str,
+    appliance: &'a mut L,
+    head: &'a str,
+    remote: &'a str,
 }
 
 impl<L: Losos> Pull<'_, L> {
@@ -20,8 +22,9 @@ impl<L: Losos> Pull<'_, L> {
         let building = self
             .appliance
             .load_state()?
-            .rebuild
-            .is_some_and(|rebuild| rebuild.state == RebuildState::Building);
+            .rebuild()
+            .as_ref()
+            .is_some_and(|rebuild| rebuild.state() == RebuildState::Building);
         let short = self.short();
         if building {
             return Ok(Stamped::report(

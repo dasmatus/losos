@@ -7,13 +7,14 @@ use alloc::format;
 use alloc::string::{String, ToString};
 
 /// A calendar object or card, as its row has it.
-#[derive(Debug, Clone, Copy)]
+#[derive(Debug, Clone, Copy, losos_fields::Fields)]
+#[fields(get(data), build)]
 pub struct Member<'a> {
-    pub uri: &'a str,
-    pub data: &'a str,
-    pub etag: &'a str,
-    pub component: Option<&'a str>,
-    pub modified: i64,
+    uri: &'a str,
+    data: &'a str,
+    etag: &'a str,
+    component: Option<&'a str>,
+    modified: i64,
 }
 
 impl Member<'_> {
@@ -37,7 +38,7 @@ impl Member<'_> {
             .with(
                 Namespace::Dav,
                 "getcontenttype",
-                self.content_type(within.kind),
+                self.content_type(within.into_kind()),
             )
             .with(
                 Namespace::Dav,
@@ -47,11 +48,11 @@ impl Member<'_> {
             .with(
                 Namespace::Dav,
                 "getlastmodified",
-                Stamp(self.modified).http(),
+                Stamp::new(self.modified).http(),
             )
             .with(Namespace::Dav, "resourcetype", "")
             .answer_with(request, |name| {
-                let text = match within.kind {
+                let text = match within.kind() {
                     Kind::Calendar => (Some(Namespace::Caldav), "calendar-data"),
                     Kind::AddressBook => (Some(Namespace::Carddav), "address-data"),
                 };

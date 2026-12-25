@@ -21,5 +21,5 @@ pub fn spki_pin(der: &[u8]) -> Result<String, String> {
 /// Whether `pin` has the shape of one: 32 bytes in standard base64.
 #[must_use]
 pub fn pin_ok(pin: &str) -> bool {
-    TlsPin(pin).is_well_formed()
+    TlsPin::new(pin).is_well_formed()
 }

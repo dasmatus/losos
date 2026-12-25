@@ -29,8 +29,7 @@ mod tokens;
 
 pub use client::{open_call, seal_call, AnswerError, Unlocked, UserKey, UserKeyError};
 pub use envelope::{
-    open, open_answer, seal, seal_request, Answer, Opened, Refusal, Replay, Request, MAX_SKEW_SECS,
-    REPLAY_SECS,
+    open, open_answer, Answer, Opened, Refusal, Replay, Request, Seal, MAX_SKEW_SECS, REPLAY_SECS,
 };
 pub use keys::{HostKey, KeyError, Keyring, SeededKey};
 pub use tokens::{

@@ -52,9 +52,11 @@ impl From<OpenError> for MeshError {
 }
 
 /// An open document.
+#[derive(losos_fields::Fields)]
+#[fields(get(room))]
 pub struct Doc {
-    pub key: DocKey,
-    pub room: Room,
+    key: DocKey,
+    room: Room,
     /// Notices for the document's task: the file changed elsewhere.
     notices: mpsc::UnboundedSender<String>,
 }
@@ -72,9 +74,9 @@ pub struct Hub {
     dir: PathBuf,
     docs: Mutex<HashMap<DocKey, Arc<Doc>>>,
     /// Quiet time after an edit before the text is written back.
-    pub pause: Duration,
+    pause: Duration,
     /// How long a document with nobody in it stays open.
-    pub idle: Duration,
+    idle: Duration,
 }
 
 impl Hub {
@@ -164,14 +166,14 @@ impl Hub {
             return Ok((room, None));
         };
         let info = self.store.stat(*id)?.ok_or(Unopenable::NotFound)?;
-        info.openable(is_packed(&info.name).then_some(MAX_PACKED))?;
+        info.openable(is_packed(info.name()).then_some(MAX_PACKED))?;
         let text = FileInfo::text(self.store.read(*id)?)?;
         let base = std::fs::read(self.path(key, "base")).ok();
         let etag = std::fs::read_to_string(self.path(key, "etag")).ok();
         if let (Some(room), Some(base), Some(etag)) =
             (saved.as_deref().and_then(Room::from_state), base, etag)
         {
-            if etag == info.etag {
+            if etag == *info.etag() {
                 return Ok((room, Some(FileSync { etag, text, base })));
             }
             // The file was written while nobody had it open. The merge marks
@@ -180,7 +182,7 @@ impl Hub {
                 return Ok((
                     room,
                     Some(FileSync {
-                        etag: info.etag,
+                        etag: info.etag().clone(),
                         text,
                         base: next,
                     }),
@@ -191,11 +193,11 @@ impl Hub {
         // other boxes may know its text by these Yjs ids.
         let room = Room::from_text(&text);
         let base = room.encode_state();
-        self.write_state(key, &base, Some((&base, &info.etag)))?;
+        self.write_state(key, &base, Some((&base, info.etag())))?;
         Ok((
             room,
             Some(FileSync {
-                etag: info.etag,
+                etag: info.etag().clone(),
                 text,
                 base,
             }),
@@ -326,26 +328,11 @@ impl Hub {
         };
         if let Some(next) = doc.room.merge_external(&s.base, &text) {
             *s = FileSync {
-                etag: info.etag,
+                etag: info.etag().clone(),
                 text,
                 base: next,
             };
         }
-    }
-
-    fn write_state(
-        &self,
-        key: &DocKey,
-        state: &[u8],
-        file: Option<(&[u8], &str)>,
-    ) -> io::Result<()> {
-        std::fs::create_dir_all(&self.dir)?;
-        atomic_write(&self.path(key, "ydoc"), state)?;
-        if let Some((base, etag)) = file {
-            atomic_write(&self.path(key, "base"), base)?;
-            atomic_write(&self.path(key, "etag"), etag.as_bytes())?;
-        }
-        Ok(())
     }
 }
 
@@ -357,6 +344,7 @@ fn atomic_write(path: &Path, bytes: &[u8]) -> io::Result<()> {
 
 mod closing;
 mod copies;
+mod state_file;
 
 #[cfg(test)]
 mod tests;

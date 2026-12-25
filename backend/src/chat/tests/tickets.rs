@@ -20,7 +20,7 @@ fn a_single_sign_on_ticket_opens_one_sign_in_for_its_app() {
     assert_eq!(arg("redirectUrl"), app);
     let ticket = arg("ticket");
     // The account is there before Synapse maps the name to it.
-    assert!(r.hs.state.lock().unwrap().accounts.contains_key("eva"));
+    assert!(r.hs.state().lock().unwrap().accounts().contains_key("eva"));
 
     // Synapse's service: its ticket address with the app's redirect,
     // encoded its own way (Python's urlencode).

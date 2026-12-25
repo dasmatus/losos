@@ -5,12 +5,13 @@ use std::path::PathBuf;
 use anyhow::{bail, Result};
 
 /// What the command line asked for.
-#[derive(Debug, Default, PartialEq, Eq)]
+#[derive(Debug, Default, PartialEq, Eq, losos_fields::Fields)]
+#[fields(get)]
 pub(crate) struct Args {
-    pub(crate) update: bool,
-    pub(crate) init: bool,
-    pub(crate) bare: bool,
-    pub(crate) files: Vec<PathBuf>,
+    update: bool,
+    init: bool,
+    bare: bool,
+    files: Vec<PathBuf>,
 }
 
 impl Args {

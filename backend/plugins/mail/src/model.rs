@@ -11,9 +11,11 @@
 use crate::sieve::{self, Filter};
 use alloc::string::{String, ToString};
 use alloc::{format, vec, vec::Vec};
+pub use folders::Folders;
 use serde::Serialize;
 use serde_json::{json, Value};
 
+mod folders;
 mod refused;
 pub use refused::Refused;
 
@@ -29,12 +31,12 @@ const MAX_ROUNDS: usize = 1000;
 /// # Errors
 /// Always: the refusal.
 pub fn refuse<T>(status: u16, message: impl Into<String>) -> Result<T, Refused> {
-    Err(Refused {
-        status,
-        message: message.into(),
-        code: None,
-        detail: None,
-    })
+    Err(Refused::build()
+        .status(status)
+        .message(message.into())
+        .code(None)
+        .detail(None)
+        .done())
 }
 
 /// [`refuse`] with the word the page knows it by.
@@ -46,25 +48,25 @@ pub fn refuse_as<T>(
     code: &'static str,
     message: impl Into<String>,
 ) -> Result<T, Refused> {
-    Err(Refused {
-        status,
-        message: message.into(),
-        code: Some(code),
-        detail: None,
-    })
+    Err(Refused::build()
+        .status(status)
+        .message(message.into())
+        .code(Some(code))
+        .detail(None)
+        .done())
 }
 
 /// The server answered something this plugin did not expect.
 #[must_use]
 pub fn odd(what: &str) -> Refused {
-    Refused {
-        status: 502,
-        message: "the mail server gave an answer LosOS Mail does not understand".into(),
-        code: None,
-        detail: Some(format!(
+    Refused::build()
+        .status(502)
+        .message("the mail server gave an answer LosOS Mail does not understand".into())
+        .code(None)
+        .detail(Some(format!(
             "the mail server answered something unexpected: {what}"
-        )),
-    }
+        )))
+        .done()
 }
 
 /// The mail server, as one person.
@@ -92,10 +94,10 @@ pub trait Server {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Folder {
-    pub id: String,
-    pub name: String,
-    pub parent_id: Option<String>,
-    pub role: Option<String>,
+    id: String,
+    name: String,
+    parent_id: Option<String>,
+    role: Option<String>,
 }
 
 /// The answer to call `tag`, or the reason it failed.
@@ -135,34 +137,6 @@ fn set_failure(args: &Value) -> Option<(String, String)> {
         })
 }
 
-/// The person's folders.
-///
-/// # Errors
-/// Why it was refused, as the answer to send.
-pub fn folders(server: &mut dyn Server) -> Result<Vec<Folder>, Refused> {
-    let account = server.account().to_string();
-    let resp = server.jmap(vec![json!(["Mailbox/get", {
-        "accountId": account,
-        "properties": ["name", "parentId", "role"],
-    }, "m"])])?;
-    let list = answer(&resp, "Mailbox/get", "m")?
-        .get("list")
-        .and_then(Value::as_array)
-        .ok_or_else(|| odd("Mailbox/get list"))?;
-    Ok(list
-        .iter()
-        .filter_map(|m| {
-            let s = |k: &str| m.get(k).and_then(Value::as_str).map(str::to_string);
-            Some(Folder {
-                id: s("id")?,
-                name: s("name")?,
-                parent_id: s("parentId"),
-                role: s("role"),
-            })
-        })
-        .collect())
-}
-
 /// A folder name a person typed.
 ///
 /// # Errors
@@ -191,11 +165,13 @@ pub fn check_name(name: &str) -> Result<String, Refused> {
 }
 
 fn find<'a>(boxes: &'a [Folder], id: &str) -> Result<&'a Folder, Refused> {
-    boxes.iter().find(|f| f.id == id).ok_or_else(|| Refused {
-        status: 404,
-        message: "there is no such folder".into(),
-        code: Some("notFound"),
-        detail: None,
+    boxes.iter().find(|f| f.id == id).ok_or_else(|| {
+        Refused::build()
+            .status(404)
+            .message("there is no such folder".into())
+            .code(Some("notFound"))
+            .detail(None)
+            .done()
     })
 }
 
@@ -233,22 +209,24 @@ fn within(boxes: &[Folder], id: &str, ancestor: &str) -> bool {
 /// What a `Mailbox/set` refusal means to the person.
 fn mailbox_refused(args: &Value, name: &str) -> Refused {
     match set_failure(args) {
-        Some((_, d)) if d.contains("already exists") => Refused {
-            status: 409,
-            message: format!("there is already a folder called “{name}” there"),
-            code: Some("exists"),
-            detail: None,
-        },
-        Some((kind, d)) => Refused {
-            status: 409,
-            message: if d.is_empty() {
+        Some((_, d)) if d.contains("already exists") => Refused::build()
+            .status(409)
+            .message(format!("there is already a folder called “{name}” there"))
+            .code(Some("exists"))
+            .detail(None)
+            .done(),
+        Some((kind, d)) => Refused::build()
+            .status(409)
+            .message(if d.is_empty() {
                 kind.clone()
             } else {
                 d.clone()
-            },
-            code: None,
-            detail: Some(format!("the mail server refused a folder: {kind} {d}")),
-        },
+            })
+            .code(None)
+            .detail(Some(format!(
+                "the mail server refused a folder: {kind} {d}"
+            )))
+            .done(),
         None => odd("Mailbox/set"),
     }
 }
@@ -290,7 +268,7 @@ fn parent_of(doc: &Value, boxes: &[Folder]) -> Result<Parent, Refused> {
 /// Why it was refused, as the answer to send.
 pub fn create_folder(server: &mut dyn Server, doc: &Value) -> Result<Value, Refused> {
     let name = check_name(doc.get("name").and_then(Value::as_str).unwrap_or(""))?;
-    let boxes = folders(server)?;
+    let boxes = Folders::folders(server)?;
     let parent = parent_of(doc, &boxes)?.id();
     let account = server.account().to_string();
     let resp = server.jmap(vec![json!(["Mailbox/set", {
@@ -310,7 +288,7 @@ pub fn create_folder(server: &mut dyn Server, doc: &Value) -> Result<Value, Refu
 /// # Errors
 /// Why it was refused, as the answer to send.
 pub fn update_folder(server: &mut dyn Server, id: &str, doc: &Value) -> Result<Value, Refused> {
-    let boxes = folders(server)?;
+    let boxes = Folders::folders(server)?;
     let folder = own(&boxes, id)?.clone();
     let mut patch = serde_json::Map::new();
     let name = match doc.get("name") {
@@ -353,7 +331,7 @@ pub fn update_folder(server: &mut dyn Server, id: &str, doc: &Value) -> Result<V
 /// # Errors
 /// Why it was refused, as the answer to send.
 pub fn delete_folder(server: &mut dyn Server, id: &str) -> Result<Value, Refused> {
-    let boxes = folders(server)?;
+    let boxes = Folders::folders(server)?;
     let folder = own(&boxes, id)?;
     if boxes.iter().any(|f| f.parent_id.as_deref() == Some(id)) {
         return refuse_as(
@@ -428,10 +406,10 @@ pub fn delete_folder(server: &mut dyn Server, id: &str) -> Result<Value, Refused
     let (mut filters, _) = load_filters(server)?;
     let mut changed = false;
     for f in &mut filters {
-        if f.move_to.as_deref() == Some(id) {
-            f.move_to = None;
-            if !f.mark_read && !f.flag {
-                f.enabled = false;
+        if f.move_to().as_deref() == Some(id) {
+            f.set_move_to(None);
+            if !f.mark_read() && !f.flag() {
+                f.set_enabled(false);
             }
             changed = true;
         }
@@ -531,7 +509,7 @@ pub fn get_filters(server: &mut dyn Server) -> Result<Value, Refused> {
 /// # Errors
 /// Why it was refused, as the answer to send.
 pub fn put_filters(server: &mut dyn Server, doc: &Value) -> Result<Value, Refused> {
-    let boxes = folders(server)?;
+    let boxes = Folders::folders(server)?;
     let ids: Vec<String> = boxes.iter().map(|f| f.id.clone()).collect();
     let filters = sieve::parse_filters(doc, &ids)?;
     save_filters(server, &filters, &boxes)?;

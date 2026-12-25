@@ -22,22 +22,25 @@ pub enum Refusal {
 }
 
 /// What nginx is told about one request.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, losos_fields::Fields)]
+#[fields(get(person, email, session), copy(decision))]
 pub struct Verdict {
-    pub decision: Decision,
-    pub person: Option<Person>,
-    pub email: String,
-    pub session: Option<Session>,
+    decision: Decision,
+    person: Option<Person>,
+    email: String,
+    session: Option<Session>,
 }
 
 /// The sign-in service.
+#[derive(losos_fields::Fields)]
+#[fields(get(people, store, throttle, seal, pending), edit(store, pending))]
 pub struct Service {
-    pub(super) people: People,
-    pub(super) store: Store,
-    pub(super) throttle: Throttle,
+    people: People,
+    store: Store,
+    throttle: Throttle,
     /// Seals authenticator app secrets; none, and no app can be added.
-    pub(super) seal: Option<SealKey>,
-    pub(super) pending: Pending,
+    seal: Option<SealKey>,
+    pending: Pending,
     /// One password hash at a time: each costs 64 MiB.
     hashing: Mutex<()>,
     /// Checked when the name is unknown, so both cost the same time.
@@ -102,12 +105,12 @@ impl Service {
         let Some((session, person)) = self.live(token, now) else {
             return nobody;
         };
-        let mut decision = Decision::of(&person.groups, session.level, path);
+        let mut decision = Decision::of(person.groups(), session.level(), path);
         // Not knowing whether they have a second step counts as having one.
-        if session.level < Level::TwoFactor && self.has_factor(&person.name).unwrap_or(true) {
+        if session.level() < Level::TwoFactor && self.has_factor(person.name()).unwrap_or(true) {
             decision = Decision::SignIn;
         }
-        let email = self.email_of(&person.name);
+        let email = self.email_of(person.name());
         Verdict {
             decision,
             person: Some(person),
@@ -120,14 +123,14 @@ impl Service {
         let listed = self.people.list().unwrap_or_default();
         listed
             .into_iter()
-            .find(|p| p.name == name)
-            .map_or_default(|p| p.email)
+            .find(|p| *p.name() == name)
+            .map_or_default(|p| p.email().clone())
     }
 
     /// End the session behind `token`, if there is one.
     pub fn sign_out(&self, token: &Token, address: &str, now: u64) {
         if let Ok(Some(session)) = self.store.find(token, now) {
-            Event::SignedOut.record(&session.name, address);
+            Event::SignedOut.record(session.name(), address);
         }
         if let Err(e) = self.store.end(token) {
             tracing::error!(error = %e, "ending a session");

@@ -33,26 +33,24 @@ impl Out<'_> {
     #[must_use]
     pub fn rewrite(&self, original: &str, version: Version, keep_photo: bool) -> String {
         let lines = Self::first_card(original);
-        let anew = |line: &Line| line.is_read() && !(keep_photo && line.name == "PHOTO");
+        let anew = |line: &Line| line.is_read() && !(keep_photo && *line.name() == "PHOTO");
         // An Apple X-ABLabel goes with the line its group labelled.
         let labelled: BTreeSet<&str> = lines
             .iter()
-            .filter(|(_, line)| !line.group.is_empty() && anew(line))
-            .map(|(_, line)| line.group.as_str())
+            .filter(|(_, line)| !line.group().is_empty() && anew(line))
+            .map(|(_, line)| line.group().as_str())
             .collect();
         let mut extra = String::new();
         for (raw, line) in &lines {
             let drop = anew(line)
-                || (line.name == "X-ABLABEL" && labelled.contains(line.group.as_str()))
+                || (*line.name() == "X-ABLABEL" && labelled.contains(line.group().as_str()))
                 || line.is_quoted_printable();
             if !drop {
-                Text(raw).fold(&mut extra);
+                Text::new(raw).fold(&mut extra);
             }
         }
-        let fresh = Out {
-            photo: if keep_photo { None } else { self.photo },
-            ..*self
-        };
+        let photo = self.photo().filter(|_| !keep_photo);
+        let fresh = (*self).with_photo(photo);
         let mut card = Out::write(core::slice::from_ref(&fresh), version);
         let end = card.len() - "END:VCARD\r\n".len();
         card.insert_str(end, &extra);

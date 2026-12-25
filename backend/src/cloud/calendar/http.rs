@@ -118,7 +118,7 @@ impl Routes {
         let call = Call {
             req,
             cloud,
-            login: who.login.clone(),
+            login: who.login().clone(),
         };
         let body = match call.calendars(rest, body).await {
             Ok(r) => return r,

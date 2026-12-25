@@ -7,10 +7,12 @@ use serde_json::{json, Value};
 use super::common::{Edge, Mesh, MeshFixture};
 use super::{browse, buyer_account, tenants, Net};
 
+#[derive(losos_fields::Fields)]
+#[fields(get, edit(mesh, edge))]
 pub(crate) struct Shop {
-    pub(crate) net: Net,
-    pub(crate) mesh: Mesh,
-    pub(crate) edge: Edge,
+    net: Net,
+    mesh: Mesh,
+    edge: Edge,
 }
 
 impl Shop {
@@ -35,8 +37,8 @@ impl Shop {
             move |opts, _| {
                 on_mesh(opts);
                 if let Some(silence) = silence {
-                    let market = opts.market.as_mut().expect("the market is on");
-                    market.offline_refund_secs = silence;
+                    let market = opts.market_mut().as_mut().expect("the market is on");
+                    market.set_offline_refund_secs(silence);
                 }
             },
         )

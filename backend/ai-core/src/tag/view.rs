@@ -32,11 +32,14 @@ impl State {
     #[must_use]
     pub fn view(&self, person: &str, admin: bool) -> Value {
         let viewer = Viewer { person, admin };
-        let areas = self.areas.iter().filter(|area| viewer.sees(&area.owner));
-        let assistants = self.assistants.iter().filter(|a| viewer.sees(&a.owner));
-        let skills = self.skills.iter().filter(|skill| viewer.sees(&skill.owner));
-        let jobs = self.jobs.iter().filter(|job| viewer.asked(&job.person));
-        let conversations = self.conversations.iter();
+        let areas = self.areas().iter().filter(|area| viewer.sees(area.owner()));
+        let assistants = self.assistants().iter().filter(|a| viewer.sees(a.owner()));
+        let skills = self
+            .skills()
+            .iter()
+            .filter(|skill| viewer.sees(skill.owner()));
+        let jobs = self.jobs().iter().filter(|job| viewer.asked(job.person()));
+        let conversations = self.conversations().iter();
         json!({
             "levels": Visibility::all(),
             "areas": areas.collect::<Vec<_>>(),
@@ -45,7 +48,7 @@ impl State {
             "clearance": self.clearance_of(None, person),
             "jobs": jobs.map(Job::view).collect::<Vec<_>>(),
             "conversations": conversations
-                .filter(|one| viewer.asked(&one.person))
+                .filter(|one| viewer.asked(one.person()))
                 .map(Conversation::view)
                 .collect::<Vec<_>>(),
         })
@@ -81,9 +84,9 @@ impl State {
 impl Assistant {
     fn view(&self) -> Value {
         json!({
-            "slug": self.slug, "display": self.display, "prompt": self.prompt,
-            "clearance": self.clearance, "owner": self.owner, "enabled": self.enabled,
-            "model": self.model, "color": self.color, "icon": self.icon, "mcps": self.mcps,
+            "slug": self.slug(), "display": self.display(), "prompt": self.prompt(),
+            "clearance": self.clearance(), "owner": self.owner(), "enabled": self.enabled(),
+            "model": self.model(), "color": self.color(), "icon": self.icon(), "mcps": self.mcps(),
         })
     }
 }
@@ -91,8 +94,8 @@ impl Assistant {
 impl Skill {
     fn view(&self) -> Value {
         json!({
-            "slug": self.slug, "display": self.display, "prompt": self.prompt,
-            "owner": self.owner, "builtin": self.builtin,
+            "slug": self.slug(), "display": self.display(), "prompt": self.prompt(),
+            "owner": self.owner(), "builtin": self.builtin(),
         })
     }
 }
@@ -100,10 +103,10 @@ impl Skill {
 impl Job {
     fn view(&self) -> Value {
         json!({
-            "id": self.id, "origin": self.origin, "person": self.person,
-            "assistant": self.assistant, "room": self.room,
-            "question": self.question, "state": self.state,
-            "answer": self.answer, "error": self.error, "handoffs": self.handoffs,
+            "id": self.id(), "origin": self.origin(), "person": self.person(),
+            "assistant": self.assistant(), "room": self.room(),
+            "question": self.question(), "state": self.state(),
+            "answer": self.answer(), "error": self.error(), "handoffs": self.handoffs(),
         })
     }
 }
@@ -111,37 +114,12 @@ impl Job {
 impl Conversation {
     fn view(&self) -> Value {
         json!({
-            "id": self.id, "person": self.person, "assistant": self.assistant,
-            "room": self.room, "question": self.question,
-            "answer": self.answer, "handoffs": self.handoffs,
+            "id": self.id(), "person": self.person(), "assistant": self.assistant(),
+            "room": self.room(), "question": self.question(),
+            "answer": self.answer(), "handoffs": self.handoffs(),
         })
     }
 }
 
 #[cfg(test)]
-mod tests {
-    use super::super::fixtures::Garden;
-    use super::*;
-
-    #[test]
-    fn a_person_sees_their_own_and_everyones() {
-        let mut state = State::seeded();
-        state.assistants.push(Garden::gardener());
-        state.areas = alloc::vec![Garden::area("git", "eva/x", Visibility::Private)];
-        let ask = Garden::ask(1, "tag-gardener", "hi");
-        state.archive(ask.id.clone(), &ask, "hello");
-        state.jobs.push(ask);
-        let count = |view: &Value, list: &str| view[list].as_array().unwrap().len();
-        for (person, admin, own) in [("eva", false, 1), ("jan", false, 0), ("jan", true, 1)] {
-            let view = state.view(person, admin);
-            assert_eq!(count(&view, "assistants"), 1 + own, "{person}");
-            for list in ["areas", "jobs", "conversations"] {
-                assert_eq!(count(&view, list), own, "{person} {list}");
-            }
-            assert_eq!(count(&view, "skills"), 4);
-        }
-        let config = state.config_text("eva");
-        assert!(config.contains("Gardener") && !config.contains("hello"));
-        assert!(state.skills_text("eva").contains("Find where I wrote it"));
-    }
-}
+mod tests;

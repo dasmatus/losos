@@ -7,7 +7,9 @@ use crate::rule::{Finding, Rule};
 use crate::workspace::Member;
 
 /// One crate root, a library's or a program's.
-pub(crate) struct CrateRoot<'a>(pub(crate) &'a str);
+#[derive(losos_fields::Fields)]
+#[fields(names(value), new)]
+pub(crate) struct CrateRoot<'a>(&'a str);
 
 impl CrateRoot<'_> {
     /// Whether it says `#![no_std]`. Under `cfg_attr` it does not count: a
@@ -61,7 +63,7 @@ impl NoStdCheck {
     pub(crate) fn brings_std_back(item: &Item) -> bool {
         match item {
             Item::ExternCrate(node) => {
-                node.ident == "std" && !Attributes(&node.attrs).is_cfg_test()
+                node.ident == "std" && !Attributes::new(&node.attrs).is_cfg_test()
             }
             _ => false,
         }

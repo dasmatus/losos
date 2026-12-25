@@ -58,13 +58,13 @@ fn a_large_but_honest_deck_is_accepted() {
     // Uncompressed total is well past the old 8 MiB limit.
     assert!(entries.iter().map(|(_, b)| b.len()).sum::<usize>() > 8 * 1024 * 1024);
     let prepared = prepare_office_import("Deck.pptx", &package).unwrap();
-    assert_eq!(prepared.target, "slides");
+    assert_eq!(*prepared.target(), "slides");
     assert!(
         prepared
-            .html
+            .html()
             .contains("data-losos-media=\"ppt/media/image3.png\""),
         "{}",
-        prepared.html
+        prepared.html()
     );
 }
 

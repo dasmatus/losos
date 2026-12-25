@@ -30,59 +30,24 @@ input LoginRulesInput {
 }
 
 type PasswordRulesKept {
-  rules: [Rule!]!
-}
-
-type Rule {
-  "The administrator's own words for it, shown in place of ours."
-  label: String
-  check: Check!
-}
-
-type Check {
-  kind: String!
-  min: Int
-  of: String
-  any: [String!]
-  times: Int
-  total: Int
-  regex: String
+  """
+  The rules in their language, empty for none. Each one is a sentence people read and a block
+  that ends in true or false: rule "At least 16 characters" { password.len() >= 16 }
+  """
+  script: String!
 }
 
 input PasswordRulesSetInput {
-  rules: PasswordRulesSetRulesInput!
+  """
+  Every rule, in a language based on Rhai: rule "No name" { !password.has(name) }. A block can
+  use password, name (the sign-in name), year and now (seconds since 1970); len(), lowercase(),
+  uppercase(), digits() and symbols() count characters; has(words) and times(words) look for a
+  word or a list, letter case aside; matches(regex) and find_all(regex) take a pattern. Empty
+  removes the rules.
+  """
+  script: String!
   "Needed as soon as there is a rule."
   example: String
-}
-
-input PasswordRulesSetRulesInput {
-  rules: [RuleInput!]
-}
-
-input RuleInput {
-  "The administrator's own words for it, shown in place of ours."
-  label: String
-  check: CheckInput!
-}
-
-input CheckInput {
-  """
-  length (min), count (of, min), contains (any, times), avoids (any), avoidsName, digitSum
-  (total), month, roman, romanProduct (total), element, elementSum (total), leapYear, moonPhase,
-  ownLength, primeLength or pattern (regex). Give the keys in brackets and no others.
-  """
-  kind: String!
-  "1 to 128."
-  min: Int
-  "lower, upper, digit or symbol."
-  of: String
-  "1 to 50 words, letter case aside."
-  any: [String!]
-  "How often the words come up in all: 1 to 128."
-  times: Int
-  "1 to 9999."
-  total: Int
-  regex: String
 }
 
 type PostPersonFactorsReset {

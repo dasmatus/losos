@@ -233,50 +233,41 @@ Ersatz-Admin-Schlüssel wird nie angehalten.
 
 Jedes Passwort auf der Box hat mindestens 12 Zeichen, einen Groß- und einen
 Kleinbuchstaben, eine Ziffer und ein Sonderzeichen. Ein Administrator kann
-unter **Einstellungen > Benutzer > Passwortregeln** eigene Regeln hinzufügen:
+unter **Einstellungen > Benutzer > Passwortregeln** eigene Regeln schreiben.
+Eine Regel besteht aus einem Satz, den die Leute lesen, und einer Prüfung:
 
-- **Fertige Regeln wählen** hat für jede einen Schalter. Drei machen ein
-  Passwort schwerer zu erraten: 16 Zeichen, kein Anmeldename, keine häufigen
-  Wörter. Die übrigen stammen aus
-  [The Password Game](https://neal.fun/password-game/) von Neal Agarwal.
-- **Regel schreiben** macht eine aus einer Länge, einer Art von Zeichen,
-  Wörtern, die vorkommen oder fehlen sollen, einer Summe oder einem regulären
-  Ausdruck. Du kannst sie in eigenen Worten formulieren.
+```rust
+rule "Mindestens 16 Zeichen" {
+    password.len() >= 16
+}
+```
 
-![Der Abschnitt Passwortregeln: einige Regeln aus dem Spiel und ein Beispielpasswort, das alle erfüllt.](@site/docs/img/password-rules-de.png)
+[Die Sprache der Passwortregeln](../reference/password-rules.md) führt auf, was
+eine Prüfung verwenden kann. **Beispiele** zeigt fertige Regeln, und
+**Hinzufügen** kopiert eine in den Editor, wo du sie ändern kannst. Die ersten
+vier machen ein Passwort schwerer zu erraten. Die anderen sind Regeln aus
+[The Password Game](https://neal.fun/password-game/) von Neal Agarwal, in
+derselben Sprache geschrieben.
 
-Zum Speichern gibst du ein Beispielpasswort ein, das jede Regel erfüllt. Es
-beweist, dass sich noch eines wählen lässt. Die Box prüft das Beispiel und
-speichert es nicht, also denk dir eines aus, statt dein eigenes einzugeben.
+![Der Abschnitt Passwortregeln: zwei Regeln im Editor und ein Beispielpasswort, das beide erfüllt.](@site/docs/img/password-rules-de.png)
 
-Die Regeln gelten für jedes Passwort, das von da an gesetzt wird, auch für das
-des Eigentümers, und jedes Formular für ein neues Passwort zeigt sie. Bereits
-gesetzte Passwörter funktionieren weiter. Sollen alle ein neues wählen,
-schalte **Passwörter laufen ab** ein.
+Während du tippst, nennt die Seite einen Fehler mit seiner Zeile. Zum Speichern
+gibst du ein Beispielpasswort ein, das jede Regel erfüllt. Es beweist, dass
+sich noch eines wählen lässt. Die Box prüft das Beispiel und speichert es
+nicht, also denk dir eines aus, statt dein eigenes einzugeben.
 
-Die Regeln des Spiels und wie die Box sie liest:
+Die Regeln gelten für jedes Passwort, das ab dann gesetzt wird, auch für das
+des Besitzers, und jedes Formular für ein neues Passwort führt sie auf. Bereits
+gesetzte Passwörter funktionieren weiter. Sollen alle neue wählen, schalte
+**Passwörter laufen ab** ein.
 
-| Regel | Was zählt |
-| --- | --- |
-| Die Ziffern ergeben 25 | Jede Ziffer von 0 bis 9, einzeln |
-| Ein Monatsname | Auf Englisch, Slowakisch oder Deutsch |
-| Eine römische Zahl | Die Großbuchstaben I, V, X, L, C, D und M |
-| Römische Zahlen ergeben multipliziert 35 | Jede ununterbrochene Folge dieser Buchstaben ist eine Zahl, `V-VII` ist also 35 |
-| Ein Sponsor | Pepsi, Starbucks oder Shell |
-| Ein Element mit zwei Buchstaben | Geschrieben wie im Periodensystem, etwa `He` |
-| Ordnungszahlen ergeben 200 | Jedes Element von links nach rechts; zwei Buchstaben gehen vor einem, `Co` ist also Cobalt |
-| Der heutige Mond | Das Emoji der heutigen Mondphase, einen Tag hin oder her |
-| Ein Schaltjahr | Vier Ziffern hintereinander, ab 1000 |
-| 🥚, 🏋️ und drei 🐛 | Das Emoji selbst |
-| Eine Affirmation | I am loved, I am worthy oder I am enough |
-| Die eigene Länge | Die Zahl der Zeichen, in Ziffern |
-| Eine Primzahl als Länge | Die Zahl der Zeichen ist eine Primzahl |
+Regeln aus der Zeit, bevor die Box diese Sprache hatte, gelten weiter. Der
+Editor zeigt sie in ihr geschrieben.
 
 :::warning[Schwerer ist nicht immer sicherer]
-Ein Passwort, das sich niemand merkt, wird auf einen Zettel neben dem
-Bildschirm geschrieben, und ein Emoji ist auf manchen Geräten schwer zu
-tippen. Eine hohe Mindestlänge bringt mehr Sicherheit als die Regeln des
-Spiels.
+Ein Passwort, das sich niemand merken kann, landet auf einem Zettel neben dem
+Bildschirm, und ein Emoji lässt sich auf manchen Geräten schwer tippen. Eine
+hohe Mindestlänge bringt mehr Sicherheit als die Regeln aus dem Spiel.
 :::
 
 ## Der Ersatz-Admin-Schlüssel \{#the-spare-admin-key}

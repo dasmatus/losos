@@ -22,7 +22,7 @@ impl Xls {
         // sheet so the owner sees why a cached value is there.
         for sheet in &sheets {
             notes.sheet(
-                &sheet.name,
+                sheet.name(),
                 ".xls formulas were imported as cached values; save as .xlsx to translate them",
             );
         }

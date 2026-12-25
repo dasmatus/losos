@@ -22,19 +22,19 @@ fn node(name: &str, role: &str, state: &str, raft: bool) -> Value {
 }
 
 fn wish(name: &str, availability: &'static str) -> NodeWish {
-    NodeWish {
-        owner: name.into(),
-        node: format!("id-{name}"),
-        labels: BTreeMap::default(),
-        availability,
-    }
+    NodeWish::build()
+        .owner(name.into())
+        .node(format!("id-{name}"))
+        .labels(BTreeMap::default())
+        .availability(availability)
+        .done()
 }
 
 fn promoted(nodes: &[Value], wishes: &[NodeWish]) -> Vec<String> {
     let nodes: Vec<Voter> = nodes.iter().map(Voter::read).collect();
     Voter::to_promote(&nodes, wishes)
         .into_iter()
-        .map(|voter| voter.id)
+        .map(|voter| voter.id().clone())
         .collect()
 }
 

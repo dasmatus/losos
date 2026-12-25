@@ -80,9 +80,7 @@ fn a_failed_list_is_asked_for_again() {
         if tries == 1 {
             return Err(Problem::new("losos::agents", "offline"));
         }
-        Ok(Box::new(super::serve_tests::Table {
-            asked: table.clone(),
-        }))
+        Ok(Box::new(super::serve_tests::Table::new(table.clone())))
     }));
     assert_eq!(late.handle(&list()).unwrap()["error"]["message"], "offline");
     let listed = late.handle(&list()).unwrap();

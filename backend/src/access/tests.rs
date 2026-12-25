@@ -40,17 +40,18 @@ fn ready(tag: &str) -> (Ready, HostKey) {
 }
 
 fn opened(ready: &Ready, owner: &HostKey, token: &str, method: &str, path: &str) -> Opened {
-    let req = losos_access::Request {
-        v: 1,
-        host: ready.host.fingerprint().into(),
-        token: token.into(),
-        method: method.into(),
-        path: path.into(),
-        ts: 1000,
-        nonce: format!("{:032x}", rand_nonce(path, method)),
-        body: serde_json::Value::Null,
-    };
-    let sealed = losos_access::seal_request(owner, &ready.host.as_seeded().unwrap(), &req).unwrap();
+    let req = losos_access::Request::build()
+        .v(1)
+        .host(ready.host.fingerprint().into())
+        .token(token.into())
+        .method(method.into())
+        .path(path.into())
+        .ts(1000)
+        .nonce(format!("{:032x}", rand_nonce(path, method)))
+        .body(serde_json::Value::Null)
+        .done();
+    let sealed =
+        losos_access::Seal::seal_request(owner, &ready.host.as_seeded().unwrap(), &req).unwrap();
     losos_access::open(
         &ready.host,
         &ready.ring,
@@ -74,13 +75,13 @@ fn a_token_never_reaches_the_token_routes() {
         .tokens
         .create(
             &ready.ring,
-            &losos_access::NewToken {
-                name: "laptop",
-                fingerprint: owner.fingerprint(),
-                scope: losos_access::Scope::Full,
-                expires_in_days: None,
-                owner: None,
-            },
+            &losos_access::NewToken::build()
+                .name("laptop")
+                .fingerprint(owner.fingerprint())
+                .scope(losos_access::Scope::Full)
+                .expires_in_days(None)
+                .owner(None)
+                .done(),
             1000,
         )
         .unwrap();
@@ -108,13 +109,13 @@ fn a_read_token_cannot_change_anything() {
         .tokens
         .create(
             &ready.ring,
-            &losos_access::NewToken {
-                name: "phone",
-                fingerprint: owner.fingerprint(),
-                scope: losos_access::Scope::Read,
-                expires_in_days: None,
-                owner: None,
-            },
+            &losos_access::NewToken::build()
+                .name("phone")
+                .fingerprint(owner.fingerprint())
+                .scope(losos_access::Scope::Read)
+                .expires_in_days(None)
+                .owner(None)
+                .done(),
             1000,
         )
         .unwrap();

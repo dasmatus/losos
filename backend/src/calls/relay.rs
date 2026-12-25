@@ -32,19 +32,21 @@ mod pin;
 pub use edge::Edge;
 
 /// A packet from a browser, as the edge took it.
+#[derive(losos_fields::Fields)]
+#[fields(get(index, packet), copy(peer), take(packet))]
 pub struct Incoming {
-    pub index: u8,
-    pub peer: SocketAddr,
-    pub packet: Vec<u8>,
+    index: u8,
+    peer: SocketAddr,
+    packet: Vec<u8>,
 }
 
 impl Incoming {
     /// The packet in a frame of the edge's, or `None` for a malformed one.
     fn read(frame: &[u8]) -> Option<Self> {
         Frame::decode(frame).map(|frame| Incoming {
-            index: frame.index,
-            peer: frame.peer,
-            packet: frame.packet.to_vec(),
+            index: frame.index(),
+            peer: frame.peer(),
+            packet: frame.packet().to_vec(),
         })
     }
 }
@@ -77,12 +79,12 @@ impl Link {
     /// Send `packet` to `peer` from the edge's address `index`. Never
     /// blocks: a packet that cannot go now is dropped, as UDP would.
     pub fn send(&self, index: u8, peer: SocketAddr, packet: &[u8]) {
-        let f = Frame {
-            index,
-            peer,
-            packet,
-        }
-        .encode();
+        let f = Frame::build()
+            .index(index)
+            .peer(peer)
+            .packet(packet)
+            .done()
+            .encode();
         if self
             .conn
             .max_datagram_size()

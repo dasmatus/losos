@@ -7,7 +7,7 @@ type Account {
   can_sell_storage: Boolean!
   can_sell_compute: Boolean!
   can_host_vms: Boolean!
-  "The platform's share of a machine sale, where the edge runs machines."
+  "The platform's share of a machine sale, where the edge sells machines."
   vm_fee_bps: Float
   uploads: [Upload!]!
   listings: [OwnListing!]!

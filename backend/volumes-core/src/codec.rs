@@ -12,15 +12,15 @@ impl<Head: Serialize + DeserializeOwned> Message<Head> {
     /// # Errors
     /// Never in practice: every head is plain data.
     pub fn encode(&self) -> anyhow::Result<Vec<u8>> {
-        let head = serde_json::to_vec(&self.head)?;
-        let mut out = Vec::with_capacity(head.len() + self.blocks.len() * 64);
+        let head = serde_json::to_vec(self.head())?;
+        let mut out = Vec::with_capacity(head.len() + self.blocks().len() * 64);
         out.extend_from_slice(&u32::try_from(head.len())?.to_le_bytes());
         out.extend_from_slice(&head);
-        for block in &self.blocks {
-            out.extend_from_slice(&block.index.to_le_bytes());
-            out.extend_from_slice(&block.stamp.0.to_le_bytes());
-            out.push(u8::from(!block.data.is_empty()));
-            out.extend_from_slice(&block.data);
+        for block in self.blocks() {
+            out.extend_from_slice(&block.index().to_le_bytes());
+            out.extend_from_slice(&block.stamp().number().to_le_bytes());
+            out.push(u8::from(!block.data().is_empty()));
+            out.extend_from_slice(block.data());
         }
         Ok(out)
     }
@@ -45,14 +45,16 @@ impl<Head: Serialize + DeserializeOwned> Message<Head> {
             };
             ensure!(after.len() >= len, "a block cut short");
             let (data, after) = after.split_at(len);
-            blocks.push(Block {
-                index: u64::from_le_bytes(*index),
-                stamp: Version(i64::from_le_bytes(*stamp)),
-                data: data.to_vec(),
-            });
+            blocks.push(
+                Block::build()
+                    .index(u64::from_le_bytes(*index))
+                    .stamp(Version::new(i64::from_le_bytes(*stamp)))
+                    .data(data.to_vec())
+                    .done(),
+            );
             rest = after;
         }
-        Ok(Self { head, blocks })
+        Ok(Self::new(head, blocks))
     }
 }
 

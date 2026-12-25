@@ -40,11 +40,11 @@ impl<S: Store, C: Seal> Hive<S, C> {
         }
         let mut both: BTreeMap<String, (Option<Entry>, Option<Entry>)> = BTreeMap::new();
         for e in self.entries(ours)? {
-            let name = e.name.clone();
+            let name = e.name().clone();
             both.entry(name).or_default().0 = Some(e);
         }
         for e in self.entries(theirs)? {
-            let name = e.name.clone();
+            let name = e.name().clone();
             both.entry(name).or_default().1 = Some(e);
         }
         let mut taken: BTreeSet<String> = both.keys().cloned().collect();
@@ -55,7 +55,7 @@ impl<S: Store, C: Seal> Hive<S, C> {
                     let (kept, copy) = self.merge_entries(a, b, names)?;
                     out.push(kept);
                     if let Some(mut copy) = copy {
-                        copy.name = Self::free_name(&copy.name, &mut taken);
+                        copy.set_name(Self::free_name(copy.name(), &mut taken));
                         out.push(copy);
                     }
                 }
@@ -63,7 +63,7 @@ impl<S: Store, C: Seal> Hive<S, C> {
                 (None, None) => {}
             }
         }
-        out.sort_by(|a, b| a.name.cmp(&b.name));
+        out.sort_by(|a, b| a.name().cmp(b.name()));
         self.put(&Object::Tree(out))
     }
 
@@ -75,35 +75,32 @@ impl<S: Store, C: Seal> Hive<S, C> {
         b: Entry,
         names: &dyn BoxNames,
     ) -> Result<(Entry, Option<Entry>), Error> {
-        match a.clock.compare(&b.clock) {
+        match a.clock().compare(b.clock()) {
             Order::After => return Ok((a, None)),
             Order::Before => return Ok((b, None)),
             Order::Equal | Order::Concurrent => {}
         }
-        let clock = a.clock.joined(&b.clock);
-        let (win, lose) = if (a.writer, a.id) >= (b.writer, b.id) {
+        let clock = a.clock().joined(b.clock());
+        let (win, lose) = if (a.writer(), a.id()) >= (b.writer(), b.id()) {
             (a, b)
         } else {
             (b, a)
         };
-        if win.id == lose.id && win.deleted == lose.deleted && win.kind == lose.kind {
-            return Ok((Entry { clock, ..win }, None));
+        if win.id() == lose.id() && win.deleted() == lose.deleted() && win.kind() == lose.kind() {
+            return Ok((win.with_clock(clock), None));
         }
-        Ok(match (win.deleted, lose.deleted) {
-            (true, false) => (Entry { clock, ..lose }, None),
-            (_, true) => (Entry { clock, ..win }, None),
-            (false, false) if win.kind == Kind::Dir && lose.kind == Kind::Dir => {
-                let id = self.merge_trees(&win.id, &lose.id, names)?;
-                (Entry { id, clock, ..win }, None)
+        Ok(match (win.deleted(), lose.deleted()) {
+            (true, false) => (lose.with_clock(clock), None),
+            (_, true) => (win.with_clock(clock), None),
+            (false, false) if win.kind() == Kind::Dir && lose.kind() == Kind::Dir => {
+                let id = self.merge_trees(&win.id(), &lose.id(), names)?;
+                (win.with_id(id).with_clock(clock), None)
             }
             (false, false) => {
-                let name = Self::conflict_name(&lose.name, &names.name_of(lose.writer));
-                let copy = Entry {
-                    name,
-                    clock: lose.clock.only(lose.writer),
-                    ..lose
-                };
-                (Entry { clock, ..win }, Some(copy))
+                let name = Self::conflict_name(lose.name(), &names.name_of(lose.writer()));
+                let theirs = lose.clock().only(lose.writer());
+                let copy = lose.with_name(name).with_clock(theirs);
+                (win.with_clock(clock), Some(copy))
             }
         })
     }

@@ -30,18 +30,18 @@ impl Passed {
 
 impl Client {
     pub(super) fn event(&mut self, event: Event) -> Option<Passed> {
-        let pid = self.seat.pid;
+        let pid = *self.seat().pid();
         match event {
             // A pair that went quiet comes back with the page's next
             // binding request, so the member stays for a while.
             Event::IceConnectionStateChange(IceConnectionState::Disconnected) => {
-                self.lost.quiet(Instant::now());
+                self.lost_mut().quiet(Instant::now());
                 None
             }
             Event::IceConnectionStateChange(
                 IceConnectionState::Connected | IceConnectionState::Completed,
             ) => {
-                self.lost.back();
+                self.lost_mut().back();
                 None
             }
             Event::Connected => {
@@ -58,7 +58,7 @@ impl Client {
                     MediaKind::Audio => Kind::Audio,
                     MediaKind::Video => Kind::Video,
                 };
-                let track = self.sent.open(pid, media.mid, kind);
+                let track = self.sent_mut().open(pid, media.mid, kind);
                 Some(Passed::TrackOpen(pid, track))
             }
             Event::MediaData(data) => {
@@ -75,7 +75,7 @@ impl Client {
                 Some(Passed::MediaData(pid, Box::new(data)))
             }
             Event::KeyframeRequest(request) => {
-                let (source, line) = self.heard.source_of(request.mid)?;
+                let (source, line) = self.heard().source_of(request.mid)?;
                 Some(Passed::KeyframeRequest(pid, request, source, line))
             }
             _ => None,
@@ -84,18 +84,18 @@ impl Client {
 
     /// Send this member a frame `origin` sent.
     pub(super) fn media_out(&mut self, origin: ParticipantId, data: &MediaData) {
-        let Some(mid) = self.heard.line_for(origin, data.mid) else {
+        let Some(mid) = self.heard().line_for(origin, data.mid) else {
             return;
         };
-        let Some(writer) = self.rtc.writer(mid) else {
+        let Some(writer) = self.rtc_mut().writer(mid) else {
             return;
         };
         let Some(pt) = writer.match_params(data.params) else {
             return;
         };
         if let Err(e) = writer.write(pt, data.network_time, data.time, data.data.clone()) {
-            tracing::info!("p{}: write: {e}", self.seat.pid);
-            self.rtc.disconnect();
+            tracing::info!("p{}: write: {e}", self.seat().pid());
+            self.rtc_mut().disconnect();
             return;
         }
         // str0m packs one waiting frame per line each time it is told the
@@ -105,7 +105,7 @@ impl Client {
     }
 
     pub(super) fn keyframe_request(&mut self, request: KeyframeRequest, mid: Mid) {
-        if let Some(mut writer) = self.rtc.writer(mid) {
+        if let Some(mut writer) = self.rtc_mut().writer(mid) {
             let _ = writer.request_keyframe(request.rid, request.kind);
         }
     }

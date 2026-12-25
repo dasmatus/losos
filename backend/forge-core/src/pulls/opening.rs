@@ -8,13 +8,14 @@ use alloc::string::String;
 use serde::Deserialize;
 
 /// What the page that opens one sends.
-#[derive(Debug, Clone, Deserialize)]
+#[derive(Debug, Clone, Deserialize, losos_fields::Fields)]
+#[fields(get(body, head, base), build)]
 pub struct NewPull {
-    pub title: String,
+    title: String,
     #[serde(default)]
-    pub body: String,
-    pub head: String,
-    pub base: String,
+    body: String,
+    head: String,
+    base: String,
 }
 
 impl NewPull {
@@ -55,13 +56,13 @@ impl NewPull {
     /// Which one does.
     pub fn is_first(&self, open: &[Issue]) -> Result<(), Refusal> {
         let same = open.iter().find(|pull| {
-            pull.head_branch.as_deref() == Some(self.head.as_str())
-                && pull.base_branch.as_deref() == Some(self.base.as_str())
+            pull.head_branch().as_deref() == Some(self.head.as_str())
+                && pull.base_branch().as_deref() == Some(self.base.as_str())
         });
         match same {
             Some(same) => Err(Refusal::conflict(format!(
                 "Pull request #{} already asks for this.",
-                same.number
+                same.number()
             ))),
             None => Ok(()),
         }

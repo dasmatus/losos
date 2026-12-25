@@ -79,7 +79,7 @@ impl Git {
         let index = index.to_string_lossy().into_owned();
         let env = [("GIT_INDEX_FILE", index.as_str())];
         self.run_with_input(repo, &FileChange::read_args(parent), &env, b"")?;
-        if let Some(bytes) = change.bytes {
+        if let Some(bytes) = change.bytes() {
             let blob = self.write_blob(repo, bytes)?;
             self.run_with_input(repo, &change.stage_args(&blob), &env, b"")?;
         } else {
@@ -95,7 +95,7 @@ impl Git {
             .trim()
             .to_string();
         let parents: Vec<&str> = parent.into_iter().collect();
-        let commit = self.commit_tree(repo, &tree, &parents, change.message, who)?;
+        let commit = self.commit_tree(repo, &tree, &parents, change.message(), who)?;
         self.move_branch(repo, branch, &commit, parent.unwrap_or(""))?;
         Ok(commit)
     }

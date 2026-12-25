@@ -30,7 +30,7 @@ impl Catalogue {
     ) -> anyhow::Result<ServiceList> {
         let run_as = OnBox::accounts(losos)?.open();
         let list = Self::services(losos, look);
-        Ok(ServiceList { list, run_as })
+        Ok(ServiceList::new(list, run_as))
     }
 
     /// `GET /api/store/skills`: the default repositories and those in

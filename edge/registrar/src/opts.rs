@@ -1,5 +1,6 @@
 //! Argument parsing. Every flag has a NixOS-module default.
 
+use coins::Coins;
 use std::time::Duration;
 
 use miette::{miette, IntoDiagnostic, Result};
@@ -10,6 +11,7 @@ use crate::market::{
 };
 use crate::provision::{ProvisionGithub, GITHUB_API_URL, GITHUB_OAUTH_URL};
 
+mod coins;
 mod join;
 mod machines;
 mod ranges;
@@ -82,12 +84,13 @@ fn parse_dur(s: &str) -> Result<Duration> {
 /// `serve --relay-routes`: where the official edge keeps the route table
 /// of boxes behind local edges, and the key it signs relay passes with.
 /// Both default to files beside the registry.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, losos_fields::Fields)]
+#[fields(get, new)]
 pub struct RoutesOpts {
     /// `relay-routes.json` (`crate::routes::TableFile`).
-    pub table_file: String,
+    table_file: String,
     /// 64 hex characters, made on first start when absent.
-    pub pass_key_file: String,
+    pass_key_file: String,
 }
 
 /// `serve` options. Traefik discovers the boxes by polling
@@ -101,131 +104,199 @@ pub struct RoutesOpts {
 /// `losos.edgeGateway.cluster.enable = false` parses exactly the arguments it always
 /// did and the join route answers 503 — the master-proxy half is untouched by
 /// the mesh existing.
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, losos_fields::Fields)]
+#[fields(
+    get(
+        listen,
+        registry_path,
+        traefik_provider_listen,
+        tunnel_config,
+        tunnel_pin_file,
+        tenants_file,
+        mesh_agent_token_file,
+        mesh_server_addr,
+        engine_socket,
+        jobs_file,
+        compute_windows_file,
+        market,
+        onramp,
+        inference,
+        gateway,
+        github_api_url,
+        domains,
+        enrol_dir,
+        uplink,
+        secondary,
+        official_cluster,
+        official_peers,
+        bans_file,
+        routes,
+        operator,
+        manage,
+        calls_relay,
+        ci_dir,
+        hidden,
+        exit,
+        tang,
+        ech,
+        t3code
+    ),
+    copy(port_range, reconcile_interval, heartbeat_ttl),
+    set(
+        port_range,
+        tunnel_pin_file,
+        heartbeat_ttl,
+        engine_socket,
+        jobs_file,
+        market,
+        onramp,
+        inference,
+        gateway,
+        github_api_url,
+        enrol_dir,
+        uplink,
+        secondary,
+        official_cluster,
+        official_peers,
+        bans_file,
+        routes,
+        operator,
+        manage,
+        calls_relay,
+        ci_dir,
+        hidden,
+        exit,
+        t3code
+    ),
+    edit(market),
+    take(market, onramp),
+    build
+)]
 pub struct ServeOpts {
-    pub listen: String,
-    pub registry_path: String,
+    listen: String,
+    registry_path: String,
     /// Where Traefik's HTTP provider reads the boxes' routes, and the page an
     /// unreachable box answers with (`server::provider_router`). Loopback:
     /// nothing but Traefik on the same machine is meant to reach it.
-    pub traefik_provider_listen: String,
+    traefik_provider_listen: String,
     /// The tunnel's service file (`crate::tunnel::ServerFile`).
-    pub tunnel_config: String,
-    pub port_range: (u16, u16),
+    tunnel_config: String,
+    port_range: (u16, u16),
     /// The tunnel's `pin` file (`crate::tunnel::load_or_make_identity`),
     /// served verbatim at `GET /tunnel-pin` so appliances can pin the
     /// tunnel's certificate on first start. Public by nature; `None` = 404.
-    pub tunnel_pin_file: Option<String>,
-    pub tenants_file: String,
-    pub reconcile_interval: Duration,
-    pub heartbeat_ttl: Duration,
+    tunnel_pin_file: Option<String>,
+    tenants_file: String,
+    reconcile_interval: Duration,
+    heartbeat_ttl: Duration,
     /// The Docker Swarm worker join token an accepted join is handed back,
     /// read at request time rather than at boot so a rotated file needs no
     /// restart. `None` disables the join route.
-    pub mesh_agent_token_file: Option<String>,
+    mesh_agent_token_file: Option<String>,
     /// `https://<advertiseAddr>:2377` — the Docker Swarm manager endpoint the
     /// appliance joins. Managers listen on port 2377; pointing at another port
     /// fails at join time with no hint about which one was meant.
-    pub mesh_server_addr: Option<String>,
+    mesh_server_addr: Option<String>,
     /// The mesh Docker's socket (`crate::engine`), `--engine-socket`.
-    pub engine_socket: Option<std::path::PathBuf>,
+    engine_socket: Option<std::path::PathBuf>,
     /// What rented jobs may ask for (`losos_jobs::Rules`); none without it.
-    pub jobs_file: Option<std::path::PathBuf>,
+    jobs_file: Option<std::path::PathBuf>,
     /// Where the reconciler publishes the per-node compute windows for the
     /// edge's `losos-mesh-window.service` to read.
-    pub compute_windows_file: String,
+    compute_windows_file: String,
     /// The market. `None` (no `--market-usdc`) and every `/market/*` route
     /// answers 503; the rest of the API is unchanged.
-    pub market: Option<Box<MarketOpts>>,
+    market: Option<Box<MarketOpts>>,
     /// Buying USDC with euros at Binance (`crate::onramp`). `None` unless
     /// `--onramp-binance-api` was given, and every `/market/onramp*` route
     /// answers 503.
-    pub onramp: Option<crate::onramp::OnrampOpts>,
+    onramp: Option<crate::onramp::OnrampOpts>,
     /// AI models run across lending boxes (`crate::inference`), from
     /// `--inference-models`. Needs the market: requests are paid through
     /// its taps.
-    pub inference: Option<crate::inference::InferenceOpts>,
+    inference: Option<crate::inference::InferenceOpts>,
     /// An open gateway's passport and TPM (`crate::gateway`). `None` unless
     /// `--gateway-key-file` was given, and every `/passport*` route answers
     /// 404: an edge boxes share through but never trust with the market.
-    pub gateway: Option<crate::gateway::GatewayOpts>,
+    gateway: Option<crate::gateway::GatewayOpts>,
     /// Where the operator routes (`/operator/tokens*`) ask who a GitHub
     /// token belongs to.
     /// `--github-api-url`; the default is api.github.com, the override is
     /// for the tests' fake GitHub.
-    pub github_api_url: String,
+    github_api_url: String,
     /// `None` unless `--dns-zone` was given: no zone, no custom domains, and
     /// every `/domains/*` route answers 503.
-    pub domains: Option<Box<DomainsOpts>>,
+    domains: Option<Box<DomainsOpts>>,
     /// Open enrolment (`crate::relay::Enrolment`): the directory this edge
     /// keeps boxes it accepted on first contact in. `None` keeps enrolment
     /// closed, which every internet-facing edge must.
-    pub enrol_dir: Option<String>,
+    enrol_dir: Option<String>,
     /// The uplink to a hub (`crate::relay`). `None` and this edge relays
     /// nothing anywhere.
-    pub uplink: Option<crate::relay::UplinkOpts>,
+    uplink: Option<crate::relay::UplinkOpts>,
     /// The secondary cluster this edge gateway may belong to
     /// (`crate::secondary`), from `--secondary-file`. `None` and the edge
     /// never syncs with a peer.
-    pub secondary: Option<crate::secondary::SecondaryOpts>,
+    secondary: Option<crate::secondary::SecondaryOpts>,
     /// The official cluster this edge belongs to (`crate::official`), from
     /// `--official-cluster`: the load balancer it sits behind.
-    pub official_cluster: Option<String>,
+    official_cluster: Option<String>,
     /// The official edges it lists for boxes and gateways to spread over and
     /// move to, from `--official-peer CLUSTER,URL,TUNNEL` (repeatable).
-    pub official_peers: Vec<crate::official::OfficialPeer>,
+    official_peers: Vec<crate::official::OfficialPeer>,
     /// The ban list (`crate::official::Bans`), from `--bans-file`. A
     /// gateway's uplink leaves a banned hub for an official edge outside
     /// every ban.
-    pub bans_file: Option<String>,
+    bans_file: Option<String>,
     /// The route table for boxes behind a local edge (`crate::routes`).
     /// `None` unless `--relay-routes` was given, which needs `--dns-zone`:
     /// only an edge that routes domains keeps the table.
-    pub routes: Option<RoutesOpts>,
+    routes: Option<RoutesOpts>,
     /// The terminal (`crate::operator`). `None` unless `--access-dir` was
     /// given, and every `/operator/*` route answers 404.
-    pub operator: Option<crate::operator::OperatorOpts>,
+    operator: Option<crate::operator::OperatorOpts>,
     /// The page a company's admins look after their boxes from
     /// (`server::manage`). `None` unless `--manage-key-file` was given, and
     /// every `/manage*` route answers 404.
-    pub manage: Option<ManageOpts>,
+    manage: Option<ManageOpts>,
     /// Call media for this edge's boxes (`crate::calls_relay`). `None`
     /// unless `--calls-relay-listen` was given, and `GET /calls/relay`
     /// answers 404.
-    pub calls_relay: Option<crate::calls_relay::CallsRelayOpts>,
+    calls_relay: Option<crate::calls_relay::CallsRelayOpts>,
     /// Mesh CI's queue (`crate::ci`): the directory it keeps the archives
     /// of waiting jobs in. `None` unless `--ci-dir` was given, and every
     /// `/ci/*` route answers 503.
-    pub ci_dir: Option<String>,
+    ci_dir: Option<String>,
     /// Tor and I2P addresses for the boxes (`crate::hidden`). `None` unless
     /// `--hidden-dir` was given.
-    pub hidden: Option<crate::hidden::HiddenOpts>,
+    hidden: Option<crate::hidden::HiddenOpts>,
     /// The edge as a way out (`crate::exit`). `None` unless `--exit-dir`
     /// was given.
-    pub exit: Option<crate::exit::ExitOpts>,
+    exit: Option<crate::exit::ExitOpts>,
     /// The boxes' Tang keys (`crate::tang`). `None` unless `--tang-dir` was
     /// given.
-    pub tang: Option<crate::tang::TangOpts>,
+    tang: Option<crate::tang::TangOpts>,
     /// The ECH key (`crate::ech`): `--ech-key-file FILE --ech-public-name
     /// NAME`. `None` publishes no HTTPS records with an `ech` value.
-    pub ech: Option<EchOpts>,
+    ech: Option<EchOpts>,
     /// T3 Code (`crate::t3code`). `None` unless `--t3code-socket` was given.
-    pub t3code: Option<crate::t3code::T3Opts>,
+    t3code: Option<crate::t3code::T3Opts>,
 }
 
 /// `serve --manage-key-file FILE [--manage-ui DIR] [--manage-traefik-metrics URL]`.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, losos_fields::Fields)]
+#[fields(get, build)]
 pub struct ManageOpts {
     /// The key the page signs in with: 64 hex characters, 0600, made on the
     /// first start if missing and shown on the gateway's console.
-    pub key_file: String,
+    key_file: String,
     /// The built admin UI, whose `manage/index.html` is the page. `None`
     /// serves only the JSON routes.
-    pub ui_dir: Option<String>,
+    ui_dir: Option<String>,
     /// Traefik's Prometheus endpoint (`losos.edgeGateway.traefikMetricsPort`), read
     /// every minute for the Statistics page (`crate::stats`). `None` leaves
     /// the page empty.
-    pub traefik_metrics: Option<String>,
+    traefik_metrics: Option<String>,
 }
 
 /// `passport` options: what a gateway's owner runs on their own machine
@@ -275,48 +346,75 @@ pub enum PassportOpts {
 
 /// `announce` options. The appliance reads its token from `token_file`
 /// (0600, provisioned out of band, persisted via /var).
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, losos_fields::Fields)]
+#[fields(
+    get(
+        registrar_url,
+        appliance_id,
+        hostname,
+        token_file,
+        idle_load_threshold,
+        relay_pass_file,
+        managed_file,
+        llm_lend_file,
+        hidden_file,
+        tls_ready_file,
+        tls_names_file,
+        hive_file,
+        candidates_file,
+        refused_file
+    ),
+    copy(heartbeat_interval),
+    set(
+        relay_pass_file,
+        managed_file,
+        llm_lend_file,
+        tls_ready_file,
+        hive_file
+    ),
+    build
+)]
 pub struct AnnounceOpts {
-    pub registrar_url: String,
-    pub appliance_id: String,
-    pub hostname: String,
-    pub token_file: String,
-    pub heartbeat_interval: Duration,
+    registrar_url: String,
+    appliance_id: String,
+    hostname: String,
+    token_file: String,
+    heartbeat_interval: Duration,
     /// One-minute load average per core, below which this box calls itself
     /// idle and lets the mesh schedule onto it inside its compute window
     /// (`crate::idle` says why the default is 0.25, not near zero).
-    pub idle_load_threshold: f64,
+    idle_load_threshold: f64,
     /// `--relay-pass-file`: where lososd keeps the relay pass its official
     /// edge issued (`crate::routes`), re-read on every register and
     /// heartbeat and sent along so a local edge can forward it. Missing or
     /// empty sends none.
-    pub relay_pass_file: Option<String>,
+    relay_pass_file: Option<String>,
     /// `--managed-file`: lososd's marker that the owner lets this edge
     /// manage the box (present means yes), re-read on every heartbeat.
-    pub managed_file: Option<String>,
+    managed_file: Option<String>,
     /// `--llm-lend-file`: the MiB this box lends to AI models, as decimal
     /// text, present only while its llama.cpp RPC server runs
     /// (`losos.inference.lend`). Re-read on every heartbeat; missing,
     /// unreadable or not a number lends nothing.
-    pub llm_lend_file: Option<String>,
+    llm_lend_file: Option<String>,
     /// `--hidden-file`: where to keep the Tor and I2P addresses the edge
     /// made for this box (`crate::hidden`), from each heartbeat's answer.
     /// Removed when the edge makes none.
-    pub hidden_file: Option<String>,
+    hidden_file: Option<String>,
     /// `--tls-ready-file`: the public names this box holds its own
     /// certificate for, one per line (`crate::passthrough`), re-read on every
     /// heartbeat. Present, even empty, asks the edge to pass TLS through;
     /// missing leaves TLS to the edge.
-    pub tls_ready_file: Option<String>,
+    tls_ready_file: Option<String>,
     /// `--tls-names-file`: where to keep the public names the edge routes to
     /// this box, from each heartbeat's answer, for the certificate unit.
-    pub tls_names_file: Option<String>,
+    tls_names_file: Option<String>,
     /// `--hive-file`, `--candidates-file`: hivemind's facts, its standbys (`crate::hive_beat`).
-    pub hive_file: Option<String>,
-    pub candidates_file: Option<String>,
+    hive_file: Option<String>,
+    candidates_file: Option<String>,
     /// `--refused-file`: the hostname `/register` refused (409), for lososd to draw
     /// another (`backend/src/host_name/clash.rs`).
-    pub refused_file: Option<String>,
+    refused_file: Option<String>,
 }
 
 /// `join` options. Runs once per boot on the appliance, from
@@ -326,28 +424,29 @@ pub struct AnnounceOpts {
 /// announce client uses — mesh enrolment mints no second credential — and
 /// writes the Docker Swarm worker join token the edge hands back to
 /// `out_token_file`, which is `losos.cluster.tokenFile`.
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, losos_fields::Fields)]
+#[fields(get, set(host_vms, host_storage, node_id), build)]
 pub struct JoinOpts {
-    pub registrar_url: String,
-    pub appliance_id: String,
-    pub node_name: String,
-    pub token_file: String,
-    pub out_token_file: String,
-    pub share_compute: bool,
-    pub window_start: String,
-    pub window_end: String,
+    registrar_url: String,
+    appliance_id: String,
+    node_name: String,
+    token_file: String,
+    out_token_file: String,
+    share_compute: bool,
+    window_start: String,
+    window_end: String,
     /// The box's own `time.timeZone`, which the two bounds are in.
-    pub window_tz: String,
+    window_tz: String,
     /// `--host-vms` and `--host-storage`: the box takes orders for machines
     /// (`crate::vms`) and storage, which it does only while it shares.
-    pub host_vms: bool,
-    pub host_storage: bool,
+    host_vms: bool,
+    host_storage: bool,
     /// `--node-id`: this box's id in the Swarm, once it has joined one.
-    pub node_id: Option<String>,
+    node_id: Option<String>,
     /// `losos.cluster.serverAddr` as this box has it configured. Purely a
     /// consistency check: a mismatch against the edge's answer is logged, not
     /// enforced, because the edge is the authority on its own address.
-    pub expect_server_addr: Option<String>,
+    expect_server_addr: Option<String>,
 }
 
 /// `provision` options: the key ceremony as the operator runs it, from
@@ -444,12 +543,12 @@ pub fn parse(args: Vec<String>) -> Result<Mode> {
         "t3code-secret" => T3SecretOpts::parse(&rest).map(Mode::T3Secret),
         "passport" => parse_passport(&rest).map(Mode::Passport),
         "provision" => parse_provision(&rest),
-        "exit-socks" => Ok(Mode::ExitSocks(crate::exit::SocksOpts {
-            listen: arg(&rest, "--listen")
+        "exit-socks" => Ok(Mode::ExitSocks(crate::exit::SocksOpts::new(
+            arg(&rest, "--listen")
                 .unwrap_or("127.0.0.1:1081")
                 .to_string(),
-            peers_file: req(&rest, "--peers")?.to_string(),
-        })),
+            req(&rest, "--peers")?.to_string(),
+        ))),
         "enrol" => {
             let verb = rest.first().map_or("", String::as_str);
             let rest: Vec<String> = rest.iter().skip(1).cloned().collect();
@@ -495,18 +594,22 @@ pub fn parse(args: Vec<String>) -> Result<Mode> {
             candidates_file: arg(&rest, "--candidates-file").map(str::to_string),
             refused_file: arg(&rest, "--refused-file").map(str::to_string),
         })),
-        "ech-key" => Ok(Mode::EchKey(EchOpts {
-            key_file: req(&rest, "--key-file")?.to_string(),
-            public_name: req(&rest, "--public-name")?.to_string(),
-        })),
-        "tunnel-server" => Ok(Mode::TunnelServer(crate::tunnel::ServerOpts {
-            listen: arg(&rest, "--listen")
-                .unwrap_or("[::]:2333")
-                .parse()
-                .map_err(|_| miette!("bad --listen; expected ip:port"))?,
-            identity_dir: req(&rest, "--identity-dir")?.into(),
-            config: req(&rest, "--config")?.into(),
-        })),
+        "ech-key" => Ok(Mode::EchKey(EchOpts::new(
+            req(&rest, "--key-file")?.to_string(),
+            req(&rest, "--public-name")?.to_string(),
+        ))),
+        "tunnel-server" => Ok(Mode::TunnelServer(
+            crate::tunnel::ServerOpts::build()
+                .listen(
+                    arg(&rest, "--listen")
+                        .unwrap_or("[::]:2333")
+                        .parse()
+                        .map_err(|_| miette!("bad --listen; expected ip:port"))?,
+                )
+                .identity_dir(req(&rest, "--identity-dir")?.into())
+                .config(req(&rest, "--config")?.into())
+                .done(),
+        )),
         "tunnel-client" => Ok(Mode::TunnelClient {
             config: req(&rest, "--config")?.to_string(),
         }),
@@ -638,15 +741,19 @@ fn parse_passport(args: &[String]) -> Result<PassportOpts> {
 fn parse_provision(args: &[String]) -> Result<Mode> {
     let verb = args.first().map_or("", String::as_str);
     let rest: Vec<String> = args.iter().skip(1).cloned().collect();
-    let github = ProvisionGithub {
-        oauth_url: arg(&rest, "--github-oauth-url")
-            .unwrap_or(GITHUB_OAUTH_URL)
-            .to_string(),
-        api_url: arg(&rest, "--github-api-url")
-            .unwrap_or(GITHUB_API_URL)
-            .to_string(),
-        client_id: arg(&rest, "--client-id").map(str::to_string),
-    };
+    let github = ProvisionGithub::build()
+        .oauth_url(
+            arg(&rest, "--github-oauth-url")
+                .unwrap_or(GITHUB_OAUTH_URL)
+                .to_string(),
+        )
+        .api_url(
+            arg(&rest, "--github-api-url")
+                .unwrap_or(GITHUB_API_URL)
+                .to_string(),
+        )
+        .client_id(arg(&rest, "--client-id").map(str::to_string))
+        .done();
     let mode = match verb {
         "whoami" => ProvisionOpts::Whoami { github },
         "token" => ProvisionOpts::Token {
@@ -713,7 +820,7 @@ fn parse_onramp(args: &[String]) -> Result<Option<crate::onramp::OnrampOpts>> {
     let live_base = parse_usdc(args, arg(args, "--market-currency").unwrap_or("usd"))
         .ok()
         .flatten()
-        .is_some_and(|u| !u.test() && u.chains.iter().any(|c| c.network.key == "base"));
+        .is_some_and(|u| !u.test() && u.chains().iter().any(|c| c.network().key() == "base"));
     if !live_base {
         return Err(miette!(
             "--onramp-binance-api needs --market-usdc network=base: Binance delivers USDC on Base mainnet"
@@ -728,14 +835,16 @@ fn parse_onramp(args: &[String]) -> Result<Option<crate::onramp::OnrampOpts>> {
                 .into_owned()
         },
     );
-    Ok(Some(crate::onramp::OnrampOpts {
-        api_url: api_url.to_string(),
-        client_id: client_id.to_string(),
-        key_file: file("--onramp-binance-key-file")?,
-        token_file: file("--onramp-binance-token-file")?,
-        webhook_key,
-        state_file,
-    }))
+    Ok(Some(
+        crate::onramp::OnrampOpts::build()
+            .api_url(api_url.to_string())
+            .client_id(client_id.to_string())
+            .key_file(file("--onramp-binance-key-file")?)
+            .token_file(file("--onramp-binance-token-file")?)
+            .webhook_key(webhook_key)
+            .state_file(state_file)
+            .done(),
+    ))
 }
 
 /// The `--market-*` flags. Enabled by `--market-usdc`: every order is
@@ -797,152 +906,31 @@ fn parse_market(args: &[String]) -> Result<Option<Box<MarketOpts>>> {
     // can be held for the slot or refunded from it. Off unless the operator
     // takes that on.
     let direct_pay = args.iter().any(|a| a == "--market-direct-pay");
-    Ok(Some(Box::new(MarketOpts {
-        state_file: arg(args, "--market-state-file")
-            .unwrap_or("/var/lib/losos-registrar/market.json")
-            .to_string(),
-        currency: currency.to_string(),
-        fee_bps,
-        storage: crate::storage::Links::parse(args)?,
-        hardware_catalogue: hardware,
-        vms: crate::vms::VmOpts::parse(args)?,
-        usdc,
-        btc: parse_btc(args, currency)?,
-        xmr: parse_xmr(args, currency)?,
-        zec: parse_zec(args, currency)?,
-        coin_fee_limit,
-        offline_refund_secs,
-        direct_pay,
-    })))
+    Ok(Some(Box::new(
+        MarketOpts::build()
+            .state_file(
+                arg(args, "--market-state-file")
+                    .unwrap_or("/var/lib/losos-registrar/market.json")
+                    .to_string(),
+            )
+            .currency(currency.to_string())
+            .fee_bps(fee_bps)
+            .storage(crate::storage::Links::parse(args)?)
+            .hardware_catalogue(hardware)
+            .vms(crate::vms::VmOpts::parse(args)?)
+            .usdc(usdc)
+            .btc(Coins::parse_btc(args, currency)?)
+            .xmr(Coins::parse_xmr(args, currency)?)
+            .zec(Coins::parse_zec(args, currency)?)
+            .coin_fee_limit(coin_fee_limit)
+            .offline_refund_secs(offline_refund_secs)
+            .direct_pay(direct_pay)
+            .done(),
+    )))
 }
 
 const MIN_OFFLINE_REFUND_SECS: u64 = 60;
 const MAX_OFFLINE_REFUND_SECS: u64 = 7 * 24 * 60 * 60;
-
-/// Bitcoin orders, through the edge's own node:
-///
-/// ```text
-/// --market-btc-rpc http://127.0.0.1:8332 --market-btc-cookie-file /var/lib/bitcoind-losos/.cookie
-/// ```
-///
-/// The cookie file is read on every call, since the node writes a new one
-/// each time it starts. `--market-btc-wallet` names the watch-only wallet
-/// the order addresses go into. Coin orders are quoted in US dollars and
-/// paid from the same checkout as USDC, so both are required.
-fn parse_btc(args: &[String], currency: &str) -> Result<Option<crate::bitcoin::BtcOpts>> {
-    let Some(rpc) = arg(args, "--market-btc-rpc") else {
-        return Ok(None);
-    };
-    if !crate::stablecoin::rpc_url_ok(rpc) {
-        return Err(miette!(
-            "bad --market-btc-rpc; expected https, or http to 127.0.0.1, with no credentials in it"
-        ));
-    }
-    let cookie_file = req(args, "--market-btc-cookie-file")?;
-    let wallet = arg(args, "--market-btc-wallet").unwrap_or(crate::bitcoin::DEFAULT_WALLET);
-    if wallet.is_empty()
-        || wallet.len() > 64
-        || !wallet
-            .chars()
-            .all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_')
-    {
-        return Err(miette!("bad --market-btc-wallet {wallet:?}"));
-    }
-    if currency != "usd" {
-        return Err(miette!("--market-btc-rpc needs --market-currency usd"));
-    }
-    if args_all(args, "--market-usdc").is_empty() {
-        return Err(miette!("--market-btc-rpc needs --market-usdc"));
-    }
-    Ok(Some(crate::bitcoin::BtcOpts {
-        rpc: rpc.to_string(),
-        cookie_file: cookie_file.to_string(),
-        wallet: wallet.to_string(),
-    }))
-}
-
-/// Monero orders, through the edge's own wallet service and node:
-///
-/// ```text
-/// --market-xmr-wallet-rpc http://127.0.0.1:18083 --market-xmr-login-file /var/lib/losos-monero-wallet/rpc-login
-/// --market-xmr-daemon-rpc http://127.0.0.1:18081
-/// ```
-///
-/// The login file is the wallet service's `user:password`, read on every
-/// call. Like Bitcoin, Monero is quoted in US dollars beside USDC.
-fn parse_xmr(args: &[String], currency: &str) -> Result<Option<crate::monero::XmrOpts>> {
-    let Some(wallet_rpc) = arg(args, "--market-xmr-wallet-rpc") else {
-        return Ok(None);
-    };
-    let daemon_rpc = req(args, "--market-xmr-daemon-rpc")?;
-    for (flag, url) in [
-        ("--market-xmr-wallet-rpc", wallet_rpc),
-        ("--market-xmr-daemon-rpc", daemon_rpc),
-    ] {
-        if !crate::stablecoin::rpc_url_ok(url) {
-            return Err(miette!(
-                "bad {flag}; expected https, or http to 127.0.0.1, with no credentials in it"
-            ));
-        }
-    }
-    let login_file = req(args, "--market-xmr-login-file")?;
-    if currency != "usd" {
-        return Err(miette!(
-            "--market-xmr-wallet-rpc needs --market-currency usd"
-        ));
-    }
-    if args_all(args, "--market-usdc").is_empty() {
-        return Err(miette!("--market-xmr-wallet-rpc needs --market-usdc"));
-    }
-    Ok(Some(crate::monero::XmrOpts {
-        wallet_rpc: wallet_rpc.to_string(),
-        login_file: login_file.to_string(),
-        daemon_rpc: daemon_rpc.to_string(),
-    }))
-}
-
-/// Shielded Zcash orders, watched through public lightwalletd servers, one
-/// `--market-zec-server` each:
-///
-/// ```text
-/// --market-zec-server https://zec-node.cakewallet.com:443 --market-zec-server https://na.zec.rocks:443
-/// ```
-///
-/// A payment counts once servers of two operators agree on it, so the list
-/// names at least two. `--market-zec-network` is `main` unless a test edge
-/// names `test` or `regtest`. Quoted in US dollars beside USDC, like Bitcoin.
-fn parse_zec(args: &[String], currency: &str) -> Result<Option<crate::zcash::ZecOpts>> {
-    let servers = args_all(args, "--market-zec-server");
-    if servers.is_empty() {
-        return Ok(None);
-    }
-    for url in &servers {
-        if !crate::stablecoin::rpc_url_ok(url) {
-            return Err(miette!(
-                "bad --market-zec-server {url:?}; expected https, or http to 127.0.0.1, with no credentials in it"
-            ));
-        }
-    }
-    let servers: Vec<String> = servers.iter().map(|s| (*s).to_string()).collect();
-    if !crate::zcash::operators_enough(&servers) {
-        return Err(miette!(
-            "--market-zec-server names servers of one operator; a payment counts only when two operators agree"
-        ));
-    }
-    let network = match arg(args, "--market-zec-network") {
-        None => crate::zcash::Network::Main,
-        Some(text) => crate::zcash::Network::parse(text).ok_or_else(|| {
-            miette!("bad --market-zec-network {text:?}; expected main, test or regtest")
-        })?,
-    };
-    if currency != "usd" {
-        return Err(miette!("--market-zec-server needs --market-currency usd"));
-    }
-    if args_all(args, "--market-usdc").is_empty() {
-        return Err(miette!("--market-zec-server needs --market-usdc"));
-    }
-    Ok(Some(crate::zcash::ZecOpts { servers, network }))
-}
 
 /// USDC settlement: one `--market-usdc` per network, each a comma list of
 /// `key=value`:
@@ -975,10 +963,10 @@ fn hardware_catalogue(args: &[String], flag: &str, currency: &str) -> Result<Opt
     };
     let catalogue =
         crate::hardware::Catalogue::load(path).map_err(|e| miette!("bad {flag}: {e}"))?;
-    if catalogue.currency != currency {
+    if *catalogue.currency() != currency {
         return Err(miette!(
             "bad {flag}: the catalogue is in {}, the market in {currency}",
-            catalogue.currency
+            catalogue.currency()
         ));
     }
     Ok(Some(path.to_string()))
@@ -1074,24 +1062,32 @@ fn parse_domains(args: &[String]) -> Result<Option<Box<DomainsOpts>>> {
             "bad --dns-check-url {doh_url:?}; expected a DNS-over-HTTPS JSON endpoint"
         ));
     }
-    Ok(Some(Box::new(DomainsOpts {
-        state_file: arg(args, "--domains-state-file")
-            .unwrap_or("/var/lib/losos-registrar/domains.json")
-            .to_string(),
-        zone_file: arg(args, "--dns-zone-file")
-            .map_or_else(|| format!("/var/lib/losos-dns/{zone}.zone"), str::to_string),
-        public_domain: arg(args, "--public-domain")
-            .unwrap_or("")
-            .trim()
-            .trim_end_matches('.')
-            .to_ascii_lowercase(),
-        zone,
-        nameservers,
-        hostmaster,
-        ipv4,
-        ipv6,
-        doh_url: doh_url.to_string(),
-    })))
+    Ok(Some(Box::new(
+        DomainsOpts::build()
+            .state_file(
+                arg(args, "--domains-state-file")
+                    .unwrap_or("/var/lib/losos-registrar/domains.json")
+                    .to_string(),
+            )
+            .zone_file(
+                arg(args, "--dns-zone-file")
+                    .map_or_else(|| format!("/var/lib/losos-dns/{zone}.zone"), str::to_string),
+            )
+            .public_domain(
+                arg(args, "--public-domain")
+                    .unwrap_or("")
+                    .trim()
+                    .trim_end_matches('.')
+                    .to_ascii_lowercase(),
+            )
+            .zone(zone)
+            .nameservers(nameservers)
+            .hostmaster(hostmaster)
+            .ipv4(ipv4)
+            .ipv6(ipv6)
+            .doh_url(doh_url.to_string())
+            .done(),
+    )))
 }
 
 /// Accept an IANA zone name, rejecting anything the edge's `date` would
@@ -1182,11 +1178,13 @@ fn parse_calls_relay(args: &[String]) -> Result<Option<crate::calls_relay::Calls
             Ok((ip(bind)?, ip(offered)?))
         })
         .collect::<Result<Vec<_>>>()?;
-    Ok(Some(crate::calls_relay::CallsRelayOpts {
-        listen,
-        media_ports,
-        addresses,
-    }))
+    Ok(Some(
+        crate::calls_relay::CallsRelayOpts::build()
+            .listen(listen)
+            .media_ports(media_ports)
+            .addresses(addresses)
+            .done(),
+    ))
 }
 
 fn parse_range(s: &str) -> Result<(u16, u16)> {

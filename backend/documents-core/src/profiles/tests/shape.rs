@@ -13,7 +13,7 @@ fn a_format_is_told_by_its_first_bytes() {
 
 #[test]
 fn each_kind_gets_its_shape_from_the_middle() {
-    let sides = |crop: Crop| (crop.left, crop.top, crop.width, crop.height);
+    let sides = |crop: Crop| (crop.left(), crop.top(), crop.width(), crop.height());
     let picture = Crop::fit(3000, 600, Kind::Picture.size());
     assert_eq!(sides(picture), (1200, 0, 600, 600));
     assert!(picture.shrinks(Kind::Picture.size()));

@@ -24,12 +24,15 @@ fn the_first_commit_says_what_the_repository_is() {
     );
     let mut eva = Sample::user(2, "Eva");
     let plain = FirstCommit::by(&eva);
-    assert_eq!((&*plain.name, &*plain.email), ("Eva", "Eva@localhost"));
-    eva.full_name = "Eva Novak".into();
-    eva.email = "eva@example.org".into();
+    assert_eq!(
+        (&**plain.name(), &**plain.email()),
+        ("Eva", "Eva@localhost")
+    );
+    eva.set_full_name("Eva Novak".into());
+    eva.set_email("eva@example.org".into());
     let full = FirstCommit::by(&eva);
     assert_eq!(
-        (&*full.name, &*full.email),
+        (&**full.name(), &**full.email()),
         ("Eva Novak", "eva@example.org")
     );
 }

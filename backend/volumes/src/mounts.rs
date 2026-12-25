@@ -19,33 +19,41 @@ use crate::share::Shares;
 use crate::writer::Writer;
 
 /// One mounted volume.
+#[derive(losos_fields::Fields)]
+#[fields(
+    get(record, writer, account, users, device, tending),
+    edit(users),
+    build
+)]
 pub(crate) struct Active {
-    pub(crate) record: Record,
-    pub(crate) writer: Arc<Writer<Relay>>,
-    pub(crate) account: String,
+    record: Record,
+    writer: Arc<Writer<Relay>>,
+    account: String,
     /// The containers using it, by Docker's id for each mount.
-    pub(crate) users: BTreeSet<String>,
-    pub(crate) device: Device,
-    pub(crate) tending: JoinHandle<()>,
+    users: BTreeSet<String>,
+    device: Device,
+    tending: JoinHandle<()>,
     /// Its disk, out of its account's share.
-    pub(crate) _share: OwnedSemaphorePermit,
+    _share: OwnedSemaphorePermit,
 }
 
 type Slot = Arc<Mutex<Option<Active>>>;
 
 /// Every volume mounted here, and where things are.
+#[derive(losos_fields::Fields)]
+#[fields(get(run, root, picking, shares, rooms))]
 pub struct Mounts {
     /// hivemind's socket for volumes.
     hive: PathBuf,
     /// Sockets and scratch files, gone after a reboot.
-    pub(crate) run: PathBuf,
+    run: PathBuf,
     /// The folder the volumes are mounted in.
-    pub(crate) root: PathBuf,
+    root: PathBuf,
     slots: Mutex<HashMap<String, Slot>>,
     /// Held while a device is picked and connected.
-    pub(crate) picking: Mutex<()>,
-    pub(crate) shares: Shares,
-    pub(crate) rooms: Rooms,
+    picking: Mutex<()>,
+    shares: Shares,
+    rooms: Rooms,
     places: Mutex<Option<(Instant, Arc<Places>)>>,
 }
 
@@ -76,7 +84,7 @@ impl Mounts {
                 return Ok(known.clone());
             }
         }
-        let fresh = Arc::new(Places::look(Hivemind(self.hive.clone())).await?);
+        let fresh = Arc::new(Places::look(Hivemind::new(self.hive.clone())).await?);
         *places = Some((Instant::now(), fresh.clone()));
         Ok(fresh)
     }
@@ -139,11 +147,11 @@ impl Mounts {
         };
         active.users.insert(user.to_string());
         *slot = Some(active);
-        tracing::info!("{name}: mounted for {}", account.name);
+        tracing::info!("{name}: mounted for {}", account.name());
         Ok(self.path(name))
     }
 
     pub(crate) fn mounted_at(&self, active: &Active) -> PathBuf {
-        self.folder(&active.record.name)
+        self.folder(active.record.name())
     }
 }

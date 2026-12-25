@@ -15,8 +15,8 @@ impl Repo {
         let done = self.export_into(store, jobs, target)?;
         out!(
             "exported {} workspace(s), {} commit(s) to git repository {}",
-            done.workspaces,
-            done.commits,
+            done.workspaces(),
+            done.commits(),
             target.display()
         );
         Ok(())

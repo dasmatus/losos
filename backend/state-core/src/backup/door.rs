@@ -6,10 +6,11 @@ use core::fmt::Write as _;
 use sha2::{Digest, Sha256};
 
 /// The backup door of one storage order, opened by the recovery code.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, losos_fields::Fields)]
+#[fields(new)]
 pub struct Door<'a> {
     /// The storage order, `ord_<hex>`.
-    pub order: &'a str,
+    order: &'a str,
 }
 
 impl Door<'_> {

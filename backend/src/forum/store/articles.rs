@@ -39,15 +39,6 @@ impl Store {
         Ok(rows)
     }
 
-    #[cfg(test)]
-    pub(crate) fn article_count(&self, author: &str) -> Result<i64> {
-        Ok(self.db().query_row(
-            "SELECT COUNT(*) FROM articles WHERE author = ?1",
-            [author],
-            |r| r.get(0),
-        )?)
-    }
-
     pub(crate) fn article(&self, author: &str, slug: &str) -> Result<Article> {
         self.db()
             .query_row(
@@ -75,7 +66,7 @@ impl Store {
         let html = Text::render(body, Flavour::Mdx)?;
         let slug = match Slug::wanted(slug)? {
             Some(slug) => slug,
-            None => self.free_slug(&who.name, &Slug::from_title(&title))?,
+            None => self.free_slug(who.name(), &Slug::from_title(&title))?,
         };
         let at = Text::now();
         let fresh = {
@@ -83,18 +74,18 @@ impl Store {
             let updated = db.execute(
                 "UPDATE articles SET title = ?3, summary = ?4, body = ?5, html = ?6, updated = ?7
                  WHERE author = ?1 AND slug = ?2",
-                params![who.name, slug, title, summary, body, html, at],
+                params![who.name(), slug, title, summary, body, html, at],
             )?;
             if updated == 0 {
                 db.execute(
                     "INSERT INTO articles (author, slug, title, summary, body, html, published)
                      VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)",
-                    params![who.name, slug, title, summary, body, html, at],
+                    params![who.name(), slug, title, summary, body, html, at],
                 )?;
             }
             updated == 0
         };
-        Ok((self.article(&who.name, &slug)?, fresh))
+        Ok((self.article(who.name(), &slug)?, fresh))
     }
 
     pub(super) fn free_slug(&self, author: &str, base: &str) -> Result<String> {
@@ -120,9 +111,12 @@ impl Store {
         Rights::change(who, author)?;
         let a = self.article(author, slug)?;
         self.db()
-            .execute("DELETE FROM articles WHERE id = ?1", [a.id])?;
+            .execute("DELETE FROM articles WHERE id = ?1", [a.id()])?;
         Ok(a)
     }
 
     // ── ActivityPub followers and deliveries ─────────────────────────────
 }
+
+#[cfg(test)]
+mod counted;

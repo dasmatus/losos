@@ -20,9 +20,10 @@ struct Passed {
     said: Value,
 }
 
-#[derive(Clone)]
+#[derive(Clone, losos_fields::Fields)]
+#[fields(get(base))]
 pub(crate) struct Passing {
-    pub(crate) base: String,
+    base: String,
     behind: String,
     client: reqwest::Client,
     passed: Arc<Mutex<Vec<Passed>>>,
@@ -33,8 +34,8 @@ impl Passing {
         let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
         let front = Passing {
             base: format!("http://{}", listener.local_addr().unwrap()),
-            behind: edge.base.clone(),
-            client: edge.client.clone(),
+            behind: edge.base().clone(),
+            client: edge.client().clone(),
             passed: Arc::default(),
         };
         let routes = Router::new()

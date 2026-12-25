@@ -7,7 +7,9 @@ use alloc::vec::Vec;
 use super::Bound;
 
 /// A piece of a card's text.
-pub(super) struct Text<'a>(pub(super) &'a str);
+#[derive(losos_fields::Fields)]
+#[fields(names(value), new)]
+pub(super) struct Text<'a>(&'a str);
 
 impl<'a> Text<'a> {
     /// Split on `at` outside double quotes.

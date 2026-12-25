@@ -11,25 +11,29 @@ use tokio::sync::oneshot;
 impl Caller {
     /// The SFU opens the call to the invite, then the edge makes the link.
     pub(super) async fn invite(&self, asked: CreateInvite) -> Result<Value, Refused> {
-        let edge = self.state.edge.clone().ok_or(Refusal::NoEdge)?;
-        let call = CallId::parse(&asked.call)?;
+        let edge = self.state().edge.clone().ok_or(Refusal::NoEdge)?;
+        let call = CallId::parse(asked.call())?;
         let invite = Minted::hex().ok_or_else(Self::stopping)?;
         let (reply, answer) = oneshot::channel();
         let open = Command::Invite {
             call: call.clone(),
-            pid: asked.pid,
-            user: self.user.clone(),
+            pid: asked.into_pid(),
+            user: self.user().clone(),
             invite: invite.clone(),
             reply,
         };
-        let sent = self.state.commands.send(open).await;
+        let sent = self.state().commands.send(open).await;
         sent.map_err(|_| Self::stopping())?;
         answer.await.map_err(|_| Self::stopping())??;
-        let url = edge.link(&call.0, &invite).await.map_err(|why| {
+        let url = edge.link(call.value(), &invite).await.map_err(|why| {
             tracing::warn!("the edge made no guest link: {why}");
             Refusal::NoEdge
         })?;
-        tracing::info!("{} made a guest link for call {}", self.user, call.0);
+        tracing::info!(
+            "{} made a guest link for call {}",
+            self.user(),
+            call.value()
+        );
         Ok(json!({ "url": url }))
     }
 }

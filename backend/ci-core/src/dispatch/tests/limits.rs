@@ -25,9 +25,7 @@ fn runs_are_kept_for_thirty_days() {
 
 #[test]
 fn a_computer_has_a_day_to_ask_and_two_minutes_to_report() {
-    let wait = DesktopWait {
-        computer: "reception",
-    };
+    let wait = DesktopWait::new("reception");
     assert_eq!(wait.unasked(86_400), None);
     assert_eq!(
         wait.unasked(86_401).unwrap(),

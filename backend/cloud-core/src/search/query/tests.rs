@@ -1,3 +1,4 @@
+use super::super::value::Row;
 use super::*;
 use std::borrow::ToOwned;
 use std::vec;
@@ -9,27 +10,27 @@ impl Searched for Row<'_> {
 }
 
 fn row(name: &'static str, kind: &'static str, mtime: i64) -> Row<'static> {
-    Row {
-        id: mtime,
-        name,
-        parent: Some("Photos"),
-        mime: kind,
-        dir: false,
-        size: 10,
-        mtime,
-        favorite: false,
-    }
+    Row::build()
+        .id(mtime)
+        .name(name)
+        .parent(Some("Photos"))
+        .mime(kind)
+        .dir(false)
+        .size(10)
+        .mtime(mtime)
+        .favorite(false)
+        .done()
 }
 
 fn holding(local: &str, children: Vec<Element>) -> Element {
     let mut element = Element::new(Namespace::Dav.name(local));
-    element.children = children;
+    element.set_children(children);
     element
 }
 
 fn text(local: &str, text: &str) -> Element {
     let mut element = holding(local, Vec::new());
-    element.text = text.into();
+    element.set_text(text.into());
     element
 }
 
@@ -82,7 +83,7 @@ fn media_come_newest_first_up_to_the_limit() {
         ],
         |_| None,
     );
-    let names: Vec<&str> = hits.iter().map(|hit| hit.name).collect();
+    let names: Vec<&str> = hits.iter().map(Row::name).collect();
     assert_eq!(names, ["b.mp4", "a.jpg"]);
 }
 
@@ -100,8 +101,8 @@ fn depth_one_stays_in_the_folder_itself() {
     query.depth_one = true;
     query.cond = None;
     let mut below = row("e.jpg", "image/jpeg", 600);
-    below.parent = Some("Photos/2026");
+    below.set_parent(Some("Photos/2026"));
     let hits = query.run(vec![below, row("a.jpg", "image/jpeg", 300)], |_| None);
     assert_eq!(hits.len(), 1);
-    assert_eq!(hits[0].name, "a.jpg");
+    assert_eq!(hits[0].name(), "a.jpg");
 }

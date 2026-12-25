@@ -92,10 +92,7 @@ fn if_match_guards_an_overwrite() {
         "alice",
         "f.txt",
         temp,
-        Commit {
-            if_match: Some("nope"),
-            ..Commit::default()
-        },
+        Commit::default().with_if_match(Some("nope")),
     );
     assert!(matches!(r, Err(StoreError::Precondition)));
     let temp = s.temp_file("alice").unwrap();
@@ -103,10 +100,7 @@ fn if_match_guards_an_overwrite() {
         "alice",
         "f.txt",
         temp,
-        Commit {
-            if_match: Some(&e.etag),
-            ..Commit::default()
-        },
+        Commit::default().with_if_match(Some(&e.etag)),
     );
     assert!(r.is_ok());
     let temp = s.temp_file("alice").unwrap();
@@ -114,10 +108,7 @@ fn if_match_guards_an_overwrite() {
         "alice",
         "f.txt",
         temp,
-        Commit {
-            if_none_match_any: true,
-            ..Commit::default()
-        },
+        Commit::default().with_if_none_match_any(true),
     );
     assert!(matches!(r, Err(StoreError::Precondition)));
 }
@@ -126,13 +117,6 @@ fn if_match_guards_an_overwrite() {
 fn a_write_into_a_missing_folder_is_a_conflict() {
     let (_d, s) = store();
     let temp = s.temp_file("alice").unwrap();
-    let r = s.commit_file(
-        "alice",
-        "nope/f.txt",
-        temp,
-        Commit {
-            ..Commit::default()
-        },
-    );
+    let r = s.commit_file("alice", "nope/f.txt", temp, Commit::default());
     assert!(matches!(r, Err(StoreError::Conflict)));
 }

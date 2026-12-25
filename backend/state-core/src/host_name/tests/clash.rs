@@ -6,11 +6,11 @@ use crate::overrides::Overrides;
 use alloc::string::{String, ToString};
 
 fn lan(running: &str, published: &str) -> Sighting {
-    Sighting {
-        running: running.to_string(),
-        published: Some(published.to_string()),
-        refused: None,
-    }
+    Sighting::build()
+        .running(running.to_string())
+        .published(Some(published.to_string()))
+        .refused(None)
+        .done()
 }
 
 fn verdict(written: &str, running: &str, state: &State, now: u64) -> Verdict {
@@ -24,10 +24,12 @@ fn a_clash_is_a_suffixed_lan_name_or_a_refused_edge_name() {
     assert!(!lan("calm-losos", "calm-losos").clashes());
     assert!(!lan("calm-losos", "").clashes());
     assert!(lan("calm-losos", "calm-losos3").clashes());
-    let edge = |refused: &str| Sighting {
-        running: "calm-losos".to_string(),
-        published: None,
-        refused: Some(refused.to_string()),
+    let edge = |refused: &str| {
+        Sighting::build()
+            .running("calm-losos".to_string())
+            .published(None)
+            .refused(Some(refused.to_string()))
+            .done()
     };
     assert!(edge("calm-losos.losos.cfd").clashes());
     assert!(edge("calm-losos").clashes());
@@ -38,8 +40,8 @@ fn a_clash_is_a_suffixed_lan_name_or_a_refused_edge_name() {
 #[test]
 fn files_are_read_trimmed_and_a_blank_refusal_is_none() {
     let seen = Sighting::read(Some("calm-losos\n"), None, Some(" calm-losos.losos.cfd\n"));
-    assert_eq!(seen.running, "calm-losos");
-    assert_eq!(seen.refused.as_deref(), Some("calm-losos.losos.cfd"));
+    assert_eq!(*seen.running(), "calm-losos");
+    assert_eq!(seen.refused().as_deref(), Some("calm-losos.losos.cfd"));
     assert_eq!(Sighting::read(None, None, Some(" \n")), Sighting::default());
     assert_eq!(Sighting::read(None, None, None), Sighting::default());
 }
@@ -50,7 +52,7 @@ fn a_picked_name_that_clashes_is_given_up_at_most_once_a_day() {
     let mut state = State::default();
     let at = |state: &State, now| verdict("calm-losos", "calm-losos", state, now);
     assert_eq!(at(&state, 100_000), Verdict::Redraw(calm.clone()));
-    state.host_name_redrawn_at = Some(100_000);
+    state.set_host_name_redrawn_at(Some(100_000));
     assert_eq!(at(&state, 90_000), Verdict::TooSoon(calm.clone()));
     assert_eq!(at(&state, 186_399), Verdict::TooSoon(calm.clone()));
     assert_eq!(at(&state, 186_400), Verdict::Redraw(calm));
@@ -58,10 +60,7 @@ fn a_picked_name_that_clashes_is_given_up_at_most_once_a_day() {
 
 #[test]
 fn a_chosen_stock_typed_pending_or_unclashing_name_is_kept() {
-    let chosen = State {
-        host_name_chosen: true,
-        ..State::default()
-    };
+    let chosen = State::default().with_host_name_chosen(true);
     assert_eq!(
         verdict("calm-losos", "calm-losos", &chosen, 0),
         Verdict::Keep
@@ -89,15 +88,14 @@ fn a_box_that_is_rebuilding_keeps_its_name_until_it_is_done() {
         (RebuildState::Building, Verdict::Keep),
         (RebuildState::Failed, Verdict::Redraw(calm)),
     ] {
-        let state = State {
-            rebuild: Some(Rebuild {
-                job: "1".to_string(),
-                state: rebuild,
-                progress: 0,
-                message: String::new(),
-            }),
-            ..State::default()
-        };
+        let state = State::default().with_rebuild(Some(
+            Rebuild::build()
+                .job("1".to_string())
+                .state(rebuild)
+                .progress(0)
+                .message(String::new())
+                .done(),
+        ));
         assert_eq!(verdict("calm-losos", "calm-losos", &state, 0), expected);
     }
 }
@@ -106,11 +104,8 @@ fn a_box_that_is_rebuilding_keeps_its_name_until_it_is_done() {
 fn a_rename_names_both_boxes_to_the_owner() {
     let calm = HostName("calm-losos".to_string());
     let drawn = Rename::draw(calm.clone(), 7);
-    assert_eq!(drawn.to, calm.pick_besides(7));
-    let rename = Rename {
-        from: calm,
-        to: HostName("quiet-losos".to_string()),
-    };
+    assert_eq!(*drawn.to(), calm.pick_besides(7));
+    let rename = Rename::new(calm, HostName("quiet-losos".to_string()));
     assert_eq!(
         rename.message(),
         "another box holds calm-losos: this box is now quiet-losos (quiet-losos.local), rebuild started"

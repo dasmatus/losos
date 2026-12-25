@@ -32,14 +32,14 @@ impl Desktop {
 
     /// The desktop's layout, less what its compositor has no use for.
     fn allowed(layout: &str, said: Compositor) -> Titlebar {
-        if !said.buttons {
+        if !said.buttons() {
             return Titlebar::default();
         }
         let mut bar = Titlebar::laid_out(layout);
         for side in [&mut bar.left, &mut bar.right] {
             side.retain(|name| match name.as_str() {
-                "minimize" => said.minimize,
-                "maximize" => said.maximize,
+                "minimize" => said.minimize(),
+                "maximize" => said.maximize(),
                 _ => true,
             });
         }

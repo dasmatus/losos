@@ -9,24 +9,25 @@ use alloc::vec::Vec;
 use serde::{Deserialize, Serialize};
 
 /// How an event repeats, as the page sets it.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, losos_fields::Fields)]
+#[fields(get(days), build)]
 #[serde(rename_all = "camelCase")]
 pub struct Repeat {
-    pub freq: Freq,
+    freq: Freq,
     #[serde(default = "Repeat::every")]
-    pub interval: i64,
+    interval: i64,
     /// The last day, `2026-12-31`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub until: Option<String>,
+    until: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub count: Option<i64>,
+    count: Option<i64>,
     /// `MO`, `TU`, …: the days of the week, for a weekly repeat.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
-    pub days: Vec<String>,
+    days: Vec<String>,
     /// The event's zone's offset from UTC on the last day, in minutes
     /// east, which the page knows and the box does not: UNTIL is UTC.
     #[serde(default, skip_serializing)]
-    pub offset: i64,
+    offset: i64,
 }
 
 impl Repeat {
@@ -38,28 +39,25 @@ impl Repeat {
     /// The repeat of a rule, where the page's fields can say it.
     #[must_use]
     pub fn of(rule: &Rule) -> Option<Repeat> {
-        let plain_days = rule.by_day.iter().all(|(ordinal, _)| *ordinal == 0);
-        if !rule.by_month_day.is_empty()
-            || !rule.by_month.is_empty()
-            || !rule.by_set_pos.is_empty()
+        let plain_days = rule.by_day().iter().all(|(ordinal, _)| *ordinal == 0);
+        if !rule.by_month_day().is_empty()
+            || !rule.by_month().is_empty()
+            || !rule.by_set_pos().is_empty()
             || !plain_days
-            || (rule.freq != Freq::Weekly && !rule.by_day.is_empty())
+            || (rule.freq() != Freq::Weekly && !rule.by_day().is_empty())
         {
             return None;
         }
         Some(Repeat {
-            freq: rule.freq,
-            interval: rule.interval,
-            until: rule.until.as_ref().map(|until| {
-                Time {
-                    at: until.at,
-                    zone: Zone::Date,
-                }
-                .local()
-            }),
-            count: rule.count,
+            freq: rule.freq(),
+            interval: rule.interval(),
+            until: rule
+                .until()
+                .as_ref()
+                .map(|until| Time::new(until.at(), Zone::Date).local()),
+            count: rule.count(),
             days: rule
-                .by_day
+                .by_day()
                 .iter()
                 .map(|(_, day)| Rule::day_name(*day).to_owned())
                 .collect(),
@@ -75,20 +73,14 @@ impl Repeat {
         let day = Time::from_page(last, None)
             .filter(Time::is_date)
             .ok_or("the repeat's last day is not a date")?;
-        let end = day.at + 86_399;
-        Ok(Some(match &start.zone {
+        let end = day.at() + 86_399;
+        Ok(Some(match start.zone() {
             Zone::Date => day,
-            Zone::Utc | Zone::Floating => Time {
-                at: end,
-                zone: start.zone.clone(),
-            },
+            Zone::Utc | Zone::Floating => Time::new(end, start.zone().clone()),
             // A zoned wall clock's UNTIL is UTC (RFC 5545): the end of the
             // last day there, kept on that day in UTC too, which is how it
             // is read back (`Rule::past_until`).
-            Zone::Tz(_) => Time {
-                at: end - self.offset.clamp(0, 14 * 60) * 60,
-                zone: Zone::Utc,
-            },
+            Zone::Tz(_) => Time::new(end - self.offset.clamp(0, 14 * 60) * 60, Zone::Utc),
         }))
     }
 
@@ -107,15 +99,15 @@ impl Repeat {
         if self.freq != Freq::Weekly {
             by_day.clear();
         }
-        Ok(Rule {
-            freq: self.freq,
-            interval: self.interval,
-            count: self.count.filter(|count| (1..=10_000).contains(count)),
-            until,
-            by_day,
-            by_month_day: Vec::new(),
-            by_month: Vec::new(),
-            by_set_pos: Vec::new(),
-        })
+        Ok(Rule::build()
+            .freq(self.freq)
+            .interval(self.interval)
+            .count(self.count.filter(|count| (1..=10_000).contains(count)))
+            .until(until)
+            .by_day(by_day)
+            .by_month_day(Vec::new())
+            .by_month(Vec::new())
+            .by_set_pos(Vec::new())
+            .done())
     }
 }

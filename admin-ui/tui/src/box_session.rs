@@ -106,9 +106,9 @@ impl BoxLink {
             .map_err(|_| self.ended())?;
             store(&vault, &self.url, &granted)?;
             Held {
-                access_token: granted.access_token,
-                refresh_token: granted.refresh_token,
-                expires_at: granted.expires_at,
+                access_token: granted.access_token().clone(),
+                refresh_token: granted.refresh_token().clone(),
+                expires_at: granted.expires_at(),
                 tls_pin: kept.tls_pin,
             }
         };
@@ -151,10 +151,10 @@ fn clone_held(h: &Held) -> Held {
 
 fn held_of(record: &HostRecord) -> Option<Held> {
     Some(Held {
-        access_token: record.access_token.clone()?,
-        refresh_token: record.refresh_token.clone()?,
-        expires_at: record.expires_at?,
-        tls_pin: record.tls_pin.clone(),
+        access_token: record.access_token().clone()?,
+        refresh_token: record.refresh_token().clone()?,
+        expires_at: record.expires_at()?,
+        tls_pin: record.tls_pin().clone(),
     })
 }
 
@@ -162,9 +162,9 @@ fn store(vault: &Vault, url: &str, granted: &Granted) -> Result<()> {
     let mut record = vault
         .get_host(url)?
         .ok_or_else(|| Problem::new("losos::host", tr!("tui.host.unknown", url = url)))?;
-    record.access_token = Some(granted.access_token.clone());
-    record.refresh_token = Some(granted.refresh_token.clone());
-    record.expires_at = Some(granted.expires_at);
+    record.set_access_token(Some(granted.access_token().clone()));
+    record.set_refresh_token(Some(granted.refresh_token().clone()));
+    record.set_expires_at(Some(granted.expires_at()));
     vault.put_host(&record)
 }
 
@@ -172,16 +172,17 @@ impl Transport for BoxLink {
     fn request(&self, method: &str, path: &str, body: Value) -> Result<Answer> {
         let held = self.current(false)?;
         let mut response = self.send(&held, method, path, &body)?;
-        if response.status == 401 {
+        if response.status() == 401 {
             let held = self.current(true)?;
             response = self.send(&held, method, path, &body)?;
         }
-        let parsed = serde_json::from_str(&response.body).unwrap_or(Value::String(response.body));
-        Ok(Answer {
-            status: response.status,
-            body: parsed,
+        let parsed =
+            serde_json::from_str(response.body()).unwrap_or(Value::String(response.body().clone()));
+        Ok(Answer::build()
+            .status(response.status())
+            .body(parsed)
             // The certificate pin checked the peer. There is no envelope.
-            sealed: true,
-        })
+            .sealed(true)
+            .done())
     }
 }

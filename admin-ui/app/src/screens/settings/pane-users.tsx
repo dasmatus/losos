@@ -26,7 +26,7 @@ import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select"
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { Spinner } from "@/components/ui/progress";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { sharedApp, type CustomRole, type LoginRules, type PeopleResponse, type PersonEntry, type Role } from "@/lib/api";
+import { sharedApp, type CustomRole, type LoginRules, type PeopleResponse, type PersonEntry, type Role, useMe } from "@/lib/api";
 import { paneHref } from "@/lib/routes";
 import { cn } from "@/lib/utils";
 import { Link } from "react-router-dom";
@@ -234,6 +234,7 @@ function PeopleSection({
   disabled: boolean;
 }) {
   const t = useT();
+  useMe(); // what the person may use decides what is drawn
   const sectionName = useSectionName();
   const [editing, setEditing] = React.useState<PersonEntry | null>(null);
   const [resetting, setResetting] = React.useState<PersonEntry | null>(null);
@@ -244,7 +245,6 @@ function PeopleSection({
   const bodyId = React.useId();
   const resetTitleId = React.useId();
   const resetBodyId = React.useId();
-
   return (
     <PaneSection data-testid="users-people" title={t("users.list.title")}>
       <Group>

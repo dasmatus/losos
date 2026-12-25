@@ -3,6 +3,8 @@
 //! the `shared` user. [`Host`] runs the steps as plain processes in the
 //! job's directory, for the tests and for a box without Podman.
 
+mod dirs;
+
 pub use losos_ci_core::runner::sandbox::{Exec, Exit, Inside, Limits};
 
 use anyhow::Context;
@@ -13,32 +15,16 @@ use std::sync::mpsc;
 use std::time::{Duration, Instant};
 
 /// The job's directories on the host. Each is mounted into the sandbox.
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, losos_fields::Fields)]
+#[fields(get)]
 pub struct Dirs {
-    pub root: PathBuf,
-    pub workspace: PathBuf,
-    pub temp: PathBuf,
-    pub actions: PathBuf,
-    pub home: PathBuf,
+    root: PathBuf,
+    workspace: PathBuf,
+    temp: PathBuf,
+    actions: PathBuf,
+    home: PathBuf,
     /// The run's artifacts so far, for `actions/download-artifact`.
-    pub artifacts: PathBuf,
-}
-
-impl Dirs {
-    pub(crate) fn new(root: &Path) -> std::io::Result<Dirs> {
-        let d = Dirs {
-            root: root.to_path_buf(),
-            workspace: root.join("workspace"),
-            temp: root.join("temp"),
-            actions: root.join("actions"),
-            home: root.join("home"),
-            artifacts: root.join("artifacts"),
-        };
-        for p in [&d.workspace, &d.temp, &d.actions, &d.home, &d.artifacts] {
-            std::fs::create_dir_all(p)?;
-        }
-        Ok(d)
-    }
+    artifacts: PathBuf,
 }
 
 pub trait Sandbox {
@@ -158,12 +144,12 @@ impl Host {
     pub(crate) fn new(dirs: &Dirs) -> Host {
         let s = |p: &Path| p.to_string_lossy().into_owned();
         Host {
-            inside: Inside {
-                workspace: s(&dirs.workspace),
-                temp: s(&dirs.temp),
-                actions: s(&dirs.actions),
-                home: s(&dirs.home),
-            },
+            inside: Inside::build()
+                .workspace(s(&dirs.workspace))
+                .temp(s(&dirs.temp))
+                .actions(s(&dirs.actions))
+                .home(s(&dirs.home))
+                .done(),
         }
     }
 }
@@ -187,10 +173,13 @@ impl Sandbox for Host {
         stop: &dyn Fn() -> bool,
         out: &mut dyn FnMut(&str),
     ) -> anyhow::Result<Exit> {
-        let (program, args) = e.argv.split_first().context("nothing to run")?;
+        let (program, args) = e.argv().split_first().context("nothing to run")?;
         let mut cmd = Command::new(program);
-        cmd.args(args).env_clear().envs(e.env).current_dir(e.cwd);
-        stream(cmd, e.timeout, stop, out)
+        cmd.args(args)
+            .env_clear()
+            .envs(e.env())
+            .current_dir(e.cwd());
+        stream(cmd, e.timeout(), stop, out)
     }
 
     fn run_image(

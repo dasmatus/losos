@@ -66,22 +66,42 @@ impl JobState {
 }
 
 /// One review in the queue, with how far it got.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, losos_fields::Fields)]
+#[fields(
+    get(
+        id,
+        repo_id,
+        issue_id,
+        head,
+        since,
+        files_total,
+        files_done,
+        comments,
+        review_id,
+        error,
+        started,
+        finished
+    ),
+    copy(reason, state),
+    set(state, started),
+    edit(state),
+    build
+)]
 #[serde(rename_all = "camelCase")]
 pub struct Job {
-    pub id: i64,
-    pub repo_id: i64,
-    pub issue_id: i64,
-    pub head: String,
-    pub since: Option<String>,
-    pub reason: Reason,
-    pub state: JobState,
-    pub files_total: i64,
-    pub files_done: i64,
-    pub comments: i64,
-    pub review_id: Option<i64>,
-    pub error: Option<String>,
-    pub created: String,
-    pub started: Option<String>,
-    pub finished: Option<String>,
+    id: i64,
+    repo_id: i64,
+    issue_id: i64,
+    head: String,
+    since: Option<String>,
+    reason: Reason,
+    state: JobState,
+    files_total: i64,
+    files_done: i64,
+    comments: i64,
+    review_id: Option<i64>,
+    error: Option<String>,
+    created: String,
+    started: Option<String>,
+    finished: Option<String>,
 }

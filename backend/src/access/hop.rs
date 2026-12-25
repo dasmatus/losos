@@ -20,23 +20,27 @@ enum Limit {
 /// Who a [`Hop::send`] call reaches and goes as: the daemon's port, the
 /// admin token (none for a public route), the caller's address and the
 /// person it acts for.
+#[derive(losos_fields::Fields)]
+#[fields(build)]
 pub(crate) struct Hop<'a> {
-    pub(crate) port: u16,
-    pub(crate) admin_token: Option<&'a str>,
-    pub(crate) remote: &'a str,
-    pub(crate) person: Option<&'a str>,
+    port: u16,
+    admin_token: Option<&'a str>,
+    remote: &'a str,
+    person: Option<&'a str>,
     /// Headers of the caller's own request that say who they are, passed on.
-    pub(crate) passed: &'a [(String, String)],
+    passed: &'a [(String, String)],
     /// A terminal's call: the inner request says so (`x-losos-terminal`).
-    pub(crate) terminal: bool,
+    terminal: bool,
 }
 
 /// The request a [`Hop::send`] call makes.
+#[derive(losos_fields::Fields)]
+#[fields(build)]
 pub(crate) struct RawCall<'a> {
-    pub(crate) method: &'a str,
-    pub(crate) path: &'a str,
-    pub(crate) content_type: Option<&'a str>,
-    pub(crate) payload: &'a [u8],
+    method: &'a str,
+    path: &'a str,
+    content_type: Option<&'a str>,
+    payload: &'a [u8],
 }
 
 impl Hop<'_> {

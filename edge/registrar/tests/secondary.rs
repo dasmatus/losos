@@ -6,12 +6,15 @@
 //! a `/register` call against whichever gateway it uses.
 
 pub mod common;
+#[path = "secondary/gateway.rs"]
+mod gateway;
 
+use gateway::gateway;
 use std::time::Duration;
 
 use common::{Edge, TempDir, TenantSpec, GOOD_TOKEN, OTHER_TOKEN};
 use losos_registrar::opts::ServeOpts;
-use losos_registrar::secondary::{self, SecondaryOpts};
+use losos_registrar::secondary::{self};
 use serde_json::{json, Value};
 
 const ZONE: &str = "acme.losos.cfd";
@@ -26,57 +29,8 @@ async fn listener() -> (tokio::net::TcpListener, String) {
     (l, url)
 }
 
-/// A gateway: open enrolment, an uplink to `hub` under the site's tenant
-/// row, and the cluster file naming it `member` of `office` with `peers`.
-fn gateway(
-    hub: String,
-    self_url: String,
-    member: &'static str,
-    peers: Vec<String>,
-) -> impl FnOnce(&mut ServeOpts, &TempDir) + Send + 'static {
-    move |opts, dir| {
-        opts.enrol_dir = Some(dir.path_str("enrolled"));
-        std::fs::write(dir.join("uplink.token"), SITE_TOKEN).unwrap();
-        std::fs::write(dir.join("hub.pin"), HUB_PIN).unwrap();
-        std::fs::write(
-            dir.join("uplink.json"),
-            serde_json::to_vec(&json!({
-                "registrar_url": hub,
-                "tunnel_endpoint": "hub.losos.cfd:2333",
-                "id": "acme",
-                "token_file": dir.path_str("uplink.token"),
-                "pin_file": dir.path_str("hub.pin"),
-            }))
-            .unwrap(),
-        )
-        .unwrap();
-        opts.uplink = Some(losos_registrar::relay::UplinkOpts {
-            file: dir.path_str("uplink.json"),
-            tunnel_config: dir.path_str("uplink-tunnel.json"),
-            interval: Duration::from_millis(100),
-        });
-        std::fs::write(
-            dir.join("cluster.json"),
-            serde_json::to_vec(&json!({
-                "name": "office",
-                "member": member,
-                "secret": SECRET,
-                "peers": peers,
-            }))
-            .unwrap(),
-        )
-        .unwrap();
-        opts.secondary = Some(SecondaryOpts {
-            file: dir.path_str("cluster.json"),
-            self_url,
-            self_tunnel: format!("{member}.local:2333"),
-            interval: Duration::from_millis(100),
-        });
-    }
-}
-
 async fn info(edge: &Edge) -> Value {
-    reqwest::get(format!("{}/cluster/secondary", edge.base))
+    reqwest::get(format!("{}/cluster/secondary", edge.base()))
         .await
         .unwrap()
         .json()
@@ -85,11 +39,11 @@ async fn info(edge: &Edge) -> Value {
 }
 
 fn uplink(edge: &Edge) -> String {
-    std::fs::read_to_string(edge.dir.join("uplink-tunnel.json")).unwrap_or_default()
+    std::fs::read_to_string(edge.dir().join("uplink-tunnel.json")).unwrap_or_default()
 }
 
 fn enrolled(edge: &Edge) -> Value {
-    std::fs::read_to_string(edge.dir.join("enrolled/tenants.json"))
+    std::fs::read_to_string(edge.dir().join("enrolled/tenants.json"))
         .map_or(Value::Null, |t| serde_json::from_str(&t).unwrap())
 }
 
@@ -152,14 +106,19 @@ async fn two_gateways_share_their_boxes_and_one_relays_each() {
         "sec-gw-a",
         &[],
         la,
-        gateway(hub.base.clone(), url_a.clone(), "gw-a", vec![]),
+        gateway(hub.base().clone(), url_a.clone(), "gw-a", vec![]),
     )
     .await;
     let gw_b = Edge::start_custom_on(
         "sec-gw-b",
         &[],
         lb,
-        gateway(hub.base.clone(), url_b.clone(), "gw-b", vec![url_a.clone()]),
+        gateway(
+            hub.base().clone(),
+            url_b.clone(),
+            "gw-b",
+            vec![url_a.clone()],
+        ),
     )
     .await;
 
@@ -177,7 +136,7 @@ async fn two_gateways_share_their_boxes_and_one_relays_each() {
         "{}",
         enrolled(&gw_b)
     );
-    let learned = std::fs::read_to_string(gw_b.dir.join("enrolled/box1.token")).unwrap();
+    let learned = std::fs::read_to_string(gw_b.dir().join("enrolled/box1.token")).unwrap();
     assert_eq!(learned.trim(), GOOD_TOKEN);
 
     // gw-a heard it, so gw-a alone relays it.
@@ -233,7 +192,7 @@ async fn two_gateways_share_their_boxes_and_one_relays_each() {
     }))
     .unwrap();
     let r = reqwest::Client::new()
-        .post(format!("{}{}", gw_a.base, secondary::SYNC_ROUTE))
+        .post(format!("{}{}", gw_a.base(), secondary::SYNC_ROUTE))
         .header(
             secondary::MAC_HEADER,
             secondary::mac(&"f".repeat(64), &body),
@@ -255,7 +214,7 @@ async fn two_gateways_share_their_boxes_and_one_relays_each() {
 #[tokio::test]
 async fn an_enrolled_box_may_join_the_mesh_of_its_secondary_cluster() {
     let lone = Edge::start_custom("sec-lone", &[], |opts, dir| {
-        opts.enrol_dir = Some(dir.path_str("enrolled"));
+        opts.set_enrol_dir(Some(dir.path_str("enrolled")));
     })
     .await;
     let (status, _) = lone.register("box1", "box1.local", GOOD_TOKEN).await;
@@ -270,7 +229,7 @@ async fn an_enrolled_box_may_join_the_mesh_of_its_secondary_cluster() {
         "sec-member",
         &[],
         l,
-        gateway(hub.base.clone(), url, "gw-a", vec![]),
+        gateway(hub.base().clone(), url, "gw-a", vec![]),
     )
     .await;
     let (status, _) = gw.register("box1", "box1.acme.losos.cfd", GOOD_TOKEN).await;
@@ -296,7 +255,7 @@ fn pin_of(cluster: &str) -> String {
 }
 
 fn main_cluster(edge: &Edge) -> Value {
-    std::fs::read_to_string(edge.dir.join("main-cluster.json"))
+    std::fs::read_to_string(edge.dir().join("main-cluster.json"))
         .map_or(Value::Null, |t| serde_json::from_str(&t).unwrap())
 }
 
@@ -319,10 +278,10 @@ async fn a_gateway_leaves_a_banned_official_cluster() {
     // fetches afresh.
     let official = |cluster: &'static str, peers: Vec<losos_registrar::official::OfficialPeer>| {
         move |opts: &mut ServeOpts, dir: &TempDir| {
-            opts.official_cluster = Some(cluster.to_string());
-            opts.official_peers = peers;
+            opts.set_official_cluster(Some(cluster.to_string()));
+            opts.set_official_peers(peers);
             std::fs::write(dir.join("tunnel.pin"), pin_of(cluster)).unwrap();
-            opts.tunnel_pin_file = Some(dir.path_str("tunnel.pin"));
+            opts.set_tunnel_pin_file(Some(dir.path_str("tunnel.pin")));
         }
     };
     let hub_eu =
@@ -334,10 +293,10 @@ async fn a_gateway_leaves_a_banned_official_cluster() {
     assert_eq!(i["officials"][1]["cluster"], "us", "{i}");
 
     let (lg, url_g) = listener().await;
-    let eu_base = hub_eu.base.clone();
+    let eu_base = hub_eu.base().clone();
     let gw = Edge::start_custom_on("ban-gw", &[], lg, move |opts, dir| {
         gateway(eu_base, url_g, "gw-a", vec![])(opts, dir);
-        opts.bans_file = Some(dir.path_str("bans.json"));
+        opts.set_bans_file(Some(dir.path_str("bans.json")));
     })
     .await;
     let (status, body) = gw.register("box1", "box1.acme.losos.cfd", GOOD_TOKEN).await;
@@ -351,17 +310,17 @@ async fn a_gateway_leaves_a_banned_official_cluster() {
     );
     // A ban on one edge of the other cluster moves nothing.
     std::fs::write(
-        gw.dir.join("bans.json"),
-        format!(r#"{{"edges":["{}"]}}"#, hub_us.base),
+        gw.dir().join("bans.json"),
+        format!(r#"{{"edges":["{}"]}}"#, hub_us.base()),
     )
     .unwrap();
     tokio::time::sleep(Duration::from_millis(500)).await;
-    assert!(std::fs::read_to_string(gw.dir.join("uplink.json"))
+    assert!(std::fs::read_to_string(gw.dir().join("uplink.json"))
         .unwrap()
-        .contains(&hub_eu.base));
+        .contains(hub_eu.base()));
 
     // The eu cluster banned: the uplink moves to us, by itself.
-    std::fs::write(gw.dir.join("bans.json"), r#"{"clusters":["eu"]}"#).unwrap();
+    std::fs::write(gw.dir().join("bans.json"), r#"{"clusters":["eu"]}"#).unwrap();
     assert!(
         hub_us
             .wait_for(|| hub_us
@@ -371,8 +330,8 @@ async fn a_gateway_leaves_a_banned_official_cluster() {
         "{}",
         uplink(&gw)
     );
-    let file = std::fs::read_to_string(gw.dir.join("uplink.json")).unwrap();
-    assert!(file.contains(&hub_us.base), "{file}");
+    let file = std::fs::read_to_string(gw.dir().join("uplink.json")).unwrap();
+    assert!(file.contains(hub_us.base()), "{file}");
     assert!(file.contains("127.0.0.1:2334"), "{file}");
     // The hub takes the route on the gateway's `/relay`, and the gateway
     // writes its tunnel file only after fetching the new hub's pin, so the

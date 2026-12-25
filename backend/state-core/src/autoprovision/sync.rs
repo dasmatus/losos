@@ -4,33 +4,35 @@ use alloc::string::String;
 use serde::{Deserialize, Serialize};
 
 /// What the box recorded the last time it and the mesh agreed.
-#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize, losos_fields::Fields)]
+#[fields(get(sha, pushed_at, at), with, build)]
 #[serde(rename_all = "camelCase", default)]
 pub struct Mark {
     /// The signed copy the mark corresponds to.
-    pub sha: String,
+    sha: String,
     /// This box's own overrides.nix text at that moment.
-    pub text: String,
+    text: String,
     /// Seconds since the epoch, this box's own last push. `None`: the mark is
     /// a take, or was recorded before pushes were counted.
     #[serde(default)]
-    pub pushed_at: Option<i64>,
+    pushed_at: Option<i64>,
     /// The signed time of the configuration the mark records, taken or
     /// pushed: a take signed earlier is a rollback and refused. `None` on a
     /// mark from before signatures.
     #[serde(default)]
-    pub at: Option<i64>,
+    at: Option<i64>,
 }
 
 /// The mesh's newest signed copy.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, losos_fields::Fields)]
+#[fields(get(text), with(text), build)]
 pub struct SignedCopy<'a> {
     /// Its settings.
-    pub text: &'a str,
+    text: &'a str,
     /// Its digest.
-    pub sha: &'a str,
+    sha: &'a str,
     /// When it was signed, in seconds since the epoch.
-    pub at: i64,
+    at: i64,
 }
 
 /// What one look at the mesh asks for.

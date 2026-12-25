@@ -4,10 +4,11 @@ use alloc::format;
 use alloc::string::String;
 
 /// A report's title and text, laid out for a person.
-#[derive(Debug, Clone, Copy)]
+#[derive(Debug, Clone, Copy, losos_fields::Fields)]
+#[fields(new)]
 pub struct Page<'text> {
-    pub title: &'text str,
-    pub body: &'text str,
+    title: &'text str,
+    body: &'text str,
 }
 
 impl Page<'_> {

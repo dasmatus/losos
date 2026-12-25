@@ -43,28 +43,22 @@ use losos_ai_core::tag::model::{ChatRequest, Endpoint, Function, McpTool, ModelS
 use super::post_json::PostJson;
 
 /// The box's Ollama as an OpenAI-compatible endpoint. Loopback only; no key.
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, losos_fields::Fields)]
+#[fields(get(at))]
 pub struct Unsloth {
-    pub at: Endpoint,
+    at: Endpoint,
     /// Whether to send `tools` at all. A model without native tool
     /// calling must never receive a tool schema it cannot honour.
-    pub tools: bool,
+    tools: bool,
 }
 
 impl Unsloth {
-    /// Build a client. Refuses any non-loopback base URL: nothing
-    /// confidential is ever sent to a third party or hosted endpoint.
-    #[cfg(test)]
-    pub(crate) fn new(base_url: &str, model: &str) -> Result<Self, String> {
-        Endpoint::new(base_url, model).map(Self::at)
-    }
-
     /// The endpoint + model from the environment a bot falls back to.
     pub(crate) fn from_env(model: Option<&str>) -> Result<Self, String> {
-        Endpoint::of(|name| std::env::var(name).ok(), model).map(Self::at)
+        Endpoint::of(|name| std::env::var(name).ok(), model).map(Self::with)
     }
 
-    fn at(at: Endpoint) -> Self {
+    fn with(at: Endpoint) -> Self {
         Self { at, tools: true }
     }
 
@@ -73,13 +67,13 @@ impl Unsloth {
     /// without thinking, and the ask's own error then says what is wrong.
     #[must_use]
     pub fn capabilities(&self) -> Capabilities {
-        let named = json!({ "model": self.at.model });
+        let named = json!({ "model": self.at.model() });
         Capabilities::read(self.api("/api/show", Some(&named), 10).as_ref())
     }
 
     /// Whether this model accepts native tool calling.
     pub(crate) fn supports_tools(&self) -> bool {
-        self.tools && self.capabilities().tools
+        self.tools && self.capabilities().tools()
     }
 
     /// Whether Ollama already holds the model.
@@ -107,7 +101,7 @@ impl Unsloth {
         }
         Err(format!(
             "the box is fetching {}; ask again in a few minutes",
-            self.at.model
+            self.at.model()
         ))
     }
 
@@ -128,13 +122,13 @@ impl Unsloth {
         }
         let me = self.clone();
         std::thread::spawn(move || {
-            let body = json!({ "model": me.at.model, "stream": false });
+            let body = json!({ "model": me.at.model(), "stream": false });
             match me.api("/api/pull", Some(&body), 3600) {
                 Some(v) if v.get("error").is_none() => {
-                    tracing::info!(model = %me.at.model, "the tag's model is on the box");
+                    tracing::info!(model = %me.at.model(), "the tag's model is on the box");
                 }
                 other => {
-                    tracing::warn!(model = %me.at.model, answer = ?other, "the tag's model could not be fetched");
+                    tracing::warn!(model = %me.at.model(), answer = ?other, "the tag's model could not be fetched");
                 }
             }
             PULLING
@@ -157,7 +151,7 @@ impl Unsloth {
                 .arg("-d")
                 .arg(serde_json::to_string(body).ok()?);
         }
-        call.arg(format!("{}{path}", self.at.base_url))
+        call.arg(format!("{}{path}", self.at.base_url()))
             .stderr(std::process::Stdio::null())
             .stdin(std::process::Stdio::null());
         let out = call.output().ok()?;
@@ -177,14 +171,18 @@ impl Unsloth {
         say: &dyn Fn(&str),
     ) -> Result<Reply, String> {
         let caps = self.capabilities();
-        let body = ChatRequest {
-            model: &self.at.model,
-            messages,
-            tools: if self.tools && caps.tools { tools } else { &[] },
-            can: caps,
-        }
-        .body();
-        let url = format!("{}/v1/chat/completions", self.at.base_url);
+        let body = ChatRequest::build()
+            .model(self.at.model())
+            .messages(messages)
+            .tools(if self.tools && caps.tools() {
+                tools
+            } else {
+                &[]
+            })
+            .can(caps)
+            .done()
+            .body();
+        let url = format!("{}/v1/chat/completions", self.at.base_url());
         let mut call = PostJson::new(&url, &body, 1700);
         call.curl().args(["-N", "-H", "Accept: text/event-stream"]);
         let mut child = call
@@ -218,13 +216,13 @@ impl Unsloth {
 /// tools; it never fails the turn.
 pub fn local_tools_for(registry: &crate::tag::mcps::Registry) -> Vec<Value> {
     let mut out = vec![Function::Search.definition()];
-    for entry in registry.entries.iter().filter(|entry| entry.enabled) {
+    for entry in registry.entries().iter().filter(|entry| entry.enabled()) {
         match crate::tag::mcps::list_tools(entry) {
             Ok(list) => out.extend(
                 list.iter()
-                    .filter_map(|tool| McpTool::definition(&entry.slug, tool)),
+                    .filter_map(|tool| McpTool::definition(entry.slug(), tool)),
             ),
-            Err(why) => tracing::warn!(mcp = %entry.slug, error = %why, "an MCP listed no tools"),
+            Err(why) => tracing::warn!(mcp = %entry.slug(), error = %why, "an MCP listed no tools"),
         }
     }
     out.extend(Function::read_only().map(Function::definition));
@@ -232,208 +230,6 @@ pub fn local_tools_for(registry: &crate::tag::mcps::Registry) -> Vec<Value> {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-    use crate::tag::post_json::fake_http::FakeHttp;
-
-    #[test]
-    fn a_model_without_tools_never_receives_a_tools_field() {
-        let mut u = Unsloth::new("http://127.0.0.1:11434", "small").unwrap();
-        u.tools = false;
-        assert!(!u.supports_tools());
-        // `chat` cannot reach an endpoint here; the guard is the field
-        // the body builder reads, so check it directly.
-        assert!(!u.tools && local_tools_for(&crate::tag::mcps::load()).len() > 1);
-    }
-
-    /// A fake Ollama on loopback: answers each request from `routes`
-    /// (path -> JSON) and records the paths it was asked.
-    fn fake_ollama(
-        routes: Vec<(&'static str, String)>,
-    ) -> (String, std::sync::Arc<std::sync::Mutex<Vec<String>>>) {
-        use std::io::{Read, Write};
-        let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
-        let base = format!("http://{}", listener.local_addr().unwrap());
-        let seen = std::sync::Arc::new(std::sync::Mutex::new(Vec::new()));
-        let log = seen.clone();
-        std::thread::spawn(move || {
-            for stream in listener.incoming() {
-                let Ok(mut s) = stream else { break };
-                let mut buf = [0u8; 8192];
-                let n = s.read(&mut buf).unwrap_or(0);
-                let head = String::from_utf8_lossy(&buf[..n]).to_string();
-                let path = head.split_whitespace().nth(1).unwrap_or("").to_string();
-                log.lock().unwrap().push(path.clone());
-                let body = routes
-                    .iter()
-                    .find(|(p, _)| *p == path)
-                    .map_or("{}".to_string(), |(_, b)| b.clone());
-                let _ = write!(s, "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}", body.len());
-            }
-        });
-        (base, seen)
-    }
-
-    /// Serialises tests that read or write `LOSOS_AI_*`; test threads
-    /// share one process environment.
-    static ENV_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
-
-    fn env_lock() -> std::sync::MutexGuard<'static, ()> {
-        ENV_LOCK.lock().unwrap_or_else(PoisonError::into_inner)
-    }
-
-    fn restore_env(key: &str, old: Option<String>) {
-        match old {
-            Some(v) => std::env::set_var(key, v),
-            None => std::env::remove_var(key),
-        }
-    }
-
-    fn pulls(seen: &std::sync::Mutex<Vec<String>>) -> usize {
-        seen.lock()
-            .unwrap()
-            .iter()
-            .filter(|p| *p == "/api/pull")
-            .count()
-    }
-
-    fn wait_for_pulls(seen: &std::sync::Mutex<Vec<String>>, n: usize) {
-        for _ in 0..200 {
-            if pulls(seen) >= n {
-                return;
-            }
-            std::thread::sleep(std::time::Duration::from_millis(10));
-        }
-    }
-
-    #[test]
-    fn a_held_model_is_not_pulled() {
-        let (base, seen) = fake_ollama(vec![(
-            "/api/tags",
-            r#"{"models":[{"name":"gemma3:1b"}]}"#.into(),
-        )]);
-        let held = Unsloth::new(&base, "gemma3:1b").unwrap();
-        held.ensure_model(&|_| {}).unwrap();
-        std::thread::sleep(std::time::Duration::from_millis(100));
-        assert_eq!(pulls(&seen), 0);
-    }
-
-    #[test]
-    fn a_missing_model_is_pulled_in_the_background_and_the_ask_told_to_wait() {
-        let _env = env_lock();
-        let (base, seen) = fake_ollama(vec![
-            ("/api/tags", r#"{"models":[]}"#.into()),
-            ("/api/pull", r#"{"status":"success"}"#.into()),
-        ]);
-        let missing = Unsloth::new(&base, "qwen3.5:2b").unwrap();
-        let said = std::cell::RefCell::new(Vec::new());
-        let err = missing
-            .ensure_model(&|s| said.borrow_mut().push(s.to_string()))
-            .unwrap_err();
-        assert!(err.contains("fetching qwen3.5:2b"), "{err}");
-        assert_eq!(said.borrow().len(), 1);
-        wait_for_pulls(&seen, 1);
-        assert_eq!(pulls(&seen), 1);
-    }
-
-    #[test]
-    fn a_failed_pull_is_tried_again_on_a_later_ask() {
-        let _env = env_lock();
-        let (base, seen) = fake_ollama(vec![
-            ("/api/tags", r#"{"models":[]}"#.into()),
-            (
-                "/api/pull",
-                r#"{"error":"pull model manifest: file does not exist"}"#.into(),
-            ),
-        ]);
-        let u = Unsloth::new(&base, "nope:1b").unwrap();
-        assert!(u.ensure_model(&|_| {}).is_err());
-        wait_for_pulls(&seen, 1);
-        std::thread::sleep(std::time::Duration::from_millis(100));
-        assert!(u.ensure_model(&|_| {}).is_err());
-        wait_for_pulls(&seen, 2);
-        assert_eq!(pulls(&seen), 2);
-    }
-
-    #[test]
-    fn a_blocked_master_switch_starts_no_pull() {
-        let _env = env_lock();
-        let old_disable = std::env::var("LOSOS_AI_DISABLE").ok();
-        let old_tag = std::env::var("LOSOS_AI_TAG").ok();
-        std::env::set_var("LOSOS_AI_DISABLE", "1");
-        std::env::remove_var("LOSOS_AI_TAG");
-
-        let (base, seen) = fake_ollama(vec![
-            ("/api/tags", r#"{"models":[]}"#.into()),
-            ("/api/pull", r#"{"status":"success"}"#.into()),
-        ]);
-        let missing = Unsloth::new(&base, "qwen3.5:2b").unwrap();
-        let err = missing.ensure_model(&|_| {}).unwrap_err();
-        assert!(err.contains("AI is switched off"), "{err}");
-        std::thread::sleep(std::time::Duration::from_millis(200));
-        assert_eq!(pulls(&seen), 0);
-        // `start_pull` checks too, so no thread can pull while blocked.
-        assert!(!missing.start_pull());
-        std::thread::sleep(std::time::Duration::from_millis(200));
-        assert_eq!(pulls(&seen), 0);
-
-        restore_env("LOSOS_AI_DISABLE", old_disable);
-        restore_env("LOSOS_AI_TAG", old_tag);
-    }
-
-    #[test]
-    fn a_blocked_tag_toggle_starts_no_pull() {
-        let _env = env_lock();
-        let old_disable = std::env::var("LOSOS_AI_DISABLE").ok();
-        let old_tag = std::env::var("LOSOS_AI_TAG").ok();
-        std::env::set_var("LOSOS_AI_DISABLE", "0");
-        std::env::set_var("LOSOS_AI_TAG", "0");
-
-        let (base, seen) = fake_ollama(vec![
-            ("/api/tags", r#"{"models":[]}"#.into()),
-            ("/api/pull", r#"{"status":"success"}"#.into()),
-        ]);
-        let missing = Unsloth::new(&base, "qwen3.5:2b").unwrap();
-        let err = missing.ensure_model(&|_| {}).unwrap_err();
-        assert!(err.contains("AI is switched off"), "{err}");
-        std::thread::sleep(std::time::Duration::from_millis(200));
-        assert_eq!(pulls(&seen), 0);
-        assert!(!missing.start_pull());
-
-        restore_env("LOSOS_AI_DISABLE", old_disable);
-        restore_env("LOSOS_AI_TAG", old_tag);
-    }
-
-    #[test]
-    fn capabilities_come_from_ollama() {
-        let (base, _) = fake_ollama(vec![(
-            "/api/show",
-            r#"{"capabilities":["completion","tools","thinking"]}"#.into(),
-        )]);
-        let u = Unsloth::new(&base, "qwen3.5:0.8b").unwrap();
-        assert_eq!(
-            u.capabilities(),
-            Capabilities {
-                tools: true,
-                thinking: true
-            }
-        );
-        assert!(u.supports_tools());
-        let (base, _) = fake_ollama(vec![(
-            "/api/show",
-            r#"{"capabilities":["completion"]}"#.into(),
-        )]);
-        let u = Unsloth::new(&base, "gemma3:1b").unwrap();
-        assert!(!u.supports_tools());
-    }
-
-    #[test]
-    fn a_stream_with_such_an_index_ends_the_request() {
-        let delta = json!({ "choices": [{ "delta": { "tool_calls": [{ "index": 1_000_000 }] } }] });
-        let server = FakeHttp::answering(&format!("data: {delta}\n\ndata: [DONE]\n\n"));
-        let model = Unsloth::new(&server.url(), "m").unwrap();
-        let messages = [json!({ "role": "user", "content": "hi" })];
-        let refused = model.chat_messages(&messages, &[], &|_| {}).unwrap_err();
-        assert!(refused.contains("too many tools"), "{refused}");
-    }
-}
+mod at_address;
+#[cfg(test)]
+mod tests;

@@ -18,7 +18,7 @@ fn filters_are_saved_as_the_active_script_and_read_back() {
     assert_eq!(
         put_filters(&mut s, &json!({ "filters": [eva(Some("zz"))] }))
             .unwrap_err()
-            .status,
+            .status(),
         400
     );
 }

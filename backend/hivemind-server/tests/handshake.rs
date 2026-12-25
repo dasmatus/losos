@@ -11,19 +11,19 @@ struct Fixture;
 impl Fixture {
     fn transcript() -> Transcript {
         let kem = KemSecret::generate().expect("kem");
-        let hello = Hello {
-            from: "a.local".into(),
-            to: "b.local".into(),
-            nonce: [1; 32],
-            kem: kem.public().expect("public"),
-        };
+        let hello = Hello::build()
+            .from("a.local".into())
+            .to("b.local".into())
+            .nonce([1; 32])
+            .kem(kem.public().expect("public"))
+            .done();
         assert_eq!(Hello::decode(&hello.encode()), Ok(hello.clone()));
-        let (ciphertext, _) = hello.kem.encapsulate().expect("encapsulate");
-        Transcript {
-            hello,
-            answer_nonce: [2; 32],
-            ciphertext,
-        }
+        let (ciphertext, _) = hello.kem().encapsulate().expect("encapsulate");
+        Transcript::build()
+            .hello(hello)
+            .answer_nonce([2; 32])
+            .ciphertext(ciphertext)
+            .done()
     }
 }
 
@@ -53,18 +53,13 @@ fn a_signature_does_not_carry_to_another_link() {
     let b = Signer::generate().expect("b");
     let t = Fixture::transcript();
     let welcome = t.welcome(&b).expect("sign");
-    let other = Transcript {
-        answer_nonce: [3; 32],
-        ..t.clone()
-    };
+    let other = t.clone().with_answer_nonce([3; 32]);
     assert_eq!(
         other.check_welcome(&b.public(), &welcome),
         Err(Error::WrongId)
     );
-    let swapped = Transcript {
-        ciphertext: t.hello.kem.encapsulate().expect("again").0,
-        ..t
-    };
+    let again = t.hello().kem().encapsulate().expect("again").0;
+    let swapped = t.with_ciphertext(again);
     assert_eq!(
         swapped.check_welcome(&b.public(), &welcome),
         Err(Error::WrongId)

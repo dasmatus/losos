@@ -10,19 +10,23 @@ use str0m::Input;
 
 impl Sfu {
     pub(super) fn datagram(&mut self, datagram: &Datagram) {
-        let Ok(contents) = datagram.data.as_slice().try_into() else {
+        let Ok(contents) = datagram.data().as_slice().try_into() else {
             return;
         };
         let input = Input::Receive(
             Instant::now(),
             Receive {
                 proto: Protocol::Udp,
-                source: datagram.source,
-                destination: datagram.destination,
+                source: datagram.source(),
+                destination: datagram.destination(),
                 contents,
             },
         );
-        if let Some(client) = self.clients.iter_mut().find(|one| one.rtc.accepts(&input)) {
+        if let Some(client) = self
+            .clients
+            .iter_mut()
+            .find(|one| one.rtc().accepts(&input))
+        {
             client.input(input);
         }
     }
@@ -32,9 +36,9 @@ impl Sfu {
         let now = Instant::now();
         let mut left = Vec::new();
         self.clients.retain(|client| {
-            let alive = client.rtc.is_alive() && !client.out.is_closed();
+            let alive = client.rtc().is_alive() && !client.out().is_closed();
             if !alive {
-                left.push(client.seat.pid);
+                left.push(*client.seat().pid());
             }
             alive
         });
@@ -51,7 +55,7 @@ impl Sfu {
             for client in self
                 .clients
                 .iter_mut()
-                .filter(|one| stranded.contains(&one.seat.pid))
+                .filter(|one| stranded.contains(one.seat().pid()))
             {
                 client.fail("ended");
             }
@@ -82,7 +86,7 @@ impl Sfu {
     /// Hand `passed` to everyone who hears the member it came from.
     fn propagate(&mut self, passed: &Passed) {
         let pid = passed.origin();
-        let Some(at) = self.clients.iter().position(|one| one.seat.pid == pid) else {
+        let Some(at) = self.clients.iter().position(|one| *one.seat().pid() == pid) else {
             return;
         };
         let (before, rest) = self.clients.split_at_mut(at);
@@ -91,18 +95,18 @@ impl Sfu {
         };
         if let (Passed::MediaData(_, data), Some(tap)) = (passed, self.tap.as_mut()) {
             let (mid, pts) = (data.mid.to_string(), data.time.numer());
-            tap.record(pid, &mid, origin.sent.kind(data.mid), pts, &data.data);
+            tap.record(pid, &mid, origin.sent().kind(data.mid), pts, &data.data);
         }
         for client in before
             .iter_mut()
             .chain(after)
-            .filter(|one| one.seat.hears(&origin.seat))
+            .filter(|one| one.seat().hears(origin.seat()))
         {
             match passed {
-                Passed::TrackOpen(_, track) => client.heard.open(track.clone()),
+                Passed::TrackOpen(_, track) => client.heard_mut().open(track.clone()),
                 Passed::MediaData(_, data) => client.media_out(pid, data),
                 Passed::KeyframeRequest(_, request, source, mid) => {
-                    if client.seat.pid == *source {
+                    if *client.seat().pid() == *source {
                         client.keyframe_request(*request, *mid);
                     }
                 }

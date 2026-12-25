@@ -15,6 +15,7 @@ serde_json = "1"
 # CLI. The surface is user-facing (losos-ctl is root's login shell on the
 # installer ISO), so it earns real --help and parse-time validation.
 clap = { version = "4", features = ["derive"] }
+losos-fields = { path = "fields" }
 # Wire formats: JSON in schema.json's field order.
 serde = { version = "1", features = ["derive"] }
 serde_json = { version = "1", features = ["preserve_order"] }
@@ -42,8 +43,7 @@ rustix = { version = "1", features = ["event", "fs", "process", "rand"] }
 # signs with, so the two sides cannot disagree on the primitive.
 ring = "0.17"
 tracing-subscriber = { version = "0.3", features = ["env-filter"] }
-# The `Stream` trait, to read an uploaded disk image off the request a chunk
-# at a time (`vm_upload.rs`) rather than holding gigabytes in memory.
+# The `Stream` trait, to read an uploaded disk image in chunks (`vm_upload.rs`).
 futures-core = { version = "0.3", default-features = false }
 
 # Access tokens and the terminal client's envelope (docs/terminal-access.md).
@@ -56,8 +56,8 @@ losos-jobs = { path = "jobs" }
 losos-forge-core = { path = "forge-core" }
 losos-forum-core = { path = "forum-core" }
 losos-states = { path = "states" }
-# The path rule, which edge to use; LosOS Desktop's network machine shares it.
-losos-edge-path = { path = "edge-path" }
+losos-edge-path = { path = "edge-path" } # which edge to use; LosOS Desktop's network machine shares it
+losos-password-rules-core = { path = "password-rules-core" } # the language of the box's own password rules
 losos-documents-core = { path = "documents-core" } # the rules ical.rs, vcard.rs, pins.rs and others re-export
 # The rules lososd goes by, no_std; src/'s modules of the same names do the I/O.
 losos-chat-core = { path = "chat-core" }
@@ -67,6 +67,7 @@ losos-visibility = { path = "visibility" }
 losos-agents-core = { path = "agents-core" }
 losos-edge-core = { path = "edge-core" }
 losos-market-core = { path = "market-core" }
+losos-mcp-core = { path = "mcp-core" } # src/bin/losos-mcp.rs
 losos-mesh-core = { path = "mesh-core" }
 losos-owner-core = { path = "owner-core" }
 losos-ci-core = { path = "ci-core" }
@@ -211,7 +212,6 @@ wit-component = "0.264"
 # Paused time, for the mesh link's heartbeat test.
 tokio = { version = "1", features = ["test-util"] }
 
-# Crate-wide lint policy, matching edge/registrar/Cargo.toml.
 [package.metadata.losos]
 std = "lososd and its sibling programs: actix-web, tokio, D-Bus, databases, files and processes; their rules move out into no_std crates"
 

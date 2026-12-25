@@ -59,33 +59,37 @@ impl Command {
                 rqlite,
                 factor_key,
                 report,
-            } => Self::import_authelia(&ImportFiles {
-                authelia_db,
-                authelia_key,
-                rqlite,
-                factor_key,
-                report,
-            }),
+            } => Self::import_authelia(
+                &ImportFiles::build()
+                    .authelia_db(authelia_db)
+                    .authelia_key(authelia_key)
+                    .rqlite(rqlite)
+                    .factor_key(factor_key)
+                    .report(report)
+                    .done(),
+            ),
             Command::ImportSessions {
                 people,
                 sessions,
                 rqlite,
                 factor_key,
-            } => Self::import_sessions(&OldFiles {
-                people,
-                sessions,
-                rqlite,
-                factor_key,
-            }),
+            } => Self::import_sessions(
+                &OldFiles::build()
+                    .people(people)
+                    .sessions(sessions)
+                    .rqlite(rqlite)
+                    .factor_key(factor_key)
+                    .done(),
+            ),
         }
     }
 
     fn import_authelia(files: &ImportFiles) -> anyhow::Result<()> {
         let done = files.run(Asked::now())?;
         tracing::info!(
-            apps = done.apps.carried,
-            passkeys = done.passkeys.carried,
-            skipped = done.skipped.len(),
+            apps = done.apps().carried(),
+            passkeys = done.passkeys().carried(),
+            skipped = done.skipped().len(),
             "second factors carried over from Authelia"
         );
         Ok(())
@@ -93,16 +97,16 @@ impl Command {
 
     fn import_sessions(files: &OldFiles) -> anyhow::Result<()> {
         let done = files.run()?;
-        if done.unreadable > 0 {
+        if done.unreadable() > 0 {
             tracing::warn!(
-                apps = done.unreadable,
+                apps = done.unreadable(),
                 "left behind: this box's key does not open these authenticator apps"
             );
         }
         tracing::info!(
-            apps = done.apps.carried,
-            passkeys = done.passkeys.carried,
-            kept = done.apps.present + done.passkeys.present,
+            apps = done.apps().carried(),
+            passkeys = done.passkeys().carried(),
+            kept = done.apps().present() + done.passkeys().present(),
             "second factors carried over from the old session file"
         );
         Ok(())

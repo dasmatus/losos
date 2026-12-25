@@ -19,13 +19,13 @@ impl Sfu {
         if !self.rings.decline(call, user) {
             return;
         }
-        tracing::info!("{user} declined call {}", call.0);
+        tracing::info!("{user} declined call {}", call.value());
         for client in self
             .clients
             .iter()
-            .filter(|client| &client.seat.call == call)
+            .filter(|client| client.seat().call() == call)
         {
-            let _ = client.out.send(ServerMsg::Declined {
+            let _ = client.out().send(ServerMsg::Declined {
                 user: user.to_string(),
             });
         }

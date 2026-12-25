@@ -13,10 +13,10 @@ fn closing_an_account_signs_every_device_out() {
         .session(&person("matus", "M", &[]), None, None)
         .unwrap();
     r.chat.close("eva").unwrap();
-    let state = r.hs.state.lock().unwrap();
-    assert!(!state.tokens.contains_key(&a.access_token));
-    assert!(!state.tokens.contains_key(&b.access_token));
-    assert!(state.tokens.contains_key(&other.access_token));
+    let state = r.hs.state().lock().unwrap();
+    assert!(!state.tokens().contains_key(a.access_token()));
+    assert!(!state.tokens().contains_key(b.access_token()));
+    assert!(state.tokens().contains_key(other.access_token()));
     drop(state);
     // Someone who never used chat has nothing to close.
     r.chat.close("nobody").unwrap();
@@ -38,16 +38,16 @@ fn authorize_wants_a_live_sign_in_of_the_token_s_own_person() {
 
     // No cookie, or LosOS Login does not know it: sign in.
     let mut no_cookie = asked();
-    no_cookie.cookie = None;
+    no_cookie.set_cookie(None);
     assert_eq!(
         r.chat
-            .authorize(&r.people, &no_cookie, Some(&eva.access_token), &|_| false)
+            .authorize(&r.people, &no_cookie, Some(eva.access_token()), &|_| false)
             .unwrap(),
         Verdict::SignIn
     );
     assert_eq!(
         r.chat
-            .authorize(&r.people, &asked(), Some(&eva.access_token), &|_| false)
+            .authorize(&r.people, &asked(), Some(eva.access_token()), &|_| false)
             .unwrap(),
         Verdict::SignIn
     );
@@ -55,7 +55,7 @@ fn authorize_wants_a_live_sign_in_of_the_token_s_own_person() {
     *r.gate.0.lock().unwrap() = Some(("eva".into(), vec![]));
     assert_eq!(
         r.chat
-            .authorize(&r.people, &asked(), Some(&eva.access_token), &|_| false)
+            .authorize(&r.people, &asked(), Some(eva.access_token()), &|_| false)
             .unwrap(),
         Verdict::Allow
     );
@@ -69,7 +69,7 @@ fn authorize_wants_a_live_sign_in_of_the_token_s_own_person() {
     // Someone else's token in Eva's browser.
     assert_eq!(
         r.chat
-            .authorize(&r.people, &asked(), Some(&matus.access_token), &|_| false)
+            .authorize(&r.people, &asked(), Some(matus.access_token()), &|_| false)
             .unwrap(),
         Verdict::Refuse
     );
@@ -83,25 +83,26 @@ fn authorize_wants_a_live_sign_in_of_the_token_s_own_person() {
 
     // Muted: she keeps reading, and nothing she says reaches a room.
     let mut say = asked();
-    say.original_method = "PUT".into();
-    say.original_url =
-        "https://mattbox.local/_matrix/client/v3/rooms/!r:mattbox/send/m.room.message/1".into();
+    say.set_original_method("PUT".into());
+    say.set_original_url(
+        "https://mattbox.local/_matrix/client/v3/rooms/!r:mattbox/send/m.room.message/1".into(),
+    );
     let muted = |name: &str| name == "eva";
     assert_eq!(
         r.chat
-            .authorize(&r.people, &asked(), Some(&eva.access_token), &muted)
+            .authorize(&r.people, &asked(), Some(eva.access_token()), &muted)
             .unwrap(),
         Verdict::Allow
     );
     assert_eq!(
         r.chat
-            .authorize(&r.people, &say, Some(&eva.access_token), &muted)
+            .authorize(&r.people, &say, Some(eva.access_token()), &muted)
             .unwrap(),
         Verdict::Refuse
     );
     assert_eq!(
         r.chat
-            .authorize(&r.people, &say, Some(&eva.access_token), &|_| false)
+            .authorize(&r.people, &say, Some(eva.access_token()), &|_| false)
             .unwrap(),
         Verdict::Allow
     );
@@ -110,7 +111,7 @@ fn authorize_wants_a_live_sign_in_of_the_token_s_own_person() {
     *r.gate.0.lock().unwrap() = Some(("eva".into(), vec![crate::people::LOCKED.into()]));
     assert_eq!(
         r.chat
-            .authorize(&r.people, &asked(), Some(&eva.access_token), &|_| false)
+            .authorize(&r.people, &asked(), Some(eva.access_token()), &|_| false)
             .unwrap(),
         Verdict::Refuse
     );
@@ -120,7 +121,7 @@ fn authorize_wants_a_live_sign_in_of_the_token_s_own_person() {
     r.people.remove("eva", Some("matus")).unwrap();
     assert_eq!(
         r.chat
-            .authorize(&r.people, &asked(), Some(&eva.access_token), &|_| false)
+            .authorize(&r.people, &asked(), Some(eva.access_token()), &|_| false)
             .unwrap(),
         Verdict::SignIn
     );

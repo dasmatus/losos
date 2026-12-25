@@ -24,25 +24,27 @@ fn keys_have_one_shape() {
 /// with `data`, and None when the page says LosOS Login does not answer.
 fn led_to(status: u16, data: &serde_json::Value) -> Option<String> {
     let mut fake = Fake::owner();
-    let answer = |status, json, cookies| LoginAnswer {
-        status,
-        json,
-        cookies,
+    let answer = |status, json, cookies| {
+        LoginAnswer::build()
+            .status(status)
+            .json(json)
+            .cookies(cookies)
+            .done()
     };
     let cookie = vec!["losos_session=s1; Path=/".to_string()];
     let none = serde_json::Value::Null;
-    fake.login
+    fake.login_mut()
         .insert("firstfactor".into(), answer(200, none.clone(), cookie));
-    fake.login
+    fake.login_mut()
         .insert("authz/auth-request".into(), answer(401, none, vec![]));
-    fake.login.insert(
+    fake.login_mut().insert(
         "user/info".into(),
         answer(status, json!({ "data": data }), vec![]),
     );
     let form = [("username", "matus"), ("password", "pw")]
         .map(|(name, value)| (name.to_string(), value.to_string()));
     let m = Messages::from_pairs(losos_page::i18n::Locale::En, &[]);
-    match password(&mut fake, &Forwarded::default(), &m, &form) {
+    match Steps::password(&mut fake, &Forwarded::default(), &m, &form) {
         Outcome::Go(to) => to
             .headers
             .into_iter()

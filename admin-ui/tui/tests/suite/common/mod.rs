@@ -3,6 +3,7 @@
 //! captures what a command prints. A box also plays `LosOS` Login's device
 //! sign-in for the companion ([`Login`]) and takes its Bearer tokens.
 
+mod cert;
 #[cfg(not(target_arch = "wasm32"))]
 pub(crate) mod fixtures;
 pub(crate) mod graph;
@@ -34,17 +35,19 @@ pub(crate) const TOKEN: &str = "losos_pat_0123abcd_00112233445566778899aabbccdde
 /// What a host does with a call that opened: status and body.
 pub(crate) type Handler = dyn Fn(&str, &str, &Value) -> (u16, Value) + Send + Sync;
 
+#[derive(losos_fields::Fields)]
+#[fields(get(url, host, calls, login, keyless))]
 pub(crate) struct Mock {
-    pub url: String,
+    url: String,
     /// The key it serves and seals with; a test may swap it.
-    pub host: Arc<Mutex<HostKey>>,
+    host: Arc<Mutex<HostKey>>,
     /// The seeded keys it accepts; a test may add one.
-    pub ring: Arc<Mutex<String>>,
+    ring: Arc<Mutex<String>>,
     /// Every call that opened: method, path, body.
-    pub calls: Arc<Mutex<Vec<(String, String, Value)>>>,
+    calls: Arc<Mutex<Vec<(String, String, Value)>>>,
     /// `LosOS` Login's side of the companion's sign-in.
-    pub login: Arc<Mutex<Login>>,
-    pub keyless: Arc<std::sync::atomic::AtomicBool>,
+    login: Arc<Mutex<Login>>,
+    keyless: Arc<std::sync::atomic::AtomicBool>,
 }
 
 impl Mock {
@@ -73,48 +76,22 @@ pub(crate) fn mock_tls(edge: bool, seeded: &str, handler: Box<Handler>, cert: &C
 }
 
 /// A self-signed certificate for 127.0.0.1.
+#[derive(losos_fields::Fields)]
+#[fields(get(der, key_der, spki))]
 pub(crate) struct Cert {
-    pub pem: String,
-    pub key: String,
-    pub der: Vec<u8>,
+    pem: String,
+    key: String,
+    der: Vec<u8>,
     /// The private key, PKCS#8 DER.
     #[cfg(not(target_arch = "wasm32"))]
-    pub key_der: Vec<u8>,
+    key_der: Vec<u8>,
     /// The key pair's subjectPublicKeyInfo, DER.
-    pub spki: Vec<u8>,
-}
-
-impl Cert {
-    pub(crate) fn new() -> Cert {
-        let made = rcgen::generate_simple_self_signed(vec!["127.0.0.1".into(), "localhost".into()])
-            .unwrap();
-        Cert {
-            pem: made.cert.pem(),
-            key: made.signing_key.serialize_pem(),
-            der: made.cert.der().to_vec(),
-            #[cfg(not(target_arch = "wasm32"))]
-            key_der: made.signing_key.serialize_der(),
-            spki: rcgen::PublicKeyData::subject_public_key_info(&made.signing_key),
-        }
-    }
-
-    pub(crate) fn config(&self) -> tiny_http::SslConfig {
-        tiny_http::SslConfig {
-            certificate: self.pem.clone().into_bytes(),
-            private_key: self.key.clone().into_bytes(),
-        }
-    }
-
-    /// What the client pins: the SHA-256 of the DER, hex.
-    pub(crate) fn pin(&self) -> String {
-        use sha2::Digest;
-        hex::encode(sha2::Sha256::digest(&self.der))
-    }
+    spki: Vec<u8>,
 }
 
 /// A shared buffer a command writes into.
 #[derive(Clone, Default)]
-pub(crate) struct Captured(pub Arc<Mutex<Vec<u8>>>);
+pub(crate) struct Captured(Arc<Mutex<Vec<u8>>>);
 
 impl Write for Captured {
     fn write(&mut self, buf: &[u8]) -> std::io::Result<usize> {
@@ -133,15 +110,19 @@ impl Captured {
 }
 
 /// One run of the client, as a script would make it: no terminal.
+#[derive(losos_fields::Fields)]
+#[fields(get)]
 pub(crate) struct Run {
-    pub code: u8,
-    pub out: String,
-    pub err: String,
+    code: u8,
+    out: String,
+    err: String,
 }
 
+#[derive(losos_fields::Fields)]
+#[fields(edit(env))]
 pub(crate) struct Client {
-    pub keychain: Arc<dyn Keychain + Send + Sync>,
-    pub env: HashMap<String, String>,
+    keychain: Arc<dyn Keychain + Send + Sync>,
+    env: HashMap<String, String>,
 }
 
 pub(crate) fn fake_bin(name: &str) -> String {
@@ -172,16 +153,16 @@ impl Client {
     pub(crate) fn run(&self, args: &[&str], stdin: &str) -> Run {
         let out = Captured::default();
         let err = Captured::default();
-        let mut io = Io {
-            out: Box::new(out.clone()),
-            err: Box::new(err.clone()),
-            stdin: Box::new(std::io::Cursor::new(stdin.as_bytes().to_vec())),
-            env: self.env.clone(),
-            keychain: self.keychain.clone(),
-            stdin_tty: false,
-            stdout_tty: false,
-            stderr_tty: false,
-        };
+        let mut io = Io::build()
+            .out(Box::new(out.clone()))
+            .err(Box::new(err.clone()))
+            .stdin(Box::new(std::io::Cursor::new(stdin.as_bytes().to_vec())))
+            .env(self.env.clone())
+            .keychain(self.keychain.clone())
+            .stdin_tty(false)
+            .stdout_tty(false)
+            .stderr_tty(false)
+            .done();
         let command_line: Vec<String> = std::iter::once("losos")
             .chain(args.iter().copied())
             .map(str::to_string)
@@ -196,9 +177,11 @@ impl Client {
 }
 
 /// The owner's key, as `gpg --export-secret-keys --armor` would give it.
+#[derive(losos_fields::Fields)]
+#[fields(get)]
 pub(crate) struct Owner {
-    pub key: HostKey,
-    pub file: tempfile::NamedTempFile,
+    key: HostKey,
+    file: tempfile::NamedTempFile,
 }
 
 pub(crate) fn owner() -> Owner {

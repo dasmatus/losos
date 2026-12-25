@@ -14,10 +14,10 @@ impl Io {
         device: Option<&str>,
     ) -> Result<u8> {
         let record = pick_host(&self.vault(), host, Some(HostKind::Box))?;
-        if record.kind != HostKind::Box {
+        if record.kind() != HostKind::Box {
             return Err(Problem::new(
                 "losos::host",
-                tr!("tui.computer.notBox", url = &record.url),
+                tr!("tui.computer.notBox", url = record.url()),
             ));
         }
         let session = transport_for(self, &record)?;
@@ -30,8 +30,8 @@ impl Io {
         if self.json() {
             self.event(&Event::SetUp {
                 service: service.key().to_string(),
-                location: done.location,
-                user: done.user,
+                location: done.location().clone(),
+                user: done.into_user(),
                 device,
             });
         } else {
@@ -44,8 +44,8 @@ impl Io {
         match service {
             Service::Cloud => {
                 self.line(tr!("tui.computer.cloudDone", device = device));
-                self.line(tr!("tui.computer.cloudWhere", location = &done.location));
-                if done.own_certificate {
+                self.line(tr!("tui.computer.cloudWhere", location = done.location()));
+                if done.own_certificate() {
                     self.line(tr!("tui.computer.cloudCertificate"));
                 }
                 self.line(tr!("tui.computer.cloudRevoke", device = device));
@@ -54,7 +54,7 @@ impl Io {
                 self.line(tr!("tui.computer.gitDone", device = device));
                 self.line(tr!(
                     "tui.computer.gitWhere",
-                    location = format!("{}{}/<repository>.git", done.location, done.user)
+                    location = format!("{}{}/<repository>.git", done.location(), done.user())
                 ));
                 self.line(tr!("tui.computer.gitRevoke", device = device));
             }

@@ -19,19 +19,19 @@ fn multistatus() -> &'static str {
 #[test]
 fn a_folder_is_listed_as_the_owner_and_a_cloud_that_is_down_says_so() {
     let mut f = FakeLosos::new();
-    f.cloud_answers
+    f.cloud_answers_mut()
         .push_back((207, multistatus().as_bytes().to_vec()));
     let out = cmd_cloud_files(&mut f, "/Documents", None).unwrap();
     assert_eq!(out["available"], true);
     assert_eq!(out["entries"].as_array().unwrap().len(), 3);
-    assert_eq!(f.cloud_calls, ["list notshared /Documents"]);
+    assert_eq!(*f.cloud_calls(), ["list notshared /Documents"]);
 
     // Nothing queued: the fake is not answering.
     assert_eq!(
         cmd_cloud_files(&mut f, "/", None).unwrap()["reason"],
         "notUp"
     );
-    f.cloud_answers.push_back((404, Vec::new()));
+    f.cloud_answers_mut().push_back((404, Vec::new()));
     assert!(cmd_cloud_files(&mut f, "/Gone", None).is_err());
     assert!(cmd_cloud_files(&mut f, "/../x", None).is_err());
 }
@@ -39,12 +39,12 @@ fn a_folder_is_listed_as_the_owner_and_a_cloud_that_is_down_says_so() {
 #[test]
 fn a_search_asks_for_names_anywhere_and_reads_like_a_folder() {
     let mut f = FakeLosos::new();
-    f.cloud_answers
+    f.cloud_answers_mut()
         .push_back((207, multistatus().as_bytes().to_vec()));
     let out = cmd_cloud_files(&mut f, "/ignored", Some(" tax ")).unwrap();
     assert_eq!(out["query"], "tax");
     assert_eq!(out["path"], "/");
-    assert_eq!(f.cloud_calls, ["search notshared tax"]);
+    assert_eq!(*f.cloud_calls(), ["search notshared tax"]);
     // Relative to the top, the folder the hits are in is part of them.
     assert_eq!(out["entries"][0]["path"], "/Documents");
     assert_eq!(out["entries"][1]["path"], "/Documents/Tax & bills");
@@ -60,7 +60,7 @@ fn repositories_come_from_the_owners_account_on_losos_repos() {
     assert_eq!(cmd_git_repos(&mut f, None).unwrap()["reason"], "noGit");
     let mut f = FakeLosos::new().with_config_repo();
     assert_eq!(cmd_git_repos(&mut f, None).unwrap()["reason"], "notUp");
-    f.git_routes.insert(
+    f.git_routes_mut().insert(
         "accountRepos notshared".to_string(),
         (
             200,

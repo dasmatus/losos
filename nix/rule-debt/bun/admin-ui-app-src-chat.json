@@ -2,29 +2,11 @@
   "admin-ui/app/src/chat/composer.tsx": {
     "lint-silencer": 1
   },
-  "admin-ui/app/src/chat/handover.ts": {
-    "open-field": 1
-  },
-  "admin-ui/app/src/chat/keys/passkey.ts": {
-    "open-field": 2
-  },
-  "admin-ui/app/src/chat/keys/seal.ts": {
-    "open-field": 1
-  },
   "admin-ui/app/src/chat/room-list.tsx": {
     "lint-silencer": 1
   },
   "admin-ui/app/src/chat/room-row.tsx": {
     "lint-silencer": 1
-  },
-  "admin-ui/app/src/chat/secure/api.ts": {
-    "open-field": 1
-  },
-  "admin-ui/app/src/chat/sensitive/tokenizer.ts": {
-    "open-field": 5
-  },
-  "admin-ui/app/src/chat/session.ts": {
-    "open-field": 1
   },
   "admin-ui/app/src/chat/suggest.tsx": {
     "em-dash": 1

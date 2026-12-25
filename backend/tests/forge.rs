@@ -121,7 +121,7 @@ fn http(
 
 /// Asks LosOS Repos for one field over GraphQL; status and value.
 fn ask(port: u16, field: &str, auth: Option<&str>, given: Value) -> (u16, Value) {
-    let question = Question { field, given };
+    let question = Question::new(field, given);
     let (status, text) = http(port, "POST", "/api/graphql", auth, Some(&question.body()));
     question.answer(status, &text)
 }

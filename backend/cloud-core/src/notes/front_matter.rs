@@ -93,23 +93,23 @@ impl<'a> FrontMatter<'a> {
             return;
         }
         match key {
-            "tags" | "tag" => out.tags.push(item.trim_start_matches('#').to_owned()),
-            "aliases" | "alias" => out.aliases.push(item),
+            "tags" | "tag" => out.tags_mut().push(item.trim_start_matches('#').to_owned()),
+            "aliases" | "alias" => out.aliases_mut().push(item),
             _ => {}
         }
     }
 
     fn property(name: &str, value: &str, out: &mut Scanned) {
         match name {
-            "title" if !value.is_empty() => out.title = Some(Self::unquote(value)),
-            "tags" | "tag" => out.tags.extend(
+            "title" if !value.is_empty() => out.set_title(Some(Self::unquote(value))),
+            "tags" | "tag" => out.tags_mut().extend(
                 Self::inline_list(value, true)
                     .into_iter()
                     .map(|tag| tag.trim_start_matches('#').to_owned()),
             ),
-            "aliases" | "alias" => out.aliases.extend(Self::inline_list(value, false)),
-            "publish" => out.private |= Self::unquote(value).eq_ignore_ascii_case("false"),
-            "private" => out.private |= Self::unquote(value).eq_ignore_ascii_case("true"),
+            "aliases" | "alias" => out.aliases_mut().extend(Self::inline_list(value, false)),
+            "publish" => *out.private_mut() |= Self::unquote(value).eq_ignore_ascii_case("false"),
+            "private" => *out.private_mut() |= Self::unquote(value).eq_ignore_ascii_case("true"),
             _ => {}
         }
     }

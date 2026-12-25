@@ -7,27 +7,29 @@ use alloc::vec::Vec;
 use serde::{Deserialize, Serialize};
 
 /// What the cloud asks the fetcher.
-#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, losos_fields::Fields)]
+#[fields(get, with, build)]
 #[serde(default, rename_all = "camelCase")]
 pub struct Request {
-    pub url: String,
+    url: String,
     /// From the last read, so an unchanged feed answers 304.
-    pub etag: String,
-    pub last_modified: String,
+    etag: String,
+    last_modified: String,
 }
 
 /// What came back.
-#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, losos_fields::Fields)]
+#[fields(get, build)]
 #[serde(default, rename_all = "camelCase")]
 pub struct Answer {
     /// The HTTP status of the last response; 0 when there was none.
-    pub status: u16,
-    pub etag: String,
-    pub last_modified: String,
+    status: u16,
+    etag: String,
+    last_modified: String,
     /// Why there was no response, in words.
-    pub error: String,
+    error: String,
     #[serde(skip)]
-    pub body: Vec<u8>,
+    body: Vec<u8>,
 }
 
 impl Request {
@@ -89,34 +91,4 @@ impl Answer {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn an_answer_reads_back_as_it_was_written() {
-        let answer = Answer {
-            status: 200,
-            etag: "\"v1\"".into(),
-            body: b"BEGIN:VCALENDAR\nEND:VCALENDAR".to_vec(),
-            ..Answer::default()
-        };
-        let mut raw = answer.head().into_bytes();
-        raw.push(b'\n');
-        raw.extend_from_slice(&answer.body);
-        assert_eq!(Answer::read(&raw), Some(answer));
-        assert_eq!(Answer::read(b"nonsense\nx"), None);
-        assert_eq!(Answer::read(b"{}"), Some(Answer::default()));
-    }
-
-    #[test]
-    fn a_request_is_one_line() {
-        let request = Request {
-            url: "webcal://f.example/a.ics".into(),
-            ..Request::default()
-        };
-        let line = request.line();
-        assert_eq!(line.matches('\n').count(), 1);
-        assert_eq!(Request::read(&line), Some(request));
-        assert_eq!(Request::read("hello"), None);
-    }
-}
+mod tests;

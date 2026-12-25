@@ -13,8 +13,10 @@
 //! membership is needed), and a small, bounds-checked reader of what comes
 //! back.
 
-use std::net::{IpAddr, Ipv4Addr, Ipv6Addr, SocketAddr, UdpSocket};
-use std::time::{Duration, Instant};
+mod browse;
+
+pub use browse::Browse;
+use std::net::{IpAddr, Ipv4Addr, Ipv6Addr};
 
 use serde::Serialize;
 
@@ -28,16 +30,17 @@ const A: u16 = 1;
 const AAAA: u16 = 28;
 
 /// One box that answered.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, losos_fields::Fields)]
+#[fields(get(url, version))]
 #[serde(rename_all = "camelCase")]
 pub struct Found {
     /// The instance label: the box's host name.
-    pub name: String,
+    name: String,
     /// `https://<host>.local`, where the app reaches it.
-    pub url: String,
+    url: String,
     /// The release tag from TXT `version=`.
-    pub version: Option<String>,
-    pub addresses: Vec<IpAddr>,
+    version: Option<String>,
+    addresses: Vec<IpAddr>,
 }
 
 /// The query: one question, `_losos._tcp.local` PTR, class IN with the
@@ -55,9 +58,11 @@ pub fn query() -> Vec<u8> {
     out
 }
 
+#[derive(losos_fields::Fields)]
+#[fields(new)]
 pub(crate) struct Reader<'a> {
-    pub(crate) buf: &'a [u8],
-    pub(crate) at: usize,
+    buf: &'a [u8],
+    at: usize,
 }
 
 impl Reader<'_> {
@@ -239,58 +244,6 @@ pub fn merge(into: &mut Vec<Found>, more: Vec<Found>) {
         }
     }
     into.sort_by(|a, b| a.name.cmp(&b.name));
-}
-
-/// Ask `target` for boxes and gather answers for `window`; the query goes
-/// out again halfway, for a responder that missed the first.
-/// # Errors
-/// When the socket cannot be opened or used.
-pub fn browse_at(target: SocketAddr, window: Duration) -> std::io::Result<Vec<Found>> {
-    let local: SocketAddr = match target {
-        SocketAddr::V4(_) => (Ipv4Addr::UNSPECIFIED, 0).into(),
-        SocketAddr::V6(_) => (Ipv6Addr::UNSPECIFIED, 0).into(),
-    };
-    let socket = UdpSocket::bind(local)?;
-    let packet = query();
-    socket.send_to(&packet, target)?;
-    let start = Instant::now();
-    let mut again = true;
-    let mut found = Vec::new();
-    let mut buf = [0u8; 9000];
-    while let Some(left) = window.checked_sub(start.elapsed()).filter(|d| !d.is_zero()) {
-        if again && start.elapsed() >= window / 2 {
-            again = false;
-            let _ = socket.send_to(&packet, target);
-        }
-        socket.set_read_timeout(Some(left.min(Duration::from_millis(100))))?;
-        match socket.recv_from(&mut buf) {
-            Ok((n, _)) => merge(&mut found, parse(&buf[..n])),
-            Err(e)
-                if matches!(
-                    e.kind(),
-                    std::io::ErrorKind::WouldBlock | std::io::ErrorKind::TimedOut
-                ) => {}
-            Err(e) => return Err(e),
-        }
-    }
-    Ok(found)
-}
-
-/// Every box answering on this network within `window`, over IPv4 and,
-/// where it works, IPv6. A family that cannot send just answers nothing.
-#[must_use]
-pub fn browse(window: Duration) -> Vec<Found> {
-    let v6 = std::thread::spawn(move || {
-        browse_at(
-            (Ipv6Addr::new(0xff02, 0, 0, 0, 0, 0, 0, 0xfb), 5353).into(),
-            window,
-        )
-        .unwrap_or_default()
-    });
-    let mut found =
-        browse_at((Ipv4Addr::new(224, 0, 0, 251), 5353).into(), window).unwrap_or_default();
-    merge(&mut found, v6.join().unwrap_or_default());
-    found
 }
 
 #[cfg(test)]

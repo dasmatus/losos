@@ -77,7 +77,7 @@ fn a_file_only_read_stays_whole_for_sqlite() {
 #[ignore = "run by the test below, in a process of its own"]
 fn reads_and_cannot_write() {
     let store = Store::read(&root_of_this_process()).unwrap();
-    assert_eq!(store.recent("alice", 10).unwrap()[0].name, "a.md");
+    assert_eq!(*store.recent("alice", 10).unwrap()[0].name(), "a.md");
     assert!(store.write_bytes("alice", "b.md", b"1").is_err());
 }
 

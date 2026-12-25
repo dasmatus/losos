@@ -35,10 +35,11 @@ impl Admin {
 }
 
 /// Basic credentials for the mail server.
-#[derive(Clone, PartialEq)]
+#[derive(Clone, PartialEq, losos_fields::Fields)]
+#[fields(get)]
 pub struct Login {
-    pub user: String,
-    pub secret: String,
+    user: String,
+    secret: String,
 }
 
 impl Login {

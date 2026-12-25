@@ -13,28 +13,34 @@ fn a_body_of_fitting_literals_passes() {
     assert_eq!(doc.check_body(body), Ok(()));
     let body = body.replace("losos.cfd.enable = true", "losos.cfd.enable = 1");
     let err = doc.check_body(&body).unwrap_err();
-    assert!(err.0.contains("losos.cfd.enable"), "{err}");
+    assert!(err.value().contains("losos.cfd.enable"), "{err}");
 }
 
 #[test]
 fn an_undeclared_key_is_refused_by_name() {
     let err = sample().check_body("{ losos.ghost = true; }").unwrap_err();
-    assert_eq!(err.0, "losos.ghost is not an option this box declares");
+    assert_eq!(
+        *err.value(),
+        "losos.ghost is not an option this box declares"
+    );
     // A second assignment on the same line is gated like the first.
     let one_line = r#"{ ... }: { losos.hostName = "mattbox"; losos.ghost = true; }"#;
     let err = sample().check_body(one_line).unwrap_err();
-    assert_eq!(err.0, "losos.ghost is not an option this box declares");
+    assert_eq!(
+        *err.value(),
+        "losos.ghost is not an option this box declares"
+    );
 }
 
 #[test]
 fn the_installer_owned_and_package_options_are_refused() {
     let doc = sample();
     let err = doc.check_body("{ losos.tpm.enable = false; }").unwrap_err();
-    assert!(err.0.contains("set by the installer"), "{err}");
+    assert!(err.value().contains("set by the installer"), "{err}");
     let err = doc
         .check_body("{ losos.backend.package = null; }")
         .unwrap_err();
-    assert!(err.0.contains("chosen by the flake"), "{err}");
+    assert!(err.value().contains("chosen by the flake"), "{err}");
 }
 
 #[test]
@@ -68,7 +74,7 @@ fn literals_of_the_wrong_kind_are_refused_with_the_rule() {
     ];
     for (line, expect) in cases {
         let err = doc.check_body(&format!("{{ {line} }}")).unwrap_err();
-        assert!(err.0.contains(expect), "{line}: {err}");
+        assert!(err.value().contains(expect), "{line}: {err}");
     }
 }
 
@@ -79,17 +85,17 @@ fn interpolation_is_refused_whatever_the_kind() {
             "{ losos.hostName = \"${builtins.readFile \"/var/secrets/losos-admin-token\"}\"; }",
         )
         .unwrap_err();
-    assert!(err.0.contains("Nix interpolation"), "{err}");
+    assert!(err.value().contains("Nix interpolation"), "{err}");
 }
 
 #[test]
 fn nix_strings_unescape_and_refuse_two_strings() {
-    assert_eq!(Literal("\"a b\"").string(), Some("a b".into()));
+    assert_eq!(Literal::new("\"a b\"").string(), Some("a b".into()));
     assert_eq!(
-        Literal("\"say \\\"hi\\\"\"").string(),
+        Literal::new("\"say \\\"hi\\\"\"").string(),
         Some("say \"hi\"".into())
     );
-    assert_eq!(Literal("\"a\" \"b\"").string(), None);
-    assert_eq!(Literal("a").string(), None);
-    assert_eq!(Literal("\"unterminated").string(), None);
+    assert_eq!(Literal::new("\"a\" \"b\"").string(), None);
+    assert_eq!(Literal::new("a").string(), None);
+    assert_eq!(Literal::new("\"unterminated").string(), None);
 }

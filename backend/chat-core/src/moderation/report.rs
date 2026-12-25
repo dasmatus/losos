@@ -65,28 +65,36 @@ pub enum State {
 }
 
 /// One report.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, losos_fields::Fields)]
+#[fields(
+    get(id, by, about, reference),
+    copy(app, reason, state),
+    set(state, handled_by, handled_at),
+    edit(state),
+    take(id),
+    build
+)]
 #[serde(rename_all = "camelCase")]
 pub struct Report {
-    pub id: String,
-    pub at: u64,
+    id: String,
+    at: u64,
     /// Who reported it.
-    pub by: String,
-    pub app: App,
+    by: String,
+    app: App,
     /// Whom it is about, when the app knows.
     #[serde(default)]
-    pub about: Option<String>,
+    about: Option<String>,
     /// What it is about inside the app: never its content.
     #[serde(rename = "ref")]
-    pub reference: String,
-    pub reason: Reason,
+    reference: String,
+    reason: Reason,
     #[serde(default)]
-    pub note: String,
-    pub state: State,
+    note: String,
+    state: State,
     #[serde(default)]
-    pub handled_by: Option<String>,
+    handled_by: Option<String>,
     #[serde(default)]
-    pub handled_at: Option<u64>,
+    handled_at: Option<u64>,
 }
 
 impl Report {

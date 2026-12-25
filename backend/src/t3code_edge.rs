@@ -57,17 +57,17 @@ impl T3Edge {
         if config.url().is_none() {
             return Self::without(Reason::NoEdge);
         }
-        Self::read(&Edge { config }.post("/t3code", json!({}), 8))
+        Self::read(&Edge::new(config).post("/t3code", json!({}), 8))
     }
 
     fn read(answer: &anyhow::Result<Answer>) -> Self {
         let why = match answer {
-            Ok(answer) if answer.code == 404 => return Self::without(Reason::NotHosted),
-            Ok(answer) if answer.code == 200 => match serde_json::from_slice(&answer.body) {
+            Ok(answer) if answer.code() == 404 => return Self::without(Reason::NotHosted),
+            Ok(answer) if answer.code() == 200 => match serde_json::from_slice(answer.body()) {
                 Ok(said) => return Self::hosted(said),
                 Err(error) => error.to_string(),
             },
-            Ok(answer) => format!("status {}", answer.code),
+            Ok(answer) => format!("status {}", answer.code()),
             Err(error) => format!("{error:#}"),
         };
         tracing::warn!("the edge did not say how its T3 Code stands: {why}");

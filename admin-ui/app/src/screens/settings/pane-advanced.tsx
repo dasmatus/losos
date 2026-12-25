@@ -226,7 +226,7 @@ export function AdvancedPane({ form }: { form: SettingsForm }) {
           <GroupCaption>
             {t("advanced.commits")}{" "}
             <PaneLink pane="history" className="text-accent underline-offset-4 hover:underline">
-              {paneById("history").label}
+              {t(paneById("history").labelKey)}
             </PaneLink>
           </GroupCaption>
           {Object.entries(options.excluded).map(([prefix, reason]) => (
@@ -376,7 +376,7 @@ function OptionRow({
           <>
             <RowValue className="text-ink">{describe(option.editor, draftValue(form, owned.key), t)}</RowValue>
             <PaneLink pane={owned.pane} className="text-[12.5px] text-accent underline-offset-4 hover:underline">
-              {t("advanced.owned.changeIn", { pane: paneById(owned.pane).label })}
+              {t("advanced.owned.changeIn", { pane: t(paneById(owned.pane).labelKey) })}
             </PaneLink>
           </>
         ) : elsewhere ? (
@@ -387,7 +387,7 @@ function OptionRow({
               hash={onPane === "apps" ? appFold(option.name) : undefined}
               className="text-[12.5px] text-accent underline-offset-4 hover:underline"
             >
-              {t("advanced.owned.changeIn", { pane: paneById(onPane ?? "features").label })}
+              {t("advanced.owned.changeIn", { pane: t(paneById(onPane ?? "features").labelKey) })}
             </PaneLink>
           </>
         ) : (

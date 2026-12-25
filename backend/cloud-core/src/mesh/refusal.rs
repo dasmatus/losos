@@ -4,10 +4,11 @@ use super::MeshError;
 use alloc::string::String;
 
 /// Why the answerer hangs up: the word the dialler is told, and the error.
-#[derive(Debug)]
+#[derive(Debug, losos_fields::Fields)]
+#[fields(get, take(error), new)]
 pub struct Refusal {
-    pub reason: &'static str,
-    pub error: MeshError,
+    reason: &'static str,
+    error: MeshError,
 }
 
 impl Refusal {

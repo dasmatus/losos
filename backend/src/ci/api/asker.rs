@@ -18,7 +18,7 @@ impl Page {
         if who.admin() {
             return who.rights(None);
         }
-        let info = ci.forge.info(owner, repo, who.account(), "");
+        let info = ci.forge().info(owner, repo, who.account(), "");
         who.rights(info.as_ref().ok())
     }
 }

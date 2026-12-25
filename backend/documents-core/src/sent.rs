@@ -9,8 +9,9 @@ use serde_json::Value;
 
 /// A body in which a key that is null counts as left out, at any depth.
 /// Not for one where null means something of its own.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct Sent<T>(pub T);
+#[derive(Debug, Clone, Copy, PartialEq, Eq, losos_fields::Fields)]
+#[fields(names(value), get, take)]
+pub struct Sent<T>(T);
 
 impl<T: DeserializeOwned> Sent<T> {
     /// Reads `body` that way.

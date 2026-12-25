@@ -9,6 +9,8 @@ use losos_registrar::opts::{parse, Mode};
 mod storage;
 #[path = "opts_parsing/t3code.rs"]
 mod t3code;
+#[path = "opts_parsing/tunnel.rs"]
+mod tunnel;
 #[path = "opts_parsing/usdc.rs"]
 mod usdc;
 
@@ -68,17 +70,20 @@ fn serve_opts(overrides: &[&str]) -> losos_registrar::opts::ServeOpts {
 #[test]
 fn a_full_serve_invocation_parses() {
     let opts = serve_opts(&[]);
-    assert_eq!(opts.port_range, (50000, 50100));
-    assert_eq!(opts.listen, "127.0.0.1:8443");
-    assert_eq!(opts.reconcile_interval, std::time::Duration::from_secs(15));
-    assert_eq!(opts.heartbeat_ttl, std::time::Duration::from_mins(2));
+    assert_eq!(opts.port_range(), (50000, 50100));
+    assert_eq!(*opts.listen(), "127.0.0.1:8443");
+    assert_eq!(
+        opts.reconcile_interval(),
+        std::time::Duration::from_secs(15)
+    );
+    assert_eq!(opts.heartbeat_ttl(), std::time::Duration::from_mins(2));
 }
 
 /// The exit is off without `--exit-dir`, and with it needs the endpoint and
 /// the interface's public key, the two things a peer cannot do without.
 #[test]
 fn the_exit_parses_and_needs_its_endpoint() {
-    assert!(serve_opts(&[]).exit.is_none());
+    assert!(serve_opts(&[]).exit().is_none());
     let opts = serve_opts(&[
         "--exit-dir",
         "/var/lib/losos-registrar/exit",
@@ -87,10 +92,10 @@ fn the_exit_parses_and_needs_its_endpoint() {
         "--exit-public-key-file",
         "/var/lib/losos-exit/public.key",
     ]);
-    let exit = opts.exit.unwrap();
-    assert_eq!(exit.subnet.1, 16);
-    assert_eq!(exit.onion_port, 1080);
-    assert!(exit.onion_file.is_none());
+    let exit = opts.exit().as_ref().unwrap();
+    assert_eq!(exit.subnet().1, 16);
+    assert_eq!(exit.onion_port(), 1080);
+    assert!(exit.onion_file().is_none());
     assert!(parse(serve_args(&[
         "--exit-dir",
         "/x",
@@ -120,7 +125,7 @@ fn the_exit_parses_and_needs_its_endpoint() {
         "--peers",
         "/var/lib/losos-registrar/exit/peers.json",
     ])) {
-        Ok(Mode::ExitSocks(o)) => assert_eq!(o.listen, "127.0.0.1:1081"),
+        Ok(Mode::ExitSocks(o)) => assert_eq!(*o.listen(), "127.0.0.1:1081"),
         other => panic!("expected exit-socks, got {}", mode_name(&other)),
     }
 }
@@ -151,7 +156,7 @@ fn a_malformed_port_range_is_rejected() {
 #[test]
 fn an_equal_low_and_high_range_is_a_single_usable_port() {
     let opts = serve_opts(&["--port-range", "50000-50000"]);
-    assert_eq!(opts.port_range, (50000, 50000));
+    assert_eq!(opts.port_range(), (50000, 50000));
 }
 
 /// Zero is never a sane value for any duration this crate parses: a zero
@@ -193,7 +198,7 @@ fn duration_units_are_honoured() {
     ];
     for (text, expected) in cases {
         let opts = serve_opts(&["--heartbeat-ttl", text]);
-        assert_eq!(opts.heartbeat_ttl, expected, "parsing {text:?}");
+        assert_eq!(opts.heartbeat_ttl(), expected, "parsing {text:?}");
     }
 }
 
@@ -213,10 +218,10 @@ fn a_missing_required_flag_is_rejected() {
 #[test]
 fn serve_without_the_mesh_flags_leaves_the_join_route_unconfigured() {
     let opts = serve_opts(&[]);
-    assert!(opts.mesh_agent_token_file.is_none());
-    assert!(opts.mesh_server_addr.is_none());
+    assert!(opts.mesh_agent_token_file().is_none());
+    assert!(opts.mesh_server_addr().is_none());
     assert_eq!(
-        opts.compute_windows_file,
+        *opts.compute_windows_file(),
         "/var/lib/losos-registrar/compute-windows.json"
     );
 }
@@ -232,11 +237,11 @@ fn serve_parses_the_mesh_flags() {
         "/var/lib/losos-registrar/compute-windows.json",
     ]);
     assert_eq!(
-        opts.mesh_agent_token_file.as_deref(),
+        opts.mesh_agent_token_file().as_deref(),
         Some("/var/secrets/losos-mesh-agent-token")
     );
     assert_eq!(
-        opts.mesh_server_addr.as_deref(),
+        opts.mesh_server_addr().as_deref(),
         Some("https://198.51.100.7:9345")
     );
 }
@@ -288,13 +293,13 @@ fn join_parses_its_own_flags() {
         "https://edge.losos.cfd:9345",
     ])) {
         Ok(Mode::Join(opts)) => {
-            assert_eq!(opts.appliance_id, "mattbox-01");
-            assert_eq!(opts.node_name, "mattbox-01");
-            assert!(opts.share_compute);
-            assert_eq!(opts.window_start, "23:00");
-            assert_eq!(opts.window_end, "07:00");
+            assert_eq!(*opts.appliance_id(), "mattbox-01");
+            assert_eq!(*opts.node_name(), "mattbox-01");
+            assert!(opts.share_compute());
+            assert_eq!(*opts.window_start(), "23:00");
+            assert_eq!(*opts.window_end(), "07:00");
             assert_eq!(
-                opts.expect_server_addr.as_deref(),
+                opts.expect_server_addr().as_deref(),
                 Some("https://edge.losos.cfd:9345")
             );
         }
@@ -307,7 +312,7 @@ fn join_parses_its_own_flags() {
 #[test]
 fn join_defaults_to_not_sharing_compute() {
     match parse(join_args(&[])) {
-        Ok(Mode::Join(opts)) => assert!(!opts.share_compute),
+        Ok(Mode::Join(opts)) => assert!(!opts.share_compute()),
         other => panic!("expected a join mode, got {}", mode_name(&other)),
     }
 }
@@ -338,8 +343,11 @@ fn announce_parses_its_own_flags() {
     .collect();
     match parse(args) {
         Ok(Mode::Announce(opts)) => {
-            assert_eq!(opts.appliance_id, "mattbox");
-            assert_eq!(opts.heartbeat_interval, std::time::Duration::from_secs(30));
+            assert_eq!(*opts.appliance_id(), "mattbox");
+            assert_eq!(
+                opts.heartbeat_interval(),
+                std::time::Duration::from_secs(30)
+            );
         }
         other => panic!("expected an announce mode, got {}", mode_name(&other)),
     }
@@ -419,60 +427,6 @@ fn passport_statement_takes_every_payout_and_check_trims_the_url() {
 }
 
 #[test]
-fn the_tunnel_halves_parse() {
-    let args = |a: &[&str]| {
-        a.iter()
-            .map(std::string::ToString::to_string)
-            .collect::<Vec<_>>()
-    };
-    match parse(args(&[
-        "tunnel-server",
-        "--identity-dir",
-        "/var/lib/losos-tunnel",
-        "--config",
-        "/etc/losos-tunnel/server.json",
-    ])) {
-        Ok(Mode::TunnelServer(o)) => {
-            assert_eq!(o.listen.to_string(), "[::]:2333");
-            assert_eq!(o.identity_dir.to_str(), Some("/var/lib/losos-tunnel"));
-            assert_eq!(o.config.to_str(), Some("/etc/losos-tunnel/server.json"));
-        }
-        other => panic!("expected tunnel-server, got {}", mode_name(&other)),
-    }
-    match parse(args(&[
-        "tunnel-server",
-        "--listen",
-        "0.0.0.0:7000",
-        "--identity-dir",
-        "d",
-        "--config",
-        "c",
-    ])) {
-        Ok(Mode::TunnelServer(o)) => assert_eq!(o.listen.to_string(), "0.0.0.0:7000"),
-        other => panic!("expected tunnel-server, got {}", mode_name(&other)),
-    }
-    assert!(parse(args(&[
-        "tunnel-server",
-        "--listen",
-        "nowhere",
-        "--identity-dir",
-        "d",
-        "--config",
-        "c"
-    ]))
-    .is_err());
-    assert!(parse(args(&["tunnel-server", "--config", "c"])).is_err());
-    match parse(args(&[
-        "tunnel-client",
-        "--config",
-        "/run/losos-tunnel/client.json",
-    ])) {
-        Ok(Mode::TunnelClient { config }) => assert_eq!(config, "/run/losos-tunnel/client.json"),
-        other => panic!("expected tunnel-client, got {}", mode_name(&other)),
-    }
-}
-
-#[test]
 fn ech_key_takes_the_key_file_and_the_public_name() {
     let args = |a: &[&str]| {
         a.iter()
@@ -487,8 +441,8 @@ fn ech_key_takes_the_key_file_and_the_public_name() {
         "register.example.org",
     ])) {
         Ok(Mode::EchKey(o)) => {
-            assert_eq!(o.key_file, "/var/lib/losos-ech/ech.pem");
-            assert_eq!(o.public_name, "register.example.org");
+            assert_eq!(*o.key_file(), "/var/lib/losos-ech/ech.pem");
+            assert_eq!(*o.public_name(), "register.example.org");
         }
         other => panic!("expected ech-key, got {}", mode_name(&other)),
     }
@@ -521,26 +475,26 @@ const MARKET_FLAGS: &[&str] = &[
 
 #[test]
 fn the_market_is_off_unless_a_usdc_network_is_given() {
-    assert!(serve_opts(&[]).market.is_none());
+    assert!(serve_opts(&[]).market().is_none());
 }
 
 #[test]
 fn a_market_serve_invocation_takes_a_four_percent_cut_by_default() {
     let opts = serve_opts(MARKET_FLAGS);
-    let market = opts.market.expect("market enabled");
-    assert_eq!(market.fee_bps, 400);
-    assert_eq!(market.currency, "usd");
-    assert!(market.usdc.test(), "base-sepolia is a test network");
-    assert_eq!(market.state_file, "/var/lib/losos-registrar/market.json");
-    assert_eq!(market.coin_fee_limit, 1_000);
+    let market = opts.market().as_ref().expect("market enabled");
+    assert_eq!(market.fee_bps(), 400);
+    assert_eq!(*market.currency(), "usd");
+    assert!(market.usdc().test(), "base-sepolia is a test network");
+    assert_eq!(*market.state_file(), "/var/lib/losos-registrar/market.json");
+    assert_eq!(market.coin_fee_limit(), 1_000);
 }
 
 #[test]
 fn the_coin_fee_limit_is_cents_and_bounded() {
     let mut args = vec!["--market-coin-fee-limit", "2500"];
     args.extend(MARKET_FLAGS);
-    let market = serve_opts(&args).market.expect("market enabled");
-    assert_eq!(market.coin_fee_limit, 2_500);
+    let market = serve_opts(&args).into_market().expect("market enabled");
+    assert_eq!(market.coin_fee_limit(), 2_500);
     for bad in ["ten", "-1", "100001"] {
         let mut args = vec!["--market-coin-fee-limit", bad];
         args.extend(MARKET_FLAGS);
@@ -550,9 +504,11 @@ fn the_coin_fee_limit_is_cents_and_bounded() {
 
 #[test]
 fn slots_refund_after_a_day_offline_and_take_only_held_payments_by_default() {
-    let market = serve_opts(MARKET_FLAGS).market.expect("market enabled");
-    assert_eq!(market.offline_refund_secs, 24 * 60 * 60);
-    assert!(!market.direct_pay);
+    let market = serve_opts(MARKET_FLAGS)
+        .into_market()
+        .expect("market enabled");
+    assert_eq!(market.offline_refund_secs(), 24 * 60 * 60);
+    assert!(!market.direct_pay());
 
     let mut args = vec![
         "--market-offline-refund-after",
@@ -560,9 +516,9 @@ fn slots_refund_after_a_day_offline_and_take_only_held_payments_by_default() {
         "--market-direct-pay",
     ];
     args.extend(MARKET_FLAGS);
-    let market = serve_opts(&args).market.expect("market enabled");
-    assert_eq!(market.offline_refund_secs, 43_200);
-    assert!(market.direct_pay);
+    let market = serve_opts(&args).into_market().expect("market enabled");
+    assert_eq!(market.offline_refund_secs(), 43_200);
+    assert!(market.direct_pay());
     // Under a minute refunds a reboot; over a week leaves a buyer paying for
     // nothing that long.
     for bad in ["59", "604801", "a day", "-1"] {
@@ -592,8 +548,8 @@ fn market_flags_are_all_or_nothing_and_bounded() {
     }
     let mut args = vec!["--market-fee-bps", "250", "--market-currency", "usd"];
     args.extend(MARKET_FLAGS);
-    let market = serve_opts(&args).market.expect("market enabled");
-    assert_eq!((market.fee_bps, market.currency.as_str()), (250, "usd"));
+    let market = serve_opts(&args).into_market().expect("market enabled");
+    assert_eq!((market.fee_bps(), market.currency().as_str()), (250, "usd"));
 }
 
 #[test]
@@ -608,8 +564,8 @@ fn there_is_no_stripe_gate_subcommand() {
 #[test]
 fn federation_flags_are_off_unless_given() {
     let opts = serve_opts(&[]);
-    assert!(opts.enrol_dir.is_none());
-    assert!(opts.uplink.is_none());
+    assert!(opts.enrol_dir().is_none());
+    assert!(opts.uplink().is_none());
 
     let opts = serve_opts(&[
         "--enrol-dir",
@@ -618,13 +574,13 @@ fn federation_flags_are_off_unless_given() {
         "/var/lib/losos-edge/uplink.json",
     ]);
     assert_eq!(
-        opts.enrol_dir.as_deref(),
+        opts.enrol_dir().as_deref(),
         Some("/var/lib/losos-registrar/enrolled")
     );
-    let uplink = opts.uplink.expect("uplink on");
-    assert_eq!(uplink.file, "/var/lib/losos-edge/uplink.json");
-    assert_eq!(uplink.tunnel_config, "/etc/losos-tunnel/uplink.json");
-    assert_eq!(uplink.interval, std::time::Duration::from_secs(30));
+    let uplink = opts.uplink().as_ref().expect("uplink on");
+    assert_eq!(*uplink.file(), "/var/lib/losos-edge/uplink.json");
+    assert_eq!(*uplink.tunnel_config(), "/etc/losos-tunnel/uplink.json");
+    assert_eq!(uplink.interval(), std::time::Duration::from_secs(30));
 
     let opts = serve_opts(&[
         "--uplink-file",
@@ -634,9 +590,9 @@ fn federation_flags_are_off_unless_given() {
         "--uplink-interval",
         "5s",
     ]);
-    let uplink = opts.uplink.expect("uplink on");
-    assert_eq!(uplink.tunnel_config, "/tmp/up.json");
-    assert_eq!(uplink.interval, std::time::Duration::from_secs(5));
+    let uplink = opts.uplink().as_ref().expect("uplink on");
+    assert_eq!(*uplink.tunnel_config(), "/tmp/up.json");
+    assert_eq!(uplink.interval(), std::time::Duration::from_secs(5));
 }
 
 #[test]
@@ -678,7 +634,7 @@ fn enrol_takes_a_dir_and_forget_one_positional_id() {
 
 #[test]
 fn the_terminal_is_off_unless_an_access_dir_is_given() {
-    assert!(serve_opts(&[]).operator.is_none());
+    assert!(serve_opts(&[]).operator().is_none());
     let opts = serve_opts(&[
         "--access-dir",
         "/var/lib/losos-registrar/access",
@@ -687,15 +643,15 @@ fn the_terminal_is_off_unless_an_access_dir_is_given() {
         "--systemd-run",
         "/nix/store/y/bin/systemd-run",
     ]);
-    let op = opts.operator.expect("operator options");
-    assert_eq!(op.access_dir, "/var/lib/losos-registrar/access");
-    assert_eq!(op.keys_file, "/etc/losos/edge-access-keys.asc");
+    let op = opts.operator().as_ref().expect("operator options");
+    assert_eq!(*op.access_dir(), "/var/lib/losos-registrar/access");
+    assert_eq!(*op.keys_file(), "/etc/losos/edge-access-keys.asc");
     assert_eq!(
-        op.seal_script.as_deref(),
+        op.seal_script().as_deref(),
         Some("/nix/store/x/bin/losos-seal-credential")
     );
     assert_eq!(
-        op.systemd_run.as_deref(),
+        op.systemd_run().as_deref(),
         Some("/nix/store/y/bin/systemd-run")
     );
 }
@@ -805,10 +761,16 @@ fn monero_takes_its_wallet_service_and_node_beside_usdc() {
     let Mode::Serve(opts) = opts else {
         panic!("not serve")
     };
-    let xmr = opts.market.expect("market").xmr.expect("monero on");
-    assert_eq!(xmr.wallet_rpc, "http://127.0.0.1:18083");
-    assert_eq!(xmr.login_file, "/var/lib/losos-monero-wallet/rpc-login");
-    assert_eq!(xmr.daemon_rpc, "http://127.0.0.1:18081");
+    let xmr = opts
+        .market()
+        .as_ref()
+        .expect("market")
+        .xmr()
+        .as_ref()
+        .expect("monero on");
+    assert_eq!(*xmr.wallet_rpc(), "http://127.0.0.1:18083");
+    assert_eq!(*xmr.login_file(), "/var/lib/losos-monero-wallet/rpc-login");
+    assert_eq!(*xmr.daemon_rpc(), "http://127.0.0.1:18081");
 
     // Priced in dollars beside USDC, both endpoints required, neither with
     // a login in it.
@@ -842,22 +804,22 @@ fn zcash_takes_mainnet_servers_of_two_operators_beside_usdc() {
         let Mode::Serve(opts) = parse(args).expect("parses") else {
             panic!("not serve")
         };
-        opts.market.expect("market").zec
+        opts.into_market().expect("market").into_zec()
     };
     let zec = zec_of(args(true, "usd", &ZEC)).expect("zcash on");
     assert_eq!(
-        zec.servers,
+        *zec.servers(),
         [
             "https://zec-node.cakewallet.com:443",
             "https://na.zec.rocks:443"
         ]
     );
     // Mainnet unless a test edge names another network.
-    assert_eq!(zec.network, losos_registrar::zcash::Network::Main);
+    assert_eq!(*zec.network(), losos_registrar::zcash::Network::Main);
     let mut regtest = ZEC.to_vec();
     regtest.extend(["--market-zec-network", "regtest"]);
     assert_eq!(
-        zec_of(args(true, "usd", &regtest)).unwrap().network,
+        *zec_of(args(true, "usd", &regtest)).unwrap().network(),
         losos_registrar::zcash::Network::Regtest
     );
     assert!(zec_of(args(true, "usd", &[])).is_none());
@@ -917,12 +879,12 @@ const LIVE_BASE: &[&str] = &[
 #[test]
 fn binances_onramp_parses_beside_usdc_on_base() {
     let args: Vec<&str> = onramp().iter().chain(LIVE_BASE).copied().collect();
-    let opts = serve_opts(&args).onramp.expect("onramp on");
-    assert_eq!(opts.api_url, "https://api.example.binance.com");
-    assert_eq!(opts.client_id, "losos");
-    assert!(opts.key_file.ends_with("/binance-connect-key"));
-    assert_ne!(opts.webhook_key, [] as [u8; 0]);
-    assert!(serve_opts(&[]).onramp.is_none());
+    let opts = serve_opts(&args).into_onramp().expect("onramp on");
+    assert_eq!(*opts.api_url(), "https://api.example.binance.com");
+    assert_eq!(*opts.client_id(), "losos");
+    assert!(opts.key_file().ends_with("/binance-connect-key"));
+    assert_ne!(*opts.webhook_key(), [] as [u8; 0]);
+    assert!(serve_opts(&[]).onramp().is_none());
 }
 
 #[test]

@@ -6,9 +6,10 @@ use alloc::string::ToString;
 use core::cmp::Ordering;
 
 /// Holds rows against conditions.
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, losos_fields::Fields)]
+#[fields(new)]
 pub struct Matcher {
-    pub http_date: HttpDate,
+    http_date: HttpDate,
 }
 
 impl Matcher {
@@ -16,23 +17,23 @@ impl Matcher {
     pub(super) fn property(element: &Element) -> Option<Name> {
         element
             .child(Namespace::Dav.uri(), "prop")?
-            .children
+            .children()
             .first()
-            .map(|child| child.name.clone())
+            .map(|child| child.name().clone())
     }
 
     /// Does `row` match the condition?
     #[must_use]
     pub fn matches(self, row: &Row<'_>, condition: &Element) -> bool {
-        let (Some(Namespace::Dav), operator) = condition.name.known() else {
+        let (Some(Namespace::Dav), operator) = condition.name().known() else {
             return false;
         };
-        let mut inner = condition.children.iter();
+        let mut inner = condition.children().iter();
         match operator {
             "and" => inner.all(|child| self.matches(row, child)),
             "or" => inner.any(|child| self.matches(row, child)),
             "not" => !inner.all(|child| self.matches(row, child)),
-            "is-collection" => row.dir,
+            "is-collection" => row.dir(),
             "eq" | "like" | "gt" | "gte" | "lt" | "lte" => {
                 self.compare(row, condition, operator).unwrap_or(false)
             }

@@ -12,6 +12,7 @@ description = "LosOS Mail's rules: the JMAP calls and answers, drafts, server se
 license = "AGPL-3.0-or-later"
 
 [dependencies]
+losos-fields = { path = "../fields" }
 serde.workspace = true
 serde_json.workspace = true
 base64 = { version = "0.23", default-features = false, features = ["alloc"] }

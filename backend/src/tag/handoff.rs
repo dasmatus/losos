@@ -10,21 +10,19 @@ use super::{Tag, Visibility};
 impl Tag {
     /// What the ask gives the box's model, and what the mesh's head.
     pub(super) fn prompts(&self, job: &Job, system: &str, clearance: Visibility) -> Prompts {
-        let talk = RoomTalk {
-            state: &self.state(),
-            heard: &self.events().ring(),
-        };
+        let (state, heard) = (self.state(), self.events().ring());
+        let talk = RoomTalk::new(&state, &heard);
         Prompts::of(&talk, job, system, clearance)
     }
 
     /// Keep an answer among the room's messages, then hand the turn on, with
     /// what the answer was made from.
     pub(crate) fn answered(&self, job: &Job, answer: &str, made_from: MadeFrom) {
-        let answered = Answered {
-            job,
-            answer,
-            made_from,
-        };
+        let answered = Answered::build()
+            .job(job)
+            .answer(answer)
+            .made_from(made_from)
+            .done();
         let state = self.state();
         let Some(event) = answered.event(&state) else {
             return;

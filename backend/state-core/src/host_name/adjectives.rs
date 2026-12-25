@@ -3,7 +3,9 @@
 use alloc::vec::Vec;
 
 /// The adjectives a picked name starts with, in the data file's order.
-pub(super) struct Adjectives(pub(super) Vec<&'static str>);
+#[derive(losos_fields::Fields)]
+#[fields(names(value), get)]
+pub(super) struct Adjectives(Vec<&'static str>);
 
 impl Adjectives {
     /// Every word of the data file: comments and blank lines are skipped.

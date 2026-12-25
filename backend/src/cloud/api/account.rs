@@ -36,8 +36,8 @@ impl Call<'_> {
                 let used = store.used(login).unwrap_or(0);
                 ok(json!({
                     "login": login,
-                    "name": who.name,
-                    "email": who.email,
+                    "name": who.name(),
+                    "email": who.email(),
                     "used": used,
                     "free": store.free(),
                     "product": cloud.config.product,
@@ -104,9 +104,9 @@ impl Call<'_> {
             },
             ("GET", ["connect", token]) => match crate::cloud::auth::Auth::flow(store, token) {
                 Ok(Some(f)) => ok(json!({
-                    "client": f.client,
-                    "created": f.created,
-                    "granted": f.granted.is_some(),
+                    "client": f.client(),
+                    "created": f.created(),
+                    "granted": f.granted().is_some(),
                 })),
                 Ok(None) => store_error(&StoreError::NotFound),
                 Err(e) => store_error(&e),
@@ -114,7 +114,7 @@ impl Call<'_> {
             // Granted by a person signed in through LosOS Login, never by an
             // app password: one device must not mint another behind the owner's
             // back, which revoking the first would then leave working.
-            ("POST", ["connect", _]) if matches!(who.via, Via::AppPassword(_)) => error(
+            ("POST", ["connect", _]) if matches!(*who.via(), Via::AppPassword(_)) => error(
                 StatusCode::FORBIDDEN,
                 "appPassword",
                 "already an app password",
@@ -128,7 +128,7 @@ impl Call<'_> {
             // signed in, and takes the password from the nc:// address the page
             // goes to next. Never for a request that is itself an app.
             ("POST", ["connect-v1"]) => {
-                if matches!(who.via, Via::AppPassword(_)) {
+                if matches!(*who.via(), Via::AppPassword(_)) {
                     return Ok(error(
                         StatusCode::FORBIDDEN,
                         "appPassword",

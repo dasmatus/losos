@@ -69,16 +69,18 @@ impl StateFields {
     ) -> Result<&'a WorkflowState, Refusal> {
         let gone = flow
             .iter()
-            .find(|state| state.id == id)
+            .find(|state| state.id() == id)
             .ok_or_else(|| Refusal::missing("state"))?;
-        let mut others = flow.iter().filter(|state| state.id != id);
-        let alike = others.clone().find(|state| state.category == gone.category);
+        let mut others = flow.iter().filter(|state| state.id() != id);
+        let alike = others
+            .clone()
+            .find(|state| state.category() == gone.category());
         let heir = match self.into {
-            Some(into) => others.find(|state| state.id == into),
+            Some(into) => others.find(|state| state.id() == into),
             None => alike,
         }
         .ok_or_else(|| Refusal::bad("Say which state its issues move to."))?;
-        if alike.is_none() && gone.category.closed() {
+        if alike.is_none() && gone.category().closed() {
             return Err(Refusal::bad(
                 "A workflow keeps one state of each closed kind.",
             ));

@@ -17,8 +17,8 @@ impl Service {
 
     /// What a container that runs the job's own code may use of the box.
     pub(super) fn limit(&mut self, limits: &Limits) {
-        self.set("mem_limit", json!(limits.memory));
-        self.set("cpus", json!(limits.cpus));
+        self.set("mem_limit", json!(limits.memory()));
+        self.set("cpus", json!(limits.cpus()));
         self.set("cpu_shares", json!(256));
         self.set("pids_limit", json!(8192));
     }

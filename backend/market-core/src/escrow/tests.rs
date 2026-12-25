@@ -40,13 +40,13 @@ fn the_digest_is_the_contracts() {
         .unwrap();
     assert_eq!(
         Hex::encode(
-            &EvmDecision {
-                chain_id: 31337,
-                escrow,
-                deposit: 1,
-                refund: 0
-            }
-            .digest()
+            &EvmDecision::build()
+                .chain_id(31337)
+                .escrow(escrow)
+                .deposit(1)
+                .refund(0)
+                .done()
+                .digest()
         ),
         "133d6c0eebdd8695575a8241a3a36bfa091c7648e7e52111382e2188233b7e21"
     );
@@ -101,10 +101,7 @@ fn decision(refund: u64, order: Option<&str>) -> Value {
 #[test]
 fn a_box_signs_only_what_pays_its_owner() {
     let k = keys();
-    let mine = Mine {
-        purchases: vec!["ord_bought".into()],
-        sales: vec!["ord_sold".into()],
-    };
+    let mine = Mine::new(vec!["ord_bought".into()], vec!["ord_sold".into()]);
     // A release of its own sale, and a refund or split of its purchase.
     let body = k.sign(&decision(0, Some("ord_sold")), &mine).unwrap();
     let escrow: [u8; 20] = Hex::decode("0x5615deb798bb3e4dfa0139dfa1b3d433cc23b72f")
@@ -113,13 +110,13 @@ fn a_box_signs_only_what_pays_its_owner() {
         .unwrap();
     assert_eq!(
         recover(
-            &EvmDecision {
-                chain_id: 84532,
-                escrow,
-                deposit: 3,
-                refund: 0
-            }
-            .digest(),
+            &EvmDecision::build()
+                .chain_id(84532)
+                .escrow(escrow)
+                .deposit(3)
+                .refund(0)
+                .done()
+                .digest(),
             body["signature"].as_str().unwrap()
         ),
         k.evm_address()

@@ -34,10 +34,10 @@ impl Page {
 
 impl Change {
     fn make(self, ci: &Ci, who: &Asker, id: i64) -> Asked {
-        let Some(run) = ci.store.run(id)? else {
+        let Some(run) = ci.store().run(id)? else {
             return Ok(Err(Denied::NoRun));
         };
-        let rights = Page::rights(ci, who, &run.owner, &run.repo);
+        let rights = Page::rights(ci, who, run.owner(), run.repo());
         if let Err(why) = rights.to_change(Denied::NoRun, Denied::RunReadOnly) {
             return Ok(Err(why));
         }

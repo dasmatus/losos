@@ -5,17 +5,18 @@ use alloc::vec;
 use alloc::vec::Vec;
 
 /// What the box knows about its own disks.
-#[derive(Debug, Clone, Default, PartialEq, Eq)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, losos_fields::Fields)]
+#[fields(get, set, edit(disks, transports), with(disks, transports), build)]
 pub struct System {
     /// Whole disks the box lives on: the parents of its volume group's
     /// physical volumes and of `/boot`.
-    pub disks: Vec<String>,
+    disks: Vec<String>,
     /// Their transports, `None` for a disk lsblk names none for (virtio).
-    pub transports: Vec<Option<String>>,
+    transports: Vec<Option<String>>,
     /// Physical volumes in no volume group: an add that stopped after
     /// `pvcreate`. Such a disk holds nothing, and the next add takes it up
     /// at `vgextend`. An LVM disk of any group stays refused.
-    pub unused: Vec<String>,
+    unused: Vec<String>,
 }
 
 impl System {

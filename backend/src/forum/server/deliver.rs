@@ -17,33 +17,33 @@ impl Deliverer {
         let due = f.store.due(20)?;
         let n = due.len();
         for d in due {
-            let private = match f.store.keys(&d.author, || ap::Keys::make(&mut rand::rng())) {
+            let private = match f
+                .store
+                .keys(d.author(), || ap::Keys::make(&mut rand::rng()))
+            {
                 Ok((_, private)) => private,
                 // Only a post whose author is gone has nobody to sign it.
                 Err(store::Error::NotFound) => {
-                    f.store.delivered(d.id)?;
+                    f.store.delivered(d.id())?;
                     continue;
                 }
                 Err(e) => return Err(e),
             };
-            let actor = Actor {
-                origin: &origin,
-                name: &d.author,
-            };
+            let actor = Actor::new(&origin, d.author());
             let sent = ap::Signatures::sign_post(
                 &private,
                 &actor.key_id(),
-                &d.inbox,
-                d.body.as_bytes(),
+                d.inbox(),
+                d.body().as_bytes(),
                 store::Text::now(),
                 &mut rand::rng(),
             )
-            .and_then(|headers| f.net.post(&d.inbox, &headers, d.body.as_bytes()));
+            .and_then(|headers| f.net.post(d.inbox(), &headers, d.body().as_bytes()));
             match sent {
-                Ok(()) => f.store.delivered(d.id)?,
+                Ok(()) => f.store.delivered(d.id())?,
                 Err(e) => {
-                    tracing::info!(inbox = %d.inbox, error = %e, "delivery failed, trying again later");
-                    f.store.retry(d.id, d.attempts)?;
+                    tracing::info!(inbox = %d.inbox(), error = %e, "delivery failed, trying again later");
+                    f.store.retry(d.id(), d.attempts())?;
                 }
             }
         }

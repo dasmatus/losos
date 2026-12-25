@@ -8,6 +8,7 @@ description = "The box's API as tools for AI agents, and what a person lets them
 license = "AGPL-3.0-or-later"
 
 [dependencies]
+losos-fields = { path = "../fields" }
 serde.workspace = true
 serde_json.workspace = true
 thiserror.workspace = true

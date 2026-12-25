@@ -3,7 +3,9 @@
 use alloc::string::String;
 
 /// The end of a failed rebuild's output, oldest line first.
-pub struct Reason<'a>(pub &'a [String]);
+#[derive(losos_fields::Fields)]
+#[fields(names(value), new)]
+pub struct Reason<'a>(&'a [String]);
 
 impl<'a> Reason<'a> {
     /// The line naming the units that did not start, else the last `error:`

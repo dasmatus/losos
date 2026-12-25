@@ -4,15 +4,17 @@ use alloc::format;
 use alloc::string::String;
 
 /// Why a request gets no answer it wanted.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, losos_fields::Fields)]
+#[fields(get, take(message))]
 pub struct Refusal {
     /// The HTTP status.
-    pub status: u16,
-    pub message: String,
+    status: u16,
+    message: String,
 }
 
 impl Refusal {
-    fn new(status: u16, message: impl Into<String>) -> Refusal {
+    /// The answer `status` with `message` as its reason.
+    pub fn new(status: u16, message: impl Into<String>) -> Refusal {
         Refusal {
             status,
             message: message.into(),
@@ -54,22 +56,4 @@ impl Refusal {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn a_refusal_is_a_status_and_a_sentence() {
-        let missing = Refusal::missing("wiki");
-        assert_eq!(
-            (missing.status, missing.message.as_str()),
-            (404, "No such wiki.")
-        );
-        let taken = Refusal::taken("a token named \"laptop\"");
-        assert_eq!(taken.status, 409);
-        assert_eq!(taken.message, "There is already a token named \"laptop\".");
-        assert_eq!(Refusal::bad("No.").status, 422);
-        assert_eq!(Refusal::forbidden("No.").status, 403);
-        assert_eq!(Refusal::sign_in("Sign in.").status, 401);
-        assert_eq!(Refusal::broken().status, 500);
-    }
-}
+mod tests;

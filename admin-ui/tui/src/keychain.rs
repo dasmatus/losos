@@ -12,6 +12,7 @@
 //!
 //! Tests swap in [`MemoryKeychain`]; the suite runs [`SecretTool`] too.
 
+mod in_memory;
 pub mod own;
 
 use std::io::Write;
@@ -23,10 +24,11 @@ use crate::tr;
 
 pub type Attributes<'a> = &'a [(&'a str, &'a str)];
 
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, losos_fields::Fields)]
+#[fields(get, take(secret))]
 pub struct Item {
-    pub label: String,
-    pub secret: String,
+    label: String,
+    secret: String,
 }
 
 pub trait Keychain {
@@ -262,23 +264,6 @@ pub struct MemoryKeychain {
 fn matches(have: &[(String, String)], want: Attributes<'_>) -> bool {
     want.iter()
         .all(|(k, v)| have.iter().any(|(hk, hv)| hk == k && hv == v))
-}
-
-impl MemoryKeychain {
-    #[must_use]
-    pub fn new() -> MemoryKeychain {
-        MemoryKeychain::default()
-    }
-
-    /// # Panics
-    /// When the lock is poisoned.
-    pub fn len(&self) -> usize {
-        self.items.lock().unwrap().len()
-    }
-
-    pub fn is_empty(&self) -> bool {
-        self.len() == 0
-    }
 }
 
 impl Keychain for MemoryKeychain {

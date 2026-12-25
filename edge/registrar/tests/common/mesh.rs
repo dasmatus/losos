@@ -15,8 +15,10 @@ use super::engine_stub::EngineStub;
 use super::TempDir;
 
 /// Served until the test ends, so an edge can be stopped and started on it.
+#[derive(losos_fields::Fields)]
+#[fields(get(engine), edit(engine))]
 pub struct Mesh {
-    pub engine: EngineStub,
+    engine: EngineStub,
     dir: TempDir,
     port: u16,
     /// The tunnel server the edge runs, and the task that serves it.
@@ -82,14 +84,11 @@ impl Mesh {
     /// The edge's market is off.
     pub fn options(&self) -> impl FnOnce(&mut ServeOpts) + Send + 'static {
         let socket = self.dir.join("docker.sock");
-        let links = Links {
-            ports: (self.port, self.port),
-            tunnel: self.tunnel.0,
-        };
+        let links = Links::new((self.port, self.port), self.tunnel.0);
         move |opts| {
-            opts.engine_socket = Some(socket);
-            let market = opts.market.as_mut().expect("the market is on");
-            market.storage = links;
+            opts.set_engine_socket(Some(socket));
+            let market = opts.market_mut().as_mut().expect("the market is on");
+            market.set_storage(links);
         }
     }
 

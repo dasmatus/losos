@@ -29,12 +29,20 @@ use alloc::vec::Vec;
 
 /// A packed document in memory: kind, name (no extension), UTF-8 MDX and
 /// `(name, bytes)` pictures, sorted by name in [`Package::members`].
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, losos_fields::Fields)]
+#[fields(
+    get(name, document, media),
+    copy(kind),
+    set(document),
+    edit(media),
+    take(document),
+    build
+)]
 pub struct Package {
-    pub kind: Kind,
-    pub name: String,
-    pub document: String,
-    pub media: Vec<(String, Vec<u8>)>,
+    kind: Kind,
+    name: String,
+    document: String,
+    media: Vec<(String, Vec<u8>)>,
 }
 
 impl Package {
@@ -97,21 +105,20 @@ impl Package {
         let manifest = serde_json::to_vec(&self.manifest(&media))
             .map_err(|error| ArchiveError::BadManifest(error.to_string()))?;
         let mut members = Vec::with_capacity(media.len() + 3);
-        members.push(Member {
-            name: MemberName::mimetype().to_string(),
-            data: Cow::Borrowed(self.kind.mimetype().as_bytes()),
-        });
-        members.push(Member {
-            name: MemberName::manifest().to_string(),
-            data: Cow::Owned(manifest),
-        });
-        members.push(Member {
-            name: MemberName::document().to_string(),
-            data: Cow::Borrowed(self.document.as_bytes()),
-        });
-        members.extend(media.into_iter().map(|(name, data)| Member {
-            name: MemberName::media(name),
-            data: Cow::Borrowed(data.as_slice()),
+        members.push(Member::new(
+            MemberName::mimetype().to_string(),
+            Cow::Borrowed(self.kind.mimetype().as_bytes()),
+        ));
+        members.push(Member::new(
+            MemberName::manifest().to_string(),
+            Cow::Owned(manifest),
+        ));
+        members.push(Member::new(
+            MemberName::document().to_string(),
+            Cow::Borrowed(self.document.as_bytes()),
+        ));
+        members.extend(media.into_iter().map(|(name, data)| {
+            Member::new(MemberName::media(name), Cow::Borrowed(data.as_slice()))
         }));
         Ok(members)
     }
@@ -141,20 +148,24 @@ impl Package {
     }
 
     fn manifest(&self, media: &[&(String, Vec<u8>)]) -> Manifest {
-        Manifest {
-            format: Manifest::expected_format().to_string(),
-            version: Manifest::expected_version(),
-            kind: self.kind,
-            name: self.name.clone(),
-            media: media
-                .iter()
-                .map(|(name, data)| MediaEntry {
-                    name: name.clone(),
-                    mime: PictureType::packed(name).to_string(),
-                    size: data.len() as u64,
-                })
-                .collect(),
-        }
+        Manifest::build()
+            .format(Manifest::expected_format().to_string())
+            .version(Manifest::expected_version())
+            .kind(self.kind)
+            .name(self.name.clone())
+            .media(
+                media
+                    .iter()
+                    .map(|(name, data)| {
+                        MediaEntry::build()
+                            .name(name.clone())
+                            .mime(PictureType::packed(name).to_string())
+                            .size(data.len() as u64)
+                            .done()
+                    })
+                    .collect(),
+            )
+            .done()
     }
 }
 
