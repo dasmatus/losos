@@ -42,6 +42,7 @@ mod chat_sso;
 mod edge_refusal;
 mod guesses;
 mod market_jobs;
+mod market_leave;
 mod password_rules;
 mod plugin_route;
 mod profile_page;
@@ -1191,7 +1192,7 @@ async fn post_schizo(api: web::Data<Api>, req: HttpRequest, body: web::Bytes) ->
             return error_response(&e);
         }
         if on && !was_on {
-            close_listings(&api);
+            Api::leave_market(&api);
             match api.backend.serialized(crate::losos::cmd_schizo_tor) {
                 Ok(Some(job)) => {
                     tracing::info!(job = %job, "schizo mode: giving the box a Tor address");
@@ -1207,24 +1208,6 @@ async fn post_schizo(api: web::Data<Api>, req: HttpRequest, body: web::Bytes) ->
             Err(e) => error_response(&e),
         }
     })
-}
-
-/// The box's open listings, closed on its edge in the background: schizo
-/// mode sells nothing, and a listing left open would.
-fn close_listings(api: &web::Data<Api>) {
-    let api = api.clone();
-    std::thread::spawn(move || {
-        let closed = api
-            .backend
-            .serialized(|l| Ok::<_, anyhow::Error>(crate::erase::close_listings(l)));
-        match closed {
-            Ok((n, true)) => tracing::info!(closed = n, "schizo mode closed the box's listings"),
-            Ok((n, false)) => {
-                tracing::warn!(closed = n, "schizo mode could not close every listing");
-            }
-            Err(e) => tracing::warn!(error = %e, "schizo mode could not close the listings"),
-        }
-    });
 }
 
 /// The joined computer behind a directory token (`crate::directory`), its

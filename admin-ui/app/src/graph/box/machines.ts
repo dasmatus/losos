@@ -11,7 +11,7 @@ export function vms<T = Vms>(options: AskOptions = {}): Promise<T> {
 
 /** How far the copy of a disk image out of LosOS Cloud is: the running one, or the last. */
 export function vmImageCopy<T = VmImageCopies>(options: AskOptions = {}): Promise<T> {
-  return box.ask("vmImageCopy", "query vmImageCopy { vmImageCopy { copy { name size sent state upload_id error } } }", {}, options);
+  return box.ask("vmImageCopy", "query vmImageCopy { vmImageCopy { copy { id name size sent state upload_id error } } }", {}, options);
 }
 
 /** Order machine replicas from a listing. */
@@ -36,10 +36,10 @@ export function vmImageRemove<T = MarketAction>(given: { input: VmImageRemoveInp
 
 /** Copy a disk image of your own from LosOS Cloud to the edge. Answers once the copy has started. */
 export function vmImageCopyStart<T = VmImageCopies>(given: { input: VmImageCopyStartInput }, options: AskOptions = {}): Promise<T> {
-  return box.ask("vmImageCopyStart", "mutation vmImageCopyStart($input: VmImageCopyStartInput!) { vmImageCopyStart(input: $input) { copy { name size sent state upload_id error } } }", given, options);
+  return box.ask("vmImageCopyStart", "mutation vmImageCopyStart($input: VmImageCopyStartInput!) { vmImageCopyStart(input: $input) { copy { id name size sent state upload_id error } } }", given, options);
 }
 
-/** Stop the copy, or put away one that has ended. */
-export function vmImageCopyStop<T = VmImageCopies>(options: AskOptions = {}): Promise<T> {
-  return box.ask("vmImageCopyStop", "mutation vmImageCopyStop { vmImageCopyStop { copy { name size sent state upload_id error } } }", {}, options);
+/** Stop that copy, or put it away once it has ended. */
+export function vmImageCopyStop<T = VmImageCopies>(given: { id: string }, options: AskOptions = {}): Promise<T> {
+  return box.ask("vmImageCopyStop", "mutation vmImageCopyStop($id: String!) { vmImageCopyStop(id: $id) { copy { id name size sent state upload_id error } } }", given, options);
 }

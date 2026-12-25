@@ -58,12 +58,13 @@ export interface VmImageCopies {
 }
 
 export interface VmImageCopy {
+  id: string;
   name: string;
   /** Bytes in the file. */
   size: number;
   /** Bytes the edge has taken so far. */
   sent: number;
-  /** `copying`, `stored` or `failed`. */
+  /** `copying`, `stopping`, `stored` or `failed`. */
   state: string;
   /** The image's id on the edge, once stored. */
   upload_id: string | null;
