@@ -63,6 +63,8 @@
     "POST /api/swarm/init": "admin",
     "POST /api/swarm/join": "admin",
     "POST /api/swarm/leave": "admin",
+    "GET /api/t3code": "admin",
+    "POST /api/t3code/remove": "admin",
     "GET /api/look": "signed-in",
     "POST /api/look": "signed-in",
     "GET /api/look/background": "signed-in",

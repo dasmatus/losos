@@ -1,0 +1,56 @@
+{
+  "backend/volumes-core/src/account.rs": {
+    "open-field": 4
+  },
+  "backend/volumes-core/src/block.rs": {
+    "open-field": 4
+  },
+  "backend/volumes-core/src/call.rs": {
+    "open-field": 3
+  },
+  "backend/volumes-core/src/copying.rs": {
+    "open-field": 2
+  },
+  "backend/volumes-core/src/held.rs": {
+    "open-field": 4
+  },
+  "backend/volumes-core/src/kept.rs": {
+    "open-field": 7
+  },
+  "backend/volumes-core/src/message.rs": {
+    "open-field": 6
+  },
+  "backend/volumes-core/src/naming.rs": {
+    "open-field": 1
+  },
+  "backend/volumes-core/src/nbd_hello.rs": {
+    "open-field": 1
+  },
+  "backend/volumes-core/src/nbd_request.rs": {
+    "open-field": 4
+  },
+  "backend/volumes-core/src/options.rs": {
+    "open-field": 2
+  },
+  "backend/volumes-core/src/placing.rs": {
+    "open-field": 3
+  },
+  "backend/volumes-core/src/quorum.rs": {
+    "open-field": 12
+  },
+  "backend/volumes-core/src/record.rs": {
+    "open-field": 4
+  },
+  "backend/volumes-core/src/room.rs": {
+    "open-field": 1
+  },
+  "backend/volumes-core/src/shown.rs": {
+    "open-field": 2
+  },
+  "backend/volumes-core/src/state.rs": {
+    "open-field": 10
+  },
+  "backend/volumes-core/src/survey.rs": {
+    "open-field": 15
+  }
+}

@@ -1,4 +1,6 @@
-/* The web app's half of /cloud/api/ (backend/src/cloud/api.rs).
+/* The web app's half of LosOS Cloud's API: its GraphQL functions
+ * (src/graph/cloud/) under the names the pages use, and the routes that
+ * carry a file's bytes.
  *
  * nginx signs the person in with LosOS Login before any of these reach the
  * service, so a call carries no token: the browser's session cookie does
@@ -6,125 +8,26 @@
  * reloads into the sign-in page. Paths are relative to the person's home,
  * `/`-separated with no leading slash; the home itself is "". */
 
-export interface Entry {
-  id: number;
-  path: string;
-  name: string;
-  dir: boolean;
-  size: number;
-  mtime: number;
-  etag: string;
-  mime: string;
-  checksum?: string | null;
-  favorite: boolean;
-}
+import * as account from "@/graph/cloud/account";
+import * as files from "@/graph/cloud/files";
+import type { Entry } from "@/graph/cloud/files-types";
+import * as pictures from "@/graph/cloud/photos";
+import type * as Pictures from "@/graph/cloud/photos-types";
+import { CloudError } from "./error";
 
-export interface Trashed {
-  id: number;
-  original: string;
-  name: string;
-  dir: boolean;
-  size: number;
-  deleted: number;
-}
-
-export interface Version {
-  mtime: number;
-  size: number;
-  file: number;
-}
-
-export interface Device {
-  id: number;
-  name: string;
-  created: number;
-  lastUsed: number;
-}
-
-export interface Me {
-  login: string;
-  name: string;
-  email: string;
-  used: number;
-  free: number;
-  product: string;
-}
-
-export interface Flow {
-  client: string;
-  created: number;
-  granted: boolean;
-}
-
-export class CloudError extends Error {
-  constructor(
-    readonly status: number,
-    readonly code: string,
-    message: string,
-  ) {
-    super(message);
-  }
-}
+export type { Connection as Flow, Device, Me, Trashed } from "@/graph/cloud/account-types";
+export type { Entry, FileVersion as Version } from "@/graph/cloud/files-types";
+export type { Photo, PhotoIndex, PhotoPerson as Person } from "@/graph/cloud/photos-types";
+export { CloudError } from "./error";
 
 const BASE = "/cloud/api";
 
-/** A picture with what Photos groups it by (backend/src/cloud/photos/). The
- * camera's fields are there once the box has read the picture. */
-export interface Photo extends Pick<Entry, "id" | "path" | "name" | "mime" | "mtime" | "size" | "etag"> {
-  /** As the camera's clock read it, `2019-06-08T10:12:31`, no zone. */
-  taken?: string;
-  camera?: string;
-  lens?: string;
-  lat?: number;
-  lon?: number;
-  width?: number;
-  height?: number;
-  /** The people in it, left to right. */
-  people: number[];
-}
-
-export interface Person {
-  id: number;
-  /** Empty until the owner names them. */
-  name: string;
-  photos: number;
-  /** The face that shows them best, for `faceUrl`. */
-  face: number;
-}
-
-export interface PhotoIndex {
-  total: number;
-  done: number;
-  /** Whether the box looks for faces (`losos.cloud.photos.faces`). */
-  faces: boolean;
-  last: number | null;
-}
-
-export interface PhotoField {
+export interface PhotoField extends Pictures.PhotoField {
   group: "picture" | "camera" | "place" | "other";
-  name: string;
-  value: string;
 }
 
-export interface PhotoDetails {
-  id: number;
-  indexed: boolean;
-  summary?: {
-    taken?: string;
-    camera?: string;
-    lens?: string;
-    exposure?: string;
-    aperture?: string;
-    iso?: number;
-    focal?: string;
-    lat?: number;
-    lon?: number;
-    altitude?: number;
-    width: number;
-    height: number;
-  };
-  fields?: PhotoField[];
-  faces: { id: number; x: number; y: number; w: number; h: number; person: number | null; name: string }[];
+export interface PhotoDetails extends Pictures.PhotoDetails {
+  fields: PhotoField[] | null;
 }
 
 function signedOut(): never {
@@ -132,67 +35,35 @@ function signedOut(): never {
   throw new CloudError(401, "signIn", "signed out");
 }
 
-export async function call<T>(method: string, path: string, body?: unknown, signal?: AbortSignal): Promise<T> {
-  const init: RequestInit = { method, credentials: "same-origin" };
-  if (signal !== undefined) init.signal = signal;
-  if (body !== undefined) {
-    init.headers = { "Content-Type": "application/json" };
-    init.body = JSON.stringify(body);
-  }
-  const res = await fetch(BASE + path, init);
-  if (res.status === 401) signedOut();
-  const text = await res.text();
-  let data: unknown = null;
-  try {
-    data = text.length > 0 ? JSON.parse(text) : null;
-  } catch {
-    data = null;
-  }
-  if (!res.ok) {
-    const err = (data ?? {}) as { error?: string; code?: string };
-    throw new CloudError(res.status, err.code ?? "internal", err.error ?? res.statusText);
-  }
-  return data as T;
-}
-
 const q = (path: string): string => encodeURIComponent(path);
 
 export const cloud = {
-  me: (signal?: AbortSignal) => call<Me>("GET", "/me", undefined, signal),
-  list: (path: string, signal?: AbortSignal) =>
-    call<{ folder: Entry; entries: Entry[] }>("GET", `/files?path=${q(path)}`, undefined, signal),
-  byId: (id: number, signal?: AbortSignal) => call<Entry>("GET", `/files/by-id/${id}`, undefined, signal),
-  mkdir: (path: string) => call<Entry>("POST", "/files/folder", { path }),
-  move: (from: string, to: string, overwrite = false) =>
-    call<Entry>("POST", "/files/move", { from, to, overwrite }),
-  copy: (from: string, to: string, overwrite = false) =>
-    call<Entry>("POST", "/files/copy", { from, to, overwrite }),
-  remove: (paths: string[]) => call<{ trashed: Trashed[] }>("POST", "/files/delete", { paths }),
-  favorite: (path: string, favorite: boolean) => call<Entry>("POST", "/files/favorite", { path, favorite }),
-  recent: (signal?: AbortSignal) => call<{ entries: Entry[] }>("GET", "/files/recent", undefined, signal),
-  favorites: (signal?: AbortSignal) => call<{ entries: Entry[] }>("GET", "/files/favorites", undefined, signal),
-  search: (text: string, signal?: AbortSignal) =>
-    call<{ entries: Entry[] }>("GET", `/files/search?q=${q(text)}`, undefined, signal),
-  media: (signal?: AbortSignal) =>
-    call<{ entries: Entry[] }>("GET", "/files/media?kind=image&limit=2000", undefined, signal),
-  photos: (signal?: AbortSignal) =>
-    call<{ photos: Photo[]; people: Person[]; index: PhotoIndex }>("GET", "/photos", undefined, signal),
-  photo: (id: number, signal?: AbortSignal) => call<PhotoDetails>("GET", `/photos/${id}`, undefined, signal),
-  namePerson: (id: number, name: string) => call<{ id: number }>("POST", `/photos/people/${id}`, { name }),
-  versions: (path: string, signal?: AbortSignal) =>
-    call<{ versions: Version[] }>("GET", `/files/versions?path=${q(path)}`, undefined, signal),
-  restoreVersion: (id: number, mtime: number) => call<Entry>("POST", "/files/versions/restore", { id, mtime }),
-  trash: (signal?: AbortSignal) => call<{ entries: Trashed[]; days: number }>("GET", "/trash", undefined, signal),
-  restore: (id: number) => call<Entry>("POST", "/trash/restore", { id }),
-  purge: (id: number) => call<unknown>("POST", "/trash/delete", { id }),
-  emptyTrash: () => call<{ deleted: number }>("POST", "/trash/empty"),
-  devices: (signal?: AbortSignal) => call<{ devices: Device[] }>("GET", "/devices", undefined, signal),
-  revokeDevice: (id: number) => call<unknown>("DELETE", `/devices/${id}`),
-  flow: (token: string, signal?: AbortSignal) =>
-    call<Flow>("GET", `/connect/${encodeURIComponent(token)}`, undefined, signal),
-  grant: (token: string) => call<{ granted: boolean }>("POST", `/connect/${encodeURIComponent(token)}`),
-  grantV1: (client: string) =>
-    call<{ server: string; login: string; appPassword: string }>("POST", "/connect-v1", { client }),
+  me: (signal?: AbortSignal) => account.me({ signal }),
+  list: (path: string, signal?: AbortSignal) => files.folder({ path }, { signal }),
+  byId: (id: number, signal?: AbortSignal) => files.fileById({ id }, { signal }),
+  mkdir: (path: string) => files.folderCreate({ input: { path } }),
+  move: (from: string, to: string, overwrite = false) => files.fileMove({ input: { from, to, overwrite } }),
+  copy: (from: string, to: string, overwrite = false) => files.fileCopy({ input: { from, to, overwrite } }),
+  remove: (paths: string[]) => files.filesDelete({ input: { paths } }),
+  favorite: (path: string, favorite: boolean) => files.fileFavorite({ input: { path, favorite } }),
+  recent: (signal?: AbortSignal) => files.filesRecent({ signal }),
+  favorites: (signal?: AbortSignal) => files.filesFavorite({ signal }),
+  search: (text: string, signal?: AbortSignal) => files.filesSearch({ q: text }, { signal }),
+  media: (signal?: AbortSignal) => files.filesMedia({ kind: "image", limit: 2000 }, { signal }),
+  photos: (signal?: AbortSignal) => pictures.photos({ signal }),
+  photo: (id: number, signal?: AbortSignal) => pictures.photo<PhotoDetails>({ id }, { signal }),
+  namePerson: (id: number, name: string) => pictures.photoPersonName({ id, input: { name } }),
+  versions: (path: string, signal?: AbortSignal) => files.fileVersions({ path }, { signal }),
+  restoreVersion: (id: number, mtime: number) => files.fileVersionRestore({ input: { id, mtime } }),
+  trash: (signal?: AbortSignal) => account.trash({ signal }),
+  restore: (id: number) => account.trashRestore({ input: { id } }),
+  purge: (id: number) => account.trashDelete({ input: { id } }),
+  emptyTrash: () => account.trashEmpty(),
+  devices: (signal?: AbortSignal) => account.devices({ signal }),
+  revokeDevice: (id: number) => account.deviceRevoke({ id }),
+  flow: (token: string, signal?: AbortSignal) => account.connection({ token }, { signal }),
+  grant: (token: string) => account.connectionGrant({ token }),
+  grantV1: (client: string) => account.appPasswordCreate({ input: { client } }),
 };
 
 export const contentUrl = (path: string, download = false): string =>

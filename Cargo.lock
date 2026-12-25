@@ -6677,6 +6677,8 @@ name = "losos-ctl"
 version = "0.1.0"
 dependencies = [
  "actix-files",
+ "actix-http",
+ "actix-service",
  "actix-web",
  "actix-ws",
  "anyhow",
@@ -6817,7 +6819,6 @@ version = "0.1.0"
 dependencies = [
  "base64 0.23.1",
  "chrono",
- "form_urlencoded",
  "losos-names",
  "losos-people-core",
  "regex",
@@ -6968,12 +6969,21 @@ dependencies = [
  "blake3",
  "futures-util",
  "losos-hivemind",
+ "losos-hivemind-server-core",
  "losos-volumes",
  "rustls 0.23.47",
  "tempfile",
  "tokio",
  "tokio-tungstenite",
  "turso",
+]
+
+[[package]]
+name = "losos-hivemind-server-core"
+version = "0.1.0"
+dependencies = [
+ "blake3",
+ "losos-hivemind",
 ]
 
 [[package]]
@@ -7323,6 +7333,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "losos-plugin-t3code"
+version = "0.1.0"
+dependencies = [
+ "losos-plugin",
+ "losos-states",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "losos-pm-ci"
 version = "0.1.0"
 dependencies = [
@@ -7526,12 +7546,23 @@ dependencies = [
  "axum",
  "futures-util",
  "losos-trace",
+ "losos-volumes-core",
  "rusqlite",
  "rustix 1.1.6",
- "serde",
  "serde_json",
  "tempfile",
  "tokio",
+ "tracing",
+]
+
+[[package]]
+name = "losos-volumes-core"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "futures-util",
+ "serde",
+ "serde_json",
  "tracing",
 ]
 

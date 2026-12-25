@@ -9,6 +9,7 @@ use losos_volumes::block::{Block, Version};
 use losos_volumes::link::Link;
 use losos_volumes::message::{Holder, Message, Reply, Request};
 use losos_volumes::state::State;
+use losos_volumes::timer::Timer;
 use losos_volumes::writer::Writer;
 
 use crate::common::{Mesh, Wire};
@@ -20,6 +21,8 @@ struct Slow {
 }
 
 impl Link for Slow {
+    type Clock = Timer;
+
     fn box_name(&self) -> &str {
         self.wire.box_name()
     }

@@ -1,6 +1,11 @@
-//! The XML bodies of the `WebDAV` and `CardDAV` requests.
+//! The bodies of the requests: XML for `WebDAV` and `CardDAV`, JSON for
+//! GraphQL.
 
-use alloc::{format, string::String};
+use alloc::{
+    format,
+    string::{String, ToString},
+};
+use serde_json::json;
 
 use super::entities::Entities;
 use super::PinLimit;
@@ -59,5 +64,14 @@ impl Body {
             literal = Entities::escape(&query.replace('%', "")),
             limit = PinLimit::Hits.size(),
         )
+    }
+
+    /// The GraphQL request for a person's contacts that match `query`: the
+    /// field `contactMatches` (`backend/graphql-cloud/contacts.graphql`).
+    pub(super) fn contacts(query: &str, want: &str) -> String {
+        let document = "query ($q: String!, $want: String) { \
+            contactMatches(q: $q, want: $want) { knownMatrixIds matches { \
+            rank key source name picture emails matrixId meshAddress contactId } } }";
+        json!({ "query": document, "variables": { "q": query, "want": want } }).to_string()
     }
 }

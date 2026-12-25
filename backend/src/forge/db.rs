@@ -1,16 +1,19 @@
 //! The records git does not keep: accounts, tokens, repositories and who
-//! may work on them, in one SQLite file.
+//! may work on them, in one file of SQLite's format.
 //!
 //! One connection behind a mutex. A box serves a handful of people, every
-//! statement here is a lookup by key, and SQLite in WAL mode makes the
-//! writes durable without a server. The schema grows by appending to
+//! statement here is a lookup by key, and Turso's engine makes the writes
+//! durable without a server. The schema grows by appending to
 //! [`MIGRATIONS`]; `PRAGMA user_version` records how many have run.
 
 use crate::cloud::convert::{Index, Signed};
+use losos_db::{params, Connection, Open, OptionalExtension};
 use losos_forge_core::access::Hex;
-use rusqlite::{params, Connection, OptionalExtension};
 use std::path::Path;
 use std::sync::{Mutex, PoisonError};
+
+mod accounts;
+mod tokens;
 
 /// Each entry runs once, in order, inside one transaction with the version
 /// bump. Never edit one that has shipped; add another.
@@ -232,7 +235,7 @@ const USER_COLS: &str = "id, login, full_name, email, is_admin, created, is_bot,
 const REPO_COLS: &str = "r.id, r.owner_id, u.login, r.name, r.description, r.private, \
      r.default_branch, r.fork_of, r.created, r.updated, r.visibility, r.chat_room";
 
-fn user_row(row: &rusqlite::Row<'_>) -> rusqlite::Result<User> {
+fn user_row(row: &losos_db::Row<'_>) -> losos_db::Result<User> {
     Ok(User {
         id: row.get(0)?,
         login: row.get(1)?,
@@ -245,7 +248,7 @@ fn user_row(row: &rusqlite::Row<'_>) -> rusqlite::Result<User> {
     })
 }
 
-fn repo_row(row: &rusqlite::Row<'_>) -> rusqlite::Result<Repo> {
+fn repo_row(row: &losos_db::Row<'_>) -> losos_db::Result<Repo> {
     Ok(Repo {
         id: row.get(0)?,
         owner_id: row.get(1)?,
@@ -265,29 +268,12 @@ fn repo_row(row: &rusqlite::Row<'_>) -> rusqlite::Result<Repo> {
     })
 }
 
-fn token_row(row: &rusqlite::Row<'_>) -> rusqlite::Result<Token> {
-    let scopes: String = row.get(5)?;
-    Ok(Token {
-        id: row.get(0)?,
-        user_id: row.get(1)?,
-        name: row.get(2)?,
-        last_eight: row.get(3)?,
-        created: row.get(4)?,
-        scopes: scopes
-            .split(',')
-            .filter(|s| !s.is_empty())
-            .map(str::to_string)
-            .collect(),
-        last_used: row.get(6)?,
-    })
-}
-
 const ISSUE_COLS: &str = "i.id, i.repo_id, i.number, COALESCE(u.login, i.poster_name), i.title, \
      i.body, i.closed, i.is_pull, i.head_branch, i.base_branch, i.merged, i.merge_commit, \
      i.created, i.updated, i.closed_at, i.head_sha, i.base_sha, \
      (SELECT m.login FROM users m WHERE m.id = i.merged_by), i.merged_at";
 
-fn issue_row(row: &rusqlite::Row<'_>) -> rusqlite::Result<Issue> {
+fn issue_row(row: &losos_db::Row<'_>) -> losos_db::Result<Issue> {
     Ok(Issue {
         id: row.get(0)?,
         repo_id: row.get(1)?,
@@ -313,15 +299,6 @@ fn issue_row(row: &rusqlite::Row<'_>) -> rusqlite::Result<Issue> {
     })
 }
 
-fn unique_violation(e: &rusqlite::Error) -> bool {
-    matches!(
-        e,
-        rusqlite::Error::SqliteFailure(f, _)
-            if f.extended_code.get() == rusqlite::ffi::SQLITE_CONSTRAINT_UNIQUE
-                || f.extended_code.get() == rusqlite::ffi::SQLITE_CONSTRAINT_PRIMARYKEY
-    )
-}
-
 /// SHA-256 of a token, hex. Tokens are 160 random bits, so a plain hash is
 /// enough to keep a copy of the database from opening anything.
 pub(crate) fn token_hash(token: &str) -> String {
@@ -343,8 +320,10 @@ impl Store {
     /// # Errors
     /// When the work it names fails; the error says why.
     pub fn open(path: &Path) -> anyhow::Result<Store> {
-        let conn = Connection::open(path)?;
-        Store::init(conn)
+        // The backup copies the file while the server has it open.
+        let file = Open::new().shared().wait(std::time::Duration::from_secs(5));
+        file.carry(path)?;
+        Store::init(file.at(path)?)
     }
 
     #[cfg(test)]
@@ -353,14 +332,13 @@ impl Store {
     }
 
     fn init(mut conn: Connection) -> anyhow::Result<Store> {
-        conn.pragma_update(None, "journal_mode", "WAL")?;
-        conn.pragma_update(None, "foreign_keys", "ON")?;
-        conn.busy_timeout(std::time::Duration::from_secs(5))?;
-        let version: i64 = conn.pragma_query_value(None, "user_version", |r| r.get(0))?;
+        conn.pragma_update("journal_mode", "WAL")?;
+        conn.pragma_update("foreign_keys", "ON")?;
+        let version: i64 = conn.pragma_query_value("user_version", |r| r.get(0))?;
         for (i, sql) in MIGRATIONS.iter().enumerate().skip(version.index()) {
-            let tx = conn.transaction()?;
+            let tx = conn.write()?;
             tx.execute_batch(sql)?;
-            tx.pragma_update(None, "user_version", (i + 1).signed())?;
+            tx.pragma_update("user_version", (i + 1).signed())?;
             tx.commit()?;
         }
         Ok(Store {
@@ -424,40 +402,6 @@ impl Store {
             .optional()?)
     }
 
-    /// The account `login`, made if it is not there. A name or address
-    /// given replaces the one on record; an empty one leaves it.
-    pub(crate) fn ensure_user(
-        &self,
-        login: &str,
-        full_name: &str,
-        email: &str,
-    ) -> anyhow::Result<User> {
-        losos_forge_core::Names::owner(login).map_err(|e| anyhow::anyhow!(e))?;
-        {
-            let conn = self.conn();
-            conn.execute(
-                "INSERT INTO users (login, lower_login, full_name, email, created)
-                 VALUES (?1, ?2, ?3, ?4, ?5)
-                 ON CONFLICT (lower_login) DO NOTHING",
-                params![login, login.to_lowercase(), full_name, email, super::now()],
-            )?;
-            if !full_name.is_empty() {
-                conn.execute(
-                    "UPDATE users SET full_name = ?2 WHERE lower_login = ?1",
-                    params![login.to_lowercase(), full_name],
-                )?;
-            }
-            if !email.is_empty() {
-                conn.execute(
-                    "UPDATE users SET email = ?2 WHERE lower_login = ?1",
-                    params![login.to_lowercase(), email],
-                )?;
-            }
-        }
-        self.user(login)?
-            .ok_or_else(|| anyhow::anyhow!("the account {login} vanished"))
-    }
-
     /// The account of a person from another box, by their chat address,
     /// made the first time they sign in. Its login is the address without
     /// the `@` (`eva:kitchenbox.local` becomes `eva@kitchenbox.local`), a
@@ -512,96 +456,6 @@ impl Store {
             params![user_id, admin],
         )?;
         Ok(())
-    }
-
-    // ── Tokens ────────────────────────────────────────────────────────────
-
-    /// A new token for `user_id`, and its value, which is never stored and
-    /// never shown again.
-    pub(crate) fn create_token(
-        &self,
-        user_id: i64,
-        name: &str,
-        scopes: &[String],
-    ) -> anyhow::Result<(Token, String)> {
-        let value = new_token()?;
-        let last_eight = value[value.len() - 8..].to_string();
-        let conn = self.conn();
-        let inserted = conn.execute(
-            "INSERT INTO tokens (user_id, name, hash, last_eight, scopes, created)
-             VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
-            params![
-                user_id,
-                name,
-                token_hash(&value),
-                last_eight,
-                scopes.join(","),
-                super::now()
-            ],
-        );
-        match inserted {
-            Err(e) if unique_violation(&e) => {
-                return Err(Exists(format!("a token named \"{name}\"")).into())
-            }
-            other => other?,
-        };
-        let id = conn.last_insert_rowid();
-        let token = conn.query_row(
-            "SELECT id, user_id, name, last_eight, created, scopes, last_used
-             FROM tokens WHERE id = ?1",
-            [id],
-            token_row,
-        )?;
-        Ok((token, value))
-    }
-
-    /// Whose token `value` is, and the token. Marks it used.
-    pub(crate) fn token_owner(&self, value: &str) -> anyhow::Result<Option<(User, Token)>> {
-        let conn = self.conn();
-        let token = conn
-            .query_row(
-                "SELECT id, user_id, name, last_eight, created, scopes, last_used
-                 FROM tokens WHERE hash = ?1",
-                [token_hash(value)],
-                token_row,
-            )
-            .optional()?;
-        let Some(token) = token else { return Ok(None) };
-        conn.execute(
-            "UPDATE tokens SET last_used = ?2 WHERE id = ?1",
-            params![token.id, super::now()],
-        )?;
-        let user = conn.query_row(
-            &format!("SELECT {USER_COLS} FROM users WHERE id = ?1"),
-            [token.user_id],
-            user_row,
-        )?;
-        Ok(Some((user, token)))
-    }
-
-    pub(crate) fn tokens(&self, user_id: i64) -> anyhow::Result<Vec<Token>> {
-        let conn = self.conn();
-        let mut stmt = conn.prepare(
-            "SELECT id, user_id, name, last_eight, created, scopes, last_used
-             FROM tokens WHERE user_id = ?1 ORDER BY created, id",
-        )?;
-        let rows = stmt.query_map([user_id], token_row)?;
-        Ok(rows.collect::<Result<_, _>>()?)
-    }
-
-    /// Delete a token by its id or its name. Whether there was one.
-    pub(crate) fn delete_token(&self, user_id: i64, id_or_name: &str) -> anyhow::Result<bool> {
-        let n = match id_or_name.parse::<i64>() {
-            Ok(id) => self.conn().execute(
-                "DELETE FROM tokens WHERE user_id = ?1 AND (id = ?2 OR name = ?3)",
-                params![user_id, id, id_or_name],
-            )?,
-            Err(_) => self.conn().execute(
-                "DELETE FROM tokens WHERE user_id = ?1 AND name = ?2",
-                params![user_id, id_or_name],
-            )?,
-        };
-        Ok(n > 0)
     }
 
     // ── Repositories ──────────────────────────────────────────────────────
@@ -697,7 +551,7 @@ impl Store {
                 ],
             );
             match inserted {
-                Err(e) if unique_violation(&e) => {
+                Err(e) if e.is_unique() => {
                     return Err(Exists(format!("a repository named \"{name}\"")).into())
                 }
                 other => other?,
@@ -724,7 +578,7 @@ impl Store {
                 params![id, name, name.to_lowercase()],
             );
             match renamed {
-                Err(e) if unique_violation(&e) => {
+                Err(e) if e.is_unique() => {
                     return Err(Exists(format!("a repository named \"{name}\"")).into())
                 }
                 other => other?,
@@ -994,7 +848,7 @@ impl Store {
 const REVIEW_COLS: &str = "r.id, r.issue_id, COALESCE(u.login, r.reviewer_name), r.state, r.body, \
      r.commit_id, r.created";
 
-fn review_row(row: &rusqlite::Row<'_>) -> rusqlite::Result<Review> {
+fn review_row(row: &losos_db::Row<'_>) -> losos_db::Result<Review> {
     let state: String = row.get(3)?;
     Ok(Review {
         id: row.get(0)?,
@@ -1012,7 +866,7 @@ const LINE_COLS: &str =
      c.path, c.line, c.side, c.commit_id, c.body, c.resolved, \
      (SELECT b.login FROM users b WHERE b.id = c.resolved_by), c.created";
 
-fn line_row(row: &rusqlite::Row<'_>) -> rusqlite::Result<LineComment> {
+fn line_row(row: &losos_db::Row<'_>) -> losos_db::Result<LineComment> {
     let side: String = row.get(7)?;
     Ok(LineComment {
         id: row.get(0)?,
@@ -1046,7 +900,7 @@ impl Store {
     ) -> anyhow::Result<Issue> {
         let number = {
             let mut conn = self.conn();
-            let tx = conn.transaction()?;
+            let tx = conn.write()?;
             let number: i64 = tx.query_row(
                 "SELECT COALESCE(MAX(number), 0) + 1 FROM issues WHERE repo_id = ?1",
                 [repo_id],
@@ -1176,7 +1030,7 @@ impl Store {
     ) -> anyhow::Result<Review> {
         let id = {
             let mut conn = self.conn();
-            let tx = conn.transaction()?;
+            let tx = conn.write()?;
             let now = super::now();
             tx.execute(
                 "INSERT INTO reviews (issue_id, reviewer_id, state, body, commit_id, created)
@@ -1411,5 +1265,7 @@ impl Store {
     }
 }
 
+#[cfg(test)]
+mod old_file_tests;
 #[cfg(test)]
 mod tests;

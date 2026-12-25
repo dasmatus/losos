@@ -15,6 +15,7 @@ manifest lists and reaches the box only through the host's imports.
 | `pins/` | What the owner pinned to the sidebar (`/api/pins`). |
 | `pages/` | The pages as MDX: an administrator's changes and stylesheet, each save a commit in `/var/lib/losos/pages` (`/api/pages*`). |
 | `swarmnet/` | Swarm networking on rootless Docker: the peers of the encrypted data path between boxes (`/api/swarm/net`). |
+| `t3code/` | The T3 Code runner: where each copy stands, its sign-in code, and the disks it left (`/api/t3code*`). |
 | `probe/` | A test plugin that tries every import, and loops, uses up its memory or panics when a test asks for it. Never shipped. |
 | `../src/plugin/` | Where lososd loads plugins from, and its name. |
 

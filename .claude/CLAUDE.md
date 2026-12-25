@@ -220,7 +220,8 @@ one hash, `installFor "<package>"`, the `nodeModules` passthru); `nix/tests/admi
   are decided on the route alone: never check in a field. A new route needs a
   field, or a reason in `kept.json`, beside its `sections.json` and
   `agents.json` lines; `backend/src/graph/tests.rs` fails otherwise. Limits
-  (32 calls, 4 at once, 4,000 fields, depth 16) are in `schema.rs`.
+  (32 calls, 4 at once, 4,000 fields, depth 16, 1,000,000 values in the
+  answer) are in `schema.rs` and `allowance.rs`.
 - `admin-ui/app`: React 19 + Tailwind SPA on real paths, bundled by Bun. Its `dist/`
   is the front nginx vhost's root (`try_files … /index.html`), `/api/*` is
   proxied to lososd. Palette in `src/styles/tokens.css`.
@@ -377,14 +378,23 @@ one hash, `installFor "<package>"`, the `nodeModules` passthru); `nix/tests/admi
   and copies 4.5 GiB in over WebDAV. Every auth_request location keeps
   `client_max_body_size 0`: nginx holds the request's length to the
   asking location's limit, and the server's 10m turned every upload over
-  10 MB into a 500.
+  10 MB into a 500. `/cloud/api/graphql` (`backend/src/cloud/graph/`, schema in
+  `backend/graphql-cloud/`): each field calls the service's own route in the
+  process; from outside only `kept.json`'s routes answer. A new route needs a
+  field or a line in `kept.json`; with neither it is a 404 from outside and
+  no test says so. `/kb/api/graphql` (`backend/graphql-kb/`,
+  open to signed-out readers) and `/office/api/graphql`
+  (`backend/graphql-office/`) work the same way. VM tests ask through
+  `nix/tests/graph/`.
 - `containers.nix`, `cluster.nix`: there is no Kubernetes on a box. Apps run
   in rootless containers, and the mesh is Docker Swarm on the rootless
   daemons of `docker.nix` (`losos.cluster.enable`). nginx holds 80 and 443: `/cloud/`,
   `/repos/`, admin SPA on `/`. Traefik holds `losos.apps.ports` (modules/apps/).
-- `volumes.nix` + `backend/volumes` (`losos-volumes`): the Docker volume
+- `volumes.nix` + `backend/volumes` (`losos-volumes`, its rules in
+  `backend/volumes-core`): the Docker volume
   driver `losos` while the box is in the mesh: a volume in 1 to 5 copies on
-  mutually paired boxes, written by one box at a time. `losos-hivemind` holds
+  mutually paired boxes, written by one box at a time. `losos-hivemind`
+  (`backend/hivemind-server`, its rules in `backend/hivemind-server-core`) holds
   the copies (SQLite files) and answers for them on `/volume` of its LAN port;
   `losos-volumes` (root) is Docker's plugin and serves a mounted volume to the
   kernel over NBD. A flush returns only once a majority of the copies took it;
@@ -396,7 +406,8 @@ one hash, `installFor "<package>"`, the `nodeModules` passthru); `nix/tests/admi
   backend crate): LosOS Repos, the box's Git server.
   Smart HTTP (`git upload-pack`/`receive-pack --stateless-rpc`, protocol
   v2), repositories in `/var/lib/losos-repos/repositories/<owner>/<name>.git`,
-  accounts and SHA-256-hashed scoped tokens in SQLite. Beside each `.git`
+  accounts and SHA-256-hashed scoped tokens in `git.db` (Turso's engine
+  through `losos-db`; `sqlite3` finds it locked while the server runs). Beside each `.git`
   is a speedrun store, `<name>.speedrun` (`forge/store.rs`,
   `losos.repos.speedrun`, `tools/speedrun/README.md`): it is the truth and
   the `.git` an export of it with the same SHA-1s; git pushes are taken in
@@ -405,7 +416,7 @@ one hash, `installFor "<package>"`, the `nodeModules` passthru); `nix/tests/admi
   unix socket nginx reaches (headers trusted) and `127.0.0.1:3000`
   (tokens only; lososd uses the admin token in
   `/var/lib/losos-repos/admin-token` with `X-Losos-As`). Issues, PRs,
-  comments, labels and attachments are in the same SQLite. Pull requests
+  comments, labels and attachments are in the same file. Pull requests
   are writable: compare, open, line comments in threads, reviews with a
   verdict, requested reviewers, merge (merge, squash, fast-forward) in a
   temporary worktree (`forge/pulls.rs`). Worktrees are marked by push
@@ -423,7 +434,7 @@ one hash, `installFor "<package>"`, the `nodeModules` passthru); `nix/tests/admi
   `.wiki` names, adoption skips them). The repository's people read and write it;
   a save is a commit made with plumbing, refused with 409 over a page that
   changed meanwhile. `/wikis` in the admin SPA is the box's directory of
-  wikis (spaces, LosOS Cloud's knowledge bases from `GET /kb/api/`, the
+  wikis (spaces, LosOS Cloud's knowledge bases from `/kb/api/graphql`, the
   handbook) and the editor; `/wiki/<owner>/<name>/` is each space as a
   site, its own page of the admin UI under nginx's `/wiki/` location beside `/repos/`,
   not LAN-guarded. Pictures come from `…/wiki/raw/`, raster only.
@@ -813,6 +824,21 @@ one hash, `installFor "<package>"`, the `nodeModules` passthru); `nix/tests/admi
   at a time, and the edge keeps it unencrypted.
   `nix/tests/cloud-image.nix` boots an edge and a box for it.
   `nix/tests/swarm-machines.nix` boots one and tries to get out of it.
+- T3 Code (`modules/t3code.nix`, `modules/t3code/`, `losos.t3code.*`, off by
+  default): the same runner for the owner's own machines, `losos.t3code.machines`
+  of them, each a unit `losos-t3code-<n>` that is a `docker run` on
+  docker-mesh and not a Swarm service, since a worker cannot make one. Needs
+  `vmHost` and the mesh, and an edge in reach to be turned on
+  (`backend/edge-core/src/edge_only.rs`, 409 `edgeRequired`). The guest is Debian 13's cloud image, fetched at the
+  first start, whose cloud-init runs `npx t3 connect` as `coder`; Codex and
+  OpenCode come on a read-only disk (`modules/t3code/tools.nix`), and Claude
+  Code, which LosOS may not carry, is downloaded at each boot. The runner
+  gets no `port`, so nothing reaches in. The sign-in code is on the guest's
+  console: it stays in Docker's log and the unit's stdout is null, or it
+  would be in the journal. `backend/plugins/t3code` (`/api/t3code`) reads it
+  there, takes only `XXXX-XXXX` from the untrusted guest and makes the URL
+  itself, and deletes the disk of a machine no longer configured; nothing
+  else ever does. `nix/tests/t3code.nix` boots two with a stand-in guest.
 - `nix/fast-build.nix`: every Rust binary links with lld and compiles
   through ccache and sccache, in shells and in `nix build` alike.
 - CI is `.github/workflows/ci.yml`, kept in step with `devenv.nix` by hand.

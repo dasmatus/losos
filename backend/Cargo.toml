@@ -21,8 +21,10 @@ serde_json = { version = "1", features = ["preserve_order"] }
 # thiserror for typed library errors, anyhow for context at the binary edge.
 thiserror = "2"
 anyhow = "1"
-# Daemon transports.
+# Daemon transports. The two parts of actix-web are for src/cloud/graph/inner.rs.
 actix-web = { version = "4", default-features = false, features = ["macros"] }
+actix-http = { version = "3", default-features = false }
+actix-service = "2"
 # "blocking-api" is what the facade CLI uses: a one-shot D-Bus call needs no
 # runtime. The daemon uses the async side on tokio.
 zbus = { version = "5", default-features = false, features = ["tokio", "blocking-api"] }
@@ -48,7 +50,7 @@ futures-core = { version = "0.3", default-features = false }
 losos-access = { path = "access" }
 losos-state-core = { path = "state-core" }
 losos-edge-graph = { path = "../edge/graph" } # the edge's GraphQL, as a box asks it
-# GraphQL over a service's own routes (src/graph.rs, src/forge/graph/).
+# GraphQL over a service's own routes (src/graph.rs, src/{cloud,forge}/graph/).
 losos-graph = { path = "graph" }
 losos-jobs = { path = "jobs" }
 losos-forge-core = { path = "forge-core" }
@@ -116,9 +118,7 @@ losos-db = { path = "db" }
 # deflate, the one method office suites write.
 zip = { version = "9", default-features = false, features = ["deflate-flate2-zlib-rs"] }
 walkdir = "3" # the walk over the owner's files
-# Apps the builder writes are JSX (src/jsx.rs): parsed for the mistakes a
-# small model makes, then compiled to a plain script for the app frame, once,
-# on the box.
+# Apps the builder writes are JSX (src/jsx.rs), parsed and compiled on the box.
 oxc = { version = "0.163", default-features = false, features = ["transformer", "codegen", "semantic"] }
 
 # Live editing in LosOS Cloud (src/cloud/collab/): yrs is the Rust port of

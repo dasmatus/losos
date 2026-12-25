@@ -9,30 +9,6 @@ use crate::message::{Holder, Message, Reply, Request};
 use crate::shelf::Held;
 use crate::store::Meta;
 
-impl Request {
-    /// The volume and the writer a request is about, if it names one.
-    #[must_use]
-    pub fn volume(&self) -> Option<&Holder> {
-        match self {
-            Self::About
-            | Self::Deleted { .. }
-            | Self::List
-            | Self::Find { .. }
-            | Self::Create { .. } => None,
-            Self::Remove { volume }
-            | Self::Promise { volume, .. }
-            | Self::Renew { volume }
-            | Self::Release { volume }
-            | Self::Commit { volume, .. }
-            | Self::Read { volume, .. }
-            | Self::Stamps { volume, .. }
-            | Self::Lacks { volume, .. }
-            | Self::Stage { volume, .. }
-            | Self::Adopt { volume, .. } => Some(volume),
-        }
-    }
-}
-
 impl Held {
     /// Whether the last writer still counts as there.
     pub(crate) fn leased(&self, lease: Duration) -> bool {

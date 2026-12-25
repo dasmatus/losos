@@ -29,10 +29,9 @@
 # seals into the credential store when the owner saves the bucket
 # (modules/credentials.nix); each job gets it as LoadCredentialEncrypted= and
 # reads it from its own credential directory. The repository password is
-# RESTIC_PASSWORD_FILE
-# pointing at the recovery code (or, for a restore, at the code the owner
-# typed, on /run). None of them is ever an argument, so none is in `ps` or the
-# journal.
+# RESTIC_PASSWORD_FILE pointing at the recovery code (or, for a restore, at the
+# code the owner typed, on /run). None of them is ever an argument, so none is
+# in `ps` or the journal.
 #
 # WHY THE WIPE IS AT BOOT. On a running box LosOS Cloud, LosOS Repos, the
 # apps and lososd itself hold files open in exactly the
@@ -73,7 +72,7 @@ let
   # file is copied with SQLite's own backup into the staging folder, and the
   # three files restic would read mid-write are left out of the copy.
   cloudDb = "/var/lib/losos-cloud/cloud.db";
-  # LosOS Repos's records (modules/repos.nix), copied whole the same way.
+  # LosOS Repos's records (modules/repos.nix), copied by losos-copy-db.
   gitDb = "/var/lib/losos-repos/git.db";
   # LosOS Forum's boards, blogs and their keys (modules/forum.nix), copied
   # as the Forum's own user.
@@ -204,8 +203,7 @@ let
     fi
 
     if [ -f ${gitDb} ]; then
-      echo "backup: copying LosOS Repos's records"
-      sqlite3 ${gitDb} ".backup '$stage/git/git.db'"
+      copy_tables ${gitDb} "$stage/git/git.db" "LosOS Repos"
     fi
 
     if [ -d /var/lib/losos-sheets ]; then
@@ -229,8 +227,7 @@ let
         cp "/var/lib/losos/$f" "$stage/look/$f"
       fi
     done
-    # The people who sign in (modules/identity.nix): names, groups and
-    # password hashes.
+    # The people who sign in (modules/identity.nix), with password hashes.
     if [ -f /var/lib/losos-identity/users.yml ]; then
       cp /var/lib/losos-identity/users.yml "$stage/identity/users.yml"
     fi
@@ -259,8 +256,7 @@ let
   '';
 in
 {
-  # The credential store every secret here lives in, the wipe, and the
-  # scripts.
+  # The credential store, the copy of tables, the wipe, and the scripts.
   imports = [
     ./copy-db.nix
     ./credentials.nix
@@ -284,6 +280,8 @@ in
         cloudDb
         "${cloudDb}-wal"
         "${cloudDb}-shm"
+        "${gitDb}-*"
+        "${gitDb}.turso"
         "/var/lib/losos-cloud/.previews"
         "/var/lib/losos-cloud/*/uploads"
         "/var/lib/losos-sheets/*.db"

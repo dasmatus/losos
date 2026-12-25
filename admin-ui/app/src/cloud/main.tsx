@@ -1,6 +1,6 @@
 /* LosOS Cloud's web app: cloud/index.html loads this, and nginx serves it
  * at /cloud/ behind LosOS Login (modules/cloud.nix). Its data is the cloud
- * service's own JSON API at /cloud/api/ (backend/src/cloud/api.rs). The
+ * service's API at /cloud/api/graphql (backend/src/cloud/graph.rs). The
  * stylesheets in the same order as src/main.tsx; see src/lab/main.tsx for
  * why the order matters to the shared chunk. */
 
