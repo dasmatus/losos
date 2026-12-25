@@ -46,8 +46,7 @@ impl EdgeOnly {
     }
 
     /// `Ok` unless `after` turns one of these features on while no edge
-    /// answers. One already on passes, so a box can always be changed and
-    /// the feature switched off.
+    /// answers. One already on passes.
     ///
     /// # Errors
     /// Names the first feature that cannot be turned on.

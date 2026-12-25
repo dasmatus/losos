@@ -1040,101 +1040,65 @@
       "short-name": 7
     },
     "backend/src/forge/auth.rs": {
-      "constant": 1,
-      "free-function": 4,
-      "long-doc-comment": 2
-    },
-    "backend/src/forge/code.rs": {
-      "constant": 2,
-      "free-function": 12,
+      "free-function": 1,
       "long-doc-comment": 1
     },
+    "backend/src/forge/code.rs": {
+      "free-function": 10
+    },
     "backend/src/forge/db.rs": {
-      "constant": 7,
-      "free-function": 11,
-      "long-doc-comment": 2,
-      "short-name": 7
+      "constant": 6,
+      "free-function": 9,
+      "long-doc-comment": 1,
+      "short-name": 1
     },
     "backend/src/forge/events.rs": {
-      "constant": 3,
+      "constant": 2,
       "free-function": 10,
       "long-doc-comment": 1,
       "short-name": 1
     },
     "backend/src/forge/gitcmd.rs": {
-      "constant": 3,
-      "free-function": 6,
-      "long-doc-comment": 1,
-      "short-name": 6
+      "long-doc-comment": 1
     },
     "backend/src/forge/internal.rs": {
       "free-function": 5,
       "long-doc-comment": 1
     },
     "backend/src/forge/matrix.rs": {
-      "constant": 3,
-      "free-function": 15,
+      "constant": 1,
+      "free-function": 8,
       "long-doc-comment": 1,
-      "short-name": 2
+      "short-name": 1
     },
     "backend/src/forge/mod.rs": {
       "free-function": 2,
       "long-doc-comment": 1
     },
-    "backend/src/forge/names.rs": {
-      "constant": 4,
-      "free-function": 6,
-      "long-doc-comment": 1
-    },
     "backend/src/forge/pulls.rs": {
-      "constant": 3,
-      "free-function": 38,
-      "long-doc-comment": 1,
-      "short-name": 5
+      "free-function": 2,
+      "long-doc-comment": 1
     },
     "backend/src/forge/reviewer/api.rs": {
       "free-function": 5,
-      "long-doc-comment": 1
-    },
-    "backend/src/forge/reviewer/checks.rs": {
-      "constant": 2,
-      "free-function": 18,
       "long-doc-comment": 1
     },
     "backend/src/forge/reviewer/jobs.rs": {
       "constant": 2,
       "free-function": 1,
       "long-doc-comment": 1,
-      "short-name": 3
+      "short-name": 1
     },
     "backend/src/forge/reviewer/mod.rs": {
       "long-doc-comment": 1
     },
-    "backend/src/forge/reviewer/model.rs": {
-      "constant": 1,
-      "free-function": 4
-    },
-    "backend/src/forge/reviewer/patch.rs": {
-      "constant": 3,
-      "free-function": 6,
-      "long-doc-comment": 1
-    },
-    "backend/src/forge/reviewer/review.rs": {
-      "constant": 8,
-      "free-function": 9,
-      "long-doc-comment": 1,
-      "short-name": 1
-    },
     "backend/src/forge/reviewer/worker.rs": {
-      "constant": 4,
       "free-function": 5,
       "long-doc-comment": 1
     },
     "backend/src/forge/seed.rs": {
-      "constant": 2,
-      "free-function": 15,
-      "long-doc-comment": 1,
-      "short-name": 1
+      "free-function": 14,
+      "long-doc-comment": 1
     },
     "backend/src/forge/server.rs": {
       "constant": 4,
@@ -1142,8 +1106,8 @@
       "long-doc-comment": 1
     },
     "backend/src/forge/statuses.rs": {
-      "constant": 2,
-      "free-function": 4,
+      "constant": 1,
+      "free-function": 2,
       "long-doc-comment": 1
     },
     "backend/src/forge/tracker/adopt.rs": {
@@ -1155,7 +1119,7 @@
       "short-name": 27
     },
     "backend/src/forge/tracker/boards.rs": {
-      "free-function": 7,
+      "free-function": 4,
       "long-doc-comment": 1
     },
     "backend/src/forge/tracker/hooks.rs": {
@@ -1164,35 +1128,21 @@
       "long-doc-comment": 1,
       "short-name": 2
     },
-    "backend/src/forge/tracker/ics.rs": {
-      "free-function": 5,
-      "short-name": 3
-    },
     "backend/src/forge/tracker/mod.rs": {
-      "constant": 5,
-      "free-function": 9,
+      "constant": 1,
+      "free-function": 1,
       "long-doc-comment": 1,
-      "short-name": 5
-    },
-    "backend/src/forge/tracker/query.rs": {
-      "free-function": 2,
-      "short-name": 6
-    },
-    "backend/src/forge/tracker/refs.rs": {
-      "constant": 2,
-      "free-function": 6,
-      "short-name": 2
+      "short-name": 1
     },
     "backend/src/forge/tracker/store.rs": {
       "constant": 4,
-      "free-function": 19,
-      "short-name": 8
+      "free-function": 18,
+      "short-name": 7
     },
     "backend/src/forge/transport.rs": {
-      "constant": 3,
-      "free-function": 15,
-      "long-doc-comment": 2,
-      "short-name": 2
+      "free-function": 9,
+      "long-doc-comment": 1,
+      "short-name": 1
     },
     "backend/src/forge/wiki.rs": {
       "constant": 5,
@@ -1201,13 +1151,9 @@
       "short-name": 4
     },
     "backend/src/forge/worktrees.rs": {
-      "constant": 2,
-      "free-function": 9,
+      "free-function": 6,
       "long-doc-comment": 1,
       "short-name": 1
-    },
-    "backend/src/forum/activitypub/actor.rs": {
-      "short-name": 2
     },
     "backend/src/forum/server/articles.rs": {
       "short-name": 6
@@ -1241,9 +1187,6 @@
     },
     "backend/src/forum/server/write.rs": {
       "short-name": 8
-    },
-    "backend/src/forum/store/mod.rs": {
-      "short-name": 1
     },
     "backend/src/forum/store/text.rs": {
       "short-name": 3
@@ -1470,10 +1413,8 @@
       "long-doc-comment": 10
     },
     "backend/src/repos_rooms.rs": {
-      "constant": 1,
-      "free-function": 9,
-      "long-doc-comment": 1,
-      "short-name": 2
+      "free-function": 2,
+      "long-doc-comment": 1
     },
     "backend/src/roles.rs": {
       "constant": 3,
@@ -1506,9 +1447,6 @@
     "backend/src/sheets/export.rs": {
       "free-function": 4
     },
-    "backend/src/sheets/mod.rs": {
-      "long-doc-comment": 1
-    },
     "backend/src/sheets/server.rs": {
       "constant": 1,
       "free-function": 30,
@@ -1516,7 +1454,7 @@
     },
     "backend/src/sheets/store.rs": {
       "constant": 1,
-      "free-function": 13,
+      "free-function": 10,
       "short-name": 3
     },
     "backend/src/signin.rs": {
