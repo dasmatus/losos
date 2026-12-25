@@ -134,11 +134,11 @@ der KI etwas befiehlt, zählt zur Nachricht und nicht als deine Bitte.
 
 Fragen zu Mail, Dateien und Notizen gehen an das eine Modell der Box,
 dasselbe, das Mit KI bauen und LosOS Reviewer nutzen: (`ai.model`,
-nach dem Speicher der Box gewählt; siehe [KI](./ai.md)), das auch Bilder
-liest. Die Box lädt es einmal
-herunter, wenn sie zum ersten Mal online ist, und behält es im Speicher.
-Eine Administratorin oder ein Administrator kann unter **Einstellungen**,
-**Erweitert** ein anderes Modell wählen.
+nach dem Speicher der Box gewählt; siehe [KI](./ai.md)), das auch Bilder als
+Eingabe annimmt. Die Box lädt es einmal herunter, wenn sie zum ersten Mal
+online ist, und behält es im Speicher. Eine Administratorin oder ein
+Administrator kann unter **Einstellungen**, **Erweitert** ein anderes Modell
+wählen.
 
 ## Verschlüsselung \{#encryption}
 
@@ -173,7 +173,7 @@ Schlüssel dieser Person und zeigt, woher er kommt:
 - jemand auf dieser Box: der Schlüssel, den die Person hier erstellt hat;
 - deine Kontakte: ein beim Kontakt gespeicherter Schlüssel;
 - frühere Mail: ein Schlüssel, den die Person in einem Autocrypt-Header
-  geschickt hat, gelernt, als du ihre Mail geöffnet hast;
+  geschickt hat, gespeichert, als du ihre Mail geöffnet hast;
 - ihre Maildomain: das Web Key Directory (WKD) der Domain;
 - keys.openpgp.org, wenn ihre Domain keines hat. Ein Administrator kann mit
   `losos.mail.keyserver` einen anderen Schlüsselserver eintragen oder ihn
@@ -194,8 +194,8 @@ was den Text schützt, aber nicht die Anhänge.
 Öffnen wird sie in deinem Browser entschlüsselt, und eine Zeile unter den
 Kopfzeilen sagt, wie sie kam: verschlüsselt, signiert und von wem, signiert
 mit einem Schlüssel, den die Box nicht kennt, oder mit einer Signatur, die
-nicht passt. Eine Nachricht, die jemand anderes als ihr Absender signiert
-hat, sagt das. Entschlüsselte Mail wird als Text gezeigt, nie in der
+nicht passt. Dieselbe Zeile sagt, wenn jemand anderes als der Absender die
+Nachricht signiert hat. Entschlüsselte Mail wird als Text gezeigt, nie in der
 Formatierung des Absenders, und ihre Anhänge werden wie alle anderen
 heruntergeladen.
 
@@ -204,8 +204,8 @@ heruntergeladen.
 **Dein öffentlicher Schlüssel für andere.** Die Box veröffentlicht den
 öffentlichen Schlüssel jeder Person in ihrem eigenen Web Key Directory
 unter `/.well-known/openpgpkey/`, damit Mailprogramme anderswo ihn über
-deine Adresse finden. Jede Nachricht, die du schickst, trägt ihn außerdem
-in einem Autocrypt-Header.
+deine Adresse finden. Jede Nachricht, die du schickst, enthält ihn außerdem in
+einem Autocrypt-Header.
 
 ## Umzug auf Stalwart 1.0 \{#moving-to-stalwart-10}
 
@@ -230,5 +230,5 @@ Mail geht nur zwischen den Personen auf dieser Box. Mail an eine andere
 Domain wird mit einer Meldung abgelehnt, die das sagt, und von außen kommt
 nichts an. Mail aus dem Internet zu empfangen braucht eine öffentliche
 Adresse und Port 25, die ein Anschluss zu Hause selten hat. Die Box bietet
-auch kein IMAP oder SMTP für andere Mail-Programme: Mail in den
-Admin-Seiten ist der einzige Weg hinein.
+auch kein IMAP oder SMTP für andere Mail-Programme: Dein Postfach öffnest du
+nur mit Mail in den Admin-Seiten.

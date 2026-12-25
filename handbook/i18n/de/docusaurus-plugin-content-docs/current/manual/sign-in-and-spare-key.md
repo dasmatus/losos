@@ -13,10 +13,10 @@ einmal gezeigt wird.
 
 ## Dein Anmeldename und dein Passwort \{#your-sign-in-name-and-password}
 
-Der Passwort-Schritt des Assistenten fragt nach einem Anmeldenamen und
-einem Passwort. Wer ihn abschließt, wird der erste Administrator der Box.
-Dasselbe Passwort wird auch das Passwort des Besitzers für LosOS Cloud, ein
-Passwort öffnet also beides.
+Der Passwort-Schritt des Assistenten fragt nach einem Anmeldenamen und einem
+Passwort. Wer ihn abschließt, wird der erste Administrator der Box. Dasselbe
+Passwort wird auch das Passwort des Besitzers für LosOS Cloud, ein Passwort
+gilt also für beides.
 
 Ein Anmeldename ist kleingeschrieben. Er beginnt mit einem Buchstaben,
 danach folgen Buchstaben, Ziffern, `.`, `_` oder `-`, höchstens 32 Zeichen.
@@ -62,16 +62,16 @@ schon einmal angemeldet hast.
 ## LosOS Cloud und LosOS Repos \{#losos-cloud-and-losos-repos}
 
 LosOS Cloud und LosOS Repos melden dich ebenfalls über LosOS Login an, im
-eigenen Netz der Box und über das Internet gleichermaßen. Öffnest du eine
-der beiden abgemeldet, landest du bei LosOS Login; meldest du dich dort
-einmal an, lassen dich beide Apps herein, ohne zweites Passwort. Keine der
-beiden Apps zeigt eine eigene Anmeldeseite.
+eigenen Netz der Box und über das Internet gleichermaßen. Öffnest du eine der
+beiden abgemeldet, öffnet sich LosOS Login; meldest du dich dort einmal an,
+bist du in beiden Apps angemeldet, ohne zweites Passwort. Keine der beiden
+Apps zeigt eine eigene Anmeldeseite.
 
-Wer die Box eingerichtet hat, kommt in beiden Apps als das Konto des
-Eigentümers an, das die Dateien und Repositorys von vorher hält. Alle
-anderen bekommen in jeder App beim ersten Öffnen ein eigenes Konto, benannt
-nach ihrem Anmeldenamen. Beide Apps zeigen den vollständigen Namen aus LosOS
-Login und ziehen nach, wenn du ihn unter [Dein Konto](#your-account) änderst.
+Wer die Box eingerichtet hat, ist in beiden Apps mit dem Konto des Eigentümers
+angemeldet, das die Dateien und Repositorys von vorher hält. Alle anderen
+bekommen in jeder App beim ersten Öffnen ein eigenes Konto, benannt nach ihrem
+Anmeldenamen. Beide Apps zeigen den vollständigen Namen aus LosOS Login und
+zeigen den neuen, wenn du ihn unter [Dein Konto](#your-account) änderst.
 
 Eine E-Mail-Adresse tippt niemand ein, auch nicht, wer die Box einrichtet.
 Jede ist der Anmeldename in der [Mail-Domain](mail#your-address) der Box, zum
@@ -159,9 +159,8 @@ Jede Person in der Liste hat diese Knöpfe:
   für jemanden, der Handy oder Schlüssel verloren hat. Die Person meldet
   sich dann nur mit dem Passwort an, bis sie neue hinzufügt. Den Knopf gibt
   es nur bei jemandem, der welche hat.
-- **Bild entfernen** und **Banner entfernen** nehmen ein Bild herunter,
-  das andere nicht sehen sollen. Die Knöpfe gibt es nur bei jemandem, der
-  eins hat.
+- **Bild entfernen** und **Banner entfernen** entfernen ein Bild, das andere
+  nicht sehen sollen. Die Knöpfe gibt es nur bei jemandem, der eins hat.
 - **Entfernen** beendet sofort die Anmeldung an den Admin-Seiten und an
   beiden Apps und löscht das Profil. Konten und Dateien in LosOS Cloud und
   LosOS Repos bleiben auf der Box.
@@ -196,10 +195,9 @@ für den Ersatzschlüssel, der kein Konto hat.
 - **Deine Angaben**: dein vollständiger Name. LosOS Cloud und
   LosOS Repos zeigen denselben. Nur ein Administrator kann deinen
   Anmeldenamen ändern.
-- **Passwort**: wann du es zuletzt geändert hast und wann es abläuft, wenn
-  die Box diese Regel hat. Die Liste unter dem neuen Passwort hakt beim
-  Tippen jede Regel ab. Das neue Passwort öffnet auch LosOS Cloud und LosOS
-  Repos.
+- **Passwort**: wann du es zuletzt geändert hast und wann es abläuft, wenn die
+  Box diese Regel hat. Die Liste unter dem neuen Passwort hakt beim Tippen
+  jede Regel ab. Das neue Passwort gilt auch für LosOS Cloud und LosOS Repos.
 - **Zwei-Faktor-Anmeldung**: deine Authenticator-App und deine Passkeys.
   Du fügst sie direkt hier hinzu oder entfernst sie. Vor einer Änderung
   fragt die Box nach deinem Passwort, außer du hast es in den letzten fünf
@@ -217,14 +215,14 @@ Benutzer > Anmelderegeln**:
   Tagen, von 1 bis 1200, gezählt ab dem Zeitpunkt, an dem die Person es
   zuletzt gesetzt hat.
 
-Wen eine Regel erfasst, der ist angehalten. Die Person meldet sich weiter
+Wer eine Regel nicht erfüllt, ist angehalten. Die Person meldet sich weiter
 an, aber die Admin-Seiten zeigen ihr nur **Dein Konto**, mit einem Hinweis,
 was zu tun ist, und LosOS Login hält sie aus LosOS Cloud und LosOS Repos
 heraus. Sobald sie ein neues Passwort wählt oder einen zweiten Faktor
-hinzufügt, öffnet sich der Rest wieder. Nach einem neuen zweiten Faktor
-fragt LosOS Login einmal danach, bevor die nächste Seite kommt. Wer
-angehalten ist und LosOS Cloud oder LosOS Repos öffnet, sieht eine Seite, die
-zum eigenen Konto schickt; das öffnet sich im eigenen Netz der Box.
+hinzufügt, öffnet sich der Rest wieder. Nach einem neuen zweiten Faktor fragt
+LosOS Login einmal danach, bevor die nächste Seite kommt. Wer angehalten ist
+und LosOS Cloud oder LosOS Repos öffnet, sieht eine Seite, die zum eigenen
+Konto schickt; das öffnet sich im eigenen Netz der Box.
 
 Bevor du die Zwei-Faktor-Anmeldung verlangst, füge deinem eigenen Konto eine
 Authenticator-App oder einen Passkey hinzu. Die Box lehnt die Regel ab,
@@ -275,9 +273,10 @@ Die Regeln des Spiels und wie die Box sie liest:
 | Eine Primzahl als Länge | Die Zahl der Zeichen ist eine Primzahl |
 
 :::warning[Schwerer ist nicht immer sicherer]
-Ein Passwort, das sich niemand merkt, landet auf einem Zettel neben dem
-Bildschirm, und ein Emoji ist auf manchen Geräten schwer zu tippen. Eine hohe
-Mindestlänge bringt mehr Sicherheit als die Regeln des Spiels.
+Ein Passwort, das sich niemand merkt, wird auf einen Zettel neben dem
+Bildschirm geschrieben, und ein Emoji ist auf manchen Geräten schwer zu
+tippen. Eine hohe Mindestlänge bringt mehr Sicherheit als die Regeln des
+Spiels.
 :::
 
 ## Der Ersatz-Admin-Schlüssel \{#the-spare-admin-key}
@@ -328,8 +327,9 @@ Passkey ist kein zweiter Ersatzschlüssel: Er öffnet nur dein eigenes Konto.
 
 ## Das Zeitfenster zum Beanspruchen \{#the-claim-window}
 
-Eine frische Box hat keinen Besitzer. Der erste Browser im LAN, der den
+Eine neue Box hat keinen Besitzer. Der erste Browser im LAN, der den
 Assistenten abschließt, wird der Besitzer und ihr erster Administrator, und
-das Fenster schließt sich. Führe den Assistenten also bald nach der
-Installation aus, in einem Netz, dem du vertraust. Nichts außerhalb des LAN
-kann eine Box beanspruchen, und erst eine Neuinstallation erlaubt es wieder.
+danach kann niemand anderes die Box beanspruchen. Führe den Assistenten also
+bald nach der Installation aus, in einem Netz, dem du vertraust. Nichts
+außerhalb des LAN kann eine Box beanspruchen, und erst eine Neuinstallation
+erlaubt es wieder.

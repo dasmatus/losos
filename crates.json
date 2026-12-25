@@ -19,7 +19,7 @@
       "path": "backend",
       "fmt": true,
       "test": true,
-      "why": "lososd, the control plane, and losos-ctl, its command half. Depends on access, edge-path and several plugins by path."
+      "why": "lososd, the control plane, and losos-ctl, its command half. Depends on access, db, edge-path and several plugins by path."
     },
     {
       "path": "backend/access",

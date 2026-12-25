@@ -10,8 +10,8 @@ Keď adresu zariadenia otvoríte v prehliadači televízora, stránka je
 zobrazenie pre TV: celá obrazovka, veľký text a krúžok okolo toho, na
 čom je diaľkový ovládač. Počítač má naďalej stôl, správcovské stránky s
 bočným panelom. Vlastná obrazovka zariadenia, ak ju má, naďalej ukazuje
-banner s adresou na tty1. Televízor je prehliadač namierený na
-zariadenie, nie ten banner.
+banner s adresou na tty1. Televízor ukazuje webovú stránku zariadenia v
+prehliadači, nie ten banner.
 
 ![Zobrazenie pre TV na súprave 1080p: názov zariadenia, čas, či odpovedá, ako je plný disk a aplikácie, s krúžkom na prvej dlaždici.](@site/docs/img/tv/tv-home-sk.png)
 
@@ -32,7 +32,7 @@ pod spodným okrajom.
 Disk, pracovný stôl a päť obrazoviek aplikácií potrebujú prihlásenie.
 Súbory, Fotky, Kód a Úlohy čerpajú aj z relácie prihlásenia, preto návštevník
 s náhradným kľúčom uvidí na týchto obrazovkách panel na prihlásenie.
-Zobrazenie pre TV zostáva na mieste: nie je tam druhý prihlasovací
+Zobrazenie pre TV zostáva otvorené: nie je tam druhý prihlasovací
 formulár ani presun na inú stránku. Prihláste sa na počítači a vráťte sa.
 
 **Späť** (tlačidlo Späť na súprave alebo Escape) vráti z aplikácie na
@@ -64,8 +64,8 @@ ktorý nikdy nehýbe kurzorom.
 
 ## Kedy sa otvorí
 
-Otvorí sa samo, keď prehliadač vyzerá ako televízor: Android TV, Apple
-TV, Fire TV, Chromecast, webOS, Tizen a ostatné súpravy, ktoré zariadenie
+Otvorí sa samo, keď sa prehliadač hlási ako prehliadač televízora: Android TV,
+Apple TV, Fire TV, Chromecast, webOS, Tizen a ostatné súpravy, ktoré zariadenie
 spozná. Na počítači otvorte menu osoby, potom **Rozloženie pre TV**,
 potom **Zapnuté**, a uvidíte to isté. **Keď prehliadač vyzerá ako TV**
 je obvyklá voľba: televízor dostane zobrazenie, počítač nie. **Vypnuté**

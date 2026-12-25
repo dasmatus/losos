@@ -17,6 +17,8 @@ install the [git hooks](#git-hooks).
 | `check-flake` · `check-eval`   | Evaluate the flake; force the full module merge |
 | `check-pins`                   | Fail if `flake.lock`, `devenv.yaml` and `devenv.lock` pin different nixpkgs |
 | `check-crates`                 | Fail if a `Cargo.toml` in the tree is missing from `crates.json`, or the manifest names one that is gone |
+| `check-code`                   | The code rules that need only Bun: file length, TypeScript and text rules, the tree's rules, no baseline raised |
+| `check-cargo-rules`            | The code rules for Rust that clippy cannot check |
 | `build-pkgs` · `build-iso`     | Build the packages; build the installer ISO |
 | `build-images` · `build-media` | OCI images; demo QCOW2 and closure ISO (large, opt-in) |
 | `vm-tests`                     | All NixOS VM tests (needs `/dev/kvm`) |
@@ -26,7 +28,7 @@ Those are separate opt-in scripts.
 
 ## Git hooks
 
-`nix/hooks/` holds three git hooks that replay CI's gates on the machine
+`nix/hooks/` holds three git hooks that run CI's gates on the machine
 that makes a change, for the files it touches. The paths pick CI's lanes
 through `.github/scripts/ci-changes.ts`, so a lane CI would skip is skipped
 here too.
@@ -34,16 +36,17 @@ here too.
 | Hook | Runs |
 | --- | --- |
 | `commit-msg` | refuses an attribution trailer or a session link |
-| `pre-commit` | `cargo fmt --check` on every crate; clippy `-D warnings` on each crate the change reaches; `nix/check-lines.ts` on the staged files (none over 200 lines, none of the long files in `nix/line-limit.json` grown); `nix/check-pins.ts` when a lock or `devenv.yaml` changes; `fix-hashes.py --check` when a `Cargo.lock` or `bun.lock` does; CI's eval job: `nix/check-flake.ts`, the module merge of `install`, `iso` and `edge-gateway`, the ISO and edge image derivations |
+| `pre-commit` | `cargo fmt --check` on every crate; clippy `-D warnings` on each crate the change reaches; `nix/check-lines.ts` on the staged files (none over 200 lines, none of the long files in `nix/line-limit.json` grown); `nix/check-rules.ts`, `nix/check-tree.ts` and `cargo losos-rules` for the other code rules; `nix/check-baselines.ts` when a list of old violations is staged; `nix/check-pins.ts` when a lock or `devenv.yaml` changes; `fix-hashes.py --check` when a `Cargo.lock` or `bun.lock` does; CI's eval job: `nix/check-flake.ts`, the module merge of `install`, `iso` and `edge-gateway`, the ISO and edge image derivations |
 | `pre-push` | all of pre-commit over the whole branch against its merge base with `origin/main`, plus the diff-aware checks below, `cargo test` for each crate reached, the tear property suites, clippy for wasm32, `native-app-fmt` when the native app changes, `.#checks.x86_64-linux.losos-admin-ui` (the built SPA and its Playwright suite), `.#losos-handbook` when the handbook changes, and the VM tests the change touches |
 
 The diff-aware pre-push checks run only when the files they read changed,
-except `commits` and `hook-proofs-guard`, which always run:
+except `commits`, `hook-proofs-guard` and `code-rules-all`, which always run:
 
 | Check | Runs |
 | --- | --- |
 | `commits` | every non-merge commit's subject and message: conventional commit subjects (or `Revert "…"`) and no attribution or session lines outside `#` comments |
 | `hook-proofs-guard` | refuses a pushed tree containing anything under `.github/hook-proofs/` |
+| `code-rules-all` | `nix/check-code.ts` over the whole tree, on every push: a merge commit runs no pre-commit |
 | `labeler` | `bun test` in `.github/labeler/` when that folder changes |
 | `pr-issue-link` | `bun test pr-issue-link.test.ts` in `.github/scripts/` when the matcher, its tests or its workflow change |
 | `bots` | `python3 -m unittest discover -s .github/scripts -p "test_*.py" -v` when the release-channel or package-freshness version scripts or the channel workflows change |
@@ -72,13 +75,13 @@ and needs about 20 GB of free disk; under TCG without KVM, its two VMs take
 about 40 minutes for the install and another 40 minutes for the first boot.
 
 Every check writes its log to `.git/losos-hooks/logs/<time>-<hook>/`, and a
-failing one prints its last 40 lines. A check that passed is remembered
-against the git tree it ran on, so pushing a commit pre-commit already
+failing one prints its last 40 lines. A check that passed is recorded with the
+git tree it ran on, so pushing a commit pre-commit already
 checked does not repeat it. `LOSOS_HOOKS_SKIP=check-flake,test:backend`
 skips checks by the names the hook prints, and says so; `LOSOS_HOOKS_VERBOSE=1`
 streams every check. `git commit --no-verify` skips everything, so the hooks
-are a first line. The required `result` check on `main` is the one that
-holds (see [CI and releases](ci-and-releases.md#merging)).
+are only an early check. The required `result` check on `main` is the one that
+is enforced (see [CI and releases](ci-and-releases.md#merging)).
 
 ### Signed hook proofs
 
@@ -134,7 +137,7 @@ and binaries are left out by the `exclude` patterns in
 `nix/line-limit.json`.
 
 The files that were already longer are listed there with the length they
-had when the rule came in. They may shrink and may not grow: a change that
+had when the rule was added. They may shrink and may not grow: a change that
 needs more room in one of them splits it first. Split by purpose, so each
 new file does one job and its name says which, not at line 200. Pre-commit
 then lowers the recorded lengths of the staged files and stages
@@ -145,17 +148,17 @@ It never raises one or adds one.
 
 ## The code rules
 
-`nix/check-rules.ts` holds the TypeScript half of the code rules that
-Cargo's `cargo losos-rules` holds for Rust: a doc comment (`/** */` or a
+`nix/check-rules.ts` checks for TypeScript part of the code rules that Cargo's
+`cargo losos-rules` checks for Rust: a doc comment (`/** */` or a
 run of `//`) is at most five lines, and there are no constants, only enums
 (no SCREAMING_CASE top-level `const`). `nix/code-rules/scan.ts` counts each
 per file. It runs where the line gate runs, and `nix/code-rules.json` lists
-the files that broke a rule when it came in, with their counts: a count may
+the files that broke a rule when it was added, with their counts: a count may
 fall but never rise, and `bun nix/check-rules.ts --update` lowers it after a cleanup.
 
 Clippy's `all`, `pedantic`, `perf` and `too_many_lines` (100 lines,
 clippy's default, counting neither blank lines nor comments) are denied.
-No `allow` or `expect` attribute silences them: a function over 100 lines
+No `allow` or `expect` attribute turns them off: a function over 100 lines
 is split by purpose and every warning is fixed in the code.
 
 ## The code rules clippy cannot check
@@ -179,11 +182,11 @@ members from `cargo metadata` and checks every `.rs` file in them:
 - a crate is `#![no_std]`, or its `Cargo.toml` says why it needs std
   ([decisions/0004-no-std-by-default.md](decisions/0004-no-std-by-default.md)).
 
-The first four were broken in many files when the rule came in, so their
+The first four were broken in many files when the rule was added, so their
 counts per file are kept in `nix/cargo-rules.json`; like the line limit,
 a count may fall but never rise, and a file not listed must break none.
 `cargo losos-rules --update` lowers the counts after a cleanup and never
-raises or adds one. The last four hold everywhere, with no baseline.
+raises or adds one. The last four apply everywhere, with no baseline.
 `cargo losos-rules --bare` (devenv's `check-no-std`, pre-commit's `no-std`)
 builds the `no_std` crates that name no `std-dependency` for
 `wasm32v1-none`, which has no std to link. Given files, `cargo losos-rules`
@@ -221,7 +224,7 @@ pushes the formatting commit back. Clippy is not auto-fixed.
 
 Another job then rewrites the history so that no commit credits Claude or
 links a claude.ai session, and force-pushes the branches and tags that
-moved. If `main` changed under you, `git pull --rebase` picks up the
+moved. If `main` changed after your last pull, `git pull --rebase` picks up the
 rewritten commits cleanly. A plain `git pull` would merge the two histories.
 
 ### tear property suites
@@ -252,7 +255,7 @@ workspaces. Their scripts run on Bun's runtime (`bun --bun`, `bunx --bun`),
 never on Node, and their code uses Bun's and the web's APIs rather than
 Node's: no `node:` module, `process`, `Buffer` or `require`. Only Bun and
 Cargo lint this repository: there is no tsc, nixfmt, deadnix or statix.
-`tests/i18n.unit.ts` holds what the catalogue's types used to: every key in
+`tests/i18n.unit.ts` checks what the catalogue's types used to: every key in
 three languages, and every `t("…")` key in the catalogue.
 
 Bun bundles the admin UI. `build.ts` runs `Bun.build` over the pages
@@ -261,7 +264,7 @@ Bun bundles the admin UI. `build.ts` runs `Bun.build` over the pages
 Tailwind's Bun plugin and the app's own plugin in `bundler.ts`, which
 provides `losos:build` (the build's settings), `?url` imports, the files
 and workers that `new URL("…", import.meta.url)` names, and two patches
-that keep sonner and MediaPipe from tripping the CSP. `bun run dev` is
+that keep sonner and MediaPipe from violating the CSP. `bun run dev` is
 `dev.ts`, `Bun.serve` with hot reloading over the same pages and plugins
 (`bunfig.toml`), and it proxies the APIs to `LOSOS_API_ORIGIN`. The
 handbook keeps Docusaurus's bundler, which a Docusaurus site cannot swap.
@@ -270,7 +273,7 @@ handbook keeps Docusaurus's bundler, which a Docusaurus site cannot swap.
 (`nix/bun-deps.nix`), then runs `bun build.ts`. `bun run test:browser` is the playwright
 check that `.#checks.x86_64-linux.losos-admin-ui` wraps; that check also
 fails on any `node:` import. Playwright takes binary data only as a Node
-`Buffer`, so the checks hand it a file path instead (`stash` in
+`Buffer`, so the checks give it a file path instead (`stash` in
 `tests/harness.ts`), and `wsBytes` for a WebSocket route.
 
 `bun run test:browser` is `tests/suite.ts`: it runs every
@@ -313,16 +316,16 @@ nix build .#nixosConfigurations.install.config.system.build.toplevel
 
 One flake check is not a VM. `losos-invariants` (`nix/tests/invariants.nix`)
 evaluates the published `install` configuration and asserts the option values
-the appliance cannot afford to lose to a drifting default: garbage
+that must stay set even when a default changes: garbage
 collection, the boot-menu cap, the unlock mode, the `#install` fragment.
 `nix flake check --no-build` runs it, and so does `nix/check-flake.ts`, the
 same evaluation a few attributes per process, which CI's eval job and
 `check-flake` use. One process evaluating every VM test passes 13 GiB, more
-than a GitHub runner has. Either way it fails at no build cost.
+than a GitHub runner has. Either way it fails without building anything.
 
 ## Pull requests
 
-The template in `.github/pull_request_template.md` shapes the description:
+The template in `.github/pull_request_template.md` sets the parts of the description:
 Before / After prose, a screenshots table, How, Tested, notes for the
 reviewer. Keep every section.
 
@@ -384,7 +387,7 @@ On the public site it also writes one stylesheet each for the front page and
 - The motion comes from the same files the script runs, such as `story.ts`,
   `order.ts` and `river-scene.ts` in `components/lander/`, and `acting.ts`,
   `office.ts` and `plan.ts` in `components/company/`. The plugin samples them
-  and writes keyframes, so a changed timing moves both versions.
+  and writes keyframes, so a changed timing changes both versions.
 - What a script draws on a canvas is a picture made at build time
   (`pictures.ts`). The salmon's 24 tail beats are `coho-swim.webp`; run
   `bun scripts/swim-sheet.ts` in `handbook/` when the fish or its bend
@@ -398,24 +401,24 @@ On the public site it also writes one stylesheet each for the front page and
 After a change to a landing page, scroll it with JavaScript off too, at
 1280x800, 720x900 and 390x844.
 
-## Gotchas that bite silently
+## Gotchas that fail silently
 
-Each of these was paid for once. `.claude/CLAUDE.md` carries the one-line rule, and
-this is the reasoning behind it.
+Each of these caused a real fault once. `.claude/CLAUDE.md` carries the
+one-line rule, and this is the reasoning behind it.
 
-- **Three hardening settings are omitted**, even though all three
-  are on every checklist you will be tempted to copy from. `rp_filter` is `2`
+- **Three hardening settings are omitted**, even though hardening checklists
+  include all three. `rp_filter` is `2`
   (loose), not `1`. Strict mode drops the multicast replies that make an
   SSH-less box reachable.
   `user.max_user_namespaces` stays non-zero, because zero stops rootless
   Docker and Podman. `/tmp` is not `noexec`, because nix builds execute there and
   the nightly unattended rebuild is the box's only way to repair itself.
-  `nix/tests/hardening.nix` asserts all three absent, so "fixing" one turns a test
-  red instead of bricking a box.
+  `nix/tests/hardening.nix` asserts all three absent, so "fixing" one fails a
+  test instead of making a box unusable.
 - **`fileSystems."/tmp"` does not mount anything.** NixOS masks `tmp.mount`
   unless `boot.tmp.useTmpfs` is set. The declaration produces no mount and no
-  error, and `/tmp` inherits the root filesystem's options. Finding this cost
-  one VM-test round trip.
+  error, and `/tmp` inherits the root filesystem's options. Finding this took
+  one extra VM-test run.
 - **The allocator preload file is `/etc/ld-nix.so.preload`**, read by NixOS's
   patched loader. The glibc-standard `/etc/ld.so.preload` never exists here.
   An assertion on the standard path passes when the allocator is off and
@@ -428,32 +431,32 @@ this is the reasoning behind it.
   - `lososd` needs lvm2, cryptsetup and e2fsprogs on its unit `path`, or the
     first step fails with "No such file or directory". The same goes for
     `curl`, which the store's lookups shell out to. `path` **replaces**
-    PATH, so no binary is on it by accident, and a missing one reaches the
-    owner as a feature that never works and never says why.
+    PATH, so no binary is on it by accident, and with a missing one the owner
+    sees a feature that never works and shows no reason.
   - `nixos-rebuild` is on that list for the same reason. systemd-run
     resolves a bare command against the *caller's* PATH, so without it every
     Apply failed before the rebuild unit existed.
   - lososd must not get `ProcSubset=pid`. It hides `/proc/devices`, and vgs
     exits 4 without it.
-  - `nix/tests/invariants.nix` pins both of the last two.
-- **The LUKS keyfile is hex text and must stay NUL-free.** disko hands
+  - `nix/tests/invariants.nix` checks both of the last two.
+- **The LUKS keyfile is hex text and must stay NUL-free.** disko passes
   `passwordFile` to `luksFormat` as `<(echo -n "$(cat FILE)")`, a command
   substitution that drops NUL bytes and a trailing newline. The initrd
   (`/crypto_keyfile.bin`) and `systemd-cryptenroll --unlock-key-file` read
   the file raw. The installer used to write 4096 random bytes, so on nearly
   every install the volume was formatted with one key and unlocked with
-  another. Nothing hit that failure until `nix/tests/tpm.nix` enrolled the chip.
+  another. That failure did not appear until `nix/tests/tpm.nix` enrolled the chip.
   `ensure_keyfile` now writes 2048 random bytes as 4096 hex characters. Don't
   "harden" it back to raw bytes, and don't put a newline in it.
 - **The LUKS key file must not be under `/root` or `/home`.** `lososd` runs
   with `ProtectHome=true` so a compromised request handler
   cannot read either data domain. That hides `/root` too. `cryptsetup resize`
   then fails with "Failed to open key file", *after* `lvextend` has already
-  grown the volume. `/etc/keys/persist-keyfile` is the path everything agrees
-  on. `disko.nix` formats from it, the installer keeps it inside `/persist`
-  on both unlock paths, `daemon.nix` passes it as `LOSOS_LUKS_KEYFILE`, and
-  `nix/tests/resize.nix` uses it instead of a fixture of its own, so the four
-  cannot drift apart unnoticed.
+  grown the volume. `/etc/keys/persist-keyfile` is the path every part uses.
+  `disko.nix` formats from it, the installer keeps it inside `/persist` on both
+  unlock paths, `daemon.nix` passes it as `LOSOS_LUKS_KEYFILE`, and
+  `nix/tests/resize.nix` uses it instead of a fixture of its own, so a
+  difference between the four does not go unnoticed.
 - **`lososd` is restarted mid-rebuild.** `nixos-rebuild switch` restarts the
   changed `lososd.service` and kills the watcher thread that was tracking the
   rebuild. `Daemon.startSupervisor` re-attaches on daemon startup: if
@@ -491,19 +494,19 @@ this is the reasoning behind it.
   `<iframe sandbox="allow-scripts" src="/widget-frame/">` draws the owner's
   HTML and script (`backend/src/look.rs`, `GET/POST /api/look*`). The frame
   is in `admin-ui/app/src/widgets/hand-frame.tsx` and its page in
-  `admin-ui/app/public/widget-frame/`. Two things carry the weight. There is
+  `admin-ui/app/public/widget-frame/`. The isolation depends on two things. There is
   no `allow-same-origin`, so the frame is an opaque origin with no token and
-  no API. And the `~^/widget-frame/` arm of nginx's header map in
+  no API. And the `~^/widget-frame/` entry of nginx's header map in
   `containers.nix` is the one path served under a permissive CSP. An
   `<iframe srcdoc>` or a `blob:` document would inherit the admin page's
   strict policy and refuse the inline script just the same, so don't
-  "simplify" the frame into one. `nix/tests/front-vhost.nix` asserts the arm and
+  "simplify" the frame into one. `nix/tests/front-vhost.nix` asserts the entry and
   that the strict policy still covers everything else.
 - **The admin token is a credential, not a NixOS file.** The boot unit of
   `modules/credentials.nix` makes it at first boot (64 hex characters) and
   seals it as `admin-token` in `/etc/credstore.encrypted`; lososd reads it
   from `$CREDENTIALS_DIRECTORY/admin-token`. `losos.admin.tokenFile` is only
-  where an older build kept it, adopted once and deleted. Don't try to
+  where an older build kept it, imported once and deleted. Don't try to
   declare it as a store path. Every other secret of the box is a credential
   the same way: a module declares it under `losos.credentials.entries`,
   names the units that read it, and lists any plaintext file an older build
@@ -511,18 +514,18 @@ this is the reasoning behind it.
 - **Containers have no distinguishable source address.** The box's containers
   share the host's network namespace, and nginx sees them as `127.0.0.1` or the LAN IP. The old nspawn
   design gave containers their own subnet, which the `lanOnly` guard denied
-  first. That layer is gone. Never write a `deny` rule for a container subnet, because it
-  cannot match.
+  first. LosOS no longer has it. Never write a `deny` rule for a container
+  subnet, because it cannot match.
 - **The edge enforces the compute window, in the appliance's time zone.**
   Only the edge can write the NoSchedule taint (NodeRestriction lets no one
   else), so the comparison runs on a machine that is not the owner's: an edge
-  VPS on UTC against an appliance shipping `Europe/Berlin`. The zone
-  therefore travels with the two bounds (`--window-tz`, `ComputeWindow.tz`),
+  VPS on UTC against an appliance shipping `Europe/Berlin`. The zone is
+  therefore sent with the two bounds (`--window-tz`, `ComputeWindow.tz`),
   and the edge evaluates each node with `TZ="$tz" date`. Before that it read
   its own clock. A 23:00 to 07:00 window entered in Berlin was enforced from
-  00:00 to 08:00 in winter and 01:00 to 09:00 in summer, sliding an hour at
-  each DST change. That handed strangers' pods the first hours of the
-  owner's working day, the exact thing the feature exists to prevent. Don't
+  00:00 to 08:00 in winter and 01:00 to 09:00 in summer, moving by an hour at
+  each DST change. That let strangers' pods run in the first hours of the
+  owner's working day, which the feature exists to prevent. Don't
   hoist `now` back out of the per-node loop in `modules/edge.nix`. It is per
   node because the zone is.
 - **The market is the registrar's third opt-in.** `/market/*` (USDC
@@ -530,7 +533,7 @@ this is the reasoning behind it.
   unless `losos.edge.market.enable` is set, and 403 unless
   `losos.edge.tenants.<id>.market` is. `modules/edge.nix`'s `tenantsJson`
   hardcodes its attributes, so the `market` key must stay listed there, or
-  every trade gets a 403 that nobody explains.
+  every trade gets a 403 with no explanation.
   - A paid order is an entitlement. A storage order is one Swarm service,
     `rest-ord-<hex>`, and a volume on the seller's box; a second creation's
     409 counts as done, and a lapse stops the server and keeps the volume.
@@ -540,18 +543,18 @@ this is the reasoning behind it.
     be paid for the mesh, not a second product.
   - The admin UI reaches it through lososd's `/api/market*` relay
     (`backend/src/market.rs`). The relay answers 200 `{available:false}`
-    rather than 404 when the market is off, because the SPA latches a 404 as
-    "route not served".
+    rather than 404 when the market is off, because the SPA treats a route that
+    answered 404 once as "route not served" from then on.
   - The registrar holds no key that can spend: buyers pay into the escrow
     contract, and a payment moves only with two of three keys (the buyer's
     box, the seller's box, the edge's releaser). The RPC URLs and the
     releaser key reach it as sealed credentials through
     `LoadCredentialEncrypted=`; a missing blob reads as `unsealed` and that
     network answers 503.
-  - The box sends its UUID with its payout address and coin keys, and the
-    edge vouches for its domains by it. It is a SHA-256 derivative of the
+  - The box sends its UUID with its payout address and coin keys, and the edge
+    uses it to confirm the box's domains. It is a SHA-256 derivative of the
     recovery code (`backend/src/boxid.rs`), never the code itself.
-- **Any edge opens sharing; only an *official* edge opens the market.**
+- **Any edge enables sharing; only an *official* edge enables the market.**
   lososd scans for edges (`backend/src/edge.rs`: DNS-SD `_losos-edge._tcp`,
   plus an opt-in `losos.proxy.registrarUrl` when set, probed on `/health`).
   With none in reach
@@ -571,15 +574,15 @@ this is the reasoning behind it.
     payout addresses (`losos.proxy.gateways.payouts`). An edge counts as
     official only if all of it passes. The market relay refuses everything
     else (`{available:false, reason:"noOfficialEdge"}`, 409
-    `officialEdgeRequired`). Proof of tampering disables the edge on that
-    box for good (`/var/lib/losos/gateways.json`).
+    `officialEdgeRequired`). Proof of tampering disables the edge on that box
+    permanently (`/var/lib/losos/gateways.json`).
   - `nix/gateway/images.nix` and `nix/gateway/payouts.nix` are **empty on
     purpose** until a gateway image boots as a unified kernel image and
     LosOS's addresses are written. Until then nothing is official and the
     market is off.
   - `losos-registrar passport {statement,settings,measure,check}` are a
-    gateway owner's tools; `nix/tests/open-gateway.nix` builds a throwaway
-    TPM maker and passports for the VM tests. `losos.edge.passport.enable`
+    gateway owner's tools; `nix/tests/open-gateway.nix` builds a temporary TPM
+    maker and passports for the VM tests. `losos.edge.passport.enable`
     is the edge side. `docs/provisioning/edge-identity/README.md` is the
     runbook.
   - `losos-registrar provision {whoami,token}`
@@ -593,7 +596,7 @@ this is the reasoning behind it.
     `publish-tool` job pushes it to GHCR as `images:<channel>-x86_64`
     (`losos-registrar` and `SHA256SUMS`, one layer each), and the proxy
     serves it at `/updates/<channel>/x86_64/<file>`. That is the one route
-    of the LosOS Desktop proxy that hands out plain files. The runbook has
+    of the LosOS Desktop proxy that serves plain files. The runbook has
     the curl line.
 - **`system.stateVersion = "26.11"` is set once.** It matches the
   nixos-unstable this flake tracks. Don't change it.

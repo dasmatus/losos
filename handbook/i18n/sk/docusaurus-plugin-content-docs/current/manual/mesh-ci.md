@@ -13,7 +13,7 @@ repozitárov v [LosOS Repos](losos-repos), podľa workflowov GitHub Actions v
 priečinku `.github/workflows/` daného commitu, a boxy vašej siete si úlohy
 rozdelia. **Mesh CI** v bočnom paneli ho otvorí na `/ci`.
 
-Kontroly nie sú jeho úlohou. LosOS Repos kontroluje každý push samo, takže
+Mesh CI nerobí kontroly. LosOS Repos kontroluje každý push samo, takže
 Mesh CI nič nezapisuje pri commite ani do kontrol pull requestu a workflowy
 `pull_request` nespúšťa.
 
@@ -23,7 +23,7 @@ Mesh CI existuje len vtedy, keď box zdieľa svoje úložisko so sieťou, do
 ktorej sa pripojil (pozrite [režimy úložiska](../types/storage-modes)). So
 zdieľaním vypnutým alebo mimo siete nie je v bočnom paneli **Mesh CI** a
 žiadny workflow sa nespustí. Behy, ktoré už prebehli, zostávajú na disku a
-vrátia sa s ním.
+zobrazia sa znova, keď je Mesh CI opäť zapnuté.
 
 ## Behy \{#runs}
 
@@ -62,15 +62,15 @@ ide namiesto toho na firemný počítač: pozri [Firemné počítače](#company-
 Počítač s LosOS Desktop pripojený k tomuto boxu (pozri
 [Počítače s LosOS Desktop](../types/company-edge.md#losos-desktop-computers))
 berie úlohy, ktorých `runs-on` uvádza `losos-desktop` a názov počítača.
-Taká úloha čaká na tomto boxe, kým si o ňu počítač nepovie, čo robí každých
-pár sekúnd, kým je vo firemnej sieti, a nikdy nejde do meshu.
+Taká úloha čaká na tomto boxe, kým si ju počítač nevyžiada, čo robí každých pár
+sekúnd, kým je vo firemnej sieti, a nikdy nejde do meshu.
 
 Firemný počítač nespúšťa shell ani iné akcie. Jeho kroky sú iba tieto,
 každý s uvedeným `with:`:
 
 | Krok | `with:` | Čo počítač urobí |
 |---|---|---|
-| `losos/desktop-status` | | Povie svoju verziu, kanál aktualizácií a firemné účty |
+| `losos/desktop-status` | | Vypíše svoju verziu, kanál aktualizácií a firemné účty |
 | `losos/desktop-update` | | Hneď sa aktualizuje |
 | `losos/desktop-reboot` | | Reštartuje sa minútu po skončení úlohy |
 | `losos/desktop-channel` | `channel` | Prejde na iný kanál aktualizácií |
@@ -95,7 +95,7 @@ jobs:
       - uses: losos/desktop-reboot
 ```
 
-Úloha, o ktorú si jej počítač za deň nepovedal, alebo ktorej počítač dve
+Úloha, ktorú si jej počítač za deň nevyžiadal, alebo ktorej počítač dve
 minúty nič nehlási, skončí chybou.
 
 ## Požičiavanie runnera tohto boxu \{#lending-this-boxs-runner}
@@ -149,7 +149,7 @@ s `name` a `path` ako na GitHube. Súbory vždy skončia na boxe, ktorý beh
 spustil, aj keď ich zostavil iný box siete: edge ich drží len dovtedy, kým
 si ich ten box nevezme. Stránka behu ich vypíše a každý sa dá stiahnuť ako
 `.tar.gz`. Artefakt môže mať najviac 24 MiB, úloha ich môže uchovať 16 a
-zmiznú spolu s behom.
+vymažú sa spolu s behom.
 
 ## Zostavovanie s Nixom \{#building-with-nix}
 
@@ -176,7 +176,7 @@ limity artefaktu.
 Box spúšťa a zastavuje kontajnery každej úlohy správcom balíkov
 [pm](https://github.com/losos-project/pm), cez vlastný plugin Mesh CI pre
 pm. Plugin je podpísaný a pm nenačíta žiadny plugin, ktorý podpísaný nie
-je. Odpovedá len za kontajnery Mesh CI, ktorých mená začínajú na `lci-`, a
+je. Spravuje len kontajnery Mesh CI, ktorých mená začínajú na `lci-`, a
 odmietne čokoľvek spustiť ako root.
 
 Krok môže tiež zostaviť recept pm akciou `losos-project/pm`:
@@ -190,8 +190,8 @@ Krok môže tiež zostaviť recept pm akciou `losos-project/pm`:
 - run: ls -l ${{ steps.pkg.outputs.archive }}
 ```
 
-pm zostaví recept vo vlastnom väzení, v pracovnom priečinku úlohy, a výstup `archive` je
-balík, ktorý vyrobil. Recept musí byť podpísaný kľúčom z `trust`.
+pm zostaví recept vo vlastnom sandboxe, v pracovnom priečinku úlohy, a výstup
+`archive` je balík, ktorý vyrobil. Recept musí byť podpísaný kľúčom z `trust`.
 `command: explain` povie, čo by recept urobil, bez zostavenia, a
 `permissive: true` odovzdá pm prepínač `--permissive`.
 

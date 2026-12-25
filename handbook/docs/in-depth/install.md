@@ -18,40 +18,38 @@ Download the ISO and its `.sha256` from the
 nix build .#nixosConfigurations.iso.config.system.build.isoImage
 ```
 
-Write it to a USB stick and boot the target machine. The stick's volume
-label is `LOSOS_INSTALLER`. The BIOS boot menu, the UEFI splash and the
-console banner say LosOS and the release tag, and the host name is
-`losos-installer`. Underneath it is NixOS, and os-release says so with
-`ID_LIKE=nixos`. The installed box carries the same name and tag in its
-boot menu, its console banners and os-release (`NAME=LosOS`,
-`IMAGE_VERSION`), and keeps `ID=nixos`.
+Write it to a USB stick and boot the target machine. The stick's volume label
+is `LOSOS_INSTALLER`. The BIOS boot menu, the UEFI splash and the console
+banner say LosOS and the release tag, and the host name is `losos-installer`.
+The system is NixOS, and os-release says so with `ID_LIKE=nixos`. The installed
+box has the same name and tag in its boot menu, its console banners and
+os-release (`NAME=LosOS`, `IMAGE_VERSION`), and keeps `ID=nixos`.
 
 ## Before you boot
 
 - **Secure Boot: off, or enrol the LosOS certificate.** Release ISOs are
-  signed. The stick's UEFI loader is one unified kernel image (kernel,
-  initrd, command line) signed with the LosOS db certificate, and that
-  loader checks the system image's hash before mounting it. A firmware that
-  trusts only Microsoft's keys refuses the stick until the certificate from
-  the stick's `EFI/losos/` or the release page is added to its `db`, next
-  to Microsoft's certificates, never in place of them: Windows, other
-  distributions' shim and graphics-card option ROMs need those. OVMF shows
-  "Access Denied"; other firmware may skip the stick without a word.
-  The installed box's loader is not signed, so the box itself needs Secure
-  Boot off. The handbook's *Secure Boot and signed media* page has the steps
-  and the `SHA256SUMS.sig` check. `nix/tests/secure-boot.nix` is the proof.
-- **UEFI or BIOS, both work.** On the installer ISO, a menu on the boot
-  screen lets you choose BIOS, UEFI, or autodetect (the firmware that booted
-  the ISO) by pressing 1, 2 or 3. Both boot
-  with GRUB: UEFI from the ESP, legacy BIOS from a 1 MiB BIOS boot partition
-  on the first disk. With no answer within 30 seconds the menu takes
-  autodetect, so an unattended boot still installs. `losos-install --bios`
-  and `--uefi` select a mode without showing the menu. UEFI, from the menu or
-  `--uefi`, needs the stick itself booted in UEFI mode, because GRUB's install
-  writes the firmware's boot entry. From a BIOS-booted stick the installer
-  refuses it before touching any disk. BIOS is mainly for testing in a VM.
-  The menu is part of the installer ISO only. The installed appliance never
-  shows it.
+  signed. The stick's UEFI loader is one unified kernel image (kernel, initrd,
+  command line) signed with the LosOS db certificate, and that loader checks
+  the system image's hash before mounting it. A firmware that trusts only
+  Microsoft's keys refuses the stick until the certificate from the stick's
+  `EFI/losos/` or the release page is added to its `db`, next to Microsoft's
+  certificates, never in place of them: Windows, other distributions' shim and
+  graphics-card option ROMs need those. OVMF shows "Access Denied"; other
+  firmware may skip the stick without a message. The installed box's loader is
+  not signed, so the box itself needs Secure Boot off. The handbook's *Secure
+  Boot and signed media* page has the steps and the `SHA256SUMS.sig` check.
+  `nix/tests/secure-boot.nix` tests this.
+- **UEFI or BIOS, both work.** On the installer ISO, a menu on the boot screen
+  lets you choose BIOS, UEFI, or autodetect (the firmware that booted the ISO)
+  by pressing 1, 2 or 3. Both boot with GRUB: UEFI from the ESP, legacy BIOS
+  from a 1 MiB BIOS boot partition on the first disk. With no answer within 30
+  seconds the menu takes autodetect, so an unattended boot still installs.
+  `losos-install --bios` and `--uefi` select a mode without showing the menu.
+  UEFI, from the menu or `--uefi`, needs the stick itself booted in UEFI mode,
+  because GRUB's install writes the firmware's boot entry. From a BIOS-booted
+  stick the installer refuses it before writing to any disk. BIOS is mainly for
+  testing in a VM. The menu is part of the installer ISO only. The installed
+  appliance never shows it.
 - **Choose how the disk opens, or let it choose.** On a machine with a TPM
   chip a second menu follows: Automatic, the TPM chip alone, the chip and a
   Tang server at home, a key on the boot partition, and on a stick made for
@@ -70,30 +68,29 @@ disk, puts them in one LVM volume group, encrypts it with LUKS, formats
 `/persist` as ext4, and installs.
 
 The boot screen lists the steps under the salmon and marks the one that is
-running. At the end it says LosOS is installed and restarts the machine on
-a key press, once the stick is out. If the install stops, the screen says
-why, and a key press takes the boot screen away to show the installer's
-full output with a root shell under it. On a machine where the boot screen
-finds no display early, the installer prints the same on tty1 as text.
+running. At the end it says LosOS is installed and restarts the machine on a
+key press, once the stick is out. If the install stops, the screen says why,
+and a key press closes the boot screen and shows the installer's full output
+with a root shell under it. On a machine where the boot screen finds no display
+early, the installer prints the same on tty1 as text.
 
 - On a machine with a TPM 2.0 chip, the installer seals the disk key to the
-  chip right after formatting (`systemd-cryptenroll`). Most mini-PCs have
-  one in the firmware, Intel PTT or AMD fTPM, usually switched on. The box
-  then boots unattended from the first boot and nothing secret is on the
-  boot partition. The disk alone, pulled or cloned, is unreadable. The key
-  is not bound to firmware measurements (PCRs), because the box updates its
-  firmware and bootloader unattended and has no shell to recover from a
-  lockout. The price is that a thief who takes the whole box with its chip
-  can still get at the data. The same random key the volume was formatted
-  with stays inside the encrypted volume at `/etc/keys/persist-keyfile` as a
-  recovery slot.
+  chip right after formatting (`systemd-cryptenroll`). Most mini-PCs have one
+  in the firmware, Intel PTT or AMD fTPM, usually switched on. The box then
+  boots unattended from the first boot and nothing secret is on the boot
+  partition. The disk alone, pulled or cloned, is unreadable. The key is not
+  bound to firmware measurements (PCRs), because the box updates its firmware
+  and bootloader unattended and has no shell to recover from a lockout. The
+  disadvantage is that a thief who takes the whole box with its chip can still
+  get at the data. The same random key the volume was formatted with stays
+  inside the encrypted volume at `/etc/keys/persist-keyfile` as a recovery
+  slot.
 - Without a chip, or when "A key on the boot partition" is chosen on the
-  installer's screen, that keyfile is baked into the initrd instead. It then
-  sits on the unencrypted ESP, and anyone who takes the disk can read the
-  data. The screen then carries a warning during the install and at its
-  end.
-  [TPM and the disk key](../reference/tpm.md) explains what the chip is for and what a box
-  without one gives up.
+  installer's screen, that keyfile is included in the initrd instead. It is
+  then on the unencrypted ESP, and anyone who takes the disk can read the data.
+  The screen then shows a warning during the install and at its end. [TPM and
+  the disk key](../reference/tpm.md) explains what the chip is for and what a
+  box without one lacks.
 - In a VM, give it a TPM (swtpm, see below) or it installs in keyfile mode.
 
 :::note[Why ext4 and not btrfs]
@@ -101,15 +98,15 @@ finds no display early, the installer prints the same on tty1 as text.
 btrfs does not support it. You lose compression and data checksums.
 :::
 
-After the reboot, the screen shows the salmon while the box starts. When
-it is up, the salmon moves to the top and a panel under it shows the box's
-IP address and `<hostname>.local`. On a machine where the boot screen finds
-no display early, tty1 shows the same lines as a text banner. Open the IP
-address in a browser on any computer on the same network. The `.local` name
-works too wherever the computer resolves mDNS names. Windows, macOS, phones
-and most Linux desktops do; the host of a libvirt or VirtualBox NAT guest
-usually does not, so use the address there. Both reach the same pages. The
-panel updates when the address changes.
+After the reboot, the screen shows the salmon while the box starts. When it is
+ready, the salmon moves to the top and a panel under it shows the box's IP
+address and `<hostname>.local`. On a machine where the boot screen finds no
+display early, tty1 shows the same lines as a text banner. Open the IP address
+in a browser on any computer on the same network. The `.local` name works too
+wherever the computer resolves mDNS names. Windows, macOS, phones and most
+Linux desktops do; the host of a libvirt or VirtualBox NAT guest usually does
+not, so use the address there. Both reach the same pages. The panel updates
+when the address changes.
 
 ### The box's name
 
@@ -138,29 +135,30 @@ name. Set up the `losos` terminal client and anything else that was set up
 against the old address again.
 
 The first page is the setup wizard. Its first step is trusting the box's own
-certificate, so that the rest of the setup, and every later sign-in, travels
-over HTTPS and your browser can offer a passkey. The step hands you the
-certificate, `losos-ca.crt`, and says how to check it on the computer you are
-on: Windows shows its thumbprint, a Mac and a phone show its fingerprint, and
-on Linux `openssl x509 -in losos-ca.crt -noout -fingerprint -sha256` prints
-it. Compare that with the fingerprint on the box's own screen, and delete the
-file if the two differ. The page itself shows no fingerprint: it came over the
-same plain HTTP as the file, so whoever could swap one could swap the other.
-Nothing on the network reaches the box's screen. If they match, add the file
-to the system's or the browser's trusted authorities, as the step describes.
+certificate, so that the rest of the setup, and every later sign-in, uses HTTPS
+and your browser can offer a passkey. The step gives you the certificate,
+`losos-ca.crt`, and says how to check it on the computer you are on: Windows
+shows its thumbprint, a Mac and a phone show its fingerprint, and on Linux
+`openssl x509 -in losos-ca.crt -noout -fingerprint -sha256` prints it. Compare
+that with the fingerprint on the box's own screen, and delete the file if the
+two differ. The page itself shows no fingerprint: it came over the same plain
+HTTP as the file, so whoever could swap one could swap the other. Nothing on
+the network can change the fingerprint on the box's screen. If they match, add
+the file to the system's or the browser's trusted authorities, as the step
+describes.
 
 :::tip[Let Chrome find the box]
-If reading a screen and typing an address is the scary part, open
+If you do not want to read a screen and type an address, open
 [losos-edge.dasmat.us/find](https://losos-edge.dasmat.us/find) in Chrome
 instead and press **Find my box**. Chrome asks once whether the page may look
 for devices on your local network (its *Local Network Access* permission,
-Chrome 142 or newer). Say yes, and the page finds the box by its name and
+Chrome 142 or newer). Allow it, and the page finds the box by its name and
 links you to its setup. The lookup runs inside your browser, between your
-computer and the box. The page reads the box's `/setup/state.json`, which
-holds its name and certificate fingerprint and nothing more, and nothing
-about your network leaves your machine. The box lets only that one page read
-the document (`losos.setup.finderOrigins`). Firefox and Safari have no such
-permission and get the typed-address instructions instead.
+computer and the box. The page reads the box's `/setup/state.json`, which holds
+its name and certificate fingerprint and nothing more, and nothing about your
+network leaves your machine. The box lets only that one page read the document
+(`losos.setup.finderOrigins`). Firefox and Safari have no such permission and
+get the typed-address instructions instead.
 :::
 
 ## Try it in a VM (BIOS)
@@ -204,15 +202,15 @@ so open `http://localhost:8080`.
 nix build .#losos-disk-iso          # or: devenv shell build-media iso
 ```
 
-The normal ISO makes the target download and build the whole system, about
-5.8 GiB. This ISO carries the built closure, a bare git mirror of this tree,
-and every flake input the mirror evaluates against, so install can run with no
+The normal ISO makes the target download and build the whole system, about 5.8
+GiB. This ISO contains the built closure, a bare git mirror of this tree, and
+every flake input the mirror evaluates against, so install can run with no
 network: `nixos-install` copies the closure from the stick and clones
 `file://…` instead of the public repository.
 
 - Build it from the commit you mean to install. A stick built from one revision
-  and a clone of another evaluate to different store paths; the carried copies
-  then match nothing and the install falls back to building.
+  and a clone of another evaluate to different store paths; the included copies
+  then match nothing and the install builds the system instead.
 - It is too large for a GitHub release asset. Build it yourself.
 
 ## Demo image for a VM
@@ -234,7 +232,8 @@ web UI or in the `losos` terminal client.
 This runs `lvextend`, `cryptsetup resize` and `resize2fs`, in that order, with
 `/persist` mounted. `/persist` holds `/nix`, so it fills up over time.
 
-When the reserve is used up, connect a blank disk and press **Add a disk…** on
-**Settings → Storage**. It adds the disk to the volume group and grows into it.
+When the reserve is used up, connect a blank disk and press **Add a disk…** on **Settings
+→ Storage**. It adds the disk to the volume group and enlarges the volume by
+its space.
 
-Growing fails if there is nothing left to claim.
+Growing fails if the volume group has no free space left.

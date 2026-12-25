@@ -22,18 +22,18 @@ While it is on, each of these becomes a striped bar of the same size:
   addresses and the details from [Pictures and reporting](pictures).
 
 The bars are drawn by your browser. The hidden text is not painted at all,
-not even blurred, so a recording cannot bring it back. A desktop
+not even blurred, so a recording does not contain it. A desktop
 notification for a new message says only that a message came.
 
-A mark with a crossed-out eye sits beside the bell at the foot of the
-sidebar while the mode is on. Hold the pointer over it to see why it is on.
+A mark with a crossed-out eye is beside the bell at the bottom of the sidebar
+while the mode is on. Hold the pointer over it to see why it is on.
 
-![Settings, Your account in presentation mode: the New password field is covered by a striped bar and a crossed-out eye icon sits beside the bell at the foot of the sidebar.](../img/presentation-mode.png)
+![Settings, Your account in presentation mode: the New password field is covered by a striped bar and a crossed-out eye icon is beside the bell at the bottom of the sidebar.](../img/presentation-mode.png)
 
 ## Turning it on and off
 
 - Press **Alt+Shift+H** (**Option+Shift+H** on a Mac) on any page.
-- Or open your name at the foot of the sidebar and choose
+- Or open your name at the bottom of the sidebar and choose
   **Presentation mode**.
 
 The same keys, or a click on the mark, turn it off. Your choice holds in
@@ -47,7 +47,7 @@ every tab of this browser and after a reload.
 
 :::note[Turn it on yourself in every other case]
 
-A web page cannot tell when another program, such as a video call app or a
+A web page cannot detect when another program, such as a video call app or a
 screen recorder, records the screen. Press **Alt+Shift+H**, or use the
 switch in your menu, before you start.
 
