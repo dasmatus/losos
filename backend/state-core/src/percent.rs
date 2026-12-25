@@ -1,7 +1,9 @@
 //! Percent-encoding for a URL's query or path segment, byte by byte.
 
+use alloc::string::String;
+use core::fmt::Write as _;
+
 /// Text that can be put into a URL as one query value or path segment.
-use std::fmt::Write as _;
 pub trait PercentEncode {
     /// Every byte but letters, digits and `-_.~` as `%XX`.
     fn percent_encoded(&self) -> String;
@@ -10,11 +12,11 @@ pub trait PercentEncode {
 impl PercentEncode for str {
     fn percent_encoded(&self) -> String {
         let mut out = String::with_capacity(self.len());
-        for b in self.bytes() {
-            if b.is_ascii_alphanumeric() || matches!(b, b'-' | b'_' | b'.' | b'~') {
-                out.push(char::from(b));
+        for byte in self.bytes() {
+            if byte.is_ascii_alphanumeric() || matches!(byte, b'-' | b'_' | b'.' | b'~') {
+                out.push(char::from(byte));
             } else {
-                let _ = write!(out, "%{b:02X}");
+                let _ = write!(out, "%{byte:02X}");
             }
         }
         out

@@ -94,7 +94,6 @@ mod older_tables;
 pub mod password_rules;
 pub mod patience;
 pub mod people;
-pub mod percent;
 pub mod pictures;
 pub mod pins;
 pub mod plugin;

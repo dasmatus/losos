@@ -1,50 +1,48 @@
 {
-  "backend/installer-core/src/edge.rs": {
-    "inline-test": 1
+  "backend/installer-core/src/clone/flake_url.rs": {
+    "open-field": 1
   },
-  "backend/installer-core/src/output.rs": {
-    "inline-test": 1
+  "backend/installer-core/src/clone/job.rs": {
+    "open-field": 3
   },
-  "backend/installer-core/src/output/proc_stat.rs": {
-    "inline-test": 1
-  },
-  "backend/installer-core/src/output/terminal.rs": {
-    "inline-test": 1
-  },
-  "backend/installer-core/src/screen/firmware.rs": {
-    "inline-test": 1
-  },
-  "backend/installer-core/src/screen/progress.rs": {
-    "inline-test": 1,
-    "open-field": 6
-  },
-  "backend/installer-core/src/screen/row.rs": {
-    "inline-test": 1
-  },
-  "backend/installer-core/src/screen/sending.rs": {
-    "inline-test": 1
-  },
-  "backend/installer-core/src/screen/step.rs": {
-    "inline-test": 1,
+  "backend/installer-core/src/command_line.rs": {
     "open-field": 2
   },
-  "backend/installer-core/src/screen/text.rs": {
-    "inline-test": 1
+  "backend/installer-core/src/edge_request.rs": {
+    "open-field": 1
+  },
+  "backend/installer-core/src/gpg_file.rs": {
+    "open-field": 1
+  },
+  "backend/installer-core/src/report/page.rs": {
+    "open-field": 2
+  },
+  "backend/installer-core/src/report/place.rs": {
+    "open-field": 3
+  },
+  "backend/installer-core/src/screen/progress.rs": {
+    "open-field": 6
+  },
+  "backend/installer-core/src/screen/step.rs": {
+    "open-field": 2
+  },
+  "backend/installer-core/src/spikes/limits.rs": {
+    "open-field": 4
+  },
+  "backend/installer-core/src/spikes/process.rs": {
+    "open-field": 7
+  },
+  "backend/installer-core/src/spikes/tracker.rs": {
+    "open-field": 7
   },
   "backend/installer-core/src/target_file.rs": {
     "open-field": 8
   },
-  "backend/installer-core/src/target_file/edge_key.rs": {
-    "inline-test": 1
-  },
-  "backend/installer-core/src/target_file/gpg_key.rs": {
-    "inline-test": 1
-  },
   "backend/installer-core/src/unlock/preset.rs": {
     "open-field": 5
   },
-  "backend/installer-core/src/watch/ansi.rs": {
-    "inline-test": 1
+  "backend/installer-core/src/watch/log_follow.rs": {
+    "open-field": 2
   },
   "backend/installer-core/src/watch/measure.rs": {
     "open-field": 3

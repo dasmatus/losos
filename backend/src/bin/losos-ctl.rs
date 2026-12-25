@@ -549,7 +549,7 @@ fn install_failed_with(
             (_, Some(_)) => Offer::Report,
             (Some(known), None) => Offer::Documented {
                 title: known.title_in("en").to_owned(),
-                url: install_report::handbook_url(known),
+                url: losos_installer_core::report::Stop::handbook_url(&known.page),
             },
             (None, None) => Offer::None,
         };
@@ -749,7 +749,7 @@ fn install_flow(args: &InstallArgs) -> ExitCode {
     opts.host_name = args
         .host_name
         .clone()
-        .unwrap_or_else(|| losos_ctl::host_name::HostName::pick(&mut rand::rng()).0);
+        .unwrap_or_else(|| losos_ctl::host_name::HostName::pick(rand::random()).0);
     if let Some(edge) = &choice.tang_edge {
         match InstallArgs::tang_edge(edge, &opts.keyfile, opts.tpm) {
             Ok(tang) => opts.tang.push(tang),

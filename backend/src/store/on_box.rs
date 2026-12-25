@@ -6,7 +6,7 @@ use chrono::{DateTime, SecondsFormat, Utc};
 use super::{Accounts, Sides, SkillRules, Taken};
 use crate::losos::Losos;
 use crate::model::Settings;
-use crate::percent::PercentEncode;
+use losos_state_core::percent::PercentEncode;
 
 /// The box a store command runs on.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

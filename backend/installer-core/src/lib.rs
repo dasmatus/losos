@@ -6,9 +6,20 @@
 
 extern crate alloc;
 
+pub mod clone;
+pub mod command_line;
+pub mod drive_list;
 pub mod edge;
+pub mod edge_request;
+pub mod gpg_file;
+pub mod keystroke;
+pub mod medium;
+pub mod mesh;
 pub mod output;
+pub mod report;
 pub mod screen;
+pub mod secure_boot;
+pub mod spikes;
 pub mod target_file;
 pub mod unlock;
 pub mod watch;

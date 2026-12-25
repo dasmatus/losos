@@ -1,5 +1,5 @@
 # The first half of a box's picked name, `<adjective>-losos`
-# (backend/src/host_name.rs). One plain, friendly English adjective per
+# (backend/state-core/src/host_name.rs). One plain, friendly English adjective per
 # line: lowercase a-z only, at most 12 letters, nothing that reads as a
 # judgement of a person, a body, a mood that could hurt, or a brand. A word
 # taken out keeps every box already named with it: a name an installer

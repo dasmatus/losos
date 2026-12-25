@@ -1,4 +1,18 @@
 {
+  "limit": 200,
+  "exclude": [
+    "\\.md$",
+    "\\.json$",
+    "\\.lock$",
+    "\\.paper$",
+    "\\.(png|jpe?g|gif|webp|ico|icns|svg|woff2?|ttf|otf|wasm|onnx|mp4|webm|wav|ogg|pdf)$",
+    "(^|/)LICENSE[^/]*$",
+    "^LICENSES/",
+    "^handbook/i18n/",
+    "^handbook/vendor/",
+    "^\\.github/screenshots/",
+    "/linux_[^/]*_config$"
+  ],
   "baseline": {
     ".github/actions/github-release/action.yml": 311,
     ".github/scripts/channels.py": 605,
@@ -393,9 +407,9 @@
     "backend/src/forge/transport.rs": 435,
     "backend/src/forge/wiki.rs": 379,
     "backend/src/http.rs": 7377,
-    "backend/src/install_report.rs": 685,
+    "backend/src/install_report.rs": 477,
     "backend/src/installer.rs": 1212,
-    "backend/src/installer_io.rs": 1026,
+    "backend/src/installer_io.rs": 769,
     "backend/src/io_backend.rs": 3661,
     "backend/src/jsx.rs": 333,
     "backend/src/losos.rs": 4469,
@@ -656,19 +670,5 @@
     "tools/bfs.ps1": 204,
     "tools/iso-builder-gui.py": 645,
     "tools/losos-ghcr-cache.py": 286
-  },
-  "exclude": [
-    "\\.md$",
-    "\\.json$",
-    "\\.lock$",
-    "\\.paper$",
-    "\\.(png|jpe?g|gif|webp|ico|icns|svg|woff2?|ttf|otf|wasm|onnx|mp4|webm|wav|ogg|pdf)$",
-    "(^|/)LICENSE[^/]*$",
-    "^LICENSES/",
-    "^handbook/i18n/",
-    "^handbook/vendor/",
-    "^\\.github/screenshots/",
-    "/linux_[^/]*_config$"
-  ],
-  "limit": 200
+  }
 }

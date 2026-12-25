@@ -44,6 +44,18 @@
   "backend/state-core/src/erase.rs": {
     "open-field": 13
   },
+  "backend/state-core/src/host_name.rs": {
+    "open-field": 1
+  },
+  "backend/state-core/src/host_name/adjectives.rs": {
+    "open-field": 1
+  },
+  "backend/state-core/src/host_name/rename.rs": {
+    "open-field": 2
+  },
+  "backend/state-core/src/host_name/sighting.rs": {
+    "open-field": 3
+  },
   "backend/state-core/src/model/edge_seen.rs": {
     "open-field": 2
   },
