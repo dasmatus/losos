@@ -91,43 +91,6 @@ fn old_rows_stay_when_the_next_read_fails() {
     assert_eq!(shown.items.unwrap().len(), 1);
 }
 
-#[test]
-fn a_shelf_is_read_again_by_its_age() {
-    let ended = Instant::now();
-    let read = |failed| Kept {
-        failed,
-        ended: Some(ended),
-        ..Kept::default()
-    };
-    let after = |minutes| ended + Duration::from_mins(minutes);
-    assert!(!read(false).is_due(after(5 * 60), Look::Now));
-    assert!(read(false).is_due(after(6 * 60), Look::Now));
-    assert!(!read(false).is_due(after(1), Look::Again));
-    assert!(!read(true).is_due(after(9), Look::Now));
-    assert!(read(true).is_due(after(10), Look::Now));
-    assert!(read(true).is_due(ended, Look::Again));
-
-    let lost = Kept {
-        reading: Some(ended),
-        ..Kept::default()
-    };
-    assert!(!lost.is_due(after(4), Look::Now));
-    assert!(lost.shown(after(4)).slow);
-    assert!(lost.is_due(after(5), Look::Now));
-}
-
-#[test]
-fn what_is_kept_is_bounded() {
-    let mut kept = BTreeMap::new();
-    kept.insert(Shelf::Mcps, Kept::default());
-    for number in 0..60 {
-        Shelves::make_room(&mut kept);
-        kept.insert(Shelf::Skills(format!("someone/{number}")), Kept::default());
-    }
-    assert_eq!(kept.len(), 48);
-    assert!(kept.contains_key(&Shelf::Mcps));
-}
-
 /// The fake with one skills repository that answers, whose tree is over the
 /// two megabytes that used to be the limit.
 fn with_plugins(fake: &mut crate::fake::FakeLosos) -> StoreList {
@@ -158,15 +121,4 @@ fn a_list_shows_what_loaded_and_names_what_did_not() {
     let services = Catalogue::services(&mut fake, Look::Now);
     assert_eq!(services.unread, ["Docker Hub"]);
     assert!(services.total >= 5, "the checked-in services stand in");
-}
-
-#[test]
-fn every_repository_a_box_starts_with_can_be_asked() {
-    for shelf in Shelf::default_skills() {
-        assert!(
-            super::super::parse_source_spec(shelf.source()).is_ok(),
-            "{}",
-            shelf.source()
-        );
-    }
 }

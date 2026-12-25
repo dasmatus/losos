@@ -1,0 +1,38 @@
+{
+  "backend/docker-core/src/account.rs": {
+    "inline-test": 1
+  },
+  "backend/docker-core/src/node.rs": {
+    "open-field": 8
+  },
+  "backend/docker-core/src/offer.rs": {
+    "open-field": 10
+  },
+  "backend/docker-core/src/overlay.rs": {
+    "open-field": 1
+  },
+  "backend/docker-core/src/promote.rs": {
+    "open-field": 3
+  },
+  "backend/docker-core/src/reply.rs": {
+    "inline-test": 1,
+    "open-field": 5
+  },
+  "backend/docker-core/src/request.rs": {
+    "open-field": 3
+  },
+  "backend/docker-core/src/status.rs": {
+    "open-field": 8
+  },
+  "backend/docker-core/src/swarm.rs": {
+    "inline-test": 1,
+    "open-field": 3
+  },
+  "backend/docker-core/src/tend.rs": {
+    "open-field": 4
+  },
+  "backend/docker-core/src/tries.rs": {
+    "inline-test": 1,
+    "open-field": 1
+  }
+}

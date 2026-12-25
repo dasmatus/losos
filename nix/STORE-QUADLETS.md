@@ -15,7 +15,7 @@ holds the paths, ranges and allowlists.
 3. every `<stateDir>/installed/<id>.json`.
 
 The per-install file is authoritative for the contents. lososd
-(`backend/src/store.rs`, `launch_of`) writes `runtime` (`npm`, `pip`, `cargo`,
+(`backend/store-core/src/launch.rs`) writes `runtime` (`npm`, `pip`, `cargo`,
 `oci`, `dockerhub`), `package` (the package, or the image with its registry and
 tag) and, when the package's default program is not the server, `command`. The
 sync takes `runtime` over `source` and `package` over `installRef`, because
