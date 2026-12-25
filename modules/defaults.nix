@@ -36,8 +36,6 @@ in
   losos.hivemind.package = lib.mkDefault pkgs'.losos-hivemind;
   # Docker volumes with copies on paired boxes (modules/volumes.nix).
   losos.docker.volumes.package = lib.mkDefault pkgs'.losos-volumes;
-  # Copies of services' tables, made as their owners (modules/copy-db.nix).
-  lososInternal.copyDb = lib.mkDefault pkgs'.losos-copy-db;
   # LosOS Sheets ships inside the backend package (modules/sheets.nix).
   losos.sheets.enable = lib.mkDefault true;
   # Rootless Docker per account (modules/docker.nix).
