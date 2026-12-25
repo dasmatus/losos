@@ -1020,8 +1020,8 @@
         losos-sheets-carry = import ./nix/tests/sheets-carry.nix { inherit pkgs; };
         # LosOS Forum and the blogs, with a fediverse server of the test's own.
         losos-forum = import ./nix/tests/forum.nix { inherit pkgs; };
-        # Not a VM: the browser package of the Sheets formula engine, loaded
-        # the way the CSR page loads it (nix/tests/sheets-wasm.nix).
+        losos-older-tables = import ./nix/tests/older-tables.nix { inherit pkgs; };
+        # Not a VM: the Sheets formula engine, loaded the way the CSR page does.
         losos-sheets-wasm = import ./nix/tests/sheets-wasm.nix {
           inherit pkgs;
           sheetsWasm = self.packages.${system}.losos-sheets-wasm;

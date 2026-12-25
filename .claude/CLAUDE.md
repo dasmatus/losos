@@ -58,7 +58,10 @@ does the files, sockets and clocks around them), `backend/{cloud,office,
 workbook,search}-core` (the `no_std` rules of LosOS Cloud, Office, Sheets and
 search, re-exported by `backend/src`; files, HTTP and SQLite stay there) and
 `backend/convert` (number conversions they share), `backend/hivemind`
-and `backend/hivemind-server`, `backend/people-core` and `backend/sign-in-core`
+and `backend/hivemind-server`, `backend/{chat,mail,ai}-core` (the no_std rules of
+Chat, Mail, and the AI switches, Build with AI and LosOS Tag; `backend/src/` keeps
+their sockets, files and clocks), `backend/visibility` (private, internal or public),
+`backend/people-core` and `backend/sign-in-core`
 (the people, group, section and LosOS Login rules, `no_std`), `backend/volumes`,
 `backend/db` (the tables of the box's services on Turso's embedded engine,
 `docs/decisions/0006-turso-and-rqlite.md`), `backend/plugins/*`
@@ -639,8 +642,8 @@ one hash, `installFor "<package>"`, the `nodeModules` passthru); `nix/tests/admi
   either tree), played on
   every ALSA output once `losos-console` is up. A reboot leaves a marker so
   the nightly reboots stay quiet.
-- `builder.nix` + `backend/src/builder.rs` (install only,
-  `losos.builder.enable`): Build with AI, for widgets and for the owner's
+- `builder.nix` + `backend/src/builder.rs` + `backend/ai-core/src/builder/`
+  (the rules, `no_std`) (install only, `losos.builder.enable`): Build with AI, for widgets and for the owner's
   own apps. Ollama on `127.0.0.1:11434` serves `losos.builder.model`
   (qwen2.5-coder:1.5b, sized for a 4 GiB two-core box, pulled once by
   `ollama-model-loader` into `/var/lib`); lososd streams one build at a
@@ -653,8 +656,8 @@ one hash, `installFor "<package>"`, the `nodeModules` passthru); `nix/tests/admi
   kept to `/api/builder/builds/{id}/tried`; with no page within
   `LOSOS_BUILDER_TRY_SECS` the step is skipped. The box drives the loop on
   purpose: the 1.5B model cannot call tools. The prompts are chat turns with
-  examples: `backend/src/builder-{widget,app}-prompt.md`. No edge, no key,
-  no charge.
+  examples: `backend/ai-core/src/builder/{widget,app}-prompt.md`. No edge,
+  no key, no charge.
 - Your apps (`backend/src/{user_apps,jsx}.rs`, `admin-ui/app/src/apps/`,
   `src/app-frame/`): an app is one React component in JSX that lososd
   parses, checks for names that do not exist and compiles with oxc, then
@@ -837,10 +840,10 @@ one hash, `installFor "<package>"`, the `nodeModules` passthru); `nix/tests/admi
   (`merge-conflicts-keep.ts`) and pushes with `LOCKFILE_UPDATE_TOKEN`.
   `dependency-hashes.yml` (`pull_request_target`, branches of this repository
   only) runs `.github/scripts/fix-hashes.py` on a pull request that changes
-  a `Cargo.lock` or `bun.lock`, Dependabot's included, and pushes the
-  new Rust vendor `hash` (`nix/rust-workspace.nix`) or node_modules `hash` back to the branch, and on a push to main
+  a `Cargo.lock` or `bun.lock`, Dependabot's included, and pushes a
+  Git crate's new hash (`nix/cargo-git-hashes.json`) or the node_modules `hash` back to the branch, and on a push to main
   that still carries a stale one opens a `bot/dependency-hashes-*` pull
-  request; run the script yourself after touching a lock file.
+  request; run it yourself after moving a Git crate or touching `bun.lock`.
   `discovery` boots the netboot box `nix/tests/discovery/box.nix` on Linux,
   macOS and Windows runners, and `nix/tests/discovery/check.py` has each
   find it and read and write files over SMB and WebDAV.

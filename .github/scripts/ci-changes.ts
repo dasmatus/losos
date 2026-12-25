@@ -38,7 +38,7 @@ const fullPatterns = [
   "flake.lock",
   "devenv.nix", "devenv.yaml", "devenv.lock",
   "nix/fast-build.nix",
-  "Cargo.toml", "Cargo.lock", "nix/rust-workspace.nix", // the Rust workspace
+  "Cargo.toml", "Cargo.lock", "nix/rust-workspace.nix", "nix/cargo-vendor.nix", "nix/cargo-git-hashes.json",
 ];
 
 const bunWorkspace = ["package.json", "bun.lock", "bunfig.toml"]; // what nix/bun-deps.nix installs
@@ -122,7 +122,7 @@ const lanePatterns: Record<Lane, string[]> = {
     "backend/access/*", "backend/access-core/*", "backend/graph/*",
     "backend/plugins/page/*",
     "backend/plugins/basic/*",
-    "backend/password-rules.json", "backend/graphql/*", "backend/src/*.graphql", "modules/options.nix",
+    "backend/password-rules.json", "backend/graphql/*", "backend/src/*.graphql", "edge/graph/graphql-manage/*", "modules/options.nix",
     "nix/options-doc.nix", "nix/ringtone/*", "nix/slop-sans/*",
     "nix/tests/admin-ui.nix",
     "nix/tests/fonts.nix",
@@ -203,7 +203,7 @@ const prLanePatterns: Partial<Record<Lane, string[]>> = {
     "handbook/*",
     "backend/plugins/page/*",
     "backend/plugins/basic/*",
-    "backend/password-rules.json", "backend/graphql/*", "backend/src/*.graphql", "modules/options.nix",
+    "backend/password-rules.json", "backend/graphql/*", "backend/src/*.graphql", "edge/graph/graphql-manage/*", "modules/options.nix",
     "nix/options-doc.nix", "nix/slop-sans/*",
     "nix/tests/admin-ui.nix",
     "nix/tests/fonts.nix",
