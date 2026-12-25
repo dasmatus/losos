@@ -656,6 +656,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - uses: ./.github/actions/setup-nix
+      - uses: ./.github/actions/stamp-release
       # Compiles the shipping binaries only — doCheck is off, and the suite runs
       # in the test job instead (see nix/packages.nix for why). Even so this
       # is the longest job here; re-time it before adding any heavy dependency
@@ -712,6 +713,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - uses: ./.github/actions/setup-nix
+      - uses: ./.github/actions/stamp-release
       # Compiles only; the registrar's tests run in the test job.
       # losos-admin-ui is node_modules from the committed root bun.lock
       # (nix/bun-deps.nix), then `bun build.ts` (Bun's bundler). So this
@@ -829,6 +831,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - uses: ./.github/actions/setup-nix
+      - uses: ./.github/actions/stamp-release
       # What devenv.nix's `build-images` builds.
       #
       # A box and an edge substitute these and never build one. The one rented
@@ -1009,22 +1012,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - uses: ./.github/actions/setup-nix
-      # `losos --version` says nix/version.nix. On a tag the file can
-      # still name the previous release (version.yml commits the new one to
-      # main afterwards), so the tag is written over it and staged, as the
-      # release job does for its media.
-      - name: stamp the release tag
-        if: startsWith(github.ref, 'refs/tags/')
-        env:
-          TAG: ${{ github.ref_name }}
-        run: |
-          set -euo pipefail
-          if ! printf '%s' "$TAG" | grep -Eq '^v[0-9]+(\.[0-9]+)*$'; then
-            echo "::notice::${TAG} is not a release tag; losos says what nix/version.nix says"
-            exit 0
-          fi
-          sed -i "s/^\".*\"\$/\"${TAG}\"/" nix/version.nix
-          git add nix/version.nix
+      - uses: ./.github/actions/stamp-release
       - name: build losos-static
         id: build-losos-static
         run: |
@@ -1220,6 +1208,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - uses: ./.github/actions/setup-nix
+      - uses: ./.github/actions/stamp-release
       - uses: actions/download-artifact@v8
         if: needs.losos-ctl.result == 'success'
         with:
@@ -1442,6 +1431,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - uses: ./.github/actions/setup-nix
+      - uses: ./.github/actions/stamp-release
       - uses: actions/download-artifact@v8
         if: needs.losos-ctl.result == 'success'
         with:
@@ -1823,29 +1813,12 @@ jobs:
           xargs -r nix copy --from "file://$PWD/ctl-cache" --no-check-sigs < ctl-cache/store-paths
           xargs -r nix copy --from "file://$PWD/ui-cache" --no-check-sigs < ui-cache/store-paths
           xargs -r nix copy --from "file://$PWD/registrar-cache" --no-check-sigs < registrar-cache/store-paths
-      # The media carry their own tag (nix/version.nix, flake/version.nix in
-      # tags older than the nix/ folder): written over the committed value
-      # and staged, since nix's git fetcher reads staged files. A tag made
-      # before the file named it is the usual case: version.yml then commits
-      # the tag to main, which is what installed boxes build from. Tags older
-      # than the file are built as they are.
-      - name: stamp the release tag
-        env:
-          TAG: ${{ matrix.tag }}
-        run: |
-          set -euo pipefail
-          file=nix/version.nix
-          [ -f "$file" ] || file=flake/version.nix
-          if [ ! -f "$file" ]; then
-            echo "::notice::${TAG} has no version.nix; its media show the version its tree carries"
-            exit 0
-          fi
-          committed=$(nix eval --raw --file "$file")
-          if [ "$committed" != "$TAG" ]; then
-            echo "::notice::${file} says ${committed} in the tag's tree; the media say ${TAG}, and version.yml puts ${TAG} on main"
-          fi
-          printf '"%s"\n' "$TAG" > "$file"
-          git add "$file"
+      # The media carry their own tag, written over the committed version. A tag
+      # made before the tree named it is the usual case: version.yml then puts
+      # the tag on main, which is what installed boxes build from.
+      - uses: ./.ci/.github/actions/stamp-release
+        with:
+          tag: ${{ matrix.tag }}
       # A tag that does not build as tagged gets its fix from
       # .github/release-fixes/<tag>/, read from this run's commit and staged
       # over the tag's tree the same way, so the published tag never moves.

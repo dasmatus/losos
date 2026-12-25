@@ -2,7 +2,7 @@
 # a file on Turso's engine (SQLite's format, in Rust, never Turso Cloud).
 [package]
 name = "losos-db"
-version = "0.1.0"
+version.workspace = true
 edition = "2021"
 publish = false
 authors = ["Matus Mastena <shadiness9530+ou1rlygj@pm.me>"]
