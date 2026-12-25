@@ -92,6 +92,15 @@ pkgs.testers.nixosTest {
             return machine.get_tty_text("1").count("firmware menu on the boot screen") >= times
         retry(shown)
 
+    def press(machine, key, taken):
+        # An emulated keyboard can lose a press, so press again until it is
+        # taken. An installer that has stopped listening fails in a minute.
+        def pressed(_):
+            machine.send_key(key)
+            machine.sleep(6)
+            return taken()
+        retry(pressed, timeout_seconds=60)
+
     splash.start()
 
     with subtest("the installer owns tty1, under the splash"):
@@ -172,12 +181,8 @@ pkgs.testers.nixosTest {
         chip.wait_until_tty_matches("1", "unlock: The TPM chip and a Tang server")
         chip.sleep(8)
         chip.screenshot("unlock-tang")
-        chip.send_key("ret")
-        # A key pressed before the menu listens again is lost, and the menu
-        # then runs out to Automatic.
-        chip.wait_until_succeeds("pgrep -f '[w]atch-keystroke'")
-        chip.sleep(2)
-        chip.send_key("4")
+        press(chip, "ret", lambda: chip.execute("pgrep -f '[w]atch-keystroke'")[0] == 0)
+        press(chip, "4", lambda: "unlock: A key on" in chip.get_tty_text("1"))
         chip.wait_until_tty_matches("1", "unlock: A key on the boot partition")
         chip.wait_for_text("Erasing and encrypting")
         chip.succeed("touch /run/losos-go")
