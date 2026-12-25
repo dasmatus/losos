@@ -2,6 +2,12 @@
 
 use super::*;
 
+impl Store {
+    pub(crate) fn in_memory() -> anyhow::Result<Store> {
+        Self::migrate(Connection::open_in_memory()?)
+    }
+}
+
 fn new_run<'a>() -> NewRun<'a> {
     NewRun {
         owner: "matus",

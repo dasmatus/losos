@@ -88,32 +88,4 @@ impl Plugin for HiddenPlugin {
 losos_plugin::export!(HiddenPlugin);
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    const ONION: &str = "abcdefghijklmnopqrstuvwxyz234567abcdefghijklmnopqrstuvwx.onion";
-    const B32: &str = "abcdefghijklmnopqrstuvwxyz234567abcdefghijklmnopqrst.b32.i2p";
-
-    #[test]
-    fn the_front_door_and_the_edge() {
-        let own = format!(r#"{{"front":{{"tor":"{ONION}","i2p":"{B32}"}}}}"#);
-        let edge = format!(r#"{{"tor":"{ONION}"}}"#);
-        assert_eq!(
-            view(Some(own.as_bytes()), Some(edge.as_bytes())),
-            json!({
-                "box": { "tor": ONION, "i2p": B32 },
-                "edge": { "tor": ONION, "i2p": null },
-            })
-        );
-    }
-
-    #[test]
-    fn nothing_yet() {
-        let none = json!({ "tor": null, "i2p": null });
-        assert_eq!(view(None, None), json!({ "box": none, "edge": none }));
-        assert_eq!(
-            view(Some(b"{not json"), Some(br#"{"tor":"<script>.onion"}"#)),
-            json!({ "box": none, "edge": none })
-        );
-    }
-}
+mod tests;

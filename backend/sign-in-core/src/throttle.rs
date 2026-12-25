@@ -149,10 +149,7 @@ impl Throttle {
     pub fn succeed(&mut self, key: Key<'_>) {
         self.records.remove(&key.digest());
     }
-
-    /// How many keys are kept.
-    #[cfg(test)]
-    pub(crate) fn kept(&self) -> usize {
-        self.records.len()
-    }
 }
+
+#[cfg(test)]
+mod kept;

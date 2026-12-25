@@ -1007,7 +1007,7 @@ mod tests {
     use crate::inference::{HeadFuture, HeadSpec, Heads, InferenceOpts};
     use crate::market::Mode;
     use crate::market::{MarketOpts, Seller, DEFAULT_COIN_FEE_LIMIT};
-    use crate::stablecoin::sepolia_opts as usdc;
+    use crate::stablecoin::testing::sepolia_opts as usdc;
 
     const BUYER: &str = "buyer-box";
     const WALLET: &str = "0x00000000000000000000000000000000000000b1";

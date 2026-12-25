@@ -3,14 +3,12 @@
     "open-field": 13
   },
   "edge/registrar/src/bitcoin.rs": {
-    "inline-test": 1,
     "open-field": 3
   },
   "edge/registrar/src/calls_relay.rs": {
     "open-field": 5
   },
   "edge/registrar/src/ci.rs": {
-    "inline-test": 1,
     "open-field": 24
   },
   "edge/registrar/src/coins.rs": {
@@ -20,11 +18,7 @@
     "open-field": 18
   },
   "edge/registrar/src/domains.rs": {
-    "inline-test": 1,
     "open-field": 60
-  },
-  "edge/registrar/src/edge_settings.rs": {
-    "inline-test": 1
   },
   "edge/registrar/src/engine/mod.rs": {
     "open-field": 7
@@ -33,7 +27,6 @@
     "open-field": 8
   },
   "edge/registrar/src/escrow_boxes.rs": {
-    "inline-test": 1,
     "open-field": 10
   },
   "edge/registrar/src/evm_tx.rs": {
@@ -48,25 +41,13 @@
   "edge/registrar/src/gateway.rs": {
     "open-field": 8
   },
-  "edge/registrar/src/gateway/front.rs": {
-    "inline-test": 1
-  },
   "edge/registrar/src/hardware.rs": {
-    "inline-test": 1,
     "open-field": 11
   },
   "edge/registrar/src/hidden.rs": {
-    "inline-test": 1,
     "open-field": 6
   },
-  "edge/registrar/src/identity.rs": {
-    "inline-test": 1
-  },
-  "edge/registrar/src/idle.rs": {
-    "inline-test": 1
-  },
   "edge/registrar/src/inference.rs": {
-    "inline-test": 2,
     "open-field": 50
   },
   "edge/registrar/src/machines/hosts.rs": {
@@ -89,14 +70,12 @@
     "open-field": 239
   },
   "edge/registrar/src/market/arriving.rs": {
-    "inline-test": 1,
     "open-field": 2
   },
   "edge/registrar/src/market/coin_settle.rs": {
     "open-field": 5
   },
   "edge/registrar/src/market/compute_use.rs": {
-    "inline-test": 1,
     "open-field": 3
   },
   "edge/registrar/src/market/hardware_orders.rs": {
@@ -105,9 +84,6 @@
   "edge/registrar/src/market/jobs.rs": {
     "open-field": 2
   },
-  "edge/registrar/src/market/mode.rs": {
-    "inline-test": 1
-  },
   "edge/registrar/src/market/storage.rs": {
     "open-field": 7
   },
@@ -115,30 +91,22 @@
     "inline-test": 1,
     "open-field": 38
   },
-  "edge/registrar/src/market/taps/holds.rs": {
-    "inline-test": 1
-  },
   "edge/registrar/src/market/taps/pass.rs": {
     "open-field": 3
   },
   "edge/registrar/src/meter.rs": {
-    "inline-test": 1,
     "open-field": 60
   },
   "edge/registrar/src/monero.rs": {
-    "inline-test": 1,
     "open-field": 9
   },
   "edge/registrar/src/official.rs": {
-    "inline-test": 1,
     "open-field": 5
   },
   "edge/registrar/src/onramp.rs": {
-    "inline-test": 1,
     "open-field": 26
   },
   "edge/registrar/src/operator.rs": {
-    "inline-test": 1,
     "open-field": 12
   },
   "edge/registrar/src/opts.rs": {
@@ -146,9 +114,6 @@
   },
   "edge/registrar/src/opts/ranges.rs": {
     "open-field": 3
-  },
-  "edge/registrar/src/passthrough.rs": {
-    "inline-test": 1
   },
   "edge/registrar/src/plans.rs": {
     "inline-test": 1,
@@ -164,7 +129,6 @@
     "open-field": 30
   },
   "edge/registrar/src/routes.rs": {
-    "inline-test": 1,
     "open-field": 14
   },
   "edge/registrar/src/secondary.rs": {
@@ -187,20 +151,13 @@
     "inline-test": 1
   },
   "edge/registrar/src/server/manage/gateway.rs": {
-    "inline-test": 1,
     "open-field": 7
   },
   "edge/registrar/src/server/storage/probe.rs": {
     "open-field": 2
   },
-  "edge/registrar/src/server/tang.rs": {
-    "inline-test": 1
-  },
   "edge/registrar/src/server/tenants.rs": {
     "open-field": 3
-  },
-  "edge/registrar/src/server/vm.rs": {
-    "inline-test": 1
   },
   "edge/registrar/src/slots.rs": {
     "inline-test": 1,
@@ -210,15 +167,12 @@
     "open-field": 6
   },
   "edge/registrar/src/solana_escrow.rs": {
-    "inline-test": 1,
     "open-field": 46
   },
   "edge/registrar/src/stablecoin.rs": {
-    "inline-test": 3,
     "open-field": 53
   },
   "edge/registrar/src/stats.rs": {
-    "inline-test": 1,
     "open-field": 3
   },
   "edge/registrar/src/storage/berth.rs": {
@@ -243,7 +197,6 @@
     "open-field": 3
   },
   "edge/registrar/src/vms.rs": {
-    "inline-test": 1,
     "open-field": 51
   },
   "edge/registrar/src/window.rs": {
@@ -253,7 +206,6 @@
     "open-field": 40
   },
   "edge/registrar/src/zone.rs": {
-    "inline-test": 1,
     "open-field": 4
   }
 }

@@ -1,6 +1,5 @@
 {
   "backend/volumes/src/block.rs": {
-    "inline-test": 1,
     "open-field": 4
   },
   "backend/volumes/src/copying.rs": {
@@ -16,11 +15,9 @@
     "open-field": 4
   },
   "backend/volumes/src/kept.rs": {
-    "inline-test": 1,
     "open-field": 7
   },
   "backend/volumes/src/message.rs": {
-    "inline-test": 1,
     "open-field": 6
   },
   "backend/volumes/src/mounts.rs": {
@@ -33,7 +30,6 @@
     "open-field": 1
   },
   "backend/volumes/src/options.rs": {
-    "inline-test": 1,
     "open-field": 2
   },
   "backend/volumes/src/placing.rs": {
@@ -49,9 +45,6 @@
   "backend/volumes/src/room.rs": {
     "inline-test": 1,
     "open-field": 1
-  },
-  "backend/volumes/src/share.rs": {
-    "inline-test": 1
   },
   "backend/volumes/src/shelf.rs": {
     "open-field": 7

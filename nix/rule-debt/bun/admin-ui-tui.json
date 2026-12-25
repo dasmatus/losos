@@ -2,9 +2,6 @@
   "admin-ui/tui/Cargo.toml": {
     "em-dash": 3
   },
-  "admin-ui/tui/README.md": {
-    "em-dash": 1
-  },
   "admin-ui/tui/install.ts": {
     "node-api": 12,
     "em-dash": 6

@@ -25,11 +25,5 @@
   },
   "admin-ui/lab/core/src/pieces.rs": {
     "open-field": 2
-  },
-  "admin-ui/lab/core/src/shared.rs": {
-    "inline-test": 1
-  },
-  "admin-ui/lab/core/src/templates.rs": {
-    "inline-test": 1
   }
 }

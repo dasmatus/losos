@@ -1,5 +1,5 @@
 use crate::logs::server::routes;
-use crate::logs::server::tests::{reader, KEY};
+use crate::logs::server::tests::{reader, SpareKey};
 use actix_web::test::{self, TestRequest};
 use actix_web::App;
 use serde_json::{json, Value};
@@ -25,7 +25,10 @@ async fn send(dir: &std::path::Path, request: TestRequest) -> (u16, Value) {
 }
 
 fn admin(request: TestRequest) -> TestRequest {
-    request.insert_header(("Authorization", format!("Bearer {KEY}")))
+    request.insert_header((
+        "Authorization",
+        format!("Bearer {}", SpareKey::Given.text()),
+    ))
 }
 
 fn args(dir: &std::path::Path) -> String {

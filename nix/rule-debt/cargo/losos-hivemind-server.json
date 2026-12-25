@@ -1,9 +1,5 @@
 {
-  "backend/hivemind-server/src/channel.rs": {
-    "inline-test": 1
-  },
   "backend/hivemind-server/src/control.rs": {
-    "inline-test": 1,
     "open-field": 3
   },
   "backend/hivemind-server/src/handshake.rs": {

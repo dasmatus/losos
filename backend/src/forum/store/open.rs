@@ -13,12 +13,6 @@ impl Store {
         Store::init(conn)
     }
 
-    /// A store that lives only as long as the process, for tests.
-    #[cfg(test)]
-    pub(crate) fn memory() -> Result<Store> {
-        Store::init(Connection::open_in_memory()?)
-    }
-
     pub(super) fn init(mut conn: Connection) -> Result<Store> {
         conn.execute_batch(
             "PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON; PRAGMA busy_timeout = 5000;",
@@ -105,3 +99,6 @@ impl Store {
 
     // ── categories ───────────────────────────────────────────────────────
 }
+
+#[cfg(test)]
+mod memory;

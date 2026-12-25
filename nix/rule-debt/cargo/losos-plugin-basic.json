@@ -2,20 +2,11 @@
   "backend/plugins/basic/src/cookies.rs": {
     "open-field": 6
   },
-  "backend/plugins/basic/src/custom.rs": {
-    "inline-test": 1
-  },
-  "backend/plugins/basic/src/format.rs": {
-    "inline-test": 1
-  },
   "backend/plugins/basic/src/host.rs": {
     "open-field": 9
   },
   "backend/plugins/basic/src/host/direct.rs": {
     "open-field": 5
-  },
-  "backend/plugins/basic/src/host/named.rs": {
-    "inline-test": 1
   },
   "backend/plugins/basic/src/pages.rs": {
     "open-field": 7
@@ -47,15 +38,10 @@
   "backend/plugins/basic/src/setup/keep.rs": {
     "open-field": 3
   },
-  "backend/plugins/basic/src/setup/long_date.rs": {
-    "inline-test": 1
-  },
   "backend/plugins/basic/src/setup/password.rs": {
-    "inline-test": 1,
     "open-field": 1
   },
   "backend/plugins/basic/src/setup/progress.rs": {
-    "inline-test": 1,
     "open-field": 6
   },
   "backend/plugins/basic/src/setup/scene.rs": {
@@ -71,17 +57,12 @@
     "open-field": 9
   },
   "backend/plugins/basic/src/store/asked.rs": {
-    "inline-test": 1,
     "open-field": 7
   },
   "backend/plugins/basic/src/store/change.rs": {
     "open-field": 3
   },
-  "backend/plugins/basic/src/store/install.rs": {
-    "inline-test": 1
-  },
   "backend/plugins/basic/src/store/moment.rs": {
-    "inline-test": 1,
     "open-field": 1
   },
   "backend/plugins/basic/src/store/shelf.rs": {
@@ -97,7 +78,6 @@
     "open-field": 13
   },
   "backend/plugins/basic/src/view/backdrop.rs": {
-    "inline-test": 1,
     "open-field": 3
   },
   "backend/plugins/basic/src/view/me.rs": {

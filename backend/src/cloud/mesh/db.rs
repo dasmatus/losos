@@ -173,11 +173,6 @@ impl Db {
         Self::with(Connection::open(path)?)
     }
 
-    #[cfg(test)]
-    pub(crate) fn memory() -> rusqlite::Result<Self> {
-        Self::with(Connection::open_in_memory()?)
-    }
-
     fn with(conn: Connection) -> rusqlite::Result<Self> {
         conn.execute_batch("PRAGMA journal_mode=WAL; PRAGMA busy_timeout=5000;")?;
         conn.execute_batch(SCHEMA)?;
@@ -215,14 +210,6 @@ impl Db {
             .optional()
             .ok()
             .flatten()
-    }
-
-    /// Forget a box's key: the owner checked the new one some other way.
-    #[cfg(test)]
-    pub(crate) fn unpin(&self, name: &str) -> rusqlite::Result<()> {
-        self.c()
-            .execute("DELETE FROM pins WHERE name = ?1", [name])?;
-        Ok(())
     }
 
     pub(crate) fn add_outgoing(&self, s: &Outgoing) -> rusqlite::Result<()> {

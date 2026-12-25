@@ -4020,7 +4020,7 @@ mod tests {
             storage: crate::storage::Links::default(),
             hardware_catalogue: None,
             vms: None,
-            usdc: crate::stablecoin::sepolia_opts(),
+            usdc: crate::stablecoin::testing::sepolia_opts(),
             btc: None,
             xmr: None,
             zec: None,

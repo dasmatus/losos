@@ -120,7 +120,6 @@
     "open-field": 4
   },
   "backend/cloud-core/src/pdf/pictures.rs": {
-    "inline-test": 1,
     "open-field": 2
   },
   "backend/cloud-core/src/photos/exif/field.rs": {

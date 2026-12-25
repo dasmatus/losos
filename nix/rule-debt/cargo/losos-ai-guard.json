@@ -1,12 +1,5 @@
 {
   "backend/plugins/ai-guard/src/chunk.rs": {
-    "inline-test": 1,
     "open-field": 4
-  },
-  "backend/plugins/ai-guard/src/repeats.rs": {
-    "inline-test": 1
-  },
-  "backend/plugins/ai-guard/src/sampling.rs": {
-    "inline-test": 1
   }
 }

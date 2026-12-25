@@ -1,5 +1,18 @@
 use super::*;
 
+impl Db {
+    pub(crate) fn memory() -> rusqlite::Result<Self> {
+        Self::with(Connection::open_in_memory()?)
+    }
+
+    /// Forget a box's key: the owner checked the new one some other way.
+    pub(crate) fn unpin(&self, name: &str) -> rusqlite::Result<()> {
+        self.c()
+            .execute("DELETE FROM pins WHERE name = ?1", [name])?;
+        Ok(())
+    }
+}
+
 #[test]
 fn a_pinned_key_does_not_change_quietly() {
     let db = Db::memory().unwrap();
