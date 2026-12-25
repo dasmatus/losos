@@ -1,0 +1,63 @@
+extend type Query {
+  "This box's own domains, and the DNS records to create for them."
+  domainsList: Domains! @route(is: "POST /domains/list", reads: true)
+}
+
+extend type Mutation {
+  domainsAdd(input: DomainInput!): Domains! @route(is: "POST /domains/add")
+  domainsRemove(input: DomainInput!): Domains! @route(is: "POST /domains/remove")
+  "Put a wallet at the box's names; without an address it comes off."
+  domainsWallet(input: DomainsWalletInput!): Domains! @route(is: "POST /domains/wallet")
+}
+
+input DomainInput {
+  domain: String!
+}
+
+input DomainsWalletInput {
+  address: String
+  signature: String
+}
+
+type Domains {
+  "The box may add a domain: the market has a payout address or coin key for it."
+  eligible: Boolean!
+  reason: String
+  "What a CNAME points at. Null until eligible."
+  target: String
+  "The edge's addresses, for a domain at a zone apex."
+  addresses: [String!]!
+  max_domains: Float!
+  domains: [CustomDomain!]!
+  "Proves this box to the official edge when a local edge relays it."
+  relay_pass: String @omitted
+  box: String!
+  zone: String!
+  names: [String!]!
+  wallet: BoundWallet
+}
+
+type CustomDomain {
+  domain: String!
+  status: String!
+  txt_name: String!
+  txt_value: String
+  txt_found: Boolean!
+  points_here: Boolean!
+  problem: String
+  "Unix seconds."
+  checked_at: Float
+  verified_at: Float
+  "What public DNS shows of the wallet record at this domain."
+  wallet: String
+}
+
+type BoundWallet {
+  address: String!
+  bound_at: Float!
+  "The TXT value at the box's names."
+  record: String!
+  "What public DNS shows of each name."
+  published: JSON!
+  published_at: Float
+}

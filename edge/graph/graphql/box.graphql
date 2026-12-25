@@ -1,0 +1,89 @@
+type Mutation {
+  "Give this box its public name on the edge, or take it again after a restart."
+  register(input: RegisterInput!): Registered! @route(is: "POST /register")
+  "Say this box is alive and how it is; an unknown box is told to register again."
+  heartbeat(input: HeartbeatInput!): HeartbeatAnswer! @route(is: "POST /heartbeat")
+  "Take this box off the edge: nothing routes to it afterwards."
+  deregister: Boolean! @route(is: "POST /deregister")
+  "Let one of the owner's computers out to the internet through this edge."
+  exitEnrol(input: ExitEnrolInput!): ExitEnrolled! @route(is: "POST /exit")
+  "Take that computer's way out back."
+  exitLeave: Boolean! @route(is: "POST /exit/leave")
+  "A link that lets a person without an account into one call. Official edges only."
+  callGuestLink(input: CallGuestLinkInput!): GuestLink! @route(is: "POST /calls/guest-link")
+}
+
+input RegisterInput {
+  hostname: String!
+  "The relay pass of this box's official edge, for a local edge to forward."
+  relay_pass: String
+}
+
+type Registered {
+  tunnel_port: Float!
+}
+
+input HeartbeatInput {
+  "Nobody is using the box now, so it may run the mesh's work."
+  idle: Boolean
+  "Memory lent to AI models, MiB."
+  llm_mib: Float
+  relay_pass: String
+  "The owner lets this edge manage the box."
+  managed: Boolean
+  "The names this box ends TLS for itself; left out when the edge does."
+  tls: [String!]
+  "Load per core, in hundredths."
+  load: Float
+  hive: HiveInput
+}
+
+"What a box says about its hivemind."
+input HiveInput {
+  "BLAKE3 of its public key, hex."
+  key: String!
+  standby: Boolean
+  peers: [String!]
+}
+
+type HeartbeatAnswer {
+  hidden: HiddenNames @omitted
+  "The paired boxes this one's names could move to."
+  candidates: [String!] @omitted
+  "Every public name routed to a box that ends TLS itself."
+  names: [String!] @omitted
+}
+
+type HiddenNames {
+  tor: String @omitted
+  i2p: String @omitted
+}
+
+input ExitEnrolInput {
+  "The computer's WireGuard public key."
+  public_key: String!
+  preshared_key: String
+}
+
+type ExitEnrolled {
+  address: String!
+  server_public_key: String!
+  endpoint: String!
+  allowed_ips: [String!]!
+  "The edge's onion address, where it offers its way out over Tor."
+  onion: String @omitted
+  onion_port: Float!
+  socks_username: String!
+  socks_password: String!
+  "The edge took the preshared key."
+  preshared: Boolean!
+}
+
+input CallGuestLinkInput {
+  call: String!
+  invite: String!
+}
+
+type GuestLink {
+  url: String!
+}
