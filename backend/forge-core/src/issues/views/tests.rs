@@ -1,5 +1,5 @@
 use super::*;
-use crate::repos::Sample;
+use crate::repos::sample::Sample;
 use alloc::string::String;
 
 #[test]

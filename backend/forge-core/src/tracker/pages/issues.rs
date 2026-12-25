@@ -10,10 +10,15 @@ use serde_json::{json, Value};
 /// The shapes, given where the pages are (`/repos`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Issues<'a> {
-    pub base: &'a str,
+    base: &'a str,
 }
 
-impl Issues<'_> {
+impl<'a> Issues<'a> {
+    #[must_use]
+    pub fn new(base: &'a str) -> Issues<'a> {
+        Issues { base }
+    }
+
     fn url(&self, ticket: &Ticket) -> String {
         format!("{}/issues/{}", self.base, ticket.key)
     }

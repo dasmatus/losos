@@ -9,7 +9,7 @@ mod listing;
 mod making;
 mod managing;
 #[cfg(test)]
-mod sample;
+pub(crate) mod sample;
 mod view;
 
 pub use checks::Checks;
@@ -18,6 +18,4 @@ pub use editing::EditRepo;
 pub use listing::{RepoSearch, Repos};
 pub use making::{EnsureRepo, FirstCommit, NewRepo};
 pub use managing::Managing;
-#[cfg(test)]
-pub(crate) use sample::Sample;
 pub use view::{Origin, RepoView};

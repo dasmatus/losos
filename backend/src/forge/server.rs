@@ -95,12 +95,12 @@ pub(crate) fn caller(req: &HttpRequest, state: &State) -> Result<Caller, Fail> {
 
 /// Whether a page of another site sent `req` ([`Sender::is_another_site`]).
 pub(crate) fn cross_site(req: &HttpRequest) -> bool {
-    Sender {
-        method: req.method().as_str(),
-        fetch_site: header(req, "sec-fetch-site").as_deref(),
-        origin: header(req, "origin").as_deref(),
-        host: &header(req, "host").unwrap_or_default(),
-    }
+    Sender::new(
+        req.method().as_str(),
+        &header(req, "host").unwrap_or_default(),
+    )
+    .with_fetch_site(header(req, "sec-fetch-site").as_deref())
+    .with_origin(header(req, "origin").as_deref())
     .is_another_site()
 }
 

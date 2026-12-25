@@ -10,15 +10,46 @@ use serde_json::{json, Value};
 #[derive(Debug, Clone, Copy)]
 pub struct Overview<'a> {
     /// Whether a page was ever written.
-    pub exists: bool,
-    pub permission: Permission,
-    pub clone_url: &'a str,
-    pub branch: &'a str,
-    pub last: Option<&'a Commit>,
-    pub pages: &'a Pages,
+    exists: bool,
+    permission: Permission,
+    clone_url: &'a str,
+    branch: &'a str,
+    last: Option<&'a Commit>,
+    pages: &'a Pages,
 }
 
-impl Overview<'_> {
+impl<'a> Overview<'a> {
+    /// A wiki no page was written to yet.
+    #[must_use]
+    pub fn new(
+        pages: &'a Pages,
+        permission: Permission,
+        clone_url: &'a str,
+        branch: &'a str,
+    ) -> Overview<'a> {
+        Overview {
+            exists: false,
+            permission,
+            clone_url,
+            branch,
+            last: None,
+            pages,
+        }
+    }
+
+    #[must_use]
+    pub fn with_exists(mut self, exists: bool) -> Self {
+        self.exists = exists;
+        self
+    }
+
+    /// The newest change.
+    #[must_use]
+    pub fn with_last(mut self, last: Option<&'a Commit>) -> Self {
+        self.last = last;
+        self
+    }
+
     #[must_use]
     pub fn json(&self) -> Value {
         let pages: Vec<Value> = self
@@ -26,10 +57,10 @@ impl Overview<'_> {
             .listed()
             .map(|page| {
                 json!({
-                    "name": page.name,
-                    "title": PageName::title(&page.name),
-                    "path": page.path,
-                    "size": page.size,
+                    "name": page.name(),
+                    "title": PageName::title(page.name()),
+                    "path": page.path(),
+                    "size": page.size(),
                 })
             })
             .collect();
