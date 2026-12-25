@@ -61,9 +61,6 @@
 #   losos-sheets-wasm — losos-sheets-core (common's crates/sheets-core), the
 #                formula engine as a wasm-bindgen package LosOS Sheets
 #                imports, so the browser previews a formula with the box's code.
-#   losos-password-rules-wasm — the language of password rules
-#                (backend/password-rules-core) as the wasm-bindgen package
-#                Settings imports.
 #   losos-sign-iso — signs the installer ISO's UEFI loader in place with the
 #                Secure Boot db key, after `nix build`, so the key never
 #                enters a store (modules/secure-boot.nix, nix/sign-iso.ts).
@@ -199,7 +196,6 @@ let
     chmod -R u+w src/sheets/pkg
   '';
 
-  # The language of password rules, for the browser.
   inherit (import ./password-rules-wasm.nix { inherit labWasm; }) losos-password-rules-wasm rulesPkg;
 
   # lososd's plugins (backend/plugins/README.md), all but the test-only probe,
@@ -305,10 +301,7 @@ images
 // {
   inherit losos-image-ci-base;
   inherit losos-basic-classes;
-  inherit losos-lab-core;
-  inherit losos-mdx-wasm;
-  inherit losos-sheets-wasm;
-  inherit losos-password-rules-wasm;
+  inherit losos-lab-core losos-mdx-wasm losos-sheets-wasm losos-password-rules-wasm;
 
   losos-admin-ui = pkgs.stdenvNoCC.mkDerivation {
     pname = "losos-admin-ui";
@@ -362,9 +355,7 @@ images
     # Diagrams replaces preBuild, and with the copy there its stylesheet
     # lost every class only those pages use.
     preConfigure =
-      mdxPkg
-      + sheetsPkg
-      + rulesPkg
+      mdxPkg + sheetsPkg + rulesPkg
       + ''
         mkdir -p src/styles
         cp ${losos-basic-classes}/basic-classes.txt src/styles/basic-classes.txt
