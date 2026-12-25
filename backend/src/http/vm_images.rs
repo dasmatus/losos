@@ -2,7 +2,7 @@
 //! send one, the browser's upload, and removing one.
 
 use super::{audit_outcome, err, error_response, field_str, gate_at, Api};
-use crate::market::{Config, Op, Refused};
+use crate::market::{ConfigEnv, Op, Refused};
 use crate::vm_upload::edge_pipe::EdgePipe;
 use crate::vm_upload::Answer;
 use actix_web::http::StatusCode;
@@ -34,7 +34,7 @@ impl Ticket {
         };
         let ticket = crate::losos::cmd_vm_op(&mut api.backend.clone(), &op)?;
         Ok(Self {
-            registrar_url: Config::from_env()
+            registrar_url: ConfigEnv::read()
                 .context("the registrar is unset")?
                 .registrar_url,
             upload_path: field_str(&ticket, "upload_path")

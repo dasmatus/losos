@@ -995,7 +995,7 @@ in
       description = ''
         Seconds without any edge answering before a box that shares storage
         through one turns sharing off by itself, as the owner's switch
-        would (backend/src/edge.rs, `sharing_step`). Once an edge has
+        would (backend/edge-core/src/pause.rs). Once an edge has
         answered for a minute, the box turns sharing back on. Only a pause
         the box made itself is undone; the owner switching sharing in the
         meantime keeps their choice. `0` never pauses.
@@ -1010,7 +1010,7 @@ in
         description = ''
           The TPM makers' certificates (PEM; self-signed ones are roots, the
           rest intermediates) a box checks an edge's TPM against before it
-          trusts the edge with trading (backend/src/edge.rs, "gateways").
+          trusts the edge with trading (backend/src/edge/vetter.rs).
           The default is Microsoft's TrustedTpm bundle.
         '';
       };

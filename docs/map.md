@@ -33,10 +33,15 @@ devenv, the git hooks and CI take their crate lists from it.
 | `backend/access-core` | the rules under it, `no_std`: tokens, the sealed call, a gateway's checks | `backend/access`, which re-exports them |
 | `backend/db` | the tables of the box's services on Turso's engine, and the copy a backup takes | `backend`, the backup |
 | `backend/edge-path` | the edge path rule lososd ships to the edge | `backend`, LosOS Desktop (by git) |
-| `backend/graph` | the GraphQL engine: a schema whose fields each call a route | `backend` |
 | `backend/installer-core` | the installer's rules with no I/O, `no_std`: screens, unlock, target file | `backend` |
-| `backend/state-core` | the rules of a box's state, settings, options, disks, backups, mesh and configuration repository, `no_std` | `backend` |
-| `backend/states` | every state and status word as one enum, `no_std` | `backend`, `backend/state-core` |
+| `backend/edge-core` | what the box concludes about edges, `no_std`: the browse, the gates, the pause rule | `backend` |
+| `backend/market-core` | the box's half of the market, `no_std`: the operations, their checks, its escrow and coin keys | `backend` |
+| `backend/mesh-core` | what boxes sign for each other, `no_std`: the mesh's configuration, vouched people | `backend` |
+| `backend/agents-core` | the API as MCP tools, `no_std`: the catalogue and the grants | `backend` |
+| `backend/owner-core` | schizo mode's wipe orders and the claim's receipt, `no_std` | `backend` |
+| `backend/graph` | the GraphQL engine: a schema whose fields each call a route | `backend` |
+| `backend/state-core` | the rules of a box's state, settings, options, disks, backups, mesh and configuration repository, `no_std` | `backend`, `backend/{edge,market,mesh}-core` |
+| `backend/states` | every state and status word as one enum, `no_std` | `backend`, `backend/state-core`, `edge/registrar` |
 | `backend/plugins` | the plugin SDK and one crate per area (virtual workspace) | lososd loads them as wasm components |
 | `edge/registrar` | the master-proxy registrar: orders, the market, passports | the edge |
 | `edge/vercel` | the registrar's Vercel demo host | Vercel builds it; linted and tested here |

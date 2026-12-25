@@ -50,6 +50,9 @@ export function hookCratesFor(files: string): string[] {
       want.add("admin-ui/tui");
     }
     if (f.startsWith("backend/installer-core/") || f.startsWith("backend/state-core/")) want.add("backend");
+    if (/^backend\/(agents|edge|market|mesh|owner)-core\//.test(f)) want.add("backend");
+    if (f.startsWith("backend/state-core/")) for (const c of ["edge", "market", "mesh"]) want.add(`backend/${c}-core`);
+    if (/^backend\/(agents|schema|sections)\.json$/.test(f)) want.add("backend/agents-core"); // its tests read them
     if (f.startsWith("backend/machine-core/")) want.add("backend/machine");
     if (f.startsWith("backend/jobs/") || f.startsWith("backend/states/")) {
       for (const c of ["backend", "edge/registrar", "edge/vercel"]) want.add(c);
@@ -67,7 +70,7 @@ export function hookCratesFor(files: string): string[] {
     ) {
       want.add("tools/speedrun/speedrun-tests");
     }
-    if (f === "modules/overrides.nix") want.add("backend");
+    if (f === "modules/overrides.nix") for (const c of ["backend", "backend/state-core"]) want.add(c);
     if (
       f.startsWith("admin-ui/app/src/i18n/") ||
       f === "admin-ui/app/src/styles/tokens.css" ||

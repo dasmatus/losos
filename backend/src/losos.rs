@@ -165,7 +165,7 @@ pub trait Losos {
     /// The edge this box trades through and its id there, or `None` with no
     /// edge gateway configured.
     fn market_config(&mut self) -> Option<crate::market::Config> {
-        crate::market::Config::from_env()
+        crate::market::ConfigEnv::read()
     }
 
     // ── Finding an edge gateway ───────────────────────────────────────────
@@ -185,7 +185,7 @@ pub trait Losos {
     /// Whether this box was built edgeless (`losos.edgeless`,
     /// modules/edgeless.nix): then nothing an edge serves may be turned on.
     fn edgeless(&self) -> bool {
-        crate::edge::edgeless()
+        crate::edge::ThisBox::edgeless()
     }
     /// Make `cluster` the secondary cluster this box belongs to, or (`None`)
     /// let it settle anew, and choose its path again. Returns the status
@@ -670,7 +670,7 @@ fn set_sharing<L: Losos>(
 
 /// After each edge scan: pause sharing when no edge has answered for
 /// `pause_after` seconds, and share again once one is back
-/// (`crate::edge::sharing_step` is the rule). Returns what it did, for the
+/// (`crate::edge::OutageClock::step` is the rule). Returns what it did, for the
 /// journal. `clock` must already hold this scan.
 ///
 /// # Errors
@@ -705,7 +705,7 @@ pub fn sharing_tick<L: Losos>(
             crate::edge::RebuildNow::Idle
         },
     };
-    let step = crate::edge::sharing_step(sharing, clock, now, pause_after);
+    let step = clock.step(sharing, now, pause_after);
     match step {
         SharingStep::Nothing => {}
         SharingStep::SeenEdge => {
@@ -767,7 +767,7 @@ pub fn local_sharing_tick<L: Losos>(
             crate::edge::RebuildNow::Idle
         },
     };
-    let step = crate::edge::sharing_step(sharing, clock, now, pause_after);
+    let step = clock.step(sharing, now, pause_after);
     match step {
         SharingStep::Nothing => {}
         SharingStep::SeenEdge => {
@@ -890,7 +890,7 @@ pub(crate) fn cmd_schizo_tor<L: Losos>(l: &mut L) -> anyhow::Result<Option<Strin
         return Ok(None);
     }
     let before = l.read_overrides()?;
-    let Some(body) = crate::schizo::with_tor(&before) else {
+    let Some(body) = crate::schizo::TorSetting::added_to(&before) else {
         return Ok(None);
     };
     l.write_overrides(&body)?;
@@ -923,12 +923,12 @@ pub(crate) fn cmd_apply<L: Losos>(l: &mut L, nix_code: &str) -> anyhow::Result<V
     // that is not sharing, pass whatever the network looks like.
     let now = Overrides(&before).settings();
     let want = Overrides(nix_code).settings();
-    crate::edge::check_edgeless(&now, &want, l.edgeless())?;
+    crate::edge::Gate::edgeless(&now, &want, l.edgeless())?;
     let edge = l.edge_status()?;
-    crate::edge::check_gate(&now, &want, &edge)?;
+    crate::edge::Gate::sharing(&now, &want, &edge)?;
     // Sharing as `kindashared` needs more than any edge: a local edge gateway.
-    crate::edge::check_local_gate(&now, &want, &edge)?;
-    crate::edge::check_mesh(nix_code)?;
+    crate::edge::Gate::local(&now, &want, &edge)?;
+    crate::edge::MeshName::check(nix_code)?;
     let body = Overrides(nix_code).without_retired();
     l.write_overrides(&body)?;
     let commit = commit_settings(l, "Change", &before, &body);
@@ -1416,7 +1416,7 @@ pub(crate) fn cmd_market<L: Losos>(l: &mut L) -> anyhow::Result<Value> {
     // The official-edge gate (`crate::edge`): trading goes through edges LosOS
     // runs and no other. With none in reach the market is simply not
     // available here, with the reason, and the registrar is not even asked.
-    if crate::edge::check_market_gate(&l.edge_status()?).is_err() {
+    if crate::edge::MarketGate::check(&l.edge_status()?).is_err() {
         return Ok(json!({ "available": false, "reason": "noOfficialEdge" }));
     }
     let Outcome::Reply(listings) = l.market_request(&Op::Browse)? else {
@@ -1440,7 +1440,7 @@ pub(crate) fn cmd_llm_models<L: Losos>(
     network: Option<String>,
 ) -> anyhow::Result<Value> {
     use crate::market::{Op, Outcome, Refused};
-    if crate::edge::check_market_gate(&l.edge_status()?).is_err() {
+    if crate::edge::MarketGate::check(&l.edge_status()?).is_err() {
         return Ok(json!({ "available": false, "reason": "noOfficialEdge" }));
     }
     let op = Op::LlmModels { network };
@@ -1486,7 +1486,7 @@ pub(crate) fn cmd_market_op<L: Losos>(l: &mut L, op: &crate::market::Op) -> anyh
     }
     // Same gate as `cmd_market`, as a refusal: an action, unlike a view, has
     // to say why it did not happen.
-    crate::edge::check_market_gate(&l.edge_status()?)?;
+    crate::edge::MarketGate::check(&l.edge_status()?)?;
     // A payout address or coin key names this box to the edge by a UUID
     // derived one-way from the recovery code (the edge vouches for domains
     // by it); the code itself is a credential and never leaves.
@@ -1537,7 +1537,7 @@ pub(crate) fn cmd_market_op<L: Losos>(l: &mut L, op: &crate::market::Op) -> anyh
         if reply
             .get("link")
             .and_then(Value::as_str)
-            .is_some_and(|link| !crate::market::binance_hosted_url(link))
+            .is_some_and(|link| !crate::market::Payment::is_binance_page(link))
         {
             anyhow::bail!("the registrar returned a link that is not a binance.com page");
         }
@@ -1566,7 +1566,7 @@ pub(crate) fn cmd_market_op<L: Losos>(l: &mut L, op: &crate::market::Op) -> anyh
 /// escrow key signs nothing and is not an error.
 pub fn cmd_escrow_pass<L: Losos>(l: &mut L) -> anyhow::Result<usize> {
     use crate::market::{Op, Outcome};
-    if crate::edge::check_market_gate(&l.edge_status()?).is_err() {
+    if crate::edge::MarketGate::check(&l.edge_status()?).is_err() {
         return Ok(0);
     }
     let Some(keys) = l.escrow_keys()? else {
@@ -1624,7 +1624,7 @@ pub(crate) fn cmd_vms<L: Losos>(l: &mut L) -> anyhow::Result<Value> {
     if !l.load_state()?.sharing {
         return Ok(json!({ "available": false, "reason": "notSharing" }));
     }
-    if crate::edge::check_market_gate(&l.edge_status()?).is_err() {
+    if crate::edge::MarketGate::check(&l.edge_status()?).is_err() {
         return Ok(json!({ "available": false, "reason": "noOfficialEdge" }));
     }
     let Outcome::Reply(catalogue) = l.market_request(&Op::VmImages)? else {
@@ -1682,7 +1682,7 @@ pub(crate) fn cmd_lab_order<L: Losos>(l: &mut L, enabled: bool) -> anyhow::Resul
     if !enabled {
         return Ok(json!({ "enabled": false }));
     }
-    if crate::edge::check_market_gate(&l.edge_status()?).is_err() {
+    if crate::edge::MarketGate::check(&l.edge_status()?).is_err() {
         return Ok(json!({ "enabled": true, "available": false, "reason": "noOfficialEdge" }));
     }
     match l.market_request(&Op::Hardware)? {
@@ -1726,7 +1726,7 @@ pub(crate) fn cmd_lab_order_op<L: Losos>(
 /// common case and a 200.
 pub(crate) fn cmd_domains<L: Losos>(l: &mut L) -> anyhow::Result<Value> {
     use crate::market::{Op, Outcome};
-    if crate::edge::check_market_gate(&l.edge_status()?).is_err() {
+    if crate::edge::MarketGate::check(&l.edge_status()?).is_err() {
         return Ok(json!({ "available": false, "reason": "noOfficialEdge" }));
     }
     match l.market_request(&Op::Domains)? {
@@ -1751,7 +1751,7 @@ pub(crate) fn cmd_domain_op<L: Losos>(l: &mut L, op: &crate::market::Op) -> anyh
     ) {
         anyhow::bail!("not a domain operation");
     }
-    crate::edge::check_market_gate(&l.edge_status()?)?;
+    crate::edge::MarketGate::check(&l.edge_status()?)?;
     op.validate().map_err(|e| {
         anyhow::Error::from(Refused {
             status: 400,
@@ -1785,7 +1785,7 @@ pub fn live_public_names(view: &Value) -> Vec<String> {
         .filter(|d| d["status"] == "live")
         .filter_map(|d| d["domain"].as_str())
         .map(str::to_ascii_lowercase)
-        .filter(|d| crate::market::valid_domain(d))
+        .filter(|d| crate::market::Name::is_domain(d))
         .collect();
     names.sort();
     names.dedup();
@@ -1846,7 +1846,7 @@ pub(crate) fn cmd_edge<L: Losos>(l: &mut L) -> anyhow::Result<Value> {
     out["edgeless"] = json!(l.edgeless());
     // Searching / found / none, plus when the last browse finished. The
     // UI draws the animated look from this, never from a baked-in host.
-    out["discovery"] = crate::edge::discovery_json(&status, l.edge_scanning(), l.edgeless());
+    out["discovery"] = crate::edge::Discovery::json(&status, l.edge_scanning(), l.edgeless());
     // The gateway the owner connected to, if they did. Forget only names
     // this one; an auto-chosen path has none.
     out["preferredUrl"] = json!(l.edge_preferred());
@@ -1866,7 +1866,7 @@ pub(crate) fn cmd_edge<L: Losos>(l: &mut L) -> anyhow::Result<Value> {
 /// elsewhere.
 pub fn cmd_edge_path<L: Losos>(l: &mut L, url: Option<&str>) -> anyhow::Result<Value> {
     if let Some(u) = url {
-        crate::edge::check_path_connect(&l.edge_status()?, u)?;
+        crate::edge::Reach::connect(&l.edge_status()?, u)?;
     } else if let Some(held) = l.edge_status()?.held {
         return Err(crate::edge::HeldByDomain(held).into());
     }
@@ -1889,7 +1889,7 @@ pub fn cmd_edge_path<L: Losos>(l: &mut L, url: Option<&str>) -> anyhow::Result<V
 pub fn cmd_edge_cluster<L: Losos>(l: &mut L, cluster: Option<&str>) -> anyhow::Result<Value> {
     let status = l.edge_status()?;
     match cluster {
-        Some(c) => crate::edge::check_cluster_move(&status, c)?,
+        Some(c) => crate::edge::Reach::join(&status, c)?,
         None => {
             if let Some(url) = &status.held {
                 return Err(crate::edge::HeldByDomain(url.clone()).into());
@@ -1904,7 +1904,7 @@ pub fn cmd_edge_cluster<L: Losos>(l: &mut L, cluster: Option<&str>) -> anyhow::R
 /// manage the box now (or why none can), which one the owner switched it on
 /// for, and whether that one is the edge in use.
 fn manage_json(managed_by: Option<&str>, status: &crate::edge::EdgeStatus) -> Value {
-    let (candidate, refused) = match crate::edge::manageable(status) {
+    let (candidate, refused) = match crate::edge::Manager::candidate(status) {
         Ok(path) => (json!({ "name": path.name, "url": path.url }), Value::Null),
         Err(e) => (
             Value::Null,
@@ -1918,7 +1918,7 @@ fn manage_json(managed_by: Option<&str>, status: &crate::edge::EdgeStatus) -> Va
         "candidate": candidate,
         "refused": refused,
         "managedBy": managed_by,
-        "active": crate::edge::manager_active(managed_by, status),
+        "active": crate::edge::Manager::active(managed_by, status),
     })
 }
 
@@ -1933,7 +1933,7 @@ pub fn cmd_edge_manage<L: Losos>(l: &mut L, enabled: bool) -> anyhow::Result<Val
     let status = l.edge_status()?;
     let mut s = l.load_state()?;
     s.managed_by = if enabled {
-        Some(crate::edge::manageable(&status)?.url.clone())
+        Some(crate::edge::Manager::candidate(&status)?.url.clone())
     } else {
         None
     };
@@ -2082,11 +2082,11 @@ fn gate_overrides<L: Losos>(l: &mut L, body: &str) -> Result<(), String> {
         Err(e) => return Err(format!("the option document could not be read ({e})")),
     }
     let now = Overrides(&l.read_overrides().map_err(|e| e.to_string())?).settings();
-    crate::edge::check_edgeless(&now, &Overrides(body).settings(), l.edgeless())
-        .map_err(|e| e.to_string())?;
+    let want = Overrides(body).settings();
+    crate::edge::Gate::edgeless(&now, &want, l.edgeless()).map_err(|e| e.to_string())?;
     let edge = l.edge_status().map_err(|e| e.to_string())?;
-    crate::edge::check_gate(&now, &Overrides(body).settings(), &edge).map_err(|e| e.to_string())?;
-    crate::edge::check_mesh(body).map_err(|e| e.to_string())
+    crate::edge::Gate::sharing(&now, &want, &edge).map_err(|e| e.to_string())?;
+    crate::edge::MeshName::check(body).map_err(|e| e.to_string())
 }
 
 /// Move `/etc/nixos` to the published branch's newest tree, keeping this
@@ -2725,7 +2725,7 @@ mod tests {
         assert_eq!(fake.edge_asked, 1);
     }
 
-    // ── Pausing sharing while no edge answers (crate::edge::sharing_step) ──
+    // ── Pausing sharing while no edge answers (crate::edge::OutageClock::step) ──
 
     /// A box sharing through an edge it has seen, with the rebuild that
     /// turned sharing on finished.
@@ -2974,7 +2974,7 @@ mod tests {
             cmd_edge(&mut fake).unwrap()["publicTls"],
             json!({ "own": null, "checkedAt": null, "seen": {} })
         );
-        fake.public_tls = crate::edge::public_tls_from(
+        fake.public_tls = crate::edge::PublicTls::from_files(
             Some("box.losos.cfd\n"),
             Some(r#"{"checkedAt":"2026-10-28T21:00:00Z","names":{"box.losos.cfd":"ok"}}"#),
         );
@@ -3542,7 +3542,7 @@ mod tests {
             f.market_ops
         );
         // Sharing through that edge is still allowed.
-        assert!(crate::edge::check_gate(
+        assert!(crate::edge::Gate::sharing(
             &crate::model::Settings::default(),
             &crate::model::Settings {
                 sharing_my_storage: true.into(),
