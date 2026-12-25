@@ -974,9 +974,8 @@
         losos-store-quadlet-text = import ./nix/tests/store-quadlet-text.nix { inherit pkgs; };
         losos-admin-ui = import ./nix/tests/admin-ui.nix {
           inherit pkgs;
-          # The real option document, so the Advanced pane is drawn from
-          # every option the install configuration declares and the check
-          # fails on any row it cannot draw (tests/advanced.browser.mjs).
+          # Every option the install configuration declares: the check fails
+          # on a row the Advanced pane cannot draw (tests/advanced.browser.ts).
           optionsJson = self.checks.${system}.losos-options-doc;
           # The check is the shipped package with its browser checks added.
           ui = self.packages.${system}.losos-admin-ui;
@@ -987,6 +986,7 @@
         losos-options-doc =
           self.nixosConfigurations.install.config.environment.etc."losos/options.json".source;
         losos-credentials = import ./nix/tests/credentials.nix { inherit pkgs; };
+        losos-power-cut-secrets = import ./nix/tests/power-cut-secrets.nix { inherit pkgs; };
         # hivemind: three boxes pair, a candidate reads lazily, drops its copy.
         losos-hivemind = import ./nix/tests/hivemind.nix { inherit pkgs; };
         # Rootless Docker per account, its limits, its AppArmor profiles, Swarms, their networks and volumes.
