@@ -30,7 +30,7 @@ pub struct Shelf {
     /// How long a silent writer keeps its place.
     pub(crate) lease: Duration,
     pub(crate) held: Mutex<Copies>,
-    pub(crate) since: Instant,
+    since: Instant,
 }
 
 /// The copies in use, by volume, each with its volume's id. The id never
@@ -38,12 +38,6 @@ pub struct Shelf {
 pub(crate) type Copies = HashMap<String, (String, Arc<Mutex<Held>>)>;
 
 impl Shelf {
-    /// How long a writer may be silent before another box takes over.
-    #[must_use]
-    pub fn usual_lease() -> Duration {
-        Duration::from_secs(30)
-    }
-
     #[must_use]
     pub fn new(root: PathBuf, lease: Duration) -> Self {
         Self {
@@ -52,6 +46,11 @@ impl Shelf {
             held: Mutex::default(),
             since: Instant::now(),
         }
+    }
+
+    /// How long this box has been answering for its copies.
+    pub(crate) fn up_for(&self) -> Duration {
+        self.since.elapsed()
     }
 
     pub(crate) fn file(&self, name: &str) -> PathBuf {

@@ -2,6 +2,7 @@
 
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, PoisonError};
+use std::time::Duration;
 
 use crate::block::Version;
 use crate::message::{Holder, Reply};
@@ -10,6 +11,12 @@ use crate::shelf::{Copies, Held, Shelf};
 use crate::store::Store;
 
 impl Shelf {
+    /// How long a writer may be silent before another box takes over.
+    #[must_use]
+    pub fn usual_lease() -> Duration {
+        Duration::from_secs(30)
+    }
+
     /// Hold a new copy; asking again for the same volume is no error. The
     /// shelf waits meanwhile, so of two volumes that want one name at once
     /// the second is refused and never takes the place of the first.
@@ -126,7 +133,7 @@ impl Shelf {
     fn remove_old(&self, volume: &Holder) -> anyhow::Result<Reply> {
         let (record, writer) = self.look_old(&volume.name)?.owner()?;
         anyhow::ensure!(record.id == volume.id, "another volume waits to be moved");
-        let leased = !writer.is_empty() && self.since.elapsed() < self.lease;
+        let leased = !writer.is_empty() && self.up_for() < self.lease;
         anyhow::ensure!(!leased, "{writer} may have it mounted");
         self.note_deleted(&volume.id)?;
         self.delete_old(&volume.name, &volume.id)?;

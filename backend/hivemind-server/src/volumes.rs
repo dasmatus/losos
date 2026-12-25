@@ -49,13 +49,13 @@ impl Service {
                 Ok(told) => told,
                 Err(error) => return eprintln!("<3>hivemind: no volume was looked at: {error:#}"),
             };
-            for name in told.moved {
+            for name in told.moved() {
                 eprintln!("<6>hivemind: volume {name}: its copy moved to a new file");
             }
-            for (name, error) in &told.left {
+            for (name, error) in told.left() {
                 eprintln!("<3>hivemind: volume {name}: its copy cannot be moved yet: {error:#}");
             }
-            if told.left.is_empty() {
+            if told.left().is_empty() {
                 return;
             }
             tokio::time::sleep(Duration::from_secs(Wait::Space as u64)).await;

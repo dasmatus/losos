@@ -44,6 +44,8 @@ impl Store {
     /// # Errors
     /// The engine's. [`Store::be_whole`] goes on from there.
     pub fn adopt(&mut self, to: Version, forget: &[u64]) -> Sql<()> {
+        // Also when the commit answers with an error, it may have been kept.
+        self.set_whole(false);
         let change = self.db.transaction()?;
         {
             // One put aside too was written again since: it is not forgotten.
@@ -55,8 +57,6 @@ impl Store {
         }
         change.execute("INSERT INTO taking VALUES (?1)", [to.0])?;
         change.execute("UPDATE meta SET version = NULL", [])?;
-        // Also when the answer to this is an error, it may have been kept.
-        self.whole = false;
         change.commit()?;
         self.be_whole()
     }
@@ -66,9 +66,9 @@ impl Store {
     /// # Errors
     /// The engine's.
     pub fn be_whole(&mut self) -> Sql<()> {
-        if !self.whole {
+        if !self.is_whole() {
             self.take_aside()?;
-            self.whole = true;
+            self.set_whole(true);
         }
         Ok(())
     }

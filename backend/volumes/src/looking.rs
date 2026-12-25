@@ -38,7 +38,23 @@ impl Store {
     pub(crate) fn look(path: &Path) -> Sql<Self> {
         let db = Open::new().read_only().at(path)?;
         db.pragma_update("cache_size", -2048)?;
-        Ok(Self { db, whole: true })
+        Ok(Self::over(db, true))
+    }
+
+    /// Which of these places were never written.
+    ///
+    /// # Errors
+    /// The engine's.
+    pub fn lacks(&self, places: &[u64]) -> Sql<Vec<Block>> {
+        let sql = "SELECT 1 FROM blocks WHERE place = ?1";
+        let mut find = self.db.prepare_cached(sql)?;
+        let mut lacking = Vec::new();
+        for index in places {
+            if !find.exists([Self::place(*index)])? {
+                lacking.push(Block::new(*index, Version::default(), Vec::new()));
+            }
+        }
+        Ok(lacking)
     }
 
     /// The next blocks past the place `after`, by place.

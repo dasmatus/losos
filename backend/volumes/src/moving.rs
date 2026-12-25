@@ -17,9 +17,21 @@ use crate::store::{Meta, Store};
 /// What became of the copies an older build made.
 #[derive(Debug, Default)]
 pub struct Moved {
-    pub moved: Vec<String>,
+    moved: Vec<String>,
     /// Those still to move, each with what stood in the way.
-    pub left: Vec<(String, anyhow::Error)>,
+    left: Vec<(String, anyhow::Error)>,
+}
+
+impl Moved {
+    #[must_use]
+    pub fn moved(&self) -> &[String] {
+        &self.moved
+    }
+
+    #[must_use]
+    pub fn left(&self) -> &[(String, anyhow::Error)] {
+        &self.left
+    }
 }
 
 impl Shelf {

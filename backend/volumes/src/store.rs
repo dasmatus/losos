@@ -13,7 +13,7 @@ use crate::record::Record;
 pub struct Store {
     pub(crate) db: Connection,
     /// Whether nothing put aside waits to be taken (`staging`).
-    pub(crate) whole: bool,
+    whole: bool,
 }
 
 /// What a copy knows beside its blocks.
@@ -73,7 +73,19 @@ impl Store {
         let db = Open::new().at(path)?;
         db.pragma_update("synchronous", "FULL")?;
         db.pragma_update("cache_size", -2048)?;
-        Ok(Self { db, whole: false })
+        Ok(Self::over(db, false))
+    }
+
+    pub(crate) fn over(db: Connection, whole: bool) -> Self {
+        Self { db, whole }
+    }
+
+    pub(crate) fn is_whole(&self) -> bool {
+        self.whole
+    }
+
+    pub(crate) fn set_whole(&mut self, whole: bool) {
+        self.whole = whole;
     }
 
     /// # Errors
@@ -169,22 +181,6 @@ impl Store {
             })
         })?;
         rows.collect()
-    }
-
-    /// Which of these places were never written.
-    ///
-    /// # Errors
-    /// The engine's.
-    pub fn lacks(&self, places: &[u64]) -> Sql<Vec<Block>> {
-        let sql = "SELECT 1 FROM blocks WHERE place = ?1";
-        let mut find = self.db.prepare_cached(sql)?;
-        let mut lacking = Vec::new();
-        for index in places {
-            if !find.exists([Self::place(*index)])? {
-                lacking.push(Block::new(*index, Version::default(), Vec::new()));
-            }
-        }
-        Ok(lacking)
     }
 
     /// A place as the tables count; a volume is far smaller than 2^63 blocks.
