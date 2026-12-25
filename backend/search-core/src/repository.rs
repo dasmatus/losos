@@ -4,7 +4,7 @@
 pub struct RepositoryName;
 
 impl RepositoryName {
-    /// The names LosOS Repos allows (`forge::names`), and they go into a URL.
+    /// The names LosOS Repos allows (`losos_forge_core::Names`), and they go into a URL.
     #[must_use]
     pub fn plain(name: &str) -> bool {
         !name.is_empty()

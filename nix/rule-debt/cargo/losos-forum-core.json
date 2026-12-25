@@ -28,12 +28,13 @@
     "open-field": 2
   },
   "backend/forum-core/src/limits.rs": {
-    "inline-test": 1
+    "inline-test": 2
   },
   "backend/forum-core/src/outcome.rs": {
     "inline-test": 2
   },
   "backend/forum-core/src/records.rs": {
+    "inline-test": 2,
     "open-field": 52
   },
   "backend/forum-core/src/reference.rs": {

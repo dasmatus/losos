@@ -13,13 +13,17 @@
 
 use super::auth::Caller;
 use super::chat_room::ChatRoom;
-use super::db::{Attachment, Exists, Issue, IssueFilter, Permission, Repo, User, Visibility};
-use super::gitcmd::Signature;
+use super::db::{Exists, Issue, Permission, Repo, User, Visibility};
 use super::server::{self, Fail, State};
 use actix_web::{web, HttpRequest, HttpResponse};
+use losos_forge_core::accounts::{AccountViews, NewToken};
+use losos_forge_core::issues::{Attached, IssueQuery, IssueViews};
+use losos_forge_core::repos::{
+    Checks, CollaboratorAsk, EditRepo, EnsureRepo, FirstCommit, Managing, NewRepo, Origin,
+    RepoSearch, RepoView, Repos,
+};
 use serde::Deserialize;
 use serde_json::{json, Value};
-use std::fmt::Write as _;
 
 /// What the version route says — the tag the tree is (backend/build.rs
 /// generates `losos::version::VERSION` from nix/version.nix, so it matches
@@ -101,109 +105,47 @@ pub fn routes(cfg: &mut web::ServiceConfig) {
 pub(super) type Answer = Result<HttpResponse, Fail>;
 
 pub(super) fn need_person(c: &Caller) -> Result<&User, Fail> {
-    c.user()
-        .ok_or_else(|| Fail::unauthorized("Sign in, or send a token."))
+    Ok(c.need_person()?)
 }
 
 pub(super) fn need_admin(c: &Caller) -> Result<(), Fail> {
-    if c.is_site_admin() {
-        Ok(())
-    } else {
-        Err(Fail::forbidden("Only the box's administrator may do this."))
-    }
+    Ok(c.need_admin()?)
 }
 
 pub(super) fn need_scope(c: &Caller, family: &str, write: bool) -> Result<(), Fail> {
-    if c.allows(family, write) {
-        Ok(())
-    } else {
-        Err(Fail::forbidden(format!(
-            "The token does not allow {} {family}.",
-            if write { "writing" } else { "reading" }
-        )))
-    }
+    Ok(c.need_scope(family, write)?)
 }
 
 pub(super) fn seen_by_nobody(state: &State, c: &Caller) -> Result<(), Fail> {
-    if state.config.require_sign_in && c.user().is_none() && !c.is_site_admin() {
-        Err(Fail::unauthorized("Sign in to use LosOS Repos."))
-    } else {
-        Ok(())
-    }
+    Ok(c.may_look(state.config.require_sign_in)?)
 }
 
 // ── Views ───────────────────────────────────────────────────────────────────
 
-/// An account as others see it; the address only for the account itself
-/// and the administrator.
-pub(crate) fn user_json(u: &User, viewer: &Caller) -> Value {
-    let own = viewer.user().is_some_and(|v| v.id == u.id) || viewer.is_site_admin();
-    json!({
-        "id": u.id,
-        "login": u.login,
-        "full_name": u.full_name,
-        "email": if own { u.email.as_str() } else { "" },
-        "is_admin": u.is_admin,
-        "is_bot": u.is_bot,
-        "matrix_id": u.matrix_id,
-        "created": u.created,
-    })
-}
-
 /// The address a clone uses, as the caller reached the box.
 pub(super) fn clone_url(req: &HttpRequest, state: &State, repo: &Repo) -> String {
     let info = req.connection_info();
-    format!(
-        "{}://{}{}{}/{}.git",
-        info.scheme(),
-        info.host(),
-        state.config.base_path.trim_end_matches('/'),
-        format_args!("/{}", repo.owner),
-        repo.name
-    )
+    Origin {
+        scheme: info.scheme(),
+        host: info.host(),
+        base: &base(state),
+    }
+    .clone_url(repo)
 }
 
 pub fn repo_json(req: &HttpRequest, state: &State, repo: &Repo, permission: Permission) -> Value {
     let dir = state.config.repo_path(&repo.owner, &repo.name);
     let empty = state.git.refs(&dir).map_or(true, |r| r.is_empty());
-    let base = state.config.base_path.trim_end_matches('/');
-    json!({
-        "id": repo.id,
-        "owner": { "login": repo.owner },
-        "name": repo.name,
-        "full_name": format!("{}/{}", repo.owner, repo.name),
-        "description": repo.description,
-        "private": repo.private,
-        "visibility": repo.visibility,
-        "default_branch": repo.default_branch,
-        "ai_review": state.store.ai_review(repo.id).unwrap_or(false),
-        "chat_room": repo.chat_room,
-        "chat_via": ChatRoom::via(repo, &state.config),
-        "empty": empty,
-        "fork": repo.fork_of.is_some(),
-        "parent_id": repo.fork_of,
-        "html_url": format!("{base}/{}/{}", repo.owner, repo.name),
-        "clone_url": clone_url(req, state, repo),
-        "created": repo.created,
-        "updated": repo.updated,
-        "permission": permission,
-        "permissions": {
-            "admin": permission >= Permission::Admin,
-            "push": permission >= Permission::Write,
-            "pull": permission >= Permission::Read,
-        },
-    })
-}
-
-fn token_json(t: &super::db::Token) -> Value {
-    json!({
-        "id": t.id,
-        "name": t.name,
-        "scopes": t.scopes,
-        "last_eight": t.last_eight,
-        "created": t.created,
-        "last_used": t.last_used,
-    })
+    RepoView {
+        repo,
+        permission,
+        empty,
+        ai_review: state.store.ai_review(repo.id).unwrap_or(false),
+        chat_via: ChatRoom::via(repo, &state.config),
+        base: &base(state),
+        clone_url: clone_url(req, state, repo),
+    }
+    .json()
 }
 
 // ── Making and finding repositories ─────────────────────────────────────────
@@ -238,22 +180,8 @@ pub(crate) fn create_repo(
         }
         state.git.init_bare(&dir, default_branch)?;
         if readme {
-            let mut text = format!("# {name}\n");
-            if !description.is_empty() {
-                let _ = write!(text, "\n{description}\n");
-            }
-            let who = Signature {
-                name: if owner.full_name.is_empty() {
-                    owner.login.clone()
-                } else {
-                    owner.full_name.clone()
-                },
-                email: if owner.email.is_empty() {
-                    format!("{}@localhost", owner.login)
-                } else {
-                    owner.email.clone()
-                },
-            };
+            let text = FirstCommit::readme(name, description);
+            let who = FirstCommit::by(owner);
             state
                 .git
                 .initial_commit(&dir, default_branch, &text, &who)?;
@@ -318,7 +246,7 @@ async fn me(req: HttpRequest, state: web::Data<State>) -> Answer {
     let c = server::caller(&req, &state)?;
     let u = need_person(&c)?;
     need_scope(&c, "user", false)?;
-    Ok(HttpResponse::Ok().json(user_json(u, &c)))
+    Ok(HttpResponse::Ok().json(AccountViews::user(u, &c)))
 }
 
 async fn user(req: HttpRequest, path: web::Path<String>, state: web::Data<State>) -> Answer {
@@ -328,7 +256,7 @@ async fn user(req: HttpRequest, path: web::Path<String>, state: web::Data<State>
         .store
         .user(&path)?
         .ok_or_else(|| Fail::not_found("account"))?;
-    Ok(HttpResponse::Ok().json(user_json(&u, &c)))
+    Ok(HttpResponse::Ok().json(AccountViews::user(&u, &c)))
 }
 
 async fn user_repos(req: HttpRequest, path: web::Path<String>, state: web::Data<State>) -> Answer {
@@ -353,60 +281,14 @@ async fn my_repos(req: HttpRequest, state: web::Data<State>) -> Answer {
     need_scope(&c, "repository", false)?;
     // Their own, the ones shared with them, and the ones the box shares
     // with everyone on it.
-    let mut repos = state.store.repos_of(u.id)?;
-    repos.extend(state.store.repos_shared_with(u.id)?);
-    let open: Vec<Repo> = state
-        .store
-        .all_repos()?
-        .into_iter()
-        .filter(|r| r.visibility != Visibility::Private)
-        .collect();
-    repos.extend(open);
-    let mut seen = std::collections::HashSet::new();
-    repos.retain(|r| seen.insert(r.id));
+    let own = state.store.repos_of(u.id)?;
+    let shared = state.store.repos_shared_with(u.id)?;
+    let repos = Repos::of_a_person(own, shared, state.store.all_repos()?);
     let list: Vec<Value> = visible(&state, &c, repos)?
         .iter()
         .map(|(r, p)| repo_json(&req, &state, r, *p))
         .collect();
     Ok(HttpResponse::Ok().json(list))
-}
-
-/// Who may read a repository, as a call asks for it: `visibility`
-/// (`private`, `internal` or `public`), or the `private` flag alone.
-/// Both, when they disagree, are refused rather than one picked.
-fn asked_visibility(
-    visibility: Option<&str>,
-    private: Option<bool>,
-) -> Result<Option<Visibility>, Fail> {
-    let named = match visibility {
-        None => None,
-        Some(v) => Some(Visibility::parse(v.trim()).ok_or_else(|| {
-            Fail::bad(format!(
-                "\"{v}\" is not a visibility: private, internal or public."
-            ))
-        })?),
-    };
-    match (named, private) {
-        (Some(v), Some(p)) if p != (v != Visibility::Public) => Err(Fail::bad(format!(
-            "A {} repository cannot have private set to {p}.",
-            v.as_str()
-        ))),
-        (Some(v), _) => Ok(Some(v)),
-        (None, Some(p)) => Ok(Some(Visibility::from_private(p))),
-        (None, None) => Ok(None),
-    }
-}
-
-#[derive(Deserialize)]
-struct NewRepo {
-    name: String,
-    #[serde(default)]
-    description: String,
-    private: Option<bool>,
-    visibility: Option<String>,
-    default_branch: Option<String>,
-    #[serde(default)]
-    auto_init: bool,
 }
 
 async fn create_my_repo(
@@ -417,15 +299,14 @@ async fn create_my_repo(
     let c = server::caller(&req, &state)?;
     let u = need_person(&c)?.clone();
     need_scope(&c, "repository", true)?;
-    let visibility = asked_visibility(body.visibility.as_deref(), body.private)?
-        .unwrap_or(Visibility::from_private(state.config.default_private));
+    let visibility = body.visibility(state.config.default_private)?;
     let repo = create_repo(
         &state,
         &u,
         body.name.trim(),
         body.description.trim(),
         visibility,
-        body.default_branch.as_deref().unwrap_or("main"),
+        body.branch(),
         body.auto_init,
     )
     .map_err(|e| {
@@ -438,34 +319,16 @@ async fn create_my_repo(
     Ok(HttpResponse::Created().json(repo_json(&req, &state, &repo, Permission::Admin)))
 }
 
-#[derive(Deserialize)]
-struct SearchQuery {
-    #[serde(default)]
-    q: String,
-    limit: Option<usize>,
-}
-
 async fn search_repos(
     req: HttpRequest,
-    query: web::Query<SearchQuery>,
+    query: web::Query<RepoSearch>,
     state: web::Data<State>,
 ) -> Answer {
     let c = server::caller(&req, &state)?;
     seen_by_nobody(&state, &c)?;
     need_scope(&c, "repository", false)?;
-    let q = query.q.trim().to_lowercase();
     let repos = state.store.all_repos()?;
-    let mut list: Vec<(Repo, Permission)> = visible(&state, &c, repos)?
-        .into_iter()
-        .filter(|(r, _)| {
-            q.is_empty()
-                || r.name.to_lowercase().contains(&q)
-                || r.owner.to_lowercase().contains(&q)
-                || r.description.to_lowercase().contains(&q)
-        })
-        .collect();
-    list.sort_by(|a, b| b.0.updated.cmp(&a.0.updated));
-    list.truncate(query.limit.unwrap_or(50).min(200));
+    let list = query.pick(visible(&state, &c, repos)?);
     let docs: Vec<Value> = list
         .iter()
         .map(|(r, p)| repo_json(&req, &state, r, *p))
@@ -485,18 +348,6 @@ async fn get_repo(
     Ok(HttpResponse::Ok().json(repo_json(&req, &state, &repo, p)))
 }
 
-#[derive(Deserialize)]
-struct EditRepo {
-    name: Option<String>,
-    description: Option<String>,
-    private: Option<bool>,
-    visibility: Option<String>,
-    default_branch: Option<String>,
-    /// The repository's chat room (`!id:server`), or `""` for none. lososd
-    /// sets it once it has made the room (`backend/src/chat.rs`).
-    chat_room: Option<String>,
-}
-
 async fn edit_repo(
     req: HttpRequest,
     path: web::Path<(String, String)>,
@@ -506,50 +357,20 @@ async fn edit_repo(
     let c = server::caller(&req, &state)?;
     need_scope(&c, "repository", true)?;
     let (repo, p) = find_repo(&state, &c, &path.0, &path.1)?;
-    if p < Permission::Admin {
-        return Err(Fail::forbidden(
-            "Only the repository's administrators may change it.",
-        ));
-    }
-    let new_name = body
-        .name
-        .as_deref()
-        .map(str::trim)
-        .filter(|n| *n != repo.name);
-    if let Some(n) = new_name {
-        losos_forge_core::Names::repo(n).map_err(Fail::bad)?;
-    }
-    let visibility = asked_visibility(body.visibility.as_deref(), body.private)?;
-    let room = body.chat_room.as_deref().map(str::trim);
-    if let Some(r) = room.filter(|r| !r.is_empty()) {
-        if !ChatRoom::takes(r) {
-            return Err(Fail::bad("That is not a chat room's ID."));
-        }
-    }
-    let branch = body.default_branch.as_deref().map(str::trim);
+    Managing::Change.by(p)?;
+    let new_name = body.new_name(&repo)?;
+    let visibility = body.visibility()?;
+    let room = body.room(ChatRoom::takes)?;
+    let branch = body.branch()?;
     let dir = state.config.repo_path(&repo.owner, &repo.name);
     if let Some(b) = branch {
-        losos_forge_core::Names::branch(b).map_err(Fail::bad)?;
-        let exists = state
-            .git
-            .refs(&dir)?
-            .iter()
-            .any(|r| r.name == format!("refs/heads/{b}"));
-        if !exists {
-            return Err(Fail::bad(format!("There is no branch {b}.")));
-        }
+        EditRepo::has_branch(&state.git.refs(&dir)?, b)?;
     }
-    state.store.update_repo(
-        repo.id,
-        new_name,
-        body.description.as_deref().map(str::trim),
-        visibility,
-        branch,
-    )?;
-    if let Some(r) = room {
-        state
-            .store
-            .set_chat_room(repo.id, Some(r).filter(|r| !r.is_empty()))?;
+    state
+        .store
+        .update_repo(repo.id, new_name, body.description(), visibility, branch)?;
+    if let Some(room) = room {
+        state.store.set_chat_room(repo.id, room)?;
     }
     if let Some(b) = branch {
         state.git.set_head(&dir, b)?;
@@ -592,11 +413,7 @@ async fn delete_repo(
     let c = server::caller(&req, &state)?;
     need_scope(&c, "repository", true)?;
     let (repo, p) = find_repo(&state, &c, &path.0, &path.1)?;
-    if p < Permission::Admin {
-        return Err(Fail::forbidden(
-            "Only the repository's administrators may delete it.",
-        ));
-    }
+    Managing::Delete.by(p)?;
     state.store.delete_repo(repo.id)?;
     let dir = state.config.repo_path(&repo.owner, &repo.name);
     if let Err(e) = std::fs::remove_dir_all(&dir) {
@@ -629,67 +446,32 @@ async fn collaborators(
         .store
         .collaborators(repo.id)?
         .iter()
-        .map(|(u, p)| {
-            let mut doc = user_json(u, &c);
-            doc["permission"] = json!(p);
-            doc
-        })
+        .map(|(u, p)| AccountViews::collaborator(u, *p, &c))
         .collect();
     Ok(HttpResponse::Ok().json(list))
-}
-
-#[derive(Deserialize)]
-struct CollaboratorBody {
-    permission: Option<String>,
 }
 
 async fn put_collaborator(
     req: HttpRequest,
     path: web::Path<(String, String, String)>,
-    body: Option<web::Json<CollaboratorBody>>,
+    body: Option<web::Json<CollaboratorAsk>>,
     state: web::Data<State>,
 ) -> Answer {
     let c = server::caller(&req, &state)?;
     need_scope(&c, "repository", true)?;
     let (repo, p) = find_repo(&state, &c, &path.0, &path.1)?;
-    if p < Permission::Admin {
-        return Err(Fail::forbidden(
-            "Only the repository's administrators may add people.",
-        ));
-    }
+    Managing::AddPeople.by(p)?;
     // A person from another box can be added by their chat address
     // (`@eva:kitchenbox.local`, or the login it makes) before they ever
     // signed in here.
     let who = if let Some(u) = state.store.user(&path.2)? {
         u
     } else {
-        let id = if path.2.starts_with('@') {
-            path.2.clone()
-        } else {
-            match path.2.split_once('@') {
-                Some((local, server)) => format!("@{local}:{server}"),
-                None => return Err(Fail::not_found("account")),
-            }
-        };
-        if losos_forge_core::matrix::PersonId::split(&id).is_none() {
-            return Err(Fail::not_found("account"));
-        }
+        let id = CollaboratorAsk::from_another_box(&path.2)?;
         state.store.ensure_remote_user(&id, "")?
     };
-    if who.id == repo.owner_id {
-        return Err(Fail::bad("The owner already has every right."));
-    }
-    let level = body
-        .as_ref()
-        .and_then(|b| b.permission.as_deref())
-        .unwrap_or("write");
-    let level =
-        Permission::parse(level).ok_or_else(|| Fail::bad("permission is read, write or admin"))?;
-    if who.is_remote() && level == Permission::Admin {
-        return Err(Fail::bad(
-            "A person from another box may read or write here, not run the repository.",
-        ));
-    }
+    let asked = body.map(web::Json::into_inner).unwrap_or_default();
+    let level = asked.level_for(&who, &repo)?;
     state.store.set_collaborator(repo.id, who.id, level)?;
     Ok(HttpResponse::NoContent().finish())
 }
@@ -708,10 +490,8 @@ async fn delete_collaborator(
         .ok_or_else(|| Fail::not_found("account"))?;
     // Anyone may leave; only administrators may remove someone else.
     let leaving = c.user().is_some_and(|u| u.id == who.id);
-    if p < Permission::Admin && !leaving {
-        return Err(Fail::forbidden(
-            "Only the repository's administrators may remove people.",
-        ));
+    if !leaving {
+        Managing::RemovePeople.by(p)?;
     }
     state
         .store
@@ -721,36 +501,25 @@ async fn delete_collaborator(
 
 // ── Tokens ──────────────────────────────────────────────────────────────────
 
-#[derive(Deserialize)]
-struct NewToken {
-    name: String,
-    scopes: Vec<String>,
-    /// Replace a token of the same name instead of refusing (a computer set
-    /// up a second time).
-    #[serde(default)]
-    replace: bool,
-}
-
 fn mint(state: &State, user: &User, body: &NewToken) -> Answer {
-    let name = body.name.trim();
-    if name.is_empty() || name.chars().count() > 100 || name.chars().any(char::is_control) {
-        return Err(Fail::bad("A token needs a name of at most 100 characters."));
-    }
-    let scopes = losos_forge_core::access::Scopes::checked(&body.scopes).map_err(Fail::bad)?;
+    let (name, scopes) = body.checked()?;
     if body.replace {
         state.store.delete_token(user.id, name)?;
     }
     let (token, value) = state.store.create_token(user.id, name, &scopes)?;
-    let mut doc = token_json(&token);
-    doc["token"] = json!(value);
-    Ok(HttpResponse::Created().json(doc))
+    Ok(HttpResponse::Created().json(AccountViews::minted(&token, &value)))
 }
 
 async fn my_tokens(req: HttpRequest, state: web::Data<State>) -> Answer {
     let c = server::caller(&req, &state)?;
     let u = need_person(&c)?;
     need_scope(&c, "user", false)?;
-    let list: Vec<Value> = state.store.tokens(u.id)?.iter().map(token_json).collect();
+    let list: Vec<Value> = state
+        .store
+        .tokens(u.id)?
+        .iter()
+        .map(AccountViews::token)
+        .collect();
     Ok(HttpResponse::Ok().json(list))
 }
 
@@ -761,13 +530,7 @@ async fn create_my_token(
 ) -> Answer {
     let c = server::caller(&req, &state)?;
     let u = need_person(&c)?.clone();
-    // A token cannot mint a token: only a person signed in through
-    // LosOS Login (or lososd for them) can.
-    if c.scopes.is_some() {
-        return Err(Fail::forbidden(
-            "Make tokens on the LosOS Repos page, signed in.",
-        ));
-    }
+    c.need_sign_in()?;
     mint(&state, &u, &body)
 }
 
@@ -795,7 +558,7 @@ async fn admin_users(req: HttpRequest, state: web::Data<State>) -> Answer {
         .store
         .users()?
         .iter()
-        .map(|u| user_json(u, &c))
+        .map(|u| AccountViews::user(u, &c))
         .collect();
     Ok(HttpResponse::Ok().json(list))
 }
@@ -828,16 +591,7 @@ async fn admin_ensure_user(
         .store
         .user_by_id(u.id)?
         .ok_or_else(|| Fail::not_found("account"))?;
-    Ok(HttpResponse::Ok().json(user_json(&u, &c)))
-}
-
-#[derive(Deserialize)]
-struct EnsureRepo {
-    #[serde(default)]
-    description: String,
-    private: Option<bool>,
-    visibility: Option<String>,
-    default_branch: Option<String>,
+    Ok(HttpResponse::Ok().json(AccountViews::user(&u, &c)))
 }
 
 async fn admin_ensure_repo(
@@ -852,7 +606,7 @@ async fn admin_ensure_repo(
         .store
         .user(&path.0)?
         .ok_or_else(|| Fail::not_found("account"))?;
-    let visibility = asked_visibility(body.visibility.as_deref(), body.private)?;
+    let visibility = body.visibility()?;
     if let Some(repo) = state.store.repo(&owner.login, &path.1)? {
         return Ok(HttpResponse::Ok().json(repo_json(&req, &state, &repo, Permission::Admin)));
     }
@@ -861,8 +615,8 @@ async fn admin_ensure_repo(
         &owner,
         &path.1,
         body.description.trim(),
-        visibility.unwrap_or(Visibility::Private),
-        body.default_branch.as_deref().unwrap_or("main"),
+        visibility,
+        body.branch(),
         false,
     )
     .map_err(|e| Fail::bad(e.to_string()))?;
@@ -904,49 +658,6 @@ async fn admin_delete_token(
 
 // ── Issues and pull requests ────────────────────────────────────────────────
 
-#[derive(Deserialize)]
-struct IssueQuery {
-    /// `open` (the default), `closed` or `all`.
-    #[serde(default)]
-    state: Option<String>,
-    /// `issues`, `pulls`, or both when left out.
-    #[serde(default, rename = "type")]
-    kind: Option<String>,
-}
-
-pub(super) fn issue_json(base: &str, repo: &Repo, i: &Issue, attachments: &[Attachment]) -> Value {
-    let kind = if i.is_pull { "pulls" } else { "issues" };
-    let mut doc = json!({
-        "number": i.number,
-        "title": i.title,
-        "body": i.body,
-        "user": { "login": i.poster },
-        "state": if i.closed { "closed" } else { "open" },
-        "labels": i.labels,
-        "assignees": i.assignees.iter().map(|a| json!({ "login": a })).collect::<Vec<_>>(),
-        "created_at": i.created,
-        "updated_at": i.updated,
-        "closed_at": i.closed_at,
-        "html_url": format!("{base}/{}/{}/{kind}/{}", repo.owner, repo.name, i.number),
-        "assets": attachments.iter().map(|a| json!({
-            "uuid": a.uuid,
-            "name": a.name,
-            "size": a.size,
-            "created_at": a.created,
-            "browser_download_url": format!("{base}/api/v1/attachments/{}", a.uuid),
-        })).collect::<Vec<_>>(),
-    });
-    if i.is_pull {
-        doc["pull_request"] = json!({
-            "head": i.head_branch,
-            "base": i.base_branch,
-            "merged": i.merged,
-            "merge_commit_sha": i.merge_commit,
-        });
-    }
-    doc
-}
-
 pub(super) fn base(state: &State) -> String {
     state.config.base_path.trim_end_matches('/').to_string()
 }
@@ -962,31 +673,13 @@ fn issues_of(
     seen_by_nobody(state, &c)?;
     need_scope(&c, "issue", false)?;
     let (repo, _) = find_repo(state, &c, &path.0, &path.1)?;
-    let closed = match query.state.as_deref() {
-        None | Some("open") => Some(false),
-        Some("closed") => Some(true),
-        Some("all") => None,
-        Some(other) => {
-            return Err(Fail::bad(format!(
-                "\"{other}\" is not open, closed or all."
-            )))
-        }
-    };
-    let pulls = match (pulls, query.kind.as_deref()) {
-        (Some(p), _) => Some(p),
-        (None, None) => None,
-        (None, Some("issues")) => Some(false),
-        (None, Some("pulls")) => Some(true),
-        (None, Some(other)) => {
-            return Err(Fail::bad(format!("\"{other}\" is not issues or pulls.")))
-        }
-    };
+    let filter = query.filter(pulls)?;
     let base = base(state);
     let list: Vec<Value> = state
         .store
-        .issues(repo.id, IssueFilter { closed, pulls })?
+        .issues(repo.id, filter)?
         .iter()
-        .map(|i| issue_json(&base, &repo, i, &[]))
+        .map(|i| IssueViews::issue(&base, &repo, i, &[]))
         .collect();
     Ok(HttpResponse::Ok().json(list))
 }
@@ -1034,7 +727,12 @@ async fn get_issue(
 ) -> Answer {
     let (repo, issue) = find_issue(&req, &state, &path.0, &path.1, path.2)?;
     let attachments = state.store.attachments(issue.id)?;
-    Ok(HttpResponse::Ok().json(issue_json(&base(&state), &repo, &issue, &attachments)))
+    Ok(HttpResponse::Ok().json(IssueViews::issue(
+        &base(&state),
+        &repo,
+        &issue,
+        &attachments,
+    )))
 }
 
 async fn issue_comments(
@@ -1047,15 +745,7 @@ async fn issue_comments(
         .store
         .comments(issue.id)?
         .iter()
-        .map(|c| {
-            json!({
-                "id": c.id,
-                "user": { "login": c.poster },
-                "body": c.body,
-                "created_at": c.created,
-                "updated_at": c.updated,
-            })
-        })
+        .map(IssueViews::comment)
         .collect();
     Ok(HttpResponse::Ok().json(list))
 }
@@ -1082,7 +772,7 @@ pub(super) async fn get_attachment(
     seen_by_nobody(&state, &c)?;
     need_scope(&c, "issue", false)?;
     let uuid = path.into_inner();
-    if uuid.is_empty() || !uuid.chars().all(|ch| ch.is_ascii_hexdigit() || ch == '-') {
+    if !Attached::is_id(&uuid) {
         return Err(Fail::not_found("attachment"));
     }
     let (attachment, repo_id) = state
@@ -1105,12 +795,11 @@ pub(super) async fn get_attachment(
             .join(&attachment.uuid),
     )
     .map_err(|_| Fail::not_found("attachment"))?;
-    let name = attachment.name.replace(['"', '\\', '\r', '\n'], "_");
     Ok(HttpResponse::Ok()
         .content_type("application/octet-stream")
         .insert_header((
             "Content-Disposition",
-            format!("attachment; filename=\"{name}\""),
+            Attached::disposition(&attachment.name),
         ))
         .insert_header(("X-Content-Type-Options", "nosniff"))
         .body(bytes))
@@ -1129,14 +818,9 @@ async fn commit_statuses(
     seen_by_nobody(&state, &c)?;
     need_scope(&c, "repository", false)?;
     let (repo, _) = find_repo(&state, &c, &path.0, &path.1)?;
-    if !losos_forge_core::paths::CommitId::is_sha1(&path.2) {
-        return Err(Fail::bad("A commit is 40 hex characters."));
-    }
+    Checks::commit(&path.2)?;
     let list = super::statuses::list(&state.store, repo.id, &path.2)?;
-    Ok(HttpResponse::Ok().json(json!({
-        "state": super::statuses::Status::combined(&list),
-        "statuses": list,
-    })))
+    Ok(HttpResponse::Ok().json(Checks::json(&list)))
 }
 
 /// `POST /api/v1/repos/{owner}/{repo}/statuses/{sha}`: a check of one's
@@ -1150,23 +834,9 @@ async fn create_status(
     let c = server::caller(&req, &state)?;
     need_scope(&c, "repository", true)?;
     let (repo, p) = find_repo(&state, &c, &path.0, &path.1)?;
-    if p < Permission::Write {
-        return Err(Fail::forbidden(
-            "Only people who may push to the repository may set a check.",
-        ));
-    }
-    if !losos_forge_core::paths::CommitId::is_sha1(&path.2) {
-        return Err(Fail::bad("A commit is 40 hex characters."));
-    }
-    if let Some(why) = body.fault() {
-        return Err(Fail::bad(why));
-    }
-    let who = c.user().map_or_else(|| "admin".into(), |u| u.login.clone());
-    super::statuses::set(&state.store, repo.id, &path.2, &body, &who)?;
+    Checks::settable(p, &path.2, &body)?;
+    super::statuses::set(&state.store, repo.id, &path.2, &body, Checks::creator(&c))?;
     super::events::status(&repo, &path.2, &body.context, body.state, &body.description);
     let list = super::statuses::list(&state.store, repo.id, &path.2)?;
-    Ok(HttpResponse::Created().json(json!({
-        "state": super::statuses::Status::combined(&list),
-        "statuses": list,
-    })))
+    Ok(HttpResponse::Created().json(Checks::json(&list)))
 }

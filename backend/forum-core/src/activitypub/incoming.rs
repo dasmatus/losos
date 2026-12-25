@@ -30,6 +30,13 @@ pub enum Incoming {
 }
 
 impl Incoming {
+    /// The activity in a request's `body`.
+    /// # Errors
+    /// When the body is not JSON.
+    pub fn parse(body: &[u8]) -> Result<Value> {
+        serde_json::from_slice(body).map_err(|_| Error::Invalid("not JSON".into()))
+    }
+
     /// Whether the actor whose key signed the request is the one who acts.
     /// # Errors
     /// When they are two.
@@ -86,7 +93,7 @@ impl<'a> Reply<'a> {
     /// When the note has no id or is someone else's.
     pub fn read(activity: &'a Value, actor: &'a Value) -> Result<Reply<'a>> {
         let note = &activity["object"];
-        let author = actor["id"].as_str().unwrap_or_default();
+        let author = Remote::id_of(actor);
         let id = note["id"]
             .as_str()
             .ok_or_else(|| Error::Invalid("the note has no id".into()))?;

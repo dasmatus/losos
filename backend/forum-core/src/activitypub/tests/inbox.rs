@@ -1,5 +1,8 @@
 use super::{json, Actor};
-use crate::activitypub::{Incoming, Reply};
+use crate::{
+    activitypub::{Incoming, Remote, Reply},
+    error::Error,
+};
 use serde_json::Value;
 
 fn read(activity: &Value) -> Incoming {
@@ -84,4 +87,16 @@ fn a_delete_names_its_note_either_way() {
         gone
     );
     assert_eq!(read(&json!({ "type": "Delete", "object": note })), gone);
+}
+
+#[test]
+fn a_body_that_is_not_json_is_refused() {
+    let activity = Incoming::parse(br#"{"type":"Follow"}"#).unwrap();
+    assert_eq!(activity["type"], "Follow");
+    assert_eq!(
+        Incoming::parse(b"{"),
+        Err(Error::Invalid("not JSON".into()))
+    );
+    assert_eq!(Remote::id_of(&zoe()), "https://social.example/users/zoe");
+    assert_eq!(Remote::id_of(&activity), "");
 }

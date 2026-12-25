@@ -949,9 +949,9 @@
     },
     "backend/src/forge/api.rs": {
       "constant": 1,
-      "free-function": 47,
+      "free-function": 43,
       "long-doc-comment": 1,
-      "short-name": 7
+      "short-name": 4
     },
     "backend/src/forge/auth.rs": {
       "free-function": 1,
@@ -1015,8 +1015,7 @@
     },
     "backend/src/forge/server.rs": {
       "constant": 4,
-      "free-function": 9,
-      "long-doc-comment": 1
+      "free-function": 9
     },
     "backend/src/forge/statuses.rs": {
       "constant": 1,
@@ -1028,8 +1027,8 @@
       "long-doc-comment": 1
     },
     "backend/src/forge/tracker/api.rs": {
-      "free-function": 74,
-      "short-name": 27
+      "free-function": 64,
+      "short-name": 22
     },
     "backend/src/forge/tracker/boards.rs": {
       "free-function": 4,
@@ -1058,10 +1057,9 @@
       "short-name": 1
     },
     "backend/src/forge/wiki.rs": {
-      "constant": 5,
-      "free-function": 29,
+      "free-function": 16,
       "long-doc-comment": 1,
-      "short-name": 4
+      "short-name": 1
     },
     "backend/src/forge/worktrees.rs": {
       "free-function": 6,

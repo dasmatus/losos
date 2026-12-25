@@ -4,6 +4,7 @@ use crate::forge::api;
 use crate::forge::db::{Issue, Permission, Repo};
 use crate::forge::gitcmd::{Commit, FileDiff};
 use crate::forge::server::State;
+use losos_forge_core::issues::IssueViews;
 use losos_forge_core::pulls::{Ends, History, PullPage, Standing, Verdicts, Views};
 use losos_forge_core::reviewer::queue::Bot;
 use serde_json::Value;
@@ -131,6 +132,6 @@ impl Pulls<'_> {
             permission,
         };
         let base = api::base(self.state);
-        Ok(page.json(api::issue_json(&base, self.repo, pull, &[])))
+        Ok(page.json(IssueViews::issue(&base, self.repo, pull, &[])))
     }
 }

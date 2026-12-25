@@ -101,7 +101,7 @@ impl Blogs {
         let handle = f
             .federating()
             .and(f.public_host())
-            .map(|h| format!("@{name}@{h}"));
+            .map(|host| ap::WebFinger::handle(&name, &host));
         let views: Vec<ArticleView> = articles
             .iter()
             .map(|a| Views::article_view(&f, a))
@@ -116,7 +116,7 @@ impl Blogs {
             articles: &views,
             handle: handle.as_deref(),
             page: page_n,
-            more: articles.len() == store::Limit::Page.size(),
+            more: store::Limit::fills_page(articles.len()),
         };
         let main = page::Views::blog(&c.m, &cx, &blog);
         Frames::render(&f, &req, &c, &shown, "blog", StatusCode::OK, main).await

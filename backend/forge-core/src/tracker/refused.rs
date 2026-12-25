@@ -20,3 +20,17 @@ pub enum Refused {
     #[error("{0} is not a relation")]
     Relation(String),
 }
+
+impl Refused {
+    /// Whether `text`, why the store refused a change, is about what was
+    /// asked for, so the person reads it.
+    #[must_use]
+    pub fn is_asked(text: &str) -> bool {
+        ["cannot be under itself", "another project", "YYYY"]
+            .iter()
+            .any(|words| text.contains(words))
+    }
+}
+
+#[cfg(test)]
+mod tests;

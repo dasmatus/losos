@@ -42,6 +42,13 @@ impl Limit {
         }
     }
 
+    /// Whether a page with this many `rows` is full, so that another may
+    /// follow it.
+    #[must_use]
+    pub fn fills_page(rows: usize) -> bool {
+        rows == Limit::Page.size()
+    }
+
     /// The query that opens the last page of a list of `count` rows: nothing
     /// while they fit on the first one.
     #[must_use]
@@ -61,4 +68,11 @@ fn the_last_page_holds_the_newest_row() {
         assert_eq!(Limit::last_page_query(count), query, "{count}");
     }
     assert_eq!(Limit::last_page_query(61), "?page=2");
+}
+
+#[test]
+fn only_a_full_page_has_one_after_it() {
+    assert!(!Limit::fills_page(0));
+    assert!(!Limit::fills_page(29));
+    assert!(Limit::fills_page(30));
 }

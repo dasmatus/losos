@@ -1,6 +1,6 @@
 //! The listeners, the shared state, and what happens once at start.
 
-use super::auth::{self, Caller, Refused};
+use super::auth::{self, Caller};
 use super::db::Store;
 use super::fail::Challenge;
 pub use super::fail::Fail;
@@ -8,6 +8,7 @@ use super::gitcmd::Git;
 use super::Config;
 use actix_web::middleware::from_fn;
 use actix_web::{web, App, HttpRequest, HttpServer};
+use losos_forge_core::access::{AdminToken, Refusal, Sender};
 use losos_forge_core::Names;
 use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
@@ -76,9 +77,7 @@ pub(crate) fn caller(req: &HttpRequest, state: &State) -> Result<Caller, Fail> {
     // The pages act for the person nginx names; a page of another site
     // must not, whatever cookie the browser sends along.
     if trusted && person.is_some() && authorization.is_none() && cross_site(req) {
-        return Err(Fail::forbidden(
-            "A page of another site cannot act for you here.",
-        ));
+        return Err(Sender::refusal().into());
     }
     match auth::resolve(
         &state.store,
@@ -89,34 +88,20 @@ pub(crate) fn caller(req: &HttpRequest, state: &State) -> Result<Caller, Fail> {
         act_as.as_deref(),
     ) {
         Ok(Ok(c)) => Ok(c),
-        Ok(Err(Refused::BadCredentials)) => {
-            Err(Fail::unauthorized("The token is not one this box made."))
-        }
-        Ok(Err(Refused::BadName(why))) => Err(Fail::forbidden(why)),
+        Ok(Err(refused)) => Err(Refusal::from(refused).into()),
         Err(e) => Err(e.into()),
     }
 }
 
-/// A browser request from another site: an unsafe method that the browser
-/// says came from elsewhere (`Sec-Fetch-Site`), or, from a browser too old
-/// to say, whose `Origin` is not this host. git and scripts send neither.
+/// Whether a page of another site sent `req` ([`Sender::is_another_site`]).
 pub(crate) fn cross_site(req: &HttpRequest) -> bool {
-    if matches!(req.method().as_str(), "GET" | "HEAD" | "OPTIONS") {
-        return false;
+    Sender {
+        method: req.method().as_str(),
+        fetch_site: header(req, "sec-fetch-site").as_deref(),
+        origin: header(req, "origin").as_deref(),
+        host: &header(req, "host").unwrap_or_default(),
     }
-    if let Some(site) = header(req, "sec-fetch-site") {
-        return !matches!(site.as_ref(), "same-origin" | "none");
-    }
-    let Some(origin) = header(req, "origin") else {
-        return false;
-    };
-    let host = header(req, "host").unwrap_or_default();
-    let origin: &str = &origin;
-    let origin_host = origin
-        .split_once("://")
-        .map_or(origin, |(_, h)| h)
-        .trim_end_matches('/');
-    origin == "null" || !origin_host.eq_ignore_ascii_case(&host)
+    .is_another_site()
 }
 
 pub(crate) fn message(text: &str) -> serde_json::Value {
@@ -124,20 +109,12 @@ pub(crate) fn message(text: &str) -> serde_json::Value {
 }
 
 /// The admin token: read it, or make it on the first start. 0600, in the
-/// state directory, which only this service and root can enter.
-///
-/// A file is only taken as a token the box made or an operator wrote
-/// deliberately: at least 32 characters of letters, digits and `_-.`,
-/// nothing else. Anything looser (a config dump, a note, a copied file)
-/// is not trusted as the administrator's secret; a fresh one is made.
+/// state directory, which only this service and root can enter. A file
+/// [`AdminToken::read`] does not take is replaced by a fresh one.
 pub(crate) fn ensure_admin_token(path: &Path) -> anyhow::Result<String> {
     if let Ok(existing) = std::fs::read_to_string(path) {
-        let t = existing.trim();
-        let shaped = t.len() >= 32
-            && t.bytes()
-                .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'_' | b'-' | b'.'));
-        if shaped {
-            return Ok(t.to_string());
+        if let Some(token) = AdminToken::read(&existing) {
+            return Ok(token.to_string());
         }
         tracing::warn!(
             file = %path.display(),
@@ -383,29 +360,16 @@ mod tests {
     }
 
     #[test]
-    fn writes_from_another_site_are_told_apart() {
+    fn a_sender_is_read_from_its_headers() {
         let post = || TestRequest::post().insert_header(("host", "box.local"));
-        let r = post()
-            .insert_header(("sec-fetch-site", "cross-site"))
-            .to_http_request();
-        assert!(cross_site(&r));
-        let r = post()
-            .insert_header(("sec-fetch-site", "same-origin"))
-            .insert_header(("origin", "https://box.local"))
-            .to_http_request();
-        assert!(!cross_site(&r));
-        let r = post()
-            .insert_header(("origin", "https://evil.example"))
-            .to_http_request();
-        assert!(cross_site(&r), "an old browser's Origin");
-        let r = post()
-            .insert_header(("origin", "https://box.local"))
-            .to_http_request();
-        assert!(!cross_site(&r));
-        assert!(!cross_site(&post().to_http_request()), "git sends neither");
-        let r = TestRequest::get()
-            .insert_header(("sec-fetch-site", "cross-site"))
-            .to_http_request();
-        assert!(!cross_site(&r), "a GET changes nothing");
+        let sent = |request: TestRequest| cross_site(&request.to_http_request());
+        assert!(sent(post().insert_header(("sec-fetch-site", "cross-site"))));
+        assert!(sent(
+            post().insert_header(("origin", "https://evil.example"))
+        ));
+        assert!(!sent(post().insert_header(("origin", "https://box.local"))));
+        assert!(!sent(post()), "git sends neither");
+        let get = TestRequest::get().insert_header(("sec-fetch-site", "cross-site"));
+        assert!(!sent(get), "a GET changes nothing");
     }
 }

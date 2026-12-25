@@ -54,6 +54,16 @@ impl Query {
             .map(|(_, value)| value.into_owned())
     }
 
+    /// The path and query a request was made to, as its signature covers
+    /// them.
+    #[must_use]
+    pub fn target(path: &str, query: &str) -> String {
+        match query {
+            "" => path.to_string(),
+            _ => format!("{path}?{query}"),
+        }
+    }
+
     /// The page of a list asked for, counted from 0.
     #[must_use]
     pub fn page(query: &str) -> usize {

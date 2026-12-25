@@ -1,10 +1,11 @@
 //! An issue's change, checked field by field against its project.
 
-use super::{find_ticket, me, Fields};
+use super::{find_ticket, me};
 use crate::forge::auth::Caller;
 use crate::forge::db::Permission;
 use crate::forge::server::{Fail, State};
 use crate::forge::tracker::store::{Change, Project};
+use losos_forge_core::tracker::requests::IssueFields;
 use losos_forge_core::tracker::Asked;
 
 /// What a change is checked against: the box, who asks, and the project.
@@ -16,7 +17,7 @@ pub(super) struct ChangeOf<'a> {
 
 impl ChangeOf<'_> {
     /// The change `asked` is for; `own` is the issue's own id, if it has one.
-    pub(super) fn build(&self, asked: &Fields, own: Option<i64>) -> Result<Change, Fail> {
+    pub(super) fn build(&self, asked: &IssueFields, own: Option<i64>) -> Result<Change, Fail> {
         let mut change = Change::default();
         Self::words(asked, &mut change)?;
         self.workflow(asked, &mut change)?;
@@ -27,7 +28,7 @@ impl ChangeOf<'_> {
     }
 
     /// The title and the description.
-    fn words(asked: &Fields, change: &mut Change) -> Result<(), Fail> {
+    fn words(asked: &IssueFields, change: &mut Change) -> Result<(), Fail> {
         if let Some(title) = &asked.title {
             change.title = Some(Asked::title(title).map_err(Fail::bad)?);
         }
@@ -38,7 +39,7 @@ impl ChangeOf<'_> {
     }
 
     /// The state, priority and estimate.
-    fn workflow(&self, asked: &Fields, change: &mut Change) -> Result<(), Fail> {
+    fn workflow(&self, asked: &IssueFields, change: &mut Change) -> Result<(), Fail> {
         let flow = self.state.store.workflow(self.project.id)?;
         change.state_id =
             Asked::state(&flow, asked.state, asked.category.as_deref()).map_err(Fail::bad)?;
@@ -53,7 +54,12 @@ impl ChangeOf<'_> {
     }
 
     /// The assignee, cycle, parent and due date.
-    fn people(&self, asked: &Fields, change: &mut Change, own: Option<i64>) -> Result<(), Fail> {
+    fn people(
+        &self,
+        asked: &IssueFields,
+        change: &mut Change,
+        own: Option<i64>,
+    ) -> Result<(), Fail> {
         if !asked.assignee.is_kept() {
             change.assignee_id = Some(match asked.assignee.value().map(String::as_str) {
                 None | Some("") => None,
@@ -112,7 +118,7 @@ impl ChangeOf<'_> {
     }
 
     /// The labels set, added and removed.
-    fn labels(&self, asked: &Fields, change: &mut Change) -> Result<(), Fail> {
+    fn labels(&self, asked: &IssueFields, change: &mut Change) -> Result<(), Fail> {
         let label_ids = |names: &[String]| -> Result<Vec<i64>, Fail> {
             let mut out = Vec::new();
             for n in names {

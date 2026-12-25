@@ -43,7 +43,7 @@ impl Board {
         else {
             return Frames::no_store(HttpResponse::InternalServerError()).finish();
         };
-        let more = topics.len() == store::Limit::Page.size();
+        let more = store::Limit::fills_page(topics.len());
         let views: Vec<TopicView> = topics
             .iter()
             .map(|t| Views::topic_view(&f, t, &cats))
@@ -75,7 +75,7 @@ impl Board {
         let s = slug.clone();
         let found = Forms::blocking(&f, move |f| {
             let cat = f.store.category(&s)?;
-            if cat.kind == "channel" {
+            if cat.is_channel() {
                 Ok((cat, Vec::new(), f.store.messages(&s, None, 100)?))
             } else {
                 Ok((cat, f.store.topics(&s, page_n)?, Vec::new()))
@@ -89,7 +89,7 @@ impl Board {
         let mut cx = c.context();
         cx.closed = closed.as_deref();
         let view = Views::category_view(&cat);
-        let main = if cat.kind == "channel" {
+        let main = if cat.is_channel() {
             let msgs: Vec<PostView> = messages.iter().map(|p| Views::post_view(&f, p)).collect();
             page::Views::channel(&c.m, &cx, &view, &msgs)
         } else {
@@ -104,7 +104,7 @@ impl Board {
                 &view,
                 &ts,
                 page_n,
-                topics.len() == store::Limit::Page.size(),
+                store::Limit::fills_page(topics.len()),
             )
         };
         Frames::render(&f, &req, &c, &cat.name, "forum", StatusCode::OK, main).await
@@ -158,7 +158,7 @@ impl Board {
         let closed = Frames::closed_text(&c);
         let mut cx = c.context();
         cx.closed = closed.as_deref();
-        let more = posts.len() == store::Limit::Page.size();
+        let more = store::Limit::fills_page(posts.len());
         let views: Vec<PostView> = posts.iter().map(|p| Views::post_view(&f, p)).collect();
         let main = page::Views::topic(
             &c.m,

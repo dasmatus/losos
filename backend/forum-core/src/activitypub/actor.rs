@@ -105,6 +105,13 @@ impl Actor<'_> {
         })
     }
 
+    /// What followers hear of a post just saved: that it is new when it is
+    /// `fresh`, else that it changed.
+    #[must_use]
+    pub fn saved(&self, article: &Article, fresh: bool) -> Value {
+        self.activity(if fresh { "Create" } else { "Update" }, article)
+    }
+
     /// A post taken down at `now`.
     #[must_use]
     pub fn delete(&self, slug: &str, now: i64) -> Value {

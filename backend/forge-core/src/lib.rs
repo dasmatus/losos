@@ -9,19 +9,23 @@ extern crate alloc;
 extern crate std;
 
 pub mod access;
+pub mod accounts;
 pub mod events;
 pub mod git;
+pub mod issues;
 pub mod matrix;
 mod names;
 pub mod paths;
 pub mod pulls;
 pub mod records;
+pub mod repos;
 pub mod reviewer;
 pub mod rooms;
 pub mod seed;
 pub mod status;
 pub mod store;
 pub mod tracker;
+pub mod wiki;
 pub mod wire;
 pub mod worktrees;
 

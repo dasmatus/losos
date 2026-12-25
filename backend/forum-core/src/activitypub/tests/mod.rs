@@ -70,6 +70,8 @@ fn actor_and_article_addresses() {
     assert_eq!(create["object"]["id"], "https://box.example/blog/eva/hello");
     assert_eq!(create["object"]["published"], "2023-11-14T22:13:20Z");
     assert_eq!(a.outbox_document(&[article()])["totalItems"], 1);
+    assert_eq!(a.saved(&article(), true), create);
+    assert_eq!(a.saved(&article(), false)["type"], "Update");
 }
 
 #[test]
@@ -83,6 +85,7 @@ fn webfinger_only_answers_for_this_host() {
         None
     );
     assert_eq!(WebFinger::name("eva@box.example", "box.example"), None);
+    assert_eq!(WebFinger::handle("eva", "box.example"), "@eva@box.example");
     let w = WebFinger::document("https://box.example", "box.example", "eva");
     assert_eq!(w["links"][0]["href"], "https://box.example/blog/eva");
 }
