@@ -48,9 +48,7 @@ impl Mock {
                     Ok((stream, _)) => {
                         let _ = stream.set_nonblocking(false);
                         let tls = ServerConnection::new(Arc::clone(&config)).expect("tls");
-                        if serve(StreamOwned::new(tls, stream), &db, &expected) {
-                            counted.fetch_add(1, Ordering::Relaxed);
-                        }
+                        serve(StreamOwned::new(tls, stream), &db, &expected, &counted);
                     }
                     Err(error) if error.kind() == std::io::ErrorKind::WouldBlock => {
                         std::thread::sleep(Duration::from_millis(2));
@@ -104,12 +102,16 @@ impl Drop for Mock {
 
 type Secured = StreamOwned<ServerConnection, std::net::TcpStream>;
 
-/// Answer one request; whether it came with the password.
-fn serve(mut stream: Secured, db: &Mutex<Connection>, expected: &str) -> bool {
+/// Answer one request. One with the password is counted before the reply,
+/// so whoever has the reply also sees the count.
+fn serve(mut stream: Secured, db: &Mutex<Connection>, expected: &str, let_in: &AtomicUsize) {
     let Ok((target, sent, body)) = read_request(&mut stream) else {
-        return false;
+        return;
     };
     let known = sent == expected;
+    if known {
+        let_in.fetch_add(1, Ordering::Relaxed);
+    }
     let (path, query_text) = target.split_once('?').unwrap_or((&target, ""));
     let (status, reply) = match path {
         _ if !known => (401, json!({"error": "unauthorized"})),
@@ -127,7 +129,6 @@ fn serve(mut stream: Secured, db: &Mutex<Connection>, expected: &str) -> bool {
     let _ = stream.write_all(&data);
     stream.conn.send_close_notify();
     let _ = stream.flush();
-    known
 }
 
 /// The target, the `Authorization` header and the body.
