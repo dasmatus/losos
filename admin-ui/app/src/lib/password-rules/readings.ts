@@ -1,5 +1,5 @@
 /* What a rule reads out of a password. Each function does what its Rust
- * twin in backend/src/password_rules/ does; the cases both are tested on are
+ * twin in backend/documents-core/src/password_rules/ does; the cases both are tested on are
  * in backend/password-rules.json. */
 
 /** How many times any of the words stands in the text, whatever its case. */

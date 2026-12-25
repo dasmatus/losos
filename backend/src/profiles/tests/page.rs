@@ -1,6 +1,5 @@
-use super::super::{Part, Profiles};
 use super::*;
-use serde_json::json;
+use losos_documents_core::profiles::Showcase;
 
 #[test]
 fn a_page_changes_one_part_at_a_time_and_survives_a_restart() {
@@ -32,27 +31,13 @@ fn a_page_changes_one_part_at_a_time_and_survives_a_restart() {
 }
 
 #[test]
-fn a_page_says_what_it_will_not_take() {
+fn a_page_that_does_not_fit_is_never_written() {
     let dir = assert_fs::TempDir::new().unwrap();
     let profiles = Profiles::new(dir.path().join("profiles"));
-    let refused = |body: Value| match PageChange::parse(&body) {
-        Err(why) => why,
-        Ok(change) => profiles
-            .set_page("eva", change, || Ok(true))
-            .unwrap_err()
-            .to_string(),
-    };
-    let medal =
-        |emblem: &str, title: &str| json!({ "accolades": [{ "emblem": emblem, "title": title }] });
-    assert!(refused(medal("", "Won")).contains("one emoji"));
-    assert!(refused(medal("gold", "Won")).contains("one emoji"));
-    assert!(refused(medal("🥇", "  ")).contains("say what"));
-    assert!(refused(medal("🥇", &"x".repeat(61))).contains("60 characters"));
-    let many = vec![json!({ "emblem": "🥇", "title": "Won" }); 25];
-    assert!(refused(json!({ "accolades": many })).contains("24 accolades"));
-    assert!(refused(json!({ "showcases": ["words", "words"] })).contains("once"));
-    assert!(refused(json!({ "showcases": ["steam"] })).contains("body must be JSON"));
-    assert!(refused(json!({ "words": { "body": "x".repeat(2001) } })).contains("2000"));
+    let body = json!({ "accolades": [{ "emblem": "gold", "title": "Won" }] });
+    let change = PageChange::parse(&body).unwrap();
+    let said = profiles.set_page("eva", change, || Ok(true)).unwrap_err();
+    assert!(said.downcast_ref::<BadDetails>().is_some(), "{said}");
     assert_eq!(profiles.get("eva").unwrap().page, Page::default());
 }
 

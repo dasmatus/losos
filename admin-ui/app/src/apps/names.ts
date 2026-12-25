@@ -1,7 +1,7 @@
 /* What an app's code can name without defining it: React's hooks, the LosOS
  * components and the data hooks the app frame puts in scope
- * (src/app-frame/runtime.tsx). The same lists are backend/src/jsx.rs's
- * HOOKS, COMPONENTS and DATA, which decide what the box accepts; the code
+ * (src/app-frame/runtime.tsx). The same lists are those in
+ * backend/documents-core/src/app_source/names.rs, which decide what the box accepts; the code
  * editor offers these as completions. */
 
 import type { Completion } from "@codemirror/autocomplete";

@@ -50,7 +50,9 @@ registrar), `backend/states` (the state and status words as one enum,
 lososd, the registrar and the client) over `backend/access-core` (its
 `no_std` rules), `backend/machine` over `backend/machine-core`,
 `backend/graph` (`losos-graph`, GraphQL over a service's routes), `backend/edge-path` (lososd's edge
-path rule, also read by LosOS Desktop's network machine), `backend/{agents,edge,
+path rule, also read by LosOS Desktop's network machine), `backend/documents-core`
+(the rules of calendars, contacts, apps, pins, password rules, picture settings
+and profiles, `no_std`), `backend/{agents,edge,
 market,mesh,owner}-core` (lososd's rules with no I/O, `no_std`; `backend/src/`
 does the files, sockets and clocks around them), `backend/{cloud,office,
 workbook,search}-core` (the `no_std` rules of LosOS Cloud, Office, Sheets and

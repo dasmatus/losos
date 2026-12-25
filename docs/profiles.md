@@ -39,7 +39,7 @@ for the box's own apps.
   picture is a new `?v=`, so the bytes can be cached permanently. Versions are
   never reused on the box, not even when a name is removed and added again,
   and any `?v=` but the current one answers 404.
-- `page` is what `/people/<name>` draws (`backend/src/profiles/page.rs`):
+- `page` is what `/people/<name>` draws (`backend/documents-core/src/profiles/page.rs`):
   up to 24 accolades, each with one emoji, a title of 60 characters and a
   note of 200; a box of their own words, 2,000 characters of plain text; and
   the parts of the page in the order they gave them, a missing one hidden.

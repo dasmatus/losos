@@ -42,7 +42,7 @@ impl Template {
             acc.push_str(part);
             Some(acc.clone())
         }) {
-            let (status, _) = l.cloud_request(&CloudRequest::Write(DavWrite::Folder {
+            let (status, _) = l.cloud_request(&CloudRequest::Write(&DavWrite::Folder {
                 user,
                 path: &depth,
             }))?;
@@ -56,7 +56,7 @@ impl Template {
             path: &path,
             body: self.entry().body,
         };
-        match l.cloud_request(&CloudRequest::Write(put))?.0 {
+        match l.cloud_request(&CloudRequest::Write(&put))?.0 {
             201 | 204 => Ok(Placed {
                 path,
                 kept_existing: false,

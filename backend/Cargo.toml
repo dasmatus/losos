@@ -32,8 +32,7 @@ tokio = { version = "1", features = ["rt-multi-thread", "macros", "time", "sync"
 chrono = { version = "0.4", default-features = false, features = ["clock", "std"] }
 tracing = "0.1"
 
-# poll(2) on stdin, so the installer ISO's firmware menu can time out without
-# leaving a reader thread on the terminal, through a safe wrapper.
+# poll(2) on stdin: the installer ISO's firmware menu times out with no reader thread left.
 rustix = { version = "1", features = ["event", "fs", "process", "rand"] }
 
 # Ed25519 verification of an edge's identity (`edge.rs`): is the edge the box
@@ -57,6 +56,7 @@ losos-forum-core = { path = "forum-core" }
 losos-states = { path = "states" }
 # The path rule, which edge to use; LosOS Desktop's network machine shares it.
 losos-edge-path = { path = "edge-path" }
+losos-documents-core = { path = "documents-core" } # the rules ical.rs, vcard.rs, pins.rs and others re-export
 # The rules lososd goes by, no_std and with no I/O: src/{agents,edge,market,
 # mesh_*,receipt,schizo,vouched} do the files, sockets and clocks around them.
 losos-agents-core = { path = "agents-core" }

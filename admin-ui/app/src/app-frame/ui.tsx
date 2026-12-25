@@ -2,14 +2,14 @@
  *
  * An app the builder writes (backend/src/builder-app-prompt.md) or an owner
  * types is one React component that uses these by name: the box binds them
- * before the app's code runs (backend/src/jsx.rs, COMPONENTS). They are
+ * before the app's code runs (documents-core's app_source/names.rs). They are
  * deliberately few and plain, with the props a small model guesses right:
  * a label on every field, `onChange` with the browser's own event, `tone`
  * for colour. Everything is styled by ui.css on the box's palette, so an app
  * follows the light and dark theme without a colour of its own, and plain
  * HTML elements look the same as the components.
  *
- * Keep this list, the prompt's and jsx.rs's COMPONENTS in step: a component
+ * Keep this list, the prompt's and names.rs's components in step: a component
  * the prompt names that is not here is a crash, and one here that the check
  * does not list is reported as a mistake.
  */

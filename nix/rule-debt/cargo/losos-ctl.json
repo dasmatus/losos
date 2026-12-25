@@ -204,7 +204,7 @@
   },
   "backend/src/cloud/contacts.rs": {
     "inline-test": 1,
-    "open-field": 23
+    "open-field": 11
   },
   "backend/src/cloud/dav.rs": {
     "open-field": 7
@@ -291,8 +291,7 @@
     "open-field": 5
   },
   "backend/src/contacts.rs": {
-    "inline-test": 1,
-    "open-field": 5
+    "inline-test": 1
   },
   "backend/src/docker/daemon.rs": {
     "open-field": 1
@@ -466,10 +465,6 @@
   "backend/src/http/tag_hear.rs": {
     "open-field": 3
   },
-  "backend/src/ical.rs": {
-    "inline-test": 1,
-    "open-field": 60
-  },
   "backend/src/install_console.rs": {
     "open-field": 5
   },
@@ -505,9 +500,6 @@
   },
   "backend/src/jobs/trouble_tests.rs": {
     "inline-test": 5
-  },
-  "backend/src/jsx.rs": {
-    "open-field": 2
   },
   "backend/src/login.rs": {
     "inline-test": 1
@@ -582,15 +574,6 @@
   "backend/src/office_rooms/comment.rs": {
     "open-field": 6
   },
-  "backend/src/password_rules.rs": {
-    "open-field": 5
-  },
-  "backend/src/password_rules/tally.rs": {
-    "open-field": 1
-  },
-  "backend/src/password_rules/words.rs": {
-    "open-field": 1
-  },
   "backend/src/people.rs": {
     "open-field": 1
   },
@@ -598,28 +581,19 @@
     "inline-test": 1
   },
   "backend/src/pictures.rs": {
-    "inline-test": 1,
-    "open-field": 11
-  },
-  "backend/src/pins.rs": {
-    "open-field": 6
+    "inline-test": 1
   },
   "backend/src/plugin/host_side.rs": {
     "open-field": 2
   },
   "backend/src/profiles.rs": {
-    "inline-test": 2,
-    "open-field": 11
-  },
-  "backend/src/profiles/page.rs": {
-    "open-field": 8
+    "inline-test": 2
   },
   "backend/src/room_id.rs": {
     "open-field": 1
   },
   "backend/src/sent.rs": {
-    "inline-test": 1,
-    "open-field": 1
+    "inline-test": 1
   },
   "backend/src/sheets/store.rs": {
     "open-field": 14
@@ -808,11 +782,7 @@
   },
   "backend/src/user_apps.rs": {
     "inline-test": 1,
-    "open-field": 20
-  },
-  "backend/src/vcard.rs": {
-    "inline-test": 1,
-    "open-field": 36
+    "open-field": 11
   },
   "backend/src/vm_upload.rs": {
     "open-field": 2

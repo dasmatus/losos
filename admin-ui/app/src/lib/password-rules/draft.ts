@@ -30,7 +30,7 @@ export interface RuleDraft {
 export const emptyDraft: RuleDraft = { kind: "length", of: "digit", number: "", words: "", regex: "", label: "" };
 
 /** What a kind asks for beside itself, and the largest number it takes
- *  (backend/src/password_rules/limits.rs). */
+ *  (backend/documents-core/src/password_rules/limits.rs). */
 export function fieldsOf(kind: WrittenKind): { number: "min" | "times" | "total" | null; most: number; words: boolean } {
   switch (kind) {
     case "length":

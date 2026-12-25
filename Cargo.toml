@@ -13,6 +13,7 @@ members = [
   "backend/access",
   "backend/convert",
   "backend/db",
+  "backend/documents-core",
   "backend/edge-path",
   "backend/docker-ports",
   "backend/graph",
@@ -67,6 +68,7 @@ default-members = [
   "backend/access",
   "backend/convert",
   "backend/db",
+  "backend/documents-core",
   "backend/edge-path",
   "backend/docker-ports",
   "backend/graph",
@@ -151,32 +153,12 @@ debug = "line-tables-only"
 codegen-units = 1
 lto = "thin"
 
-[profile.release.package.losos]
-strip = true
-
-[profile.release.package."losos-app"]
-opt-level = "s"
-strip = true
-
-[profile.release.package."losos-edge-vercel"]
-opt-level = 3
-
-[profile.release.package."losos-lab-core"]
-opt-level = "z"
-strip = true
-
-[profile.release.package."losos-mdx"]
-opt-level = "z"
-strip = true
-
-[profile.release.package."losos-sheets-core"]
-opt-level = "z"
-strip = true
-
-[profile.release.package.speedrun]
-opt-level = 3
-strip = true
-
-[profile.release.package."speedrun-core"]
-opt-level = 3
-strip = true
+[profile.release.package]
+losos = { strip = true }
+losos-app = { opt-level = "s", strip = true }
+losos-edge-vercel = { opt-level = 3 }
+losos-lab-core = { opt-level = "z", strip = true }
+losos-mdx = { opt-level = "z", strip = true }
+losos-sheets-core = { opt-level = "z", strip = true }
+speedrun = { opt-level = 3, strip = true }
+speedrun-core = { opt-level = 3, strip = true }
