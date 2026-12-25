@@ -95,7 +95,7 @@ impl Paths {
         self.state_dir.join("user-apps.json")
     }
 
-    /// One app's data. The id is checked (`user_apps::is_app_id`) before
+    /// One app's data. The id is checked (`user_apps::Name::is_app_id`) before
     /// it gets here, so it is a file name.
     pub(crate) fn app_data_file(&self, id: &str) -> PathBuf {
         self.state_dir.join("user-apps").join(format!("{id}.json"))
@@ -2203,7 +2203,7 @@ impl Losos for IoLosos {
             .ok()
             .filter(|s| !s.is_empty())
             .unwrap_or_else(|| "/run/losos-cloud/http.sock".to_string());
-        let bytes = crate::pins::request_bytes(request);
+        let bytes = request.bytes();
         let mut stream = UnixStream::connect(&socket)
             .with_context(|| format!("connecting to LosOS Cloud at {socket}"))?;
         stream.set_read_timeout(Some(Duration::from_secs(15)))?;
@@ -2216,7 +2216,7 @@ impl Losos for IoLosos {
             .take(MAX_BYTES as u64)
             .read_to_end(&mut raw)
             .context("reading LosOS Cloud's answer")?;
-        crate::pins::split_response(&raw).context("LosOS Cloud's answer is not HTTP")
+        crate::pins::CloudAnswer::split(&raw).context("LosOS Cloud's answer is not HTTP")
     }
 
     fn load_user_apps(&mut self) -> anyhow::Result<crate::user_apps::UserApps> {

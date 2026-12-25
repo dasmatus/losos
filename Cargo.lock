@@ -6668,6 +6668,7 @@ dependencies = [
  "losos-convert",
  "losos-credentials",
  "losos-db",
+ "losos-documents-core",
  "losos-edge-core",
  "losos-edge-graph",
  "losos-edge-path",
@@ -6756,6 +6757,22 @@ version = "0.1.0"
 dependencies = [
  "serde_json",
  "signal-hook",
+]
+
+[[package]]
+name = "losos-documents-core"
+version = "0.1.0"
+dependencies = [
+ "base64 0.23.1",
+ "chrono",
+ "form_urlencoded",
+ "losos-names",
+ "losos-people-core",
+ "regex",
+ "serde",
+ "serde_json",
+ "sha1",
+ "thiserror 2.0.21",
 ]
 
 [[package]]
