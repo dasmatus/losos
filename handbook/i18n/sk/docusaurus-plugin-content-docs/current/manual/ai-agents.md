@@ -10,11 +10,11 @@ Terminálový klient nájde nástroje AI na vašom počítači a môže do nich
 pridať **pomocníka LosOS**. S pomocníkom si nástroj prezrie vaše súbory v
 LosOS Cloud a vaše repozitáre v LosOS Repos, takže sa ho môžete pýtať na
 vlastné poznámky a kód, a keď mu to dovolíte, robiť na zariadení aj viac.
-Na začiatku sa iba pozerá.
+Predvolene iba číta.
 
 Beží to na vašom počítači, v terminálovom klientovi, pretože správcovské
-stránky do vášho počítača nevidia. Pomocník sa prihlasuje cez LosOS Login,
-prihlásenie samotného zariadenia, vo vašom prehliadači.
+stránky nemajú prístup k vášmu počítaču. Pomocník sa prihlasuje cez LosOS
+Login, prihlásenie samotného zariadenia, vo vašom prehliadači.
 
 ## Ktoré nástroje
 
@@ -100,8 +100,8 @@ ostatné. Každý povie, čo robí a čo potrebuje, takže sa stačí opýtať.
 nástrojom AI dovolíte meniť veci; dovtedy mu zariadenie odpovie, že vaše
 nástroje AI iba čítajú. Nástroj, ktorý sa nedá vrátiť, napríklad zmazanie
 súboru alebo odoslanie pošty, navyše zakaždým potrebuje vaše áno: nástroj
-AI sa vás musí opýtať a pri volaní ho pomenovať. Super bezpečné správy
-zostávajú pre nástroje AI zatvorené, kým ich neotvoríte aj vy.
+AI sa vás musí opýtať a pri volaní ho pomenovať. Super bezpečné správy nie sú
+pre nástroje AI prístupné, kým im nepovolíte aj tie.
 
 Niektoré veci nie sú nikdy nástrojom: vytváranie prístupových tokenov a
 hesiel aplikácií, heslá a prihlásenie, obnovovací kód a to, čo smú vaše
@@ -116,10 +116,10 @@ súbory, nie vaše, a stránky správcu iba vtedy, keď to sám dovolí.
 
 ## Prečo je to bezpečné
 
-Pomocník vaše heslo nikdy nevidí. Zadáte ho do LosOS Login vo svojom
-prehliadači a LosOS Login dá pomocníkovi dva tokeny: jeden otvára
-zariadenie na hodinu a druhý po jej uplynutí získa nový pár. Ak pomocník
-30 dní nikto nepoužije, musí sa prihlásiť znova.
+Pomocník vaše heslo nikdy nedostane. Zadáte ho do LosOS Login vo svojom
+prehliadači a LosOS Login dá pomocníkovi dva tokeny: jeden dáva prístup k
+zariadeniu na hodinu a druhý po jej uplynutí získa nový pár. Ak pomocník 30 dní
+nikto nepoužije, musí sa prihlásiť znova.
 
 Zariadenie každé volanie s týmito tokenmi porovná s tým, čo ste dovolili,
 takže pomocník sa nedostane nikam, kam ste ho nepustili. Človek, ktorého
@@ -138,5 +138,5 @@ losos agents remove
 
 Opýta sa na každý nástroj, v ktorom pomocník je, odstráni ho a každý súbor
 s nastaveniami vráti do pôvodného stavu. Keď už pomocník nie je v žiadnom
-nástroji, klient ho odhlási: oba tokeny vráti LosOS Login a zabudne ich.
-Zariadenie ich prestane prijímať do minúty.
+nástroji, klient ho odhlási: oba tokeny zneplatní v LosOS Login a zmaže ich z
+kľúčenky. Zariadenie ich prestane prijímať do minúty.

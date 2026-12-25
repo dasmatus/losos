@@ -30,16 +30,17 @@ their own.
 - **No market, unless it is a checked edge gateway.** A company's edge usually
   shows no edge gateway passport, so every box treats it as unofficial;
   [official or not](official-edge#official-or-not) explains the check. Its
-  row on the Mesh pane wears the warning sign, and the Market pane says "The
-  edge gateway this box found did not pass the edge gateway checks. Sharing storage
-  through it works; trading needs a checked LosOS edge gateway in reach." The
-  company's own boxes share storage and compute among themselves for free,
-  which is the point. A company that wants the market through its own edge
-  runs the published gateway image on a machine with a TPM and signs a
-  passport for it; it then pays LosOS's share like any other gateway.
+  row on the Mesh pane shows the warning sign, and the Market pane says "The
+  edge gateway this box found did not pass the edge gateway checks. Sharing
+  storage through it works; trading needs a checked LosOS edge gateway in
+  reach." The company's own boxes share storage and compute among themselves
+  for free, which is the purpose of this setup. A company that wants the market
+  through its own edge runs the published gateway image on a machine with a TPM
+  and signs a passport for it; it then pays LosOS's share like any other
+  gateway.
 - **The company holds the keys.** The tunnel key pair, the cluster token and
-  the allow-list of boxes live on the company's edge. Nothing about the
-  company's data or traffic touches the LosOS project.
+  the allow-list of boxes are stored on the company's edge. None of the
+  company's data or traffic goes to the LosOS project.
 - **Updates still come from the project.** A company can point its boxes at
   a fork instead, because the upgrade source is a setting.
 
@@ -49,11 +50,11 @@ The edge is a NixOS module that ships with LosOS, `nixosModules.edge`. You
 install the edge server the same way a box is configured, with a short Nix
 file. It names the public domain, the boxes allowed to connect, whether to
 run the mesh control plane, and whether to announce itself on the LAN. The
-operator's walkthrough is in [Edge gateway](/in-depth/master-proxy.md)
-and [Mesh](/in-depth/mesh.md). The
-repository also carries a demonstration of exactly this setup under
-`nix/demo/edge-lan/`: two boxes and an edge on one virtual network. `run.ts`
-boots it, and `CHECKLIST.md` is the order it walks through.
+operator's guide is in [Edge gateway](/in-depth/master-proxy.md) and
+[Mesh](/in-depth/mesh.md). The repository also contains a demonstration of
+exactly this setup under `nix/demo/edge-lan/`: two boxes and an edge on one
+virtual network. `run.ts` boots it, and `CHECKLIST.md` lists its steps in
+order.
 
 ![The screen of an edge gateway machine from the demonstration: it announces itself on the network, and the boxes on that network find it on their own.](../img/edge-gateway-tty1.png)
 
@@ -85,7 +86,7 @@ whether that edge may.
 1. On the box, open Settings, then Mesh, and turn on **Let the company edge
    manage this box**. The switch shows the edge's name when the box knows
    it. It is off until the owner turns it on, and it belongs to the edge the
-   box uses at that moment. A different edge never inherits it.
+   box uses at that moment. It never applies to a different edge.
 
    ![The Mesh pane with the switch that lets the company edge manage the box turned on.](../img/mesh-manage.png)
 
@@ -104,20 +105,20 @@ whether that edge may.
 ![A box's page on the company edge: LosOS Cloud and LosOS Repos settings, the installed apps and the app search.](../img/edge-manage-box.png)
 
 The edge cannot see anyone's files, add people, change passwords, lend the
-box's memory, or touch storage, backups, the network or the switch itself. The box checks each call
-on its own, so a changed page on the edge gets no further. Only an edge on
-the box's own network can manage it, and never the LosOS edge. LosOS does not
-manage anyone's box. When the owner turns the switch off, the edge's next
-call is refused.
+box's memory, or change storage, backups, the network or the switch itself. The
+box checks each call on its own, so a changed page on the edge cannot do more
+than this. Only an edge on the box's own network can manage it, and never the
+LosOS edge. LosOS does not manage anyone's box. When the owner turns the switch
+off, the edge's next call is refused.
 
 [Edge web page](../in-depth/edge-web-ui.md) goes through the page in full.
 
 ## LosOS Desktop computers \{#losos-desktop-computers}
 
 The company's people can log in to its LosOS Desktop computers with their
-LosOS Login name and password. One box behind the company's edge gateway
-holds the people, and an administrator of that box joins each computer to it
-once, from the computer:
+LosOS Login name and password. One box behind the company's edge gateway stores
+the people's accounts, and an administrator of that box joins each computer to
+it once, from the computer:
 
 ```sh
 losos-login-bridge fingerprint <box>.local
@@ -130,12 +131,12 @@ someone in `losos-admins`. The box must also go through the company's edge
 on its own network. A box that reaches the LosOS edge directly is refused.
 
 Each person's first login on the computer makes their account there, with an
-encrypted home. Later logins keep their name, e-mail and administrator rights
-in step with the box, and a laptop away from the office logs in with the
-password the box last accepted. The joined computer also reads the people
-list from the box every few minutes, while it is on the office network, and
-locks the accounts of people you remove or disable here. It reads names,
-e-mail addresses, groups and who is disabled, never a password.
+encrypted home. Later logins update their name, e-mail and administrator rights
+to match the box, and a laptop away from the office logs in with the password
+the box last accepted. The joined computer also reads the people list from the
+box every few minutes, while it is on the office network, and locks the
+accounts of people you remove or disable here. It reads names, e-mail
+addresses, groups and who is disabled, never a password.
 
 To take a computer out, remove it from the box with `DELETE
 /api/devices/directory/<id>`; `GET /api/devices/directory` lists them. The
@@ -145,6 +146,6 @@ LosOS Desktop documentation describes the computer's side.
 
 ## Who this is for
 
-Small companies that want the "one box per team, one pool for all" setup
-with nothing leaving the building. They need someone who can run one NixOS
-server. LosOS is meant to be sold in this shape.
+Small companies that want the "one box per team, one pool for all" setup with
+no data leaving the company. They need someone who can run one NixOS server.
+LosOS is meant to be sold in this form.
