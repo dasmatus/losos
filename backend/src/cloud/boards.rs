@@ -4,7 +4,7 @@
 //! board back; editing comes with the board page.
 
 use crate::cloud::store::{Result, Store, StoreError};
-use rusqlite::params;
+use losos_db::params;
 use serde::Serialize;
 
 pub const SCHEMA: &str = r"
@@ -156,7 +156,7 @@ pub(crate) fn list(store: &Store, login: &str) -> Result<Vec<Board>> {
                 updated: r.get(5)?,
             })
         })?;
-        Ok(rows.collect::<rusqlite::Result<Vec<_>>>()?)
+        Ok(rows.collect::<losos_db::Result<Vec<_>>>()?)
     })
 }
 
@@ -177,13 +177,13 @@ pub(crate) fn get(store: &Store, login: &str, id: i64) -> Result<Full> {
                     color: r.get(2)?,
                 })
             })?;
-            rows.collect::<rusqlite::Result<Vec<_>>>()?
+            rows.collect::<losos_db::Result<Vec<_>>>()?
         };
         let members = {
             let mut st =
                 db.prepare("SELECT login FROM board_member WHERE board_id = ?1 ORDER BY login")?;
             let rows = st.query_map(params![id], |r| r.get(0))?;
-            rows.collect::<rusqlite::Result<Vec<String>>>()?
+            rows.collect::<losos_db::Result<Vec<String>>>()?
         };
         let mut columns = {
             let mut st = db.prepare(
@@ -197,7 +197,7 @@ pub(crate) fn get(store: &Store, login: &str, id: i64) -> Result<Full> {
                     cards: Vec::new(),
                 })
             })?;
-            rows.collect::<rusqlite::Result<Vec<_>>>()?
+            rows.collect::<losos_db::Result<Vec<_>>>()?
         };
         for col in &mut columns {
             let mut st = db.prepare(
@@ -218,7 +218,7 @@ pub(crate) fn get(store: &Store, login: &str, id: i64) -> Result<Full> {
                     comments: Vec::new(),
                 })
             })?;
-            col.cards = rows.collect::<rusqlite::Result<Vec<_>>>()?;
+            col.cards = rows.collect::<losos_db::Result<Vec<_>>>()?;
             for card in &mut col.cards {
                 let mut st = db.prepare(
                     "SELECT l.name FROM card_label c JOIN board_label l ON l.id = c.label_id
@@ -226,12 +226,12 @@ pub(crate) fn get(store: &Store, login: &str, id: i64) -> Result<Full> {
                 )?;
                 card.labels = st
                     .query_map(params![card.id], |r| r.get(0))?
-                    .collect::<rusqlite::Result<Vec<String>>>()?;
+                    .collect::<losos_db::Result<Vec<String>>>()?;
                 let mut st = db
                     .prepare("SELECT login FROM card_assignee WHERE card_id = ?1 ORDER BY login")?;
                 card.assignees = st
                     .query_map(params![card.id], |r| r.get(0))?
-                    .collect::<rusqlite::Result<Vec<String>>>()?;
+                    .collect::<losos_db::Result<Vec<String>>>()?;
                 let mut st = db.prepare(
                     "SELECT author, body, created FROM card_comment WHERE card_id = ?1 ORDER BY created, id",
                 )?;
@@ -243,7 +243,7 @@ pub(crate) fn get(store: &Store, login: &str, id: i64) -> Result<Full> {
                             created: r.get(2)?,
                         })
                     })?
-                    .collect::<rusqlite::Result<Vec<_>>>()?;
+                    .collect::<losos_db::Result<Vec<_>>>()?;
             }
         }
         Ok(Full {
