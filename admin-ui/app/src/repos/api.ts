@@ -34,8 +34,7 @@ export type Permission = "none" | "read" | "write" | "admin";
  *  callers import it from here, and the common API types define it. */
 import { ApiError, type Visibility } from "@/lib/api";
 import { chatRepoRoom, chatStatus } from "@/graph/box/chat";
-import { GitError } from "./git-error";
-export { GitError, type Visibility };
+export type { Visibility };
 
 export interface Repo {
   id: number;

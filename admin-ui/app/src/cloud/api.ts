@@ -7,8 +7,6 @@
  * it. A call that comes back 401 means the session ran out, and the page
  * reloads into the sign-in page. Paths are relative to the person's home,
  * `/`-separated with no leading slash; the home itself is "". */
-import { CloudError } from "./error";
-export { CloudError } from "./error";
 
 import * as account from "@/graph/cloud/account";
 import * as files from "@/graph/cloud/files";
