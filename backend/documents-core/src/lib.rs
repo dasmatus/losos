@@ -1,5 +1,5 @@
 //! What the people of a box keep, as rules without I/O: their calendars and
-//! contacts, their small apps, their pins, password rules and profiles.
+//! contacts, their small apps, their pins and profiles.
 //! `no_std` + `alloc`: the caller reads the file, opens the socket and says
 //! what time it is.
 #![no_std]
@@ -11,7 +11,6 @@ extern crate std;
 pub mod app_source;
 pub mod contacts;
 pub mod ical;
-pub mod password_rules;
 pub mod pictures;
 pub mod pins;
 pub mod profiles;

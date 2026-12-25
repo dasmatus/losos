@@ -4,8 +4,9 @@
 # The box runs LosOS Login, lososd and nginx as they ship. An administrator
 # saves rules with an example password that keeps them, and then
 #
-#   * rules no example keeps, rules lososd does not know and anyone who is
-#     not an administrator are refused;
+#   * rules saved before they were a script still hold;
+#   * rules no example keeps, scripts with a mistake or without an end, and
+#     anyone who is not an administrator are refused;
 #   * every way of setting a password is held to the rules, and the
 #     password that comes out of it signs in;
 #   * a password set before the rules goes on working, and the rules are
@@ -14,12 +15,12 @@
 #     chooses a password, on a desktop and a phone, with nothing refused by
 #     the page's policy.
 #
-# With `beforeUi` (the admin pages from before this, built by the caller)
-# the specialisation `before` serves them on the same box, for the pull
-# request's "before" pictures; the flake's check leaves it out.
+# With `before` (the admin pages and lososd from before a change, built by
+# the caller) the specialisation `before` runs them on the same box, for the
+# pull request's "before" pictures; the flake's check leaves it out.
 {
   pkgs,
-  beforeUi ? null,
+  before ? null,
 }:
 
 let
@@ -48,8 +49,11 @@ pkgs.testers.nixosTest {
           lososCtl = lososPkgs.losos-ctl;
         })
       ];
-      specialisation = lib.optionalAttrs (beforeUi != null) {
-        before.configuration.losos.admin.ui = lib.mkOverride 40 (noLab beforeUi);
+      specialisation = lib.optionalAttrs (before != null) {
+        before.configuration.losos = {
+          admin.ui = lib.mkOverride 40 (noLab before.losos-admin-ui);
+          backend.package = lib.mkOverride 40 before.losos-ctl;
+        };
       };
     };
 
@@ -85,7 +89,7 @@ pkgs.testers.nixosTest {
   };
 
   testScript = ''
-    BEFORE = ${if beforeUi == null then "False" else "True"}
+    BEFORE = ${if before == null then "False" else "True"}
     CAPTURE = "${capture}/bin/losos-capture"
   ''
   + withEmoji screens.handbookScript

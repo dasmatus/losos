@@ -16,13 +16,14 @@ use crate::setup::Secret;
 #[derive(serde::Deserialize)]
 #[serde(deny_unknown_fields)]
 pub(super) struct Wanted {
-    rules: PasswordRules,
+    /// The rules in their language; empty for none.
+    script: String,
     /// A password that keeps every rule, checked and thrown away.
     #[serde(default)]
     example: String,
 }
 
-/// The most bytes a save may carry: thirty rules full of words.
+/// The most bytes a save may carry: the longest script, every byte escaped.
 #[repr(u32)]
 enum Body {
     MostBytes = 262_144,
@@ -45,7 +46,9 @@ impl Wanted {
             .error_handler(|why, _| {
                 let answer = err(
                     StatusCode::BAD_REQUEST,
-                    &format!("body must be JSON: {{\"rules\": {{\"rules\": [...]}}, \"example\": \"...\"}} ({why})"),
+                    &format!(
+                        "body must be JSON: {{\"script\": \"...\", \"example\": \"...\"}} ({why})"
+                    ),
                 );
                 InternalError::from_response(why, answer).into()
             })
@@ -72,24 +75,22 @@ impl Wanted {
             if !api.people.headers {
                 return not_standalone();
             }
-            let setting = Setting {
-                name: who.person().map_or("", |person| person.name.as_str()),
-                now: crate::login::now(),
-            };
+            let name = who.person().map_or("", |person| person.name.as_str());
+            let setting = Setting::new(name, crate::login::now());
+            let rules = PasswordRules::new(wanted.script);
             let people = match api.people.list() {
                 Ok(people) => people,
                 Err(why) => return error_response(&why),
             };
             let names = people.iter().map(|person| person.name.as_str());
-            let fits = wanted
-                .rules
+            let fits = rules
                 .validate(&wanted.example, setting)
-                .and_then(|()| wanted.rules.suit(&wanted.example, setting.now, names));
+                .and_then(|()| rules.suit(&wanted.example, setting, names));
             if let Err(why) = fits {
                 return err(StatusCode::BAD_REQUEST, &why);
             }
-            match api.login.set_password_rules(&wanted.rules) {
-                Ok(()) => HttpResponse::Ok().json(wanted.rules),
+            match api.login.set_password_rules(&rules) {
+                Ok(()) => HttpResponse::Ok().json(rules),
                 Err(why) => error_response(&why),
             }
         })
@@ -101,10 +102,7 @@ impl Api {
     /// keeps and then to the box's own.
     pub(super) fn new_password(&self, name: &str, password: &str) -> Result<Secret, String> {
         let secret = crate::setup::validate_password(password)?;
-        let setting = Setting {
-            name,
-            now: crate::login::now(),
-        };
+        let setting = Setting::new(name, crate::login::now());
         self.login.password_rules().keep(password, setting)?;
         Ok(secret)
     }

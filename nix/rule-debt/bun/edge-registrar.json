@@ -60,7 +60,7 @@
     "em-dash": 4
   },
   "edge/registrar/tests/opts_parsing.rs": {
-    "em-dash": 5
+    "em-dash": 4
   },
   "edge/registrar/tests/reconcile.rs": {
     "em-dash": 7

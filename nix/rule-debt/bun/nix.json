@@ -18,7 +18,7 @@
     "em-dash": 4
   },
   "nix/packages.nix": {
-    "em-dash": 19
+    "em-dash": 20
   },
   "nix/sign-iso.ts": {
     "em-dash": 1

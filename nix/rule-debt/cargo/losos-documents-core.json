@@ -47,15 +47,6 @@
   "backend/documents-core/src/ical/time.rs": {
     "open-field": 2
   },
-  "backend/documents-core/src/password_rules/mod.rs": {
-    "open-field": 5
-  },
-  "backend/documents-core/src/password_rules/tally.rs": {
-    "open-field": 1
-  },
-  "backend/documents-core/src/password_rules/words.rs": {
-    "open-field": 1
-  },
   "backend/documents-core/src/pictures/age.rs": {
     "open-field": 3
   },

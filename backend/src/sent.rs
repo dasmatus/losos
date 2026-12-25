@@ -6,34 +6,7 @@ pub(crate) use losos_documents_core::sent::Sent;
 #[cfg(test)]
 mod tests {
     use super::*;
-    use serde_json::{json, Value};
-
-    /// `body` with every other key of `kinds` beside it as null, the way a
-    /// field of the schema answers.
-    fn answered(mut body: Value, kinds: &[&str]) -> Value {
-        for key in kinds {
-            if body.get(key).is_none() {
-                body[key] = Value::Null;
-            }
-        }
-        body
-    }
-
-    #[test]
-    fn password_rules_read_back_are_taken() {
-        let keys = ["min", "of", "any", "times", "total", "regex"];
-        let rules: Vec<Value> = [
-            json!({ "kind": "length", "min": 12 }),
-            json!({ "kind": "count", "of": "digit", "min": 2 }),
-            json!({ "kind": "avoids", "any": ["losos"] }),
-            json!({ "kind": "leapYear" }),
-        ]
-        .into_iter()
-        .map(|check| json!({ "label": null, "check": answered(check, &keys) }))
-        .collect();
-        let read = Sent::<crate::password_rules::PasswordRules>::read(json!({ "rules": rules }));
-        assert_eq!(read.unwrap().rules.len(), 4);
-    }
+    use serde_json::json;
 
     #[test]
     fn an_assistant_an_area_and_a_skill_take_nulls() {

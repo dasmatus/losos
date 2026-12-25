@@ -1,5 +1,6 @@
 {
   "why": {
+    "cargo:rhai": "The language an administrator writes password rules in is Rhai with a few words of its own, as the owner asked.",
     "cargo:actix-http": "LosOS Cloud calls its own routes inside the process, and only this crate builds the request they take.",
     "cargo:actix-service": "The trait that calls actix-web's router in the process; actix-web does not re-export all of it.",
     "cargo:signal-hook": "losos-docker-ports is process 1 in its plugin, where Linux ignores SIGTERM without a handler; std has none and unsafe is forbidden.",

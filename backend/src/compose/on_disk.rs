@@ -70,7 +70,7 @@ impl<'a> OnDisk<'a> {
             .create(&held)?;
         let lines = |all: Vec<String>| {
             all.iter()
-                .fold(String::new(), |text, one| text + one + "\n")
+                .fold(String::new(), |text, one| text + one.as_str() + "\n")
         };
         let wanted = stack.images.iter().map(Image::line);
         std::fs::write(held.join("images.txt"), lines(wanted.collect()))?;
