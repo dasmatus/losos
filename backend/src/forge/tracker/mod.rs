@@ -11,7 +11,7 @@
 //! What moves an issue besides people: a commit or pull request that names
 //! it (`Fixes LOS-12`, `Closes #12`) links to it, and closes it when the
 //! commit reaches the default branch or the pull request is merged
-//! ([`hooks`], the words in [`refs`]). Everyone who opened, was given,
+//! ([`hooks`], the words in [`losos_forge_core::tracker::refs`]). Everyone who opened, was given,
 //! commented on or was mentioned in an issue follows it and hears what
 //! happens to it in their inbox.
 //!
@@ -23,14 +23,10 @@ pub mod adopt;
 pub mod api;
 pub mod boards;
 pub mod hooks;
-pub mod ics;
-mod patch;
 pub mod pull_issue;
-pub mod query;
-pub mod refs;
 pub mod store;
 
-use serde::Serialize;
+pub use losos_forge_core::tracker::{Category, Patch};
 
 /// The tables, the seventh entry of `db::MIGRATIONS`.
 pub const MIGRATION: &str = "
@@ -193,93 +189,6 @@ pub const MIGRATION: &str = "
     );
 ";
 
-/// Where a state sits in the flow of work. Linear's five.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize)]
-#[serde(rename_all = "lowercase")]
-pub enum Category {
-    Backlog,
-    Unstarted,
-    Started,
-    Done,
-    Canceled,
-}
-
-impl Category {
-    pub const ALL: [Category; 5] = [
-        Category::Backlog,
-        Category::Unstarted,
-        Category::Started,
-        Category::Done,
-        Category::Canceled,
-    ];
-
-    pub(crate) fn as_str(self) -> &'static str {
-        match self {
-            Category::Backlog => "backlog",
-            Category::Unstarted => "unstarted",
-            Category::Started => "started",
-            Category::Done => "done",
-            Category::Canceled => "canceled",
-        }
-    }
-
-    pub(crate) fn parse(s: &str) -> Option<Category> {
-        Category::ALL.into_iter().find(|c| c.as_str() == s)
-    }
-
-    /// Done or canceled: the issue is over, and counts as closed for its
-    /// repository.
-    pub(crate) fn closed(self) -> bool {
-        matches!(self, Category::Done | Category::Canceled)
-    }
-}
-
-/// The workflow a new project starts with: name, category, colour.
-pub const DEFAULT_STATES: &[(&str, Category, &str)] = &[
-    ("Backlog", Category::Backlog, "#94a3b8"),
-    ("Todo", Category::Unstarted, "#64748b"),
-    ("In Progress", Category::Started, "#eab308"),
-    ("In Review", Category::Started, "#22c55e"),
-    ("Done", Category::Done, "#6366f1"),
-    ("Canceled", Category::Canceled, "#9ca3af"),
-];
-
-/// Linear's priorities, 0 to 4. Urgent sorts first, none last.
-pub const PRIORITIES: [&str; 5] = ["none", "urgent", "high", "medium", "low"];
-
-/// The rank a priority sorts by: urgent 0, ..., low 3, none 4.
-pub(crate) fn priority_rank(p: i64) -> i64 {
-    if p == 0 {
-        4
-    } else {
-        p - 1
-    }
-}
-
-/// `LOS-12`.
-pub(crate) fn key_of(project_key: &str, number: i64) -> String {
-    format!("{project_key}-{number}")
-}
-
-/// `LOS-12` taken apart, upper-cased: `("LOS", 12)`.
-pub(crate) fn parse_key(s: &str) -> Option<(String, i64)> {
-    let (k, n) = s.trim().rsplit_once('-')?;
-    let k = k.to_ascii_uppercase();
-    if !valid_project_key(&k) {
-        return None;
-    }
-    let n: i64 = n.parse().ok()?;
-    (n > 0).then_some((k, n))
-}
-
-/// Two to six letters or digits, a letter first.
-pub(crate) fn valid_project_key(k: &str) -> bool {
-    (2..=6).contains(&k.len())
-        && k.chars().next().is_some_and(|c| c.is_ascii_uppercase())
-        && k.chars()
-            .all(|c| c.is_ascii_uppercase() || c.is_ascii_digit())
-}
-
 /// Tell LosOS Repos's listeners (a repository's chat room) about an issue
 /// of a repository. An issue with no repository says nothing.
 pub fn announce(store: &super::db::Store, t: &store::Ticket, action: &str, author: &str) {
@@ -294,92 +203,3 @@ pub fn announce(store: &super::db::Store, t: &store::Ticket, action: &str, autho
         Err(e) => tracing::debug!(error = %e, "an issue event was not sent"),
     }
 }
-
-/// What a move from one state to another says: closed, reopened or nothing.
-pub(crate) fn closing(before: Category, after: Category) -> Option<&'static str> {
-    match (before.closed(), after.closed()) {
-        (false, true) => Some("closed"),
-        (true, false) => Some("reopened"),
-        _ => None,
-    }
-}
-
-/// A colour for a label made without one: the usual names get the usual
-/// colours, anything else one of the same eight, the same every time.
-pub(crate) fn label_color(name: &str) -> &'static str {
-    const COLORS: [&str; 8] = [
-        "#d1453b", "#8b5cf6", "#2f7de1", "#c9861a", "#3a9a5b", "#d0508f", "#1c9aa6", "#6b7280",
-    ];
-    let n = name.to_lowercase();
-    let i = match n.as_str() {
-        "bug" | "defect" | "regression" | "broken" => 0,
-        "feature" | "enhancement" | "improvement" => 1,
-        "docs" | "documentation" => 2,
-        "question" | "help" | "help wanted" => 3,
-        "good first issue" | "easy" => 4,
-        "security" => 5,
-        "performance" | "speed" => 6,
-        "chore" | "wontfix" | "duplicate" => 7,
-        _ => {
-            n.bytes()
-                .fold(7u32, |h, b| h.wrapping_mul(31).wrapping_add(u32::from(b)))
-                as usize
-                % COLORS.len()
-        }
-    };
-    COLORS[i]
-}
-
-/// A key for a project of this name: the initials of its words when it
-/// has two or more, its first three letters otherwise, upper case. The
-/// caller makes it unique.
-pub(crate) fn key_for(name: &str) -> String {
-    let mut words: Vec<String> = Vec::new();
-    let mut cur = String::new();
-    let mut prev_lower = false;
-    for ch in name.chars() {
-        if ch.is_ascii_alphanumeric() {
-            // `myProject` is two words.
-            if ch.is_ascii_uppercase() && prev_lower && !cur.is_empty() {
-                words.push(std::mem::take(&mut cur));
-            }
-            prev_lower = ch.is_ascii_lowercase();
-            cur.push(ch.to_ascii_uppercase());
-        } else {
-            prev_lower = false;
-            if !cur.is_empty() {
-                words.push(std::mem::take(&mut cur));
-            }
-        }
-    }
-    if !cur.is_empty() {
-        words.push(cur);
-    }
-    words.retain(|w| w.chars().next().is_some_and(|c| c.is_ascii_alphabetic()));
-    let key: String = if words.len() >= 2 {
-        words
-            .iter()
-            .take(4)
-            .filter_map(|w| w.chars().next())
-            .collect()
-    } else {
-        words
-            .first()
-            .map_or_default(|w| w.chars().take(3).collect())
-    };
-    if valid_project_key(&key) {
-        key
-    } else if key.len() == 1 {
-        format!("{key}X")
-    } else {
-        "ISS".to_string()
-    }
-}
-
-/// `YYYY-MM-DD`, a calendar date and nothing else.
-pub(crate) fn valid_date(s: &str) -> bool {
-    chrono::NaiveDate::parse_from_str(s, "%Y-%m-%d").is_ok() && s.len() == 10
-}
-
-#[cfg(test)]
-mod tests;

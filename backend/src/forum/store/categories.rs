@@ -1,4 +1,5 @@
 use super::{params, Category, Error, Last, OptionalExtension, Person, Result, Store, Text};
+use losos_forum_core::{rights::Rights, text::NewCategory};
 
 impl Store {
     pub(crate) fn categories(&self) -> Result<Vec<Category>> {
@@ -59,26 +60,8 @@ impl Store {
         description: &str,
         kind: &str,
     ) -> Result<Category> {
-        if !who.admin {
-            return Err(Error::Forbidden);
-        }
-        if !Text::slug_ok(slug) {
-            return Err(Error::Invalid(
-                "a short name is lowercase letters, digits and dashes".into(),
-            ));
-        }
-        if !matches!(kind, "topics" | "channel") {
-            return Err(Error::Invalid(
-                "a category holds topics or is a channel".into(),
-            ));
-        }
-        let name = Text::title_ok(name)?;
-        let description = description.trim();
-        if description.chars().count() > 500 {
-            return Err(Error::Invalid(
-                "a description is at most 500 characters".into(),
-            ));
-        }
+        Rights::administer(who)?;
+        let new = NewCategory::check(slug, name, description, kind)?;
         {
             let db = self.db();
             let position: i64 = db.query_row(
@@ -89,7 +72,7 @@ impl Store {
             let done = db.execute(
                 "INSERT INTO categories (slug, name, description, kind, position, created)
                  VALUES (?1, ?2, ?3, ?4, ?5, ?6) ON CONFLICT (slug) DO NOTHING",
-                params![slug, name, description, kind, position, Text::now()],
+                params![slug, new.name, new.description, kind, position, Text::now()],
             )?;
             if done == 0 {
                 return Err(Error::Invalid(format!(

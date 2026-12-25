@@ -1,6 +1,7 @@
 use super::{json, StatusCode};
 use super::{
     web, Caller, Forms, Forum, Frames, Header, HttpRequest, HttpResponse, Requests, Route,
+    SignInName,
 };
 use losos_graph::{Allowance, Answer, Asked, BadSchema, Call, Carried, Carrier, Refused, Schema};
 use std::sync::Arc;
@@ -40,7 +41,7 @@ impl Graph {
         req: HttpRequest,
         body: web::Bytes,
     ) -> HttpResponse {
-        let named = Requests::name_ok(Requests::header(&req, Header::User.name()));
+        let named = SignInName::is_ok(Requests::header(&req, Header::User.name()));
         if body.len() > Most::Visitor as usize && !named {
             return Graph::refuse(StatusCode::UNAUTHORIZED, "sign in to send this much");
         }

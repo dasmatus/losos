@@ -1,20 +1,13 @@
 use super::{
     params, Builtin, Error, Federated, Flavour, Limit, Person, Post, Result, Store, Text, Topic,
 };
+use losos_forum_core::{rights::Rights, text::Words};
 
 impl Store {
     /// Changes a post's words: its author's, or an administrator's.
     pub(crate) fn edit(&self, who: &Person, post: i64, body: &str) -> Result<Post> {
-        let p = self.post(post)?;
-        if p.author != who.name && !who.admin {
-            return Err(Error::Forbidden);
-        }
-        if p.remote.is_some() {
-            return Err(Error::Invalid(
-                "a reply from another server cannot be edited here".into(),
-            ));
-        }
-        let body = Text::body_ok(body, Limit::Body.size())?;
+        Rights::edit(who, &self.post(post)?)?;
+        let body = Words::body(body, Limit::Body.size())?;
         let html = Text::render(body, Flavour::Md)?;
         self.db().execute(
             "UPDATE posts SET body = ?2, html = ?3, edited = ?4 WHERE id = ?1",
@@ -27,28 +20,15 @@ impl Store {
     /// of a topic is the topic, so that removes the topic.
     pub(crate) fn delete_post(&self, who: &Person, post: i64) -> Result<i64> {
         let p = self.post(post)?;
-        if p.author != who.name && !who.admin {
-            return Err(Error::Forbidden);
-        }
+        Rights::change(who, &p.author)?;
         let first: i64 = self.db().query_row(
             "SELECT MIN(id) FROM posts WHERE topic_id = ?1",
             [p.topic],
             |r| r.get(0),
         )?;
         let topic = self.topic(p.topic)?;
-        if first == post
-            && topic
-                .reference
-                .as_deref()
-                .is_none_or(|r| !r.starts_with("channel:"))
-        {
-            self.delete_topic(
-                &Person {
-                    name: who.name.clone(),
-                    admin: true,
-                },
-                p.topic,
-            )?;
+        if Rights::takes_topic(post, first, &topic) {
+            self.delete_topic(&Rights::raised(who), p.topic)?;
         } else {
             self.db()
                 .execute("DELETE FROM posts WHERE id = ?1", [post])?;
@@ -86,12 +66,7 @@ impl Store {
         body: &str,
         remote: Option<Federated<'_>>,
     ) -> Result<(Topic, Post)> {
-        if reference.is_empty() || reference.len() > 300 || reference.chars().any(char::is_control)
-        {
-            return Err(Error::Invalid(
-                "ref is one line of at most 300 bytes".into(),
-            ));
-        }
+        Words::reference(reference)?;
         if let Some(t) = self.topic_by_ref(reference)? {
             let post = self.reply_as(who, t.id, body, remote)?;
             Ok((self.topic(t.id)?, post))
