@@ -1,0 +1,125 @@
+{
+  "backend/documents-core/src/app_source/checked.rs": {
+    "open-field": 2
+  },
+  "backend/documents-core/src/app_source/text.rs": {
+    "open-field": 1
+  },
+  "backend/documents-core/src/contacts/people.rs": {
+    "open-field": 17
+  },
+  "backend/documents-core/src/ical/calendar.rs": {
+    "open-field": 5
+  },
+  "backend/documents-core/src/ical/civil.rs": {
+    "open-field": 3
+  },
+  "backend/documents-core/src/ical/component.rs": {
+    "open-field": 2
+  },
+  "backend/documents-core/src/ical/event.rs": {
+    "open-field": 18
+  },
+  "backend/documents-core/src/ical/fields.rs": {
+    "open-field": 12
+  },
+  "backend/documents-core/src/ical/line.rs": {
+    "open-field": 3
+  },
+  "backend/documents-core/src/ical/own_lines.rs": {
+    "open-field": 5
+  },
+  "backend/documents-core/src/ical/period.rs": {
+    "open-field": 2
+  },
+  "backend/documents-core/src/ical/person.rs": {
+    "open-field": 4
+  },
+  "backend/documents-core/src/ical/piece.rs": {
+    "open-field": 2
+  },
+  "backend/documents-core/src/ical/repeat.rs": {
+    "open-field": 6
+  },
+  "backend/documents-core/src/ical/rule.rs": {
+    "open-field": 8
+  },
+  "backend/documents-core/src/ical/time.rs": {
+    "open-field": 2
+  },
+  "backend/documents-core/src/password_rules/mod.rs": {
+    "open-field": 5
+  },
+  "backend/documents-core/src/password_rules/tally.rs": {
+    "open-field": 1
+  },
+  "backend/documents-core/src/password_rules/words.rs": {
+    "open-field": 1
+  },
+  "backend/documents-core/src/pictures/age.rs": {
+    "open-field": 3
+  },
+  "backend/documents-core/src/pictures/change.rs": {
+    "open-field": 3
+  },
+  "backend/documents-core/src/pictures/settings.rs": {
+    "open-field": 5
+  },
+  "backend/documents-core/src/pins/listing.rs": {
+    "open-field": 5
+  },
+  "backend/documents-core/src/pins/query.rs": {
+    "open-field": 1
+  },
+  "backend/documents-core/src/profiles/crop.rs": {
+    "open-field": 4
+  },
+  "backend/documents-core/src/profiles/details.rs": {
+    "open-field": 3
+  },
+  "backend/documents-core/src/profiles/document.rs": {
+    "open-field": 5
+  },
+  "backend/documents-core/src/profiles/page.rs": {
+    "open-field": 8
+  },
+  "backend/documents-core/src/profiles/profile.rs": {
+    "open-field": 6
+  },
+  "backend/documents-core/src/profiles/stored.rs": {
+    "open-field": 2
+  },
+  "backend/documents-core/src/sent.rs": {
+    "open-field": 1
+  },
+  "backend/documents-core/src/user_apps/data.rs": {
+    "open-field": 3
+  },
+  "backend/documents-core/src/user_apps/draft.rs": {
+    "open-field": 5
+  },
+  "backend/documents-core/src/user_apps/invalid.rs": {
+    "open-field": 1
+  },
+  "backend/documents-core/src/user_apps/name.rs": {
+    "open-field": 1
+  },
+  "backend/documents-core/src/vcard/card.rs": {
+    "open-field": 4
+  },
+  "backend/documents-core/src/vcard/contact.rs": {
+    "open-field": 28
+  },
+  "backend/documents-core/src/vcard/line.rs": {
+    "open-field": 3
+  },
+  "backend/documents-core/src/vcard/quoted_printable.rs": {
+    "open-field": 1
+  },
+  "backend/documents-core/src/vcard/text.rs": {
+    "open-field": 1
+  },
+  "backend/documents-core/src/vcard/write.rs": {
+    "open-field": 4
+  }
+}
