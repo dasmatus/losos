@@ -9,8 +9,8 @@ export function mailListFolders<T = MailHome>(options: AskOptions = {}): Promise
 }
 
 /** A message's HTML, as text: a page shows it only in a sandboxed frame. */
-export function mailReadHtml<T = string>(given: { id: string }, options: AskOptions = {}): Promise<T> {
-  return box.ask("mailReadHtml", "query mailReadHtml($id: String!) { mailReadHtml(id: $id) }", given, options);
+export function mailReadHtml<T = string>(given: { id: string; pictures?: string | null }, options: AskOptions = {}): Promise<T> {
+  return box.ask("mailReadHtml", "query mailReadHtml($id: String!, $pictures: String) { mailReadHtml(id: $id, pictures: $pictures) }", given, options);
 }
 
 /** The whole message as it arrived, headers included. */

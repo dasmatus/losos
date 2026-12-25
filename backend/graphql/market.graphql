@@ -39,8 +39,11 @@ type MarketCheckout {
 "What this box's sales hold for it once the edge has paid out what was ready."
 type MarketReleased {
   available: Boolean!
+  "Minor units, for slots still running."
   held: Float!
+  "Minor units, from slots that are over."
   ready: Float!
+  "Minor units on their way to this box."
   paying: Float!
   "Unix seconds: when the next running slot ends."
   next_at: Float

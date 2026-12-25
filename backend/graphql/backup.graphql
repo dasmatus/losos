@@ -9,7 +9,7 @@ extend type Query {
 }
 
 extend type Mutation {
-  "Sets the bucket backups go to, with its secret key."
+  "Sets the bucket backups go to, with its secret key. It replaces the whole target."
   backupTargetSet(input: BackupTargetInput!): PostBackupTarget! @route(is: "POST /api/backup/target")
   "Forget the backup bucket. The backups in it stay."
   backupTargetForget: BackupTargetForget! @route(is: "DELETE /api/backup/target")
@@ -104,11 +104,14 @@ type PostBackupTarget {
 input BackupTargetInput {
   endpoint: String!
   bucket: String!
+  "The folder in the bucket. Left out, the bucket's top, whatever was set before."
   prefix: String
+  "Left out, none, whatever was set before."
   region: String
   accessKeyId: String!
   "Left out, the stored one stays."
   secretAccessKey: String
+  "standard, glacierInstant, glacier or deepArchive. standard when left out; the others need AWS."
   storageClass: String
 }
 

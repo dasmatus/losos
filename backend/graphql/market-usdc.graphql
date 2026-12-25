@@ -17,6 +17,7 @@ type UsdcChain {
   "`base-sepolia`, `arbitrum-sepolia`, `solana-devnet`, ..."
   network: String!
   name: String!
+  "evm or solana."
   family: String!
   "EVM chain id; null on Solana."
   chain_id: Int
@@ -41,6 +42,7 @@ type CoinAddresses {
 type StablecoinInvoice {
   order_id: String!
   order_id_hash: String!
+  "What the wallet pays, USDC base units (millionths of a dollar)."
   gross: String!
   "The whole fee the escrow or the split sends the treasury, `fee_offset` included."
   fee: String!
@@ -60,6 +62,7 @@ type StablecoinInvoiceChain {
   "`base-sepolia`, `arbitrum-sepolia`, `solana-devnet`, ..."
   network: String!
   name: String!
+  "evm or solana."
   family: String!
   "EVM chain id; null on Solana."
   chain_id: Int
@@ -74,8 +77,11 @@ type StablecoinInvoiceChain {
 }
 
 input MarketListingCreateInput {
+  "storage or compute; vmListingCreate offers machines."
   kind: String!
+  "Minor units of the currency for one GiB-month or vCPU-hour."
   unit_price: Int!
+  "How many GiB-months or vCPU-hours to offer."
   capacity: Int!
 }
 
@@ -85,5 +91,6 @@ input MarketListingCloseInput {
 
 input MarketOrderInput {
   listing_id: String!
+  "In the listing's unit: GiB-months or vCPU-hours."
   quantity: Int!
 }

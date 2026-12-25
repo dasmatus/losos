@@ -9,7 +9,7 @@ extend type Query {
 extend type Mutation {
   """
   Set the sign-in rules for everyone: second factor required, and how many days a password
-  lasts.
+  lasts. Each save replaces both.
   """
   peopleRules(input: LoginRulesInput!): LoginRules! @route(is: "POST /api/people/rules")
   """
@@ -23,10 +23,10 @@ extend type Mutation {
 }
 
 input LoginRulesInput {
-  "Off when left out: send both, since each save replaces the two."
-  twoFactor: Boolean
-  "A password runs out this many days after it was set; 0 never."
-  passwordDays: Int
+  "Everyone needs an authenticator app or a passkey."
+  twoFactor: Boolean!
+  "A password runs out this many days after it was set: 1 to 1200, or 0 for never."
+  passwordDays: Int!
 }
 
 type PasswordRulesKept {
@@ -66,11 +66,21 @@ input RuleInput {
 }
 
 input CheckInput {
+  """
+  length (min), count (of, min), contains (any, times), avoids (any), avoidsName, digitSum
+  (total), month, roman, romanProduct (total), element, elementSum (total), leapYear, moonPhase,
+  ownLength, primeLength or pattern (regex). Give the keys in brackets and no others.
+  """
   kind: String!
+  "1 to 128."
   min: Int
+  "lower, upper, digit or symbol."
   of: String
+  "1 to 50 words, letter case aside."
   any: [String!]
+  "How often the words come up in all: 1 to 128."
   times: Int
+  "1 to 9999."
   total: Int
   regex: String
 }

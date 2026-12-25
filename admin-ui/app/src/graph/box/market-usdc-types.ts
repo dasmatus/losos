@@ -19,6 +19,7 @@ export interface UsdcChain {
   /** `base-sepolia`, `arbitrum-sepolia`, `solana-devnet`, ... */
   network: string;
   name: string;
+  /** evm or solana. */
   family: string;
   /** EVM chain id; null on Solana. */
   chain_id: number | null;
@@ -43,6 +44,7 @@ export interface CoinAddresses {
 export interface StablecoinInvoice {
   order_id: string;
   order_id_hash: string;
+  /** What the wallet pays, USDC base units (millionths of a dollar). */
   gross: string;
   /** The whole fee the escrow or the split sends the treasury, `fee_offset` included. */
   fee: string;
@@ -62,6 +64,7 @@ export interface StablecoinInvoiceChain {
   /** `base-sepolia`, `arbitrum-sepolia`, `solana-devnet`, ... */
   network: string;
   name: string;
+  /** evm or solana. */
   family: string;
   /** EVM chain id; null on Solana. */
   chain_id: number | null;
@@ -76,8 +79,11 @@ export interface StablecoinInvoiceChain {
 }
 
 export interface MarketListingCreateInput {
+  /** storage or compute; vmListingCreate offers machines. */
   kind: string;
+  /** Minor units of the currency for one GiB-month or vCPU-hour. */
   unit_price: number;
+  /** How many GiB-months or vCPU-hours to offer. */
   capacity: number;
 }
 
@@ -87,5 +93,6 @@ export interface MarketListingCloseInput {
 
 export interface MarketOrderInput {
   listing_id: string;
+  /** In the listing's unit: GiB-months or vCPU-hours. */
   quantity: number;
 }

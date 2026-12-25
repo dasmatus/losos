@@ -100,7 +100,8 @@ impl AgentTools {
             };
             let file = GrantFile::from_env();
             let mut grants = file.of(&person.name);
-            for (key, value) in &asked {
+            // A key that is null counts as left out.
+            for (key, value) in asked.iter().filter(|(_, value)| !value.is_null()) {
                 let (Some(on), Some(slot)) = (value.as_bool(), AgentTools::slot(&mut grants, key))
                 else {
                     return err(StatusCode::BAD_REQUEST, &format!("{key} is not a grant"));

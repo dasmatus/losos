@@ -4,6 +4,7 @@ use super::yes;
 use alloc::string::String;
 use alloc::vec::Vec;
 use serde::{Deserialize, Serialize};
+use serde_json::Value;
 
 /// What a condition looks at.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -52,4 +53,20 @@ pub struct Filter {
     pub mark_read: bool,
     #[serde(default)]
     pub flag: bool,
+}
+
+impl Filter {
+    /// Reads a list of them. A key of a filter that is null counts as left
+    /// out, since GraphQL sends the keys with no value that way.
+    ///
+    /// # Errors
+    /// What is wrong with the list.
+    pub fn read_all(mut list: Value) -> serde_json::Result<Vec<Filter>> {
+        for filter in list.as_array_mut().into_iter().flatten() {
+            if let Some(keys) = filter.as_object_mut() {
+                keys.retain(|_, value| !value.is_null());
+            }
+        }
+        serde_json::from_value(list)
+    }
 }

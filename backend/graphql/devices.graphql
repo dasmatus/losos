@@ -16,7 +16,7 @@ extend type Mutation {
   joinedComputerRemove(id: String!): Removed! @route(is: "DELETE /api/devices/directory/{id}")
   "Makes an app password or a token for one of the computers."
   deviceCredential(
-    "cloud or repos."
+    "cloud or repos; anything else is refused."
     kind: String!
     input: DeviceCredentialInput!
   ): DeviceCredential! @route(is: "POST /api/devices/{kind}")
@@ -41,15 +41,18 @@ type SchizoWipe {
 type SchizoDevice {
   id: String!
   name: String!
+  "When it last checked in, Unix seconds."
   seen: Float
+  "When it confirmed the wipe order, Unix seconds."
   wiped: Float
   onion: String
 }
 
 input SchizoInput {
   on: Boolean!
+  "Whether the duress code is armed. Turned off when left out, and the code forgotten."
   full: Boolean
-  "The duress code, needed for the full form."
+  "Needed on every call with full true: the old code is never kept."
   duress: String
 }
 
@@ -73,7 +76,7 @@ type DeviceCredential {
 
 input DeviceBackupsInput {
   device: String!
-  "cloud or repos, for just one."
+  "cloud or repos, for one of them; both when left out."
   only: String
 }
 

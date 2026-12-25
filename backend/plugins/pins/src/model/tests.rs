@@ -127,3 +127,20 @@ fn a_pin_with_a_field_of_its_own_choosing_is_not_a_pin() {
     assert!(parse_pins(&json!({"pins": [{"kind": "link"}]})).is_err());
     assert!(parse_pins(&json!({})).is_err());
 }
+
+#[test]
+fn a_list_read_back_through_graphql_is_taken() {
+    // Its keys of every other kind are null.
+    let mut tile = json!({"kind": "tile", "app": "calendar"});
+    for key in ["release", "id", "path", "folder", "owner", "name", "key"] {
+        tile[key] = json!(null);
+    }
+    let pins = parse_pins(&json!({"pins": [tile]})).unwrap();
+    assert_eq!(
+        pins,
+        [Pin::Tile {
+            app: "calendar".into()
+        }]
+    );
+    assert!(parse_pins(&json!({"pins": [{"kind": "tile", "app": null}]})).is_err());
+}

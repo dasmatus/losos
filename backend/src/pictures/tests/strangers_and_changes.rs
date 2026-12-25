@@ -26,7 +26,7 @@ fn changes_are_read_strictly() {
         }
     );
     assert_eq!(
-        parse_change(&json!({"detailsCheck": false}))
+        parse_change(&json!({"detailsCheck": false, "blur": null}))
             .unwrap()
             .details_check,
         Some(false)

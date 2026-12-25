@@ -3,6 +3,8 @@
 //! loopback as whoever asked. So every section, guest, mute, companion and
 //! audit rule holds for a field as it does for its route.
 
+pub(crate) mod body;
+
 use std::io::ErrorKind;
 
 use losos_graph::{Answer, Call, Carried, Carrier, Payload, Schema};

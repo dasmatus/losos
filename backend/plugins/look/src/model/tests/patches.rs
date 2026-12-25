@@ -107,6 +107,9 @@ fn patches_are_read_strictly() {
             veil: Some(40)
         })
     );
+    let veil = json!({ "background": null, "veil": 40 });
+    assert_eq!(parse_patch(&veil).unwrap().veil, Some(40));
+    assert_eq!(parse_patch(&json!({ "veil": null })), None);
     assert_eq!(parse_patch(&json!({})), None);
     assert_eq!(
         parse_patch(&json!({ "background": { "kind": "upload" } })),

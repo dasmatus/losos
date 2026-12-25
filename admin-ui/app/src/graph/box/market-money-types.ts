@@ -1,14 +1,17 @@
 /* Made by scripts/graph.ts from backend/graphql/market-money.graphql: change that. */
 
 export interface PostMarketPayoutInput {
+  /** The address USDC is paid to. */
   address: string;
   signature: string;
+  /** evm or solana; evm when left out. */
   family?: string | null;
 }
 
 export interface MarketConfirmInput {
   order_id: string;
   tx: string;
+  /** Such as base or solana. Needed on Solana. */
   network?: string | null;
 }
 
@@ -21,11 +24,14 @@ export interface MarketFeesPay {
 
 export interface MarketFeesPayInput {
   tx: string;
+  /** An EVM network; Solana is refused. */
   network?: string | null;
 }
 
 export interface PostMarketCoinKeyInput {
+  /** btc, xmr or zec. */
   coin: string;
+  /** A watch-only key: Bitcoin's extended public key or descriptor, Monero's primary address, or Zcash's unified viewing key. Never a spending key. */
   key: string;
   /** The private view key; Monero needs it. */
   view_key?: string | null;
@@ -33,6 +39,7 @@ export interface PostMarketCoinKeyInput {
 
 export interface MarketCoinPayInput {
   order_id: string;
+  /** btc, xmr or zec. */
   coin: string;
 }
 
@@ -75,6 +82,7 @@ export interface OnrampOrder {
 
 export interface MarketOnrampInput {
   address: string;
+  /** Decimal text with at most two decimals, such as 25.50. */
   euros: string;
 }
 
@@ -83,6 +91,7 @@ export interface MarketOnrampStatusInput {
 }
 
 export interface CoinPayment {
+  /** btc, xmr or zec. */
   coin: string;
   address: string;
   amount: string;
@@ -90,6 +99,7 @@ export interface CoinPayment {
   uri: string;
   /** Unix seconds. The quote holds until then. */
   pay_before: number;
+  /** waiting, seen, underpaid, confirming, paid, late or repricing. */
   state: string;
   paid: string;
   /** What is owed when short: the quote, or the price now when late. */
@@ -123,11 +133,11 @@ export interface MarketEscrow {
 }
 
 export interface MarketPayouts {
-  /** Held for slots still running. */
+  /** Minor units, held for slots still running. */
   held: number;
-  /** From slots that are over: Pay out sends it now. */
+  /** Minor units, from slots that are over: marketRelease sends them now. */
   ready: number;
-  /** On its way to the seller. */
+  /** Minor units on their way to the seller. */
   paying: number;
   /** Unix seconds: when the next running slot ends. */
   next_at: number | null;

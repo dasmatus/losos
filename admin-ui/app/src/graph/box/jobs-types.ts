@@ -52,6 +52,10 @@ export interface JobStartInput {
 }
 
 export interface MarketJobs {
+  /** False while schizo mode is on. A market that is out of reach is an error instead. */
+  available: boolean;
+  /** Schizo mode is on, so the market is off for this box. Absent otherwise. */
+  schizo: boolean | null;
   rules: JobRules | null;
   jobs: Job[] | null;
 }

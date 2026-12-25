@@ -13,7 +13,7 @@ export function recoveryCode<T = GetRecoveryCode>(options: AskOptions = {}): Pro
   return box.ask("recoveryCode", "query recoveryCode { recoveryCode { code minted } }", {}, options);
 }
 
-/** Sets the bucket backups go to, with its secret key. */
+/** Sets the bucket backups go to, with its secret key. It replaces the whole target. */
 export function backupTargetSet<T = PostBackupTarget>(given: { input: BackupTargetInput }, options: AskOptions = {}): Promise<T> {
   return box.ask("backupTargetSet", "mutation backupTargetSet($input: BackupTargetInput!) { backupTargetSet(input: $input) { target { endpoint bucket prefix region accessKeyId hasSecret storageClass bought { order edge } } } }", given, options);
 }

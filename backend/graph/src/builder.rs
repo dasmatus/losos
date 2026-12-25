@@ -3,15 +3,15 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
 
-use async_graphql::dynamic::{self, InputObject, InputValue, Object, Scalar, SchemaBuilder};
-use async_graphql::dynamic::{SchemaError, TypeRef};
-use async_graphql::parser::types::{
-    BaseType, FieldDefinition, InputValueDefinition, Type, TypeKind, TypeSystemDefinition,
-};
+use async_graphql::dynamic::{self, Object, Scalar, SchemaBuilder, SchemaError, TypeRef};
+use async_graphql::parser::types::{FieldDefinition, TypeKind, TypeSystemDefinition};
 use async_graphql::parser::{parse_schema, Error as ParseError};
 use async_graphql::{Positioned, Value as GraphValue};
 
+use crate::declared::Declared;
 use crate::field::{Field, Holds};
+use crate::fit::Fit;
+use crate::inputs::Inputs;
 use crate::Route;
 
 /// Why the schema's text makes no schema.
@@ -27,6 +27,8 @@ pub enum BadSchema {
     Kind(String),
     #[error("{0} is declared twice")]
     Twice(String),
+    #[error("{0} has a default or an argument no call would carry")]
+    Dropped(String),
 }
 
 /// What reading the files gathers.
@@ -34,6 +36,7 @@ pub enum BadSchema {
 pub(crate) struct Builder {
     pub(crate) routes: Vec<(String, Route)>,
     objects: BTreeSet<String>,
+    inputs: Inputs,
 }
 
 impl Builder {
@@ -70,17 +73,21 @@ impl Builder {
             match (declared.kind, root) {
                 (TypeKind::Object(object), Some(fields)) => fields.extend(object.fields),
                 (TypeKind::Object(object), None) => {
+                    Declared::fields(&name, &object.fields, false)?;
                     schema = schema.register(self.object(&name, &object.fields));
                 }
                 (TypeKind::InputObject(input), _) => {
-                    schema = schema.register(Self::input(&name, &input.fields));
+                    Declared::values(&name, &input.fields)?;
+                    schema = schema.register(self.inputs.declare(&name, &input.fields));
                 }
                 _ => return Err(BadSchema::Kind(name)),
             }
         }
         roots.retain(|name, _| writes || *name == "Query");
+        let inputs = Arc::new(std::mem::take(&mut self.inputs));
         for (name, fields) in roots {
-            schema = schema.register(self.root(name, &fields)?);
+            Declared::fields(name, &fields, true)?;
+            schema = schema.register(self.root(name, &fields, &inputs)?);
         }
         Ok(schema)
     }
@@ -90,28 +97,33 @@ impl Builder {
         &mut self,
         name: &str,
         fields: &[Positioned<FieldDefinition>],
+        inputs: &Arc<Inputs>,
     ) -> Result<Object, BadSchema> {
         let mut object = Object::new(name);
         for declared in fields.iter().map(|field| &field.node) {
             let spelled = format!("{name}.{}", declared.name.node);
+            let taken = Inputs::fields(&declared.arguments);
             let route = Self::route(declared)
+                .filter(|route| inputs.fill(route, &taken))
                 .filter(|route| route.reads == (name == "Query"))
                 .ok_or(BadSchema::NoRoute(spelled))?;
             let field_name = declared.name.node.to_string();
             self.routes.push((field_name.clone(), route.clone()));
-            let ty = Self::type_ref(&declared.ty.node);
-            let (field, route) = (
-                Field::new(&field_name, self.holds(&ty), &ty),
-                Arc::new(route),
-            );
+            let ty = Inputs::type_ref(&declared.ty.node);
+            let field = Field::new(&field_name, self.holds(&ty), &ty);
+            let fit = Arc::new(Fit {
+                route,
+                taken,
+                inputs: inputs.clone(),
+            });
             let mut built = dynamic::Field::new(field_name, ty, move |context| {
-                field.answered_by(&route, context)
+                field.answered_by(&fit, context)
             });
             if let Some(text) = &declared.description {
                 built = built.description(text.node.clone());
             }
             for argument in &declared.arguments {
-                built = built.argument(Self::input_value(&argument.node));
+                built = built.argument(Inputs::value(&argument.node));
             }
             object = object.field(built);
         }
@@ -123,7 +135,7 @@ impl Builder {
             .iter()
             .map(|field| &field.node)
             .fold(Object::new(name), |object, declared| {
-                let ty = Self::type_ref(&declared.ty.node);
+                let ty = Inputs::type_ref(&declared.ty.node);
                 let field = Field::new(&declared.name.node, self.holds(&ty), &ty);
                 let built =
                     dynamic::Field::new(declared.name.node.to_string(), ty, move |context| {
@@ -134,21 +146,6 @@ impl Builder {
                     None => built,
                 })
             })
-    }
-
-    fn input(name: &str, fields: &[Positioned<InputValueDefinition>]) -> InputObject {
-        fields.iter().fold(InputObject::new(name), |input, field| {
-            input.field(Self::input_value(&field.node))
-        })
-    }
-
-    fn input_value(declared: &InputValueDefinition) -> InputValue {
-        let ty = Self::type_ref(&declared.ty.node);
-        let value = InputValue::new(declared.name.node.to_string(), ty);
-        match &declared.description {
-            Some(text) => value.description(text.node.clone()),
-            None => value,
-        }
     }
 
     fn route(declared: &FieldDefinition) -> Option<Route> {
@@ -162,11 +159,7 @@ impl Builder {
         };
         let mut route = Route::parse(spelled)?;
         route.reads |= matches!(argument("reads"), Some(GraphValue::Boolean(true)));
-        let filled = route.params().all(|param| {
-            let mut arguments = declared.arguments.iter();
-            arguments.any(|argument| argument.node.name.node == param)
-        });
-        filled.then_some(route)
+        Some(route)
     }
 
     fn holds(&self, ty: &TypeRef) -> Holds {
@@ -174,18 +167,6 @@ impl Builder {
             Holds::Object
         } else {
             Holds::Leaf
-        }
-    }
-
-    fn type_ref(ty: &Type) -> TypeRef {
-        let base = match &ty.base {
-            BaseType::Named(name) => TypeRef::Named(name.to_string().into()),
-            BaseType::List(item) => TypeRef::List(Box::new(Self::type_ref(item))),
-        };
-        if ty.nullable {
-            base
-        } else {
-            TypeRef::NonNull(Box::new(base))
         }
     }
 }

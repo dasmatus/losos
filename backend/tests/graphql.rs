@@ -11,6 +11,8 @@ mod daemon;
 mod listed;
 #[path = "graphql/login.rs"]
 mod login;
+#[path = "graphql/nulls.rs"]
+mod nulls;
 #[path = "graphql/people.rs"]
 mod people;
 #[path = "graphql/terminal.rs"]

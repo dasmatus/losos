@@ -119,7 +119,7 @@ fn drafts_are_read_strictly() {
     assert_eq!(parse_draft(&doc).unwrap().files.len(), 2);
     assert!(parse_draft(&json!({ "name": "x", "files": "<b/>" })).is_none());
     assert!(parse_draft(&json!({ "name": "x", "files": [{ "name": "index.html" }] })).is_none());
-    let doc = json!({ "id": "w4", "name": "Clock", "source": "<b/>" });
+    let doc = json!({ "id": "w4", "name": "Clock", "files": null, "source": "<b/>" });
     assert_eq!(parse_draft(&doc).unwrap().span, Span::Half);
     assert_eq!(parse_draft(&doc).unwrap().id.as_deref(), Some("w4"));
     assert!(parse_draft(&json!({ "name": "Clock" })).is_none());

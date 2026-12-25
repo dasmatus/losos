@@ -121,6 +121,7 @@ export interface MailMessageUpdate {
 export interface MailChangeInput {
   seen?: boolean | null;
   flagged?: boolean | null;
+  /** The id of the folder it moves to. */
   mailbox?: string | null;
 }
 

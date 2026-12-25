@@ -6,6 +6,7 @@ use actix_web::http::StatusCode;
 use actix_web::{web, HttpRequest, HttpResponse};
 
 use super::{audit_outcome, err, gate_at, tag_who, Api};
+use crate::sent::Sent;
 use crate::tag::Assistant;
 
 /// The most bytes a save may carry: a long prompt, escaped, and its lists.
@@ -45,7 +46,7 @@ impl Saving {
     async fn post(
         api: web::Data<Api>,
         req: HttpRequest,
-        body: web::Json<Assistant>,
+        body: web::Json<Sent<Assistant>>,
     ) -> HttpResponse {
         let route = "/api/tag/assistants";
         let who = match gate_at(&api, &req, route, None, true) {
@@ -53,7 +54,7 @@ impl Saving {
             Err(refused) => return *refused,
         };
         let (person, admin) = tag_who(&who);
-        let saving = Saving::of(person, admin, body.into_inner());
+        let saving = Saving::of(person, admin, body.into_inner().0);
         let answer = saving.answer(api.clone()).await;
         audit_outcome(&api, &req, route, &answer, &who);
         answer

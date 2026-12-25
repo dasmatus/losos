@@ -6,6 +6,7 @@ export interface MailFolderCreate {
 
 export interface MailFolderCreateInput {
   name: string;
+  /** The folder it goes into; the top when left out. */
   parentId?: string | null;
 }
 
@@ -14,7 +15,9 @@ export interface MailFolderUpdate {
 }
 
 export interface MailFolderUpdateInput {
+  /** The old name stays when left out. */
   name?: string | null;
+  /** The folder it goes into. Null moves it to the top; left out, it stays where it is. */
   parentId?: string | null;
 }
 
@@ -65,6 +68,8 @@ export interface MailFilterInput {
 }
 
 export interface MailFilterConditionInput {
+  /** from, to (To and Cc) or subject. */
   field: string;
+  /** Text the field contains, letter case aside. */
   value: string;
 }

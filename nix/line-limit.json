@@ -443,7 +443,7 @@
     "backend/src/forge/transport.rs": 690,
     "backend/src/forge/wiki.rs": 659,
     "backend/src/forge/worktrees.rs": 314,
-    "backend/src/http.rs": 7421,
+    "backend/src/http.rs": 7409,
     "backend/src/ical.rs": 2361,
     "backend/src/install_report.rs": 789,
     "backend/src/install_screen.rs": 442,

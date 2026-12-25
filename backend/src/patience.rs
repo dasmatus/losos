@@ -8,8 +8,9 @@ use std::time::Duration;
 pub enum Patience {
     /// Who asks and what they may call, which the box knows at once.
     Brief = 10,
-    /// As long as any other call of lososd to itself.
-    Usual = 120,
+    /// As long as nginx gives any route: growing a disk or the first start
+    /// of Docker takes minutes, and the box carries on after a call is cut.
+    Usual = 600,
     /// A model split across boxes thinks for minutes; nginx gives its route
     /// as long (modules/containers.nix).
     Model = 1200,

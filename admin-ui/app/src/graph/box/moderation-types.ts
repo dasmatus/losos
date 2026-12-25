@@ -8,12 +8,15 @@ export interface ReportCreate {
 }
 
 export interface ReportCreateInput {
+  /** mail, chat, profile, cloud, git, notes, diagrams, office or calls. */
   app: string;
   /** The sign-in name of the person reported, when they are on this box. */
   about?: string | null;
   /** A chat event ID, a mail message's ID, a path. */
   ref: string;
+  /** spam, abuse, sexual, child or other. */
   reason: string;
+  /** Dropped when the reason is child. */
   note?: string | null;
 }
 
@@ -74,6 +77,7 @@ export interface ModerationLogEntry {
 }
 
 export interface ModerationReportInput {
+  /** hide, release (mail that was hidden), dismiss or resolve. */
   action: string;
 }
 
@@ -84,7 +88,7 @@ export interface Muted {
 
 export interface HoldInput {
   name: string;
-  /** Null until lifted. */
+  /** 1 to 527040, a leap year. Left out or null, it lasts until lifted. */
   minutes?: number | null;
   reason?: string | null;
 }

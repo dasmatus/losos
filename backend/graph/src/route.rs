@@ -39,7 +39,9 @@ impl Route {
     pub fn parse(spelled: &str) -> Option<Route> {
         let (method, pattern) = spelled.split_once(' ')?;
         let known = matches!(method, "GET" | "POST" | "PUT" | "PATCH" | "DELETE");
-        (known && pattern.starts_with('/')).then(|| Route {
+        let whole = |segment: &str| !segment.contains(['{', '}']) || Self::param(segment).is_some();
+        let spelled = pattern.starts_with('/') && pattern.split('/').all(whole);
+        (known && spelled).then(|| Route {
             method: method.to_string(),
             pattern: pattern.to_string(),
             reads: method == "GET",
@@ -61,6 +63,12 @@ impl Route {
             Some(name) => (name, true),
             None => (inside, false),
         })
+    }
+
+    /// Whether this argument is the body, not a part of the URL.
+    pub(crate) fn carries(&self, name: &str) -> bool {
+        let filled = self.params().any(|param| param == name);
+        self.method != "GET" && !filled && matches!(name, "input" | "text")
     }
 
     /// The call these arguments make: one named in the path fills it, and

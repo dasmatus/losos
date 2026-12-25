@@ -2,7 +2,11 @@ extend type Query {
   "The person's address and folders in LosOS Mail, and the people on this box to write to."
   mailListFolders: MailHome! @route(is: "GET /api/mail")
   "A message's HTML, as text: a page shows it only in a sandboxed frame."
-  mailReadHtml(id: String!): String! @route(is: "GET /api/mail/messages/{id}/html")
+  mailReadHtml(
+    id: String!
+    "1 lets the pictures in the message load from their own servers; hidden otherwise."
+    pictures: String
+  ): String! @route(is: "GET /api/mail/messages/{id}/html")
   "The whole message as it arrived, headers included."
   mailReadRaw(id: String!): String! @route(is: "GET /api/mail/messages/{id}/raw")
   """
@@ -161,6 +165,7 @@ type MailMessageUpdate {
 input MailChangeInput {
   seen: Boolean
   flagged: Boolean
+  "The id of the folder it moves to."
   mailbox: String
 }
 

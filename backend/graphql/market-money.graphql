@@ -20,17 +20,21 @@ extend type Mutation {
 }
 
 input PostMarketPayoutInput {
+  "The address USDC is paid to."
   address: String!
   signature: String!
+  "evm or solana; evm when left out."
   family: String
 }
 
 input MarketConfirmInput {
   order_id: String!
   tx: String!
+  "Such as base or solana. Needed on Solana."
   network: String
 }
 
+"Amounts are in the currency's minor unit."
 type MarketFeesPay {
   available: Boolean!
   paid: Float!
@@ -40,11 +44,14 @@ type MarketFeesPay {
 
 input MarketFeesPayInput {
   tx: String!
+  "An EVM network; Solana is refused."
   network: String
 }
 
 input PostMarketCoinKeyInput {
+  "btc, xmr or zec."
   coin: String!
+  "A watch-only key: Bitcoin's extended public key or descriptor, Monero's primary address, or Zcash's unified viewing key. Never a spending key."
   key: String!
   "The private view key; Monero needs it."
   view_key: String
@@ -52,6 +59,7 @@ input PostMarketCoinKeyInput {
 
 input MarketCoinPayInput {
   order_id: String!
+  "btc, xmr or zec."
   coin: String!
 }
 
@@ -94,6 +102,7 @@ type OnrampOrder {
 
 input MarketOnrampInput {
   address: String!
+  "Decimal text with at most two decimals, such as 25.50."
   euros: String!
 }
 
@@ -101,7 +110,9 @@ input MarketOnrampStatusInput {
   order_id: String!
 }
 
+"A payment in a coin. Amounts are whole coins as decimal text."
 type CoinPayment {
+  "btc, xmr or zec."
   coin: String!
   address: String!
   amount: String!
@@ -109,6 +120,7 @@ type CoinPayment {
   uri: String!
   "Unix seconds. The quote holds until then."
   pay_before: Float!
+  "waiting, seen, underpaid, confirming, paid, late or repricing."
   state: String!
   paid: String!
   "What is owed when short: the quote, or the price now when late."
@@ -142,11 +154,11 @@ type MarketEscrow {
 }
 
 type MarketPayouts {
-  "Held for slots still running."
+  "Minor units, held for slots still running."
   held: Float!
-  "From slots that are over: Pay out sends it now."
+  "Minor units, from slots that are over: marketRelease sends them now."
   ready: Float!
-  "On its way to the seller."
+  "Minor units on their way to the seller."
   paying: Float!
   "Unix seconds: when the next running slot ends."
   next_at: Float

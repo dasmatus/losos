@@ -47,6 +47,8 @@ fn a_folder_is_renamed_and_moved_but_never_into_itself() {
     update_folder(&mut s, "i", &json!({ "parentId": "h" })).unwrap();
     let into_child = update_folder(&mut s, "h", &json!({ "parentId": "i" })).unwrap_err();
     assert_eq!((into_child.status, into_child.code), (409, Some("loop")));
+    update_folder(&mut s, "i", &json!({ "name": null, "parentId": "h" })).unwrap();
+    assert_eq!(named(&s, "Box").id, "i");
     assert_eq!(
         update_folder(&mut s, "h", &json!({ "parentId": "h" }))
             .unwrap_err()

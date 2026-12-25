@@ -9,6 +9,7 @@ use serde_json::Value;
 
 use super::{one_line, Profile, Profiles};
 use crate::people::{BadDetails, Refused};
+use crate::sent::Sent;
 
 /// How much of each a page takes, in entries or in characters.
 enum Limit {
@@ -122,7 +123,7 @@ impl Words {
 impl PageChange {
     /// Read a change out of a request body, or the sentence saying why not.
     pub(crate) fn parse(body: &Value) -> Result<PageChange, String> {
-        PageChange::deserialize(body).map_err(|why| {
+        Sent::read(body.clone()).map_err(|why| {
             format!(
                 r#"body must be JSON: {{"accolades": [{{"emblem", "title", "note"}}], "words": {{"title", "body"}}, "showcases": ["accolades"|"words"|"forum"|"repos"]}}, every field optional ({why})"#
             )

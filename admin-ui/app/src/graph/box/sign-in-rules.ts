@@ -9,7 +9,7 @@ export function passwordRules<T = PasswordRulesKept>(options: AskOptions = {}): 
   return box.ask("passwordRules", "query passwordRules { passwordRules { rules { label check { kind min of any times total regex } } } }", {}, options);
 }
 
-/** Set the sign-in rules for everyone: second factor required, and how many days a password lasts. */
+/** Set the sign-in rules for everyone: second factor required, and how many days a password lasts. Each save replaces both. */
 export function peopleRules<T = LoginRules>(given: { input: LoginRulesInput }, options: AskOptions = {}): Promise<T> {
   return box.ask("peopleRules", "mutation peopleRules($input: LoginRulesInput!) { peopleRules(input: $input) { twoFactor passwordDays } }", given, options);
 }

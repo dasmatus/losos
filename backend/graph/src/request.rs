@@ -6,6 +6,8 @@ use async_graphql::{Request, Variables};
 use serde::Deserialize;
 use serde_json::Value;
 
+use crate::bulk::Bulk;
+
 /// The request: `{"query", "variables"?, "operationName"?}`, or the same
 /// three in the query string of a GET.
 #[derive(Debug, Clone, Default, Deserialize)]
@@ -76,16 +78,18 @@ impl Asked {
     }
 
     /// The same request, refused when any operation in it is not a query.
-    /// A document that does not parse passes: running it says what is wrong.
+    /// One that does not parse, or is too much to, passes: running it says so.
     /// # Errors
     /// [`Refused::Writes`].
     pub fn read_only(self) -> Result<Asked, Refused> {
-        let writes = async_graphql::parser::parse_query(&self.query).is_ok_and(|document| {
-            document
-                .operations
-                .iter()
-                .any(|(_, operation)| operation.node.ty != OperationType::Query)
-        });
+        let parsed = !Bulk::too_much(&self.query);
+        let writes = parsed
+            && async_graphql::parser::parse_query(&self.query).is_ok_and(|document| {
+                document
+                    .operations
+                    .iter()
+                    .any(|(_, operation)| operation.node.ty != OperationType::Query)
+            });
         if writes {
             return Err(Refused::Writes);
         }

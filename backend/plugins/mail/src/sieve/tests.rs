@@ -31,6 +31,12 @@ fn a_filter_is_read_with_its_defaults() {
         "flag": true,
     }] });
     assert_eq!(parse_filters(&doc, &folders()).unwrap(), vec![filter()]);
+    let mut spelled = doc;
+    for key in ["enabled", "match", "markRead"] {
+        spelled["filters"][0][key] = Value::Null;
+    }
+    let read = parse_filters(&spelled, &folders()).unwrap();
+    assert_eq!(read, vec![filter()]);
 }
 
 #[test]

@@ -53,5 +53,6 @@ export interface OptionsStrayItem {
 }
 
 export interface SiteSettingsSetInput {
+  /** Each name, such as cloud.trashDays, with a Nix literal in a string ('30', 'true'), or null. */
   set: unknown;
 }

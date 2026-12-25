@@ -123,7 +123,7 @@ fn nobody_but_a_person_reaches_the_keys() {
 fn one_seal_per_passkey_and_fresh_starts_over() {
     let mut store = Memory::default();
     let eva = || Call::person("eva");
-    let first = json!({ "seal": Call::seal("box.local") });
+    let first = json!({ "seal": Call::seal("box.local"), "fresh": null });
     let second = Call::seal("box.local");
     let second_iv = second["iv"].clone();
     assert_ne!(first["seal"]["iv"], second["iv"]);

@@ -40,9 +40,11 @@ type Profile {
 }
 
 input AccountProfileUpdateInput {
+  "At most 40 characters. They stay when left out."
   pronouns: String
+  "One line, at most 160 characters. It stays when left out."
   about: String
-  "Null goes back to the colour the name gives."
+  "teal, blue, violet, rose, amber or green. Null goes back to the colour the name gives; left out, it stays."
   accent: String
 }
 
@@ -85,8 +87,9 @@ type OwnWords {
 
 input AccountPageInput {
   accolades: [AccoladeInput!]
+  "Replaces both the title and the body."
   words: OwnWordsInput
-  "The parts the page shows, top to bottom; one left out is hidden."
+  "The parts the page shows: accolades, words, forum and repos, top to bottom; one left out is hidden."
   showcases: [String!]
 }
 
@@ -94,11 +97,14 @@ input AccoladeInput {
   "One emoji, drawn as its medal."
   emblem: String!
   title: String!
+  "Empty when left out."
   note: String
 }
 
 input OwnWordsInput {
+  "Emptied when left out."
   title: String
+  "Plain text. Emptied when left out."
   body: String
 }
 
@@ -114,5 +120,6 @@ type PersonProfileClear {
 
 input PersonProfileClearInput {
   name: String!
+  "picture, banner or accolades. accolades also empties their own words and resets the showcases."
   kind: String!
 }
