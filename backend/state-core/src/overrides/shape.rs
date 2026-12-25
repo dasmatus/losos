@@ -17,6 +17,7 @@ pub enum ShapeError {
     Literal,
     Interpolation,
     Multiline,
+    LineEnd,
 }
 
 impl ShapeError {
@@ -30,6 +31,7 @@ impl ShapeError {
             Self::Literal => "nix config values must be plain literals: true, false, null, a number, a string or a list of strings",
             Self::Interpolation => "nix config must not contain Nix interpolation",
             Self::Multiline => "each nix config assignment must sit on one line",
+            Self::LineEnd => "nix config lines must end in a line feed",
         }
     }
 }
@@ -40,6 +42,14 @@ struct Scan<'a> {
 }
 
 impl Scan<'_> {
+    /// Whether a line ends in anything but a line feed or CR LF.
+    fn has_other_line_end(&self) -> bool {
+        self.text
+            .split('\r')
+            .skip(1)
+            .any(|rest| !rest.starts_with('\n'))
+    }
+
     /// The body without its `#` comments, refusing `/* */` and `''`.
     fn without_comments(&self) -> Result<String, ShapeError> {
         let mut out = String::with_capacity(self.text.len());
@@ -131,7 +141,11 @@ impl Body<'_> {
     /// # Errors
     /// The first way the body strays from that shape.
     pub fn check_shape(&self) -> Result<(), ShapeError> {
-        let code = Scan { text: self.0 }.without_comments()?;
+        let scan = Scan { text: self.0 };
+        if scan.has_other_line_end() {
+            return Err(ShapeError::LineEnd);
+        }
+        let code = scan.without_comments()?;
         let set = Self::strip_header(&code).trim();
         let inner = set
             .strip_prefix('{')

@@ -137,7 +137,7 @@ redirects.
   in" (`backend/sign-in-core/src/lifetime.rs`).
 - **Brute force.** Three wrong passwords within two minutes ban the address
   they came from for five minutes; a name is banned only after thirty, which
-  one address cannot reach (`backend/src/signon/throttle.rs`). A browser the
+  one address cannot reach (`backend/sign-in-core/src/throttle.rs`). A browser the
   person signed in with before (cookie `losos_browser`,
   `backend/src/signon/known_browsers.rs`) has three tries of its own and is
   held to neither ban, so nobody can keep a person out by guessing. lososd's

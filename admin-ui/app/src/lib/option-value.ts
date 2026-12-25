@@ -48,11 +48,11 @@ export function fits(editor: OptionEditor, raw: string): Misfit | null {
       if (!/^-?\d+$/.test(raw)) return { key: "advanced.fit.int" };
       const n = Number(raw);
       const { min, max } = editor;
-      if ((min !== undefined && n < min) || (max !== undefined && n > max)) {
-        if (min !== undefined && max !== undefined) {
+      if ((min != null && n < min) || (max != null && n > max)) {
+        if (min != null && max != null) {
           return { key: "advanced.fit.between", vars: { min, max } };
         }
-        if (min !== undefined) return { key: "advanced.fit.atLeast", vars: { min } };
+        if (min != null) return { key: "advanced.fit.atLeast", vars: { min } };
         return { key: "advanced.fit.atMost", vars: { max: max ?? 0 } };
       }
       return null;

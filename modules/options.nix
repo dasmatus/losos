@@ -2948,7 +2948,7 @@ in
       '';
     };
 
-    # Path of the built owner's handbook (handbook/, built by nix/packages.nix
+    # Path of the built owner's handbook (handbook/, built by handbook/package.nix
     # as losos-handbook with its base set to /handbook/; wired in via
     # modules/defaults.nix). Internal, like admin.ui.
     admin.handbook = lib.mkOption {
