@@ -49,6 +49,7 @@ let
         ../../modules/credentials.nix
         ../../modules/daemon.nix
         ../../modules/config-repo.nix
+        ./patient.nix
       ];
       losos = {
         tpm.enable = false;
@@ -96,5 +97,5 @@ pkgs.testers.runNixOSTest {
         losos.cluster.enable = lib.mkForce false;
       };
   };
-  testScript = builtins.readFile ./swarm-net.py + builtins.readFile ./swarm-net-forged.py;
+  testScript = builtins.readFile ./patient-boot.py + builtins.readFile ./swarm-net.py + builtins.readFile ./swarm-net-forged.py;
 }

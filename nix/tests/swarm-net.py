@@ -76,7 +76,7 @@ def everywhere(count):
 
 
 for node in boxes:
-    node.start()
+    boot(node)
 for node in boxes:
     node.wait_until_succeeds("test -s /etc/credstore.encrypted/admin-token")
     node.wait_for_open_port(8082)
