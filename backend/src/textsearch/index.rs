@@ -1,28 +1,56 @@
-//! The cloud index: one SQLite file with an FTS5 table of the text of the
-//! owner's files, and a table of what each file looked like when it was read.
+//! The cloud index: the text of the owner's files, a table of the words in
+//! it, and what each file looked like when it was read.
 //!
-//! [`Index::sync`] is incremental: it walks the tree, compares each file's
-//! size and modification time with what it recorded, and reads only what
-//! changed. A file that has no text is recorded too, so it is not opened
-//! again until it changes. Each batch of files is one transaction, so a
-//! search sees progress and an interrupted pass loses at most one batch.
+//! [`Index::sync`] is incremental: only a file whose size or modification
+//! time changed is read. A file without text is recorded too, so it is not
+//! opened again until it changes. A pass writes in small transactions, so a
+//! search sees progress and an interrupted pass loses little: the files read
+//! last, or a merge, which starts anew.
+//!
+//! The words are in blocks that are written once and merged later, as FTS5
+//! keeps them, so a change writes a few pages and not one for every word.
+//! Turso's own full-text index is not used: it gives every beginning of a
+//! word the same score, and a search reads all of it into memory.
+
+mod batch;
+mod live;
+mod merge;
+mod pass;
+mod ranking;
+mod schema;
+mod segment;
+mod walk;
 
 use super::{split_marked, Answer, CloudHit};
 use anyhow::Context;
-use rusqlite::{params, Connection, OpenFlags, OptionalExtension};
-use std::collections::{HashMap, HashSet};
+use losos_db::{Connection, Open};
+use losos_search_core::{passage::Passage, words::Wanted};
+use ranking::Ranking;
+use schema::Schema;
 use std::path::Path;
-use std::time::UNIX_EPOCH;
+use std::time::{Duration, Instant};
 
-/// Bumped when the tables change; an index of another version is rebuilt.
-const SCHEMA: i64 = 1;
-/// Files read per transaction.
-const BATCH: usize = 32;
-/// Words of context `snippet()` keeps around a match.
-const SNIPPET_TOKENS: i64 = 14;
+/// How long, in seconds.
+#[derive(Debug, Clone, Copy)]
+enum Patience {
+    /// Opening, and a statement, while another process writes.
+    Lock = 2,
+    /// Looking up in which files the words are.
+    Ranking = 3,
+    /// A search, until it stops reading the files it found. lososd waits 6.
+    Search = 4,
+    /// Reading files in a pass before what they say is written.
+    Batch = 10,
+}
+
+impl Patience {
+    fn time(self) -> Duration {
+        Duration::from_secs(self as u64)
+    }
+}
 
 pub struct Index {
-    conn: Connection,
+    tables: Connection,
 }
 
 /// What a pass did, for the journal.
@@ -35,220 +63,92 @@ pub struct Stats {
 }
 
 impl Index {
-    /// Open the index for writing, creating it, or rebuilding one of another
-    /// schema version.
+    /// Open the index for writing, creating it, or making one of another
+    /// version again.
     /// # Errors
-    /// When SQLite cannot open or make the index.
+    /// When the index cannot be opened or made.
     pub fn open(path: &Path) -> anyhow::Result<Self> {
-        let conn = Connection::open(path).with_context(|| format!("opening {}", path.display()))?;
-        // WAL lets a search read while a pass writes.
-        conn.pragma_update(None, "journal_mode", "WAL")?;
-        conn.pragma_update(None, "synchronous", "NORMAL")?;
-        let version: i64 = conn.pragma_query_value(None, "user_version", |r| r.get(0))?;
-        if version != SCHEMA {
-            conn.execute_batch(
-                "DROP TABLE IF EXISTS files;
-                 DROP TABLE IF EXISTS body;
-                 DROP TABLE IF EXISTS meta;",
-            )?;
+        let index = Self::at(path)?;
+        index.tables.pragma_update("synchronous", "NORMAL")?;
+        if !Schema::fits(&index.tables)? {
+            Schema::make(&index.tables)?;
         }
-        conn.execute_batch(
-            "CREATE TABLE IF NOT EXISTS files (
-                 path  TEXT PRIMARY KEY,
-                 mtime INTEGER NOT NULL,
-                 size  INTEGER NOT NULL,
-                 docid INTEGER
-             ) WITHOUT ROWID;
-             CREATE VIRTUAL TABLE IF NOT EXISTS body USING fts5(
-                 text,
-                 tokenize = 'unicode61 remove_diacritics 2'
-             );
-             CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT NOT NULL);",
-        )?;
-        conn.pragma_update(None, "user_version", SCHEMA)?;
-        Ok(Self { conn })
+        Ok(index)
     }
 
     /// Open an existing index to search it; `None` when there is none yet.
     /// # Errors
-    /// When the index exists but SQLite cannot open it.
+    /// When the index exists but cannot be opened.
     pub fn open_existing(path: &Path) -> anyhow::Result<Option<Self>> {
         if !path.exists() {
             return Ok(None);
         }
-        let conn = Connection::open_with_flags(
-            path,
-            OpenFlags::SQLITE_OPEN_READ_WRITE | OpenFlags::SQLITE_OPEN_NO_MUTEX,
-        )
-        .with_context(|| format!("opening {}", path.display()))?;
-        conn.busy_timeout(std::time::Duration::from_secs(2))?;
-        let version: i64 = conn.pragma_query_value(None, "user_version", |r| r.get(0))?;
-        Ok((version == SCHEMA).then_some(Self { conn }))
+        let index = Self::at(path)?;
+        Ok(Schema::fits(&index.tables)?.then_some(index))
     }
 
-    /// Bring the index up to date with the files under `root`. `text` reads
-    /// one file (its path and size) and says what text it has.
-    /// # Errors
-    /// When SQLite cannot write the index.
-    pub fn sync(
-        &mut self,
-        root: &Path,
-        text: &dyn Fn(&Path, u64) -> Option<String>,
-    ) -> anyhow::Result<Stats> {
-        let mut known: HashMap<String, (i64, i64)> = HashMap::new();
-        {
-            let mut stmt = self.conn.prepare("SELECT path, mtime, size FROM files")?;
-            let rows = stmt.query_map([], |r| Ok((r.get(0)?, (r.get(1)?, r.get(2)?))))?;
-            for row in rows {
-                let (path, stamp) = row?;
-                known.insert(path, stamp);
-            }
-        }
-
-        let mut stats = Stats::default();
-        let mut seen: HashSet<String> = HashSet::new();
-        let mut changed: Vec<(String, i64, i64)> = Vec::new();
-        for entry in walkdir::WalkDir::new(root).follow_links(false).min_depth(1) {
-            let Ok(entry) = entry else { continue };
-            if !entry.file_type().is_file() {
-                continue;
-            }
-            let Ok(rel) = entry.path().strip_prefix(root) else {
-                continue;
-            };
-            let Some(rel) = rel.to_str() else { continue };
-            // Half-finished uploads.
-            if rel.rsplit_once('.').is_some_and(|(_, ext)| ext == "part") {
-                continue;
-            }
-            let Ok(meta) = entry.metadata() else { continue };
-            let mtime = meta
-                .modified()
-                .ok()
-                .and_then(|t| t.duration_since(UNIX_EPOCH).ok())
-                .map_or(0, |d| i64::try_from(d.as_nanos()).unwrap_or(i64::MAX));
-            let size = i64::try_from(meta.len()).unwrap_or(i64::MAX);
-            stats.seen += 1;
-            seen.insert(rel.to_string());
-            if known.get(rel) != Some(&(mtime, size)) {
-                changed.push((rel.to_string(), mtime, size));
-            }
-        }
-
-        for batch in changed.chunks(BATCH) {
-            // Read outside the transaction, so a slow PDF holds no lock.
-            let read: Vec<_> = batch
-                .iter()
-                .map(|(rel, mtime, size)| {
-                    let body = text(&root.join(rel), u64::try_from(*size).unwrap_or(0));
-                    (rel, *mtime, *size, body)
-                })
-                .collect();
-            let tx = self.conn.transaction()?;
-            for (rel, mtime, size, body) in read {
-                drop_body(&tx, rel)?;
-                let docid = match body {
-                    Some(body) => {
-                        tx.execute("INSERT INTO body (text) VALUES (?1)", params![body])?;
-                        stats.with_text += 1;
-                        Some(tx.last_insert_rowid())
-                    }
-                    None => None,
-                };
-                tx.execute(
-                    "INSERT OR REPLACE INTO files (path, mtime, size, docid) VALUES (?1, ?2, ?3, ?4)",
-                    params![rel, mtime, size, docid],
-                )?;
-                stats.read += 1;
-            }
-            tx.commit()?;
-        }
-
-        let gone: Vec<&String> = known.keys().filter(|p| !seen.contains(*p)).collect();
-        if !gone.is_empty() {
-            let tx = self.conn.transaction()?;
-            for rel in gone {
-                drop_body(&tx, rel)?;
-                tx.execute("DELETE FROM files WHERE path = ?1", params![rel])?;
-                stats.removed += 1;
-            }
-            tx.commit()?;
-        }
-        self.conn.execute(
-            "INSERT OR REPLACE INTO meta (key, value) VALUES ('complete', '1')",
-            [],
-        )?;
-        Ok(stats)
+    /// Searches read while a pass writes, each in its own process.
+    fn at(path: &Path) -> anyhow::Result<Self> {
+        let tables = Open::new()
+            .shared()
+            .wait(Patience::Lock.time())
+            .at(path)
+            .with_context(|| format!("opening {}", path.display()))?;
+        Ok(Self { tables })
     }
 
-    /// The files whose text has every one of `terms`, as word prefixes,
-    /// best match first.
+    /// The files whose text has every one of `terms`, as the beginnings of
+    /// words, best match first.
     /// # Errors
-    /// When SQLite cannot read the index.
+    /// When the index cannot be read.
     pub fn search(&self, terms: &[String], limit: usize) -> anyhow::Result<Answer<CloudHit>> {
-        let partial = self
-            .conn
-            .query_row("SELECT value FROM meta WHERE key = 'complete'", [], |r| {
-                r.get::<_, String>(0)
-            })
-            .optional()?
-            .is_none();
-        let Some(query) = fts_query(terms) else {
-            return Ok(Answer {
-                hits: Vec::new(),
-                partial,
-            });
+        // One transaction, so that a merge does not take a segment away.
+        self.tables.execute_batch("BEGIN")?;
+        let answer = self.look(terms, limit);
+        let ended = self.tables.execute_batch("ROLLBACK");
+        let answer = answer?;
+        ended?;
+        Ok(answer)
+    }
+
+    fn look(&self, terms: &[String], limit: usize) -> anyhow::Result<Answer<CloudHit>> {
+        let started = Instant::now();
+        let until = started + Patience::Search.time();
+        let wanted = Wanted::from_terms(terms);
+        let (files, whole) = Ranking::best(&self.tables, &wanted, started)?;
+        let complete = "SELECT value FROM meta WHERE key = 'complete'";
+        let mut answer = Answer {
+            hits: Vec::new(),
+            partial: !whole || !self.tables.prepare(complete)?.exists([])?,
         };
-        let mut stmt = self.conn.prepare_cached(
-            "SELECT f.path, snippet(body, 0, char(2), char(3), '…', ?3)
-             FROM body JOIN files f ON f.docid = body.rowid
-             WHERE body MATCH ?1
-             ORDER BY rank
-             LIMIT ?2",
-        )?;
-        let hits = stmt
-            .query_map(
-                params![query, i64::try_from(limit).unwrap_or(20), SNIPPET_TOKENS],
-                |r| {
-                    Ok(CloudHit {
-                        path: r.get(0)?,
-                        snippet: split_marked(&squash(&r.get::<_, String>(1)?)),
-                    })
-                },
-            )?
-            .collect::<Result<Vec<_>, _>>()?;
-        Ok(Answer { hits, partial })
+        let mut text = self
+            .tables
+            .prepare("SELECT path, text FROM texts WHERE id = ?1")?;
+        for file in files {
+            if answer.hits.len() == limit {
+                break;
+            }
+            let (path, text): (String, String) =
+                text.query_row([file], |row| Ok((row.get(0)?, row.get(1)?)))?;
+            // The words of `tax_due` may stand apart in the file.
+            if let Some(passage) = Passage::find(&text, &wanted, || Instant::now() > until) {
+                answer.hits.push(CloudHit {
+                    path,
+                    snippet: split_marked(&Self::squash(&passage.marked())),
+                });
+            }
+            if Instant::now() > until {
+                answer.partial = true;
+                break;
+            }
+        }
+        Ok(answer)
     }
-}
 
-fn drop_body(tx: &rusqlite::Transaction<'_>, rel: &str) -> rusqlite::Result<()> {
-    let old: Option<Option<i64>> = tx
-        .query_row(
-            "SELECT docid FROM files WHERE path = ?1",
-            params![rel],
-            |r| r.get(0),
-        )
-        .optional()?;
-    if let Some(Some(docid)) = old {
-        tx.execute("DELETE FROM body WHERE rowid = ?1", params![docid])?;
+    /// Line breaks and runs of spaces in a snippet as one space.
+    fn squash(text: &str) -> String {
+        text.split_whitespace().collect::<Vec<_>>().join(" ")
     }
-    Ok(())
-}
-
-/// The FTS5 query for `terms`: each one a quoted prefix, all required.
-/// Quoting makes every character literal, so nothing typed is FTS5 syntax.
-fn fts_query(terms: &[String]) -> Option<String> {
-    let parts: Vec<String> = terms
-        .iter()
-        .filter(|t| t.chars().any(char::is_alphanumeric))
-        .map(|t| format!("\"{}\"*", t.replace('"', "\"\"")))
-        .collect();
-    (!parts.is_empty()).then(|| parts.join(" AND "))
-}
-
-/// Line breaks and runs of spaces in a snippet as one space.
-fn squash(text: &str) -> String {
-    text.split_whitespace().collect::<Vec<_>>().join(" ")
 }
 
 #[cfg(test)]

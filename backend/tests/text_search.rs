@@ -147,7 +147,7 @@ fn text_in_cloud_files_and_git_repositories_reaches_the_palette() {
     )
     .unwrap();
     std::fs::write(files.join("list.txt"), "milk, bread").unwrap();
-    let db = d.join("index.sqlite");
+    let db = d.join("index.db");
     let status = Command::new(SEARCH)
         .args(["index", "--root"])
         .arg(&files)
