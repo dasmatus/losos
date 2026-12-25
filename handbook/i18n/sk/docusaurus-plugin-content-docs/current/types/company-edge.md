@@ -139,8 +139,9 @@ každých pár minút, kým je v kancelárskej sieti, načíta zo zariadenia zoz
 ľudí a zamkne účty ľudí, ktorých tu odstránite alebo vypnete. Číta mená,
 e-mailové adresy, skupiny a kto je vypnutý, nikdy heslo.
 
-Počítač odpojíte tak, že ho zo zariadenia odstránite cez `DELETE
-/api/devices/directory/<id>`; `GET /api/devices/directory` ich vypíše. Účty,
+Počítač odpojíte tak, že ho zo zariadenia odstránite mutáciou
+`joinedComputerRemove(id: "…")` v [API zariadenia](../reference/api.md). Dopyt
+`joinedComputers` vypíše počítače aj s ich `id`. Účty,
 ktoré už na počítači sú, zostanú a ďalej sa prihlasujú aj offline. Stranu
 počítača opisuje stránka
 [Company accounts](https://losos-project.github.io/desktop/company) v

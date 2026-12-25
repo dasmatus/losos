@@ -150,26 +150,36 @@ auch wenn sein Tag inzwischen ein anderes meint.
 
 ## Eine installieren
 
-`POST /api/apps/compose` nimmt die Datei und die Dateien daneben:
+Schicke die Datei und die Dateien daneben mit der Mutation `appInstallCompose` an
+[die API der Box](../reference/api.md). Der erste Block ist die Abfrage, der
+zweite sind ihre `variables`:
+
+```graphql
+mutation Install($input: ComposeAppInput!) {
+  appInstallCompose(input: $input) { release phase }
+}
+```
 
 ```json
 {
-  "release": "board",
-  "title": "Board",
-  "compose": "x-losos:\n  port: 8080\nservices: ...",
-  "files": { "site/nginx.conf": "...", "site/index.html": "..." }
+  "input": {
+    "release": "board",
+    "title": "Board",
+    "compose": "x-losos:\n  port: 8080\nservices: ...",
+    "files": { "site/nginx.conf": "...", "site/index.html": "..." }
+  }
 }
 ```
 
 `release` benennt die App und ihren Datenordner: ein Kleinbuchstabe, dann
 bis zu 39 Kleinbuchstaben, Ziffern oder Bindestriche. Die Dateien sind
 Text, höchstens 500 und zusammen 4 MiB. Die Antwort ist der Eintrag der App
-mit `phase: "installing"`; `GET /api/apps` zeigt sie danach als `running`
+mit `phase: "installing"`; die Abfrage `appsList` zeigt sie danach als `running`
 oder `failed`, mit dem Grund. Derselbe Name noch einmal ersetzt die App und
 behält ihre Daten und ihren Port.
 
 Die App bekommt einen Port aus `losos.apps.ports`, nur aus dem lokalen Netz
-erreichbar. **Entfernen** im Bereich **Store** oder `POST /api/apps/remove`
+erreichbar. **Entfernen** im Bereich **Store** oder die Mutation `appRemove`
 hält sie an und schließt den Port. Der Datenordner bleibt.
 
 ## Die eigenen Apps der Box

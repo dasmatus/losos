@@ -151,13 +151,13 @@ Büronetz ist, die Liste der Leute von der Box und sperrt die Konten der
 Leute, die du hier entfernst oder deaktivierst. Er liest Namen,
 E-Mail-Adressen, Gruppen und wer deaktiviert ist, nie ein Passwort.
 
-Einen Rechner nimmst du heraus, indem du ihn mit `DELETE
-/api/devices/directory/<id>` von der Box entfernen; `GET
-/api/devices/directory` listet sie auf. Die Konten, die schon auf dem Rechner
-sind, bleiben und melden sich weiter offline an. Die Seite des Rechners
-beschreibt
-[Company accounts](https://losos-project.github.io/desktop/company) in der
-Dokumentation von LosOS Desktop.
+Einen Rechner nimmst du heraus, indem du ihn mit der Mutation
+`joinedComputerRemove(id: "…")` der [API der Box](../reference/api.md)
+entfernst. Die Abfrage `joinedComputers` listet die Rechner mit ihrer `id` auf.
+Die Konten, die schon auf dem Rechner sind, bleiben und melden sich weiter
+offline an. Die Seite des Rechners beschreibt [Company
+accounts](https://losos-project.github.io/desktop/company) in der Dokumentation
+von LosOS Desktop.
 
 ## Für wen das ist \{#who-this-is-for}
 

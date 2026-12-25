@@ -146,25 +146,35 @@ vždy spustí obraz, ktorý bežal predtým, aj keď sa jeho značka posunula.
 
 ## Inštalácia
 
-`POST /api/apps/compose` prijme súbor a súbory vedľa neho:
+Súbor aj súbory vedľa neho pošlite na [API zariadenia](../reference/api.md)
+mutáciou `appInstallCompose`. Prvý blok je dopyt, druhý sú jeho
+`variables`:
+
+```graphql
+mutation Install($input: ComposeAppInput!) {
+  appInstallCompose(input: $input) { release phase }
+}
+```
 
 ```json
 {
-  "release": "board",
-  "title": "Board",
-  "compose": "x-losos:\n  port: 8080\nservices: ...",
-  "files": { "site/nginx.conf": "...", "site/index.html": "..." }
+  "input": {
+    "release": "board",
+    "title": "Board",
+    "compose": "x-losos:\n  port: 8080\nservices: ...",
+    "files": { "site/nginx.conf": "...", "site/index.html": "..." }
+  }
 }
 ```
 
 `release` pomenuje aplikáciu a jej priečinok s dátami: malé písmeno, potom
 najviac 39 malých písmen, číslic alebo pomlčiek. Súbory sú text, najviac
 500 a spolu 4 MiB. Odpoveďou je záznam aplikácie s `phase: "installing"`;
-`GET /api/apps` ju ukáže ako `running` alebo `failed`, s dôvodom. Poslanie
+dopyt `appsList` ju ukáže ako `running` alebo `failed`, s dôvodom. Poslanie
 toho istého názvu znova aplikáciu nahradí a zachová jej dáta aj port.
 
 Aplikácia dostane port z `losos.apps.ports`, dostupný iba z lokálnej siete.
-**Odstrániť** na paneli **Obchod** alebo `POST /api/apps/remove` ju
+**Odstrániť** na paneli **Obchod** alebo mutácia `appRemove` ju
 zastaví a port zatvorí. Priečinok s dátami zostane.
 
 ## Vlastné aplikácie zariadenia

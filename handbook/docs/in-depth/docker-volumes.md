@@ -100,7 +100,8 @@ space adds room, because one volume cannot be on both. A new volume always has
 a copy on the box it is made on, even if that box does not share its storage.
 
 A volume shows how many of its copies have everything that was saved. An
-administrator can read the same figures as JSON from `GET /api/hive/storage`.
+administrator can read the same figures from the field `hiveStorage` of
+[the box's API](../reference/api.md).
 Each box counts the boxes it is paired with, so all of them give the same
 answer when each is paired with all the others and shares its storage.
 

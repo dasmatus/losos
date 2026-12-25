@@ -108,10 +108,10 @@ auf beiden liegen kann. Ein neues Volume hat immer eine Kopie auf der Box, auf
 der es angelegt wird, auch wenn sie ihren Speicher nicht teilt.
 
 Ein Volume zeigt, wie viele seiner Kopien alles haben, was gespeichert wurde.
-Administratoren können dieselben Zahlen als JSON abrufen, über
-`GET /api/hive/storage`. Jede Box zählt die Boxen, mit denen sie gekoppelt
-ist. Alle antworten also gleich, wenn jede mit allen anderen gekoppelt ist und
-ihren Speicher teilt.
+Administratoren lesen dieselben Zahlen im Feld `hiveStorage` der
+[API der Box](../reference/api.md). Jede Box zählt die Boxen, mit denen sie
+gekoppelt ist. Alle antworten also gleich, wenn jede mit allen anderen
+gekoppelt ist und ihren Speicher teilt.
 
 ## Einen Dienst aktualisieren
 

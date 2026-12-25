@@ -6,6 +6,13 @@ use std::sync::Arc;
 
 use async_graphql::{Context, Error, PathSegment, Response, ServerError};
 
+/// How much a response says went wrong.
+enum Limit {
+    /// Errors in one response. Every place where fragments overlap may be
+    /// one, and that is far more than the fields a request may ask for.
+    Errors = 100,
+}
+
 /// The path of a field, carried on its error until the response is whole.
 pub(crate) struct Place(Vec<PathSegment>);
 
@@ -22,8 +29,9 @@ impl Place {
         error
     }
 
-    /// Gives every marked error its path.
+    /// Keeps the first errors, and gives every marked one its path.
     pub(crate) fn settle(mut response: Response) -> Response {
+        response.errors.truncate(Limit::Errors as usize);
         for error in &mut response.errors {
             let marked = error.source::<Place>().map(|place| place.0.clone());
             error.path = marked.unwrap_or_else(|| std::mem::take(&mut error.path));

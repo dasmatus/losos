@@ -44,9 +44,9 @@ eigenen Dienste niemals offline nehmen. Halte sie getrennt.
 :::
 
 Eine Box kann im LAN ohne Edge-Gateway einen Swarm starten oder ihm beitreten,
-über **Einstellungen → Mesh → Docker Swarm** oder die `/api/swarm`-Routen von
-lososd (`GET /api/swarm`, `POST /api/swarm/init`, `/api/swarm/join` und
-`/api/swarm/leave`). Eine edge-verbundene Box holt stattdessen ihr
+über **Einstellungen → Mesh → Docker Swarm** oder die
+[API der Box](../reference/api.md) (`swarmStatus`, `swarmStart`, `swarmJoin` und
+`swarmLeave`). Eine edge-verbundene Box holt stattdessen ihr
 Worker-Join-Token vom Registrar der Edge und tritt dem Manager unter
 `losos.cluster.serverAddr` über `losos-mesh-join` bei.
 

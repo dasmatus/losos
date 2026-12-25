@@ -171,9 +171,9 @@ these ports, only once it starts or joins a Swarm. The box's firewall still
 decides which published ports the LAN reaches.
 
 A box can start or join a Swarm on its LAN without an edge gateway, from
-**Settings → Mesh → Docker Swarm** or lososd's `/api/swarm` routes:
-`GET /api/swarm` reports the status and nodes, and `POST /api/swarm/init`,
-`/api/swarm/join` and `/api/swarm/leave` start, join or leave a Swarm. An
+**Settings → Mesh → Docker Swarm** or [the box's API](../reference/api.md):
+the query `swarmStatus` reports the status and nodes, and the mutations
+`swarmStart`, `swarmJoin` and `swarmLeave` start, join or leave a Swarm. An
 edge-connected box instead fetches its worker join token from the edge
 registrar and joins the manager named by `losos.cluster.serverAddr` through
 `losos-mesh-join`.
@@ -209,7 +209,7 @@ that did not come through the device.
 Names need nothing more: `web` is a service's address and `tasks.web` are the
 addresses of its tasks, on every box with a container on that network.
 
-`GET /api/swarm/net` shows what the plugin sees: each daemon's overlay
+The API's query `swarmNetworks` shows what the plugin sees: each daemon's overlay
 networks, the boxes on each, the boxes the encrypted path reaches and any it
 still waits for.
 
