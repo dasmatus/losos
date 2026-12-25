@@ -78,7 +78,7 @@ pub async fn run(opts: AnnounceOpts) -> Result<()> {
     let mut healthy = false;
 
     loop {
-        let pass = read_pass(opts.relay_pass_file.as_deref()).await;
+        let pass = read_pass(opts.relay_pass_file().as_deref()).await;
         if !registered && announcer.register(pass.as_deref()).await {
             registered = true;
             healthy = true;
@@ -104,7 +104,7 @@ pub async fn run(opts: AnnounceOpts) -> Result<()> {
         // on the same fixed period — they stayed in lockstep, re-converging as
         // one thundering herd the moment the edge came back.
         let sleep = if healthy {
-            opts.heartbeat_interval
+            opts.heartbeat_interval()
         } else {
             jitter(backoff)
         };

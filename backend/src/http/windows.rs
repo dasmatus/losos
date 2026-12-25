@@ -7,7 +7,7 @@ use actix_web::{web, HttpRequest, HttpResponse};
 use serde::Deserialize;
 use serde_json::json;
 
-use super::{err, error_response, guarded_as, guesses::Guesses, Api, Routes};
+use super::{err, error_response, guesses::Guesses, Api, Guard, Routes};
 
 /// What `POST /api/windows` takes.
 #[derive(Deserialize)]
@@ -43,9 +43,9 @@ impl Routes {
             Ok(None) => HttpResponse::Ok().json(json!({ "on": false })),
             Ok(Some(status)) => HttpResponse::Ok().json(json!({
                 "on": true,
-                "ready": status.ready,
-                "held": status.held,
-                "share": status.share,
+                "ready": status.ready(),
+                "held": status.held(),
+                "share": status.share(),
                 "host": host.trim(),
             })),
             Err(e) => error_response(&e),
@@ -56,9 +56,9 @@ impl Routes {
     /// whether Windows takes the caller's LosOS password yet.
     async fn get_windows(api: web::Data<Api>, req: HttpRequest) -> HttpResponse {
         ready(()).await;
-        guarded_as(&api, &req, "/api/windows", false, |who| {
+        Guard::guarded_as(&api, &req, "/api/windows", false, |who| {
             match who.person() {
-                Some(person) => Self::windows_answer(&api, &person.name),
+                Some(person) => Self::windows_answer(&api, person.name()),
                 None => HttpResponse::Ok().json(json!({ "on": api.people.windows_on() })),
             }
         })
@@ -73,7 +73,7 @@ impl Routes {
         typed: Option<web::Json<Typed>>,
     ) -> HttpResponse {
         ready(()).await;
-        guarded_as(&api, &req, "/api/windows", true, |who| {
+        Guard::guarded_as(&api, &req, "/api/windows", true, |who| {
             let Some(person) = who.person() else {
                 return err(
                     StatusCode::CONFLICT,
@@ -89,7 +89,7 @@ impl Routes {
                     r#"body must be JSON: {"password": "..."}"#,
                 );
             };
-            Self::learn_password(&api, &person.name, &typed.password)
+            Self::learn_password(&api, person.name(), &typed.password)
         })
     }
 

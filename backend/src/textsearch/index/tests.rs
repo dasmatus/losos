@@ -6,7 +6,7 @@ fn read(path: &Path, _size: u64) -> Option<String> {
 }
 
 fn terms(q: &str) -> Vec<String> {
-    crate::textsearch::terms(q)
+    crate::textsearch::Marks::terms(q)
 }
 
 #[test]

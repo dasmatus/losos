@@ -1,21 +1,21 @@
 use super::*;
 
 fn waiting(id: &str) -> Upload {
-    Upload {
-        id: id.to_string(),
-        owner: "buyer-box".to_string(),
-        name: "mine".to_string(),
-        ticket: Some("cd".repeat(32)),
-        token: "ab".repeat(32),
-        created_at: 0,
-        size: None,
-        virtual_size: None,
-        efi: true,
-    }
+    Upload::build()
+        .id(id.to_string())
+        .owner("buyer-box".to_string())
+        .name("mine".to_string())
+        .ticket(Some("cd".repeat(32)))
+        .token("ab".repeat(32))
+        .created_at(0)
+        .size(None)
+        .virtual_size(None)
+        .efi(true)
+        .done()
 }
 
 fn keep(state: &mut MarketState, upload: &Upload) {
-    state.uploads.insert(upload.id.clone(), upload.clone());
+    state.uploads.insert(upload.id().clone(), upload.clone());
 }
 
 #[test]
@@ -24,7 +24,7 @@ fn an_upload_goes_once_its_ticket_lapses_and_a_stored_one_stays() {
     let mut state = MarketState::default();
     keep(&mut state, &waiting("upl_1"));
     let mut stored = waiting("upl_2");
-    stored.size = Some(1);
+    stored.set_size(Some(1));
     keep(&mut state, &stored);
     assert_eq!(arriving.sweep(&mut state, 10), Vec::<String>::new());
     let lapsed = crate::vms::UPLOAD_TICKET_SECS;

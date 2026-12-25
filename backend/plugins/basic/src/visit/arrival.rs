@@ -22,20 +22,20 @@ pub(super) enum Arrival {
 impl Arrival {
     pub(super) fn of(host: &mut dyn Host, cookies: &Cookies, ctx: &mut Ctx) -> Option<Arrival> {
         if let Some((progress, how)) = cookies
-            .setup
+            .setup()
             .as_ref()
-            .and_then(|progress| Some((progress, progress.signed?)))
+            .and_then(|progress| Some((progress, progress.signed()?)))
         {
-            ctx.assets.styles.extend(Scene::sheet(host));
+            ctx.assets_mut().styles_mut().extend(Scene::sheet(host));
             // A picture of the desktop: nothing in it asks again.
-            ctx.refresh = None;
+            ctx.set_refresh(None);
             return Some(Arrival::Preview {
                 progress: progress.clone(),
                 how,
                 no_tpm: Scene::runs_without_tpm(host.get("/api/options").as_ref()),
             });
         }
-        (cookies.flash.as_deref() == Some("home")).then_some(Arrival::Home)
+        (cookies.flash().as_deref() == Some("home")).then_some(Arrival::Home)
     }
 
     pub(super) fn page(&self, ctx: &Ctx, title: &str, main: Html) -> Html {
@@ -57,7 +57,7 @@ impl Arrival {
                     .class("h-dvh overflow-hidden")
                     .flag("inert", true),
             )
-            .with(Scene::dock(&ctx.m, progress, *how, *no_tpm)),
+            .with(Scene::dock(ctx.m(), progress, *how, *no_tpm)),
         };
         frame.document(&body)
     }

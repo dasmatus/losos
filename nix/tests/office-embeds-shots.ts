@@ -18,8 +18,11 @@ enum File {
 const { chromium } = await import(Bun.env.PLAYWRIGHT_CORE ?? "playwright-core");
 
 class Shots {
-  n = 0;
-  constructor(readonly out: string) {
+  #n = 0;
+  readonly #out: string;
+  get out() { return this.#out; }
+  constructor(out: string) {
+    this.#out = out;
     Bun.spawnSync(["mkdir", "-p", out]);
   }
 
@@ -30,8 +33,8 @@ class Shots {
       document.documentElement.style.caretColor = "transparent";
     });
     await p.waitForTimeout(600);
-    this.n += 1;
-    const file = `${this.out}/${String(this.n).padStart(2, "0")}-${slug}.png`;
+    this.#n += 1;
+    const file = `${this.#out}/${String(this.#n).padStart(2, "0")}-${slug}.png`;
     await p.screenshot({ path: file, timeout: 300_000 });
     console.log(file);
   }

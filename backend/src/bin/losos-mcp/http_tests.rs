@@ -43,7 +43,7 @@ fn offered(me: &Value) -> Vec<String> {
         Some(FakeBox::field("whoami", me)),
         Some(listed(&["tag_area", "tag_ask_stop"])),
     ];
-    let list = Server::new(FakeBox::start(answers).graph).list();
+    let list = Server::new(FakeBox::start(answers).into_graph()).list();
     let tools = list["tools"].as_array().unwrap();
     let names = tools.iter().map(|tool| tool["name"].as_str().unwrap());
     names.map(str::to_string).collect()
@@ -52,20 +52,20 @@ fn offered(me: &Value) -> Vec<String> {
 #[test]
 fn a_read_asks_the_field_as_the_tokens_person() {
     let fake = FakeBox::start(vec![Some(FakeBox::field("search", &json!({ "hits": [] })))]);
-    let result = call(fake.graph.clone(), "cloud_search", &json!({ "q": "tax" }));
+    let result = call(fake.graph().clone(), "cloud_search", &json!({ "q": "tax" }));
     assert_eq!(result["isError"], false);
     let envelope = envelope(&result);
     assert_eq!(envelope["answer"], json!({ "hits": [] }));
     assert_eq!(envelope["validation"]["status"], "read");
     let asked = fake.asked();
-    let head = &asked[0].head;
+    let head = asked[0].head();
     assert!(head.starts_with("POST /api/graphql "), "{head}");
     assert!(
         head.contains("Authorization: Bearer ada-token\r\n"),
         "{head}"
     );
     assert!(!head.contains("X-Losos-Confirm"), "{head}");
-    assert_eq!(asked[0].body["variables"], json!({ "q": "tax" }));
+    assert_eq!(asked[0].body()["variables"], json!({ "q": "tax" }));
 }
 
 #[test]
@@ -73,14 +73,14 @@ fn a_destructive_call_carries_its_confirmation() {
     let done = FakeBox::field("tagAskStop", &json!({ "ok": true }));
     let fake = FakeBox::start(vec![Some(listed(&["tag_ask_stop"])), Some(done)]);
     let args = json!({ "id": "a1", "confirm": "tag_ask_stop" });
-    let result = call(fake.graph.clone(), "tag_ask_stop", &args);
+    let result = call(fake.graph().clone(), "tag_ask_stop", &args);
     assert_eq!(result["isError"], false, "{result}");
     assert_eq!(envelope(&result)["validation"]["status"], "written");
     let asked = fake.asked();
-    let head = &asked[1].head;
+    let head = asked[1].head();
     assert!(head.contains("X-Losos-Confirm: tag_ask_stop\r\n"), "{head}");
-    assert_eq!(asked[1].body["variables"], json!({ "id": "a1" }));
-    let query = asked[1].body["query"].as_str().unwrap();
+    assert_eq!(asked[1].body()["variables"], json!({ "id": "a1" }));
+    let query = asked[1].body()["query"].as_str().unwrap();
     assert!(query.contains("tagAskStop"), "{query}");
 }
 
@@ -94,7 +94,7 @@ fn a_refusal_is_an_error_with_the_boxs_words() {
         Some((200, refusal.clone())),
     ]);
     let args = json!({ "id": "a1", "confirm": "tag_ask_stop" });
-    let result = call(fake.graph, "tag_ask_stop", &args);
+    let result = call(fake.into_graph(), "tag_ask_stop", &args);
     assert_eq!(result["isError"], true);
     let validation = envelope(&result)["validation"].take();
     assert_eq!(validation["status"], "failed");
@@ -103,7 +103,7 @@ fn a_refusal_is_an_error_with_the_boxs_words() {
     assert!(validation.get("document").is_none(), "{validation}");
 
     let fake = FakeBox::start(vec![Some((200, refusal))]);
-    let result = call(fake.graph, "me", &json!({}));
+    let result = call(fake.into_graph(), "me", &json!({}));
     assert_eq!(result["isError"], true);
     assert_eq!(envelope(&result)["validation"]["error"], "not yours");
 }
@@ -111,7 +111,11 @@ fn a_refusal_is_an_error_with_the_boxs_words() {
 #[test]
 fn an_expired_token_is_named_and_not_a_missing_tool() {
     let expired = Some((401, json!({ "error": "sign in again" })));
-    let result = call(FakeBox::start(vec![expired]).graph, "mail_send", &json!({}));
+    let result = call(
+        FakeBox::start(vec![expired]).into_graph(),
+        "mail_send",
+        &json!({}),
+    );
     assert_eq!(result["isError"], true);
     assert_eq!(text(&result), "sign in again");
 }
@@ -120,11 +124,11 @@ fn an_expired_token_is_named_and_not_a_missing_tool() {
 fn a_write_cut_off_says_to_check_first() {
     let fake = FakeBox::start(vec![None, None]);
     let asked = json!({ "question": "why?" });
-    let result = call(fake.graph.clone(), "tag_ask", &asked);
+    let result = call(fake.graph().clone(), "tag_ask", &asked);
     assert_eq!(result["isError"], true);
     let error = envelope(&result)["validation"]["error"].to_string();
     assert!(error.contains("check before trying again"), "{error}");
-    let read = envelope(&call(fake.graph, "tag_view", &json!({})));
+    let read = envelope(&call(fake.into_graph(), "tag_view", &json!({})));
     let error = read["validation"]["error"].to_string();
     assert!(error.contains("did not answer"), "{error}");
     assert!(!error.contains("unknown"), "{error}");
@@ -148,7 +152,7 @@ fn the_clearance_is_offered_to_the_person_alone() {
 #[test]
 fn a_box_that_does_not_say_who_asks_is_not_asked_again() {
     let fake = FakeBox::start(vec![None, Some(listed(&["tag_ask_stop"]))]);
-    let list = Server::new(fake.graph.clone()).list();
+    let list = Server::new(fake.graph().clone()).list();
     let has = |name: &str| {
         let mut tools = list["tools"].as_array().unwrap().iter();
         tools.any(|tool| tool["name"] == name)

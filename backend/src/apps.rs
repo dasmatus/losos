@@ -20,7 +20,7 @@ pub(crate) fn cmd_apps<L: Losos>(l: &mut L) -> anyhow::Result<Value> {
     for record in l.load_app_records()? {
         // A busy record whose job is gone stopped before it could say how it
         // ended.
-        let gone = record.phase.busy() && !l.app_job_active(&record.release);
+        let gone = record.phase().busy() && !l.app_job_active(record.release());
         let record = if gone { record.abandoned() } else { record };
         apps.push(record.view());
     }
@@ -34,17 +34,17 @@ pub(crate) fn cmd_apps<L: Losos>(l: &mut L) -> anyhow::Result<Value> {
 pub(crate) fn cmd_app_compose<L: Losos>(l: &mut L, req: &ComposeRequest) -> anyhow::Result<Value> {
     let Some(config) = l.apps_config() else {
         let why = "This box runs no apps of its own, so it cannot install one.";
-        return Err(Conflict(why.into()).into());
+        return Err(Conflict::new(why.into()).into());
     };
-    config.check_name(&req.release)?;
+    config.check_name(req.release())?;
     let records = l.load_app_records()?;
-    if req.replaces(&records)?.is_some() && l.app_job_active(&req.release) {
-        return Err(Conflict::still_changing(&req.release).into());
+    if req.replaces(&records)?.is_some() && l.app_job_active(req.release()) {
+        return Err(Conflict::still_changing(req.release()).into());
     }
     let record = config.installing(req, &records, l.now())?;
-    l.save_app_source(&req.release, &req.compose, &req.files)?;
+    l.save_app_source(req.release(), req.compose(), req.files())?;
     l.save_app_record(&record)?;
-    l.start_app_job(&record.release, Action::Install)?;
+    l.start_app_job(record.release(), Action::Install)?;
     Ok(record.view())
 }
 
@@ -53,12 +53,12 @@ pub(crate) fn cmd_app_compose<L: Losos>(l: &mut L, req: &ComposeRequest) -> anyh
 pub(crate) fn cmd_app_remove<L: Losos>(l: &mut L, release: &str) -> anyhow::Result<Value> {
     Record::check_release(release)?;
     let Some(config) = l.apps_config() else {
-        return Err(Conflict("This box runs no apps of its own.".into()).into());
+        return Err(Conflict::new("This box runs no apps of its own.".into()).into());
     };
     config.check_removable(release)?;
     let records = l.load_app_records()?;
     let Some(record) = Record::of(&records, release) else {
-        return Err(Invalid(format!("No app here is called {release}.")).into());
+        return Err(Invalid::new(format!("No app here is called {release}.")).into());
     };
     if l.app_job_active(release) {
         return Err(Conflict::still_changing(release).into());

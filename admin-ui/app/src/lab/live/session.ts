@@ -36,5 +36,7 @@ export function setLive(l: LiveDiagram | null): void {
 /* The one session a page has. A class with a static slot, not a module
  * variable, so the house rule on top-level bindings holds. */
 class Session {
-  static current: LiveDiagram | null = null;
+  static #current: LiveDiagram | null = null;
+  static get current() { return Session.#current; }
+  static set current(value: LiveDiagram | null) { Session.#current = value; }
 }

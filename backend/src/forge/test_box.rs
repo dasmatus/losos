@@ -17,8 +17,8 @@ pub(crate) fn admin_token() -> String {
 /// A box whose state is `dir`, which push-to-create is on for.
 pub(crate) fn state_at(dir: &Path) -> State {
     std::fs::create_dir_all(dir.join("repositories")).unwrap();
-    State {
-        config: Config {
+    State::build()
+        .config(Config {
             state_dir: dir.to_path_buf(),
             git: "git".into(),
             speedrun: None,
@@ -28,10 +28,10 @@ pub(crate) fn state_at(dir: &Path) -> State {
             push_create: true,
             base_path: "/repos".into(),
             matrix: matrix::MatrixConfig::default(),
-        },
-        store: Store::open(&dir.join("git.db")).unwrap(),
-        git: Git::new("git", dir),
-        admin_hash: super::db::token_hash(&admin_token()),
-        reviewer: Handle::from_env(),
-    }
+        })
+        .store(Store::open(&dir.join("git.db")).unwrap())
+        .git(Git::new("git", dir))
+        .admin_hash(super::db::token_hash(&admin_token()))
+        .reviewer(Handle::from_env())
+        .done()
 }

@@ -5,17 +5,17 @@ use crate::apps::{AppKind, Phase, Record, RunAs};
 use alloc::{vec, vec::Vec};
 
 fn record(release: &str, front_port: u16) -> Record {
-    Record {
-        release: release.into(),
-        kind: AppKind::Compose,
-        title: None,
-        run_as: RunAs::Notshared,
-        front_port,
-        app_port: None,
-        phase: Phase::Running,
-        message: None,
-        updated_at: 0,
-    }
+    Record::build()
+        .release(release.into())
+        .kind(AppKind::Compose)
+        .title(None)
+        .run_as(RunAs::Notshared)
+        .front_port(front_port)
+        .app_port(None)
+        .phase(Phase::Running)
+        .message(None)
+        .updated_at(0)
+        .done()
 }
 
 fn from(ports: (u16, u16)) -> Config {

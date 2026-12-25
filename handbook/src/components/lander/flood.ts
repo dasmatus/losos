@@ -2,11 +2,16 @@ import {floodLate} from './order';
 
 /** The teal cells that fill the screen from the water up, once the salmon is home. */
 export class Flood {
-  readonly cell = 40;
-  readonly pen: CanvasRenderingContext2D;
+  readonly #cell = 40;
+  get cell() { return this.#cell; }
+  readonly #pen: CanvasRenderingContext2D;
+  get pen() { return this.#pen; }
 
-  constructor(readonly canvas: HTMLCanvasElement) {
-    this.pen = canvas.getContext('2d')!;
+  readonly #canvas: HTMLCanvasElement;
+  get canvas() { return this.#canvas; }
+  constructor(canvas: HTMLCanvasElement) {
+    this.#canvas = canvas;
+    this.#pen = canvas.getContext('2d')!;
   }
 
   draw(filled: number, width: number, height: number): void {

@@ -25,10 +25,10 @@ fn a_step_shares_what_the_edit_left_alone() {
     diagram
         .move_cards(&["small".into()], (5.0, 0.0), 1)
         .unwrap();
-    let kept = &diagram.history.undo[0].canvas;
-    assert!(Rc::ptr_eq(&kept.extra, &diagram.canvas.extra));
-    assert!(Rc::ptr_eq(&kept.nodes[0], &diagram.canvas.nodes[0]));
-    assert!(!Rc::ptr_eq(&kept.nodes[1], &diagram.canvas.nodes[1]));
+    let kept = &diagram.history().undo[0].canvas;
+    assert!(Rc::ptr_eq(kept.extra(), diagram.canvas().extra()));
+    assert!(Rc::ptr_eq(&kept.nodes()[0], &diagram.canvas().nodes()[0]));
+    assert!(!Rc::ptr_eq(&kept.nodes()[1], &diagram.canvas().nodes()[1]));
 }
 
 #[test]
@@ -40,7 +40,7 @@ fn many_moves_of_a_huge_card_keep_to_the_memory_limit() {
             .move_cards(&["big".into()], (1.0, 0.0), gesture)
             .unwrap();
     }
-    let kept = diagram.history.undo.len();
+    let kept = diagram.history().undo.len();
     // The newest step shares its card with the canvas of its time.
     assert!(kept <= Limit::UndoBytes.get() / size + 1, "{kept} steps");
     assert!(kept > 2, "{kept} steps");
@@ -58,5 +58,5 @@ fn small_edits_keep_every_step_up_to_the_count() {
             .move_cards(&["big".into()], (1.0, 0.0), gesture)
             .unwrap();
     }
-    assert_eq!(diagram.history.undo.len(), Limit::UndoSteps.get());
+    assert_eq!(diagram.history().undo.len(), Limit::UndoSteps.get());
 }

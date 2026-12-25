@@ -1,12 +1,13 @@
 //! Rule 10: struct fields stay private.
 
+use super::super::rule::Finding;
 use crate::fields::OpenFieldCheck;
 
 fn open(source: &str, in_tests: bool) -> Vec<String> {
     let file = syn::parse_file(source).expect("parses");
     OpenFieldCheck::check(&file, in_tests)
         .into_iter()
-        .map(|finding| finding.what)
+        .map(Finding::into_what)
         .collect()
 }
 

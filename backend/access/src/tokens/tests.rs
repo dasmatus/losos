@@ -7,13 +7,13 @@ fn asked<'a>(
     scope: Scope,
     expires_in_days: Option<u32>,
 ) -> NewToken<'a> {
-    NewToken {
-        name,
-        fingerprint,
-        scope,
-        expires_in_days,
-        owner: None,
-    }
+    NewToken::build()
+        .name(name)
+        .fingerprint(fingerprint)
+        .scope(scope)
+        .expires_in_days(expires_in_days)
+        .owner(None)
+        .done()
 }
 
 fn ring() -> (Keyring, String) {
@@ -39,7 +39,7 @@ fn a_token_authenticates_only_with_its_own_key() {
         .unwrap();
     assert!(token.starts_with("losos_pat_"));
     assert_eq!(token.len(), 59);
-    assert_eq!(view.expires, Some(1000 + 30 * 86_400));
+    assert_eq!(view.expires(), Some(1000 + 30 * 86_400));
     assert!(t.authenticate(&token, &fp, "POST", 2000).is_ok());
     assert_eq!(
         t.authenticate(&token, "00", "GET", 2000).unwrap_err(),
@@ -47,7 +47,7 @@ fn a_token_authenticates_only_with_its_own_key() {
     );
     // Last used was recorded; the hash never leaves the file.
     let listed = t.list().unwrap();
-    assert_eq!(listed[0].last_used, Some(2000));
+    assert_eq!(listed[0].last_used(), Some(2000));
     let raw = std::fs::read_to_string(t.path()).unwrap();
     assert!(!raw.contains(&token));
 }
@@ -75,12 +75,12 @@ fn a_wrong_secret_an_expired_or_revoked_token_is_refused() {
         t.authenticate(&token, &fp, "POST", 1000).unwrap_err(),
         Refusal::Scope
     );
-    t.revoke(&view.id).unwrap();
+    t.revoke(view.id()).unwrap();
     assert_eq!(
         t.authenticate(&token, &fp, "GET", 1000).unwrap_err(),
         Refusal::Token
     );
-    assert!(matches!(t.revoke(&view.id), Err(TokenError::NotFound)));
+    assert!(matches!(t.revoke(view.id()), Err(TokenError::NotFound)));
 }
 
 #[test]

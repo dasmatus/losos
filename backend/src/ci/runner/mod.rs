@@ -13,7 +13,7 @@ pub mod sandbox;
 
 pub use losos_ci_core::runner::commands;
 
-use super::net::{unix_http, Report};
+use super::net::{Report, Unix};
 use anyhow::Context;
 use losos_ci_core::artifact::Room;
 use losos_ci_core::edge::Request;
@@ -31,29 +31,30 @@ use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 /// How the runner is set up (`modules/ci.nix`).
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, losos_fields::Fields)]
+#[fields(build)]
 pub struct Config {
-    pub socket: PathBuf,
+    socket: PathBuf,
     /// Job directories go here, one per job, removed after it.
-    pub work: PathBuf,
+    work: PathBuf,
     /// This box, `runner.name`.
-    pub name: String,
+    name: String,
     /// `pm`, or `host` to run steps as plain processes.
-    pub sandbox: String,
+    sandbox: String,
     /// The image a job runs in when its `runs-on` names no other. The pm
     /// plugin loads it from the store before a job that needs it.
-    pub default_image: String,
+    default_image: String,
     /// pm and its configuration with Mesh CI's plugin: the job's containers
     /// and `uses: losos-project/pm`.
-    pub pm: Option<pm::Tool>,
+    pm: Option<pm::Tool>,
     /// `runs-on` label to image.
-    pub images: BTreeMap<String, String>,
-    pub limits: Limits,
-    pub node: Option<String>,
+    images: BTreeMap<String, String>,
+    limits: Limits,
+    node: Option<String>,
 }
 
 fn post(socket: &Path, path: &str, body: &Value, wait: Duration) -> anyhow::Result<(u16, Vec<u8>)> {
-    unix_http(
+    Unix::unix_http(
         socket,
         "POST",
         path,
@@ -121,10 +122,7 @@ fn run_one(cfg: &Config, work: &Work) {
     let buf = Arc::new(Mutex::new(String::new()));
     let stop = Arc::new(AtomicBool::new(false));
     let done = Arc::new(AtomicBool::new(false));
-    let progress = Progress {
-        work,
-        socket: &cfg.socket,
-    };
+    let progress = Progress::new(work, &cfg.socket);
     let flusher = progress.flusher(&buf, &stop, &done);
     let say = |line: &str| {
         let mut b = buf
@@ -135,7 +133,9 @@ fn run_one(cfg: &Config, work: &Work) {
     };
     say(&format!(
         "Running {} from {} on {}.",
-        work.name, work.origin, cfg.name
+        work.name(),
+        work.origin(),
+        cfg.name
     ));
 
     let root = cfg.work.join(work.folder());
@@ -143,36 +143,33 @@ fn run_one(cfg: &Config, work: &Work) {
     let outcome = (|| -> anyhow::Result<job::Outcome> {
         let dirs = Dirs::new(&root)?;
         dirs.beneath()
-            .unpack(&work.archive, &dirs.workspace, false)
+            .unpack(work.archive(), dirs.workspace(), false)
             .context("unpacking the commit")?;
-        let bundled = dirs.workspace.join(Room::dir());
+        let bundled = dirs.workspace().join(Room::dir());
         if dirs.beneath().kind(&bundled) == Some(beneath::Kind::Folder) {
-            std::fs::remove_dir_all(&dirs.artifacts)?;
-            std::fs::rename(&bundled, &dirs.artifacts)?;
+            std::fs::remove_dir_all(dirs.artifacts())?;
+            std::fs::rename(&bundled, dirs.artifacts())?;
         }
         let mut sandbox: Box<dyn Sandbox> = if cfg.sandbox == "host" {
             Box::new(Host::new(&dirs))
         } else {
-            let images = Images {
-                by_label: &cfg.images,
-                default: &cfg.default_image,
-            };
-            let image = images.of(&work.payload);
+            let images = Images::new(&cfg.images, &cfg.default_image);
+            let image = images.of(work.payload());
             say(&format!("##[group]Starting the job's container ({image})"));
             let mut log = |l: &str| say(l);
             let tool = cfg
                 .pm
                 .clone()
                 .context("this runner has no pm to start containers with")?;
-            let id = format!("{}-{}", work.kind, work.id);
-            let spec = pm::Spec {
-                id: &id,
-                containers: JobSpec {
-                    image: &image,
-                    container: &work.payload["container"],
-                    services: &work.payload["services"],
-                },
-            };
+            let id = format!("{}-{}", work.kind(), work.id());
+            let spec = pm::Spec::new(
+                &id,
+                JobSpec::build()
+                    .image(&image)
+                    .container(&work.payload()["container"])
+                    .services(&work.payload()["services"])
+                    .done(),
+            );
             let p = pm::Pm::start(
                 tool,
                 &dirs,
@@ -184,32 +181,32 @@ fn run_one(cfg: &Config, work: &Work) {
             say("##[endgroup]");
             Box::new(p?)
         };
-        let deadline = Instant::now() + work.timeout;
+        let deadline = Instant::now() + work.timeout();
         let stop_now = || stop.load(Ordering::Relaxed) || Instant::now() >= deadline;
         let mut log = |l: &str| say(l);
-        let keep = |name: &str, data: &[u8]| keep(&cfg.socket, &work.kind, &work.id, name, data);
-        let mut j = job::Job {
-            payload: &work.payload,
-            dirs: &dirs,
-            runner_name: &cfg.name,
-            sandbox: sandbox.as_mut(),
-            fetch: &fetch_action,
-            pm: cfg.pm.as_ref(),
-            keep: &keep,
-            stop: &stop_now,
-            log: &mut log,
-        };
+        let keep = |name: &str, data: &[u8]| keep(&cfg.socket, work.kind(), work.id(), name, data);
+        let mut j = job::Job::build()
+            .payload(work.payload())
+            .dirs(&dirs)
+            .runner_name(&cfg.name)
+            .sandbox(sandbox.as_mut())
+            .fetch(&fetch_action)
+            .pm(cfg.pm.as_ref())
+            .keep(&keep)
+            .stop(&stop_now)
+            .log(&mut log)
+            .done();
         let mut out = job::run(&mut j);
         sandbox.finish();
         if Instant::now() >= deadline && !stop.load(Ordering::Relaxed) {
             say("##[error]The job ran past its timeout-minutes.");
-            out.state = losos_states::State::Failure;
+            out.set_state(losos_states::State::Failure);
         }
         Ok(out)
     })();
     let _ = std::fs::remove_dir_all(&root);
     let (state, outputs) = match outcome {
-        Ok(o) => (o.state, o.outputs),
+        Ok(o) => (*o.state(), o.outputs().clone()),
         Err(e) => {
             say(&format!("##[error]{e:#}"));
             (losos_states::State::Error, Map::new())

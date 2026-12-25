@@ -24,10 +24,10 @@ impl Granted {
                 ("client_id", client_id),
             ],
         )?;
-        if r.status != 200 {
+        if r.status() != 200 {
             return Err(OauthError::Refresh);
         }
-        granted(&r.body, now, Some(refresh_token))
+        granted(r.body(), now, Some(refresh_token))
     }
 
     /// `client_id`'s own pair for the person `access` belongs to, when its
@@ -57,10 +57,10 @@ impl Granted {
                 ("client_id", client_id),
             ],
         )?;
-        if r.status != 200 {
-            return Err(OauthError::Refused(r.status));
+        if r.status() != 200 {
+            return Err(OauthError::Refused(r.status()));
         }
-        granted(&r.body, now, None)
+        granted(r.body(), now, None)
     }
 
     /// Hand both tokens back (RFC 7009). False when `LosOS` Login did not answer.
@@ -83,7 +83,7 @@ impl Granted {
                     ("client_id", client_id),
                 ],
             );
-            ended &= answer.is_ok_and(|r| r.status == 200);
+            ended &= answer.is_ok_and(|r| r.status() == 200);
         }
         ended
     }

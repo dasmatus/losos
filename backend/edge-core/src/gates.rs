@@ -16,7 +16,7 @@ impl Gate {
     /// `cluster.enable` and `cluster.shareCompute` do not count: the Docker
     /// Swarm mesh joins over the LAN with no edge.
     fn turning_on(current: &Settings, desired: &Settings) -> Option<&'static str> {
-        if desired.sharing_my_storage.on() && !current.sharing_my_storage.on() {
+        if desired.sharing_my_storage().on() && !current.sharing_my_storage().on() {
             return Some("losos.sharingMyStorage");
         }
         None
@@ -33,7 +33,7 @@ impl Gate {
         edge: &EdgeStatus,
     ) -> Result<(), EdgeRequired> {
         match Self::turning_on(current, desired) {
-            Some(setting) if !edge.reachable => Err(EdgeRequired { setting }),
+            Some(setting) if !edge.reachable() => Err(EdgeRequired::new(setting)),
             _ => Ok(()),
         }
     }
@@ -52,22 +52,16 @@ impl Gate {
             return Ok(());
         }
         if let Some(setting) = Self::turning_on(current, desired) {
-            return Err(EdgelessRefusal { setting });
+            return Err(EdgelessRefusal::new(setting));
         }
-        if desired.sharing_locally.on() && !current.sharing_locally.on() {
-            return Err(EdgelessRefusal {
-                setting: "losos.sharingLocally",
-            });
+        if desired.sharing_locally().on() && !current.sharing_locally().on() {
+            return Err(EdgelessRefusal::new("losos.sharingLocally"));
         }
-        if desired.proxy_enable.on() && !current.proxy_enable.on() {
-            return Err(EdgelessRefusal {
-                setting: "losos.edgeGateway.tunnel.enable",
-            });
+        if desired.proxy_enable().on() && !current.proxy_enable().on() {
+            return Err(EdgelessRefusal::new("losos.edgeGateway.tunnel.enable"));
         }
-        if desired.lend_enable.on() && !current.lend_enable.on() {
-            return Err(EdgelessRefusal {
-                setting: "losos.inference.lend.enable",
-            });
+        if desired.lend_enable().on() && !current.lend_enable().on() {
+            return Err(EdgelessRefusal::new("losos.inference.lend.enable"));
         }
         Ok(())
     }
@@ -82,7 +76,10 @@ impl Gate {
         desired: &Settings,
         edge: &EdgeStatus,
     ) -> Result<(), LocalGatewayRequired> {
-        if desired.sharing_locally.on() && !current.sharing_locally.on() && !edge.local_gateway() {
+        if desired.sharing_locally().on()
+            && !current.sharing_locally().on()
+            && !edge.local_gateway()
+        {
             return Err(LocalGatewayRequired);
         }
         Ok(())

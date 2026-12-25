@@ -70,8 +70,8 @@ impl FsStore {
         let total = AtomicU64::new(0);
         let failed = AtomicBool::new(false);
         let err: Mutex<Option<String>> = Mutex::new(None);
-        let src_common = self.common.clone();
-        let dst_common = dst.common.clone();
+        let src_common = self.common().clone();
+        let dst_common = dst.common().clone();
         let workers = jobs.max(1).min(plan.len());
         std::thread::scope(|s| {
             for _ in 0..workers {

@@ -38,8 +38,9 @@ fn yes() -> bool {
 }
 
 /// A request the page cannot have, in words it shows.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Invalid(pub String);
+#[derive(Debug, Clone, PartialEq, Eq, losos_fields::Fields)]
+#[fields(names(reason), get, take)]
+pub struct Invalid(String);
 
 impl core::fmt::Display for Invalid {
     fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
@@ -95,38 +96,34 @@ pub fn parse_filters(doc: &Value, folders: &[String]) -> Result<Vec<Filter>, Inv
     filters
         .into_iter()
         .map(|f| {
-            let name = text("filter's name", &f.name)?;
-            if f.conditions.is_empty() {
+            let name = text("filter's name", f.name())?;
+            if f.conditions().is_empty() {
                 return invalid(format!("“{name}” has no condition"));
             }
-            if f.conditions.len() > MAX_CONDITIONS {
+            if f.conditions().len() > MAX_CONDITIONS {
                 return invalid(format!(
                     "“{name}” has more than {MAX_CONDITIONS} conditions"
                 ));
             }
             let conditions = f
-                .conditions
-                .into_iter()
+                .conditions()
+                .iter()
                 .map(|c| {
-                    Ok(Condition {
-                        field: c.field,
-                        value: text("text to look for", &c.value)?,
-                    })
+                    Ok(Condition::new(
+                        c.field(),
+                        text("text to look for", c.value())?,
+                    ))
                 })
                 .collect::<Result<Vec<_>, Invalid>>()?;
-            if let Some(to) = &f.move_to {
+            if let Some(to) = f.move_to() {
                 if !is_id(to) || !folders.iter().any(|id| id == to) {
                     return invalid(format!("“{name}” files into a folder that is not there"));
                 }
             }
-            if f.enabled && f.move_to.is_none() && !f.mark_read && !f.flag {
+            if f.enabled() && f.move_to().is_none() && !f.mark_read() && !f.flag() {
                 return invalid(format!("“{name}” does nothing to the mail it finds"));
             }
-            Ok(Filter {
-                name,
-                conditions,
-                ..f
-            })
+            Ok(f.with_name(name).with_conditions(conditions))
         })
         .collect()
 }
@@ -146,8 +143,8 @@ fn quoted(s: &str) -> String {
 }
 
 fn test(c: &Condition) -> String {
-    let value = quoted(&c.value);
-    match c.field {
+    let value = quoted(c.value());
+    match c.field() {
         // The whole header, decoded: the name and the address both.
         Field::From => format!("header :contains \"from\" {value}"),
         Field::To => format!("header :contains [\"to\", \"cc\"] {value}"),
@@ -161,31 +158,31 @@ fn test(c: &Condition) -> String {
 pub fn script(filters: &[Filter], names: &dyn Fn(&str) -> Option<String>) -> String {
     let json = serde_json::to_vec(filters).unwrap_or_default();
     let mut out = format!("{HEADER}{}\n", crate::base64::encode(&json));
-    let live: Vec<&Filter> = filters.iter().filter(|f| f.enabled).collect();
+    let live: Vec<&Filter> = filters.iter().filter(|f| f.enabled()).collect();
     if live.is_empty() {
         return out;
     }
     out.push_str("require [\"fileinto\", \"imap4flags\", \"mailbox\", \"mailboxid\"];\n");
     for f in live {
-        let tests: Vec<String> = f.conditions.iter().map(test).collect();
-        let joiner = match f.match_ {
+        let tests: Vec<String> = f.conditions().iter().map(test).collect();
+        let joiner = match f.match_() {
             Match::All => "allof",
             Match::Any => "anyof",
         };
         // The name, as a comment, cut at a line break it cannot have.
-        let _ = writeln!(out, "\n# {}", f.name.replace(['\r', '\n'], " "));
+        let _ = writeln!(out, "\n# {}", f.name().replace(['\r', '\n'], " "));
         let _ = writeln!(out, "if {joiner} ({}) {{", tests.join(", "));
         let mut flags = Vec::new();
-        if f.mark_read {
+        if f.mark_read() {
             flags.push("\"\\\\Seen\"");
         }
-        if f.flag {
+        if f.flag() {
             flags.push("\"\\\\Flagged\"");
         }
         if !flags.is_empty() {
             let _ = writeln!(out, "  addflag [{}];", flags.join(", "));
         }
-        match &f.move_to {
+        match f.move_to() {
             Some(id) => {
                 let fallback = names(id).unwrap_or_else(|| "INBOX".to_string());
                 let _ = writeln!(

@@ -11,9 +11,6 @@
   "admin-ui/app/src/components/ask-ai.tsx": {
     "lint-silencer": 1
   },
-  "admin-ui/app/src/components/live-markdown.ts": {
-    "open-field": 6
-  },
   "admin-ui/app/src/components/notification-center.tsx": {
     "em-dash": 1
   },

@@ -13,11 +13,12 @@ pub enum Unit {
 }
 
 /// `done` of `total`, as the running command last said.
-#[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq, losos_fields::Fields)]
+#[fields(new)]
 pub struct Measure {
-    pub unit: Unit,
-    pub done: u64,
-    pub total: u64,
+    unit: Unit,
+    done: u64,
+    total: u64,
 }
 
 impl Measure {

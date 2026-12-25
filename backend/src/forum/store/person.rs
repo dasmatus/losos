@@ -25,18 +25,18 @@ impl Store {
         )?;
         let rows = stmt.query_map(params![name, Most::Items.size().signed()], |r| {
             let kind: String = r.get(0)?;
-            let place = Place {
-                id: r.get(3)?,
-                slug: r.get(4)?,
-                url: r.get(5)?,
-            };
-            Ok(Written {
-                title: r.get(1)?,
-                excerpt: Written::excerpt(&r.get::<_, String>(2)?),
-                url: place.address(&kind, name),
-                at: r.get(6)?,
-                kind,
-            })
+            let place = Place::build()
+                .id(r.get(3)?)
+                .slug(r.get(4)?)
+                .url(r.get(5)?)
+                .done();
+            Ok(Written::build()
+                .title(r.get(1)?)
+                .excerpt(Written::excerpt(&r.get::<_, String>(2)?))
+                .url(place.address(&kind, name))
+                .at(r.get(6)?)
+                .kind(kind)
+                .done())
         })?;
         rows.collect::<losos_db::Result<_>>().map_err(Error::from)
     }

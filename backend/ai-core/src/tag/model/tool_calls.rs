@@ -2,7 +2,7 @@
 //! model says which call a piece belongs to, so how many there may be is
 //! decided here before any is made room for.
 
-use alloc::string::String;
+use alloc::string::{String, ToString};
 
 use serde_json::Value;
 
@@ -21,18 +21,15 @@ impl Reply {
             if index >= Self::most_tool_calls() {
                 return Err("the box's model called too many tools at once".into());
             }
-            if self.tool_calls.len() <= index {
-                self.tool_calls.resize(index + 1, ToolCall::default());
+            if self.tool_calls().len() <= index {
+                self.tool_calls_mut().resize(index + 1, ToolCall::default());
             }
-            let slot = &mut self.tool_calls[index];
-            let pieces = [
-                (&mut slot.id, &call["id"]),
-                (&mut slot.name, &call["function"]["name"]),
-                (&mut slot.arguments, &call["function"]["arguments"]),
-            ];
-            for (whole, piece) in pieces {
-                whole.push_str(piece.as_str().unwrap_or_default());
-            }
+            let slot = &mut self.tool_calls_mut()[index];
+            let piece = |said: &Value| said.as_str().unwrap_or_default().to_string();
+            slot.id_mut().push_str(&piece(&call["id"]));
+            slot.name_mut().push_str(&piece(&call["function"]["name"]));
+            slot.arguments_mut()
+                .push_str(&piece(&call["function"]["arguments"]));
         }
         Ok(())
     }

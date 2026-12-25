@@ -42,7 +42,7 @@ impl RqliteClient {
     /// # Errors
     /// When the URL cannot be parsed or is not `https://`.
     pub fn new(access: &RqliteAt) -> anyhow::Result<Self> {
-        let base = Url::parse(&access.url)?;
+        let base = Url::parse(access.url())?;
         if base.scheme() != "https" {
             bail!("rqlite URL must use https://");
         }
@@ -124,10 +124,10 @@ impl RqliteClient {
     pub fn query(&self, sql: &str, params: &[SqlValue]) -> anyhow::Result<Vec<SqlRow>> {
         let body = serde_json::to_vec(&json!([Wire::statement_json(sql, params)]))?;
         let reply = self.send("POST", "/db/query?level=strong&blob_array", Some(&body))?;
-        if reply.status != 200 {
-            bail!("rqlite query answered HTTP {}", reply.status);
+        if reply.status() != 200 {
+            bail!("rqlite query answered HTTP {}", reply.status());
         }
-        Wire::parse_rows(&reply.body)
+        Wire::parse_rows(reply.body())
     }
 
     /// Whether the node answers `200` on `/readyz`.
@@ -135,7 +135,7 @@ impl RqliteClient {
     /// # Errors
     /// When the node cannot be reached.
     pub fn readyz(&self) -> anyhow::Result<bool> {
-        Ok(self.send("GET", "/readyz", None)?.status == 200)
+        Ok(self.send("GET", "/readyz", None)?.status() == 200)
     }
 
     fn post_execute(
@@ -150,9 +150,9 @@ impl RqliteClient {
             "/db/execute"
         };
         let reply = self.send("POST", suffix, Some(body))?;
-        if reply.status != 200 {
-            bail!("rqlite execute answered HTTP {}", reply.status);
+        if reply.status() != 200 {
+            bail!("rqlite execute answered HTTP {}", reply.status());
         }
-        Wire::parse_results(&reply.body, sent)
+        Wire::parse_results(reply.body(), sent)
     }
 }

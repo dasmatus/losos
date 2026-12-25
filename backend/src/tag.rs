@@ -216,7 +216,7 @@ impl Tag {
     /// Change the file's jobs and write it; the queue runner's own move.
     pub fn update_jobs(&self, edit: impl FnOnce(&mut Vec<queue::Job>)) {
         let mut state = self.state();
-        edit(&mut state.jobs);
+        edit(state.jobs_mut());
         self.store(state);
     }
 
@@ -273,97 +273,25 @@ impl Tag {
         mail: Vec<(String, Vec<String>)>,
         chat: Vec<(String, Vec<String>)>,
     ) -> Vec<SearchHit> {
-        let file = |hit: &CloudHit| (hit.path.clone(), hit.snippet.clone());
-        let line = |hit: &GitHit| RepoHit {
-            owner: hit.owner.clone(),
-            repo: hit.repo.clone(),
-            path: hit.path.clone(),
-            snippet: hit.snippet.clone(),
+        let file = |hit: &CloudHit| (hit.path().clone(), hit.snippet().clone());
+        let line = |hit: &GitHit| {
+            RepoHit::build()
+                .owner(hit.owner().clone())
+                .repo(hit.repo().clone())
+                .path(hit.path().clone())
+                .snippet(hit.snippet().clone())
+                .done()
         };
-        let found = Found {
-            files: cloud.iter().map(file).collect(),
-            repos: git.iter().map(line).collect(),
-            mail,
-            rooms: chat,
-        };
+        let found = Found::build()
+            .files(cloud.iter().map(file).collect())
+            .repos(git.iter().map(line).collect())
+            .mail(mail)
+            .rooms(chat)
+            .done();
         self.state()
             .search(reader, clearance, found, crate::textsearch::MAX_HITS)
     }
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn a_file_that_forgot_the_struture_comes_back_to_it() {
-        let path = std::env::temp_dir().join("losos-tag-forget.json");
-        std::fs::write(&path, b"{}").unwrap();
-        let tag = Tag::new(path.clone());
-        let state = tag.state();
-        assert!(state.skills.iter().any(|s| s.slug == "find"));
-        assert!(state.assistants.iter().any(|a| a.slug == "losos-tag"));
-        let _ = std::fs::remove_file(&path);
-    }
-
-    #[test]
-    fn a_forgotten_builtin_comes_back_too() {
-        let path = std::env::temp_dir().join("losos-tag-nobuiltin.json");
-        std::fs::write(&path, br#"{"skills":[],"assistants":[]}"#).unwrap();
-        let tag = Tag::new(path.clone());
-        let state = tag.state();
-        assert!(state.skills.iter().any(|s| s.slug == "find"));
-        assert!(state.assistants.iter().any(|a| a.slug == "losos-tag"));
-        let _ = std::fs::remove_file(&path);
-    }
-
-    #[test]
-    fn an_edit_is_in_the_file_and_a_refused_one_is_not() {
-        let dir = tempfile::tempdir().unwrap();
-        let path = dir.path().join("tag.json");
-        let tag = Tag::new(path.clone());
-        tag.put_clearance("eva", Visibility::Private);
-        let area = Area {
-            kind: "photos".into(),
-            owner: "eva".into(),
-            reference: "x".into(),
-            level: Visibility::Private,
-        };
-        assert!(tag.put_area("eva", true, area).is_err());
-        assert_eq!(Tag::new(path).state(), tag.state());
-        assert_eq!(tag.state().areas, [] as [Area; 0]);
-    }
-
-    #[test]
-    fn the_searchs_own_hits_reach_the_rules() {
-        let dir = tempfile::tempdir().unwrap();
-        let tag = Tag::new(dir.path().join("tag.json"));
-        let cloud = CloudHit {
-            path: "garden/plan.md".into(),
-            snippet: vec!["a".into()],
-        };
-        let git = GitHit {
-            owner: "eva".into(),
-            repo: "wallet".into(),
-            branch: "main".into(),
-            path: "spend.rs".into(),
-            line: 1,
-            snippet: vec!["b".into()],
-        };
-        let eva = Reader {
-            name: "eva".into(),
-            owner: true,
-            ..Reader::default()
-        };
-        let hits = tag.search(&eva, Visibility::Internal, &[cloud], &[git], vec![], vec![]);
-        let named = |hit: &SearchHit| (hit.path.clone(), hit.snippet.concat());
-        let hits: Vec<(String, String)> = hits.iter().map(named).collect();
-        assert_eq!(
-            hits,
-            [
-                ("garden/plan.md".to_string(), "a".to_string()),
-                ("eva/wallet:spend.rs".into(), "b".into()),
-            ]
-        );
-    }
-}
+mod tests;

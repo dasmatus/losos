@@ -25,7 +25,9 @@
 //! little SOL for network fees and for the token accounts it opens for a
 //! seller or treasury that has none.
 
-use curve25519_dalek::edwards::CompressedEdwardsY;
+mod addresses;
+
+pub use addresses::Addresses;
 use ring::signature::{Ed25519KeyPair, KeyPair};
 use serde_json::{json, Value};
 
@@ -110,51 +112,21 @@ pub fn key(raw: &str) -> Option<[u8; 32]> {
     base58_decode(raw)?.try_into().ok()
 }
 
-/// Whether 32 bytes are a point on the curve, which no program address is.
-/// The runtime's own test.
-#[must_use]
-pub fn on_curve(bytes: &[u8; 32]) -> bool {
-    CompressedEdwardsY(*bytes).decompress().is_some()
-}
-
-/// `Pubkey::find_program_address`.
-#[must_use]
-pub fn find_program_address(seeds: &[&[u8]], program: &[u8; 32]) -> ([u8; 32], u8) {
-    let candidate = |bump: u8| {
-        let mut h = ring::digest::Context::new(&ring::digest::SHA256);
-        for s in seeds {
-            h.update(s);
-        }
-        h.update(&[bump]);
-        h.update(program);
-        h.update(b"ProgramDerivedAddress");
-        let mut out = [0u8; 32];
-        out.copy_from_slice(h.finish().as_ref());
-        out
-    };
-    // Bump 0 stands for the last try: all 256 on the curve is about 2^-256.
-    (1..=255u8)
-        .rev()
-        .map(|bump| (candidate(bump), bump))
-        .find(|(out, _)| !on_curve(out))
-        .unwrap_or_else(|| (candidate(0), 0))
-}
-
 #[must_use]
 pub fn config_address(program: &[u8; 32], treasury: &[u8; 32], mint: &[u8; 32]) -> [u8; 32] {
-    find_program_address(&[b"config", treasury, mint], program).0
+    Addresses::find_program_address(&[b"config", treasury, mint], program).0
 }
 
 #[must_use]
 pub fn vault_address(program: &[u8; 32], deposit: &[u8; 32]) -> [u8; 32] {
-    find_program_address(&[b"vault", deposit], program).0
+    Addresses::find_program_address(&[b"vault", deposit], program).0
 }
 
 /// `["balance", config, buyer]`: a buyer's prepaid balance. Its vault is
 /// [`vault_address`] of it.
 #[must_use]
 pub fn balance_address(program: &[u8; 32], config: &[u8; 32], buyer: &[u8; 32]) -> [u8; 32] {
-    find_program_address(&[b"balance", config, buyer], program).0
+    Addresses::find_program_address(&[b"balance", config, buyer], program).0
 }
 
 /// `["tap", config, tap id]`.
@@ -165,7 +137,7 @@ pub fn tap_address(
     buyer: &[u8; 32],
     tap_id: &[u8; 32],
 ) -> [u8; 32] {
-    find_program_address(&[b"tap", config, buyer, tap_id], program).0
+    Addresses::find_program_address(&[b"tap", config, buyer, tap_id], program).0
 }
 
 /// The 32 bytes a tap is known by on Solana: the SHA-256 of the edge's tap
@@ -183,15 +155,15 @@ pub(crate) fn tap_id_bytes(id: &str) -> [u8; 32] {
 pub fn associated_token_address(owner: &[u8; 32], mint: &[u8; 32]) -> [u8; 32] {
     let token = key(TOKEN_PROGRAM).unwrap_or_default();
     let ata = key(ATA_PROGRAM).unwrap_or_default();
-    find_program_address(&[owner, &token, mint], &ata).0
+    Addresses::find_program_address(&[owner, &token, mint], &ata).0
 }
 
 /// The config account as the program wrote it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct ConfigData {
-    pub mint: [u8; 32],
-    pub treasury: [u8; 32],
-    pub releaser: [u8; 32],
+    mint: [u8; 32],
+    treasury: [u8; 32],
+    releaser: [u8; 32],
 }
 
 impl ConfigData {
@@ -206,20 +178,21 @@ impl ConfigData {
 }
 
 /// A held deposit as the program wrote it.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, losos_fields::Fields)]
+#[fields(get(gross), copy(buyer_box, seller_box))]
 pub struct DepositData {
-    pub config: [u8; 32],
-    pub payer: [u8; 32],
-    pub seller: [u8; 32],
-    pub order: [u8; 32],
-    pub gross: u64,
-    pub fee: u64,
-    pub deadline: i64,
-    pub paid_at: i64,
+    config: [u8; 32],
+    payer: [u8; 32],
+    seller: [u8; 32],
+    order: [u8; 32],
+    gross: u64,
+    fee: u64,
+    deadline: i64,
+    paid_at: i64,
     /// The buyer's and the seller's box keys: two of these and the
     /// releaser move the deposit.
-    pub buyer_box: [u8; 32],
-    pub seller_box: [u8; 32],
+    buyer_box: [u8; 32],
+    seller_box: [u8; 32],
 }
 
 impl DepositData {
@@ -244,12 +217,12 @@ impl DepositData {
 /// The money itself is the vault's token amount.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct BalanceData {
-    pub config: [u8; 32],
-    pub buyer: [u8; 32],
+    config: [u8; 32],
+    buyer: [u8; 32],
     /// What the buyer asked to withdraw, 0 without an ask.
-    pub asked: u64,
+    asked: u64,
     /// Unix seconds the ask can be withdrawn from, 0 without an ask.
-    pub not_before: i64,
+    not_before: i64,
 }
 
 impl BalanceData {
@@ -267,15 +240,15 @@ impl BalanceData {
 /// A tap as the program wrote it (`losos_escrow::state::Tap`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct TapData {
-    pub config: [u8; 32],
-    pub buyer: [u8; 32],
-    pub seller: [u8; 32],
-    pub id: [u8; 32],
+    config: [u8; 32],
+    buyer: [u8; 32],
+    seller: [u8; 32],
+    id: [u8; 32],
     /// Base units an hour, at most.
-    pub rate: u64,
-    pub settled_at: i64,
-    pub closed_at: Option<i64>,
-    pub fee_bps: u16,
+    rate: u64,
+    settled_at: i64,
+    closed_at: Option<i64>,
+    fee_bps: u16,
 }
 
 impl TapData {
@@ -296,14 +269,14 @@ impl TapData {
     #[must_use]
     pub fn chain(&self) -> ChainTap {
         let secs = |t: i64| u64::try_from(t).unwrap_or(0);
-        ChainTap {
-            buyer: self.buyer,
-            seller: self.seller,
-            rate: self.rate,
-            fee_bps: u32::from(self.fee_bps),
-            settled_at: secs(self.settled_at),
-            closed_at: self.closed_at.map(secs),
-        }
+        ChainTap::build()
+            .buyer(self.buyer)
+            .seller(self.seller)
+            .rate(self.rate)
+            .fee_bps(u32::from(self.fee_bps))
+            .settled_at(secs(self.settled_at))
+            .closed_at(self.closed_at.map(secs))
+            .done()
     }
 }
 
@@ -313,18 +286,19 @@ fn token_amount(data: &[u8]) -> Option<u64> {
 }
 
 /// What one paid order's deposit must hold.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, losos_fields::Fields)]
+#[fields(get(program, deadline))]
 pub struct ExpectedDeposit {
     /// The escrow program.
-    pub program: String,
-    pub config: [u8; 32],
-    pub seller: [u8; 32],
-    pub order_id_hash: [u8; 32],
-    pub gross: u128,
-    pub fee: u128,
-    pub deadline: u64,
-    pub buyer_box: [u8; 32],
-    pub seller_box: [u8; 32],
+    program: String,
+    config: [u8; 32],
+    seller: [u8; 32],
+    order_id_hash: [u8; 32],
+    gross: u128,
+    fee: u128,
+    deadline: u64,
+    buyer_box: [u8; 32],
+    seller_box: [u8; 32],
 }
 
 impl ExpectedDeposit {
@@ -340,11 +314,11 @@ impl ExpectedDeposit {
         deadline: u64,
         boxes: (&str, &str),
     ) -> Option<Self> {
-        let program = chain.pay.as_deref()?;
+        let program = chain.pay().as_deref()?;
         let p = key(program)?;
         Some(Self {
             program: program.to_string(),
-            config: config_address(&p, &key(&chain.treasury)?, &key(chain.network.usdc)?),
+            config: config_address(&p, &key(chain.treasury())?, &key(chain.network().usdc())?),
             seller: key(seller)?,
             order_id_hash,
             gross,
@@ -517,11 +491,11 @@ pub(crate) async fn wallet_view(
         Some((owner, data)) if owner == TOKEN_PROGRAM => token_amount(&data).unwrap_or(0),
         _ => 0,
     };
-    Ok(WalletView {
-        balance: held,
-        asked: b.asked,
-        not_before: u64::try_from(b.not_before).unwrap_or(0),
-    })
+    Ok(WalletView::build()
+        .balance(held)
+        .asked(b.asked)
+        .not_before(u64::try_from(b.not_before).unwrap_or(0))
+        .done())
 }
 
 /// Check that the configured program has this edge's config: Circle's mint,
@@ -658,17 +632,18 @@ pub enum Move {
 
 /// Where a deposit's money may go: the program checks each of these against
 /// the deposit and the config, so they only have to be right, not trusted.
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, losos_fields::Fields)]
+#[fields(build)]
 pub struct Parties {
-    pub program: [u8; 32],
-    pub mint: [u8; 32],
-    pub treasury: [u8; 32],
-    pub deposit: [u8; 32],
-    pub held: DepositData,
+    program: [u8; 32],
+    mint: [u8; 32],
+    treasury: [u8; 32],
+    deposit: [u8; 32],
+    held: DepositData,
     /// The box that agrees, and its signature over
     /// [`crate::escrow_boxes::solana_message`] for this move: the second of
     /// the two keys the program wants, the releaser being the first.
-    pub agreed: Option<([u8; 32], [u8; 64])>,
+    agreed: Option<([u8; 32], [u8; 64])>,
 }
 
 /// The program that checks ed25519 signatures, and the sysvar through which
@@ -853,13 +828,13 @@ pub enum TapStep {
 /// the tap and the config, so they only have to be right, not trusted.
 #[derive(Debug, Clone)]
 pub struct TapParties {
-    pub program: [u8; 32],
-    pub mint: [u8; 32],
-    pub treasury: [u8; 32],
-    pub tap_id: [u8; 32],
+    program: [u8; 32],
+    mint: [u8; 32],
+    treasury: [u8; 32],
+    tap_id: [u8; 32],
     /// The tap's buyer: whose balance pays, and who takes the tap's rent.
-    pub buyer: [u8; 32],
-    pub seller: [u8; 32],
+    buyer: [u8; 32],
+    seller: [u8; 32],
 }
 
 impl TapParties {
@@ -877,8 +852,8 @@ impl TapParties {
             mint,
             treasury,
             tap_id,
-            buyer: tap.buyer,
-            seller: tap.seller,
+            buyer: tap.buyer(),
+            seller: tap.seller(),
         }
     }
 }

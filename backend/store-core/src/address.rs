@@ -25,7 +25,7 @@ impl CatalogueUrl {
     /// # Errors
     /// When the address is not one the store may fetch.
     pub fn check(url: &str) -> Result<(), Invalid> {
-        let parsed = Url::parse(url).map_err(|_| Invalid("not a catalog URL".into()))?;
+        let parsed = Url::parse(url).map_err(|_| Invalid::new("not a catalog URL".into()))?;
         if parsed.scheme() != "https"
             || !parsed.username().is_empty()
             || parsed.password().is_some()
@@ -36,7 +36,7 @@ impl CatalogueUrl {
                 .chars()
                 .any(|letter| letter.is_control() || letter.is_whitespace())
         {
-            return Err(Invalid("not an allowed catalog URL".into()));
+            return Err(Invalid::new("not an allowed catalog URL".into()));
         }
         Ok(())
     }
@@ -79,7 +79,7 @@ impl LocalOnly {
     /// local command, or an http(s) endpoint on loopback/a private address passes.
     #[must_use]
     pub fn takes(item: &StoreItem) -> bool {
-        let raw = item.install_ref.trim();
+        let raw = item.install_ref().trim();
         if raw.is_empty() || Self::reaches_out(raw) {
             return false;
         }

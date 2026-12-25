@@ -34,7 +34,7 @@ impl Session {
 
     pub(crate) fn merge_abort(&self) -> Result<()> {
         let (repo, mut store) = Repo::open_current()?;
-        let Some(pending) = repo.pending_merge(&repo.workspace)? else {
+        let Some(pending) = repo.pending_merge(repo.workspace())? else {
             return Err(Fail::new(
                 "speedrun::no-merge",
                 "no merge is waiting in this workspace",
@@ -43,28 +43,28 @@ impl Session {
         // With markers left this does not snapshot; it lists the worktree
         // so the checkout below removes what the merge added.
         let snap = repo.ensure_snapshot(&mut store, self.jobs())?;
-        if repo.pending_merge(&repo.workspace)?.is_none() {
+        if repo.pending_merge(repo.workspace())?.is_none() {
             // Every marker was already gone: that snapshot recorded it.
             return Err(Fail::new(
                 "speedrun::no-merge",
                 format!(
                     "the merge from {} was already recorded as {}",
-                    pending.label,
-                    snap.head.map_or_default(|h| h.short())
+                    pending.label(),
+                    snap.head().map_or_default(|h| h.short())
                 ),
             )
             .help("`speedrun restore <snapshot>` goes back to the snapshot before it"));
         }
-        let Some(head) = snap.head else {
+        let Some(head) = snap.head() else {
             repo.clear_pending_merge()?;
             return Ok(());
         };
-        let tree = store.commit_of(&head)?.tree;
-        repo.checkout_tree(&mut store, tree, Some(&snap.files), self.jobs())?;
+        let tree = store.commit_of(&head)?.tree();
+        repo.checkout_tree(&mut store, tree, Some(snap.files()), self.jobs())?;
         repo.clear_pending_merge()?;
         out!(
             "dropped the merge from {}; back at {}",
-            pending.label,
+            pending.label(),
             head.short()
         );
         Ok(())
@@ -97,19 +97,19 @@ impl Session {
                 ))
             }
         };
-        let tree = store.commit_of(&target)?.tree;
-        let parents: Vec<speedrun_core::ObjectId> = snap.head.into_iter().collect();
-        let commit = speedrun_core::object::Commit {
-            tree,
-            parents,
-            message: format!("speedrun: restore snapshot {}", target.short()),
-            author: repo.author(),
-            time: crate::repo::UnixSecs::now().0,
-            git: None,
-        };
+        let tree = store.commit_of(&target)?.tree();
+        let parents: Vec<speedrun_core::ObjectId> = snap.head().into_iter().collect();
+        let commit = speedrun_core::object::Commit::build()
+            .tree(tree)
+            .parents(parents)
+            .message(format!("speedrun: restore snapshot {}", target.short()))
+            .author(repo.author())
+            .time(crate::repo::UnixSecs::now().value())
+            .git(None)
+            .done();
         let id = store.put(&Object::Commit(commit))?;
         repo.set_head(id)?;
-        repo.checkout_tree(&mut store, tree, Some(&snap.files), self.jobs())?;
+        repo.checkout_tree(&mut store, tree, Some(snap.files()), self.jobs())?;
         out!("restored {} as {}", target.short(), id.short());
         Ok(())
     }

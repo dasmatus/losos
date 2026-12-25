@@ -1,6 +1,7 @@
 //! The edge's routes: the API behind the guard, and the routes merged
 //! after it that stream bodies too large or too slow for its budget.
 
+use crate::server::passport::PassportRoutes;
 use axum::extract::DefaultBodyLimit;
 use axum::middleware;
 use axum::routing::{get, post};
@@ -58,10 +59,13 @@ impl AppState {
             // An open gateway's passport (`crate::gateway`): unauthenticated, a
             // box asks before it trusts anything. The settings route is
             // authenticated by the owner's OpenPGP signature over the body.
-            .route("/passport", get(super::passport_route))
+            .route("/passport", get(PassportRoutes::passport_route))
             .route("/passport/edge-key", get(super::passport_edge_key))
-            .route("/passport/attest", post(super::passport_attest))
-            .route("/passport/settings", post(super::passport_settings))
+            .route("/passport/attest", post(PassportRoutes::passport_attest))
+            .route(
+                "/passport/settings",
+                post(PassportRoutes::passport_settings),
+            )
             .route("/register", post(super::register))
             .route("/exit", post(super::exit_enrol))
             .route("/exit/leave", post(super::exit_leave))
@@ -100,8 +104,14 @@ impl AppState {
                 post(super::operator::call)
                     .layer(DefaultBodyLimit::max(crate::operator::MAX_ENVELOPE_BYTES)),
             )
-            .route("/operator/tokens", post(super::operator::create_token))
-            .route("/operator/tokens/list", post(super::operator::list_tokens))
+            .route(
+                "/operator/tokens",
+                post(super::operator::Tokens::create_token),
+            )
+            .route(
+                "/operator/tokens/list",
+                post(super::operator::Tokens::list_tokens),
+            )
             .route(
                 "/operator/tokens/revoke",
                 post(super::operator::revoke_token),

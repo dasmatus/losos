@@ -15,7 +15,7 @@ fn push_git_lands_at_a_relative_path_and_clones() {
     let body = gens::alphanumeric().min_len(1).max_len(12);
     property((target, body), |_cx, (target, body)| {
         let dir = TempDir::new("push-git");
-        let work = dir.0.join("work");
+        let work = dir.value().join("work");
         fs::create_dir_all(&work).unwrap();
         ok(&work, &["init"]);
         write(&work.join("f.txt"), format!("{body}\n"));
@@ -23,8 +23,8 @@ fn push_git_lands_at_a_relative_path_and_clones() {
         ok(&work, &["sync", "push-git", &target]);
 
         let bare = work.join(&target);
-        let clone = dir.0.join("cloned");
-        git(&["clone", "-q", s(&bare), s(&clone)], &dir.0);
+        let clone = dir.value().join("cloned");
+        git(&["clone", "-q", s(&bare), s(&clone)], dir.value());
         prop_assert_eq!(read(&clone.join("f.txt")), format!("{body}\n"));
     })
     .total_generation_timeout_ms(Some(Budget::millis()))

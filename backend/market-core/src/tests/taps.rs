@@ -77,10 +77,10 @@ fn ai_bodies_carry_the_credentials_in_snake_case_and_the_rest_as_the_edge_names_
     assert_eq!(doc["wallet"], wallet());
 
     let mut full = ask(meter(), &[("system", "Be brief."), ("user", "Hello")]);
-    full.max_tokens = Some(64);
-    full.temperature = Some(0.5);
-    full.top_p = Some(0.9);
-    full.stop = vec!["\n\n".to_string()];
+    full.set_max_tokens(Some(64));
+    full.set_temperature(Some(0.5));
+    full.set_top_p(Some(0.9));
+    full.set_stop(vec!["\n\n".to_string()]);
     let doc: Value = serde_json::from_str(&Op::LlmChat(full).body("box", "tok").unwrap()).unwrap();
     assert_eq!(
         doc,

@@ -7,15 +7,15 @@ use serde_json::{Map, Value};
 
 /// A planned job with these labels.
 fn planned(self_hosted: bool, desktop: Option<&str>) -> Planned {
-    Planned {
-        name: "test".into(),
-        matrix: Map::new(),
-        payload: Value::Null,
-        timeout_minutes: 5,
-        self_hosted,
-        desktop: desktop.map(Into::into),
-        continue_on_error: false,
-    }
+    Planned::build()
+        .name("test".into())
+        .matrix(Map::new())
+        .payload(Value::Null)
+        .timeout_minutes(5)
+        .self_hosted(self_hosted)
+        .desktop(desktop.map(Into::into))
+        .continue_on_error(false)
+        .done()
 }
 
 #[test]

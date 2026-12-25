@@ -4,7 +4,9 @@ use syn::punctuated::Punctuated;
 use syn::{Attribute, Meta, Token};
 
 /// Questions asked of one attribute list.
-pub(crate) struct Attributes<'a>(pub(crate) &'a [Attribute]);
+#[derive(losos_fields::Fields)]
+#[fields(names(value), new)]
+pub(crate) struct Attributes<'a>(&'a [Attribute]);
 
 impl Attributes<'_> {
     /// `#[cfg(test)]`, so the item is compiled for tests only.

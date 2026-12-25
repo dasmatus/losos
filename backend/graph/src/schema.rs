@@ -42,11 +42,13 @@ pub struct Schema {
 }
 
 /// One request's carrier, with what is left of its calls.
+#[derive(losos_fields::Fields)]
+#[fields(get(budget))]
 pub(crate) struct Trip {
     carrier: Box<dyn Carrier>,
     called: AtomicUsize,
     together: Semaphore,
-    pub(crate) budget: Budget,
+    budget: Budget,
     turns: Mutex<Vec<Arc<Turn>>>,
 }
 
@@ -72,7 +74,7 @@ impl Schema {
         let inner = bounded.disable_suggestions().finish()?;
         Ok(Schema {
             inner,
-            routes: builder.routes.into(),
+            routes: builder.into_routes().into(),
         })
     }
 
@@ -96,8 +98,8 @@ impl Schema {
         carrier: Box<dyn Carrier>,
     ) -> Response {
         // A document that does not parse passes: running it says what is wrong.
-        let bulky = Bulk::too_much(&asked.query);
-        let parsed = (!bulky).then(|| parse_query(&asked.query).ok()).flatten();
+        let bulky = Bulk::too_much(asked.query());
+        let parsed = (!bulky).then(|| parse_query(asked.query()).ok()).flatten();
         let request = asked.into_request();
         let over = |document| !allowance.covers(&document, &request.variables);
         if bulky || parsed.is_some_and(over) {

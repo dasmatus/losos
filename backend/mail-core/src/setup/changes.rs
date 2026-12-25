@@ -29,7 +29,7 @@ impl Changes {
 
     fn singleton(entry: &Entry, existing: &[Value], found: &Found) -> Result<Changes, String> {
         let mut changes = Changes::default();
-        let wanted = found.resolve(entry.value.as_ref().unwrap_or(&Value::Null))?;
+        let wanted = found.resolve(entry.value().as_ref().unwrap_or(&Value::Null))?;
         if let Some(current) = existing.first() {
             if let Some(patch) = Self::differs(current, &wanted) {
                 changes.update.insert(Entry::singleton_id().into(), patch);
@@ -54,9 +54,9 @@ impl Changes {
 
     fn items(entry: &Entry, existing: &[Value], found: &Found) -> Result<Changes, String> {
         let mut changes = Changes::default();
-        let key = entry.key.as_deref().unwrap_or_default();
+        let key = entry.key().as_deref().unwrap_or_default();
         let mut named = Vec::new();
-        for (n, item) in entry.items.iter().enumerate() {
+        for (n, item) in entry.items().iter().enumerate() {
             let wanted = found.resolve(item)?;
             let name = &wanted[key];
             named.push(name.clone());
@@ -68,7 +68,7 @@ impl Changes {
                 changes.create.insert(format!("i{n}"), wanted);
             }
         }
-        if entry.only {
+        if entry.only() {
             for current in existing {
                 let name = current.get(key).cloned().unwrap_or(Value::Null);
                 if !named.contains(&name) {
@@ -100,9 +100,9 @@ impl Entry {
     /// # Errors
     /// When the entry does not match the server's objects.
     pub fn set_args(&self, existing: &[Value], found: &Found) -> Result<Option<Value>, String> {
-        let changes = if self.singleton {
+        let changes = if self.singleton() {
             Changes::singleton(self, existing, found)?
-        } else if let Some(all) = &self.all {
+        } else if let Some(all) = self.all() {
             Changes::all(all, existing, found)?
         } else {
             Changes::items(self, existing, found)?

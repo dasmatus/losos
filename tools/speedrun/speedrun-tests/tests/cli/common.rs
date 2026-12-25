@@ -48,7 +48,9 @@ pub(crate) fn bin() -> &'static Path {
     })
 }
 
-pub(crate) struct TempDir(pub(crate) PathBuf);
+#[derive(losos_fields::Fields)]
+#[fields(names(value), get, edit)]
+pub(crate) struct TempDir(PathBuf);
 
 impl TempDir {
     pub(crate) fn new(tag: &str) -> TempDir {

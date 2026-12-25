@@ -44,7 +44,7 @@ fn log_and_diff_print_the_same_whatever_their_hints_say() {
         (gens::usize_range(1..=5), gens::usize_range(1..=5), hint),
         |_cx, (first, more, kind)| {
             let dir = TempDir::new("hints");
-            let w = dir.0.join("w");
+            let w = dir.value().join("w");
             fs::create_dir_all(&w).unwrap();
             ok(&w, &["init"]);
             for i in 0..first {
@@ -78,7 +78,7 @@ fn log_and_diff_print_the_same_whatever_their_hints_say() {
 fn a_file_read_again_for_being_new_is_not_read_on_every_run() {
     property(gens::usize_range(1..=3), |_cx, files| {
         let dir = TempDir::new("racy");
-        let w = dir.0.join("w");
+        let w = dir.value().join("w");
         fs::create_dir_all(&w).unwrap();
         ok(&w, &["init"]);
         for i in 0..files {

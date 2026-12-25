@@ -29,14 +29,15 @@ impl Lan {
 }
 
 /// One DNS-SD instance on one link: what `ResolveService` is asked about.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, losos_fields::Fields)]
+#[fields(get(name, ifindex), build)]
 pub struct Instance {
-    pub name: String,
-    pub service_type: String,
-    pub domain: String,
+    name: String,
+    service_type: String,
+    domain: String,
     /// The link it was seen on. Resolving on that link asks the edge there,
     /// which is the address this box can reach it at.
-    pub ifindex: u32,
+    ifindex: u32,
 }
 
 impl Instance {

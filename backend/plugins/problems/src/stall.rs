@@ -27,10 +27,11 @@ impl Span {
 }
 
 /// The last scan before the box stood still and the first one after.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, losos_fields::Fields)]
+#[fields(get(to))]
 pub struct Stall {
-    pub from: u64,
-    pub to: u64,
+    from: u64,
+    to: u64,
 }
 
 impl Stall {

@@ -12,8 +12,8 @@ async fn arguments_fill_the_path_the_query_and_the_body() {
         .ask(r#"{ job(id: "a/../b?c", from: 7) { mode } }"#, json!({}))
         .await;
     let call = recorder.only_call();
-    assert_eq!(call.target, "/api/jobs/a%2F..%2Fb%3Fc?from=7");
-    assert_eq!(call.pattern, "/api/jobs/{id}");
+    assert_eq!(*call.target(), "/api/jobs/a%2F..%2Fb%3Fc?from=7");
+    assert_eq!(*call.pattern(), "/api/jobs/{id}");
 
     let recorder = Recorder::new(200, json!({ "mode": "a" }));
     let input = json!({ "name": "x", "size": null });
@@ -23,14 +23,14 @@ async fn arguments_fill_the_path_the_query_and_the_body() {
             json!({ "in": input }),
         )
         .await;
-    assert_eq!(recorder.only_call().payload, Payload::Json(input));
+    assert_eq!(*recorder.only_call().payload(), Payload::Json(input));
 
     let recorder = Recorder::new(200, json!({ "mode": "a" }));
     recorder
         .ask(r#"mutation { apply(text: "{ }") { mode } }"#, json!({}))
         .await;
     assert_eq!(
-        recorder.only_call().payload,
+        *recorder.only_call().payload(),
         Payload::Text("{ }".to_string())
     );
 }
@@ -56,9 +56,9 @@ async fn a_tail_argument_keeps_its_slashes_and_the_rest_goes_to_the_query() {
     let recorder = Recorder::new(200, json!({ "mode": "a" }));
     recorder.ask(ask, json!({ "path": "docs/a b" })).await;
     let call = recorder.only_call();
-    assert_eq!(call.target, "/api/pages/docs/a%20b?sha=a%20b");
-    assert_eq!(call.pattern, "/api/pages/{path:.*}");
-    assert_eq!(call.payload, Payload::None);
+    assert_eq!(*call.target(), "/api/pages/docs/a%20b?sha=a%20b");
+    assert_eq!(*call.pattern(), "/api/pages/{path:.*}");
+    assert_eq!(*call.payload(), Payload::None);
     for path in ["", "docs/", "docs//a", "docs/../a", "./a"] {
         let recorder = Recorder::new(200, json!({ "mode": "a" }));
         let answer = recorder.ask(ask, json!({ "path": path })).await;
@@ -78,8 +78,8 @@ async fn a_post_that_only_reads_is_a_query_with_a_body() {
         .await;
     let call = recorder.only_call();
     assert_eq!(
-        (call.method.as_str(), call.target.as_str()),
+        (call.method().as_str(), call.target().as_str()),
         ("POST", "/api/find?page=2")
     );
-    assert_eq!(call.payload, Payload::Json(json!({ "name": "x" })));
+    assert_eq!(*call.payload(), Payload::Json(json!({ "name": "x" })));
 }

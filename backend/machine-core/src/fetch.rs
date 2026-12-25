@@ -7,10 +7,12 @@ use crate::paths::Paths;
 use crate::program::Program;
 
 /// The programs that get one image.
+#[derive(losos_fields::Fields)]
+#[fields(get, new)]
 pub struct FetchPlan<'a> {
-    pub paths: &'a Paths,
+    paths: &'a Paths,
     /// The most bytes an image for this machine can have.
-    pub room: u64,
+    room: u64,
 }
 
 impl FetchPlan<'_> {

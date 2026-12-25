@@ -12,21 +12,22 @@ use crate::fields::Fields;
 use crate::{Address, Attachment, Id, Limit, PgpBody, Refused, Upload};
 
 /// A message the person wrote.
-#[derive(Debug, Clone, PartialEq, Default)]
+#[derive(Debug, Clone, PartialEq, Default, losos_fields::Fields)]
+#[fields(get, edit(files, attached), with)]
 pub struct Draft {
-    pub to: Vec<String>,
-    pub cc: Vec<String>,
-    pub subject: String,
-    pub text: String,
+    to: Vec<String>,
+    cc: Vec<String>,
+    subject: String,
+    text: String,
     /// The id of the message this answers, for the threading headers.
-    pub in_reply_to: Option<String>,
+    in_reply_to: Option<String>,
     /// An OpenPGP/MIME body the browser made, in place of `text`.
-    pub pgp: Option<PgpBody>,
+    pgp: Option<PgpBody>,
     /// Files to attach, as the page sent them.
-    pub files: Vec<Upload>,
+    files: Vec<Upload>,
     /// The same files once the server holds them, which is what the
     /// message points at.
-    pub attached: Vec<Attachment>,
+    attached: Vec<Attachment>,
 }
 
 impl Draft {
@@ -35,7 +36,7 @@ impl Draft {
     /// # Errors
     /// When a field is not one mail can be sent with.
     pub fn parse(doc: &Value) -> Result<Draft, Refused> {
-        let fields = Fields(doc);
+        let fields = Fields::new(doc);
         let to = Self::strings(doc, "to");
         let cc = Self::strings(doc, "cc");
         Self::check_recipients(&to, &cc)?;

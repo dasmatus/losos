@@ -4,10 +4,11 @@ use super::Refusal;
 use crate::records::{Issue, LineComment, Permission};
 
 /// The person asking, and what they may do in the repository.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, losos_fields::Fields)]
+#[fields(new)]
 pub struct Rights<'a> {
-    pub login: &'a str,
-    pub permission: Permission,
+    login: &'a str,
+    permission: Permission,
 }
 
 impl Rights<'_> {
@@ -20,7 +21,7 @@ impl Rights<'_> {
     /// # Errors
     /// That it is neither theirs nor may they push.
     pub fn edit(&self, pull: &Issue) -> Result<(), Refusal> {
-        if self.pushes_or_wrote(&pull.poster) {
+        if self.pushes_or_wrote(pull.poster()) {
             return Ok(());
         }
         Err(Refusal::forbidden(
@@ -33,7 +34,7 @@ impl Rights<'_> {
     /// # Errors
     /// That it is neither theirs nor may they push.
     pub fn ask_reviews(&self, pull: &Issue) -> Result<(), Refusal> {
-        if self.pushes_or_wrote(&pull.poster) {
+        if self.pushes_or_wrote(pull.poster()) {
             return Ok(());
         }
         Err(Refusal::forbidden(
@@ -46,7 +47,7 @@ impl Rights<'_> {
     /// # Errors
     /// That they are none of those.
     pub fn drop_request(&self, pull: &Issue, reviewer: &str) -> Result<(), Refusal> {
-        if self.pushes_or_wrote(&pull.poster) || self.login.eq_ignore_ascii_case(reviewer) {
+        if self.pushes_or_wrote(pull.poster()) || self.login.eq_ignore_ascii_case(reviewer) {
             return Ok(());
         }
         Err(Refusal::forbidden(
@@ -60,7 +61,7 @@ impl Rights<'_> {
     /// That neither the pull request nor the comment is theirs, nor may
     /// they push.
     pub fn resolve(&self, pull: &Issue, comment: &LineComment) -> Result<(), Refusal> {
-        if self.pushes_or_wrote(&pull.poster) || self.login == comment.poster {
+        if self.pushes_or_wrote(pull.poster()) || self.login == *comment.poster() {
             return Ok(());
         }
         Err(Refusal::forbidden(

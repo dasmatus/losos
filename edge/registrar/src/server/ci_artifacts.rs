@@ -45,14 +45,14 @@ impl ArtifactRoutes {
             Ok(ci) => ci,
             Err(r) => return *r,
         };
-        let Ok(_permit) = ci.inflight.try_acquire() else {
+        let Ok(_permit) = ci.inflight().try_acquire() else {
             return busy();
         };
         let Ok(data) = base64::engine::general_purpose::STANDARD.decode(req.data.as_bytes()) else {
             return CiError::Invalid("the artifact is base64").into_response();
         };
         match ci
-            .put_artifact(&req.auth.appliance_id, &req.id, &req.name, &data)
+            .put_artifact(req.auth.appliance_id(), &req.id, &req.name, &data)
             .await
         {
             Ok(()) => StatusCode::NO_CONTENT.into_response(),
@@ -67,10 +67,10 @@ impl ArtifactRoutes {
             Ok(ci) => ci,
             Err(r) => return *r,
         };
-        let Ok(_permit) = ci.inflight.try_acquire() else {
+        let Ok(_permit) = ci.inflight().try_acquire() else {
             return busy();
         };
-        let (origin, id) = (&req.auth.appliance_id, &req.id);
+        let (origin, id) = (req.auth.appliance_id(), &req.id);
         if req.name.is_empty() {
             return match ci.artifact_names(origin, id).await {
                 Ok(names) => Json(serde_json::json!({ "names": names })).into_response(),

@@ -10,11 +10,13 @@ use std::path::{Path, PathBuf};
 use std::sync::{Condvar, Mutex, PoisonError};
 
 /// One worktree's watcher: its record, and the signal that it moved.
+#[derive(losos_fields::Fields)]
+#[fields(get(cookies, record, seen), edit(cookies), build)]
 pub(crate) struct Watcher {
-    pub(crate) root: PathBuf,
-    pub(crate) cookies: PathBuf,
-    pub(crate) record: Mutex<Changes>,
-    pub(crate) seen: Condvar,
+    root: PathBuf,
+    cookies: PathBuf,
+    record: Mutex<Changes>,
+    seen: Condvar,
 }
 
 /// The folders watched, by descriptor, with their paths in the worktree.
@@ -64,7 +66,9 @@ impl Watcher {
                     record.lost();
                 } else if e.wd == cookie_wd {
                     if let Some(name) = e.name {
-                        record.cookies.insert(name.to_string_lossy().into_owned());
+                        record
+                            .cookies_mut()
+                            .insert(name.to_string_lossy().into_owned());
                     }
                 } else {
                     folders.apply(&self.root, &e.wd, e.mask, e.name, &mut record);

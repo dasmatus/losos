@@ -14,10 +14,11 @@ impl fmt::Display for CapacityError {
 
 impl core::error::Error for CapacityError {}
 
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, losos_fields::Fields)]
+#[fields(get(buf), edit(buf), take(buf))]
 pub struct InlineVec<T: Copy + Default, const N: usize> {
-    pub(crate) buf: [T; N],
-    pub(crate) len: usize,
+    buf: [T; N],
+    len: usize,
 }
 
 impl<T: Copy + Default, const N: usize> InlineVec<T, N> {

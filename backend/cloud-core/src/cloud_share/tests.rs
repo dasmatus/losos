@@ -15,7 +15,10 @@ fn base64_is_read_only_whole() {
 #[test]
 fn the_password_starts_after_the_first_colon() {
     let sent = Basic::read("basic ZXZhOmE6Yg==").unwrap();
-    assert_eq!((sent.name.as_str(), sent.password.as_str()), ("eva", "a:b"));
+    assert_eq!(
+        (sent.name().as_str(), sent.password().as_str()),
+        ("eva", "a:b")
+    );
     assert!(Basic::read("Basic ZXZhOg==").is_none(), "no password");
     assert!(Basic::read("Bearer abc").is_none());
     assert!(Basic::read("Basic !!!!").is_none());

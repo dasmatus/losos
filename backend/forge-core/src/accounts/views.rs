@@ -11,16 +11,16 @@ impl AccountViews {
     /// and the administrator.
     #[must_use]
     pub fn user(user: &User, viewer: &Caller) -> Value {
-        let own = viewer.user().is_some_and(|me| me.id == user.id) || viewer.is_site_admin();
+        let own = viewer.user().is_some_and(|me| me.id() == user.id()) || viewer.is_site_admin();
         json!({
-            "id": user.id,
-            "login": user.login,
-            "full_name": user.full_name,
-            "email": if own { user.email.as_str() } else { "" },
-            "is_admin": user.is_admin,
-            "is_bot": user.is_bot,
-            "matrix_id": user.matrix_id,
-            "created": user.created,
+            "id": user.id(),
+            "login": user.login(),
+            "full_name": user.full_name(),
+            "email": if own { user.email().as_str() } else { "" },
+            "is_admin": user.is_admin(),
+            "is_bot": user.is_bot(),
+            "matrix_id": user.matrix_id(),
+            "created": user.created(),
         })
     }
 
@@ -36,12 +36,12 @@ impl AccountViews {
     #[must_use]
     pub fn token(token: &Token) -> Value {
         json!({
-            "id": token.id,
-            "name": token.name,
-            "scopes": token.scopes,
-            "last_eight": token.last_eight,
-            "created": token.created,
-            "last_used": token.last_used,
+            "id": token.id(),
+            "name": token.name(),
+            "scopes": token.scopes(),
+            "last_eight": token.last_eight(),
+            "created": token.created(),
+            "last_used": token.last_used(),
         })
     }
 

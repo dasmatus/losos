@@ -3,11 +3,13 @@
 use crate::model::Node;
 
 /// The box `nodes` span: left, top, right, bottom.
+#[derive(losos_fields::Fields)]
+#[fields(get)]
 pub(crate) struct Bounds {
-    pub left: f64,
-    pub top: f64,
-    pub right: f64,
-    pub bottom: f64,
+    left: f64,
+    top: f64,
+    right: f64,
+    bottom: f64,
 }
 
 impl Bounds {
@@ -19,8 +21,8 @@ impl Bounds {
             nodes.iter().map(|n| f(n)).fold(start, pick)
         };
         Some(Bounds {
-            left: fold(|n| n.x, f64::INFINITY, f64::min),
-            top: fold(|n| n.y, f64::INFINITY, f64::min),
+            left: fold(super::model::Node::x, f64::INFINITY, f64::min),
+            top: fold(super::model::Node::y, f64::INFINITY, f64::min),
             right: fold(Node::right, f64::NEG_INFINITY, f64::max),
             bottom: fold(Node::bottom, f64::NEG_INFINITY, f64::max),
         })

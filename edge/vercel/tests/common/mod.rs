@@ -20,7 +20,7 @@ use tower::ServiceExt;
 pub const GOOD_TOKEN: &str = "0f1e2d3c4b5a69788796a5b4c3d2e1f00f1e2d3c4b5a69788796a5b4c3d2e1f0";
 
 pub struct TempDir {
-    pub path: PathBuf,
+    path: PathBuf,
 }
 
 impl Default for TempDir {
@@ -58,20 +58,20 @@ pub fn settings(dir: &TempDir) -> Settings {
     let mut tenants = std::collections::BTreeMap::new();
     tenants.insert(
         "demo-box".to_string(),
-        TenantSpec {
-            hostname: "demo.losos.example".to_string(),
-            token: GOOD_TOKEN.to_string(),
-            cluster: false,
-            market: false,
-        },
+        TenantSpec::build()
+            .hostname("demo.losos.example".to_string())
+            .token(GOOD_TOKEN.to_string())
+            .cluster(false)
+            .market(false)
+            .done(),
     );
-    Settings {
-        tenants,
-        heartbeat_ttl: "120s".to_string(),
-        port_range: "50000-50100".to_string(),
-        state_dir: dir.path.clone(),
-        store: None,
-    }
+    Settings::build()
+        .tenants(tenants)
+        .heartbeat_ttl("120s".to_string())
+        .port_range("50000-50100".to_string())
+        .state_dir(dir.path.clone())
+        .store(None)
+        .done()
 }
 
 /// A host on the given store (or none, meaning memory for this instance only).

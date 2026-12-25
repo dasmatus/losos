@@ -10,12 +10,13 @@ use serde::{Deserialize, Serialize};
 use crate::Limit;
 
 /// One key learned from Autocrypt.
-#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, losos_fields::Fields)]
+#[fields(get(key), build)]
 pub struct Peer {
-    pub key: String,
-    pub fingerprint: String,
+    key: String,
+    fingerprint: String,
     /// When the message that carried it was sent, RFC 3339.
-    pub seen: String,
+    seen: String,
 }
 
 /// Every key a person learned, by address: `peers.json`.

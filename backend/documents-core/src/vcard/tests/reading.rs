@@ -15,29 +15,23 @@ fn reads_a_vcard_4() {
         "NOTE:Line one\\nLine two\\, with a comma\r\n",
         "UID:urn:uuid:4fbe8971-0bc3-424c-9c26-36c3e1eff6b1\r\nEND:VCARD\r\n"
     ))
-    .contact;
-    assert_eq!(c.name, "Eva Nováková");
-    assert_eq!(c.n.given, "Eva");
+    .into_contact();
+    assert_eq!(*c.name(), "Eva Nováková");
+    assert_eq!(*c.n().given(), "Eva");
     assert_eq!(
-        c.emails[0],
-        Labelled {
-            value: "eva@example.org".into(),
-            label: "work".into()
-        }
+        c.emails()[0],
+        Labelled::new("eva@example.org".into(), "work".into())
     );
     assert_eq!(
-        c.phones[0],
-        Labelled {
-            value: "+421-900-123-456".into(),
-            label: "mobile".into()
-        }
+        c.phones()[0],
+        Labelled::new("+421-900-123-456".into(), "mobile".into())
     );
-    assert_eq!(c.addresses[0].locality, "Košice");
-    assert_eq!(c.addresses[0].street, "Hlavná 1");
-    assert_eq!(c.birthday, "--04-12");
-    assert_eq!(c.matrix, "@eva:kitchenbox.local");
-    assert_eq!(c.note, "Line one\nLine two, with a comma");
-    assert_eq!(c.uid, "urn:uuid:4fbe8971-0bc3-424c-9c26-36c3e1eff6b1");
+    assert_eq!(*c.addresses()[0].locality(), "Košice");
+    assert_eq!(*c.addresses()[0].street(), "Hlavná 1");
+    assert_eq!(*c.birthday(), "--04-12");
+    assert_eq!(*c.matrix(), "@eva:kitchenbox.local");
+    assert_eq!(*c.note(), "Line one\nLine two, with a comma");
+    assert_eq!(*c.uid(), "urn:uuid:4fbe8971-0bc3-424c-9c26-36c3e1eff6b1");
 }
 
 #[test]
@@ -56,28 +50,22 @@ fn reads_a_vcard_3_with_folding_groups_and_a_photo() {
         jpeg
     );
     let card = one(&file);
-    let c = card.contact;
-    assert_eq!(c.name, "Dr. John Q. Doe Jr.");
-    assert_eq!(c.org, "Example Ltd., Sales");
+    let c = card.contact();
+    assert_eq!(*c.name(), "Dr. John Q. Doe Jr.");
+    assert_eq!(*c.org(), "Example Ltd., Sales");
     assert_eq!(
-        c.emails[0],
-        Labelled {
-            value: "john@example.com".into(),
-            label: "other".into()
-        }
+        c.emails()[0],
+        Labelled::new("john@example.com".into(), "other".into())
     );
     assert_eq!(
-        c.phones[0],
-        Labelled {
-            value: "+1 555 0100".into(),
-            label: "Boat".into()
-        }
+        c.phones()[0],
+        Labelled::new("+1 555 0100".into(), "Boat".into())
     );
-    assert_eq!(c.phones[1].label, "home");
-    assert_eq!(c.birthday, "1980-02-29");
-    assert_eq!(c.matrix, "@john:example.com");
-    assert_eq!(c.urls, [] as [Labelled; 0]);
-    assert_eq!(card.photo.as_deref(), Some(&b"\xFF\xD8\xFFpicture"[..]));
+    assert_eq!(*c.phones()[1].label(), "home");
+    assert_eq!(*c.birthday(), "1980-02-29");
+    assert_eq!(*c.matrix(), "@john:example.com");
+    assert_eq!(*c.urls(), [] as [Labelled; 0]);
+    assert_eq!(card.photo().as_deref(), Some(&b"\xFF\xD8\xFFpicture"[..]));
 }
 
 #[test]
@@ -88,11 +76,11 @@ fn reads_vcard_2_1_quoted_printable_and_bare_types() {
         "FN;CHARSET=UTF-8;ENCODING=QUOTED-PRINTABLE:J=C3=A1n =C5=A0te=\r\nfan\r\n",
         "TEL;CELL;PREF:0900111222\r\nEMAIL;HOME:jan@example.sk\r\nEND:VCARD\r\n"
     ))
-    .contact;
-    assert_eq!(c.name, "Ján Štefan");
-    assert_eq!(c.n.family, "Štefan");
-    assert_eq!(c.phones[0].label, "mobile");
-    assert_eq!(c.emails[0].label, "home");
+    .into_contact();
+    assert_eq!(*c.name(), "Ján Štefan");
+    assert_eq!(*c.n().family(), "Štefan");
+    assert_eq!(*c.phones()[0].label(), "mobile");
+    assert_eq!(*c.emails()[0].label(), "home");
 }
 
 #[test]
@@ -104,7 +92,11 @@ fn many_cards_in_one_file_and_empty_ones_are_counted() {
         "BEGIN:VCARD\nVERSION:2.1\nFN:Four\nAGENT:\nBEGIN:VCARD\nFN:Agent\nEND:VCARD\nEND:VCARD\n",
     );
     let p = Parsed::read(file.as_bytes());
-    let names: Vec<_> = p.cards.iter().map(|c| c.contact.name.as_str()).collect();
+    let names: Vec<_> = p
+        .cards()
+        .iter()
+        .map(|c| c.contact().name().as_str())
+        .collect();
     assert_eq!(names, ["One", "three@example.org", "Four"]);
-    assert_eq!(p.skipped, 1);
+    assert_eq!(p.skipped(), 1);
 }

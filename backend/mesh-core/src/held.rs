@@ -5,6 +5,7 @@
 //! its default there.
 
 use alloc::string::String;
+use losos_state_core::overrides::Change;
 
 use losos_state_core::overrides::Overrides;
 
@@ -99,10 +100,10 @@ impl Held {
     /// `overrides.nix` and the mirror's, or `None` when a take keeps them all.
     #[must_use]
     pub fn first_change(local: &str, remote: &str) -> Option<String> {
-        Overrides(local)
+        Overrides::new(local)
             .changes_to(remote)
             .into_iter()
-            .map(|change| change.key)
+            .map(Change::into_key)
             .find(|key| Self::all().iter().any(|held| held.covers(key)))
     }
 }

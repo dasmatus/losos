@@ -46,12 +46,12 @@ impl TextField {
     }
     pub(crate) fn slot(self, n: &mut Node) -> &mut Option<String> {
         match self {
-            TextField::Text => &mut n.text,
-            TextField::File => &mut n.file,
-            TextField::Subpath => &mut n.subpath,
-            TextField::Url => &mut n.url,
-            TextField::Label => &mut n.label,
-            TextField::Picture => &mut n.background,
+            TextField::Text => n.text_mut(),
+            TextField::File => n.file_mut(),
+            TextField::Subpath => n.subpath_mut(),
+            TextField::Url => n.url_mut(),
+            TextField::Label => n.label_mut(),
+            TextField::Picture => n.background_mut(),
         }
     }
 }

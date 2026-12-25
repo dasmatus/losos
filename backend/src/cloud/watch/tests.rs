@@ -44,7 +44,7 @@ fn next_change(changes: &mut Receiver<Changed>) -> Changed {
 #[test]
 fn files_written_behind_the_stores_back_get_rows_and_etags() {
     let (dir, cloud) = cloud();
-    let root_etag = cloud.store.stat("matus", "").unwrap().etag;
+    let root_etag = cloud.store.stat("matus", "").unwrap().into_etag();
     spawn(cloud.clone()).unwrap();
     let files = dir.path().join("matus/files");
 
@@ -55,8 +55,8 @@ fn files_written_behind_the_stores_back_get_rows_and_etags() {
     assert!(eventually(|| cloud
         .store
         .stat("matus", "Trip/Day 1/notes.txt")
-        .is_ok_and(|e| e.size == 5)));
-    assert_ne!(cloud.store.stat("matus", "").unwrap().etag, root_etag);
+        .is_ok_and(|e| e.size() == 5)));
+    assert_ne!(*cloud.store.stat("matus", "").unwrap().etag(), root_etag);
 
     // Rewritten in place: a new ETag, and the listeners hear of it.
     let mut changes = cloud.subscribe();
@@ -66,9 +66,12 @@ fn files_written_behind_the_stores_back_get_rows_and_etags() {
     assert!(eventually(|| cloud
         .store
         .stat("matus", "Trip/Day 1/notes.txt")
-        .is_ok_and(|e| e.size == 12 && e.etag != before.etag)));
+        .is_ok_and(|e| e.size() == 12 && *e.etag() != *before.etag())));
     let heard = next_change(&mut changes);
-    assert_eq!((heard.owner.as_str(), heard.file_id), ("matus", before.id));
+    assert_eq!(
+        (heard.owner.as_str(), heard.file_id),
+        ("matus", before.id())
+    );
 
     // Renamed keeps nothing behind; deleted is gone from the table.
     fs::rename(files.join("Trip/Day 1"), files.join("Trip/First day")).unwrap();

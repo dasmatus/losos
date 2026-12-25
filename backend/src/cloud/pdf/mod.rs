@@ -50,8 +50,8 @@ impl PdfError {
 
 /// A finished PDF and the name it downloads as.
 pub struct Pdf {
-    pub name: String,
-    pub bytes: Vec<u8>,
+    name: String,
+    bytes: Vec<u8>,
 }
 
 impl Pdf {
@@ -66,10 +66,10 @@ impl Pdf {
         (login, id): (&str, &str),
         text: Option<String>,
     ) -> Result<Pdf, PdfError> {
-        let store = sessions.store.as_ref();
+        let store = sessions.store().as_ref();
         let info = store.stat(login, id)?;
-        let ext = crate::office::extension(&info.name).unwrap_or_default();
-        let packed = crate::office::archive::is_packed(&info.name);
+        let ext = crate::office::extension(info.name()).unwrap_or_default();
+        let packed = crate::office::archive::is_packed(info.name());
         if !Source::has_pages(&ext) {
             return Err(PdfError::Unsupported);
         }
@@ -77,19 +77,19 @@ impl Pdf {
         let (document, media) = if packed {
             let package = crate::office::archive::unpack(&bytes)
                 .map_err(|e| PdfError::Unreadable(e.to_string()))?;
-            (package.document, package.media)
+            (package.document().clone(), package.media().clone())
         } else {
             let text = String::from_utf8(bytes)
                 .map_err(|_| PdfError::Unreadable("not UTF-8".to_string()))?;
             (text, Vec::new())
         };
-        let flavour = losos_mdx::Flavour::for_name(&info.name).unwrap_or(losos_mdx::Flavour::Mdx);
+        let flavour = losos_mdx::Flavour::for_name(info.name()).unwrap_or(losos_mdx::Flavour::Mdx);
         let document = text.unwrap_or(document);
         let parsed = flavour
             .parse(&document)
             .map_err(|e| PdfError::Unreadable(e.to_string()))?;
         let rendered = parsed.render_paged(&losos_mdx::Plain);
-        let stem = Source::stem(&info.name);
+        let stem = Source::stem(info.name());
         let mut read = |name: &str| -> Option<Vec<u8>> {
             if packed {
                 let bare = Source::member(name);
@@ -101,13 +101,9 @@ impl Pdf {
                 store.read_beside(login, id, name).ok()
             }
         };
-        let html = page::Page {
-            rendered: &rendered,
-            stem,
-        }
-        .html(&mut read);
+        let html = page::Page::new(&rendered, stem).html(&mut read);
         let socket = socket.ok_or(PdfError::Unavailable)?;
-        let bytes = print::Maker { socket }.pdf(html.as_bytes())?;
+        let bytes = print::Maker::new(socket).pdf(html.as_bytes())?;
         Ok(Pdf {
             name: format!("{stem}.pdf"),
             bytes,

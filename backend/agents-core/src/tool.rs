@@ -35,30 +35,32 @@ impl Kind {
 }
 
 /// One entry of `agents.json`'s `tools`, before its name is joined in.
-#[derive(Debug, Clone, Deserialize)]
+#[derive(Debug, Clone, Deserialize, losos_fields::Fields)]
+#[fields(get(route, does, body))]
 pub struct Entry {
-    pub route: String,
-    pub kind: Kind,
-    pub does: String,
+    route: String,
+    kind: Kind,
+    does: String,
     #[serde(default)]
-    pub secure: bool,
+    secure: bool,
     #[serde(default)]
-    pub body: Option<String>,
+    body: Option<String>,
 }
 
 /// A tool: its name and its entry, the route split into method and path.
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, losos_fields::Fields)]
+#[fields(get, with(operation), build)]
 pub struct Tool {
-    pub name: String,
-    pub method: String,
-    pub path: String,
-    pub entry: Entry,
+    name: String,
+    method: String,
+    path: String,
+    entry: Entry,
     /// The body as `schema.json` documents it, if it does.
-    pub documented: Option<Documented>,
+    documented: Option<Documented>,
     /// The GraphQL field it is called as; none in [`Catalogue::bare`].
     ///
     /// [`Catalogue::bare`]: super::Catalogue::bare
-    pub operation: Option<Operation>,
+    operation: Option<Operation>,
 }
 
 impl Tool {
@@ -130,7 +132,7 @@ impl Tool {
     #[must_use]
     pub fn listing(&self) -> Value {
         let kind = self.kind();
-        let document = self.operation.as_ref().map(|field| &field.document);
+        let document = self.operation.as_ref().map(Operation::document);
         json!({
             "name": self.name,
             "description": self.description(),

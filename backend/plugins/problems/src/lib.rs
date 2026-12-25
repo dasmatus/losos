@@ -30,8 +30,10 @@ extern crate std;
 
 use alloc::string::{String, ToString};
 use alloc::{borrow::ToOwned, format, vec::Vec};
+use journal::Journal;
 
 pub mod found;
+mod journal;
 pub mod model;
 pub mod preview;
 pub mod private_names;
@@ -122,66 +124,28 @@ fn run(program: &str, args: &[String]) -> Option<String> {
     }
 }
 
-// ── The scan ────────────────────────────────────────────────────────────
-
-/// The journal entries since `cursor` that can name a problem, oldest
-/// first, and the cursor after the last one.
-fn read_journal(cursor: Option<&str>) -> (Vec<Value>, Option<String>) {
-    let mut args: Vec<String> = ["--no-pager", "--output=json", "--quiet"]
-        .into_iter()
-        .map(str::to_owned)
-        .collect();
-    match cursor {
-        Some(c) => args.push(format!("--after-cursor={c}")),
-        // The first scan looks back a day: a box that just got this plugin
-        // has its last night's problems still to tell.
-        None => args.push("--since=-1d".to_owned()),
-    }
-    // Two of systemd's messages, or anything the kernel said. The same
-    // field twice is an OR, and `+` joins the two groups.
-    args.extend([
-        format!("MESSAGE_ID={}", model::PROCESS_EXIT),
-        format!("MESSAGE_ID={}", model::FAILURE_RESULT),
-        "+".to_owned(),
-        "_TRANSPORT=kernel".to_owned(),
-    ]);
-    let Some(text) = run("journalctl", &args) else {
-        return (Vec::new(), cursor.map(str::to_owned));
-    };
-    let entries: Vec<Value> = text
-        .lines()
-        .filter_map(|l| serde_json::from_str(l).ok())
-        .collect();
-    let last = entries
-        .iter()
-        .rev()
-        .find_map(|e| e["__CURSOR"].as_str().map(str::to_owned))
-        .or_else(|| cursor.map(str::to_owned));
-    (entries, last)
-}
-
 fn scan() {
     let Ok(_guard) = Lock::acquire("problems") else {
         return;
     };
     let mut state = load();
-    let (entries, cursor) = read_journal(state.cursor.as_deref());
+    let (entries, cursor) = Journal::read_journal(state.cursor().as_deref());
     let events = Found::among(&entries).distinct().without(Stall::noticed());
     let new = state.record(&events);
     for id in &new {
         let Some(kept) = state.get(id) else { continue };
         let problem = kept.problem();
-        if matches!(problem.kind, Kind::Failed | Kind::StoodStill) {
-            let evidence = gather(&problem, kept.first, kept.last, kept.count);
-            let documented = problem::documented(&problem, &evidence).map(|k| k.id);
+        if matches!(problem.kind(), Kind::Failed | Kind::StoodStill) {
+            let evidence = gather(&problem, kept.first(), kept.last(), kept.count());
+            let documented = problem::documented(&problem, &evidence).map(|k| k.id().to_owned());
             if let Some(kept) = state.get_mut(id) {
-                kept.documented = documented;
+                kept.set_documented(documented);
             }
         }
         Log::info(&format!("new problem {id}: {}", problem.title()));
     }
-    let changed = !events.is_empty() || cursor != state.cursor;
-    state.cursor = cursor;
+    let changed = !events.is_empty() || cursor != *state.cursor();
+    state.set_cursor(cursor);
     if changed {
         if let Err(e) = save(&state) {
             Log::error(&format!("cannot write {}: {e}", state_file()));
@@ -230,7 +194,7 @@ fn gather(problem: &problem::Problem, first: u64, last: u64, count: u64) -> Evid
     .map(str::to_owned)
     .collect();
     args.push(format!("--lines={}", problem::JOURNAL_LINES));
-    let (since, until) = if let Some(unit) = &problem.unit {
+    let (since, until) = if let Some(unit) = problem.unit() {
         args.push(format!("--unit={unit}"));
         (first.saturating_sub(300), last + 30)
     } else {
@@ -244,16 +208,18 @@ fn gather(problem: &problem::Problem, first: u64, last: u64, count: u64) -> Evid
         .lines()
         .map(str::to_owned)
         .collect();
-    Evidence {
-        state: problem
-            .unit
-            .as_deref()
-            .map_or_default(|u| unit_state(u, false)),
-        journal,
-        count,
-        first,
-        last,
-    }
+    Evidence::build()
+        .state(
+            problem
+                .unit()
+                .as_deref()
+                .map_or_default(|u| unit_state(u, false)),
+        )
+        .journal(journal)
+        .count(count)
+        .first(first)
+        .last(last)
+        .done()
 }
 
 fn read_text(path: &str) -> String {
@@ -301,11 +267,11 @@ fn private_names(req: &Request) -> Result<PrivateNames, Unknown> {
 }
 
 fn write_report(req: &Request, kept: &model::Kept) -> Result<Preview, Unknown> {
-    let PrivateNames(names) = private_names(req)?;
+    let names = private_names(req)?.into_names();
     let problem = kept.problem();
-    let evidence = gather(&problem, kept.first, kept.last, kept.count);
+    let evidence = gather(&problem, kept.first(), kept.last(), kept.count());
     let report = problem::build(&problem, &this_system(), &evidence, &names);
-    Ok(Preview { report })
+    Ok(Preview::new(report))
 }
 
 // ── Sending ─────────────────────────────────────────────────────────────
@@ -371,11 +337,13 @@ fn send_job(input: &[u8]) {
             if let Ok(_guard) = Lock::acquire("problems") {
                 let mut state = load();
                 if let Some(kept) = state.get_mut(id) {
-                    kept.sent = Some(Sent {
-                        url,
-                        existing,
-                        at: Clock::now(),
-                    });
+                    kept.set_sent(Some(
+                        Sent::build()
+                            .url(url)
+                            .existing(existing)
+                            .at(Clock::now())
+                            .done(),
+                    ));
                     if let Err(e) = save(&state) {
                         Log::error(&format!("cannot write {}: {e}", state_file()));
                     }
@@ -403,17 +371,18 @@ fn handle_send(req: &Request, id: &str) -> Response {
     let Some(kept) = state.get(id) else {
         return Response::error(404, "No such problem.");
     };
-    if kept.documented.is_some() {
+    if kept.documented().is_some() {
         return Response::error(409, "The handbook already explains this problem.");
     }
     if sending(id) {
         return Response::error(409, "The report is already being sent.");
     }
     let sent = req.json_value();
-    let Some(Preview { report }) = Preview::named_by(&sent, id, Cache::get_json) else {
+    let Some(preview) = Preview::named_by(&sent, id, Cache::get_json) else {
         return Response::error(409, Preview::gone());
     };
     let note = sent["note"].as_str().unwrap_or("").to_owned();
+    let report = preview.into_report();
     let body = report.with_note(NOTE_HEADING, &note);
     let input = json!({
         "id": id,
@@ -443,7 +412,7 @@ fn handle_dismiss(id: &str) -> Response {
     let Some(kept) = state.get_mut(id) else {
         return Response::error(404, "No such problem.");
     };
-    kept.dismissed_at_count = Some(kept.count);
+    kept.set_dismissed_at_count(Some(kept.count()));
     let view = model::view(kept);
     match save(&state) {
         Ok(()) => Response::ok(&view),
@@ -475,8 +444,8 @@ impl Plugin for ProblemsPlugin {
                 Response::ok(&json!({
                     "problem": model::view(kept),
                     "repository": target().map(|t| t.repo),
-                    "title": preview.report.title,
-                    "body": preview.report.body,
+                    "title": preview.report().title,
+                    "body": preview.report().body,
                     "digest": digest,
                 }))
             }

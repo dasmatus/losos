@@ -26,7 +26,7 @@ impl Call<'_> {
                     Err(r) => return Ok(*r),
                 };
                 match store.stat(login, crate::cloud::store::parent_of(&path).unwrap_or("")) {
-                    Ok(p) if p.dir => {}
+                    Ok(p) if p.dir() => {}
                     _ => return Ok(store_error(&StoreError::Conflict)),
                 }
                 if let Some(r) = locked(cloud, login, &[&path]) {
@@ -60,16 +60,16 @@ impl Call<'_> {
                     login,
                     &path,
                     temp,
-                    Commit {
-                        mtime,
-                        if_match: if_match.as_deref(),
-                        if_none_match_any: none,
-                        checksum: Some(format!("SHA1:{sha}").as_str()),
-                    },
+                    Commit::build()
+                        .mtime(mtime)
+                        .if_match(if_match.as_deref())
+                        .if_none_match_any(none)
+                        .checksum(Some(format!("SHA1:{sha}").as_str()))
+                        .done(),
                 ) {
                     Ok(w) => {
-                        cloud.changed(login, &w.entry);
-                        ok(w.entry)
+                        cloud.changed(login, w.entry());
+                        ok(w.entry())
                     }
                     Err(e) => store_error(&e),
                 }
@@ -80,21 +80,21 @@ impl Call<'_> {
                     Err(r) => return Ok(*r),
                 };
                 let e = match store.stat(login, &path) {
-                    Ok(e) if !e.dir => e,
+                    Ok(e) if !e.dir() => e,
                     Ok(_) => return Ok(store_error(&StoreError::Conflict)),
                     Err(e) => return Ok(store_error(&e)),
                 };
                 serve_file(
                     req,
                     &store.disk_path(login, &path),
-                    Served {
-                        name: &e.name,
-                        content_type: &e.mime,
-                        etag: Some(&e.etag),
-                        mtime: e.mtime,
-                        file_id: Some(store.oc_id(e.id)),
-                        download: param(req, "download").is_some(),
-                    },
+                    Served::build()
+                        .name(e.name())
+                        .content_type(e.mime())
+                        .etag(Some(e.etag()))
+                        .mtime(e.mtime())
+                        .file_id(Some(store.oc_id(e.id())))
+                        .download(param(req, "download").is_some())
+                        .done(),
                 )
             }
             _ => return self.versions(segs, body).await,
@@ -134,13 +134,11 @@ impl Call<'_> {
                     Ok(p) => serve_file(
                         req,
                         &p,
-                        Served {
-                            name: &e.name,
-                            content_type: &e.mime,
-                            mtime,
-                            download: true,
-                            ..Served::default()
-                        },
+                        Served::default()
+                            .with_name(e.name())
+                            .with_content_type(e.mime())
+                            .with_mtime(mtime)
+                            .with_download(true),
                     ),
                     Err(e) => store_error(&e),
                 }
@@ -150,12 +148,12 @@ impl Call<'_> {
                     Ok(b) => b,
                     Err(r) => return Ok(*r),
                 };
-                if let Ok(e) = store.by_id(login, b.id) {
-                    if let Some(r) = locked(cloud, login, &[&e.path]) {
+                if let Ok(e) = store.by_id(login, b.id()) {
+                    if let Some(r) = locked(cloud, login, &[e.path()]) {
                         return Ok(r);
                     }
                 }
-                match store.restore_version(login, b.id, b.mtime) {
+                match store.restore_version(login, b.id(), b.mtime()) {
                     Ok(e) => {
                         cloud.changed(login, &e);
                         ok(e)

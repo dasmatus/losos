@@ -10,11 +10,13 @@ use crate::tools::{Kind, Tool};
 use crate::trouble::Trouble;
 
 /// What a call came to.
+#[derive(losos_fields::Fields)]
+#[fields(get(document, matched), build)]
 pub(crate) struct Outcome {
-    pub(crate) answer: Value,
+    answer: Value,
     /// The box's own account of it: what it read, or the object it wrote.
-    pub(crate) document: Value,
-    pub(crate) matched: bool,
+    document: Value,
+    matched: bool,
 }
 
 impl Outcome {
@@ -35,7 +37,7 @@ impl Envelope {
     /// The envelope of a call of one of this server's own tools.
     pub(crate) fn of(tool: &Tool, args: &Value, outcome: Result<Outcome, Trouble>) -> Value {
         let mut validation = json!({
-            "tool": tool.name, "route": tool.reach.route(), "options": args,
+            "tool": tool.name(), "route": tool.reach().route(), "options": args,
         });
         let answer = match outcome {
             Ok(Outcome {
@@ -43,7 +45,7 @@ impl Envelope {
                 document,
                 matched,
             }) => {
-                let wrote = tool.kind != Kind::Read;
+                let wrote = tool.kind() != Kind::Read;
                 validation["status"] = json!(if wrote { "written" } else { "read" });
                 validation["digest"] = json!(Envelope::digest(&document));
                 validation["document"] = document;

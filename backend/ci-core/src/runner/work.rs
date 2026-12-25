@@ -10,16 +10,17 @@ use core::time::Duration;
 use serde_json::Value;
 
 /// The answer to a claim.
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, losos_fields::Fields)]
+#[fields(get(kind, id, origin, name, payload, archive), copy(timeout))]
 pub struct Work {
-    pub kind: String,
-    pub id: String,
-    pub origin: String,
-    pub name: String,
-    pub payload: Value,
-    pub timeout: Duration,
+    kind: String,
+    id: String,
+    origin: String,
+    name: String,
+    payload: Value,
+    timeout: Duration,
     /// The commit's files and the run's artifacts, a gzipped tar.
-    pub archive: Vec<u8>,
+    archive: Vec<u8>,
 }
 
 impl Work {
@@ -47,12 +48,13 @@ impl Work {
 }
 
 /// The images a box runs jobs in.
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, losos_fields::Fields)]
+#[fields(new)]
 pub struct Images<'a> {
     /// `runs-on` label to image.
-    pub by_label: &'a BTreeMap<String, String>,
+    by_label: &'a BTreeMap<String, String>,
     /// For a job whose labels name none.
-    pub default: &'a str,
+    default: &'a str,
 }
 
 impl Images<'_> {

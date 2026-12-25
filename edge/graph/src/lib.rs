@@ -78,7 +78,7 @@ impl EdgeGraph {
             .schema
             .routes()
             .iter()
-            .find(|(_, route)| route.method == method && route.pattern == path)?;
+            .find(|(_, route)| *route.method() == method && *route.pattern() == path)?;
         self.shapes.ask(name, body, who)
     }
 }

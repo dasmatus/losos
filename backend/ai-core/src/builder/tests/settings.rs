@@ -27,25 +27,26 @@ fn a_model_without_a_tag_is_its_latest() {
 
 #[test]
 fn the_settings_fall_back_and_the_model_is_on_loopback_only() {
-    let mut settings = Settings {
-        url: " http://127.0.0.1:11434/ ".into(),
-        model: Some("  ".into()),
-        ..Settings::default()
-    };
+    let mut settings = Settings::default()
+        .with_url(" http://127.0.0.1:11434/ ".into())
+        .with_model(Some("  ".into()));
     let config = Config::read(&settings).unwrap();
-    assert_eq!(config.url, "http://127.0.0.1:11434");
-    assert_eq!(config.model, Config::default_model());
-    assert_eq!(config.context, 12288);
-    assert_eq!(config.try_wait, Duration::from_secs(30));
+    assert_eq!(*config.url(), "http://127.0.0.1:11434");
+    assert_eq!(*config.model(), Config::default_model());
+    assert_eq!(config.context(), 12288);
+    assert_eq!(*config.try_wait(), Duration::from_secs(30));
 
-    settings.model = Some(" small:1b ".into());
-    settings.context = Some(" 4096 ".into());
-    settings.try_secs = Some("1".into());
+    settings.set_model(Some(" small:1b ".into()));
+    settings.set_context(Some(" 4096 ".into()));
+    settings.set_try_secs(Some("1".into()));
     let config = Config::read(&settings).unwrap();
-    assert_eq!((config.model.as_str(), config.context), ("small:1b", 4096));
-    assert_eq!(config.try_wait, Duration::from_secs(1));
+    assert_eq!(
+        (config.model().as_str(), config.context()),
+        ("small:1b", 4096)
+    );
+    assert_eq!(*config.try_wait(), Duration::from_secs(1));
 
-    settings.url = "http://192.168.1.4:11434/".into();
+    settings.set_url("http://192.168.1.4:11434/".into());
     assert_eq!(
         Config::read(&settings).unwrap_err(),
         "http://192.168.1.4:11434"

@@ -10,18 +10,19 @@ use serde::{Deserialize, Serialize};
 pub type FileId = i64;
 
 /// What the store knows about a file.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, losos_fields::Fields)]
+#[fields(get, set(owner, folder, size), edit(etag), take(id, name), build)]
 #[serde(rename_all = "camelCase")]
 pub struct FileInfo {
-    pub id: FileId,
+    id: FileId,
     /// The LosOS Login name of the person whose files these are.
-    pub owner: String,
-    pub name: String,
+    owner: String,
+    name: String,
     /// The folder it is in, if any.
-    pub parent: Option<FileId>,
-    pub folder: bool,
-    pub size: u64,
-    pub etag: String,
+    parent: Option<FileId>,
+    folder: bool,
+    size: u64,
+    etag: String,
 }
 
 /// Why a file is not one to edit together.

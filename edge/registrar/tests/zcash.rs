@@ -54,7 +54,7 @@ impl Chain {
     }
 
     fn tip(&self) -> u64 {
-        self.blocks.last().map_or(0, |b| b.height)
+        self.blocks.last().map_or(0, CompactBlock::height)
     }
 
     /// A block on top holding `vtx`, its hash made up from its height and
@@ -68,20 +68,22 @@ impl Chain {
         let mut hash = [0u8; 32];
         hash[..8].copy_from_slice(&height.to_le_bytes());
         for tx in &vtx {
-            for (i, b) in tx.txid.iter().enumerate() {
+            for (i, b) in tx.txid().iter().enumerate() {
                 hash[8 + i % 24] ^= b;
             }
         }
-        let prev = self.blocks.last().map_or_default(|b| b.hash.clone());
+        let prev = self.blocks.last().map_or_default(|b| b.hash().clone());
         self.mempool
-            .retain(|p| !vtx.iter().any(|t| t.txid == p.txid));
-        self.blocks.push(CompactBlock {
-            height,
-            hash: hash.to_vec(),
-            prev_hash: prev,
-            time: 1_700_000_000 + u32::try_from(height).unwrap() * 75,
-            vtx,
-        });
+            .retain(|p| !vtx.iter().any(|t| *t.txid() == *p.txid()));
+        self.blocks.push(
+            CompactBlock::build()
+                .height(height)
+                .hash(hash.to_vec())
+                .prev_hash(prev)
+                .time(1_700_000_000 + u32::try_from(height).unwrap() * 75)
+                .vtx(vtx)
+                .done(),
+        );
     }
 
     /// Mine what is in the mempool now.
@@ -125,24 +127,24 @@ fn payment(n: u8, to: orchard::Address, zatoshi: u64, ironwood: bool) -> Compact
             enc.encrypt_note_plaintext(),
         )
     };
-    let action = CompactOrchardAction {
-        nullifier: nf.to_bytes().to_vec(),
-        cmx: cmx.to_bytes().to_vec(),
-        ephemeral_key: epk.0.to_vec(),
-        ciphertext: ct.as_ref()[..52].to_vec(),
-    };
+    let action = CompactOrchardAction::build()
+        .nullifier(nf.to_bytes().to_vec())
+        .cmx(cmx.to_bytes().to_vec())
+        .ephemeral_key(epk.0.to_vec())
+        .ciphertext(ct.as_ref()[..52].to_vec())
+        .done();
     let mut txid = vec![n; 32];
     txid[31] = 0x7c;
-    CompactTx {
-        index: 1,
-        txid,
-        actions: if ironwood {
+    CompactTx::build()
+        .index(1)
+        .txid(txid)
+        .actions(if ironwood {
             Vec::new()
         } else {
             vec![action.clone()]
-        },
-        ironwood_actions: if ironwood { vec![action] } else { Vec::new() },
-    }
+        })
+        .ironwood_actions(if ironwood { vec![action] } else { Vec::new() })
+        .done()
 }
 
 /// How the txid of `payment(n, ..)` is shown.
@@ -221,12 +223,12 @@ impl Service<http::Request<tonic::body::Body>> for Lightwalletd {
             let reply = match method.as_str() {
                 "GetLightdInfo" => {
                     let svc = Unary(|_: Empty| {
-                        Ok(LightdInfo {
-                            version: "stand-in".to_string(),
-                            vendor: "losos tests".to_string(),
-                            chain_name: me.chain_name.to_string(),
-                            block_height: me.chain.lock().unwrap().tip(),
-                        })
+                        Ok(LightdInfo::build()
+                            .version("stand-in".to_string())
+                            .vendor("losos tests".to_string())
+                            .chain_name(me.chain_name.to_string())
+                            .block_height(me.chain.lock().unwrap().tip())
+                            .done())
                     });
                     tonic::server::Grpc::new(tonic_prost::ProstCodec::default())
                         .unary(svc, req)
@@ -236,10 +238,7 @@ impl Service<http::Request<tonic::body::Body>> for Lightwalletd {
                     let svc = Unary(|_: ChainSpec| {
                         let chain = me.chain.lock().unwrap();
                         let last = chain.blocks.last().expect("a block");
-                        Ok(BlockId {
-                            height: last.height,
-                            hash: last.hash.clone(),
-                        })
+                        Ok(BlockId::new(last.height(), last.hash().clone()))
                     });
                     tonic::server::Grpc::new(tonic_prost::ProstCodec::default())
                         .unary(svc, req)
@@ -247,8 +246,8 @@ impl Service<http::Request<tonic::body::Body>> for Lightwalletd {
                 }
                 "GetBlockRange" => {
                     let svc = Streaming(|range: BlockRange| {
-                        let start = range.start.map_or(0, |b| b.height);
-                        let end = range.end.map_or(0, |b| b.height);
+                        let start = range.start().as_ref().map_or(0, BlockId::height);
+                        let end = range.end().as_ref().map_or(0, BlockId::height);
                         let chain = me.chain.lock().unwrap();
                         if end > chain.tip() {
                             return Err(tonic::Status::out_of_range("past the tip"));
@@ -256,7 +255,7 @@ impl Service<http::Request<tonic::body::Body>> for Lightwalletd {
                         Ok(chain
                             .blocks
                             .iter()
-                            .filter(|b| (start..=end).contains(&b.height))
+                            .filter(|b| (start..=end).contains(&b.height()))
                             .cloned()
                             .collect())
                     });
@@ -301,10 +300,7 @@ async fn start_edge(servers: Vec<String>, prices: [PriceSource; 2]) -> Edge {
     // The test edge settles USDC on Base Sepolia, so Zcash on regtest; a
     // live edge takes mainnet only.
     start_coin_edge("zcash", prices, move |market| {
-        market.zec = Some(ZecOpts {
-            servers,
-            network: Network::Regtest,
-        });
+        market.set_zec(Some(ZecOpts::new(servers, Network::Regtest)));
     })
     .await
 }

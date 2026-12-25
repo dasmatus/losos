@@ -14,17 +14,17 @@ use crate::service::Service;
 
 impl Service {
     pub(crate) fn hive(&self, open: &Open) -> Hive<FileStore, Aes256Gcm> {
-        Hive {
-            key: PersonKey::from_master(&open.key),
-            cipher: Aes256Gcm,
-            store: FileStore::new(&self.objects, &open.person),
-            me: self.me,
-        }
+        Hive::build()
+            .key(PersonKey::from_master(&open.key()))
+            .cipher(Aes256Gcm)
+            .store(FileStore::new(self.objects(), open.person()))
+            .me(self.me())
+            .done()
     }
 
     pub(crate) async fn here(&self, person: &str) -> Result<Option<(Role, Head)>, Error> {
         let found = self
-            .index
+            .index()
             .person(person)
             .await
             .map_err(|_| Error::Storage)?;
@@ -51,17 +51,17 @@ impl Service {
     /// [`Error::WrongId`] on a candidate, which takes no writes yet.
     pub async fn write(&self, open: &Open, body: &[u8]) -> Result<[u8; 32], Error> {
         let mut hive = self.hive(open);
-        let (role, head) = match self.here(&open.person).await? {
+        let (role, head) = match self.here(open.person()).await? {
             Some((Role::Candidate, _)) => return Err(Error::WrongId),
             Some((role, head)) => (role, Some(head)),
             None => (Role::Home, None),
         };
         let root = match &head {
-            Some(h) => h.root,
+            Some(h) => h.root(),
             None => hive.empty_tree()?,
         };
         let id = hive.write_file(body)?;
-        let path: Vec<&str> = open.path.iter().map(String::as_str).collect();
+        let path: Vec<&str> = open.path().iter().map(String::as_str).collect();
         let size = u64::try_from(body.len()).map_err(|_| Error::Malformed)?;
         let leaf = Leaf::Put {
             kind: Kind::File,
@@ -70,17 +70,14 @@ impl Service {
         };
         let root = hive.change(&root, &path, leaf)?;
         let next = head.map_or_else(
-            || Head {
-                root,
-                clock: VersionVector::first(self.me),
-            },
-            |h| h.advanced(root, self.me),
+            || Head::new(root, VersionVector::first(self.me())),
+            |h| h.advanced(root, self.me()),
         );
-        self.index
-            .set_person(&open.person, role, &next.encode())
+        self.index()
+            .set_person(open.person(), role, &next.encode())
             .await
             .map_err(|_| Error::Storage)?;
-        Ok(root.0)
+        Ok(root.bytes())
     }
 
     /// Read the file at the open path; on a candidate, missing objects
@@ -89,9 +86,9 @@ impl Service {
     /// # Errors
     /// [`Error::Missing`] when the person or the path is not there.
     pub async fn read(&self, open: &Open) -> Result<Vec<u8>, Error> {
-        let (role, head) = self.here(&open.person).await?.ok_or(Error::Missing)?;
+        let (role, head) = self.here(open.person()).await?.ok_or(Error::Missing)?;
         let mut hive = self.hive(open);
-        let mut walk = Walk::new(head.root, Scope::Path(open.path.clone()));
+        let mut walk = Walk::new(head.root(), Scope::Path(open.path().clone()));
         let mut link: Option<Dialled> = None;
         loop {
             let ids = walk.wants(&hive)?;
@@ -102,12 +99,12 @@ impl Service {
                 return Err(Error::Missing);
             }
             if link.is_none() {
-                let home = self.index.home_of(&open.person).await;
+                let home = self.index().home_of(open.person()).await;
                 let home = home.map_err(|_| Error::Storage)?.ok_or(Error::Missing)?;
                 link = Some(self.dial(&home).await?);
             }
             let objects = match link.as_mut() {
-                Some(l) => Self::fetch(l, &open.person, ids).await?,
+                Some(l) => Self::fetch(l, open.person(), ids).await?,
                 None => return Err(Error::Missing),
             };
             if objects.is_empty() {
@@ -117,8 +114,8 @@ impl Service {
                 walk.receive(&mut hive, id, sealed)?;
             }
         }
-        let path: Vec<&str> = open.path.iter().map(String::as_str).collect();
-        let entry = hive.lookup(&head.root, &path)?.ok_or(Error::Missing)?;
-        hive.read_file(&entry.id)
+        let path: Vec<&str> = open.path().iter().map(String::as_str).collect();
+        let entry = hive.lookup(&head.root(), &path)?.ok_or(Error::Missing)?;
+        hive.read_file(&entry.id())
     }
 }

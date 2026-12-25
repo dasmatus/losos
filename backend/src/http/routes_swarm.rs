@@ -1,6 +1,6 @@
 //! The Docker Swarm mesh: status, init, join and leave for an account's engine.
 
-use super::{err, error_response, guarded, guarded_as, Api};
+use super::{err, error_response, Api, Guard};
 use crate::docker::mesh::Mesh;
 use crate::docker::{Account, Daemon, Engine, SwarmJoin};
 use actix_web::http::StatusCode;
@@ -41,7 +41,7 @@ impl super::Routes {
             Err(_) => "docker-mesh did not start".to_owned(),
         };
         let resp = err(StatusCode::SERVICE_UNAVAILABLE, &failed);
-        super::audit_outcome(api, req, route, &resp, &who);
+        super::Guard::audit_outcome(api, req, route, &resp, &who);
         Err(Box::new(resp))
     }
 
@@ -56,7 +56,7 @@ impl super::Routes {
 
     async fn get_swarm(api: web::Data<Api>, req: HttpRequest) -> HttpResponse {
         ready(()).await;
-        guarded_as(&api, &req, "/api/swarm", false, |who| {
+        Guard::guarded_as(&api, &req, "/api/swarm", false, |who| {
             let daemon = Self::daemon();
             if Daemon::on_demand() && !daemon.is_up() {
                 return HttpResponse::Ok().json(Mesh::idle());
@@ -73,7 +73,7 @@ impl super::Routes {
         if let Err(refused) = Self::woken(&api, &req, "/api/swarm/init").await {
             return *refused;
         }
-        guarded(&api, &req, "/api/swarm/init", true, || {
+        Guard::guarded(&api, &req, "/api/swarm/init", true, || {
             let doc = serde_json::from_slice::<Value>(&body).ok();
             let Some(addr) = Self::advertise(doc.as_ref().and_then(|d| d.get("advertiseAddr")))
             else {
@@ -98,7 +98,7 @@ impl super::Routes {
         if let Err(refused) = Self::woken(&api, &req, "/api/swarm/join").await {
             return *refused;
         }
-        guarded(&api, &req, "/api/swarm/join", true, || {
+        Guard::guarded(&api, &req, "/api/swarm/join", true, || {
             let Ok(doc) = serde_json::from_slice::<Value>(&body) else {
                 return err(
                     StatusCode::BAD_REQUEST,
@@ -132,7 +132,7 @@ impl super::Routes {
 
     async fn post_swarm_leave(api: web::Data<Api>, req: HttpRequest) -> HttpResponse {
         ready(()).await;
-        guarded(&api, &req, "/api/swarm/leave", true, || {
+        Guard::guarded(&api, &req, "/api/swarm/leave", true, || {
             let daemon = Self::daemon();
             match daemon.leave_mesh() {
                 Ok(()) => HttpResponse::Ok().json(Mesh::status_of(&daemon, true)),

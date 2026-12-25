@@ -42,9 +42,9 @@ impl Repo {
             }
             self.remove_dropped(prev, &target);
         }
-        let cache_path = self.meta_dir(&self.workspace).join("stat-cache");
+        let cache_path = self.meta_dir(self.workspace()).join("stat-cache");
         let old_cache = if seed {
-            cache_path.load_stat_cache().entries
+            cache_path.load_stat_cache().into_entries()
         } else {
             BTreeMap::new()
         };
@@ -70,7 +70,7 @@ impl Repo {
             if target.contains_key(path) || !self.inside_real_dirs(path) {
                 continue;
             }
-            let dest = self.root.join(path);
+            let dest = self.root().join(path);
             if let Ok(md) = fs::symlink_metadata(&dest) {
                 if !md.is_dir() {
                     let _ = fs::remove_file(&dest);
@@ -88,7 +88,7 @@ impl Repo {
         let mut dirs: Vec<PathBuf> = dead.into_iter().collect();
         dirs.sort_by_key(|d| std::cmp::Reverse(d.components().count()));
         for d in dirs {
-            let _ = fs::remove_dir(self.root.join(d));
+            let _ = fs::remove_dir(self.root().join(d));
         }
     }
 
@@ -105,7 +105,7 @@ impl Repo {
         for (path, &(mode, blob)) in target {
             let cached = old_cache.and_then(|o| o.get(path));
             let kept = match cached {
-                Some(c) if c.blob == blob => self.root.join(path).kept_in_place(c, mode)?,
+                Some(c) if c.blob() == blob => self.root().join(path).kept_in_place(c, mode)?,
                 _ => None,
             };
             match kept {
@@ -177,7 +177,7 @@ impl KeptInPlace for std::path::Path {
         let Ok((size, mtime_ns, dmode)) = md.stat_of(disk_link) else {
             return Ok(None);
         };
-        if size != c.size || mtime_ns != c.mtime_ns {
+        if size != c.size() || mtime_ns != c.mtime_ns() {
             return Ok(None);
         }
         if dmode == mode {
@@ -187,6 +187,6 @@ impl KeptInPlace for std::path::Path {
             return Ok(None);
         }
         fs::set_permissions(self, mode.permissions())?;
-        Ok(Some(StatEntry { mode, ..c.clone() }))
+        Ok(Some(c.clone().with_mode(mode)))
     }
 }

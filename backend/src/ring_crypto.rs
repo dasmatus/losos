@@ -42,12 +42,19 @@ impl Signatures for RingCrypto {
 
 impl Stretching for RingCrypto {
     fn matches(&self, kept: Stretched<'_>, secret: &[u8]) -> bool {
-        let algorithm = if kept.wide {
+        let algorithm = if kept.wide() {
             PBKDF2_HMAC_SHA512
         } else {
             PBKDF2_HMAC_SHA256
         };
-        ring::pbkdf2::verify(algorithm, kept.rounds, kept.salt, secret, kept.hash).is_ok()
+        ring::pbkdf2::verify(
+            algorithm,
+            kept.into_rounds(),
+            kept.salt(),
+            secret,
+            kept.hash(),
+        )
+        .is_ok()
     }
 }
 

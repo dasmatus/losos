@@ -16,15 +16,16 @@ use serde_json::{json, Value};
 use crate::Op;
 
 /// An answer the owner can act on, passed through to the browser.
-#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
+#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error, losos_fields::Fields)]
+#[fields(get, new)]
 #[error("{message}")]
 pub struct Refused {
     /// 400 or 409; 402 or 429 from the AI routes (the balance or the hourly
     /// limit cannot cover a request, a request already runs on the meter),
     /// and 503 while a model loads. Never 404, which the SPA reads as
     /// "route not served".
-    pub status: u16,
-    pub message: String,
+    status: u16,
+    message: String,
 }
 
 impl Refused {

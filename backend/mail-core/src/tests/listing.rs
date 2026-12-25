@@ -8,7 +8,7 @@ use std::vec::Vec;
 #[test]
 fn folders_come_inbox_first_and_bin_last() {
     let boxes = Folders::read(&Answer::folders()).unwrap();
-    let names: Vec<_> = boxes.0.iter().map(|b| b.name.as_str()).collect();
+    let names: Vec<_> = boxes.value().iter().map(|b| b.name().as_str()).collect();
     assert_eq!(
         names,
         [
@@ -21,12 +21,12 @@ fn folders_come_inbox_first_and_bin_last() {
             "Deleted Items"
         ]
     );
-    assert_eq!(boxes.0[0].unread, 2);
+    assert_eq!(boxes.value()[0].unread(), 2);
     // The page draws the tree from each folder's parent.
-    assert_eq!(boxes.0[3].parent_id.as_deref(), Some("z"));
-    assert_eq!(boxes.0[4].parent_id, None);
+    assert_eq!(boxes.value()[3].parent_id().as_deref(), Some("z"));
+    assert_eq!(*boxes.value()[4].parent_id(), None);
     assert_eq!(
-        serde_json::to_value(&boxes.0[3]).unwrap()["parentId"],
+        serde_json::to_value(&boxes.value()[3]).unwrap()["parentId"],
         json!("z")
     );
     assert_eq!(boxes.with_role("sent"), Some("e"));
@@ -46,12 +46,16 @@ fn a_page_keeps_the_query_order_and_reads_keywords() {
         ]}, "g"],
     ]});
     let page = Page::read(&resp, 0).unwrap();
-    assert_eq!(page.total, Some(2));
-    assert_eq!(page.messages[0].subject, "New");
-    assert!(!page.messages[0].seen && page.messages[0].flagged && page.messages[0].has_attachment);
-    assert_eq!(page.messages[0].from[0].name.as_deref(), Some("Eva"));
-    assert!(page.messages[1].seen);
-    assert_eq!(page.messages[1].from[0].name, None);
+    assert_eq!(page.total(), Some(2));
+    assert_eq!(*page.messages()[0].subject(), "New");
+    assert!(
+        !page.messages()[0].seen()
+            && page.messages()[0].flagged()
+            && page.messages()[0].has_attachment()
+    );
+    assert_eq!(page.messages()[0].from()[0].name().as_deref(), Some("Eva"));
+    assert!(page.messages()[1].seen());
+    assert_eq!(*page.messages()[1].from()[0].name(), None);
 }
 
 #[test]

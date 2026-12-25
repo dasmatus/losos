@@ -35,8 +35,9 @@ fn unbase32(text: &str) -> Vec<u8> {
 async fn an_app_is_added_behind_the_password_then_asked_for_at_sign_in() {
     let dir = tempfile::tempdir().expect("dir");
     let eva = Eva::on(&dir, &[]);
-    let app = init_service(App::new().configure(|c| Route::register(c, eva.service))).await;
-    let first = json!({ "username": "eva", "password": eva.password });
+    let app =
+        init_service(App::new().configure(|c| Route::register(c, eva.service().clone()))).await;
+    let first = json!({ "username": "eva", "password": eva.password() });
     let (_, _, cookie) = call(
         &app,
         ask(TestRequest::post().uri("/auth/api/firstfactor"), "")
@@ -70,7 +71,7 @@ async fn an_app_is_added_behind_the_password_then_asked_for_at_sign_in() {
     )
     .await;
     assert_eq!(status, StatusCode::BAD_REQUEST);
-    let right = json!({ "password": eva.password });
+    let right = json!({ "password": eva.password() });
     let (status, _, _) = call(
         &app,
         ask(

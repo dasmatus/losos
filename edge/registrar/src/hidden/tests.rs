@@ -80,17 +80,17 @@ fn addresses_drop_what_does_not_look_right() {
 fn routes_listen_on_the_hidden_entry_points_only() {
     let onion = Address::Onion.text();
     let b32 = Address::Garlic.text();
-    let hidden = crate::config::hidden_routes(&[
-        crate::config::HiddenRoute {
-            id: "box-a".into(),
-            tunnel_port: 50001,
-            hosts: vec![b32.into(), onion.into()],
-        },
-        crate::config::HiddenRoute {
-            id: "box-b".into(),
-            tunnel_port: 50002,
-            hosts: vec![],
-        },
+    let hidden = crate::config::Hidden::hidden_routes(&[
+        crate::config::HiddenRoute::build()
+            .id("box-a".into())
+            .tunnel_port(50001)
+            .hosts(vec![b32.into(), onion.into()])
+            .done(),
+        crate::config::HiddenRoute::build()
+            .id("box-b".into())
+            .tunnel_port(50002)
+            .hosts(vec![])
+            .done(),
     ]);
     let doc = hidden.document().unwrap();
     let v: serde_json::Value = serde_json::from_str(&doc).unwrap();
@@ -108,7 +108,7 @@ fn routes_listen_on_the_hidden_entry_points_only() {
         v["http"]["services"]["box-a-hidden"]["loadBalancer"]["servers"][0]["url"],
         "http://127.0.0.1:50001"
     );
-    assert!(crate::config::hidden_routes(&[]).is_empty());
+    assert!(crate::config::Hidden::hidden_routes(&[]).is_empty());
 }
 
 #[test]

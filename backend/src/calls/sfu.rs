@@ -48,17 +48,17 @@ struct Sfu {
 
 impl Sfu {
     fn client(&mut self, pid: ParticipantId) -> Option<&mut Client> {
-        self.clients.iter_mut().find(|one| one.seat.pid == pid)
+        self.clients.iter_mut().find(|one| *one.seat().pid() == pid)
     }
 
     fn members(&self, call: &CallId) -> Vec<MemberInfo> {
         let shares = |pid| {
             self.clients
                 .iter()
-                .any(|one| one.seat.pid == pid && one.screen)
+                .any(|one| *one.seat().pid() == pid && one.screen())
         };
         self.calls.get(call).map_or_default(|held| {
-            held.members
+            held.members()
                 .iter()
                 .map(|(pid, member)| MemberInfo::of(*pid, member, shares(*pid)))
                 .collect()
@@ -68,9 +68,9 @@ impl Sfu {
     /// Tell everyone in `call` who is in it now.
     fn announce(&self, call: &CallId) {
         let members = self.members(call);
-        let live = self.calls.get(call).and_then(|held| held.live);
-        for client in self.clients.iter().filter(|one| &one.seat.call == call) {
-            let _ = client.out.send(ServerMsg::Members {
+        let live = self.calls.get(call).and_then(|held| *held.live());
+        for client in self.clients.iter().filter(|one| one.seat().call() == call) {
+            let _ = client.out().send(ServerMsg::Members {
                 members: members.clone(),
                 live,
             });

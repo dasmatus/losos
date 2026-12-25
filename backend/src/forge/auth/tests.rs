@@ -15,7 +15,7 @@ fn callers_resolve_by_token_header_or_nothing() {
     let admin = super::super::db::token_hash("admintoken");
     let u = store.ensure_user("notshared", "", "").unwrap();
     let (_, value) = store
-        .create_token(u.id, "laptop", &["read:repository".into()])
+        .create_token(u.id(), "laptop", &["read:repository".into()])
         .unwrap();
 
     let c = resolve(
@@ -28,7 +28,7 @@ fn callers_resolve_by_token_header_or_nothing() {
     )
     .unwrap()
     .unwrap();
-    assert_eq!(c.user().unwrap().login, "notshared");
+    assert_eq!(*c.user().unwrap().login(), "notshared");
     assert!(c.allows("repository", false) && !c.allows("repository", true));
 
     let c = resolve(
@@ -41,7 +41,7 @@ fn callers_resolve_by_token_header_or_nothing() {
     )
     .unwrap()
     .unwrap();
-    assert_eq!(c.user().unwrap().login, "notshared");
+    assert_eq!(*c.user().unwrap().login(), "notshared");
 
     assert_eq!(
         resolve(
@@ -70,7 +70,7 @@ fn callers_resolve_by_token_header_or_nothing() {
     )
     .unwrap()
     .unwrap();
-    assert_eq!(c.user().unwrap().login, "notshared");
+    assert_eq!(*c.user().unwrap().login(), "notshared");
 
     // The header counts only where nginx is the one who sent it.
     let header = Some(("jana", "Jana Novak", "jana@example.org"));
@@ -83,7 +83,7 @@ fn callers_resolve_by_token_header_or_nothing() {
     let c = resolve(&store, &admin, true, header, None, None)
         .unwrap()
         .unwrap();
-    assert_eq!(c.user().unwrap().full_name, "Jana Novak");
+    assert_eq!(*c.user().unwrap().full_name(), "Jana Novak");
     assert!(
         store.user("jana").unwrap().is_some(),
         "the first sign-in makes the account"
@@ -102,18 +102,18 @@ fn permission_follows_ownership_collaboration_and_visibility() {
     let owner = store.ensure_user("notshared", "", "").unwrap();
     let jana = store.ensure_user("jana", "", "").unwrap();
     let repo = store
-        .create_repo(owner.id, "r", "", Visibility::Private, "main", None)
+        .create_repo(owner.id(), "r", "", Visibility::Private, "main", None)
         .unwrap();
     let p = |c: &Caller| store.permission_of(c, &repo).unwrap();
     assert_eq!(p(&Caller::person(owner.clone())), Permission::Admin);
     assert_eq!(p(&Caller::person(jana.clone())), Permission::None);
     assert_eq!(p(&Caller::nobody()), Permission::None);
     store
-        .set_collaborator(repo.id, jana.id, Permission::Write)
+        .set_collaborator(repo.id(), jana.id(), Permission::Write)
         .unwrap();
     assert_eq!(p(&Caller::person(jana.clone())), Permission::Write);
     let public = store
-        .create_repo(owner.id, "p", "", Visibility::Public, "main", None)
+        .create_repo(owner.id(), "p", "", Visibility::Public, "main", None)
         .unwrap();
     assert_eq!(
         store.permission_of(&Caller::nobody(), &public).unwrap(),
@@ -121,18 +121,18 @@ fn permission_follows_ownership_collaboration_and_visibility() {
     );
     // A read-only token cannot push even to the caller's own repository.
     let (t, _) = store
-        .create_token(owner.id, "t", &["read:repository".into()])
+        .create_token(owner.id(), "t", &["read:repository".into()])
         .unwrap();
     let c = Caller::with_token(owner.clone(), &t);
     assert_eq!(store.access_of(&c, &repo).unwrap(), Permission::Read);
     let (t, _) = store
-        .create_token(jana.id, "u", &["read:user".into()])
+        .create_token(jana.id(), "u", &["read:user".into()])
         .unwrap();
     let c = Caller::with_token(jana.clone(), &t);
     assert_eq!(store.access_of(&c, &public).unwrap(), Permission::None);
     // Internal: every account on the box reads it, nobody else does.
     let ours = store
-        .create_repo(owner.id, "i", "", Visibility::Internal, "main", None)
+        .create_repo(owner.id(), "i", "", Visibility::Internal, "main", None)
         .unwrap();
     let eva = store.ensure_user("eva", "", "").unwrap();
     assert_eq!(
@@ -144,7 +144,7 @@ fn permission_follows_ownership_collaboration_and_visibility() {
         Permission::None
     );
     store
-        .set_collaborator(ours.id, jana.id, Permission::Write)
+        .set_collaborator(ours.id(), jana.id(), Permission::Write)
         .unwrap();
     assert_eq!(
         store.permission_of(&Caller::person(jana), &ours).unwrap(),

@@ -7,12 +7,13 @@ use base64::{engine::general_purpose::STANDARD, Engine as _};
 use crate::Address;
 
 /// An `Autocrypt:` header that Level 1 may use.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, losos_fields::Fields)]
+#[fields(get, parts)]
 pub struct Autocrypt {
     /// Whose key it is, lower case.
-    pub addr: String,
+    addr: String,
     /// The key, binary.
-    pub key: Vec<u8>,
+    key: Vec<u8>,
 }
 
 impl Autocrypt {

@@ -41,9 +41,9 @@ impl Mounts {
         let until = Instant::now() + Duration::from_secs(75);
         loop {
             let links = places.links(record).into_iter().map(Arc::new).collect();
-            match Writer::open(record.clone(), &places.me.name, links).await {
+            match Writer::open(record.clone(), places.me().name(), links).await {
                 Err(error) if Instant::now() < until => {
-                    tracing::info!("{}: waiting: {error:#}", record.name);
+                    tracing::info!("{}: waiting: {error:#}", record.name());
                     tokio::time::sleep(Duration::from_secs(2)).await;
                 }
                 opened => return opened,
@@ -59,8 +59,8 @@ impl Mounts {
         record: Record,
         writer: &Arc<Writer<Relay>>,
     ) -> anyhow::Result<Active> {
-        let share = self.shares.take(&account.name)?;
-        let at = self.make_room(&record.name)?;
+        let share = self.shares().take(account.name())?;
+        let at = self.make_room(record.name())?;
         // From here on the lease is kept, however long the disk takes.
         let tended = writer.clone();
         let tending = tokio::spawn(async move {
@@ -71,12 +71,12 @@ impl Mounts {
         let formatted = Ext4::is_on(&first)?;
 
         let device = {
-            let _picking = self.picking.lock().await;
-            let socket = self.run.join("disk.sock");
+            let _picking = self.picking().lock().await;
+            let socket = self.run().join("disk.sock");
             let _ = std::fs::remove_file(&socket);
             let listener = UnixListener::bind(&socket)?;
             let disk = Disk::new(writer.clone(), record.bytes());
-            let name = record.name.clone();
+            let name = record.name().clone();
             let serving = tokio::spawn(async move {
                 let Ok((wire, _)) = listener.accept().await else {
                     return;
@@ -91,7 +91,7 @@ impl Mounts {
         };
         let ready = async {
             if !formatted {
-                device.format(&self.run).await?;
+                device.format(self.run()).await?;
             }
             device.mount(&at, account).await
         };
@@ -99,14 +99,14 @@ impl Mounts {
             device.disconnect().await?;
             return Err(error);
         }
-        Ok(Active {
-            record,
-            writer: writer.clone(),
-            account: account.name.clone(),
-            users: BTreeSet::new(),
-            device,
-            tending,
-            _share: share,
-        })
+        Ok(Active::build()
+            .record(record)
+            .writer(writer.clone())
+            .account(account.name().clone())
+            .users(BTreeSet::new())
+            .device(device)
+            .tending(tending)
+            ._share(share)
+            .done())
     }
 }

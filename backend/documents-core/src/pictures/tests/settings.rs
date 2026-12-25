@@ -22,10 +22,7 @@ fn a_new_person_has_every_picture_blurred() {
 
 #[test]
 fn showing_every_picture_needs_the_adult_mark() {
-    let nobody = Change {
-        blur: Some(Blur::Nobody),
-        ..Change::default()
-    };
+    let nobody = Change::default().with_blur(Some(Blur::Nobody));
     assert_eq!(Settings::default().apply(&nobody), Err(Refused::NotAdult));
     let mut settings = marked(Age::Adult);
     settings.apply(&nobody).unwrap();
@@ -60,7 +57,7 @@ fn trusted_people_are_kept_once_and_shown_at_once() {
     for id in ["@bo:box.local", "eva@example.org", "@bo:box.local"] {
         settings.trust(id.to_string(), true).unwrap();
     }
-    assert_eq!(settings.trusted, ["@bo:box.local", "eva@example.org"]);
+    assert_eq!(*settings.trusted(), ["@bo:box.local", "eva@example.org"]);
     assert_eq!(
         settings.shown_because("@BO:box.local", || false),
         Some("trusted")
@@ -69,7 +66,7 @@ fn trusted_people_are_kept_once_and_shown_at_once() {
     settings
         .trust("eva@example.org".to_string(), false)
         .unwrap();
-    assert_eq!(settings.trusted, ["@bo:box.local"]);
+    assert_eq!(*settings.trusted(), ["@bo:box.local"]);
 }
 
 #[test]
@@ -84,17 +81,14 @@ fn a_full_list_takes_nobody_new_and_still_lets_go() {
     );
     // Someone already on it is no one new.
     settings.trust("0@box.org".to_string(), true).unwrap();
-    assert_eq!(settings.trusted.len(), 500);
+    assert_eq!(settings.trusted().len(), 500);
     settings.trust("0@box.org".to_string(), false).unwrap();
     settings.trust("new@box.org".to_string(), true).unwrap();
 }
 
 #[test]
 fn strangers_blurs_only_people_the_box_does_not_know() {
-    let settings = Settings {
-        blur: Blur::Strangers,
-        ..Settings::default()
-    };
+    let settings = Settings::default().with_blur(Blur::Strangers);
     let because = settings.shown_because("@bo:box.local", || true);
     assert_eq!(because, Some("known"));
     assert_eq!(settings.shown_because("@bo:else.org", || false), None);

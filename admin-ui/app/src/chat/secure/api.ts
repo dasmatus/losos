@@ -40,10 +40,11 @@ export type SuperDuperRoute =
   | null;
 
 export class SuperDuperError extends Error {
-  readonly status: number;
+  readonly #status: number;
+  get status() { return this.#status; }
   constructor(status: number, message: string) {
     super(message);
-    this.status = status;
+    this.#status = status;
   }
 }
 

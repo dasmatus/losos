@@ -34,13 +34,14 @@ pub const MAX_FRAME: usize = 24 * 1024 * 1024;
 const QUEUE: usize = 512;
 
 /// How this box dials others.
-#[derive(Clone, Default)]
+#[derive(Clone, Default, losos_fields::Fields)]
+#[fields(edit(urls), new)]
 pub struct Dialer {
     /// Accept a certificate nothing vouches for.
-    pub self_signed: bool,
+    self_signed: bool,
     /// Where to dial a name instead of `wss://<name>/mesh/v1/link`, for
     /// tests.
-    pub urls: HashMap<String, String>,
+    urls: HashMap<String, String>,
 }
 
 impl Dialer {

@@ -46,13 +46,14 @@ pub enum Kind {
 }
 
 /// One tag as the reader found it.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, losos_fields::Fields)]
+#[fields(build)]
 pub struct Reading {
-    pub kind: Kind,
+    kind: Kind,
     /// The value as the reader words it, without its unit.
-    pub shown: String,
+    shown: String,
     /// The first number of a value that is whole and unsigned.
-    pub whole: Option<u32>,
+    whole: Option<u32>,
 }
 
 impl Reading {

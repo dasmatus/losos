@@ -4,10 +4,7 @@ use alloc::vec;
 use alloc::vec::Vec;
 
 fn cursor(clock: u32, json: &str) -> Cursor {
-    Cursor {
-        clock,
-        json: json.into(),
-    }
+    Cursor::new(clock, json.into())
 }
 
 #[test]
@@ -39,18 +36,18 @@ fn saved_names_and_the_copies_among_them() {
 #[test]
 fn only_text_of_a_size_opens() {
     let limit = Limit::Text.get();
-    let mut info = FileInfo {
-        id: 1,
-        owner: "alice".into(),
-        name: "talk.paperx".into(),
-        parent: None,
-        folder: false,
-        size: limit as u64 + 1,
-        etag: "e1".into(),
-    };
+    let mut info = FileInfo::build()
+        .id(1)
+        .owner("alice".into())
+        .name("talk.paperx".into())
+        .parent(None)
+        .folder(false)
+        .size(limit as u64 + 1)
+        .etag("e1".into())
+        .done();
     assert_eq!(info.openable(None), Err(Unopenable::TooLarge));
     assert_eq!(info.openable(Some(limit * 2)), Ok(()));
-    info.folder = true;
+    info.set_folder(true);
     assert_eq!(info.openable(None), Err(Unopenable::Folder));
     assert_eq!(FileInfo::text(vec![0xff]), Err(Unopenable::NotText));
     assert_eq!(FileInfo::text(vec![b'a', 0]), Err(Unopenable::NotText));

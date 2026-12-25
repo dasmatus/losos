@@ -7,20 +7,18 @@ use core::time::Duration;
 
 #[test]
 fn a_change_is_named_by_its_kind() {
-    let log = WatchEvent::Log(LogEntry {
-        seq: 1,
-        elapsed_secs: 2,
-        line: "hello\nthere".to_owned(),
-    });
+    let log = WatchEvent::Log(
+        LogEntry::build()
+            .seq(1)
+            .elapsed_secs(2)
+            .line("hello\nthere".to_owned())
+            .done(),
+    );
     assert_eq!(
         Frame::change(&log).as_deref(),
         Some("event: log\ndata: {\"seq\":1,\"elapsedSecs\":2,\"line\":\"hello\\nthere\"}\n\n")
     );
-    let measure = WatchEvent::Measure(Measure {
-        unit: Unit::Objects,
-        done: 1,
-        total: 3,
-    });
+    let measure = WatchEvent::Measure(Measure::new(Unit::Objects, 1, 3));
     assert_eq!(
         Frame::change(&measure).as_deref(),
         Some("event: measure\ndata: {\"unit\":\"objects\",\"done\":1,\"total\":3}\n\n")

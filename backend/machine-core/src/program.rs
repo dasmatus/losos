@@ -12,10 +12,11 @@ pub enum User {
 }
 
 /// One program and its words.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, losos_fields::Fields)]
+#[fields(get, edit(words))]
 pub struct Program {
-    pub name: &'static str,
-    pub words: Vec<String>,
+    name: &'static str,
+    words: Vec<String>,
 }
 
 impl Program {

@@ -13,7 +13,7 @@ impl OptionsDoc {
     /// exist rather than drop them on the next Apply.
     #[must_use]
     pub fn join(&self, overrides: &str) -> Value {
-        let set = Overrides(overrides).assignments();
+        let set = Overrides::new(overrides).assignments();
         let options: Vec<Value> = self
             .options
             .iter()

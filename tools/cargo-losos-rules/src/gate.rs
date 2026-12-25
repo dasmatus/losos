@@ -28,24 +28,24 @@ pub(crate) struct Gate {
 impl Gate {
     pub(crate) fn run(args: &Args) -> Result<()> {
         let workspace = Workspace::load()?;
-        if args.bare {
+        if args.bare() {
             return BareBuild::of(&workspace).run();
         }
-        let baseline = if args.init {
+        let baseline = if args.init() {
             Baseline::fresh()
         } else {
-            Baseline::load(&workspace.workspace_root)?
+            Baseline::load(workspace.workspace_root())?
         };
         let mut gate = Gate {
             workspace,
             baseline,
             report: Report::default(),
         };
-        gate.check(&args.files)?;
-        if args.init {
+        gate.check(args.files())?;
+        if args.init() {
             return gate.init();
         }
-        if args.update {
+        if args.update() {
             return gate.update();
         }
         if !gate.report.print(&gate.baseline) {
@@ -56,10 +56,10 @@ impl Gate {
 
     /// Lowers the baseline to what the tree holds, moved code included.
     fn update(mut self) -> Result<()> {
-        let recorded = self.baseline.baseline.clone();
-        let dropped = self.baseline.lower(&self.report.found);
-        let held = Debt::held(&self.workspace.workspace_root)?;
-        Debt::follow(&mut self.baseline, &held, &recorded, &self.report.found)?;
+        let recorded = self.baseline.baseline().clone();
+        let dropped = self.baseline.lower(self.report.found());
+        let held = Debt::held(self.workspace.workspace_root())?;
+        Debt::follow(&mut self.baseline, &held, &recorded, self.report.found())?;
         self.baseline.save(&self.workspace)?;
         println!("cargo losos-rules: baseline lowered, {dropped} file(s) dropped");
         self.summary();
@@ -68,7 +68,7 @@ impl Gate {
 
     /// Writes the first record of the rules that have none yet.
     fn init(mut self) -> Result<()> {
-        let root = &self.workspace.workspace_root;
+        let root = self.workspace.workspace_root();
         let started = Baseline::path(root).exists();
         if started && Debt::dir(root).exists() {
             bail!("the baselines exist; --init writes only the first ones");
@@ -76,7 +76,7 @@ impl Gate {
         if started {
             self.baseline = Baseline::load(root)?;
         }
-        self.baseline.adopt(&self.report.found, started);
+        self.baseline.adopt(self.report.found(), started);
         self.baseline.save(&self.workspace)?;
         self.summary();
         Ok(())
@@ -84,21 +84,21 @@ impl Gate {
 
     /// The baseline's size, per rule.
     fn summary(&self) {
-        println!("  {} files listed", self.baseline.baseline.len());
+        println!("  {} files listed", self.baseline.baseline().len());
         for (rule, count) in self.baseline.totals() {
             println!("  {rule}: {count}");
         }
     }
 
     fn check(&mut self, named: &[PathBuf]) -> Result<()> {
-        let all = self.workspace.rust_files(&self.baseline.exclude)?;
+        let all = self.workspace.rust_files(self.baseline.exclude())?;
         let test_code = TestCode::find(&self.workspace, &all);
         let (files, manifests) = if named.is_empty() {
             let manifests = self
                 .workspace
-                .packages
+                .packages()
                 .iter()
-                .map(|m| m.manifest_path.clone())
+                .map(|m| m.manifest_path().clone())
                 .collect();
             (all, manifests)
         } else {
@@ -119,14 +119,14 @@ impl Gate {
 
     /// Rule 8 over every member, whatever was named: it reads only the roots.
     fn check_no_std(&mut self) -> Result<()> {
-        for member in &self.workspace.packages {
+        for member in self.workspace.packages() {
             let mut roots = Vec::new();
             for target in member.shipped() {
-                let text = std::fs::read_to_string(&target.src_path)
-                    .with_context(|| format!("cannot read {}", target.src_path.display()))?;
-                roots.push(CrateRoot(&text).is_no_std());
+                let text = std::fs::read_to_string(target.src_path())
+                    .with_context(|| format!("cannot read {}", target.src_path().display()))?;
+                roots.push(CrateRoot::new(&text).is_no_std());
             }
-            let file = self.workspace.relative(&member.manifest_path);
+            let file = self.workspace.relative(member.manifest_path());
             let findings = NoStdCheck::check(member, &roots);
             self.report.add(&file, &findings, &self.baseline);
         }
@@ -144,10 +144,10 @@ impl Gate {
             let Some(member) = self.workspace.member_of(&path) else {
                 continue;
             };
-            if path == member.manifest_path {
+            if path == *member.manifest_path() {
                 manifests.push(path);
             } else if path.extension().is_some_and(|ext| ext == "rs")
-                && !self.workspace.is_excluded(&path, &self.baseline.exclude)
+                && !self.workspace.is_excluded(&path, self.baseline.exclude())
                 && !path.components().any(|part| part.as_os_str() == "target")
             {
                 files.push(path);

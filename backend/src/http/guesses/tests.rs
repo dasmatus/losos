@@ -26,7 +26,7 @@ impl Signed {
         let state = json!({ "mode": "local", "sharing": false, "owner": "eva" });
         let here = TestBox::start(name, &state, |_| ());
         let password = Signed::fresh();
-        People::new(here.dir.join("users.yml"), None)
+        People::new(here.dir().join("users.yml"), None)
             .add("eva", "Eva", "", &Secret::new(&password), &[ADMINS, OWNER])
             .unwrap();
         Signed { here, password }
@@ -36,7 +36,7 @@ impl Signed {
     fn spent(&self, guesses: &Guesses) {
         let earlier = Instant::now().checked_sub(Duration::from_secs(3600));
         for _ in 0..40 {
-            let counts = &self.here.api.guesses;
+            let counts = &self.here.api().guesses;
             counts.record_failure(&guesses.key(), earlier.unwrap());
         }
     }
@@ -76,7 +76,7 @@ async fn a_code_for_schizo_mode_counts_as_a_try() {
     let signed = Signed::start("tries-schizo");
     let eva = ("Remote-User", "eva");
     // Already on, so a call has nothing else to start.
-    Schizo::new(signed.here.dir.join("schizo.json"))
+    Schizo::new(signed.here.dir().join("schizo.json"))
         .set(true, false, None, |_| false, 1)
         .unwrap();
     signed.spent(&Guesses::Password("eva"));
@@ -92,7 +92,7 @@ async fn a_code_for_schizo_mode_counts_as_a_try() {
 #[actix_web::test]
 async fn a_joined_computers_reports_are_counted() {
     let signed = Signed::start("tries-code");
-    let dir = &signed.here.dir;
+    let dir = signed.here.dir();
     let now = i64::try_from(crate::login::now()).unwrap();
     let (token, computer) = Directory::new(dir.join("directory.json"))
         .join("laptop", Some("eva"), now)
@@ -109,7 +109,7 @@ async fn a_joined_computers_reports_are_counted() {
     ];
     for (code, expected, wipe) in tries {
         if wipe == false {
-            signed.spent(&Guesses::Code(&computer.id));
+            signed.spent(&Guesses::Code(computer.id()));
         }
         let (status, answer) = signed
             .post(

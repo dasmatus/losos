@@ -10,6 +10,7 @@ description = "Mesh CI's rules: expressions, workflows, the plan, and what a run
 license.workspace = true
 
 [dependencies]
+losos-fields = { path = "../fields" }
 losos-states = { workspace = true }
 base64 = { version = "0.23", default-features = false, features = ["alloc"] }
 percent-encoding = { version = "2", default-features = false, features = ["alloc"] }

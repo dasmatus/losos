@@ -9,10 +9,10 @@ fn an_honest_hello_is_introduced() {
         &anchors(),
     )
     .unwrap();
-    assert_eq!(intro.owner.user_id, "Ada Gateway <ada@example.net>");
-    assert_eq!(intro.ek_id.len(), 68);
+    assert_eq!(*intro.owner().user_id(), "Ada Gateway <ada@example.net>");
+    assert_eq!(intro.ek_id().len(), 68);
     let (_, req) = intro.challenge(test_nonce(), &mut rand::rng()).unwrap();
-    assert!(Credential::from_file(&hex::decode(req.credential).unwrap()).is_ok());
+    assert!(Credential::from_file(&hex::decode(req.credential()).unwrap()).is_ok());
 }
 
 #[test]
@@ -43,7 +43,7 @@ fn changed_payouts_another_url_a_foreign_nonce_and_an_unknown_maker_are_refused(
     assert_eq!(r, Refusal::NonceSignature);
 
     let mut no_roots = anchors();
-    no_roots.tpm_roots.clear();
+    no_roots.tpm_roots_mut().clear();
     let r = introduce(
         gateway_url(),
         test_nonce(),
@@ -54,7 +54,7 @@ fn changed_payouts_another_url_a_foreign_nonce_and_an_unknown_maker_are_refused(
     assert_eq!(r.code(), "unknownTpm");
 
     let mut none = anchors();
-    none.payouts.clear();
+    none.payouts_mut().clear();
     let r = introduce(
         gateway_url(),
         test_nonce(),
@@ -75,16 +75,16 @@ fn the_tls_key_is_signed_and_another_in_its_place_is_refused() {
         &anchors(),
     )
     .unwrap();
-    assert_eq!(intro.tls_key, tls_key());
+    assert_eq!(*intro.tls_key(), tls_key());
 
     // A machine in between that ends TLS itself names its own key.
     let mut swapped = hello(&edge, ours());
-    swapped.tls_key = "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=".into();
+    swapped.set_tls_key("AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=".into());
     let r = introduce(gateway_url(), test_nonce(), &swapped, &anchors()).unwrap_err();
     assert_eq!(r, Refusal::NonceSignature);
 
     let mut garbled = hello(&edge, ours());
-    garbled.tls_key = "not a pin".into();
+    garbled.set_tls_key("not a pin".into());
     let r = introduce(gateway_url(), test_nonce(), &garbled, &anchors()).unwrap_err();
     assert_eq!(r.code(), "malformed");
 }

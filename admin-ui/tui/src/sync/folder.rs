@@ -12,17 +12,19 @@ use crate::problem::{Problem, Result};
 use crate::tr;
 
 /// The folder synced with one box.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, losos_fields::Fields)]
+#[fields(get, with(at), new)]
 pub struct Folder {
     /// What the person sees: `~/LosOS`.
-    pub at: PathBuf,
+    at: PathBuf,
     /// The record of it.
-    pub state: PathBuf,
+    state: PathBuf,
 }
 
 /// A folder held for this process alone, until this is dropped.
-#[derive(Debug)]
-pub struct Held(pub(super) File);
+#[derive(Debug, losos_fields::Fields)]
+#[fields(names(value), get)]
+pub struct Held(File);
 
 impl Drop for Held {
     /// Closing is not enough: a program another thread is starting has a copy
@@ -63,7 +65,7 @@ impl Folder {
         usual: &Path,
     ) -> Result<Folder> {
         let state = records.join(&hex::encode(Sha256::digest(url))[..16]);
-        let last = Base::load(&state).folder;
+        let last = Base::load(&state).into_folder();
         let at = match wanted {
             Some(wanted) => std::path::absolute(wanted)
                 .map_err(|error| Problem::new("losos::sync::folder", error.to_string()))?,
@@ -100,7 +102,7 @@ impl Folder {
     /// When the record cannot be written.
     pub fn forget(&self) -> Result<()> {
         let base = Base::load(&self.state);
-        base.turned(&base.url, &base.user, &base.folder)
+        base.turned(base.url(), base.user(), base.folder())
             .save(&self.state)
             .map_err(|error| Problem::new("losos::sync::folder", error.to_string()))
     }
@@ -141,10 +143,7 @@ impl Folder {
         if self.wanted() {
             Status::load(&self.state)
         } else {
-            Status {
-                folder: self.at.display().to_string(),
-                ..Status::default()
-            }
+            Status::default().with_folder(self.at.display().to_string())
         }
     }
 

@@ -10,16 +10,17 @@ use losos_states::State;
 use serde_json::{json, Map, Value};
 
 /// What a job came to.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, losos_fields::Fields)]
+#[fields(get, set(state), edit(state), new)]
 pub struct Outcome {
     /// `success`, `failure` or `cancelled`.
-    pub state: State,
-    pub outputs: Map<String, Value>,
+    state: State,
+    outputs: Map<String, Value>,
 }
 
 impl Outcome {
     #[must_use]
-    pub fn state(cancelled: bool, failed: bool) -> State {
+    pub fn state_of(cancelled: bool, failed: bool) -> State {
         if cancelled {
             State::Cancelled
         } else if failed {
@@ -31,7 +32,7 @@ impl Outcome {
 
     /// The job's `outputs`, from its steps, with no masked value in them.
     #[must_use]
-    pub fn outputs(payload: &Value, scope: &Scope<'_>, masks: &Masks) -> Map<String, Value> {
+    pub fn outputs_of(payload: &Value, scope: &Scope<'_>, masks: &Masks) -> Map<String, Value> {
         let declared = payload.get("outputs").and_then(Value::as_object);
         declared
             .into_iter()
@@ -47,13 +48,15 @@ impl Outcome {
 }
 
 /// What runs after the main steps: a JavaScript action's `post`.
+#[derive(losos_fields::Fields)]
+#[fields(get(name, argv), build)]
 pub struct Post {
-    pub name: String,
-    pub argv: Vec<String>,
-    pub env: BTreeMap<String, String>,
-    pub condition: String,
+    name: String,
+    argv: Vec<String>,
+    env: BTreeMap<String, String>,
+    condition: String,
     /// What the action saved for it.
-    pub state: Map<String, Value>,
+    state: Map<String, Value>,
 }
 
 impl Post {

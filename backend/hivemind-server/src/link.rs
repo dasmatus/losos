@@ -18,16 +18,20 @@ use crate::handshake::Transcript;
 use crate::hello::Hello;
 
 /// A link whose other end proved it holds `peer`'s pinned key.
+#[derive(losos_fields::Fields)]
+#[fields(get(peer))]
 pub struct Session<S> {
     ws: WebSocketStream<S>,
     channel: Channel,
-    pub peer: String,
+    peer: String,
 }
 
 /// This box: its name and its key.
+#[derive(losos_fields::Fields)]
+#[fields(get(name), with(name), new)]
 pub struct Me<'a> {
-    pub name: &'a str,
-    pub signer: &'a Signer,
+    name: &'a str,
+    signer: &'a Signer,
 }
 
 impl<S: AsyncRead + AsyncWrite + Unpin> Session<S> {
@@ -52,26 +56,22 @@ impl<S: AsyncRead + AsyncWrite + Unpin> Session<S> {
     ) -> Result<Self, Error> {
         let nonce = Self::fresh_nonce()?;
         let kem = KemSecret::generate()?;
-        let hello = Hello {
-            from: me.name.into(),
-            to: peer.into(),
-            nonce,
-            kem: kem.public()?,
-        };
+        let hello = Hello::build()
+            .from(me.name.into())
+            .to(peer.into())
+            .nonce(nonce)
+            .kem(kem.public()?)
+            .done();
         Self::put(&mut ws, hello.encode()).await?;
         let welcome = Self::take(&mut ws).await?;
-        let Welcome {
-            nonce: answer_nonce,
-            ciphertext,
-            signature,
-        } = Welcome::decode(&welcome)?;
-        let t = Transcript {
-            hello,
-            answer_nonce,
-            ciphertext,
-        };
+        let (answer_nonce, ciphertext, signature) = Welcome::decode(&welcome)?.into_parts();
+        let t = Transcript::build()
+            .hello(hello)
+            .answer_nonce(answer_nonce)
+            .ciphertext(ciphertext)
+            .done();
         t.check_welcome(pinned, &signature)?;
-        let secret = kem.decapsulate(&t.ciphertext)?;
+        let secret = kem.decapsulate(t.ciphertext())?;
         Self::put(&mut ws, SignatureBytes::encode(&t.auth(me.signer)?)).await?;
         Ok(Self {
             ws,
@@ -92,28 +92,28 @@ impl<S: AsyncRead + AsyncWrite + Unpin> Session<S> {
     ) -> Result<Self, Error> {
         let nonce = Self::fresh_nonce()?;
         let hello = Hello::decode(&Self::take(&mut ws).await?)?;
-        let peer_key = pinned(&hello.from).ok_or(Error::WrongId)?;
-        if hello.to != me.name {
+        let peer_key = pinned(hello.from()).ok_or(Error::WrongId)?;
+        if *hello.to() != me.name {
             return Err(Error::WrongId);
         }
-        let (ciphertext, secret) = hello.kem.encapsulate()?;
-        let t = Transcript {
-            hello,
-            answer_nonce: nonce,
-            ciphertext,
-        };
-        let welcome = Welcome {
-            nonce,
-            ciphertext: t.ciphertext.clone(),
-            signature: t.welcome(me.signer)?,
-        };
+        let (ciphertext, secret) = hello.kem().encapsulate()?;
+        let t = Transcript::build()
+            .hello(hello)
+            .answer_nonce(nonce)
+            .ciphertext(ciphertext)
+            .done();
+        let welcome = Welcome::build()
+            .nonce(nonce)
+            .ciphertext(t.ciphertext().clone())
+            .signature(t.welcome(me.signer)?)
+            .done();
         Self::put(&mut ws, welcome.encode()).await?;
         let auth = Self::take(&mut ws).await?;
         t.check_auth(&peer_key, &SignatureBytes::decode(&auth)?)?;
         Ok(Self {
             ws,
             channel: Channel::new(&secret, &t.digest(), false)?,
-            peer: t.hello.from,
+            peer: t.hello().from().clone(),
         })
     }
 

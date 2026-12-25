@@ -20,8 +20,9 @@ pub use sighting::Sighting;
 pub use verdict::Verdict;
 
 /// A value for `losos.hostName`.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct HostName(pub String);
+#[derive(Debug, Clone, PartialEq, Eq, losos_fields::Fields)]
+#[fields(names(value), get, new)]
+pub struct HostName(String);
 
 impl HostName {
     /// The name every box ships with in the tree (`modules/overrides.nix`).

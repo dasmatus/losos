@@ -32,7 +32,7 @@ pub enum Since {
 impl Report {
     #[must_use]
     pub fn of(root: &Element) -> Option<Report> {
-        match root.name.known() {
+        match root.name().known() {
             (Some(Namespace::Caldav), "calendar-multiget")
             | (Some(Namespace::Carddav), "addressbook-multiget") => Some(Report::Multiget),
             (Some(Namespace::Caldav), "calendar-query") => Some(Report::CalendarQuery),

@@ -15,6 +15,9 @@ fn a_column_that_holds_no_object_reads_as_empty() {
 fn a_job_that_never_runs_is_named_by_its_key() {
     let none = Map::new();
     let job = NewJob::bare("build", State::Skipped, &none);
-    assert_eq!((job.key, job.name, job.placement), ("build", "build", ""));
-    assert_eq!(job.payload, &Value::Null);
+    assert_eq!(
+        (job.key(), job.name(), job.placement()),
+        ("build", "build", "")
+    );
+    assert_eq!(*job.payload(), Value::Null);
 }

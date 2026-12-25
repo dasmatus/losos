@@ -22,6 +22,8 @@
 //! own, `lci-<job>-a<n>.action.yml`, in the job container's network, run
 //! once; the plugin removes the image built for it when it is taken down.
 
+mod tail;
+
 use super::beneath::Beneath;
 use super::sandbox::{stream, Dirs, Exec, Exit, Inside, Limits, Sandbox};
 use anyhow::Context;
@@ -31,17 +33,17 @@ use losos_ci_core::runner::lines::Lines;
 use losos_ci_core::runner::podman::Podman;
 use losos_ci_core::runner::recipe::Request;
 use serde_json::{Map, Value};
-use std::io::{Read, Seek, SeekFrom};
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::time::{Duration, Instant};
 
 /// pm and the configuration directory that holds Mesh CI's plugin and the
 /// key it is signed with (nix/ci-pm-plugin.nix).
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, losos_fields::Fields)]
+#[fields(new)]
 pub struct Tool {
-    pub bin: PathBuf,
-    pub config: PathBuf,
+    bin: PathBuf,
+    config: PathBuf,
 }
 
 impl Tool {
@@ -107,10 +109,11 @@ pub struct Pm {
 }
 
 /// The job a [`Pm`] starts.
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, losos_fields::Fields)]
+#[fields(new)]
 pub struct Spec<'a> {
-    pub id: &'a str,
-    pub containers: JobSpec<'a>,
+    id: &'a str,
+    containers: JobSpec<'a>,
 }
 
 impl Pm {
@@ -126,8 +129,8 @@ impl Pm {
     ) -> anyhow::Result<Pm> {
         let Spec { id, containers } = *spec;
         let name = Names::of_job(id);
-        let agent = dirs.root.join("agent");
-        let files = dirs.root.join("lci");
+        let agent = dirs.root().join("agent");
+        let files = dirs.root().join("lci");
         std::fs::create_dir_all(agent.join("steps"))?;
         std::fs::create_dir_all(&files)?;
         // The container's user may not be root, and only this job's
@@ -165,7 +168,7 @@ impl Pm {
             _ => anyhow::bail!("the job's containers did not start"),
         }
         me.wait_agent()?;
-        if let Some(services) = containers.services.as_object() {
+        if let Some(services) = containers.services().as_object() {
             me.wait_healthy(services, log)?;
         }
         me.path = dirs
@@ -183,23 +186,23 @@ impl Pm {
 
     fn mounts(dirs: &Dirs, agent: &Path) -> Mounts {
         let host = |path: &Path| path.display().to_string();
-        Mounts {
-            workspace: host(&dirs.workspace),
-            temp: host(&dirs.temp),
-            actions: host(&dirs.actions),
-            home: host(&dirs.home),
-            agent: host(agent),
-        }
+        Mounts::build()
+            .workspace(host(dirs.workspace()))
+            .temp(host(dirs.temp()))
+            .actions(host(dirs.actions()))
+            .home(host(dirs.home()))
+            .agent(host(agent))
+            .done()
     }
 
     fn project(&self) -> Project<'_> {
-        Project {
-            name: &self.name,
-            mounts: &self.mounts,
-            inside: &self.inside,
-            limits: &self.limits,
-            store: self.node.is_some(),
-        }
+        Project::build()
+            .name(&self.name)
+            .mounts(&self.mounts)
+            .inside(&self.inside)
+            .limits(&self.limits)
+            .store(self.node.is_some())
+            .done()
     }
 
     /// The state the plugin prints: `running`, `exited 1`, `running healthy`.
@@ -272,7 +275,7 @@ impl Pm {
         jail.write(&dir.join("run.sh"), Agent::step(e).as_bytes())?;
         jail.write(&dir.join("ready"), b"")?;
 
-        let deadline = Instant::now() + e.timeout;
+        let deadline = Instant::now() + e.timeout();
         let job = self.container_name("job");
         let mut tail = Tail::new(jail.clone(), dir.join("log"));
         let mut ended: Option<(Exit, Instant)> = None;
@@ -321,43 +324,6 @@ struct Tail {
     lines: Lines,
 }
 
-impl Tail {
-    fn new(jail: Beneath, path: PathBuf) -> Tail {
-        Tail {
-            jail,
-            path,
-            at: 0,
-            lines: Lines::default(),
-        }
-    }
-
-    fn read(&mut self, out: &mut dyn FnMut(&str)) {
-        let Ok(mut f) = self.jail.file(&self.path) else {
-            return;
-        };
-        if f.seek(SeekFrom::Start(self.at)).is_err() {
-            return;
-        }
-        let mut buf = Vec::new();
-        if f.read_to_end(&mut buf).is_err() {
-            return;
-        }
-        self.at += buf.len() as u64;
-        self.lines.push(&String::from_utf8_lossy(&buf), out);
-    }
-
-    fn flush(&mut self, out: &mut dyn FnMut(&str)) {
-        self.lines.flush(out);
-    }
-
-    /// The text of a k8s-file log since the last call, as lines.
-    fn read_k8s(&mut self, partial: &mut String, out: &mut dyn FnMut(&str)) {
-        let mut raw = Vec::new();
-        self.read(&mut |l| raw.push(l.to_string()));
-        Podman::k8s_lines(&raw.join("\n"), partial, out);
-    }
-}
-
 fn set_mode(p: &Path, mode: u32) -> std::io::Result<()> {
     use std::os::unix::fs::PermissionsExt;
     std::fs::set_permissions(p, std::fs::Permissions::from_mode(mode))
@@ -398,13 +364,14 @@ impl Sandbox for Pm {
         let container = self.container_name(&action);
         let log_file = self.files.join(format!("{action}.log"));
         let build = self.pending.take();
-        let run = ActionRun {
-            container: &container,
-            image,
-            entrypoint,
-            build: build.as_ref(),
-            log_file: &log_file.to_string_lossy(),
-        };
+        let log_path = log_file.to_string_lossy();
+        let run = ActionRun::build()
+            .container(&container)
+            .image(image)
+            .entrypoint(entrypoint)
+            .build(build.as_ref())
+            .log_file(&log_path)
+            .done();
         let compose = Project::literal(self.project().action(&run, e));
         let file = self.files.join(format!("{container}.action.yml"));
         std::fs::write(&file, serde_json::to_vec_pretty(&compose)?)?;
@@ -423,7 +390,7 @@ impl Sandbox for Pm {
                 Exit::Code(_) => anyhow::bail!("the action's container did not start"),
                 other => return Ok(other),
             }
-            let deadline = Instant::now() + e.timeout;
+            let deadline = Instant::now() + e.timeout();
             let mut tail = Tail::new(self.dirs.beneath(), log_file.clone());
             let mut partial = String::new();
             let mut ended: Option<Exit> = None;
@@ -464,11 +431,13 @@ impl Sandbox for Pm {
         // outlives the step.
         let tag = Names::image(&self.name, self.actions + 1);
         out(&format!("Building {tag} from {dockerfile}"));
-        self.pending = Some(Build {
-            tag: tag.clone(),
-            context: context.display().to_string(),
-            dockerfile: dockerfile.to_string(),
-        });
+        self.pending = Some(
+            Build::build()
+                .tag(tag.clone())
+                .context(context.display().to_string())
+                .dockerfile(dockerfile.to_string())
+                .done(),
+        );
         Ok(tag)
     }
 
@@ -483,10 +452,12 @@ impl Sandbox for Pm {
 /// `uses: losos-project/pm@<ref>`: build or explain a pm recipe from the
 /// workspace, on the host as the shared user, in pm's own jail. The recipe
 /// must be signed by one of the keys the step trusts.
+#[derive(losos_fields::Fields)]
+#[fields(build)]
 pub struct Recipe<'a> {
-    pub tool: &'a Tool,
-    pub dirs: &'a Dirs,
-    pub request: &'a Request,
+    tool: &'a Tool,
+    dirs: &'a Dirs,
+    request: &'a Request,
 }
 
 impl Recipe<'_> {
@@ -498,23 +469,23 @@ impl Recipe<'_> {
         out: &mut dyn FnMut(&str),
     ) -> anyhow::Result<(Exit, Vec<String>)> {
         self.request.check().map_err(anyhow::Error::msg)?;
-        let config = self.dirs.root.join("pm-config");
+        let config = self.dirs.root().join("pm-config");
         let trusted = config.join("pm").join("trusted");
         std::fs::create_dir_all(&trusted)?;
-        for key in &self.request.trust {
+        for key in self.request.trust() {
             let key = Request::public_key(key).map_err(anyhow::Error::msg)?;
             std::fs::write(trusted.join(format!("{key}.pub")), format!("{key}\n"))?;
         }
-        let before = archives(&self.dirs.workspace);
+        let before = archives(self.dirs.workspace());
         let mut cmd = self.tool.command(&config);
         cmd.args(self.request.arguments())
-            .current_dir(&self.dirs.workspace)
+            .current_dir(self.dirs.workspace())
             .env("RUST_LOG", "info")
-            .env("HOME", &self.dirs.home)
-            .env("TMPDIR", &self.dirs.temp)
+            .env("HOME", self.dirs.home())
+            .env("TMPDIR", self.dirs.temp())
             .env("NO_COLOR", "1");
         let exit = stream(cmd, timeout, stop, out)?;
-        let made = archives(&self.dirs.workspace)
+        let made = archives(self.dirs.workspace())
             .into_iter()
             .filter(|a| !before.contains(a))
             .collect();

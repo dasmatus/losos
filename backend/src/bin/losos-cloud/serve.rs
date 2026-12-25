@@ -65,21 +65,20 @@ struct MeshArgs {
 
 impl MeshArgs {
     fn options(self, root: &Path) -> cloud::mesh::Options {
-        cloud::mesh::Options {
-            name: self.box_name,
+        cloud::mesh::Options::build()
+            .name(self.box_name)
             // A dot first: no login starts with one, so no home can take the name.
-            dir: root.join(".mesh"),
-            dialer: cloud::mesh::dial::Dialer {
-                self_signed: self.mesh_self_signed,
-                urls: self
-                    .mesh_peer
+            .dir(root.join(".mesh"))
+            .dialer(cloud::mesh::dial::Dialer::new(
+                self.mesh_self_signed,
+                self.mesh_peer
                     .iter()
                     .filter_map(|peer| peer.split_once('='))
                     .map(|(name, url)| (name.to_string(), url.to_string()))
                     .collect(),
-            },
-            networked: self.mesh,
-        }
+            ))
+            .networked(self.mesh)
+            .done()
     }
 }
 
@@ -89,13 +88,13 @@ impl ServeArgs {
     pub(crate) fn run(self, root: &Path) -> anyhow::Result<()> {
         let cloud = Arc::new(Cloud::open(
             root,
-            Config {
-                product: self.product,
-                trash_days: self.trash_days,
-                knowledge_bases: self.knowledge_bases,
-                webcal_socket: self.webcal_socket,
-                pdf_socket: self.pdf_socket,
-            },
+            Config::build()
+                .product(self.product)
+                .trash_days(self.trash_days)
+                .knowledge_bases(self.knowledge_bases)
+                .webcal_socket(self.webcal_socket)
+                .pdf_socket(self.pdf_socket)
+                .done(),
         )?);
         if self.watch {
             cloud::watch::spawn(cloud.clone())?;
@@ -121,11 +120,11 @@ impl ServeArgs {
             cloud::mesh::start(&cloud, options)?;
             server::serve(
                 cloud,
-                server::Options {
-                    listen,
-                    trust_header,
-                    workers,
-                },
+                server::Options::build()
+                    .listen(listen)
+                    .trust_header(trust_header)
+                    .workers(workers)
+                    .done(),
             )
             .await
         })?;

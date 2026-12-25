@@ -96,14 +96,14 @@ impl ProjectFields {
     /// What the store is to change, with the new lead's id.
     #[must_use]
     pub fn edit(&self, lead: Patch<i64>) -> ProjectEdit<'_> {
-        ProjectEdit {
-            name: self.name.as_deref().map(str::trim),
-            description: self.description.as_deref(),
-            color: self.color.as_deref(),
-            visibility: self.visibility.as_deref(),
-            lead,
-            archived: self.archived,
-        }
+        ProjectEdit::build()
+            .name(self.name.as_deref().map(str::trim))
+            .description(self.description.as_deref())
+            .color(self.color.as_deref())
+            .visibility(self.visibility.as_deref())
+            .lead(lead)
+            .archived(self.archived)
+            .done()
     }
 
     fn check_name(name: &str) -> Result<(), Refusal> {

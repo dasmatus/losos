@@ -4,71 +4,77 @@ use alloc::string::String;
 use serde::Serialize;
 use serde_json::Value;
 
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, losos_fields::Fields)]
+#[fields(get, build)]
 #[serde(rename_all = "camelCase")]
 pub struct Comment {
-    pub id: i64,
-    pub author: String,
-    pub body: String,
-    pub created: String,
-    pub updated: String,
+    id: i64,
+    author: String,
+    body: String,
+    created: String,
+    updated: String,
 }
 
-#[derive(Debug, Clone, PartialEq, Serialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, losos_fields::Fields)]
+#[fields(get(kind), take(kind), build)]
 #[serde(rename_all = "camelCase")]
 pub struct Activity {
-    pub id: i64,
-    pub actor: String,
-    pub kind: String,
-    pub detail: Value,
-    pub created: String,
+    id: i64,
+    actor: String,
+    kind: String,
+    detail: Value,
+    created: String,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, losos_fields::Fields)]
+#[fields(get, build)]
 #[serde(rename_all = "camelCase")]
 pub struct Relation {
-    pub id: i64,
+    id: i64,
     /// `blocks`, `blocked_by`, `relates`, `duplicates` or `duplicated_by`,
     /// as seen from the issue it is listed on.
-    pub kind: String,
-    pub other_id: i64,
+    kind: String,
+    other_id: i64,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, losos_fields::Fields)]
+#[fields(get(kind, owner, repo, target), build)]
 #[serde(rename_all = "camelCase")]
 pub struct Link {
-    pub id: i64,
-    pub kind: String,
-    pub owner: String,
-    pub repo: String,
-    pub target: String,
-    pub title: String,
-    pub actor: String,
-    pub closes: bool,
-    pub created: String,
+    id: i64,
+    kind: String,
+    owner: String,
+    repo: String,
+    target: String,
+    title: String,
+    actor: String,
+    closes: bool,
+    created: String,
 }
 
-#[derive(Debug, Clone, PartialEq, Serialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, losos_fields::Fields)]
+#[fields(get(id, name, query, layout, group_by, shared), build)]
 #[serde(rename_all = "camelCase")]
 pub struct View {
-    pub id: i64,
-    pub owner: String,
-    pub name: String,
-    pub query: Value,
-    pub layout: String,
-    pub group_by: String,
-    pub shared: bool,
-    pub created: String,
+    id: i64,
+    owner: String,
+    name: String,
+    query: Value,
+    layout: String,
+    group_by: String,
+    shared: bool,
+    created: String,
 }
 
-#[derive(Debug, Clone, PartialEq, Serialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, losos_fields::Fields)]
+#[fields(get(ticket_id, kind), build)]
 #[serde(rename_all = "camelCase")]
 pub struct InboxItem {
-    pub id: i64,
-    pub ticket_id: i64,
-    pub kind: String,
-    pub actor: String,
-    pub detail: Value,
-    pub created: String,
-    pub read: bool,
+    id: i64,
+    ticket_id: i64,
+    kind: String,
+    actor: String,
+    detail: Value,
+    created: String,
+    read: bool,
 }

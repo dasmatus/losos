@@ -32,9 +32,10 @@ pub enum BadSchema {
 }
 
 /// What reading the files gathers.
-#[derive(Default)]
+#[derive(Default, losos_fields::Fields)]
+#[fields(get(routes), take(routes))]
 pub(crate) struct Builder {
-    pub(crate) routes: Vec<(String, Route)>,
+    routes: Vec<(String, Route)>,
     objects: BTreeSet<String>,
     inputs: Inputs,
 }
@@ -105,17 +106,19 @@ impl Builder {
             let taken = Inputs::fields(&declared.arguments);
             let route = Self::route(declared)
                 .filter(|route| inputs.fill(route, &taken))
-                .filter(|route| route.reads == (name == "Query"))
+                .filter(|route| route.reads() == (name == "Query"))
                 .ok_or(BadSchema::NoRoute(spelled))?;
             let field_name = declared.name.node.to_string();
             self.routes.push((field_name.clone(), route.clone()));
             let ty = Inputs::type_ref(&declared.ty.node);
             let field = Field::new(&field_name, self.holds(&ty), &ty);
-            let fit = Arc::new(Fit {
-                route,
-                taken,
-                inputs: inputs.clone(),
-            });
+            let fit = Arc::new(
+                Fit::build()
+                    .route(route)
+                    .taken(taken)
+                    .inputs(inputs.clone())
+                    .done(),
+            );
             let mut built = dynamic::Field::new(field_name, ty, move |context| {
                 field.answered_by(&fit, context)
             });
@@ -158,7 +161,7 @@ impl Builder {
             return None;
         };
         let mut route = Route::parse(spelled)?;
-        route.reads |= matches!(argument("reads"), Some(GraphValue::Boolean(true)));
+        *route.reads_mut() |= matches!(argument("reads"), Some(GraphValue::Boolean(true)));
         Some(route)
     }
 

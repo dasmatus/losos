@@ -5,10 +5,11 @@ use alloc::string::{String, ToString};
 
 /// The rebuild this browser started: its job and when, kept in a cookie so
 /// the page that comes back after Apply knows which outcome is its own.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, losos_fields::Fields)]
+#[fields(get, new)]
 pub struct Mine {
-    pub job: String,
-    pub since: u64,
+    job: String,
+    since: u64,
 }
 
 impl Mine {

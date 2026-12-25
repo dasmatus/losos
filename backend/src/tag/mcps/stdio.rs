@@ -21,7 +21,7 @@ pub(super) struct StdioSession {
 impl StdioSession {
     pub(super) fn open(entry: &McpEntry) -> Result<Self, String> {
         entry.checked(&Dns::lookup)?;
-        let Transport::Stdio { command, args } = &entry.transport else {
+        let Transport::Stdio { command, args } = entry.transport() else {
             return Err("this MCP is not a local command".into());
         };
         let mut call = Command::new(command);
@@ -35,7 +35,7 @@ impl StdioSession {
             .stderr(Stdio::null());
         let mut child = call
             .spawn()
-            .map_err(|e| format!("the MCP {} did not start: {e}", entry.slug))?;
+            .map_err(|e| format!("the MCP {} did not start: {e}", entry.slug()))?;
         let mut stdin = child
             .stdin
             .take()

@@ -9,6 +9,7 @@ license = "AGPL-3.0-or-later"
 
 [dependencies]
 losos-edge-path = { path = "../edge-path" }
+losos-fields = { path = "../fields" }
 # The names and settings of an `overrides.nix`.
 losos-state-core = { path = "../state-core" }
 serde.workspace = true

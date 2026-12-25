@@ -46,14 +46,15 @@ impl JobEngine for Daemon {
     }
 
     fn start(&self, job: &Record) -> anyhow::Result<()> {
-        let place = Place {
-            name: &job.id,
-            node: &job.node,
+        let labels = [("losos.job.owner", job.owner().as_str())];
+        let place = Place::build()
+            .name(job.id())
+            .node(job.node())
             // The window is what strangers may use; the owner always may.
-            windowed: false,
-            labels: &[("losos.job.owner", &job.owner)],
-        };
-        let spec = place.spec(&job.ask);
+            .windowed(false)
+            .labels(&labels)
+            .done();
+        let spec = place.spec(job.ask());
         let (status, answer) = self.call("POST", "/services/create", Some(&spec))?;
         if status != 201 {
             let said = answer["message"].as_str().unwrap_or_default();

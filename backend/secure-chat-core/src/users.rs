@@ -22,8 +22,9 @@ pub trait Users: Send {
 }
 
 /// The map itself, a JSON object from name to id.
-#[derive(Debug, Default, PartialEq, Eq)]
-pub(crate) struct UserMap(pub(crate) BTreeMap<String, i64>);
+#[derive(Debug, Default, PartialEq, Eq, losos_fields::Fields)]
+#[fields(names(value), get, edit)]
+pub(crate) struct UserMap(BTreeMap<String, i64>);
 
 impl UserMap {
     /// The map kept in `users`; empty when there is none or it is blank.

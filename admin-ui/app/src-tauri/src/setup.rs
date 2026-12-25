@@ -69,21 +69,21 @@ impl Ask {
                 let accepted = accepted.as_deref();
                 let probe = Open::check(&shared.client, &shared.boxes, &url, accepted)?;
                 window.state::<Guard>().hold(window, &probe)?;
-                desk.begin(Some(Place {
-                    url: probe.url,
-                    pin: probe.certificate,
-                }));
+                desk.begin(Some(Place::new(
+                    probe.url().clone(),
+                    probe.certificate().clone(),
+                )));
                 Setup::work(window)?.sign_in().map(|()| Value::Null)
             }
             Ask::Tools => Ok(json!(Setup::work(window)?.tools()?)),
             Ask::SetUp { parts, tools } => Setup::start(window, parts, tools).map(|()| Value::Null),
             Ask::Enter => {
                 let (place, _) = desk.place().ok_or_else(Setup::nowhere)?;
-                Open::navigate(window, &place.url).map(|()| Value::Null)
+                Open::navigate(window, place.url()).map(|()| Value::Null)
             }
             Ask::OpenTerminal => {
                 let work = Setup::work(window)?;
-                Terminal::open(work.program.path(), &work.place.url).map(|()| Value::Null)
+                Terminal::open(work.program().path(), work.place().url()).map(|()| Value::Null)
             }
         }
     }
@@ -145,31 +145,33 @@ impl Setup {
         let desk = window.state::<Desk>();
         let (place, visit) = desk.place().ok_or_else(Setup::nowhere)?;
         let missing = || Failure::new("losos::app::program", "losos is not on this computer");
-        Ok(Work {
-            window: window.clone(),
-            program: Setup::find(window)?.ok_or_else(missing)?,
-            place,
-            visit,
-        })
+        Ok(Work::build()
+            .window(window.clone())
+            .program(Setup::find(window)?.ok_or_else(missing)?)
+            .place(place)
+            .visit(visit)
+            .done())
     }
 
     /// Start setting up `parts`; the page follows along on the desk.
     fn start(window: &WebviewWindow, parts: Vec<Part>, tools: Vec<String>) -> Result<(), Failure> {
         let work = Setup::work(window)?;
         let desk = window.state::<Desk>();
-        let known = desk.view().tools;
-        if tools.iter().any(|id| known.iter().all(|t| t.id != *id)) {
+        let known = desk.view().into_tools();
+        if tools.iter().any(|id| known.iter().all(|t| *t.id() != *id)) {
             return Err(Failure::new("losos::app::tool", "That tool is not here"));
         }
         let steps = parts
             .iter()
-            .map(|part| Step {
-                part: *part,
-                stage: Stage::Waiting,
-                detail: None,
+            .map(|part| {
+                Step::build()
+                    .part(*part)
+                    .stage(Stage::Waiting)
+                    .detail(None)
+                    .done()
             })
             .collect();
-        if desk.claim(work.visit, steps) {
+        if desk.claim(work.visit(), steps) {
             std::thread::spawn(move || work.set_up(&parts, &tools));
         }
         Ok(())

@@ -6,21 +6,26 @@ use alloc::string::String;
 use alloc::vec::Vec;
 
 /// A stretch of time when use stayed at or over the threshold.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, losos_fields::Fields)]
+#[fields(
+    get(peak, threshold, seconds, step, top, samples),
+    copy(resource),
+    build
+)]
 pub struct Stretch {
-    pub resource: Resource,
+    resource: Resource,
     /// The highest use seen, in percent of the machine's.
-    pub peak: u64,
+    peak: u64,
     /// The threshold it crossed, in percent.
-    pub threshold: u64,
+    threshold: u64,
     /// How long it stayed over, in seconds.
-    pub seconds: u64,
+    seconds: u64,
     /// The install's step at the peak.
-    pub step: String,
+    step: String,
     /// The biggest processes at the peak, the biggest first.
-    pub top: Vec<Process>,
+    top: Vec<Process>,
     /// Use once a second while it lasted, in percent, for ten minutes.
-    pub samples: Vec<u64>,
+    samples: Vec<u64>,
 }
 
 /// One resource's use, a sample a second, cut into spikes.
@@ -54,7 +59,7 @@ impl Tracker {
     /// Whether `percent` is at or over the threshold.
     #[must_use]
     pub fn is_high(&self, percent: u64) -> bool {
-        percent >= self.threshold.percent
+        percent >= self.threshold.percent()
     }
 
     /// Whether the next sample at `percent` would be the peak so far, so
@@ -71,7 +76,7 @@ impl Tracker {
             self.close();
             return;
         }
-        let (resource, threshold) = (self.resource, self.threshold.percent);
+        let (resource, threshold) = (self.resource, self.threshold.percent());
         let spike = self.open.get_or_insert_with(|| Stretch {
             resource,
             peak: 0,
@@ -104,7 +109,7 @@ impl Tracker {
         let Some(spike) = self.open.take() else {
             return;
         };
-        if spike.seconds < self.threshold.secs {
+        if spike.seconds < self.threshold.secs() {
             return;
         }
         // The same resource in the same step is one spike: the highest

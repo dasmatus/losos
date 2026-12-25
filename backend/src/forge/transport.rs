@@ -28,6 +28,8 @@ use std::path::PathBuf;
 use std::sync::PoisonError;
 use tokio::io::AsyncReadExt;
 
+mod answer;
+use answer::Answer;
 mod speedrun;
 mod speedrun_pipe;
 use speedrun::SpeedrunCalls;
@@ -76,17 +78,18 @@ fn authorize(
     may_create: bool,
 ) -> Result<Allowed, Fail> {
     let caller = server::caller(req, state)?;
-    let Address { owner, name, wiki } =
-        Address::parse(owner, repo).ok_or_else(|| Fail::not_found("repository"))?;
+    let (owner, name, wiki) = Address::parse(owner, repo)
+        .ok_or_else(|| Fail::not_found("repository"))?
+        .into_parts();
     let may_create = may_create && !wiki;
-    if caller.is_nobody() && state.config.require_sign_in {
+    if caller.is_nobody() && state.config().require_sign_in {
         return Err(Fail::unauthorized("Sign in to use LosOS Repos."));
     }
-    let found = state.store.repo(owner, name)?;
+    let found = state.store().repo(owner, name)?;
     let repo = if let Some(r) = found {
         r
     } else {
-        let maker = (may_create && state.config.push_create)
+        let maker = (may_create && state.config().push_create)
             .then(|| caller.may_make_under(owner))
             .flatten();
         if let Some(user) = maker {
@@ -95,7 +98,7 @@ fn authorize(
                 user,
                 name,
                 "",
-                super::db::Visibility::from_private(state.config.default_private),
+                super::db::Visibility::from_private(state.config().default_private),
                 "main",
                 false,
             )
@@ -104,7 +107,7 @@ fn authorize(
             return Err(caller.finds_nothing().into());
         }
     };
-    let permission = state.store.permission_of(&caller, &repo)?;
+    let permission = state.store().permission_of(&caller, &repo)?;
     let access = caller.repo_access(permission);
     // A person from another box pushes to their own branches only, which
     // `rpc` checks before git sees the push.
@@ -118,14 +121,14 @@ fn authorize(
         return Err(caller.falls_short(access).into());
     }
     if wiki {
-        let path = state.config.wiki_path(&repo.owner, &repo.name);
+        let path = state.config().wiki_path(repo.owner(), repo.name());
         if !path.join("HEAD").exists() {
             // The first push makes the wiki, as the first page saved in
             // the browser does.
             if service != Service::ReceivePack {
                 return Err(Fail::not_found("wiki"));
             }
-            state.git.init_bare(&path, Site::first_branch())?;
+            state.git().init_bare(&path, Site::first_branch())?;
         }
         return Ok(Allowed {
             repo,
@@ -135,7 +138,7 @@ fn authorize(
             wiki,
         });
     }
-    let path = state.config.repo_path(&repo.owner, &repo.name);
+    let path = state.config().repo_path(repo.owner(), repo.name());
     if !path.join("HEAD").exists() {
         tracing::error!(path = %path.display(), "a repository on record is missing on disk");
         return Err(Fail::not_found("repository"));
@@ -179,7 +182,7 @@ async fn info_refs(
         Err(fail) => return actix_web::ResponseError::error_response(&fail),
     };
     let protocol = protocol(&req);
-    let mut cmd = state.git.async_command();
+    let mut cmd = state.git().async_command();
     cmd.arg(service.command())
         .args(["--stateless-rpc", "--advertise-refs"])
         .arg(&dir)
@@ -258,7 +261,7 @@ async fn rpc(
     // A wiki's push has none of a repository's bookkeeping: no events, no
     // checks, no worktrees.
     let before = if service == Service::ReceivePack && !wiki {
-        match state.git.refs(&dir) {
+        match state.git().refs(&dir) {
             Ok(r) => Some(r),
             Err(e) => return internal(e),
         }
@@ -266,7 +269,7 @@ async fn rpc(
         None
     };
 
-    let mut cmd = state.git.async_command();
+    let mut cmd = state.git().async_command();
     cmd.arg(service.command())
         .arg("--stateless-rpc")
         .arg(&dir)
@@ -311,7 +314,7 @@ async fn rpc(
         let dir = dir.clone();
         move || {
             // Into the speedrun store (wikis too), beside the answer.
-            super::store::Stores(&state.config).import_later(&dir);
+            super::store::Stores::new(state.config()).import_later(&dir);
             if let Some(before) = before {
                 let preamble = preamble.lock().unwrap_or_else(PoisonError::into_inner);
                 pushed(
@@ -325,11 +328,11 @@ async fn rpc(
             }
         }
     });
-    let rest = Answer {
+    let rest = Answer::new(
         stdout,
-        child: Some(child),
-        after: after_push.map(|f| Box::new(f) as Box<dyn FnOnce() + Send>),
-    }
+        Some(child),
+        after_push.map(|f| Box::new(f) as Box<dyn FnOnce() + Send>),
+    )
     .into_stream();
     let head = futures_util::stream::iter(
         (!first.is_empty()).then(|| Ok::<_, std::io::Error>(web::Bytes::from(first))),
@@ -339,48 +342,6 @@ async fn rpc(
         .content_type(service.result_type())
         .insert_header(("Cache-Control", "no-cache, max-age=0, must-revalidate"))
         .streaming(body)
-}
-
-/// git's stdout as a response body, and what to do once git is done.
-struct Answer {
-    stdout: tokio::process::ChildStdout,
-    child: Option<tokio::process::Child>,
-    after: Option<Box<dyn FnOnce() + Send>>,
-}
-
-impl Answer {
-    fn into_stream(self) -> impl futures_util::Stream<Item = Result<web::Bytes, std::io::Error>> {
-        futures_util::stream::unfold(Some(self), |answer| async move {
-            let mut answer = answer?;
-            let mut buf = vec![0u8; 64 * 1024];
-            match answer.stdout.read(&mut buf).await {
-                Ok(0) => {
-                    if let Some(mut child) = answer.child.take() {
-                        match child.wait().await {
-                            Ok(status) if !status.success() => {
-                                tracing::warn!(%status, "git ended with an error");
-                            }
-                            Err(e) => tracing::warn!(error = ?e, "could not wait for git"),
-                            _ => {}
-                        }
-                    }
-                    if let Some(after) = answer.after.take() {
-                        // Before the answer ends, so the pusher's next call
-                        // sees it; off the worker, as it reads git and the records.
-                        if let Err(e) = web::block(after).await {
-                            tracing::warn!(error = ?e, "the bookkeeping of a push failed");
-                        }
-                    }
-                    None
-                }
-                Ok(n) => {
-                    buf.truncate(n);
-                    Some((Ok(web::Bytes::from(buf)), Some(answer)))
-                }
-                Err(e) => Some((Err(e), None)),
-            }
-        })
-    }
 }
 
 /// After a push: the repository was touched, and a first push into an
@@ -395,7 +356,7 @@ pub fn pushed(
     pusher: Option<&User>,
     preamble: &[u8],
 ) {
-    let after = match state.git.refs(dir) {
+    let after = match state.git().refs(dir) {
         Ok(r) => r,
         Err(e) => {
             tracing::warn!(error = ?e, "could not read the refs after a push");
@@ -406,15 +367,15 @@ pub fn pushed(
     if changes.is_empty() {
         return;
     }
-    if let Err(e) = state.store.touch_repo(repo.id) {
+    if let Err(e) = state.store().touch_repo(repo.id()) {
         tracing::warn!(error = ?e, "could not record the push");
     }
-    let names: Vec<&str> = after.iter().map(|r| r.name.as_str()).collect();
-    if let Some(branch) = RefName::new_default(&names, &repo.default_branch) {
-        let set = state.git.set_head(dir, &branch).and_then(|()| {
+    let names: Vec<&str> = after.iter().map(|r| r.name().as_str()).collect();
+    if let Some(branch) = RefName::new_default(&names, repo.default_branch()) {
+        let set = state.git().set_head(dir, &branch).and_then(|()| {
             state
-                .store
-                .update_repo(repo.id, None, None, None, Some(&branch))
+                .store()
+                .update_repo(repo.id(), None, None, None, Some(&branch))
         });
         if let Err(e) = set {
             tracing::warn!(error = ?e, "could not make the pushed branch the default");
@@ -425,11 +386,11 @@ pub fn pushed(
     }
     super::pulls::after_push(state, repo, &changes);
     tracing::info!(
-        repo = format!("{}/{}", repo.owner, repo.name),
+        repo = format!("{}/{}", repo.owner(), repo.name()),
         refs = changes.len(),
         "push"
     );
     // Mesh CI and anything else listening (`super::events`).
-    let login = pusher.map_or_default(|u| u.login.as_str());
+    let login = pusher.map_or_default(|u| u.login().as_str());
     super::events::pushed(repo, login, &changes);
 }

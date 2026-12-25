@@ -6,10 +6,11 @@ use serde_json::{Map, Value};
 use crate::graph::Question;
 
 /// A tool: the listing an agent reads, and the document behind it.
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, losos_fields::Fields)]
+#[fields(get(listing, name))]
 pub struct BoxTool {
-    pub listing: Value,
-    pub name: String,
+    listing: Value,
+    name: String,
     document: String,
     destructive: bool,
 }
@@ -51,10 +52,7 @@ impl BoxTool {
         self.known(&given)?;
         let confirm = self.confirm(given.remove("confirm").as_ref())?;
         self.tidy(&mut given);
-        Ok(Question {
-            confirm,
-            ..Question::new(self.document.clone(), Value::Object(given))
-        })
+        Ok(Question::new(self.document.clone(), Value::Object(given)).with_confirm(confirm))
     }
 
     /// Refuses an argument the tool does not take, or one it needs left out.

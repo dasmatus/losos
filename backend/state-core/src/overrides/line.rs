@@ -4,8 +4,9 @@ use alloc::string::{String, ToString};
 use alloc::vec::Vec;
 
 /// One line of the file, or one statement of a line.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct Line<'a>(pub &'a str);
+#[derive(Debug, Clone, Copy, PartialEq, Eq, losos_fields::Fields)]
+#[fields(names(value), new)]
+pub struct Line<'a>(&'a str);
 
 impl<'a> Line<'a> {
     /// `losos.<key> = <value>;` as `(key, value)`, or `None` when the line

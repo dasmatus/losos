@@ -112,8 +112,8 @@ impl Tokens {
         now: i64,
     ) -> Result<(String, TokenView), TokenError> {
         let seeded = ring
-            .get(new.fingerprint)
-            .map(|key| key.fingerprint.as_str());
+            .get(new.fingerprint())
+            .map(|key| key.fingerprint().as_str());
         let wanted = new.check(seeded)?;
         let _held = self.held();
         let mut book = self.read()?;
@@ -149,11 +149,11 @@ impl Tokens {
         let _held = self.held();
         let mut book = self.read().map_err(|_| Refusal::Token)?;
         let admitted = book.authenticate(&presented, signer, method, now)?;
-        if admitted.touched {
+        if admitted.touched() {
             // A failed write costs a stale "last used", not the call.
             let _ = self.write(&book);
         }
-        Ok(admitted.view)
+        Ok(admitted.into_view())
     }
 }
 
@@ -161,7 +161,7 @@ impl Tokens {
 /// `forbidden` ([`CallPath::allowed`])?
 #[must_use]
 pub fn path_allowed(path: &str, allowed: &[&str], forbidden: &[&str]) -> bool {
-    CallPath(path).allowed(allowed, forbidden)
+    CallPath::new(path).allowed(allowed, forbidden)
 }
 
 /// The OAuth client the LosOS companion signs in as.

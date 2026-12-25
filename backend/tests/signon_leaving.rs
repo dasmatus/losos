@@ -15,7 +15,7 @@ mod signon_common;
 
 macro_rules! box_with {
     ($eva:expr) => {{
-        let service = $eva.service.clone();
+        let service = $eva.service().clone();
         init_service(
             App::new()
                 .configure(|c| Route::register(c, service.clone()))
@@ -33,15 +33,15 @@ fn cookies(r: &ServiceResponse) -> Vec<String> {
 }
 
 fn session(eva: &Eva) -> Token {
-    eva.service
-        .sign_in("eva", &eva.password, "192.0.2.7", false, Asked::now())
+    eva.service()
+        .sign_in("eva", eva.password(), "192.0.2.7", false, Asked::now())
         .expect("signed in")
 }
 
 fn lives(service: &Service, token: &Token) -> bool {
     service
         .check(Some(token), "/", Asked::now())
-        .person
+        .person()
         .is_some()
 }
 
@@ -88,13 +88,13 @@ async fn a_link_from_another_site_asks_before_signing_out() {
         let shown = call_service(&app, asked.to_request()).await;
         assert_eq!(shown.status(), StatusCode::OK, "{site:?}");
         assert!(!cookies(&shown).iter().any(|c| c.contains("losos_session")));
-        assert!(lives(&eva.service, &token), "{site:?}");
+        assert!(lives(eva.service(), &token), "{site:?}");
     }
 
     let bare = form("/auth/logout", &held, "rd=%2Fcloud%2F");
     let asked = call_service(&app, bare.to_request()).await;
     assert_eq!(asked.status(), StatusCode::FORBIDDEN);
-    assert!(lives(&eva.service, &token));
+    assert!(lives(eva.service(), &token));
 
     // Yes, from a browser that never says where a form was.
     let (cookie, proof) = proof_on(asked).await;
@@ -107,7 +107,7 @@ async fn a_link_from_another_site_asks_before_signing_out() {
     assert_eq!(gone.status(), StatusCode::FOUND);
     let to = gone.headers().get("location").expect("a place to go");
     assert_eq!(to, "/cloud/");
-    assert!(!lives(&eva.service, &token));
+    assert!(!lives(eva.service(), &token));
 }
 
 #[actix_web::test]
@@ -125,7 +125,7 @@ async fn another_sites_post_does_not_sign_out() {
             let post = form(uri, &held, "").insert_header((name, value));
             let answer = call_service(&app, post.to_request()).await;
             assert_eq!(answer.status(), StatusCode::FORBIDDEN, "{uri} {name}");
-            assert!(lives(&eva.service, &token), "{uri} {name}");
+            assert!(lives(eva.service(), &token), "{uri} {name}");
         }
     }
     let program = TestRequest::post()
@@ -133,7 +133,7 @@ async fn another_sites_post_does_not_sign_out() {
         .insert_header(("cookie", held));
     let answer = call_service(&app, program.to_request()).await;
     assert_eq!(answer.status(), StatusCode::OK);
-    assert!(!lives(&eva.service, &token));
+    assert!(!lives(eva.service(), &token));
 }
 
 #[actix_web::test]
@@ -141,7 +141,7 @@ async fn a_sign_in_form_of_unknown_origin_needs_the_pages_own_field() {
     let dir = tempfile::tempdir().expect("dir");
     let eva = Eva::on(&dir, &[]);
     let app = box_with!(eva);
-    let login = format!("username=eva&password={}", eva.password);
+    let login = format!("username=eva&password={}", eva.password());
     let bare = call_service(&app, form("/auth/", "", &login).to_request()).await;
     assert_eq!(bare.status(), StatusCode::FORBIDDEN);
     assert!(!cookies(&bare).iter().any(|c| c.contains("losos_session")));

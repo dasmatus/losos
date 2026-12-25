@@ -6,13 +6,13 @@
 //!
 //! The losos client blocks, so box commands run on Tauri's blocking pool.
 
-use std::path::PathBuf;
-use std::sync::Arc;
-
 use losos::app::{Client, Host, Probe};
 use losos::discover::Found;
 use losos::keychain::own::Own;
 use losos::vault::HostKind;
+use saved::Saved;
+use std::path::PathBuf;
+use std::sync::Arc;
 use tauri::{Manager, State, WebviewWindow};
 
 mod agent;
@@ -70,18 +70,13 @@ async fn hosts(state: State<'_, Shared>) -> Result<Vec<Host>, Failure> {
         let keychain: Vec<Host> = client
             .hosts()?
             .into_iter()
-            .filter(|h| h.kind == HostKind::Box)
+            .filter(|h| h.kind() == HostKind::Box)
             .collect();
-        let taken: Vec<String> = keychain.iter().map(|h| h.url.clone()).collect();
+        let taken: Vec<String> = keychain.iter().map(|h| h.url().clone()).collect();
         let mut out: Vec<Host> = saved::load(&boxes)
             .into_iter()
-            .filter(|s| !taken.contains(&s.url))
-            .map(|s| Host {
-                url: s.url,
-                kind: HostKind::Box,
-                signed_in: false,
-                pinned: s.pin,
-            })
+            .filter(|s| !taken.contains(s.url()))
+            .map(|s| Host::new(s.url().clone(), HostKind::Box, false, s.pin().clone()))
             .collect();
         out.extend(keychain);
         Ok(out)
@@ -97,11 +92,14 @@ async fn discover(state: State<'_, Shared>) -> Result<Vec<Found>, Failure> {
     let client = state.client.clone();
     let boxes = state.boxes.clone();
     blocking(move || {
-        let saved_urls: Vec<String> = saved::load(&boxes).into_iter().map(|s| s.url).collect();
+        let saved_urls: Vec<String> = saved::load(&boxes)
+            .into_iter()
+            .map(Saved::into_url)
+            .collect();
         let found = client.discover(3_000)?;
         Ok(found
             .into_iter()
-            .filter(|f| !saved_urls.contains(&f.url))
+            .filter(|f| !saved_urls.contains(f.url()))
             .collect())
     })
     .await
@@ -113,14 +111,16 @@ async fn probe(state: State<'_, Shared>, url: String) -> Result<Probe, Failure> 
     let boxes = state.boxes.clone();
     blocking(move || {
         let mut probe = client.probe(&url)?;
-        if probe.pinned.is_none() {
+        if probe.pinned().is_none() {
             let list = saved::load(&boxes);
-            if let Some(pin) = saved::pin_for(&list, &probe.url) {
-                probe.pinned = Some(pin.to_string());
-                probe.changed = probe
-                    .certificate
-                    .as_deref()
-                    .is_some_and(|c| !losos::app::Pin::same(pin, c));
+            if let Some(pin) = saved::pin_for(&list, probe.url()) {
+                probe.set_pinned(Some(pin.to_string()));
+                probe.set_changed(
+                    probe
+                        .certificate()
+                        .as_deref()
+                        .is_some_and(|c| !losos::app::Pin::same(pin, c)),
+                );
             }
         }
         Ok(probe)

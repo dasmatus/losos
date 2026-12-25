@@ -11,17 +11,19 @@ use losos_ci_core::runner::transfer::{Download, StepPath, Upload};
 use std::path::{Path, PathBuf};
 
 /// The job's files as the artifact steps reach them.
+#[derive(losos_fields::Fields)]
+#[fields(new)]
 pub struct Transfer<'a> {
-    pub dirs: &'a Dirs,
+    dirs: &'a Dirs,
     /// The workspace as the steps see it, `/github/workspace`.
-    pub inside_workspace: &'a str,
+    inside_workspace: &'a str,
 }
 
 impl Transfer<'_> {
     /// `p` on the host: relative to the workspace, or absolute inside it.
     fn resolve(&self, path: &str) -> Option<PathBuf> {
         let rel = StepPath::relative(path, self.inside_workspace)?;
-        Some(self.dirs.workspace.join(rel))
+        Some(self.dirs.workspace().join(rel))
     }
 
     /// The files one line of `path` names: a file, a folder, or a `*`
@@ -66,10 +68,7 @@ impl Transfer<'_> {
             Vec::new(),
             flate2::Compression::default(),
         ));
-        let mut pack = Packing {
-            tar: &mut tar,
-            budget: Limit::Raw.get() as u64,
-        };
+        let mut pack = Packing::new(&mut tar, Limit::Raw.get() as u64);
         match found.as_slice() {
             // One folder is its contents at the top, as GitHub packs it.
             [dir] if jail.kind(dir) == Some(Kind::Folder) => {
@@ -93,12 +92,12 @@ impl Transfer<'_> {
     /// When reading or writing the files fails.
     pub fn unpack(&self, name: &str, dest: &str) -> anyhow::Result<Vec<String>> {
         let dest = match dest.trim() {
-            "" => self.dirs.workspace.clone(),
+            "" => self.dirs.workspace().clone(),
             d => self
                 .resolve(d)
                 .ok_or_else(|| anyhow::anyhow!("{d} is outside the workspace"))?,
         };
-        let kept = std::fs::read_dir(&self.dirs.artifacts)
+        let kept = std::fs::read_dir(self.dirs.artifacts())
             .into_iter()
             .flatten()
             .flatten()
@@ -116,7 +115,7 @@ impl Transfer<'_> {
             };
             let jail = self.dirs.beneath();
             jail.create_dir_all(&to)?;
-            let data = jail.read(&self.dirs.artifacts.join(Artifact::file(n)))?;
+            let data = jail.read(&self.dirs.artifacts().join(Artifact::file(n)))?;
             jail.unpack(&data, &to, false)?;
         }
         Ok(names)

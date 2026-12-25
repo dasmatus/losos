@@ -12,18 +12,21 @@ use serde_json::{json, Value};
 /// The headers of a request.
 pub(crate) type Headers<'a> = &'a [(&'a str, &'a str)];
 
+#[derive(losos_fields::Fields)]
+#[fields(get(dir))]
 pub(crate) struct Daemon {
     child: Child,
     port: u16,
-    pub(crate) dir: TempDir,
+    dir: TempDir,
 }
 
 /// What it answered: the status, the head as it came, and the JSON body.
-#[derive(Debug)]
+#[derive(Debug, losos_fields::Fields)]
+#[fields(get, edit(body), take(body))]
 pub(crate) struct Reply {
-    pub(crate) status: u16,
-    pub(crate) head: String,
-    pub(crate) body: Value,
+    status: u16,
+    head: String,
+    body: Value,
 }
 
 impl Reply {

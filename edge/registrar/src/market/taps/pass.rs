@@ -11,11 +11,12 @@ use crate::stablecoin::Family;
 
 /// What a pass read from the chain: each tap as it stands, and the settles
 /// and closes sent long enough ago to be sent again.
-#[derive(Default)]
+#[derive(Default, losos_fields::Fields)]
+#[fields(get(stale_settles, stale_closes))]
 pub(super) struct Reads {
-    pub(super) seen: Vec<(String, Option<ChainTap>)>,
-    pub(super) stale_settles: Vec<String>,
-    pub(super) stale_closes: Vec<String>,
+    seen: Vec<(String, Option<ChainTap>)>,
+    stale_settles: Vec<String>,
+    stale_closes: Vec<String>,
 }
 
 impl Market {
@@ -25,7 +26,7 @@ impl Market {
     pub async fn taps_pass(&self) {
         let now = now_secs();
         let snapshot = self.tidied_taps(now).await;
-        if snapshot.taps.values().all(|t| t.done || !t.opened) {
+        if snapshot.taps().values().all(|t| t.done() || !t.opened()) {
             return;
         }
         let _one_pass = self.escrow_lock.lock().await;
@@ -59,21 +60,21 @@ impl Market {
         let mut reads = Reads::default();
         let answering = self.answering_taps(snapshot);
         for tap in snapshot
-            .taps
+            .taps()
             .values()
-            .filter(|t| t.opened && !t.done && !answering.contains(&t.id))
+            .filter(|t| t.opened() && !t.done() && !answering.contains(t.id()))
         {
-            let resend = match usdc.chain(&tap.network).map(|c| c.network.family) {
+            let resend = match usdc.chain(tap.network()).map(|c| c.network().family()) {
                 Some(Family::Solana) => SOLANA_RESEND_SECS,
                 _ => meter::RESEND_SECS,
             };
-            let following = tap.settle.is_some() || tap.close.is_some();
+            let following = tap.settle().is_some() || tap.close().is_some();
             let due_check = {
                 let checked = self
                     .taps_live
                     .checked
                     .lock()
-                    .map(|c| c.get(&tap.id).copied());
+                    .map(|c| c.get(tap.id()).copied());
                 checked
                     .ok()
                     .flatten()
@@ -82,39 +83,39 @@ impl Market {
             if !following && !due_check {
                 continue;
             }
-            let Some(wallet) = wallet_of(snapshot, &tap.id) else {
+            let Some(wallet) = wallet_of(snapshot, tap.id()) else {
                 continue;
             };
-            match chain.read_tap(&tap.network, wallet, &tap.id).await {
+            match chain.read_tap(tap.network(), wallet, tap.id()).await {
                 Ok(t) => {
                     if let Ok(mut c) = self.taps_live.checked.lock() {
-                        c.insert(tap.id.clone(), now);
+                        c.insert(tap.id().clone(), now);
                     }
-                    let landed_settle = tap.settle.as_ref().is_some_and(|_| match t {
-                        Some(ct) => ct.settled_at > tap.settled_at,
+                    let landed_settle = tap.settle().as_ref().is_some_and(|_| match t {
+                        Some(ct) => ct.settled_at() > tap.settled_at(),
                         None => true,
                     });
                     if !landed_settle
                         && tap
-                            .settle
+                            .settle()
                             .as_ref()
-                            .is_some_and(|s| now.saturating_sub(s.sent_at) >= resend)
+                            .is_some_and(|s| now.saturating_sub(s.at()) >= resend)
                     {
-                        reads.stale_settles.push(tap.id.clone());
+                        reads.stale_settles.push(tap.id().clone());
                     }
-                    let landed_close = t.is_none_or(|ct| ct.closed_at.is_some());
+                    let landed_close = t.is_none_or(|ct| ct.closed_at().is_some());
                     if !landed_close
                         && tap
-                            .close
+                            .close()
                             .as_ref()
-                            .is_some_and(|s| now.saturating_sub(s.sent_at) >= resend)
+                            .is_some_and(|s| now.saturating_sub(s.at()) >= resend)
                     {
-                        reads.stale_closes.push(tap.id.clone());
+                        reads.stale_closes.push(tap.id().clone());
                     }
-                    reads.seen.push((tap.id.clone(), t));
+                    reads.seen.push((tap.id().clone(), t));
                 }
                 Err(e) => {
-                    tracing::warn!(target: Action::Market.target(), "reading tap {}: {e}", tap.id);
+                    tracing::warn!(target: Action::Market.target(), "reading tap {}: {e}", tap.id());
                 }
             }
         }
@@ -127,41 +128,46 @@ impl Market {
         let mut state = self.state.lock().await;
         let mut next = state.clone();
         for (id, t) in &reads.seen {
-            let Some(tap) = next.taps.taps.get(id).cloned() else {
+            let Some(tap) = next.taps.taps().get(id).cloned() else {
                 continue;
             };
             if let Some(ct) = t {
-                if let Some(s) = &tap.settle {
-                    if ct.settled_at > tap.settled_at {
-                        meter::settled(&mut next.taps, id, s.amount, ct.settled_at);
+                if let Some(s) = tap.settle() {
+                    if ct.settled_at() > tap.settled_at() {
+                        meter::settled(&mut next.taps, id, s.amount(), ct.settled_at());
                     }
                 }
-                if let Some(closed_at) = ct.closed_at {
-                    if tap.closed_at.is_none() {
+                if let Some(closed_at) = ct.closed_at() {
+                    if tap.closed_at().is_none() {
                         meter::closed(&mut next.taps, id, closed_at);
                     }
                 }
             } else {
                 // Solana closes a tap's account once it is closed and
                 // settled to its close: finished.
-                if let Some(s) = &tap.settle {
-                    meter::settled(&mut next.taps, id, s.amount, tap.closed_at.unwrap_or(now));
+                if let Some(s) = tap.settle() {
+                    meter::settled(
+                        &mut next.taps,
+                        id,
+                        s.amount(),
+                        tap.closed_at().unwrap_or(now),
+                    );
                 }
-                let at = tap.closed_at.unwrap_or(now);
+                let at = tap.closed_at().unwrap_or(now);
                 meter::closed(&mut next.taps, id, at);
-                if let Some(t) = next.taps.taps.get_mut(id) {
-                    t.done = true;
+                if let Some(t) = next.taps.taps_mut().get_mut(id) {
+                    t.set_done(true);
                 }
             }
         }
         for id in &reads.stale_settles {
-            if let Some(t) = next.taps.taps.get_mut(id) {
-                t.settle = None;
+            if let Some(t) = next.taps.taps_mut().get_mut(id) {
+                t.set_settle(None);
             }
         }
         for id in &reads.stale_closes {
-            if let Some(t) = next.taps.taps.get_mut(id) {
-                t.close = None;
+            if let Some(t) = next.taps.taps_mut().get_mut(id) {
+                t.set_close(None);
             }
         }
         meter::tidy(&mut next.taps, now);

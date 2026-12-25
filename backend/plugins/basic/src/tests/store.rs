@@ -89,7 +89,7 @@ fn trying_again_reads_the_sources_and_goes_back() {
     let answer = open(&mut f, "view=mcp&again=1");
     assert_eq!(location(&answer), "/basic/apps?view=mcp");
     assert!(f
-        .calls
+        .calls()
         .iter()
         .any(|(_, path, _)| path == "/api/store/mcps?again=1"));
 }
@@ -155,7 +155,7 @@ fn a_record_and_an_app_are_removed() {
     let mut f = Fake::shop();
     send(&mut f, "view=installed", "remove=rec-1");
     assert!(f
-        .calls
+        .calls()
         .iter()
         .any(|(method, path, _)| method == "DELETE" && path == "/api/store/installed/rec%2D1"));
     let page = html(&open(&mut f, "remove=wiki"));
@@ -193,7 +193,7 @@ fn a_share_is_made_shown_and_taken_back() {
     assert!(page.contains("https://losos.local/api/store/share/t1#sig"));
     send(&mut f, "view=sharing", "unshare=t1");
     assert!(f
-        .calls
+        .calls()
         .iter()
         .any(|(method, path, _)| method == "DELETE" && path == "/api/store/share/t1"));
 }

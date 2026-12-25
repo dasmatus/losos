@@ -5,14 +5,15 @@
 use serde::Serialize;
 
 /// Counts for one kind of factor.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, losos_fields::Fields)]
+#[fields(get, edit)]
 pub struct Counts {
     /// In Authelia's database.
-    pub found: u64,
+    found: u64,
     /// Written to LosOS Login by this run.
-    pub carried: u64,
+    carried: u64,
     /// Already in LosOS Login, left as it was.
-    pub present: u64,
+    present: u64,
 }
 
 /// Which kind of factor.
@@ -46,25 +47,32 @@ pub enum Reason {
 }
 
 /// One factor left behind.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, losos_fields::Fields)]
+#[fields(get(reason, detail), copy(kind))]
 pub struct Skipped {
-    pub kind: Kind,
-    pub person: String,
+    kind: Kind,
+    person: String,
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub label: Option<String>,
-    pub reason: Reason,
+    label: Option<String>,
+    reason: Reason,
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub detail: Option<String>,
+    detail: Option<String>,
 }
 
 /// The whole report.
-#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, losos_fields::Fields)]
+#[fields(
+    get(schema, skipped),
+    copy(apps, passkeys),
+    edit(apps, passkeys),
+    with(schema)
+)]
 pub struct Report {
     /// Authelia's schema version.
-    pub schema: i64,
-    pub apps: Counts,
-    pub passkeys: Counts,
-    pub skipped: Vec<Skipped>,
+    schema: i64,
+    apps: Counts,
+    passkeys: Counts,
+    skipped: Vec<Skipped>,
 }
 
 impl Report {

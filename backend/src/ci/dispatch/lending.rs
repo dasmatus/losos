@@ -19,7 +19,7 @@ impl Ci {
         let window = self
             .window
             .as_ref()
-            .map(|(start, end)| Window { start, end });
+            .map(|(start, end)| Window::new(start, end));
         self.lend().at(window, now.hour() * 60 + now.minute())
     }
 }

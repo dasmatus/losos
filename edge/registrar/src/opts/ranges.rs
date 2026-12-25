@@ -1,10 +1,13 @@
 //! The ranges of the edge's loopback ports, which may not share one.
 
+use super::super::vms::VmOpts;
 use miette::{miette, Result};
 
 use crate::market::MarketOpts;
 
 /// Everything the edge listens on loopback for, one port per box or order.
+#[derive(losos_fields::Fields)]
+#[fields(build)]
 pub(super) struct Ranges<'a> {
     /// `--port-range`: a port for each box.
     tunnel: (u16, u16),
@@ -33,15 +36,15 @@ impl<'a> Ranges<'a> {
     /// # Errors
     /// Two of the ranges share a port.
     pub(super) fn apart(&self) -> Result<()> {
-        let machines = self.market.and_then(|market| market.vms.as_ref());
+        let machines = self.market.and_then(|market| market.vms().as_ref());
         let all = [
             ("--port-range", Some(self.tunnel)),
             ("--llm-port-range", self.models),
             ("--t3code-port-range", self.workers),
-            ("--vm-port-range", machines.map(|vms| vms.edge_ports)),
+            ("--vm-port-range", machines.map(VmOpts::edge_ports)),
             (
                 "--market-storage-port-range",
-                self.market.map(|market| market.storage.ports),
+                self.market.map(|market| market.storage().ports()),
             ),
         ];
         let used: Vec<_> = all

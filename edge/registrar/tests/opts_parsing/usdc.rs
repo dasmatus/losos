@@ -2,6 +2,7 @@
 
 use super::{serve_args, serve_opts};
 use losos_registrar::opts::parse;
+use losos_registrar::stablecoin::ChainPublic;
 
 fn base() -> &'static str {
     "network=base-sepolia,rpc=/run/c/usdc-rpc-base-sepolia,pay=0x1111111111111111111111111111111111111111,treasury=0x4444444444444444444444444444444444444444"
@@ -45,15 +46,15 @@ fn usdc_takes_one_flag_per_network_of_one_mode() {
         .map(String::as_str)
         .collect::<Vec<_>>(),
     );
-    let usdc = opts.market.expect("market").usdc;
-    let keys: Vec<&str> = usdc.chains.iter().map(|c| c.network.key).collect();
+    let usdc = opts.into_market().expect("market").into_usdc();
+    let keys: Vec<&str> = usdc.chains().iter().map(|c| c.network().key()).collect();
     assert_eq!(keys, ["base-sepolia", "arbitrum-sepolia", "solana-devnet"]);
     assert!(usdc.test());
     assert_eq!(usdc.payout_chain_id(), Some(84532));
-    assert_eq!(usdc.chains[2].pay, None);
-    assert_eq!(usdc.ens_rpc_file.as_deref(), Some("/run/c/ens-rpc"));
+    assert_eq!(*usdc.chains()[2].pay(), None);
+    assert_eq!(usdc.ens_rpc_file().as_deref(), Some("/run/c/ens-rpc"));
     assert_eq!(
-        usdc.releaser_file.as_deref(),
+        usdc.releaser_file().as_deref(),
         Some("/run/c/usdc-releaser-key")
     );
 }
@@ -79,19 +80,19 @@ fn the_live_usdc_set_is_on_mainnet() {
         .map(String::as_str)
         .collect::<Vec<_>>(),
     );
-    let live = live.market.expect("market").usdc;
+    let live = live.into_market().expect("market").into_usdc();
     assert!(!live.test());
     let public = live.public();
-    let ids: Vec<Option<u64>> = public.chains.iter().map(|c| c.chain_id).collect();
+    let ids: Vec<Option<u64>> = public.chains().iter().map(ChainPublic::chain_id).collect();
     assert_eq!(ids, [Some(8453), Some(42161), Some(10), None]);
-    assert_eq!(public.solana, Some("solana"));
-    assert_eq!(public.ens_chain_id, Some(1));
+    assert_eq!(public.solana(), Some("solana"));
+    assert_eq!(public.ens_chain_id(), Some(1));
     assert_eq!(
-        public.chains[0].usdc,
+        public.chains()[0].usdc(),
         "0x833589fcd6edb6e08f4c7c32d4f71b54bda02913"
     );
     assert_eq!(
-        public.chains[3].usdc,
+        public.chains()[3].usdc(),
         "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v"
     );
 }

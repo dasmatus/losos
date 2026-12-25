@@ -5,7 +5,7 @@
 use losos_access::HostKey;
 
 use super::common::{Edge, TenantSpec};
-use super::{fake_github, host_key, operator_on, tokens_post, Terminal, SEAL_SCRIPT};
+use super::{github::fake_github, host_key, operator_on, tokens_post, Terminal, SEAL_SCRIPT};
 
 /// A token request for `owner`'s key with `scope`.
 fn new_token(owner: &HostKey, scope: &str) -> serde_json::Value {
@@ -44,38 +44,38 @@ async fn mint_tokens(edge: &Edge, owner: &HostKey, stranger: &HostKey) -> (Strin
 async fn secrets(term: &Terminal<'_>, edge: &Edge) {
     let null = serde_json::Value::Null;
     let overview = term.call("GET", "/overview", null.clone()).await.unwrap();
-    assert_eq!(overview.status, 200);
-    assert_eq!(overview.body["health"], true);
-    assert_eq!(overview.body["tenants"][0]["id"], "box-1");
-    assert!(overview.body["tenants"][0]["seenAgoSecs"].is_u64());
+    assert_eq!(overview.status(), 200);
+    assert_eq!(overview.body()["health"], true);
+    assert_eq!(overview.body()["tenants"][0]["id"], "box-1");
+    assert!(overview.body()["tenants"][0]["seenAgoSecs"].is_u64());
     let listed = term.call("GET", "/secrets", null.clone()).await.unwrap();
-    assert_eq!(listed.body[0]["name"], "usdc-rpc-base");
-    assert_eq!(listed.body[0]["sealed"], false);
+    assert_eq!(listed.body()[0]["name"], "usdc-rpc-base");
+    assert_eq!(listed.body()[0]["sealed"], false);
     let value = serde_json::json!({"name": "usdc-rpc-base", "value": "https://base.example/v2/secret_value"});
     let set = term.call("POST", "/secrets", value).await.unwrap();
-    assert_eq!(set.status, 200, "{:?}", set.body);
-    assert_eq!(set.body["sealed"], true);
-    let sealed = std::fs::read_to_string(edge.dir.join("sealed-usdc-rpc-base")).unwrap();
+    assert_eq!(set.status(), 200, "{:?}", *set.body());
+    assert_eq!(set.body()["sealed"], true);
+    let sealed = std::fs::read_to_string(edge.dir().join("sealed-usdc-rpc-base")).unwrap();
     assert_eq!(sealed, "https://base.example/v2/secret_value");
-    let args = std::fs::read_to_string(edge.dir.join("seal-args")).unwrap();
+    let args = std::fs::read_to_string(edge.dir().join("seal-args")).unwrap();
     assert!(
         !args.contains("secret_value"),
         "the value reached an argument: {args}"
     );
-    let defer = std::fs::read_to_string(edge.dir.join("seal-defer")).unwrap();
+    let defer = std::fs::read_to_string(edge.dir().join("seal-defer")).unwrap();
     assert_eq!(defer.trim(), "losos-registrar.service");
     let listed = term.call("GET", "/secrets", null.clone()).await.unwrap();
-    assert_eq!(listed.body[0]["sealed"], true);
-    assert_eq!(listed.body[0]["updated"], 1_790_000_000);
+    assert_eq!(listed.body()[0]["sealed"], true);
+    assert_eq!(listed.body()[0]["updated"], 1_790_000_000);
     let bad = serde_json::json!({"name": "bad", "value": "x"});
     let bad = term.call("POST", "/secrets", bad).await.unwrap();
-    assert_eq!(bad.status, 400);
-    assert!(bad.body["error"].as_str().unwrap().contains("not shaped"));
+    assert_eq!(bad.status(), 400);
+    assert!(bad.body()["error"].as_str().unwrap().contains("not shaped"));
     let reconcile = term.call("POST", "/reconcile", null.clone()).await.unwrap();
-    assert_eq!(reconcile.status, 200);
+    assert_eq!(reconcile.status(), 200);
     // Nothing else is served, and a box's path is not an edge's.
     let other = term.call("GET", "/api/state", null).await.unwrap();
-    assert_eq!(other.status, 404);
+    assert_eq!(other.status(), 404);
 }
 
 /// The list shows both tokens without hashes; revoking one ends it.
@@ -139,7 +139,7 @@ async fn an_operator_reaches_the_four_paths_with_a_sealed_call() {
     };
     let null = serde_json::Value::Null;
     let seen = reader.call("GET", "/overview", null.clone()).await.unwrap();
-    assert_eq!(seen.status, 200);
+    assert_eq!(seen.status(), 200);
     let refused = reader.call("POST", "/reconcile", null.clone()).await;
     assert_eq!(refused.unwrap_err().0, 403);
     // The right token signed by another key is refused before anything runs.

@@ -65,23 +65,23 @@ impl Turn {
     /// Read one chunk. Ollama streams about one token per chunk, so the
     /// reasoning's budget counts chunks that carried reasoning.
     pub fn take(&mut self, chunk: &Chunk) -> Step {
-        if !chunk.thinking.is_empty() && self.answer.is_empty() {
+        if !chunk.thinking().is_empty() && self.answer.is_empty() {
             self.thought += 1;
-            self.reasoning.push_str(&chunk.thinking);
+            self.reasoning.push_str(chunk.thinking());
             let spent = self.thought >= Budget::Thinking.tokens();
             if spent || Repeats::cut(&self.reasoning).is_some() {
                 return self.again();
             }
         }
-        if !chunk.text.is_empty() {
-            self.answer.push_str(&chunk.text);
+        if !chunk.text().is_empty() {
+            self.answer.push_str(chunk.text());
             if let Some(at) = Repeats::cut(&self.answer) {
                 self.answer.truncate(at);
                 self.repeated = true;
                 return self.finish();
             }
         }
-        if chunk.done {
+        if chunk.done() {
             if self.answer.trim().is_empty() {
                 return self.again();
             }

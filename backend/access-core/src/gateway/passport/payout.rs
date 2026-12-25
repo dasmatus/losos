@@ -3,10 +3,11 @@
 use alloc::string::{String, ToString};
 
 /// A payout address on a network.
-#[derive(Debug, Clone, Copy)]
+#[derive(Debug, Clone, Copy, losos_fields::Fields)]
+#[fields(new)]
 pub struct Payout<'a> {
-    pub network: &'a str,
-    pub address: &'a str,
+    network: &'a str,
+    address: &'a str,
 }
 
 impl Payout<'_> {

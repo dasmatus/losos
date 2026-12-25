@@ -32,10 +32,10 @@ impl Calendar {
         for object in objects {
             let (_, components) = Component::all(&Line::unfold(object));
             for component in components {
-                if component.name == "VTIMEZONE" {
-                    let zone = component.first("TZID").map(|line| line.value);
+                if *component.name() == "VTIMEZONE" {
+                    let zone = component.first("TZID").map(|line| line.value().clone());
                     if zone.is_some_and(|zone| zones_seen.insert(zone)) {
-                        out.extend(component.lines);
+                        out.extend(component.lines().iter().cloned());
                     }
                 } else {
                     // The owner's reminders are theirs, not the subscribers'.

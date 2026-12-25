@@ -6,11 +6,12 @@ use super::Category;
 use alloc::string::{String, ToString};
 
 /// A state of the workflow a new project starts with.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, losos_fields::Fields)]
+#[fields(get(name, color), copy(category))]
 pub struct StartState {
-    pub name: &'static str,
-    pub category: Category,
-    pub color: &'static str,
+    name: &'static str,
+    category: Category,
+    color: &'static str,
 }
 
 impl StartState {
@@ -40,7 +41,7 @@ impl WorkflowState {
     /// The first state of `category` in a workflow.
     #[must_use]
     pub fn first(flow: &[WorkflowState], category: Category) -> Option<&WorkflowState> {
-        flow.iter().find(|s| s.category == category)
+        flow.iter().find(|s| s.category() == category)
     }
 
     /// Where an issue with an open pull request goes: In Review, or the
@@ -48,17 +49,20 @@ impl WorkflowState {
     #[must_use]
     pub fn review(flow: &[WorkflowState]) -> Option<&WorkflowState> {
         flow.iter()
-            .find(|s| s.category == Category::Started && s.name.eq_ignore_ascii_case("in review"))
+            .find(|s| {
+                s.category() == Category::Started && s.name().eq_ignore_ascii_case("in review")
+            })
             .or_else(|| Self::first(flow, Category::Started))
     }
 }
 
 /// When an issue made at a time, in a category, was started and ended.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, losos_fields::Fields)]
+#[fields(get)]
 pub struct Stamps {
-    pub started: Option<String>,
-    pub completed: Option<String>,
-    pub canceled: Option<String>,
+    started: Option<String>,
+    completed: Option<String>,
+    canceled: Option<String>,
 }
 
 impl Stamps {
@@ -74,39 +78,4 @@ impl Stamps {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-    use alloc::vec::Vec;
-
-    fn flow() -> Vec<WorkflowState> {
-        (1..)
-            .zip(StartState::all())
-            .map(|(id, state)| WorkflowState {
-                id,
-                project_id: 1,
-                name: state.name.into(),
-                category: state.category,
-                color: state.color.into(),
-                position: id,
-            })
-            .collect()
-    }
-
-    #[test]
-    fn a_pull_request_goes_to_review_or_what_is_started() {
-        let mut flow = flow();
-        assert_eq!(WorkflowState::review(&flow).unwrap().name, "In Review");
-        flow.retain(|s| s.name != "In Review");
-        assert_eq!(WorkflowState::review(&flow).unwrap().name, "In Progress");
-        flow.retain(|s| s.category != Category::Started);
-        assert_eq!(WorkflowState::review(&flow), None);
-    }
-
-    #[test]
-    fn a_new_issue_is_stamped_for_its_category_only() {
-        let done = Stamps::new(Category::Done, "now");
-        assert_eq!(done.completed.as_deref(), Some("now"));
-        assert_eq!((done.started, done.canceled), (None, None));
-        assert_eq!(Stamps::new(Category::Backlog, "now").completed, None);
-    }
-}
+mod tests;

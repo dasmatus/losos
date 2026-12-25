@@ -8,6 +8,7 @@ description = "A LosOS box's half of the market: the operations, their checks, a
 license = "AGPL-3.0-or-later"
 
 [dependencies]
+losos-fields = { path = "../fields" }
 # The rules for an order id and a box UUID.
 losos-state-core = { path = "../state-core" }
 losos-jobs = { path = "../jobs" }

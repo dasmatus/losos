@@ -64,10 +64,10 @@ fn the_owner_is_vouched_for_without_a_trip_to_losos_cloud() {
     let now = Instant::now();
     let auth = basic("matus", "Owner-Long-Password-1");
     match share.answer(&p, &mut b, Some(&auth), now) {
-        Answer::Person(person) => assert_eq!(person.name, "matus"),
+        Answer::Person(person) => assert_eq!(*person.name(), "matus"),
         Answer::Nobody => panic!("the share answered nobody"),
     }
-    assert!(b.cloud_calls.is_empty(), "{:?}", b.cloud_calls);
+    assert!(b.cloud_calls().is_empty(), "{:?}", b.cloud_calls());
 }
 
 #[test]
@@ -75,7 +75,7 @@ fn anyone_else_arrives_in_losos_cloud_once() {
     let (_d, p) = people();
     let share = Share::default();
     let mut b = FakeLosos::default();
-    b.cloud_answers.push_back((303, Vec::new()));
+    b.cloud_answers_mut().push_back((303, Vec::new()));
     let now = Instant::now();
     let auth = basic("eva", "Eva-Long-Password-3");
     assert!(matches!(
@@ -86,7 +86,7 @@ fn anyone_else_arrives_in_losos_cloud_once() {
         share.answer(&p, &mut b, Some(&auth), now),
         Answer::Person(_)
     ));
-    assert_eq!(b.cloud_calls, ["arrive eva"]);
+    assert_eq!(*b.cloud_calls(), ["arrive eva"]);
 }
 
 #[test]
@@ -139,9 +139,9 @@ fn a_password_alone_does_not_open_the_share_past_a_second_step_or_a_hold() {
             "{marks:?}"
         );
     }
-    assert!(b.cloud_calls.is_empty(), "{:?}", b.cloud_calls);
+    assert!(b.cloud_calls().is_empty(), "{:?}", b.cloud_calls());
     mark(Vec::new());
-    b.cloud_answers.push_back((303, Vec::new()));
+    b.cloud_answers_mut().push_back((303, Vec::new()));
     assert!(matches!(
         share.answer(&p, &mut b, Some(&auth), now),
         Answer::Person(_)

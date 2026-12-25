@@ -6,11 +6,13 @@ use crate::style::Side;
 use alloc::{vec, vec::Vec};
 
 /// A right-angled route from `a`, out on side `out_a`, to `b`, in on `out_b`.
+#[derive(losos_fields::Fields)]
+#[fields(build)]
 pub(crate) struct Elbows {
-    pub a: Pt,
-    pub out_a: Side,
-    pub b: Pt,
-    pub out_b: Side,
+    a: Pt,
+    out_a: Side,
+    b: Pt,
+    out_b: Side,
 }
 
 impl Elbows {
@@ -21,15 +23,15 @@ impl Elbows {
         let mut pts = vec![self.a, a1];
         match (self.out_a.across(), self.out_b.across()) {
             (true, true) => {
-                let mx = f64::midpoint(a1.0, b1.0);
-                pts.extend([Pt(mx, a1.1), Pt(mx, b1.1)]);
+                let mx = f64::midpoint(a1.x(), b1.x());
+                pts.extend([Pt::new(mx, a1.y()), Pt::new(mx, b1.y())]);
             }
             (false, false) => {
-                let my = f64::midpoint(a1.1, b1.1);
-                pts.extend([Pt(a1.0, my), Pt(b1.0, my)]);
+                let my = f64::midpoint(a1.y(), b1.y());
+                pts.extend([Pt::new(a1.x(), my), Pt::new(b1.x(), my)]);
             }
-            (true, false) => pts.push(Pt(b1.0, a1.1)),
-            (false, true) => pts.push(Pt(a1.0, b1.1)),
+            (true, false) => pts.push(Pt::new(b1.x(), a1.y())),
+            (false, true) => pts.push(Pt::new(a1.x(), b1.y())),
         }
         pts.extend([b1, self.b]);
         pts.dedup();
@@ -54,9 +56,9 @@ impl Elbows {
     pub(crate) fn cubic(p: [Pt; 4], t: f64) -> Pt {
         let u = 1.0 - t;
         let w = [u * u * u, 3.0 * u * u * t, 3.0 * u * t * t, t * t * t];
-        Pt(
-            w.iter().zip(p).map(|(k, q)| k * q.0).sum(),
-            w.iter().zip(p).map(|(k, q)| k * q.1).sum(),
+        Pt::new(
+            w.iter().zip(p).map(|(k, q)| k * q.x()).sum(),
+            w.iter().zip(p).map(|(k, q)| k * q.y()).sum(),
         )
     }
 }

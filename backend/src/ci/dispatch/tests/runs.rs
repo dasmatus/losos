@@ -12,8 +12,8 @@ fn a_push_runs_on_the_mesh_and_needs_carry_outputs() {
     assert_eq!(mesh.names(), ["CI / build"]);
     let jobs = ci.store.jobs(run).unwrap();
     assert_eq!(jobs.len(), 2);
-    let local = jobs.iter().find(|j| j.job_key == "local").unwrap();
-    assert_eq!(local.placement, "box");
+    let local = jobs.iter().find(|j| *j.key() == "local").unwrap();
+    assert_eq!(*local.placement(), "box");
 
     let mut outs = Map::new();
     outs.insert("version".into(), json!("1.2"));
@@ -26,36 +26,36 @@ fn a_push_runs_on_the_mesh_and_needs_carry_outputs() {
         .jobs(run)
         .unwrap()
         .into_iter()
-        .find(|j| j.name == "test (1)")
+        .find(|j| *j.name() == "test (1)")
         .unwrap();
     assert_eq!(
-        test.payload
+        test.payload()
             .pointer("/contexts/needs/build/outputs/version"),
         Some(&json!("1.2"))
     );
 
     // This box's runner takes the self-hosted job and passes it.
     let work = ci.claim(0).unwrap().unwrap();
-    assert_eq!(work.kind, "box");
-    assert_ne!(work.archive, [] as [u8; 0]);
+    assert_eq!(work.kind(), "box");
+    assert_ne!(*work.archive(), [] as [u8; 0]);
     let stop = ci
         .report(
             "box",
-            &work.id,
-            &Report {
-                log: "here\n".into(),
-                state: Some(State::Success),
-                exit_code: Some(0),
-                outputs: None,
-            },
+            work.id(),
+            &Report::build()
+                .log("here\n".into())
+                .state(Some(State::Success))
+                .exit_code(Some(0))
+                .outputs(None)
+                .done(),
         )
         .unwrap();
     assert!(!stop);
     mesh.finish("test", State::Success, None);
     ci.tick().unwrap();
     let run = ci.store.run(run).unwrap().unwrap();
-    assert_eq!(run.state, State::Success);
-    assert!(ci.read_log(local.id, 0).contains("here"));
+    assert_eq!(*run.state(), State::Success);
+    assert!(ci.read_log(local.id(), 0).contains("here"));
     let _ = std::fs::remove_dir_all(dir);
 }
 
@@ -68,19 +68,16 @@ fn fail_fast_cancels_the_rest_of_the_matrix() {
     mesh.finish("test (1)", State::Failure, None);
     ci.tick().unwrap();
     let jobs = ci.store.jobs(run).unwrap();
-    let two = jobs.iter().find(|j| j.name == "test (2)").unwrap();
-    assert_eq!(two.state, State::Cancelled);
+    let two = jobs.iter().find(|j| *j.name() == "test (2)").unwrap();
+    assert_eq!(*two.state(), State::Cancelled);
     let work = ci.claim(0).unwrap().unwrap();
     ci.report(
         "box",
-        &work.id,
-        &Report {
-            state: Some(State::Success),
-            ..Report::default()
-        },
+        work.id(),
+        &Report::default().with_state(Some(State::Success)),
     )
     .unwrap();
-    assert_eq!(ci.store.run(run).unwrap().unwrap().state, State::Failure);
+    assert_eq!(*ci.store.run(run).unwrap().unwrap().state(), State::Failure);
     let _ = std::fs::remove_dir_all(dir);
 }
 
@@ -94,7 +91,7 @@ fn without_an_edge_everything_stays_home() {
         .jobs(run)
         .unwrap()
         .iter()
-        .all(|j| j.placement == "box"));
+        .all(|j| *j.placement() == "box"));
     let _ = std::fs::remove_dir_all(dir);
 }
 
@@ -104,21 +101,25 @@ fn cancelling_stops_running_box_jobs() {
     let run = ci.on_event(&push()).unwrap()[0];
     let work = ci.claim(0).unwrap().unwrap();
     ci.cancel_run(run, "matus").unwrap();
-    assert!(ci.report("box", &work.id, &Report::default()).unwrap());
-    assert_eq!(ci.store.run(run).unwrap().unwrap().state, State::Cancelled);
+    assert!(ci.report("box", work.id(), &Report::default()).unwrap());
+    assert_eq!(
+        *ci.store.run(run).unwrap().unwrap().state(),
+        State::Cancelled
+    );
     let _ = std::fs::remove_dir_all(dir);
 }
 
 #[test]
 fn a_broken_workflow_is_a_run_that_never_started() {
     let (mut ci, _mesh, _forge, dir) = setup(false);
-    let forge = Arc::new(FakeForge {
-        archive: archive(&[(".github/workflows/bad.yml", "on: push\njobs: {}\n")]),
-    });
+    let forge = Arc::new(FakeForge::new(archive(&[(
+        ".github/workflows/bad.yml",
+        "on: push\njobs: {}\n",
+    )])));
     ci.forge = Box::new(forge.clone());
     let run = ci.on_event(&push()).unwrap()[0];
     let run = ci.store.run(run).unwrap().unwrap();
-    assert_eq!(run.state, State::Error);
+    assert_eq!(*run.state(), State::Error);
     let _ = std::fs::remove_dir_all(dir);
 }
 
@@ -129,28 +130,28 @@ fn a_pull_request_run_from_before_the_upgrade_is_cancelled() {
     let run = ci
         .store
         .create_run(
-            &NewRun {
-                owner: "matus",
-                repo: "site",
-                private: false,
-                workflow_file: ".github/workflows/ci.yml",
-                workflow_name: "ci",
-                workflow_text: workflow(),
-                event: "pull_request",
-                event_json: &event.to_string(),
-                sha: &"b".repeat(40),
-                git_ref: "refs/pull/3/head",
-                title: "old",
-                actor: "eva",
-            },
+            &NewRun::build()
+                .owner("matus")
+                .repo("site")
+                .private(false)
+                .workflow_file(".github/workflows/ci.yml")
+                .workflow_name("ci")
+                .workflow_text(workflow())
+                .event("pull_request")
+                .event_json(&event.to_string())
+                .sha(&"b".repeat(40))
+                .git_ref("refs/pull/3/head")
+                .title("old")
+                .actor("eva")
+                .done(),
             State::Queued,
             "",
         )
         .unwrap();
     ci.advance(run).unwrap();
     let saved = ci.store.run(run).unwrap().unwrap();
-    assert_eq!(saved.state, State::Cancelled);
-    assert!(saved.message.contains("LosOS Repos checks pull requests"));
+    assert_eq!(*saved.state(), State::Cancelled);
+    assert!(saved.message().contains("LosOS Repos checks pull requests"));
     let again = ci.rerun(run, "matus").unwrap_err().to_string();
     assert!(again.contains("pull request"), "{again}");
     let _ = std::fs::remove_dir_all(dir);
@@ -163,12 +164,12 @@ fn a_job_the_edge_lost_is_an_error() {
     mesh.finish("build", State::Lost, None);
     ci.tick().unwrap();
     let jobs = ci.store.jobs(run).unwrap();
-    let build = jobs.iter().find(|job| job.job_key == "build").unwrap();
-    assert_eq!(build.state, State::Error);
+    let build = jobs.iter().find(|job| *job.key() == "build").unwrap();
+    assert_eq!(*build.state(), State::Error);
     assert!(ci
-        .read_log(build.id, 0)
+        .read_log(build.id(), 0)
         .contains("The edge no longer knows this job."));
-    let test = jobs.iter().find(|job| job.job_key == "test").unwrap();
-    assert_eq!(test.state, State::Skipped);
+    let test = jobs.iter().find(|job| *job.key() == "test").unwrap();
+    assert_eq!(*test.state(), State::Skipped);
     let _ = std::fs::remove_dir_all(dir);
 }

@@ -9,11 +9,12 @@ use super::{now_secs, paid_live, Kind, MarketError, MarketState, Order, Sharing}
 
 /// What one job drew: the order that pays for it, whose node it runs on,
 /// and the vCPU-hours taken from the order.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, losos_fields::Fields)]
+#[fields(get)]
 pub struct ComputeDraw {
-    pub order_id: String,
-    pub seller: String,
-    pub vcpu_hours: u64,
+    order_id: String,
+    seller: String,
+    vcpu_hours: u64,
 }
 
 impl MarketState {

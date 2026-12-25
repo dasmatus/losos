@@ -8,31 +8,34 @@ use serde_json::Value;
 use super::Limit;
 
 /// One answer from the model.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, losos_fields::Fields)]
+#[fields(get, with(looped), build)]
 pub struct Streamed {
-    pub text: String,
+    text: String,
     /// It ran into [`Limit::AnswerTokens`].
-    pub at_limit: bool,
+    at_limit: bool,
     /// It was cut off for repeating itself.
-    pub looped: bool,
+    looped: bool,
 }
 
 /// How many tokens a finished answer took, as Ollama counts them.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, losos_fields::Fields)]
+#[fields(get, new)]
 pub struct Tokens {
-    pub prompt: Option<u64>,
-    pub answer: Option<u64>,
+    prompt: Option<u64>,
+    answer: Option<u64>,
 }
 
 /// What one line of the stream said.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, losos_fields::Fields)]
+#[fields(get(wrote, cut), copy(finished), build)]
 pub struct Heard {
     /// The answer has a new piece.
-    pub wrote: bool,
+    wrote: bool,
     /// The answer repeats itself: stop the model and read no further.
-    pub cut: bool,
+    cut: bool,
     /// The model said it was done.
-    pub finished: Option<Tokens>,
+    finished: Option<Tokens>,
 }
 
 /// An answer being read.

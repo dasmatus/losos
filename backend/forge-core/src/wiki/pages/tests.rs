@@ -31,7 +31,10 @@ fn the_exact_spelling_wins_over_another_case() {
     let pages = Sample::of(&["Setup.md", "setup.md"]);
     assert_eq!(pages.asked("setup").unwrap().name, "setup");
     assert_eq!(pages.asked("SETUP").unwrap().name, "Setup");
-    assert_eq!(pages.asked("other").unwrap_err().message, "No such page.");
+    assert_eq!(
+        *pages.asked("other").unwrap_err().message(),
+        "No such page."
+    );
 }
 
 #[test]

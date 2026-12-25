@@ -36,14 +36,15 @@ impl RebuildUnit {
 }
 
 /// How a rebuild ended, as the state file records it.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, losos_fields::Fields)]
+#[fields(get(progress, message), copy(state), edit(state))]
 pub struct Outcome {
     /// Done or failed.
-    pub state: RebuildState,
+    state: RebuildState,
     /// Per cent.
-    pub progress: i64,
+    progress: i64,
     /// One line for the owner.
-    pub message: String,
+    message: String,
 }
 
 impl Outcome {

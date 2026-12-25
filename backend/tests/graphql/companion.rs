@@ -13,9 +13,9 @@ fn ai_tools_do_by_field_what_was_granted_and_confirmed() {
     let query = "{ whoami { name admin } recoveryCode { code } peopleList { standalone } }";
     // The empty header is how nginx's `""` can arrive: the host still counts.
     let read = daemon.ask(&[ada, ("X-Forwarded-Host", "")], query);
-    assert_eq!(read.status, 200, "{read:?}");
+    assert_eq!(read.status(), 200, "{read:?}");
     let me = json!({ "name": "ada", "admin": false });
-    assert_eq!(read.body["data"]["whoami"], me);
+    assert_eq!(read.body()["data"]["whoami"], me);
     assert_eq!(read.error("recoveryCode")["extensions"]["agents"], true);
     assert_eq!(read.refused("peopleList"), 403);
 
@@ -25,10 +25,10 @@ fn ai_tools_do_by_field_what_was_granted_and_confirmed() {
     assert_eq!(error["extensions"]["agents"], true, "{refused:?}");
     assert!(error["message"].as_str().unwrap().contains("only read"));
 
-    let grants = daemon.dir.path().join("state").join("agent-grants.json");
+    let grants = daemon.dir().path().join("state").join("agent-grants.json");
     std::fs::write(grants, json!({ "ada": { "write": true } }).to_string()).unwrap();
     let done = daemon.ask(&[ada], set);
-    assert_eq!(done.body["errors"], Value::Null, "{done:?}");
+    assert_eq!(done.body()["errors"], Value::Null, "{done:?}");
 
     let stop = r#"mutation { tagAskStop(id: "aaaaaaaaaaaaaaaaaaaaaaaa") { __typename } }"#;
     let gate = |confirm: &str| {
@@ -45,7 +45,7 @@ fn backups_reach_the_credentials_field_and_no_other() {
     let daemon = Daemon::start(&login::start(), "");
     let ada = [("Authorization", Client::Backups.bearer())];
     let read = daemon.ask(&ada, "{ whoami { name } boxState { mode } }");
-    assert_eq!(read.status, 200, "{read:?}");
+    assert_eq!(read.status(), 200, "{read:?}");
     assert_eq!(read.refused("whoami"), 403);
     assert_eq!(read.refused("boxState"), 403);
     let write = r#"mutation { deviceBackups(input: { device: "../x" }) { __typename }

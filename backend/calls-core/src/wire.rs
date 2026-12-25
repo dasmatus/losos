@@ -55,18 +55,18 @@ pub enum ClientMsg {
 #[derive(Debug, Clone, Serialize, PartialEq, Eq)]
 #[serde(rename_all = "camelCase")]
 pub struct MemberInfo {
-    pub pid: ParticipantId,
-    pub user: String,
-    pub device: String,
+    pid: ParticipantId,
+    user: String,
+    device: String,
     /// A guest's name; absent for the room's own people.
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub guest: Option<String>,
+    guest: Option<String>,
     /// Whether this member is sharing their screen now.
     #[serde(skip_serializing_if = "core::ops::Not::not")]
-    pub screen: bool,
+    screen: bool,
     /// An agent added by the member `user` (same user, same device).
     #[serde(skip_serializing_if = "core::ops::Not::not")]
-    pub agent: bool,
+    agent: bool,
 }
 
 impl ClientMsg {
@@ -84,11 +84,11 @@ impl MemberInfo {
     pub fn of(pid: ParticipantId, member: &Member, screen: bool) -> Self {
         MemberInfo {
             pid,
-            user: member.user.to_string(),
-            device: member.device.clone(),
-            guest: member.guest.as_ref().map(|guest| guest.name.clone()),
+            user: member.user().to_string(),
+            device: member.device().clone(),
+            guest: member.guest().as_ref().map(|guest| guest.name().clone()),
             screen,
-            agent: member.agent,
+            agent: member.agent(),
         }
     }
 }
@@ -131,22 +131,24 @@ pub enum ServerMsg {
 }
 
 /// The input of `inviteGuest`: a member asks for a guest link.
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, losos_fields::Fields)]
+#[fields(get, take(pid))]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct CreateInvite {
-    pub call: String,
-    pub pid: ParticipantId,
+    call: String,
+    pid: ParticipantId,
 }
 
 /// The input of `startCall`. `token` is the person's own Matrix
 /// access token, which the SFU asks the homeserver about once
 /// ([`crate::rooms`]) and keeps nowhere.
-#[derive(Deserialize)]
+#[derive(Deserialize, losos_fields::Fields)]
+#[fields(get)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct CreateCall {
-    pub room: String,
-    pub token: String,
-    pub video: bool,
+    room: String,
+    token: String,
+    video: bool,
 }
 
 /// The stream ids a member's tracks carry to the others.

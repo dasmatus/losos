@@ -17,10 +17,12 @@ use alloc::collections::BTreeMap;
 use alloc::string::{String, ToString};
 use alloc::{format, vec::Vec};
 use losos_mdx::page::{PageSpec, Registry};
+pub use put::Put;
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 
 mod errors;
+mod put;
 pub use errors::{Author, Invalid, NoSuchPage};
 
 /// The largest page an administrator may save.
@@ -33,12 +35,14 @@ pub const HISTORY: usize = 20;
 pub const META_FILE: &str = "pages.json";
 pub const STYLE_FILE: &str = "style.css";
 /// One commit of the repository.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, losos_fields::Fields)]
+#[fields(build)]
 pub struct Commit {
-    pub commit: String,
-    pub at: String,
-    pub by: String,
-    pub message: String,
+    #[serde(rename = "commit")]
+    id: String,
+    at: String,
+    by: String,
+    message: String,
 }
 
 /// A file to write into the repository, or to take out of it.
@@ -78,20 +82,20 @@ pub trait Store {
 /// Who saved a page, and when.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Saved {
-    pub at: String,
-    pub by: String,
+    at: String,
+    by: String,
 }
 
 /// `pages.json`.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Meta {
     #[serde(default)]
-    pub pages: BTreeMap<String, Saved>,
+    pages: BTreeMap<String, Saved>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub style: Option<Saved>,
+    style: Option<Saved>,
     /// Bumped on every save of the stylesheet, for its URL.
     #[serde(default)]
-    pub style_version: u64,
+    style_version: u64,
 }
 
 fn page_file(id: &str) -> String {
@@ -121,7 +125,7 @@ fn known<'r>(registry: &'r Registry, id: &str) -> Result<&'r PageSpec, NoSuchPag
     registry
         .page(id)
         .filter(|_| Registry::page_id_ok(id))
-        .ok_or_else(|| NoSuchPage(id.to_string()))
+        .ok_or_else(|| NoSuchPage::new(id.to_string()))
 }
 
 /// `GET /api/pages`: every changed page as its HTML. A page whose file no
@@ -178,57 +182,6 @@ pub fn cmd_get(store: &mut dyn Store, id: &str) -> anyhow::Result<Value> {
     }))
 }
 
-/// `PUT /api/pages/{page}`: saves a page that reads with no problem.
-///
-/// # Errors
-/// Why it was refused, or why the repository failed.
-pub fn cmd_put(
-    store: &mut dyn Store,
-    id: &str,
-    source: &str,
-    author: &Author,
-) -> anyhow::Result<Value> {
-    let registry = registry(store)?;
-    let spec = known(&registry, id)?;
-    if source.len() > MAX_PAGE {
-        return Err(Invalid(format!("the page is over {} KiB", MAX_PAGE / 1024)).into());
-    }
-    let rendered = spec.render(source).map_err(|e| Invalid(e.to_string()))?;
-    if let Some(p) = rendered.problems.first() {
-        return Err(Invalid(format!(
-            "line {}, column {}: {}",
-            p.place.line, p.place.column, p.message
-        ))
-        .into());
-    }
-    let default = store.default_source(id)?.unwrap_or_default();
-    let mut meta = meta(store);
-    let first = !meta.pages.contains_key(id);
-    meta.pages.insert(
-        id.to_string(),
-        Saved {
-            at: rfc3339(store.now()),
-            by: author.login.clone(),
-        },
-    );
-    let title = &spec.title;
-    let message = if first {
-        format!("Change the {title} page")
-    } else {
-        format!("Edit the {title} page")
-    };
-    store.commit(
-        &[
-            (page_file(id), Some(normalize(source))),
-            (base_file(id), Some(default)),
-            (META_FILE.to_string(), Some(meta_text(&meta))),
-        ],
-        author,
-        &message,
-    )?;
-    cmd_list(store)
-}
-
 /// `DELETE /api/pages/{page}`: LosOS's default again. The page's history
 /// stays in the repository.
 ///
@@ -269,10 +222,12 @@ pub fn cmd_style(store: &mut dyn Store) -> anyhow::Result<Option<String>> {
 /// Why it was refused, or why the repository failed.
 pub fn cmd_put_style(store: &mut dyn Store, css: &str, author: &Author) -> anyhow::Result<Value> {
     if css.len() > MAX_STYLE {
-        return Err(Invalid(format!("the stylesheet is over {} KiB", MAX_STYLE / 1024)).into());
+        return Err(
+            Invalid::new(format!("the stylesheet is over {} KiB", MAX_STYLE / 1024)).into(),
+        );
     }
     if css.contains('\0') {
-        return Err(Invalid("the stylesheet holds a NUL character".into()).into());
+        return Err(Invalid::new("the stylesheet holds a NUL character".into()).into());
     }
     if css.trim().is_empty() {
         return cmd_reset_style(store, author);
@@ -281,7 +236,7 @@ pub fn cmd_put_style(store: &mut dyn Store, css: &str, author: &Author) -> anyho
     let first = meta.style.is_none();
     meta.style = Some(Saved {
         at: rfc3339(store.now()),
-        by: author.login.clone(),
+        by: author.login().clone(),
     });
     meta.style_version += 1;
     store.commit(

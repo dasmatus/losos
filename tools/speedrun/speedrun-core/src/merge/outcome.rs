@@ -7,15 +7,18 @@ use crate::store::Store;
 use crate::ObjectId;
 use alloc::{string::String, vec::Vec};
 
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, losos_fields::Fields)]
+#[fields(get, new)]
 pub struct MergeConflict {
-    pub path: String,
-    pub reason: String,
+    path: String,
+    reason: String,
 }
 
+#[derive(losos_fields::Fields)]
+#[fields(get(conflicts), copy(tree))]
 pub struct MergeOutcome {
-    pub tree: ObjectId,
-    pub conflicts: Vec<MergeConflict>,
+    tree: ObjectId,
+    conflicts: Vec<MergeConflict>,
 }
 
 pub trait MergeTrees: Store + Sized {

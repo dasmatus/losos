@@ -24,24 +24,30 @@ fn check_runs_exactly_the_jobs_the_changed_files_need() {
     property(
         gens::vec(gens::usize_range(0..=Changed::all().len() - 1), 0..=6),
         |cx, picks| {
-            let signals = RepoSignals {
-                manifests: ["Cargo.toml", "pyproject.toml", "package.json", "go.mod"]
-                    .into_iter()
-                    .map(String::from)
-                    .collect(),
-                scripts: ["pytest", "ruff", "test", "lint"]
-                    .into_iter()
-                    .map(String::from)
-                    .collect(),
-                package_manager: Some("npm".into()),
-                has_tests: true,
-                ..RepoSignals::default()
-            };
+            let signals = RepoSignals::default()
+                .with_manifests(
+                    ["Cargo.toml", "pyproject.toml", "package.json", "go.mod"]
+                        .into_iter()
+                        .map(String::from)
+                        .collect(),
+                )
+                .with_scripts(
+                    ["pytest", "ruff", "test", "lint"]
+                        .into_iter()
+                        .map(String::from)
+                        .collect(),
+                )
+                .with_package_manager(Some("npm".into()))
+                .with_has_tests(true);
             let changed: Vec<String> = picks
                 .iter()
                 .map(|&p| Changed::all()[p].0.to_string())
                 .collect();
-            let got: Vec<String> = signals.detect(&changed).into_iter().map(|j| j.id).collect();
+            let got: Vec<String> = signals
+                .detect(&changed)
+                .into_iter()
+                .map(|j| j.id().clone())
+                .collect();
             let unique: BTreeSet<&String> = got.iter().collect();
             prop_assert_eq!(unique.len(), got.len(), "a job twice: {got:?}");
             let want: BTreeSet<String> = picks
@@ -65,22 +71,22 @@ fn check_runs_exactly_the_jobs_the_changed_files_need() {
 #[tear_pbt::test]
 fn bun_with_a_typecheck_script_typechecks_with_bun() {
     property(gens::usize_range(0..=3), |_cx, extra| {
-        let signals = RepoSignals {
-            manifests: ["package.json".to_string()].into_iter().collect(),
-            scripts: ["test", "lint", "typecheck"]
-                .into_iter()
-                .map(String::from)
-                .collect(),
-            package_manager: Some("bun".into()),
-            has_tests: true,
-            ..RepoSignals::default()
-        };
+        let signals = RepoSignals::default()
+            .with_manifests(["package.json".to_string()].into_iter().collect())
+            .with_scripts(
+                ["test", "lint", "typecheck"]
+                    .into_iter()
+                    .map(String::from)
+                    .collect(),
+            )
+            .with_package_manager(Some("bun".into()))
+            .with_has_tests(true);
         let mut changed = vec!["web/a.ts".to_string()];
         changed.extend((0..extra).map(|n| format!("web/b{n}.tsx")));
         let jobs = signals.detect(&changed);
         prop_assert!(jobs
             .iter()
-            .any(|j| j.id == "js-typecheck" && j.program == "bun"));
+            .any(|j| *j.id() == "js-typecheck" && *j.program() == "bun"));
     })
     .check();
 }
@@ -98,13 +104,12 @@ fn rust_jobs_run_in_the_package_each_change_belongs_to() {
     property(
         gens::btree_set(gens::usize_range(0..=Packages::all().len() - 1), 0..=3),
         |_cx, changed_pkgs| {
-            let signals = RepoSignals {
-                manifests: ["backend/Cargo.toml", "tools/x/Cargo.toml", "Cargo.toml"]
+            let signals = RepoSignals::default().with_manifests(
+                ["backend/Cargo.toml", "tools/x/Cargo.toml", "Cargo.toml"]
                     .into_iter()
                     .map(String::from)
                     .collect(),
-                ..RepoSignals::default()
-            };
+            );
             let mut changed: Vec<String> = changed_pkgs
                 .iter()
                 .map(|&p| match Packages::all()[p] {
@@ -120,7 +125,7 @@ fn rust_jobs_run_in_the_package_each_change_belongs_to() {
                     "" => None,
                     pkg => Some(pkg.to_string()),
                 };
-                prop_assert_eq!(jobs.iter().filter(|j| j.cwd == cwd).count(), 3);
+                prop_assert_eq!(jobs.iter().filter(|j| *j.cwd() == cwd).count(), 3);
             }
         },
     )

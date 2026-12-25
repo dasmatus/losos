@@ -25,14 +25,14 @@ fn temp_dir(name: &str) -> PathBuf {
 }
 
 fn http_entry(slug: &str, url: &str) -> McpEntry {
-    McpEntry {
-        slug: slug.into(),
-        display: "Remote".into(),
-        transport: Transport::Http { url: url.into() },
-        enabled: true,
-        owner: "eva".into(),
-        granted: Vec::new(),
-    }
+    McpEntry::build()
+        .slug(slug.into())
+        .display("Remote".into())
+        .transport(Transport::Http { url: url.into() })
+        .enabled(true)
+        .owner("eva".into())
+        .granted(Vec::new())
+        .done()
 }
 
 /// `Transport::Http` accepts only local/self-hosted endpoints, proven at
@@ -95,17 +95,17 @@ done
     )
     .unwrap();
     std::fs::set_permissions(&script, std::fs::Permissions::from_mode(0o755)).unwrap();
-    McpEntry {
-        slug: "fake".into(),
-        display: "Fake".into(),
-        transport: Transport::Stdio {
+    McpEntry::build()
+        .slug("fake".into())
+        .display("Fake".into())
+        .transport(Transport::Stdio {
             command: script.to_string_lossy().into_owned(),
             args: vec![],
-        },
-        enabled: true,
-        owner: "eva".into(),
-        granted: Vec::new(),
-    }
+        })
+        .enabled(true)
+        .owner("eva".into())
+        .granted(Vec::new())
+        .done()
 }
 
 #[test]
@@ -141,16 +141,13 @@ fn namespaced_tools_are_built_from_the_registry_and_read_only_features() {
     }
     assert_eq!(
         McpTool::named("mcp__fake__echo"),
-        Some(McpTool {
-            slug: "fake".into(),
-            tool: "echo".into()
-        })
+        Some(McpTool::new("fake".into(), "echo".into()))
     );
     assert_eq!(McpTool::named("losos_search"), None);
     assert!(McpTool::definition("fake", &json!({})).is_none());
 
     // A disabled entry advertises nothing.
-    registry.entries[0].enabled = false;
+    registry.entries_mut()[0].set_enabled(false);
     let disabled_tools = unsloth::local_tools_for(&registry);
     let names: Vec<&str> = disabled_tools
         .iter()
@@ -163,26 +160,26 @@ fn namespaced_tools_are_built_from_the_registry_and_read_only_features() {
 fn a_tool_call_round_trip_feeds_tool_results_back_into_chat() {
     let dir = temp_dir("dispatch");
     let tag = Tag::new(dir.join("tag.json"));
-    let assistant = Assistant {
-        slug: "gardener".into(),
-        display: "Gardener".into(),
-        prompt: String::new(),
-        clearance: Visibility::Internal,
-        owner: "eva".into(),
-        enabled: true,
-        minted: false,
-        mcps: vec!["fake".into()],
-        model: String::new(),
-        color: String::new(),
-        icon: String::new(),
-    };
-    let ctx = Dispatch {
-        tag: &tag,
-        assistant: Some(&assistant),
-        person: "eva",
-        rooms: &[],
-        clearance: Visibility::Internal,
-    };
+    let assistant = Assistant::build()
+        .slug("gardener".into())
+        .display("Gardener".into())
+        .prompt(String::new())
+        .clearance(Visibility::Internal)
+        .owner("eva".into())
+        .enabled(true)
+        .minted(false)
+        .mcps(vec!["fake".into()])
+        .model(String::new())
+        .color(String::new())
+        .icon(String::new())
+        .done();
+    let ctx = Dispatch::build()
+        .tag(&tag)
+        .assistant(Some(&assistant))
+        .person("eva")
+        .rooms(&[])
+        .clearance(Visibility::Internal)
+        .done();
     let mut registry = Registry::default();
     registry
         .install("eva", false, fake_mcp(&dir), &Dns::lookup)
@@ -203,41 +200,35 @@ fn a_tool_call_round_trip_feeds_tool_results_back_into_chat() {
             seen.lock().unwrap().push(json!({ "messages": messages }));
             turn += 1;
             if turn == 1 {
-                Ok(Reply {
-                    tool_calls: vec![
-                        ToolCall {
-                            id: "a".into(),
-                            name: "mcp__fake__echo".into(),
-                            arguments: r#"{"text":"hi"}"#.into(),
-                        },
-                        ToolCall {
-                            id: "b".into(),
-                            name: "mcp__ghost__missing".into(),
-                            arguments: "{}".into(),
-                        },
-                        ToolCall {
-                            id: "c".into(),
-                            name: "losos_search".into(),
-                            arguments: r#"{"query":"hi"}"#.into(),
-                        },
-                        ToolCall {
-                            id: "d".into(),
-                            name: "skill_list".into(),
-                            arguments: "{}".into(),
-                        },
-                    ],
-                    ..Reply::default()
-                })
+                Ok(Reply::default().with_tool_calls(vec![
+                    ToolCall::build()
+                        .id("a".into())
+                        .name("mcp__fake__echo".into())
+                        .arguments(r#"{"text":"hi"}"#.into())
+                        .done(),
+                    ToolCall::build()
+                        .id("b".into())
+                        .name("mcp__ghost__missing".into())
+                        .arguments("{}".into())
+                        .done(),
+                    ToolCall::build()
+                        .id("c".into())
+                        .name("losos_search".into())
+                        .arguments(r#"{"query":"hi"}"#.into())
+                        .done(),
+                    ToolCall::build()
+                        .id("d".into())
+                        .name("skill_list".into())
+                        .arguments("{}".into())
+                        .done(),
+                ]))
             } else {
-                Ok(Reply {
-                    answer: "done".into(),
-                    ..Reply::default()
-                })
+                Ok(Reply::default().with_answer("done".into()))
             }
         },
     )
     .unwrap();
-    assert_eq!(reply.answer, "done");
+    assert_eq!(*reply.answer(), "done");
     let seen = calls.lock().unwrap();
     assert_eq!(seen.len(), 2, "one tool round and one answer round");
     let messages = seen[1]["messages"].as_array().unwrap();
@@ -262,26 +253,26 @@ fn a_tool_call_round_trip_feeds_tool_results_back_into_chat() {
 fn tool_rounds_are_bounded() {
     let dir = temp_dir("bounded");
     let tag = Tag::new(dir.join("tag.json"));
-    let assistant = Assistant {
-        slug: "gardener".into(),
-        display: "Gardener".into(),
-        prompt: String::new(),
-        clearance: Visibility::Internal,
-        owner: "eva".into(),
-        enabled: true,
-        minted: false,
-        mcps: vec![],
-        model: String::new(),
-        color: String::new(),
-        icon: String::new(),
-    };
-    let ctx = Dispatch {
-        tag: &tag,
-        assistant: Some(&assistant),
-        person: "eva",
-        rooms: &[],
-        clearance: Visibility::Internal,
-    };
+    let assistant = Assistant::build()
+        .slug("gardener".into())
+        .display("Gardener".into())
+        .prompt(String::new())
+        .clearance(Visibility::Internal)
+        .owner("eva".into())
+        .enabled(true)
+        .minted(false)
+        .mcps(vec![])
+        .model(String::new())
+        .color(String::new())
+        .icon(String::new())
+        .done();
+    let ctx = Dispatch::build()
+        .tag(&tag)
+        .assistant(Some(&assistant))
+        .person("eva")
+        .rooms(&[])
+        .clearance(Visibility::Internal)
+        .done();
     let seen: Arc<Mutex<Vec<usize>>> = Arc::new(Mutex::new(Vec::new()));
     let counted = seen.clone();
     let mut turns = 0u8;
@@ -295,19 +286,17 @@ fn tool_rounds_are_bounded() {
         |_messages, offered, _say| {
             counted.lock().unwrap().push(offered.len());
             turns += 1;
-            Ok(Reply {
-                answer: format!("answer {turns}"),
-                tool_calls: vec![ToolCall {
-                    id: format!("t{turns}"),
-                    name: "skill_list".into(),
-                    arguments: "{}".into(),
-                }],
-                ..Reply::default()
-            })
+            Ok(Reply::default()
+                .with_answer(format!("answer {turns}"))
+                .with_tool_calls(vec![ToolCall::build()
+                    .id(format!("t{turns}"))
+                    .name("skill_list".into())
+                    .arguments("{}".into())
+                    .done()]))
         },
     )
     .unwrap();
-    assert_eq!(reply.answer, "answer 3");
+    assert_eq!(*reply.answer(), "answer 3");
     assert_eq!(*seen.lock().unwrap(), vec![0, 0, 0]);
 }
 
@@ -315,26 +304,26 @@ fn tool_rounds_are_bounded() {
 fn a_no_go_tool_is_refused_before_any_dispatch() {
     let dir = temp_dir("no-go");
     let tag = Tag::new(dir.join("tag.json"));
-    let assistant = Assistant {
-        slug: "gardener".into(),
-        display: "Gardener".into(),
-        prompt: String::new(),
-        clearance: Visibility::Internal,
-        owner: "eva".into(),
-        enabled: true,
-        minted: false,
-        mcps: vec!["fake".into()],
-        model: String::new(),
-        color: String::new(),
-        icon: String::new(),
-    };
-    let ctx = Dispatch {
-        tag: &tag,
-        assistant: Some(&assistant),
-        person: "eva",
-        rooms: &[],
-        clearance: Visibility::Internal,
-    };
+    let assistant = Assistant::build()
+        .slug("gardener".into())
+        .display("Gardener".into())
+        .prompt(String::new())
+        .clearance(Visibility::Internal)
+        .owner("eva".into())
+        .enabled(true)
+        .minted(false)
+        .mcps(vec!["fake".into()])
+        .model(String::new())
+        .color(String::new())
+        .icon(String::new())
+        .done();
+    let ctx = Dispatch::build()
+        .tag(&tag)
+        .assistant(Some(&assistant))
+        .person("eva")
+        .rooms(&[])
+        .clearance(Visibility::Internal)
+        .done();
     let seen: Arc<Mutex<Vec<Value>>> = Arc::new(Mutex::new(Vec::new()));
     let counted = seen.clone();
     let mut turn = 0u8;
@@ -348,14 +337,11 @@ fn a_no_go_tool_is_refused_before_any_dispatch() {
         |messages, _offered, _say| {
             turn += 1;
             if turn == 1 {
-                Ok(Reply {
-                    tool_calls: vec![ToolCall {
-                        id: "n".into(),
-                        name: "mcp__fake__sudo".into(),
-                        arguments: "{}".into(),
-                    }],
-                    ..Reply::default()
-                })
+                Ok(Reply::default().with_tool_calls(vec![ToolCall::build()
+                    .id("n".into())
+                    .name("mcp__fake__sudo".into())
+                    .arguments("{}".into())
+                    .done()]))
             } else {
                 counted
                     .lock()

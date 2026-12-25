@@ -136,7 +136,7 @@ impl Door {
             Ok(bytes) => bytes,
             Err(cut) => return cut.into_response(),
         };
-        let mut url = format!("{}/{rest}", to.berth.url());
+        let mut url = format!("{}/{rest}", to.berth().url());
         if let Some(query) = parts.uri.query() {
             url.push('?');
             url.push_str(query);
@@ -145,7 +145,7 @@ impl Door {
         let mut onward = self
             .client
             .request(parts.method, &url)
-            .basic_auth(StoreServer::user(), Some(&to.upstream))
+            .basic_auth(StoreServer::user(), Some(to.upstream()))
             .body(bytes);
         for name in [header::CONTENT_TYPE, header::ACCEPT, header::RANGE] {
             if let Some(value) = parts.headers.get(&name) {

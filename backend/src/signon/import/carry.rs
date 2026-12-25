@@ -8,11 +8,13 @@ use crate::signon::factor::rows::Rows;
 use crate::signon::factor::seal::SealKey;
 
 /// The run.
+#[derive(losos_fields::Fields)]
+#[fields(get)]
 pub struct Carry {
-    pub(super) source: Source,
-    pub(super) key: AutheliaKey,
-    pub(super) seal: SealKey,
-    pub(super) now: u64,
+    source: Source,
+    key: AutheliaKey,
+    seal: SealKey,
+    now: u64,
     schema: i64,
 }
 
@@ -45,10 +47,7 @@ impl Carry {
     /// # Errors
     /// When either database fails, or a secret cannot be sealed.
     pub fn run(&self, rows: &Rows<'_>) -> anyhow::Result<Report> {
-        let mut report = Report {
-            schema: self.schema,
-            ..Report::default()
-        };
+        let mut report = Report::default().with_schema(self.schema);
         self.apps(rows, &mut report)?;
         self.passkeys(rows, &mut report)?;
         Ok(report)

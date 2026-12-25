@@ -35,7 +35,7 @@ pub(crate) async fn ws(
     req: HttpRequest,
     body: web::Payload,
 ) -> actix_web::Result<HttpResponse> {
-    let user = state.resolve.resolve(super::person::remote_user(&req));
+    let user = state.resolve().resolve(super::person::remote_user(&req));
     let (response, session, stream) = actix_ws::handle(&req, body)?;
     let stream = stream
         .max_frame_size(Limits::chunk())
@@ -65,7 +65,7 @@ impl StreamPage {
     }
 
     async fn serve(mut self, state: web::Data<State>, user: Result<UserId, Refusal>) {
-        let Some(ffmpeg) = state.ffmpeg.clone() else {
+        let Some(ffmpeg) = state.ffmpeg().clone() else {
             return self.end(Some("noStreaming")).await;
         };
         let first = tokio::time::timeout(Limits::hello_within(), self.stream.recv()).await;
@@ -80,12 +80,12 @@ impl StreamPage {
         if let Err(refusal) = Self::broadcast(&state, &asked, true).await {
             return self.end(Some(refusal.code())).await;
         }
-        let error = self.pipe(&ffmpeg, &asked.rtmp).await;
+        let error = self.pipe(&ffmpeg, asked.rtmp()).await;
         let _ = Self::broadcast(&state, &asked, false).await;
         tracing::info!(
             "p{} stopped streaming call {}{}",
-            asked.pid,
-            asked.call.0,
+            asked.pid(),
+            asked.call().value(),
             error.map_or_default(|code| format!(": {code}"))
         );
         self.end(error).await;
@@ -95,13 +95,13 @@ impl StreamPage {
     async fn broadcast(state: &State, asked: &Asked, on: bool) -> Result<(), Refusal> {
         let (reply, answer) = oneshot::channel();
         let command = Command::Broadcast {
-            call: asked.call.clone(),
-            pid: asked.pid,
-            user: asked.user.clone(),
+            call: asked.call().clone(),
+            pid: *asked.pid(),
+            user: asked.user().clone(),
             on,
             reply,
         };
-        let sent = state.commands.send(command).await;
+        let sent = state.commands().send(command).await;
         sent.map_err(|_| Refusal::NoSuchCall)?;
         answer.await.map_err(|_| Refusal::NoSuchCall)?
     }

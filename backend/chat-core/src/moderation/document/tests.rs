@@ -1,3 +1,4 @@
+use super::super::report::Report;
 use super::super::{App, Hold, Reason};
 use super::{Act, Document, Filed, Limit, NewReport, Refused, State};
 use alloc::format;
@@ -6,13 +7,13 @@ use alloc::vec;
 use alloc::vec::Vec;
 
 fn new(reason: Reason, reference: &str) -> NewReport {
-    NewReport {
-        app: App::Mail,
-        about: Some("eva".into()),
-        reference: reference.into(),
-        reason,
-        note: String::new(),
-    }
+    NewReport::build()
+        .app(App::Mail)
+        .about(Some("eva".into()))
+        .reference(reference.into())
+        .reason(reason)
+        .note(String::new())
+        .done()
 }
 
 fn file(doc: &mut Document, by: &str, report: NewReport, now: u64) -> Result<String, Refused> {
@@ -29,18 +30,18 @@ fn a_child_report_can_only_be_hidden() {
         assert!(doc.settle(&id, act, "mo", 11).is_err(), "{act:?}");
     }
     let hidden = doc.settle(&id, Act::Hide, "mo", 12).unwrap();
-    assert_eq!(hidden.state, State::Hidden);
+    assert_eq!(hidden.state(), State::Hidden);
     assert!(doc.settle(&id, Act::Hide, "mo", 13).is_err());
     assert!(doc.settle(&id, Act::Release, "mo", 14).is_err());
     // Where the app cannot hide it from here, it is closed once it has
     // gone to the police, and still never dismissed.
     let mut cloud = new(Reason::Child, "file");
-    cloud.app = App::Cloud;
+    cloud.set_app(App::Cloud);
     let id = file(&mut doc, "ada", cloud, 20).unwrap();
     assert!(doc.settle(&id, Act::Hide, "mo", 21).is_err());
     assert!(doc.settle(&id, Act::Dismiss, "mo", 21).is_err());
     let closed = doc.settle(&id, Act::Resolve, "mo", 22).unwrap();
-    assert_eq!(closed.state, State::Resolved);
+    assert_eq!(closed.state(), State::Resolved);
 }
 
 #[test]
@@ -50,7 +51,7 @@ fn the_queue_puts_open_child_reports_first() {
     let child = file(&mut doc, "ada", new(Reason::Child, "2"), 5).unwrap();
     let abuse = file(&mut doc, "bob", new(Reason::Abuse, "3"), 20).unwrap();
     doc.settle(&abuse, Act::Dismiss, "mo", 21).unwrap();
-    let ids: Vec<String> = doc.into_queue().into_iter().map(|one| one.id).collect();
+    let ids: Vec<String> = doc.into_queue().into_iter().map(Report::into_id).collect();
     assert_eq!(ids, [child, spam, abuse]);
 }
 
@@ -66,7 +67,7 @@ fn a_repeat_is_one_report_and_a_flood_is_refused() {
         file(&mut doc, "ada", new(Reason::Spam, &format!("m{slot}")), 3).unwrap();
     }
     let refused = file(&mut doc, "ada", new(Reason::Spam, "one more"), 4).unwrap_err();
-    assert_eq!(refused.status, 429);
+    assert_eq!(refused.status(), 429);
     assert!(file(&mut doc, "bob", new(Reason::Spam, "one more"), 4).is_ok());
 }
 
@@ -79,7 +80,7 @@ fn a_full_queue_gives_up_its_oldest_closed_report() {
         file(&mut doc, &by, new(Reason::Spam, &format!("m{slot}")), 1).unwrap();
     }
     let refused = file(&mut doc, "eva", new(Reason::Spam, "late"), 2).unwrap_err();
-    assert_eq!(refused.status, 429);
+    assert_eq!(refused.status(), 429);
     doc.settle("r7", Act::Dismiss, "mo", 3).unwrap();
     let id = file(&mut doc, "eva", new(Reason::Spam, "late"), 4).unwrap();
     assert_eq!(id, format!("r{}", most + 1));
@@ -90,32 +91,34 @@ fn a_full_queue_gives_up_its_oldest_closed_report() {
 fn hiding_works_for_mail_and_profiles_and_release_only_for_mail() {
     let mut doc = Document::default();
     let mut cloud = new(Reason::Abuse, "file");
-    cloud.app = App::Cloud;
+    cloud.set_app(App::Cloud);
     let id = file(&mut doc, "ada", cloud, 1).unwrap();
     assert!(doc.settle(&id, Act::Hide, "mo", 2).is_err());
     let mail = file(&mut doc, "ada", new(Reason::Spam, "M1"), 1).unwrap();
     doc.settle(&mail, Act::Hide, "mo", 2).unwrap();
     let free = doc.settle(&mail, Act::Release, "mo", 3).unwrap();
-    assert_eq!(free.state, State::Resolved);
+    assert_eq!(free.state(), State::Resolved);
 }
 
 #[test]
 fn a_suspension_ends_only_once_the_account_is_open() {
-    let hold = |until| Hold {
-        at: 1,
-        by: "mo".into(),
-        until,
-        reason: String::new(),
+    let hold = |until| {
+        Hold::build()
+            .at(1)
+            .by("mo".into())
+            .until(until)
+            .reason(String::new())
+            .done()
     };
     let mut doc = Document::default();
-    doc.hold("bob", |holds| holds.suspended = Some(hold(Some(2))));
-    doc.hold("eva", |holds| holds.muted = Some(hold(Some(3))));
-    doc.hold("cid", |holds| holds.muted = Some(hold(None)));
+    doc.hold("bob", |holds| holds.set_suspended(Some(hold(Some(2)))));
+    doc.hold("eva", |holds| holds.set_muted(Some(hold(Some(3)))));
+    doc.hold("cid", |holds| holds.set_muted(Some(hold(None))));
     assert!(doc.lift_due(2, |_| false).is_empty());
     let lifted = doc.lift_due(3, |name| name == "bob");
     assert_eq!(
-        (lifted.back, lifted.unmuted),
-        (vec!["bob".into()], vec!["eva".into()])
+        (lifted.back(), lifted.unmuted()),
+        (&vec!["bob".into()], &vec!["eva".into()])
     );
     let left: Vec<String> = doc.into_holds().into_keys().collect();
     assert_eq!(left, ["cid"]);

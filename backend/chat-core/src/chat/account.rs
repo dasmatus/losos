@@ -8,11 +8,12 @@ use serde_json::{json, Value};
 use super::{ChatError, Encoded as _, Named, Service};
 
 /// An account the homeserver has.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, losos_fields::Fields)]
+#[fields(get)]
 pub struct Account {
-    pub user_id: String,
+    user_id: String,
     /// The status the homeserver refused its display name with, if it did.
-    pub name_refused: Option<u16>,
+    name_refused: Option<u16>,
 }
 
 impl Service<'_> {
@@ -22,18 +23,18 @@ impl Service<'_> {
     /// # Errors
     /// When the homeserver cannot be asked or refuses the account.
     pub fn account(&self, who: Named<'_>) -> Result<Account, ChatError> {
-        let user_id = self.user_id(who.name);
+        let user_id = self.user_id(who.name());
         let made = self.call(
             "POST",
             "/_matrix/client/v3/register",
             Some(&json!({
                 "type": "m.login.application_service",
-                "username": who.name,
+                "username": who.name(),
                 "inhibit_login": true,
             })),
         )?;
-        let there = made.status == 400 && made.text("errcode") == Some("M_USER_IN_USE");
-        if made.status != 200 && !there {
+        let there = made.status() == 400 && made.text("errcode") == Some("M_USER_IN_USE");
+        if made.status() != 200 && !there {
             return Err(made.refusal());
         }
         let name_refused = self.keep_display_name(&user_id, who.shown())?;
@@ -56,7 +57,7 @@ impl Service<'_> {
         }
         let name = json!({ "displayname": wanted });
         let set = self.call_as(user_id, "PUT", &profile, Some(&name))?;
-        Ok(Some(set.status).filter(|status| *status != 200))
+        Ok(Some(set.status()).filter(|status| *status != 200))
     }
 
     /// Sign every device of `name` out, the one signed in here for that too,
@@ -75,7 +76,7 @@ impl Service<'_> {
         };
         let all = "/_matrix/client/v3/logout/all";
         let out = self
-            .homeserver
+            .homeserver()
             .call("POST", all, &theirs, Some(&json!({})))?;
         out.accepted().map(|_| true)
     }

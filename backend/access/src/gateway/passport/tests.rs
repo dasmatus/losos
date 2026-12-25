@@ -42,12 +42,12 @@ pub(crate) fn statement(url: &str, edge_key: &str) -> Statement {
         "base".to_string(),
         "0x52908400098527886E0F7030069857D2E4169EE7".to_string(),
     );
-    Statement {
-        url: url.into(),
-        edge_key: edge_key.into(),
-        owner_payouts,
-        not_after: 2_000_000_000,
-    }
+    Statement::build()
+        .url(url.into())
+        .edge_key(edge_key.into())
+        .owner_payouts(owner_payouts)
+        .not_after(2_000_000_000)
+        .done()
 }
 
 #[test]
@@ -56,9 +56,9 @@ fn a_signed_passport_names_its_owner_and_a_forged_one_does_not() {
     let text = statement("http://gw.local:8080", &"ab".repeat(32)).render();
     let sig = sign(&key, &text);
     let (parsed, owner) = verify(&text, &sig, &armored_public(&key), 1_800_000_000).unwrap();
-    assert_eq!(owner.user_id, "Ada Gateway <ada@example.net>");
-    assert_eq!(owner.fingerprint.len(), 40);
-    assert_eq!(parsed.url, "http://gw.local:8080");
+    assert_eq!(*owner.user_id(), "Ada Gateway <ada@example.net>");
+    assert_eq!(owner.fingerprint().len(), 40);
+    assert_eq!(*parsed.url(), "http://gw.local:8080");
 
     // Another URL under the same signature, another signer, an expired one.
     let other = text.replace("gw.local", "gw.evil");

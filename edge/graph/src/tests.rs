@@ -23,7 +23,7 @@ impl Carrier for Edge {
 impl Edge {
     fn new(status: u16, body: Value) -> Edge {
         Edge {
-            answer: Answer { status, body },
+            answer: Answer::new(status, body),
             calls: Arc::default(),
         }
     }
@@ -58,9 +58,9 @@ async fn a_call_reaches_its_route_without_the_credentials() {
     let reply = edge.call("POST", "/register", body).await;
     assert_eq!(Edge::answered(reply), (200, json!({ "tunnel_port": 7001 })));
     let calls = edge.calls.lock().unwrap();
-    assert_eq!(calls[0].target, "/register");
+    assert_eq!(*calls[0].target(), "/register");
     let sent = Payload::Json(json!({ "hostname": "a.example" }));
-    assert_eq!(calls[0].payload, sent);
+    assert_eq!(*calls[0].payload(), sent);
 }
 
 #[tokio::test]

@@ -65,8 +65,8 @@ impl AiAsk {
              Each step is a short imperative sentence. Write nothing else.",
             user: format!(
                 "Task: {}\n\n{}",
-                ticket.title,
-                Self::trim_to(&ticket.body, 3000)
+                ticket.title(),
+                Self::trim_to(ticket.body(), 3000)
             ),
             max_tokens: 200,
         }
@@ -76,15 +76,15 @@ impl AiAsk {
     fn summary(ticket: &Ticket, comments: &[Comment]) -> Prompt {
         let mut user = format!(
             "Issue: {}\n\n{}\n",
-            ticket.title,
-            Self::trim_to(&ticket.body, 2000)
+            ticket.title(),
+            Self::trim_to(ticket.body(), 2000)
         );
         for comment in comments.iter().rev().take(20).rev() {
             let _ = write!(
                 user,
                 "\n{}: {}\n",
-                comment.author,
-                Self::trim_to(&comment.body, 600)
+                comment.author(),
+                Self::trim_to(comment.body(), 600)
             );
         }
         Prompt {

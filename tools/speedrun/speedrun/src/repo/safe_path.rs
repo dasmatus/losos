@@ -62,7 +62,7 @@ impl Repo {
         checked: &mut BTreeSet<PathBuf>,
     ) -> Result<PathBuf> {
         let path = rel.plain_checkout_path()?;
-        let mut dir = self.root.clone();
+        let mut dir = self.root().clone();
         for part in path.parent().into_iter().flat_map(Path::components) {
             dir.push(part);
             if checked.contains(&dir) {
@@ -84,7 +84,7 @@ impl Repo {
             }
             checked.insert(dir.clone());
         }
-        Ok(self.root.join(path))
+        Ok(self.root().join(path))
     }
 
     /// Whether `rel` may be deleted: a plain path whose parents are all real folders.
@@ -92,7 +92,7 @@ impl Repo {
         let Ok(path) = rel.plain_checkout_path() else {
             return false;
         };
-        let mut dir = self.root.clone();
+        let mut dir = self.root().clone();
         path.parent()
             .into_iter()
             .flat_map(Path::components)

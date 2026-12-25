@@ -23,10 +23,10 @@ fn every_route_is_a_tool_or_never_and_only_once() {
     let catalogue = Catalogue::load(|_| None);
     let mut sorted = BTreeSet::new();
     for route in catalogue
-        .tools
+        .tools()
         .iter()
         .map(|tool| tool.route().to_string())
-        .chain(catalogue.never.keys().cloned())
+        .chain(catalogue.never().keys().cloned())
     {
         assert!(
             sorted.insert(route.clone()),
@@ -51,13 +51,13 @@ fn no_tool_name_is_written_twice() {
     // serde keeps the last of two equal keys without a word.
     let text = include_str!("../../agents.json");
     let written = text.matches("\"route\":").count();
-    assert_eq!(written, Catalogue::load(|_| None).tools.len());
+    assert_eq!(written, Catalogue::load(|_| None).tools().len());
 }
 
 #[test]
 fn names_are_ones_every_mcp_client_takes() {
-    for tool in Catalogue::load(|_| None).tools {
-        let name = &tool.name;
+    for tool in Catalogue::load(|_| None).tools() {
+        let name = tool.name();
         assert!(
             (2..=64).contains(&name.len()),
             "{name} is too long or short"
@@ -73,34 +73,37 @@ fn names_are_ones_every_mcp_client_takes() {
 
 #[test]
 fn the_kind_fits_the_method() {
-    for tool in Catalogue::load(|_| None).tools {
-        match tool.method.as_str() {
-            "GET" => assert_eq!(tool.kind(), Kind::Read, "{} only looks", tool.name),
-            "DELETE" => assert_eq!(tool.kind(), Kind::Destructive, "{} deletes", tool.name),
+    for tool in Catalogue::load(|_| None).tools() {
+        match tool.method().as_str() {
+            "GET" => assert_eq!(tool.kind(), Kind::Read, "{} only looks", *tool.name()),
+            "DELETE" => assert_eq!(tool.kind(), Kind::Destructive, "{} deletes", *tool.name()),
             "POST" | "PUT" => {}
-            other => panic!("{} has the method {other}", tool.name),
+            other => panic!("{} has the method {other}", tool.name()),
         }
     }
 }
 
 #[test]
 fn secure_is_exactly_super_duper_secure_messaging() {
-    for tool in Catalogue::load(|_| None).tools {
-        let sdsmm = tool.path.starts_with("/api/chat/super-duper-secure");
-        assert_eq!(tool.secure(), sdsmm, "{}", tool.name);
+    for tool in Catalogue::load(|_| None).tools() {
+        let sdsmm = tool.path().starts_with("/api/chat/super-duper-secure");
+        assert_eq!(tool.secure(), sdsmm, "{}", *tool.name());
     }
 }
 
 #[test]
 fn a_destructive_tool_wants_its_own_name_to_confirm() {
-    for tool in Catalogue::load(|_| None).tools {
+    for tool in Catalogue::load(|_| None).tools() {
         let listing = tool.listing();
         let schema = &listing["inputSchema"];
         let required = schema["required"].as_array().unwrap();
         let wants = required.iter().any(|r| r == "confirm");
-        assert_eq!(wants, tool.kind() == Kind::Destructive, "{}", tool.name);
+        assert_eq!(wants, tool.kind() == Kind::Destructive, "{}", *tool.name());
         if wants {
-            assert_eq!(schema["properties"]["confirm"]["const"], tool.name.as_str());
+            assert_eq!(
+                schema["properties"]["confirm"]["const"],
+                tool.name().as_str()
+            );
             assert_eq!(listing["annotations"]["destructiveHint"], true);
         }
     }
@@ -109,24 +112,24 @@ fn a_destructive_tool_wants_its_own_name_to_confirm() {
 #[test]
 fn a_body_is_documented_once() {
     let catalogue = Catalogue::load(|_| None);
-    for tool in &catalogue.tools {
+    for tool in catalogue.tools() {
         assert!(
-            !(tool.documented.is_some() && tool.entry.body.is_some()),
+            !(tool.documented().is_some() && tool.entry().body().is_some()),
             "{}: schema.json documents this body; drop it from agents.json",
-            tool.name
+            tool.name()
         );
     }
 }
 
 #[test]
 fn every_description_is_a_sentence() {
-    for tool in Catalogue::load(|_| None).tools {
-        let does = &tool.entry.does;
-        assert!(does.ends_with('.'), "{}: {does}", tool.name);
+    for tool in Catalogue::load(|_| None).tools() {
+        let does = tool.entry().does();
+        assert!(does.ends_with('.'), "{}: {does}", tool.name());
         assert!(
             !does.contains('\u{2014}'),
             "{}: no dashes in public text",
-            tool.name
+            tool.name()
         );
     }
 }
@@ -137,7 +140,7 @@ fn a_route_finds_its_tool() {
     let tool = catalogue
         .for_route("delete", "/api/mail/messages/{id}")
         .unwrap();
-    assert_eq!(tool.name, "mail_message_remove");
+    assert_eq!(*tool.name(), "mail_message_remove");
     assert!(catalogue.for_route("GET", "/api/recovery").is_none());
-    assert!(catalogue.never.contains_key("GET /api/recovery"));
+    assert!(catalogue.never().contains_key("GET /api/recovery"));
 }

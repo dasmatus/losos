@@ -3,21 +3,28 @@ import {clamp} from './math';
 /** The salmon, a photo drawn in thin upright strips: the further back a
  * strip, the more the beat of the tail squeezes and shifts it. */
 export class Fish {
-  readonly pen: CanvasRenderingContext2D;
-  readonly photo = new Image();
-  swum = 0;
+  readonly #pen: CanvasRenderingContext2D;
+  get pen() { return this.#pen; }
+  readonly #photo = new Image();
+  get photo() { return this.#photo; }
+  #swum = 0;
+  get swum() { return this.#swum; }
+  set swum(value: number) { this.#swum = value; }
 
+  readonly #canvas: HTMLCanvasElement;
+  get canvas() { return this.#canvas; }
   constructor(
-    readonly canvas: HTMLCanvasElement,
+    canvas: HTMLCanvasElement,
     source: string,
   ) {
-    this.pen = canvas.getContext('2d')!;
-    this.photo.onload = () => this.draw();
-    this.photo.src = source;
+    this.#canvas = canvas;
+    this.#pen = canvas.getContext('2d')!;
+    this.#photo.onload = () => this.draw();
+    this.#photo.src = source;
   }
 
   swim(speed: number): void {
-    this.swum += 0.09 + Math.min(0.28, speed * 0.012);
+    this.#swum += 0.09 + Math.min(0.28, speed * 0.012);
     this.draw();
   }
 
@@ -29,7 +36,7 @@ export class Fish {
     pen.clearRect(0, 0, canvas.width, canvas.height);
     for (let from = photo.width - strip; from >= 0; from -= strip) {
       const tail = clamp(1 - from / (photo.width * 0.72));
-      const beat = Math.sin(this.swum - tail * 2.6);
+      const beat = Math.sin(this.#swum - tail * 2.6);
       const wide = strip * (1 - tail * 0.34 * Math.abs(beat));
       right -= wide;
       pen.drawImage(photo, from, 0, strip, photo.height, right, 66 + tail * beat * 13, wide + 0.8, photo.height);

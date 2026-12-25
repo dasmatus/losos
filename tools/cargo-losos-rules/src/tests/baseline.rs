@@ -8,7 +8,7 @@ use crate::rule::Rule;
 fn recorded() -> Baseline {
     let mut baseline = Baseline::default();
     let counts = Counts::from([("constant".to_owned(), 2), ("free-function".to_owned(), 1)]);
-    baseline.baseline.insert("old.rs".to_owned(), counts);
+    baseline.baseline_mut().insert("old.rs".to_owned(), counts);
     baseline
 }
 
@@ -47,10 +47,10 @@ fn lowering_never_raises_or_adds() {
     ]);
     assert_eq!(baseline.lower(&found), 0);
     assert_eq!(
-        baseline.baseline["old.rs"],
+        baseline.baseline()["old.rs"],
         Counts::from([("constant".to_owned(), 2)])
     );
-    assert!(!baseline.baseline.contains_key("new.rs"));
+    assert!(!baseline.baseline().contains_key("new.rs"));
     assert_eq!(baseline.lower(&BTreeMap::new()), 1);
-    assert!(baseline.baseline.is_empty());
+    assert!(baseline.baseline().is_empty());
 }

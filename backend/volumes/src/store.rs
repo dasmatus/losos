@@ -10,20 +10,23 @@ use crate::block::{Block, Version};
 use crate::record::Record;
 
 /// A copy's file, open.
+#[derive(losos_fields::Fields)]
+#[fields(get, edit)]
 pub struct Store {
-    pub(crate) db: Connection,
+    db: Connection,
     /// Whether nothing put aside waits to be taken (`staging`).
     whole: bool,
 }
 
 /// What a copy knows beside its blocks.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, losos_fields::Fields)]
+#[fields(get(record, epoch, writer), copy(version), parts)]
 pub struct Meta {
-    pub record: Record,
-    pub version: Version,
+    record: Record,
+    version: Version,
     /// The newest epoch promised, and the box it was promised to.
-    pub epoch: u32,
-    pub writer: String,
+    epoch: u32,
+    writer: String,
 }
 
 /// How many stamps one answer lists at most.
@@ -98,7 +101,7 @@ impl Store {
         )?;
         Ok(Meta {
             record: serde_json::from_str(&record)?,
-            version: Version(version),
+            version: Version::new(version),
             epoch,
             writer,
         })
@@ -128,14 +131,18 @@ impl Store {
         let sql = format!("INSERT OR REPLACE INTO {table} VALUES (?1, ?2, ?3)");
         let mut insert = change.prepare_cached(&sql)?;
         for block in blocks {
-            insert.execute(params![Self::place(block.index), block.stamp.0, block.data])?;
+            insert.execute(params![
+                Self::place(block.index()),
+                block.stamp().number(),
+                block.data()
+            ])?;
         }
         Ok(())
     }
 
     pub(crate) fn stand_at(change: &Transaction<'_>, to: Version) -> Sql<()> {
         change
-            .execute("UPDATE meta SET version = ?1", [to.0])
+            .execute("UPDATE meta SET version = ?1", [to.number()])
             .map(drop)
     }
 
@@ -154,11 +161,11 @@ impl Store {
                     .query_row([Self::place(*index)], |row| Ok((row.get(0)?, row.get(1)?)))
                     .optional()?;
                 let (stamp, data) = found.unwrap_or_default();
-                Ok(Block {
-                    index: *index,
-                    stamp: Version(stamp),
-                    data,
-                })
+                Ok(Block::build()
+                    .index(*index)
+                    .stamp(Version::new(stamp))
+                    .data(data)
+                    .done())
             })
             .collect()
     }
@@ -172,13 +179,13 @@ impl Store {
             "SELECT place, stamp FROM blocks WHERE (stamp, place) > (?1, ?2)
              ORDER BY stamp, place LIMIT ?3",
         )?;
-        let from = params![after.0 .0, Self::place(after.1), Page::Stamps as u32];
+        let from = params![after.0.number(), Self::place(after.1), Page::Stamps as u32];
         let rows = list.query_map(from, |row| {
-            Ok(Block {
-                index: u64::try_from(row.get::<_, i64>(0)?).unwrap_or_default(),
-                stamp: Version(row.get(1)?),
-                data: Vec::new(),
-            })
+            Ok(Block::build()
+                .index(u64::try_from(row.get::<_, i64>(0)?).unwrap_or_default())
+                .stamp(Version::new(row.get(1)?))
+                .data(Vec::new())
+                .done())
         })?;
         rows.collect()
     }

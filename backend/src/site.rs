@@ -76,32 +76,32 @@ pub(crate) fn check(doc: &OptionsDoc, name: &str, raw: Option<&str>) -> Result<(
     let owned = canonical_name(name);
     let name = &owned;
     if !is_site(name) {
-        return Err(Rejected(format!(
+        return Err(Rejected::new(format!(
             "losos.{name} is not a setting of LosOS Cloud or LosOS Repos, or an AI switch"
         )));
     }
     let Some(opt) = doc.find(name) else {
-        return Err(Rejected(format!(
+        return Err(Rejected::new(format!(
             "losos.{name} is not an option this box declares"
         )));
     };
-    if let Some(owner) = &opt.fixed {
-        return Err(Rejected(format!(
+    if let Some(owner) = opt.fixed() {
+        return Err(Rejected::new(format!(
             "losos.{name} is set by the {owner} and cannot be changed from here"
         )));
     }
     let Some(raw) = raw else { return Ok(()) };
     if raw.contains("${") {
-        return Err(Rejected(format!(
+        return Err(Rejected::new(format!(
             "losos.{name} must not contain Nix interpolation"
         )));
     }
     if raw.contains(['\n', '\r']) {
-        return Err(Rejected(format!("losos.{name} must be one line")));
+        return Err(Rejected::new(format!("losos.{name} must be one line")));
     }
-    opt.editor
+    opt.editor()
         .fits(raw)
-        .map_err(|why| Rejected(format!("losos.{name} {why}")))
+        .map_err(|why| Rejected::new(format!("losos.{name} {why}")))
 }
 
 /// `overrides` with each named option set to its literal, or its line
@@ -118,13 +118,18 @@ pub(crate) fn patch(
         let owned = canonical_name(raw_name);
         let name = &owned;
         let alone = |l: &String| {
-            Line(l).assignment().is_some_and(|(k, _)| k == *name)
+            Line::new(l).assignment().is_some_and(|(k, _)| k == *name)
                 && l.matches('=').count() == 1
                 && !l.contains('{')
         };
-        let held = |l: &String| Overrides(l).assignments().iter().any(|(k, _)| k == name);
+        let held = |l: &String| {
+            Overrides::new(l)
+                .assignments()
+                .iter()
+                .any(|(k, _)| k == name)
+        };
         if lines.iter().any(|l| held(l) && !alone(l)) {
-            return Err(Rejected(format!(
+            return Err(Rejected::new(format!(
                 "losos.{name} shares its line in overrides.nix with another setting; change it on the Advanced pane"
             )));
         }
@@ -150,7 +155,7 @@ pub(crate) fn patch(
                     match lines.iter().rposition(|l| l.trim() == "}") {
                         Some(i) => lines.insert(i, line),
                         None => {
-                            return Err(Rejected(
+                            return Err(Rejected::new(
                                 "overrides.nix has no closing brace on a line of its own"
                                     .to_string(),
                             ))

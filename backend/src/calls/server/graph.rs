@@ -12,10 +12,11 @@ use serde::de::DeserializeOwned;
 use serde_json::{json, Value};
 
 /// A signed-in person asking the SFU for something.
-#[derive(Clone)]
+#[derive(Clone, losos_fields::Fields)]
+#[fields(get, edit(state))]
 pub struct Caller {
-    pub(super) state: State,
-    pub(super) user: UserId,
+    state: State,
+    user: UserId,
 }
 
 /// A field that gets no value, as its caller reads why.
@@ -29,10 +30,10 @@ impl From<Answer> for Refused {
 
 impl From<Refusal> for Refused {
     fn from(refusal: Refusal) -> Refused {
-        Refused(Answer {
-            status: refusal.status(),
-            body: json!({ "error": refusal.code() }),
-        })
+        Refused(Answer::new(
+            refusal.status(),
+            json!({ "error": refusal.code() }),
+        ))
     }
 }
 
@@ -67,10 +68,7 @@ impl Caller {
 
     /// The SFU's loop is gone, or it dropped the question.
     pub(super) fn stopping() -> Answer {
-        Answer {
-            status: 503,
-            body: json!({ "error": "calls are stopping" }),
-        }
+        Answer::new(503, json!({ "error": "calls are stopping" }))
     }
 
     fn input<T: DeserializeOwned>(payload: Payload) -> Result<T, Answer> {
@@ -78,22 +76,18 @@ impl Caller {
             Payload::Json(input) => input,
             Payload::None | Payload::Text(_) => Value::Null,
         };
-        serde_json::from_value(input).map_err(|wrong| Answer {
-            status: 400,
-            body: json!({ "error": wrong.to_string() }),
-        })
+        serde_json::from_value(input)
+            .map_err(|wrong| Answer::new(400, json!({ "error": wrong.to_string() })))
     }
 
     async fn answer(&self, call: Call) -> Result<Value, Refused> {
-        match (call.method.as_str(), call.pattern.as_str()) {
+        let (method, pattern) = (call.method().clone(), call.pattern().clone());
+        match (method.as_str(), pattern.as_str()) {
             ("GET", "/calls/api/calls") => Ok(json!({ "ready": true })),
-            ("POST", "/calls/api/calls") => self.start(Self::input(call.payload)?).await,
-            ("POST", "/calls/api/decline") => self.decline(Self::input(call.payload)?).await,
-            ("POST", "/calls/api/invites") => self.invite(Self::input(call.payload)?).await,
-            _ => Err(Refused(Answer {
-                status: 404,
-                body: Value::Null,
-            })),
+            ("POST", "/calls/api/calls") => self.start(Self::input(call.into_payload())?).await,
+            ("POST", "/calls/api/decline") => self.decline(Self::input(call.into_payload())?).await,
+            ("POST", "/calls/api/invites") => self.invite(Self::input(call.into_payload())?).await,
+            _ => Err(Refused(Answer::new(404, Value::Null))),
         }
     }
 }
@@ -103,7 +97,7 @@ impl Carrier for Caller {
         let caller = self.clone();
         Box::pin(async move {
             let body = caller.answer(call).await;
-            body.map_or_else(|refused| refused.0, |body| Answer { status: 200, body })
+            body.map_or_else(|refused| refused.0, |body| Answer::new(200, body))
         })
     }
 }

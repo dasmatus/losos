@@ -30,12 +30,12 @@ export interface User {
 
 export type Permission = "none" | "read" | "write" | "admin";
 
-/** Who may read: one shared vocabulary across Git, Wiki and Tag. Git's
- *  own callers keep importing it from here; the definition lives in the
- *  common API types beside Tag's. */
+/** Who may read, one shared vocabulary across Git, Wiki and Tag: Git's own
+ *  callers import it from here, and the common API types define it. */
 import { ApiError, type Visibility } from "@/lib/api";
 import { chatRepoRoom, chatStatus } from "@/graph/box/chat";
-export type { Visibility };
+import { GitError } from "./git-error";
+export { GitError, type Visibility };
 
 export interface Repo {
   id: number;

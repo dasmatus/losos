@@ -20,7 +20,7 @@ fn opts(dir: &Path) -> ExitOpts {
     std::fs::write(dir.join("public.key"), format!("{}\n", key_b())).unwrap();
     ExitOpts {
         dir: dir.to_string_lossy().into_owned(),
-        subnet: parse_subnet("10.153.0.0/29").unwrap(),
+        subnet: Addresses::parse_subnet("10.153.0.0/29").unwrap(),
         endpoint: "edge.example:51820".into(),
         public_key_file: dir.join("public.key").to_string_lossy().into_owned(),
         onion_file: None,
@@ -31,12 +31,12 @@ fn opts(dir: &Path) -> ExitOpts {
 #[test]
 fn reads_a_subnet() {
     assert_eq!(
-        parse_subnet("10.153.0.0/16"),
+        Addresses::parse_subnet("10.153.0.0/16"),
         Some((Ipv4Addr::new(10, 153, 0, 0), 16))
     );
-    assert_eq!(parse_subnet("10.153.0.1/16"), None);
-    assert_eq!(parse_subnet("10.153.0.0/31"), None);
-    assert_eq!(parse_subnet("10.153.0.0"), None);
+    assert_eq!(Addresses::parse_subnet("10.153.0.1/16"), None);
+    assert_eq!(Addresses::parse_subnet("10.153.0.0/31"), None);
+    assert_eq!(Addresses::parse_subnet("10.153.0.0"), None);
 }
 
 #[test]

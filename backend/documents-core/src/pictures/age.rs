@@ -30,10 +30,11 @@ pub enum By {
     Admin,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, losos_fields::Fields)]
+#[fields(get(since), copy(age, by), build)]
 pub struct Mark {
-    pub age: Age,
-    pub by: By,
+    age: Age,
+    by: By,
     /// Seconds since the epoch.
-    pub since: u64,
+    since: u64,
 }

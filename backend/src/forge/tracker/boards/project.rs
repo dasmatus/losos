@@ -21,21 +21,21 @@ impl BoardProject {
             let mut stmt = cloud.prepare(
                 "SELECT id, title, state FROM board_column WHERE board_id = ?1 ORDER BY position, id",
             )?;
-            let rows = stmt.query_map([board.id], |r| {
-                Ok(Column {
-                    id: r.get(0)?,
-                    title: r.get(1)?,
-                    state: r.get(2)?,
-                })
+            let rows = stmt.query_map([board.id()], |r| {
+                Ok(Column::build()
+                    .id(r.get(0)?)
+                    .title(r.get(1)?)
+                    .state(r.get(2)?)
+                    .done())
             })?;
             rows.collect::<Result<_, _>>()?
         };
         let known: Option<i64> = {
             let mut conn = store.conn();
             let tx = conn.transaction()?;
-            mapped(&tx, "board", board.id)?
+            mapped(&tx, "board", board.id())?
         };
-        let repo = match board.repo.as_deref().and_then(|r| r.split_once('/')) {
+        let repo = match board.repo().as_deref().and_then(|r| r.split_once('/')) {
             Some((o, n)) => store.repo(o, n)?,
             None => None,
         };
@@ -51,24 +51,24 @@ impl BoardProject {
         // A repository's board: its columns find the project's states by
         // name, else by what they are.
         {
-            let flow = store.workflow(project.id)?;
+            let flow = store.workflow(project.id())?;
             let mut conn = store.conn();
             let tx = conn.write()?;
             for (i, c) in columns.iter().enumerate() {
-                if mapped(&tx, "column", c.id)?.is_some() {
+                if mapped(&tx, "column", c.id())?.is_some() {
                     continue;
                 }
                 if let Some(s) = c.state_in(&flow, i == 0) {
-                    remember(&tx, "column", c.id, s.id)?;
+                    remember(&tx, "column", c.id(), s.id())?;
                 }
             }
-            remember(&tx, "board", board.id, project.id)?;
+            remember(&tx, "board", board.id(), project.id())?;
             tx.commit()?;
         }
         // People keep what they could do on the board.
-        let owner = user_id(store, &board.owner)?;
+        let owner = user_id(store, board.owner())?;
         if let Some(o) = owner {
-            store.set_project_member(project.id, o, Some(crate::forge::db::Permission::Admin))?;
+            store.set_project_member(project.id(), o, Some(crate::forge::db::Permission::Admin))?;
         }
         BoardProject::keep_members(store, cloud, board, &project, owner)?;
         Ok(Some(project))
@@ -80,43 +80,40 @@ impl BoardProject {
         board: &Board,
         columns: &[Column],
     ) -> anyhow::Result<Option<Project>> {
-        let owner = user_id(store, &board.owner)?;
-        let key = store.free_project_key(&Keys::for_name(&board.title))?;
+        let owner = user_id(store, board.owner())?;
+        let key = store.free_project_key(&Keys::for_name(board.title()))?;
         let color = board.project_color();
-        let p = store.create_project(&key, &board.title, "", &color, "private", owner)?;
-        if board.archived {
-            store.update_project(
-                p.id,
-                &ProjectEdit {
-                    archived: Some(true),
-                    ..ProjectEdit::default()
-                },
-            )?;
+        let p = store.create_project(&key, board.title(), "", &color, "private", owner)?;
+        if board.archived() {
+            store.update_project(p.id(), ProjectEdit::default().with_archived(Some(true)))?;
         }
         // The board's columns are the workflow.
         let mut conn = store.conn();
         let tx = conn.write()?;
-        tx.execute("DELETE FROM workflow_states WHERE project_id = ?1", [p.id])?;
+        tx.execute(
+            "DELETE FROM workflow_states WHERE project_id = ?1",
+            [p.id()],
+        )?;
         for (i, state) in PlannedState::of_columns(columns).iter().enumerate() {
             tx.execute(
                 "INSERT INTO workflow_states (project_id, name, category, color, position)
                  VALUES (?1, ?2, ?3, ?4, ?5)",
                 params![
-                    p.id,
-                    state.name,
-                    state.category.as_str(),
-                    state.color,
-                    state.position
+                    p.id(),
+                    state.name(),
+                    state.category().as_str(),
+                    state.color(),
+                    state.position()
                 ],
             )?;
             if let Some(column) = columns.get(i) {
-                remember(&tx, "column", column.id, tx.last_insert_rowid())?;
+                remember(&tx, "column", column.id(), tx.last_insert_rowid())?;
             }
         }
-        remember(&tx, "board", board.id, p.id)?;
+        remember(&tx, "board", board.id(), p.id())?;
         tx.commit()?;
         drop(conn);
-        store.project_by_id(p.id)
+        store.project_by_id(p.id())
     }
 
     /// People keep what they could do on the board, or more.
@@ -131,7 +128,7 @@ impl BoardProject {
             let mut stmt = cloud.prepare(
                 "SELECT login, can_edit, can_manage FROM board_member WHERE board_id = ?1",
             )?;
-            let rows = stmt.query_map([board.id], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))?;
+            let rows = stmt.query_map([board.id()], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))?;
             rows.collect::<Result<_, _>>()?
         };
         for (login, edit, manage) in members {
@@ -141,11 +138,11 @@ impl BoardProject {
                 }
                 let role = Board::role(edit, manage);
                 let had = store
-                    .project_members(project.id)?
+                    .project_members(project.id())?
                     .into_iter()
                     .find(|(l, _)| l.eq_ignore_ascii_case(&login))
                     .map_or(Permission::None, |(_, p)| p);
-                store.set_project_member(project.id, u, Some(role.max(had)))?;
+                store.set_project_member(project.id(), u, Some(role.max(had)))?;
             }
         }
         Ok(())

@@ -27,7 +27,7 @@ pub fn parse(der: &[u8]) -> Result<Certificate, CertError> {
 /// # Errors
 /// Why the certificate does not hold.
 pub fn certifies(cert: &Certificate, ek: &Public) -> Result<(), CertError> {
-    EkCert(cert).certifies(ek)
+    EkCert::new(cert).certifies(ek)
 }
 
 /// Walk `leaf` up through `intermediates` to one of `roots`. Every issuer
@@ -40,5 +40,5 @@ pub fn chains_to(
     intermediates: &[Certificate],
     roots: &[Certificate],
 ) -> Result<(), CertError> {
-    EkCert(leaf).chains_to(intermediates, roots)
+    EkCert::new(leaf).chains_to(intermediates, roots)
 }

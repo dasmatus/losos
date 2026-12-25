@@ -4,11 +4,13 @@ use losos_apps_core::RunAs;
 use losos_store_core::{Accounts, Declined, Sides, StoreKind, Unavailable};
 
 fn accounts(storage: bool, cluster: bool, locally: bool) -> Accounts {
-    Accounts::of(Sides {
-        storage,
-        cluster,
-        locally,
-    })
+    Accounts::of(
+        Sides::build()
+            .storage(storage)
+            .cluster(cluster)
+            .locally(locally)
+            .done(),
+    )
 }
 
 #[test]

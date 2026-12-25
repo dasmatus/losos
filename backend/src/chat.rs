@@ -105,8 +105,8 @@ impl Chat {
     pub fn from_env() -> Chat {
         match Config::from_env() {
             Some(config) => {
-                let homeserver = Box::new(Loopback(config.settings.homeserver.clone()));
-                let gate = Box::new(LoginService(config.settings.login.clone()));
+                let homeserver = Box::new(Loopback::new(config.settings().homeserver().clone()));
+                let gate = Box::new(LoginService::new(config.settings().login().clone()));
                 Chat::new(config, homeserver, gate)
             }
             None => Chat::off(),
@@ -162,7 +162,7 @@ impl Chat {
         let up = inner
             .homeserver
             .call("GET", "/_matrix/client/versions", "", None)
-            .is_ok_and(|reply| reply.status == 200);
-        inner.config.settings.view(up)
+            .is_ok_and(|reply| reply.status() == 200);
+        inner.config.settings().view(up)
     }
 }

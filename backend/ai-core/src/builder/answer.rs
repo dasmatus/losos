@@ -10,12 +10,13 @@ use super::label::Label;
 use super::{Fault, Kind, Summary};
 
 /// What the model answered.
-#[derive(Debug, Clone, PartialEq, Eq, Default)]
+#[derive(Debug, Clone, PartialEq, Eq, Default, losos_fields::Fields)]
+#[fields(get, take(name, summary), build)]
 pub struct Answer {
-    pub files: Vec<WidgetFile>,
+    files: Vec<WidgetFile>,
     /// The `Name:` line, for an app.
-    pub name: Option<String>,
-    pub summary: Option<String>,
+    name: Option<String>,
+    summary: Option<String>,
 }
 
 impl Answer {
@@ -63,7 +64,9 @@ impl Answer {
     pub fn app(&self) -> Result<WidgetFile, Fault> {
         self.files
             .iter()
-            .find(|file| file.name == Kind::App.source_file() && !file.content.trim().is_empty())
+            .find(|file| {
+                *file.name() == Kind::App.source_file() && !file.content().trim().is_empty()
+            })
             .cloned()
             .ok_or(Fault::NoApp)
     }

@@ -9,9 +9,12 @@ fn a_box_with_a_data_path_tells_swarm_its_address() {
 
 #[test]
 fn a_machine_without_one_leaves_it_to_swarm() {
-    let sent = Overlay(None).addresses("192.168.1.2");
+    let sent = Overlay::new(None).addresses("192.168.1.2");
     assert!(sent.get("DataPathAddr").is_none(), "{sent}");
-    assert_eq!(Overlay(None).mesh_network()["Options"]["encrypted"], "true");
+    assert_eq!(
+        Overlay::new(None).mesh_network()["Options"]["encrypted"],
+        "true"
+    );
 }
 
 #[test]

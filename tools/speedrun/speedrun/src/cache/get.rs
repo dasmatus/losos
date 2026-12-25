@@ -60,13 +60,13 @@ impl Repo {
         })?;
         let tree = ObjectId::from_hex(tree_text.trim())?;
         fs::create_dir_all(dest)?;
-        let view = Repo {
-            root: dest.to_path_buf(),
-            main_root: self.main_root.clone(),
-            common: self.common.clone(),
-            workspace: "cache-get".to_string(),
-            is_main: false,
-        };
+        let view = Repo::build()
+            .root(dest.to_path_buf())
+            .main_root(self.main_root().clone())
+            .common(self.common().clone())
+            .workspace("cache-get".to_string())
+            .is_main(false)
+            .done();
         view.checkout_tree_ex(store, tree, None, false, 1, None)?;
         out!("restored {name} {} into {}", &key[..12], dest.display());
         Ok(())

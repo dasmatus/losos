@@ -51,7 +51,7 @@ fn rig() -> Rig {
         ui_dir: None,
         gate: Box::new(move || {
             if g.load(Ordering::SeqCst) {
-                Gate::open()
+                Gate::opened()
             } else {
                 Gate::closed("secondaryPath")
             }

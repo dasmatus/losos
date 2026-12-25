@@ -11,17 +11,18 @@ use std::sync::{Arc, Mutex};
 
 use super::Trust;
 
-#[derive(Debug)]
+#[derive(Debug, losos_fields::Fields)]
+#[fields(get(seen, seen_der, changed), build)]
 pub(super) struct Verifier {
-    pub(super) web: Arc<WebPkiServerVerifier>,
-    pub(super) provider: Arc<CryptoProvider>,
-    pub(super) trust: Trust,
+    web: Arc<WebPkiServerVerifier>,
+    provider: Arc<CryptoProvider>,
+    trust: Trust,
     /// The hash of a certificate that passed only by `trust`.
-    pub(super) seen: Mutex<Option<String>>,
+    seen: Mutex<Option<String>>,
     /// That certificate itself, DER, for the tools set up to pin it too.
-    pub(super) seen_der: Mutex<Option<Vec<u8>>>,
+    seen_der: Mutex<Option<Vec<u8>>>,
     /// A pinned certificate was replaced by another.
-    pub(super) changed: Mutex<bool>,
+    changed: Mutex<bool>,
 }
 
 impl Verifier {

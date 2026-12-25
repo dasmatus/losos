@@ -6,8 +6,8 @@ use crate::forge::{matrix, Config};
 
 fn box_at(dir: &Path) -> State {
     std::fs::create_dir_all(dir).unwrap();
-    State {
-        config: Config {
+    State::build()
+        .config(Config {
             state_dir: dir.to_path_buf(),
             git: PathBuf::from("git"),
             speedrun: None,
@@ -17,12 +17,12 @@ fn box_at(dir: &Path) -> State {
             push_create: false,
             base_path: "/repos".into(),
             matrix: matrix::MatrixConfig::default(),
-        },
-        store: Store::open(&dir.join("git.db")).unwrap(),
-        git: Git::new("git", dir),
-        admin_hash: "x".into(),
-        reviewer: Handle::from_env(),
-    }
+        })
+        .store(Store::open(&dir.join("git.db")).unwrap())
+        .git(Git::new("git", dir))
+        .admin_hash("x".into())
+        .reviewer(Handle::from_env())
+        .done()
 }
 
 fn source_repo(dir: &Path) -> PathBuf {
@@ -33,10 +33,7 @@ fn source_repo(dir: &Path) -> PathBuf {
         &src,
         "main",
         "# LosOS\n",
-        &Signature {
-            name: "Matus".into(),
-            email: "matus@localhost".into(),
-        },
+        &Signature::new("Matus".into(), "matus@localhost".into()),
     )
     .unwrap();
     src
@@ -53,35 +50,35 @@ fn a_clone_waits_for_the_first_person_then_is_theirs() {
 
     ensure_from(&state, &url);
     let st = status(&state);
-    assert!(st.cloned, "{st:?}");
-    assert!(!st.assigned);
-    assert_eq!(st.sync, "waiting");
-    assert!(st.owner.is_none());
+    assert!(st.cloned(), "{st:?}");
+    assert!(!st.assigned());
+    assert_eq!(*st.sync(), "waiting");
+    assert!(st.owner().is_none());
     assert!(assigned_repo(&state).unwrap().is_none());
     assert!(cloned(&pending_path(&state)));
 
-    state.store.ensure_user("eva", "Eva Novak", "").unwrap();
+    state.store().ensure_user("eva", "Eva Novak", "").unwrap();
     ensure_from(&state, &url);
     let st = status(&state);
-    assert_eq!(st.owner.as_deref(), Some("eva"));
-    assert!(st.assigned);
-    assert_eq!(st.sync, "ready");
-    assert_eq!(st.name, "losos");
+    assert_eq!(st.owner().as_deref(), Some("eva"));
+    assert!(st.assigned());
+    assert_eq!(*st.sync(), "ready");
+    assert_eq!(*st.name(), "losos");
     let (user, repo) = assigned_repo(&state).unwrap().unwrap();
-    assert_eq!(user.login, "eva");
-    assert_eq!(repo.name, "losos");
-    assert_eq!(repo.owner, "eva");
-    let dest = state.config.repo_path("eva", "losos");
+    assert_eq!(*user.login(), "eva");
+    assert_eq!(*repo.name(), "losos");
+    assert_eq!(*repo.owner(), "eva");
+    let dest = state.config().repo_path("eva", "losos");
     assert!(cloned(&dest));
     assert!(!cloned(&pending_path(&state)));
     assert_eq!(
-        state.git.origin_url(&dest).as_deref(),
+        state.git().origin_url(&dest).as_deref(),
         Some(src.to_string_lossy().as_ref())
     );
 
     ensure_from(&state, &url);
-    assert_eq!(status(&state).owner.as_deref(), Some("eva"));
-    assert_eq!(state.store.repos_of(user.id).unwrap().len(), 1);
+    assert_eq!(status(&state).owner().as_deref(), Some("eva"));
+    assert_eq!(state.store().repos_of(user.id()).unwrap().len(), 1);
 
     let _ = std::fs::remove_dir_all(&dir);
 }
@@ -94,13 +91,13 @@ fn a_person_already_there_gets_the_clone_at_once() {
     let src = source_repo(&dir);
     let url = src.to_string_lossy().into_owned();
     let state = box_at(&dir.join("box"));
-    state.store.ensure_user("matus", "Matus", "").unwrap();
+    state.store().ensure_user("matus", "Matus", "").unwrap();
     ensure_from(&state, &url);
     let st = status(&state);
-    assert_eq!(st.owner.as_deref(), Some("matus"));
-    assert!(st.assigned && st.cloned);
-    assert_eq!(st.sync, "ready");
-    assert!(cloned(&state.config.repo_path("matus", "losos")));
+    assert_eq!(st.owner().as_deref(), Some("matus"));
+    assert!(st.assigned() && st.cloned());
+    assert_eq!(*st.sync(), "ready");
+    assert!(cloned(&state.config().repo_path("matus", "losos")));
     let _ = std::fs::remove_dir_all(&dir);
 }
 
@@ -111,5 +108,21 @@ fn a_remote_person_is_not_the_owner() {
         .unwrap();
     assert!(s.first_local_user().unwrap().is_none());
     s.ensure_user("jana", "Jana", "").unwrap();
-    assert_eq!(s.first_local_user().unwrap().unwrap().login, "jana");
+    assert_eq!(*s.first_local_user().unwrap().unwrap().login(), "jana");
+}
+
+/// The seed repository, when it has been given to someone.
+fn assigned_repo(
+    state: &State,
+) -> anyhow::Result<Option<(crate::forge::db::User, crate::forge::db::Repo)>> {
+    let Some(rec) = KeptState::load(state) else {
+        return Ok(None);
+    };
+    let Some(login) = rec.owner() else {
+        return Ok(None);
+    };
+    let Some(user) = state.store().user(login)? else {
+        return Ok(None);
+    };
+    Ok(state.store().repo(login, rec.name())?.map(|r| (user, r)))
 }

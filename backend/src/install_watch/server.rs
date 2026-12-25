@@ -13,8 +13,8 @@ use std::path::PathBuf;
 use std::sync::Arc;
 
 pub(super) struct AppState {
-    pub(super) state: Arc<WatchState>,
-    pub(super) ui_dir: Option<PathBuf>,
+    state: Arc<WatchState>,
+    ui_dir: Option<PathBuf>,
 }
 
 /// A running watcher HTTP server, stopped cleanly when dropped.

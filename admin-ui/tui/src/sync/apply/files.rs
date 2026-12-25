@@ -1,5 +1,6 @@
 //! The steps that move what is in a file.
 
+use super::super::tree::There;
 use std::fs;
 use std::io;
 
@@ -29,7 +30,7 @@ impl Apply<'_> {
                 return Ok(self.told(path, other, |_, _| {}));
             }
         };
-        let modified = self.there.get(path).map_or(0, |there| there.modified);
+        let modified = self.there.get(path).map_or(0, There::modified);
         Ok(
             match self.local.settle(&part, path, modified, seen.as_ref()) {
                 Ok(Some(stamp)) => {
@@ -53,20 +54,20 @@ impl Apply<'_> {
         let length = fs::metadata(self.local.part(path))
             .map_err(|error| Problem::new("losos::sync::folder", error.to_string()))?
             .len();
-        let same = etag.as_ref().is_none_or(|etag| *etag == there.etag);
-        if !same || (length != there.size && !there.etag.is_empty()) {
+        let same = etag.as_ref().is_none_or(|etag| *etag == *there.etag());
+        if !same || (length != there.size() && !there.etag().is_empty()) {
             return Ok(Told::Changed);
         }
         Ok(told)
     }
 
     fn file_agreed(&mut self, path: &str, etag: Option<String>, stamp: Stamp) {
-        let known = self.there.get(path).map(|there| there.etag.clone());
-        let agreed = Agreed {
-            folder: false,
-            etag: etag.or(known).unwrap_or_default(),
-            stamp,
-        };
+        let known = self.there.get(path).map(|there| there.etag().clone());
+        let agreed = Agreed::build()
+            .folder(false)
+            .etag(etag.or(known).unwrap_or_default())
+            .stamp(stamp)
+            .done();
         self.base.agree(path, agreed);
     }
 
@@ -82,7 +83,7 @@ impl Apply<'_> {
         let modified = Local::seconds(&stamp);
         let told = self
             .remote
-            .upload(path, (stamp.size, &mut file), modified, over)?;
+            .upload(path, (stamp.size(), &mut file), modified, over)?;
         // Written while it was sent: this version is on the box, and the
         // stamp from before makes the next pass send the newer one.
         Ok(self.told(path, told, |apply, etag| {
@@ -95,8 +96,8 @@ impl Apply<'_> {
     pub(super) fn compare(&mut self, path: &str) -> Result<Outcome> {
         let there = self.there.get(path).cloned().unwrap_or_default();
         if let Some(Here::File(stamp)) = self.here.get(path) {
-            let same_size = !there.folder && there.size == stamp.size;
-            let same = match &there.sha1 {
+            let same_size = !there.folder() && there.size() == stamp.size();
+            let same = match there.sha1() {
                 Some(sum) => same_size && self.sum(path)? == *sum,
                 None => same_size && self.same_as_there(path)?,
             };

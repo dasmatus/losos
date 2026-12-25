@@ -19,19 +19,22 @@ use crate::tr;
 pub use phone::Phone;
 
 /// What the app keeps to sync with one box.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, losos_fields::Fields)]
+#[fields(build)]
 pub struct Kept {
-    pub credential: Credential,
-    pub pin: Option<String>,
-    pub device: String,
+    credential: Credential,
+    pin: Option<String>,
+    device: String,
 }
 
 /// The box as the person signed in in the window.
+#[derive(losos_fields::Fields)]
+#[fields(build)]
 pub struct Window<'a> {
-    pub url: &'a str,
-    pub pin: Option<&'a str>,
+    url: &'a str,
+    pin: Option<&'a str>,
     /// The `losos_session` cookie.
-    pub session: &'a str,
+    session: &'a str,
 }
 
 impl Transport for Window<'_> {
@@ -46,11 +49,12 @@ impl Transport for Window<'_> {
 }
 
 /// The app's syncing with the box at `url`.
-#[derive(Clone)]
+#[derive(Clone, losos_fields::Fields)]
+#[fields(get, build)]
 pub struct Syncing {
-    pub url: String,
-    pub folder: Folder,
-    pub keychain: Arc<dyn Keychain + Send + Sync>,
+    url: String,
+    folder: Folder,
+    keychain: Arc<dyn Keychain + Send + Sync>,
 }
 
 impl Syncing {
@@ -79,13 +83,13 @@ impl Syncing {
         let device = device_name(device);
         let made = Service::Cloud.mint(window, &device)?;
         let part = |name: &str| made[name].as_str().unwrap_or_default().to_string();
-        let credential = Credential {
-            url: self.url.clone(),
-            user: part("user"),
-            secret: part("appPassword"),
-            location: String::new(),
-        };
-        if credential.user.is_empty() || credential.secret.is_empty() {
+        let credential = Credential::build()
+            .url(self.url.clone())
+            .user(part("user"))
+            .secret(part("appPassword"))
+            .location(String::new())
+            .done();
+        if credential.user().is_empty() || credential.secret().is_empty() {
             return Err(Problem::new("losos::box", tr!("tui.computer.oddAnswer")));
         }
         let kept = serde_json::json!(Kept {
@@ -115,15 +119,15 @@ impl Syncing {
             let kept = self
                 .kept()?
                 .ok_or_else(|| Problem::new("losos::sync::password", tr!("tui.sync.password")))?;
-            let folder = self.folder.of_person(&kept.credential.user)?;
-            let ways = Watch {
-                pass: Pass {
-                    folder: &folder,
-                    credential: &kept.credential,
-                    pin: kept.pin.as_deref(),
-                    device: &kept.device,
-                },
-            };
+            let folder = self.folder.of_person(kept.credential.user())?;
+            let ways = Watch::new(
+                Pass::build()
+                    .folder(&folder)
+                    .credential(&kept.credential)
+                    .pin(kept.pin.as_deref())
+                    .device(&kept.device)
+                    .done(),
+            );
             ways.run(|| goes_on() && self.folder.wish() == wish, &mut seen)?;
             if !goes_on() || !self.folder.wanted() {
                 return Ok(());

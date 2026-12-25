@@ -53,5 +53,5 @@ fn a_null_origin_is_refused_whatever_the_host() {
         host: "null",
     };
     assert!(sender.is_another_site());
-    assert_eq!(Sender::refusal().status, 403);
+    assert_eq!(Sender::refusal().status(), 403);
 }

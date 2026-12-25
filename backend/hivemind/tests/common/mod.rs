@@ -9,11 +9,11 @@ pub(crate) struct Boxes;
 
 impl Boxes {
     pub(crate) fn hive(me: u64) -> TestHive {
-        Hive {
-            key: PersonKey::from_master(&[7u8; 32]),
-            cipher: Aes256Gcm,
-            store: MemStore::default(),
-            me,
-        }
+        Hive::build()
+            .key(PersonKey::from_master(&[7u8; 32]))
+            .cipher(Aes256Gcm)
+            .store(MemStore::default())
+            .me(me)
+            .done()
     }
 }

@@ -49,11 +49,11 @@ impl Exchange {
     /// The homeserver's answer, its body read as JSON.
     #[must_use]
     pub fn into_reply(self) -> Reply {
-        Reply {
-            status: self.status,
-            headers: self.headers,
-            body: serde_json::from_slice(&self.body).unwrap_or(Value::Null),
-        }
+        Reply::build()
+            .status(self.status)
+            .headers(self.headers)
+            .body(serde_json::from_slice(&self.body).unwrap_or(Value::Null))
+            .done()
     }
 
     /// The person LosOS Login's answer names, with their groups.
@@ -64,11 +64,11 @@ impl Exchange {
         if !(200..300).contains(&self.status) {
             return Err(Nobody::TurnedAway(self.status));
         }
-        let reply = Reply {
-            status: self.status,
-            headers: self.headers,
-            body: Value::Null,
-        };
+        let reply = Reply::build()
+            .status(self.status)
+            .headers(self.headers)
+            .body(Value::Null)
+            .done();
         let name = reply.header("remote-user").filter(|name| !name.is_empty());
         let name = name.ok_or(Nobody::Unnamed(self.status))?;
         let groups = reply
@@ -116,9 +116,9 @@ impl Exchange {
     /// about `asked`; `None` when a part of it would break the request.
     #[must_use]
     pub fn question(host: &str, asked: &Asked) -> Option<String> {
-        let cookie = asked.cookie.as_deref().unwrap_or("");
-        let (url, method) = (&asked.original_url, &asked.original_method);
-        let from = &asked.forwarded_for;
+        let cookie = asked.cookie().as_deref().unwrap_or("");
+        let (url, method) = (asked.original_url(), asked.original_method());
+        let from = asked.forwarded_for();
         if ![cookie, url, method, from]
             .into_iter()
             .all(Self::header_safe)

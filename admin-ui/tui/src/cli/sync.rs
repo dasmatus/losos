@@ -4,17 +4,18 @@ use std::path::PathBuf;
 
 use clap::{Args, Subcommand, ValueEnum};
 
-#[derive(Debug, Args)]
+#[derive(Debug, Args, losos_fields::Fields)]
+#[fields(get)]
 #[command(args_conflicts_with_subcommands = true)]
 pub struct SyncArgs {
     #[command(subcommand)]
-    pub command: Option<SyncCommand>,
+    command: Option<SyncCommand>,
     #[arg(long, value_name = "DIR")]
-    pub folder: Option<PathBuf>,
+    folder: Option<PathBuf>,
     #[arg(long)]
-    pub watch: bool,
+    watch: bool,
     #[arg(long)]
-    pub fresh: bool,
+    fresh: bool,
 }
 
 #[derive(Debug, Subcommand)]

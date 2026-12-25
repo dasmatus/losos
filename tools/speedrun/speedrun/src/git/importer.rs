@@ -12,6 +12,8 @@ use speedrun_core::ObjectId;
 use crate::error::Result;
 use crate::repo::{FsStore, Repo};
 
+#[derive(losos_fields::Fields)]
+#[fields(get(branch_head, commits), edit(commits))]
 pub(crate) struct Importer<'r> {
     repo: &'r Repo,
     blob_marks: HashMap<u64, ObjectId>,
@@ -24,8 +26,8 @@ pub(crate) struct Importer<'r> {
     empty_tree: ObjectId,
     branch_tree: BTreeMap<String, ObjectId>,
     /// Each imported branch's tip.
-    pub(crate) branch_head: BTreeMap<String, ObjectId>,
-    pub(crate) commits: usize,
+    branch_head: BTreeMap<String, ObjectId>,
+    commits: usize,
 }
 
 impl<'r> Importer<'r> {
@@ -116,17 +118,17 @@ impl<'r> Importer<'r> {
         let ops = store.tree_ops(&self.blob_marks, &changes)?;
         let tree = store.apply_changes(Some(base_tree), &ops)?;
         let (ident, time) = match author {
-            Some(i) => (i.name_email, i.time),
-            None => (self.repo.author(), crate::repo::UnixSecs::now().0),
+            Some(i) => (i.name_email().clone(), i.time()),
+            None => (self.repo.author(), crate::repo::UnixSecs::now().value()),
         };
-        let commit = Commit {
-            tree,
-            parents: self.parents(from, &merges),
-            message: String::from_utf8_lossy(&message).into_owned(),
-            author: ident,
-            time,
-            git: None,
-        };
+        let commit = Commit::build()
+            .tree(tree)
+            .parents(self.parents(from, &merges))
+            .message(String::from_utf8_lossy(&message).into_owned())
+            .author(ident)
+            .time(time)
+            .git(None)
+            .done();
         let id = store.put(&Object::Commit(commit))?;
         if let Some(m) = mark {
             self.commit_marks.insert(m, id);

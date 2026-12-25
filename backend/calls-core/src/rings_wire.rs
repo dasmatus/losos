@@ -8,19 +8,20 @@ use alloc::vec::Vec;
 use serde::{Deserialize, Serialize};
 
 /// A call that rings one person.
-#[derive(Debug, Clone, Serialize, PartialEq, Eq)]
+#[derive(Debug, Clone, Serialize, PartialEq, Eq, losos_fields::Fields)]
+#[fields(get(caller_name, left), with(left), build)]
 #[serde(rename_all = "camelCase")]
 pub struct RingInfo {
-    pub call: String,
-    pub room: String,
+    call: String,
+    room: String,
     /// The room's name, in a room of more than two.
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub room_name: Option<String>,
-    pub caller: String,
-    pub caller_name: String,
-    pub video: bool,
+    room_name: Option<String>,
+    caller: String,
+    caller_name: String,
+    video: bool,
     /// Milliseconds until it stops by itself.
-    pub left: u64,
+    left: u64,
 }
 
 #[derive(Debug, Clone, Serialize, PartialEq, Eq)]
@@ -40,8 +41,9 @@ pub enum RingMsg {
 }
 
 /// The input of `declineCall`.
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, losos_fields::Fields)]
+#[fields(get)]
 #[serde(deny_unknown_fields)]
 pub struct DeclineCall {
-    pub call: String,
+    call: String,
 }

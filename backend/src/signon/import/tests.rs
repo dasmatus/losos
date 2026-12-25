@@ -33,16 +33,16 @@ fn cose() -> Vec<u8> {
 }
 
 fn passkey<'a>(id: &'a [u8], cose: &'a [u8], rp_id: &'a str) -> AutheliaPasskey<'a> {
-    AutheliaPasskey {
-        rp_id,
-        name: "eva",
-        label: "Laptop",
-        id,
-        cose,
-        sign_count: 41,
-        handle: Some("handle-of-eva-on-this-name"),
-        legacy: false,
-    }
+    AutheliaPasskey::build()
+        .rp_id(rp_id)
+        .name("eva")
+        .label("Laptop")
+        .id(id)
+        .cose(cose)
+        .sign_count(41)
+        .handle(Some("handle-of-eva-on-this-name"))
+        .legacy(false)
+        .done()
 }
 
 fn import(dir: &tempfile::TempDir, db: &SqlDb, now: u64) -> Report {
@@ -64,18 +64,18 @@ fn every_schema_opens_and_a_carried_app_takes_the_old_codes() {
         let db = SqlDb::memory().expect("db");
         let now = 1_111_111_111;
         let report = import(&dir, &db, now);
-        assert_eq!((report.apps.carried, report.schema), (1, version));
+        assert_eq!((report.apps().carried(), report.schema()), (1, version));
         let row = Rows::new(&db).app("eva").expect("read").expect("kept");
-        let secret = seal().open("eva", &row.sealed).expect("opens for eva");
+        let secret = seal().open("eva", row.sealed()).expect("opens for eva");
         let app = Totp::from_bytes(secret);
         let original = Totp::from_bytes(b"12345678901234567890".to_vec());
         let next = Totp::step_of(now) + 1;
         assert_eq!(
-            app.check(&original.code_at(next), now, row.used_step),
+            app.check(&original.code_at(next), now, row.used_step()),
             Some(next)
         );
         assert_eq!(
-            app.check(&original.code_at(next - 1), now, row.used_step),
+            app.check(&original.code_at(next - 1), now, row.used_step()),
             None,
             "the step of the run counts as used"
         );
@@ -91,16 +91,19 @@ fn a_passkey_keeps_its_id_key_counter_handle_and_name() {
     drop(db);
     let db = SqlDb::memory().expect("db");
     let report = import(&dir, &db, 2_000_000_000);
-    assert_eq!(report.passkeys.carried, 1);
+    assert_eq!(report.passkeys().carried(), 1);
     let rows = Rows::new(&db);
     let kept = rows
         .passkey(b"credential-one")
         .expect("read")
         .expect("kept");
-    assert_eq!((kept.name.as_str(), kept.label.as_str()), ("eva", "Laptop"));
-    assert_eq!((kept.cose, kept.sign_count), (cose, 41));
     assert_eq!(
-        (kept.created, kept.used),
+        (kept.name().as_str(), kept.label().as_str()),
+        ("eva", "Laptop")
+    );
+    assert_eq!((kept.cose(), kept.sign_count()), (&cose, 41));
+    assert_eq!(
+        (kept.created(), kept.used()),
         (1_740_823_200, Some(1_743_582_600))
     );
     assert_eq!(
@@ -129,14 +132,17 @@ fn a_second_run_changes_nothing_and_a_factor_set_up_here_stays() {
     rows.create().expect("tables");
     rows.put_app("oma", b"her own app", 5, 6).expect("put");
     let first = import(&dir, &db, 1_000);
-    assert_eq!((first.apps.carried, first.apps.present), (1, 1));
+    assert_eq!((first.apps().carried(), first.apps().present()), (1, 1));
     let before = rows.app("eva").expect("read");
     let second = import(&dir, &db, 9_000);
-    assert_eq!((second.apps.carried, second.apps.present), (0, 2));
-    assert_eq!((second.passkeys.carried, second.passkeys.present), (0, 1));
+    assert_eq!((second.apps().carried(), second.apps().present()), (0, 2));
+    assert_eq!(
+        (second.passkeys().carried(), second.passkeys().present()),
+        (0, 1)
+    );
     assert_eq!(rows.app("eva").expect("read"), before);
     let oma = rows.app("oma").expect("read").expect("kept");
-    assert_eq!(oma.sealed, b"her own app");
+    assert_eq!(*oma.sealed(), b"her own app");
 }
 
 #[test]
@@ -147,20 +153,24 @@ fn what_cannot_be_carried_is_named_without_secrets() {
     let cose = cose();
     db.add_passkey(&passkey(b"no-name", &cose, ""));
     let mut legacy = passkey(b"old-u2f", &cose, "box.local");
-    (legacy.legacy, legacy.label) = (true, "Old key");
+    legacy.set_legacy(true);
+    legacy.set_label("Old key");
     db.add_passkey(&legacy);
     let mut odd = passkey(b"odd-kind", b"\xa1\x01\x02", "box.local");
-    odd.label = "Odd";
+    odd.set_label("Odd");
     db.add_passkey(&odd);
     drop(db);
     let db = SqlDb::memory().expect("db");
     let report = import(&dir, &db, 1_000);
-    assert_eq!((report.apps.found, report.apps.carried), (1, 0));
-    assert_eq!((report.passkeys.found, report.passkeys.carried), (3, 0));
+    assert_eq!((report.apps().found(), report.apps().carried()), (1, 0));
+    assert_eq!(
+        (report.passkeys().found(), report.passkeys().carried()),
+        (3, 0)
+    );
     let reasons: Vec<(Kind, Reason)> = report
-        .skipped
+        .skipped()
         .iter()
-        .map(|skipped| (skipped.kind, skipped.reason))
+        .map(|skipped| (skipped.kind(), *skipped.reason()))
         .collect();
     assert_eq!(
         reasons,
@@ -172,7 +182,7 @@ fn what_cannot_be_carried_is_named_without_secrets() {
         ]
     );
     assert_eq!(
-        report.skipped[0].detail.as_deref(),
+        report.skipped()[0].detail().as_deref(),
         Some("SHA256, 8 digits, 60 s")
     );
     let json = serde_json::to_string(&report).expect("json");

@@ -40,14 +40,14 @@ pub(super) struct Remote {
 
 impl Remote {
     pub(super) fn new(credential: &Credential, pin: Option<&str>) -> Remote {
-        let proof = format!("{}:{}", credential.user, credential.secret);
+        let proof = format!("{}:{}", credential.user(), credential.secret());
         let proof = base64::engine::general_purpose::STANDARD.encode(proof);
         Remote {
             http: Http::new(pin.map_or(Trust::Public, |pin| Trust::Pinned(pin.to_string()))),
-            url: credential.url.trim_end_matches('/').to_string(),
+            url: credential.url().trim_end_matches('/').to_string(),
             files: format!(
                 "/remote.php/dav/files/{}",
-                Remote::encoded(&credential.user)
+                Remote::encoded(credential.user())
             ),
             proof: format!("Basic {proof}"),
         }
@@ -73,24 +73,24 @@ impl Remote {
         body: Option<(u64, &mut dyn Read)>,
     ) -> Result<Answer> {
         let url = format!("{}{}/{}", self.url, self.files, Remote::encoded(path));
-        let call = Dav {
-            method,
-            url: &url,
-            proof: &self.proof,
-            headers,
-        };
+        let call = Dav::build()
+            .method(method)
+            .url(&url)
+            .proof(&self.proof)
+            .headers(headers)
+            .done();
         let answer = self
             .http
             .dav(&call, body)
             .map_err(|error| unreachable(&self.url, error))?;
-        match answer.status {
+        match answer.status() {
             401 => Err(Problem::new(
                 "losos::sync::password",
                 tr!("tui.sync.password"),
             )),
-            500.. if answer.status != 507 => Err(Problem::new(
+            500.. if answer.status() != 507 => Err(Problem::new(
                 "losos::sync::box",
-                tr!("tui.sync.box", url = &self.url, status = answer.status),
+                tr!("tui.sync.box", url = &self.url, status = answer.status()),
             )),
             _ => Ok(answer),
         }
@@ -108,13 +108,13 @@ impl Remote {
             &headers,
             Some((size, &mut question.as_bytes())),
         )?;
-        if answer.status != 207 {
+        if answer.status() != 207 {
             return Err(odd());
         }
         let mut text = String::new();
         // A folder of a hundred thousand files, and no more than that.
         answer
-            .body
+            .into_body()
             .take(64 << 20)
             .read_to_string(&mut text)
             .map_err(|error| self.broken(&error))?;
@@ -136,7 +136,7 @@ impl Remote {
     /// Fetch `path` into `part`: its `ETag`, or `None` when it is gone.
     pub(super) fn download(&self, path: &str, part: &std::path::Path) -> Result<Told> {
         let mut answer = self.open(path)?;
-        match answer.status {
+        match answer.status() {
             200 => {}
             404 => return Ok(Told::Changed),
             status => return Ok(Told::Refused(status.to_string())),
@@ -146,7 +146,7 @@ impl Remote {
         let mut piece = vec![0; 1 << 16];
         loop {
             let read = answer
-                .body
+                .body_mut()
                 .read(&mut piece)
                 .map_err(|error| self.broken(&error))?;
             if read == 0 {
@@ -156,6 +156,6 @@ impl Remote {
                 .map_err(|error| here(&error))?;
         }
         file.sync_all().map_err(|error| here(&error))?;
-        Ok(Told::Done(answer.etag))
+        Ok(Told::Done(answer.into_etag()))
     }
 }

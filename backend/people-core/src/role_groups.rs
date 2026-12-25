@@ -11,11 +11,12 @@ use crate::group::Group;
 
 /// One custom role as the administrator saved it. Change its sections and
 /// everyone with the role moves with them.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, losos_fields::Fields)]
+#[fields(get, take(name), new)]
 pub struct Preset {
-    pub name: String,
+    name: String,
     /// Section names, without the `losos-` prefix.
-    pub sections: Vec<String>,
+    sections: Vec<String>,
 }
 
 impl Preset {

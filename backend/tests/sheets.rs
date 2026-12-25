@@ -2,6 +2,10 @@
 //! hostile-archive refusal. These are the tests the Nix build does not run
 //! (doCheck is off); `cargo test --manifest-path backend/Cargo.toml` does.
 
+#[path = "sheets/hostile.rs"]
+mod hostile;
+
+use losos_ctl::sheets::Field;
 use losos_ctl::sheets::{archive, excel, export, store, store::FieldKind, store::Store};
 use losos_db::Connection;
 use serde_json::{json, Value};
@@ -28,35 +32,36 @@ fn cell_text(row: &Value, col: &str) -> String {
 fn the_grid_reads_what_a_cell_was_given() {
     let dir = tempfile::tempdir().unwrap();
     let book = store::create_workbook(dir.path(), "Budget").unwrap();
-    let mut s = Store::open(dir.path(), &book.id).unwrap();
+    let mut s = Store::open(dir.path(), book.id()).unwrap();
     let sheet = s.create_sheet("Data").unwrap();
-    let text = s.add_field(&sheet.id, "Item", FieldKind::Text).unwrap();
-    let qty = s.add_field(&sheet.id, "Qty", FieldKind::Number).unwrap();
+    let text = s.add_field(sheet.id(), "Item", FieldKind::Text).unwrap();
+    let qty = s.add_field(sheet.id(), "Qty", FieldKind::Number).unwrap();
     let double = s
-        .add_field(&sheet.id, "Double", FieldKind::Formula)
+        .add_field(sheet.id(), "Double", FieldKind::Formula)
         .unwrap();
-    let mdx = s.add_field(&sheet.id, "Note", FieldKind::Mdx).unwrap();
-    s.set_cell(&sheet.id, 2, &text.id, &json!("apple")).unwrap();
-    s.set_cell(&sheet.id, 2, &qty.id, &json!(4)).unwrap();
-    s.set_cell(&sheet.id, 2, &double.id, &json!("=Qty*2"))
+    let mdx = s.add_field(sheet.id(), "Note", FieldKind::Mdx).unwrap();
+    s.set_cell(sheet.id(), 2, text.id(), &json!("apple"))
         .unwrap();
-    s.set_cell(&sheet.id, 2, &mdx.id, &json!("# Note\n\n**bold**"))
+    s.set_cell(sheet.id(), 2, qty.id(), &json!(4)).unwrap();
+    s.set_cell(sheet.id(), 2, double.id(), &json!("=Qty*2"))
+        .unwrap();
+    s.set_cell(sheet.id(), 2, mdx.id(), &json!("# Note\n\n**bold**"))
         .unwrap();
 
-    let rows = s.rows(&sheet.id).unwrap();
+    let rows = s.rows(sheet.id()).unwrap();
     assert_eq!(rows.len(), 1);
-    assert_eq!(cell_text(&rows[0], &qty.column), "4");
-    assert_eq!(cell_text(&rows[0], &double.column), "8");
-    assert!(cell_text(&rows[0], &mdx.column).contains("**bold**"));
+    assert_eq!(cell_text(&rows[0], qty.column()), "4");
+    assert_eq!(cell_text(&rows[0], double.column()), "8");
+    assert!(cell_text(&rows[0], mdx.column()).contains("**bold**"));
 
     // An edit is what the next read computes with.
-    s.set_cell(&sheet.id, 2, &qty.id, &json!(5)).unwrap();
-    let rows = s.rows(&sheet.id).unwrap();
-    assert_eq!(cell_text(&rows[0], &double.column), "10");
+    s.set_cell(sheet.id(), 2, qty.id(), &json!(5)).unwrap();
+    let rows = s.rows(sheet.id()).unwrap();
+    assert_eq!(cell_text(&rows[0], double.column()), "10");
 
     // A formula is checked against the allowlist before it can be stored.
     assert!(s
-        .set_cell(&sheet.id, 2, &double.id, &json!("=1; DROP TABLE x"))
+        .set_cell(sheet.id(), 2, double.id(), &json!("=1; DROP TABLE x"))
         .is_err());
 
     let rendered = archive::render_mdx("# Hi\n\n<script>alert(1)</script>").unwrap();
@@ -107,24 +112,25 @@ fn xlsx_import_keeps_types_values_and_formulas() {
     fs::write(&file, xlsx()).unwrap();
     let (book, notes) = excel::import_excel(&file, dir.path(), "Sample").unwrap();
     assert!(notes.is_empty(), "unexpected notes: {notes:?}");
-    let s = Store::open(dir.path(), &book.id).unwrap();
+    let s = Store::open(dir.path(), book.id()).unwrap();
     let sheets = s.list_sheets().unwrap();
     assert_eq!(sheets.len(), 1);
-    assert_eq!(sheets[0].name, "Data");
-    let fields = s.fields(&sheets[0].id).unwrap();
+    assert_eq!(*sheets[0].name(), "Data");
+    let fields = s.fields(sheets[0].id()).unwrap();
     assert_eq!(
-        fields.iter().map(|f| f.kind).collect::<Vec<_>>(),
+        fields.iter().map(Field::kind).collect::<Vec<_>>(),
         vec![FieldKind::Text, FieldKind::Number, FieldKind::Formula]
     );
-    let rows = s.rows(&sheets[0].id).unwrap();
-    assert_eq!(cell_text(&rows[0], &fields[0].column), "apple");
-    assert_eq!(cell_text(&rows[1], &fields[1].column), "6");
-    assert_eq!(cell_text(&rows[1], &fields[2].column), "10");
+    let rows = s.rows(sheets[0].id()).unwrap();
+    assert_eq!(cell_text(&rows[0], fields[0].column()), "apple");
+    assert_eq!(cell_text(&rows[1], fields[1].column()), "6");
+    assert_eq!(cell_text(&rows[1], fields[2].column()), "10");
 }
 
 fn push_u16(v: &mut Vec<u8>, n: u16) {
     v.extend_from_slice(&n.to_le_bytes());
 }
+
 fn record(id: u16, data: &[u8]) -> Vec<u8> {
     let mut v = Vec::new();
     push_u16(&mut v, id);
@@ -132,6 +138,7 @@ fn record(id: u16, data: &[u8]) -> Vec<u8> {
     v.extend_from_slice(data);
     v
 }
+
 fn biff_text(text: &str) -> Vec<u8> {
     let chars = text.encode_utf16().collect::<Vec<_>>();
     let mut v = Vec::new();
@@ -142,6 +149,7 @@ fn biff_text(text: &str) -> Vec<u8> {
     }
     v
 }
+
 fn label(row: u16, col: u16, text: &str) -> Vec<u8> {
     let mut v = Vec::new();
     push_u16(&mut v, row);
@@ -150,6 +158,7 @@ fn label(row: u16, col: u16, text: &str) -> Vec<u8> {
     v.extend(biff_text(text));
     record(0x0204, &v)
 }
+
 fn number(row: u16, col: u16, value: f64) -> Vec<u8> {
     let mut v = Vec::new();
     push_u16(&mut v, row);
@@ -242,13 +251,13 @@ fn xls_import_reads_biff8_cells() {
     let file = dir.path().join("old.xls");
     fs::write(&file, xls()).unwrap();
     let (book, _) = excel::import_excel(&file, dir.path(), "Old").unwrap();
-    let s = Store::open(dir.path(), &book.id).unwrap();
+    let s = Store::open(dir.path(), book.id()).unwrap();
     let sheets = s.list_sheets().unwrap();
-    assert_eq!(sheets[0].name, "Data");
-    let rows = s.rows(&sheets[0].id).unwrap();
-    let fields = s.fields(&sheets[0].id).unwrap();
-    assert_eq!(cell_text(&rows[0], &fields[0].column), "apple");
-    assert_eq!(cell_text(&rows[0], &fields[1].column), "7");
+    assert_eq!(*sheets[0].name(), "Data");
+    let rows = s.rows(sheets[0].id()).unwrap();
+    let fields = s.fields(sheets[0].id()).unwrap();
+    assert_eq!(cell_text(&rows[0], fields[0].column()), "apple");
+    assert_eq!(cell_text(&rows[0], fields[1].column()), "7");
 }
 
 fn tar_xz(members: &[(&str, Vec<u8>)]) -> Vec<u8> {
@@ -312,21 +321,21 @@ fn archive_members(path: &Path) -> Vec<(String, Vec<u8>)> {
 fn sheets_round_trip_keeps_data_and_mdx() {
     let dir = tempfile::tempdir().unwrap();
     let book = store::create_workbook(dir.path(), "Round").unwrap();
-    let mut s = Store::open(dir.path(), &book.id).unwrap();
+    let mut s = Store::open(dir.path(), book.id()).unwrap();
     let sheet = s.create_sheet("Data").unwrap();
-    let mdx = s.add_field(&sheet.id, "Note", FieldKind::Mdx).unwrap();
-    let qty = s.add_field(&sheet.id, "Qty", FieldKind::Number).unwrap();
+    let mdx = s.add_field(sheet.id(), "Note", FieldKind::Mdx).unwrap();
+    let qty = s.add_field(sheet.id(), "Qty", FieldKind::Number).unwrap();
     s.set_cell(
-        &sheet.id,
+        sheet.id(),
         2,
-        &mdx.id,
+        mdx.id(),
         &json!("# Hello\n\n<Callout type=\"tip\">Safe</Callout>"),
     )
     .unwrap();
-    s.set_cell(&sheet.id, 2, &qty.id, &json!(9)).unwrap();
+    s.set_cell(sheet.id(), 2, qty.id(), &json!(9)).unwrap();
 
     let out = dir.path().join("round.sheets");
-    archive::export_workbook(dir.path(), &book.id, &out).unwrap();
+    archive::export_workbook(dir.path(), book.id(), &out).unwrap();
     let members = archive_members(&out);
     assert_eq!(
         members.iter().map(|(n, _)| n.as_str()).collect::<Vec<_>>(),
@@ -335,14 +344,14 @@ fn sheets_round_trip_keeps_data_and_mdx() {
 
     let imported_dir = tempfile::tempdir().unwrap();
     let imported = archive::import_sheets(&out, imported_dir.path()).unwrap();
-    assert_eq!(imported.name, "Round");
-    let s = Store::open(imported_dir.path(), &imported.id).unwrap();
+    assert_eq!(*imported.name(), "Round");
+    let s = Store::open(imported_dir.path(), imported.id()).unwrap();
     let sheets = s.list_sheets().unwrap();
-    let rows = s.rows(&sheets[0].id).unwrap();
-    let fields = s.fields(&sheets[0].id).unwrap();
-    assert!(cell_text(&rows[0], &fields[0].column).contains("<Callout"));
-    assert_eq!(cell_text(&rows[0], &fields[1].column), "9");
-    let rendered = archive::render_mdx(&cell_text(&rows[0], &fields[0].column)).unwrap();
+    let rows = s.rows(sheets[0].id()).unwrap();
+    let fields = s.fields(sheets[0].id()).unwrap();
+    assert!(cell_text(&rows[0], fields[0].column()).contains("<Callout"));
+    assert_eq!(cell_text(&rows[0], fields[1].column()), "9");
+    let rendered = archive::render_mdx(&cell_text(&rows[0], fields[0].column())).unwrap();
     assert!(rendered["html"].as_str().unwrap().contains("Safe"));
 }
 
@@ -352,7 +361,7 @@ fn create_workbook_creates_cell_styles_table() {
     let book = store::create_workbook(dir.path(), "Schema").unwrap();
     // Deliberately no Store::open: that also creates cell_styles, which would
     // hide a missing CREATE TABLE in create_workbook itself.
-    let conn = Connection::open(dir.path().join(format!("{}.db", book.id))).unwrap();
+    let conn = Connection::open(dir.path().join(format!("{}.db", book.id()))).unwrap();
     let count: i64 = conn
         .query_row(
             "SELECT count(*) FROM sqlite_master WHERE type = 'table' AND name = 'cell_styles'",
@@ -367,83 +376,83 @@ fn create_workbook_creates_cell_styles_table() {
 fn styles_and_sheet_management_round_trip() {
     let dir = tempfile::tempdir().unwrap();
     let book = store::create_workbook(dir.path(), "Format").unwrap();
-    let mut s = Store::open(dir.path(), &book.id).unwrap();
+    let mut s = Store::open(dir.path(), book.id()).unwrap();
     let sheet = s.create_sheet("Data").unwrap();
-    let qty = s.add_field(&sheet.id, "Qty", FieldKind::Number).unwrap();
-    let note = s.add_field(&sheet.id, "Note", FieldKind::Text).unwrap();
-    s.set_cell(&sheet.id, 2, &qty.id, &json!(7)).unwrap();
-    s.set_cell(&sheet.id, 2, &note.id, &json!("a,b \"quoted\""))
+    let qty = s.add_field(sheet.id(), "Qty", FieldKind::Number).unwrap();
+    let note = s.add_field(sheet.id(), "Note", FieldKind::Text).unwrap();
+    s.set_cell(sheet.id(), 2, qty.id(), &json!(7)).unwrap();
+    s.set_cell(sheet.id(), 2, note.id(), &json!("a,b \"quoted\""))
         .unwrap();
 
     let style =
         json!({ "bold": true, "color": "#b42318", "align": "right", "numberFormat": "currency" });
     s.set_styles(
-        &sheet.id,
-        &json!({ "changes": [{ "row": 2, "field": qty.id, "style": style }] }),
+        sheet.id(),
+        &json!({ "changes": [{ "row": 2, "field": qty.id(), "style": style }] }),
     )
     .unwrap();
-    let rows = s.rows(&sheet.id).unwrap();
-    assert_eq!(rows[0]["cells"][&qty.column]["style"]["bold"], json!(true));
+    let rows = s.rows(sheet.id()).unwrap();
+    assert_eq!(rows[0]["cells"][qty.column()]["style"]["bold"], json!(true));
     assert_eq!(
-        rows[0]["cells"][&qty.column]["style"]["color"],
+        rows[0]["cells"][qty.column()]["style"]["color"],
         json!("#b42318")
     );
-    assert!(rows[0]["cells"][&note.column].get("style").is_none());
+    assert!(rows[0]["cells"][note.column()].get("style").is_none());
 
     // Bounded and validated: no CSS injection, no oversized batch.
     assert!(s
         .set_styles(
-            &sheet.id,
-            &json!({ "changes": [{ "row": 2, "field": qty.id, "style": { "color": "url(x)" } }] })
+            sheet.id(),
+            &json!({ "changes": [{ "row": 2, "field": qty.id(), "style": { "color": "url(x)" } }] })
         )
         .is_err());
     assert!(s
         .set_styles(
-            &sheet.id,
-            &json!({ "changes": (0..501).map(|n| json!({ "row": n + 1, "field": qty.id, "style": null })).collect::<Vec<_>>() })
+            sheet.id(),
+            &json!({ "changes": (0..501).map(|n| json!({ "row": n + 1, "field": qty.id(), "style": null })).collect::<Vec<_>>() })
         )
         .is_err());
 
     // Freeze flags are additive metadata in sheets_meta.
-    s.set_frozen(&sheet.id, Some(true), Some(false)).unwrap();
-    assert_eq!(s.frozen(&sheet.id).unwrap(), (true, false));
+    s.set_frozen(sheet.id(), Some(true), Some(false)).unwrap();
+    assert_eq!(s.frozen(sheet.id()).unwrap(), (true, false));
 
     // Renames and deletes keep the generated columns and their data intact.
-    s.rename_sheet(&sheet.id, "Renamed").unwrap();
-    s.rename_field(&sheet.id, &qty.id, "Amount").unwrap();
-    let fields = s.fields(&sheet.id).unwrap();
-    assert_eq!(fields[0].name, "Amount");
+    s.rename_sheet(sheet.id(), "Renamed").unwrap();
+    s.rename_field(sheet.id(), qty.id(), "Amount").unwrap();
+    let fields = s.fields(sheet.id()).unwrap();
+    assert_eq!(*fields[0].name(), "Amount");
     assert_eq!(
-        cell_text(&s.rows(&sheet.id).unwrap()[0], &fields[0].column),
+        cell_text(&s.rows(sheet.id()).unwrap()[0], fields[0].column()),
         "7"
     );
 
-    let csv = s.csv(&sheet.id).unwrap();
+    let csv = s.csv(sheet.id()).unwrap();
     assert!(csv.starts_with("Amount,Note\n"));
     assert!(csv.contains("\"a,b \"\"quoted\"\"\""));
 
     let other = s.create_sheet("Other").unwrap();
-    s.remove_sheet(&other.id).unwrap();
-    assert!(s.remove_sheet(&sheet.id).is_err());
-    s.remove_field(&sheet.id, &note.id).unwrap();
-    assert!(s.remove_field(&sheet.id, &qty.id).is_err());
+    s.remove_sheet(other.id()).unwrap();
+    assert!(s.remove_sheet(sheet.id()).is_err());
+    s.remove_field(sheet.id(), note.id()).unwrap();
+    assert!(s.remove_field(sheet.id(), qty.id()).is_err());
 
     // The style lives in workbook.db, so a .sheets round trip carries it.
     s.set_styles(
-        &sheet.id,
-        &json!({ "changes": [{ "row": 2, "field": qty.id, "style": style }] }),
+        sheet.id(),
+        &json!({ "changes": [{ "row": 2, "field": qty.id(), "style": style }] }),
     )
     .unwrap();
     let out = dir.path().join("styled.sheets");
-    archive::export_workbook(dir.path(), &book.id, &out).unwrap();
+    archive::export_workbook(dir.path(), book.id(), &out).unwrap();
     let imported_dir = tempfile::tempdir().unwrap();
     let imported = archive::import_sheets(&out, imported_dir.path()).unwrap();
-    let restored = Store::open(imported_dir.path(), &imported.id).unwrap();
+    let restored = Store::open(imported_dir.path(), imported.id()).unwrap();
     let sheets = restored.list_sheets().unwrap();
-    let restored_fields = restored.fields(&sheets[0].id).unwrap();
-    assert_eq!(restored.frozen(&sheets[0].id).unwrap(), (true, false));
+    let restored_fields = restored.fields(sheets[0].id()).unwrap();
+    assert_eq!(restored.frozen(sheets[0].id()).unwrap(), (true, false));
     assert_eq!(
-        restored.rows(&sheets[0].id).unwrap()[0]["cells"][&restored_fields[0].column]["style"]
+        restored.rows(sheets[0].id()).unwrap()[0]["cells"][restored_fields[0].column()]["style"]
             ["bold"],
         json!(true)
     );
@@ -453,26 +462,26 @@ fn styles_and_sheet_management_round_trip() {
 fn null_style_clears_a_cell_style() {
     let dir = tempfile::tempdir().unwrap();
     let book = store::create_workbook(dir.path(), "Clear").unwrap();
-    let mut s = Store::open(dir.path(), &book.id).unwrap();
+    let mut s = Store::open(dir.path(), book.id()).unwrap();
     let sheet = s.create_sheet("Data").unwrap();
-    let qty = s.add_field(&sheet.id, "Qty", FieldKind::Number).unwrap();
-    s.set_cell(&sheet.id, 2, &qty.id, &json!(7)).unwrap();
+    let qty = s.add_field(sheet.id(), "Qty", FieldKind::Number).unwrap();
+    s.set_cell(sheet.id(), 2, qty.id(), &json!(7)).unwrap();
     s.set_styles(
-        &sheet.id,
-        &json!({ "changes": [{ "row": 2, "field": qty.id, "style": { "bold": true } }] }),
+        sheet.id(),
+        &json!({ "changes": [{ "row": 2, "field": qty.id(), "style": { "bold": true } }] }),
     )
     .unwrap();
     assert_eq!(
-        s.rows(&sheet.id).unwrap()[0]["cells"][&qty.column]["style"]["bold"],
+        s.rows(sheet.id()).unwrap()[0]["cells"][qty.column()]["style"]["bold"],
         json!(true)
     );
 
     s.set_styles(
-        &sheet.id,
-        &json!({ "changes": [{ "row": 2, "field": qty.id, "style": null }] }),
+        sheet.id(),
+        &json!({ "changes": [{ "row": 2, "field": qty.id(), "style": null }] }),
     )
     .unwrap();
-    assert!(s.rows(&sheet.id).unwrap()[0]["cells"][&qty.column]
+    assert!(s.rows(sheet.id()).unwrap()[0]["cells"][qty.column()]
         .get("style")
         .is_none());
 }
@@ -481,15 +490,16 @@ fn null_style_clears_a_cell_style() {
 fn style_batch_is_atomic() {
     let dir = tempfile::tempdir().unwrap();
     let book = store::create_workbook(dir.path(), "Atomic").unwrap();
-    let mut s = Store::open(dir.path(), &book.id).unwrap();
+    let mut s = Store::open(dir.path(), book.id()).unwrap();
     let sheet = s.create_sheet("Data").unwrap();
-    let qty = s.add_field(&sheet.id, "Qty", FieldKind::Number).unwrap();
-    let note = s.add_field(&sheet.id, "Note", FieldKind::Text).unwrap();
-    s.set_cell(&sheet.id, 2, &qty.id, &json!(7)).unwrap();
-    s.set_cell(&sheet.id, 2, &note.id, &json!("kept")).unwrap();
+    let qty = s.add_field(sheet.id(), "Qty", FieldKind::Number).unwrap();
+    let note = s.add_field(sheet.id(), "Note", FieldKind::Text).unwrap();
+    s.set_cell(sheet.id(), 2, qty.id(), &json!(7)).unwrap();
+    s.set_cell(sheet.id(), 2, note.id(), &json!("kept"))
+        .unwrap();
     s.set_styles(
-        &sheet.id,
-        &json!({ "changes": [{ "row": 2, "field": qty.id, "style": { "bold": true } }] }),
+        sheet.id(),
+        &json!({ "changes": [{ "row": 2, "field": qty.id(), "style": { "bold": true } }] }),
     )
     .unwrap();
 
@@ -497,26 +507,26 @@ fn style_batch_is_atomic() {
     // second is rejected. Neither may be written.
     assert!(s
         .set_styles(
-            &sheet.id,
+            sheet.id(),
             &json!({ "changes": [
-                { "row": 2, "field": qty.id, "style": { "bold": false } },
-                { "row": 2, "field": note.id, "style": { "numberFormat": "bogus" } },
+                { "row": 2, "field": qty.id(), "style": { "bold": false } },
+                { "row": 2, "field": note.id(), "style": { "numberFormat": "bogus" } },
             ] }),
         )
         .is_err());
-    let rows = s.rows(&sheet.id).unwrap();
-    assert_eq!(rows[0]["cells"][&qty.column]["style"]["bold"], json!(true));
-    assert!(rows[0]["cells"][&note.column].get("style").is_none());
+    let rows = s.rows(sheet.id()).unwrap();
+    assert_eq!(rows[0]["cells"][qty.column()]["style"]["bold"], json!(true));
+    assert!(rows[0]["cells"][note.column()].get("style").is_none());
 }
 
 #[test]
 fn style_allowlist_rejects_unknown_and_out_of_range_values() {
     let dir = tempfile::tempdir().unwrap();
     let book = store::create_workbook(dir.path(), "Bounds").unwrap();
-    let mut s = Store::open(dir.path(), &book.id).unwrap();
+    let mut s = Store::open(dir.path(), book.id()).unwrap();
     let sheet = s.create_sheet("Data").unwrap();
-    let qty = s.add_field(&sheet.id, "Qty", FieldKind::Number).unwrap();
-    s.set_cell(&sheet.id, 2, &qty.id, &json!(7)).unwrap();
+    let qty = s.add_field(sheet.id(), "Qty", FieldKind::Number).unwrap();
+    s.set_cell(sheet.id(), 2, qty.id(), &json!(7)).unwrap();
 
     for style in [
         json!({ "css": "color:red" }),           // unknown property
@@ -525,14 +535,14 @@ fn style_allowlist_rejects_unknown_and_out_of_range_values() {
     ] {
         assert!(
             s.set_styles(
-                &sheet.id,
-                &json!({ "changes": [{ "row": 2, "field": qty.id, "style": style }] }),
+                sheet.id(),
+                &json!({ "changes": [{ "row": 2, "field": qty.id(), "style": style }] }),
             )
             .is_err(),
             "style was accepted: {style}"
         );
     }
-    assert!(s.rows(&sheet.id).unwrap()[0]["cells"][&qty.column]
+    assert!(s.rows(sheet.id()).unwrap()[0]["cells"][qty.column()]
         .get("style")
         .is_none());
 }
@@ -541,88 +551,95 @@ fn style_allowlist_rejects_unknown_and_out_of_range_values() {
 fn charts_follow_rows_and_survive_an_archive_round_trip() {
     let dir = tempfile::tempdir().unwrap();
     let book = store::create_workbook(dir.path(), "Charts").unwrap();
-    let mut s = Store::open(dir.path(), &book.id).unwrap();
+    let mut s = Store::open(dir.path(), book.id()).unwrap();
     let sheet = s.create_sheet("Data").unwrap();
-    let label = s.add_field(&sheet.id, "Item", FieldKind::Text).unwrap();
-    let qty = s.add_field(&sheet.id, "Qty", FieldKind::Number).unwrap();
+    let label = s.add_field(sheet.id(), "Item", FieldKind::Text).unwrap();
+    let qty = s.add_field(sheet.id(), "Qty", FieldKind::Number).unwrap();
     let double = s
-        .add_field(&sheet.id, "Double", FieldKind::Formula)
+        .add_field(sheet.id(), "Double", FieldKind::Formula)
         .unwrap();
-    s.set_cell(&sheet.id, 2, &label.id, &json!("apple"))
+    s.set_cell(sheet.id(), 2, label.id(), &json!("apple"))
         .unwrap();
-    s.set_cell(&sheet.id, 2, &qty.id, &json!(4)).unwrap();
-    s.set_cell(&sheet.id, 3, &label.id, &json!("pear")).unwrap();
-    s.set_cell(&sheet.id, 3, &qty.id, &json!(2)).unwrap();
+    s.set_cell(sheet.id(), 2, qty.id(), &json!(4)).unwrap();
+    s.set_cell(sheet.id(), 3, label.id(), &json!("pear"))
+        .unwrap();
+    s.set_cell(sheet.id(), 3, qty.id(), &json!(2)).unwrap();
 
     let chart = s
         .set_chart(
-            &sheet.id,
+            sheet.id(),
             &json!({
                 "type": "bar",
                 "title": "Qty by item",
-                "range": { "startRow": 2, "endRow": 3, "fields": [label.id, qty.id, double.id] },
+                "range": { "startRow": 2, "endRow": 3, "fields": [label.id(), qty.id(), double.id()] },
             }),
         )
         .unwrap();
     assert_eq!(chart["id"].as_str().unwrap().len(), 16);
-    let charts = s.charts(&sheet.id).unwrap();
+    let charts = s.charts(sheet.id()).unwrap();
     assert_eq!(charts.len(), 1);
     assert_eq!(charts[0]["type"], json!("bar"));
-    assert_eq!(charts[0]["range"]["fields"][1], json!(qty.id));
+    assert_eq!(charts[0]["range"]["fields"][1], json!(qty.id()));
 
     // The same allowlist discipline as styles: a request cannot smuggle a
     // type, a field id or a range that would point outside the sheet.
     assert!(s
         .set_chart(
-            &sheet.id,
-            &json!({ "type": "scatter", "range": { "startRow": 2, "endRow": 3, "fields": [qty.id] } })
+            sheet.id(),
+            &json!({ "type": "scatter", "range": { "startRow": 2, "endRow": 3, "fields": [qty.id()] } })
         )
         .is_err());
     assert!(s
         .set_chart(
-            &sheet.id,
+            sheet.id(),
             &json!({ "type": "pie", "range": { "startRow": 2, "endRow": 3, "fields": ["deadbeefdeadbeef"] } })
         )
         .is_err());
     assert!(s
         .set_chart(
-            &sheet.id,
-            &json!({ "type": "line", "range": { "startRow": 9, "endRow": 2, "fields": [qty.id] } })
+            sheet.id(),
+            &json!({ "type": "line", "range": { "startRow": 9, "endRow": 2, "fields": [qty.id()] } })
         )
         .is_err());
     assert!(s
         .set_chart(
-            &sheet.id,
-            &json!({ "type": "bar", "range": { "startRow": 2, "endRow": 3, "fields": [qty.id, qty.id] } })
+            sheet.id(),
+            &json!({ "type": "bar", "range": { "startRow": 2, "endRow": 3, "fields": [qty.id(), qty.id()] } })
         )
         .is_err());
 
     // A row insert moves the window; deleting its last row shrinks it.
-    s.shift_row(&sheet.id, 2, true).unwrap();
+    s.shift_row(sheet.id(), 2, true).unwrap();
     assert_eq!(
-        s.charts(&sheet.id).unwrap()[0]["range"]["startRow"],
+        s.charts(sheet.id()).unwrap()[0]["range"]["startRow"],
         json!(3)
     );
-    assert_eq!(s.charts(&sheet.id).unwrap()[0]["range"]["endRow"], json!(4));
-    s.shift_row(&sheet.id, 4, false).unwrap();
-    assert_eq!(s.charts(&sheet.id).unwrap()[0]["range"]["endRow"], json!(3));
+    assert_eq!(
+        s.charts(sheet.id()).unwrap()[0]["range"]["endRow"],
+        json!(4)
+    );
+    s.shift_row(sheet.id(), 4, false).unwrap();
+    assert_eq!(
+        s.charts(sheet.id()).unwrap()[0]["range"]["endRow"],
+        json!(3)
+    );
 
     // A chart pointing at a deleted column goes with it.
-    s.remove_field(&sheet.id, &double.id).unwrap();
-    assert_eq!(s.charts(&sheet.id).unwrap(), [] as [serde_json::Value; 0]);
+    s.remove_field(sheet.id(), double.id()).unwrap();
+    assert_eq!(s.charts(sheet.id()).unwrap(), [] as [serde_json::Value; 0]);
 
     let chart = s
         .set_chart(
-            &sheet.id,
+            sheet.id(),
             &json!({
                 "type": "pie",
                 "title": "Qty",
-                "range": { "startRow": 2, "endRow": 3, "fields": [label.id, qty.id] },
+                "range": { "startRow": 2, "endRow": 3, "fields": [label.id(), qty.id()] },
             }),
         )
         .unwrap();
     let out = dir.path().join("charts.sheets");
-    archive::export_workbook(dir.path(), &book.id, &out).unwrap();
+    archive::export_workbook(dir.path(), book.id(), &out).unwrap();
     let members = archive_members(&out);
     assert_eq!(
         members.iter().map(|(n, _)| n.as_str()).collect::<Vec<_>>(),
@@ -630,134 +647,44 @@ fn charts_follow_rows_and_survive_an_archive_round_trip() {
     );
     let imported_dir = tempfile::tempdir().unwrap();
     let imported = archive::import_sheets(&out, imported_dir.path()).unwrap();
-    let restored = Store::open(imported_dir.path(), &imported.id).unwrap();
+    let restored = Store::open(imported_dir.path(), imported.id()).unwrap();
     let restored_sheets = restored.list_sheets().unwrap();
-    let restored_charts = restored.charts(&restored_sheets[0].id).unwrap();
+    let restored_charts = restored.charts(restored_sheets[0].id()).unwrap();
     assert_eq!(restored_charts.len(), 1);
     assert_eq!(restored_charts[0]["id"], chart["id"]);
     assert_eq!(restored_charts[0]["type"], json!("pie"));
     assert_eq!(restored_charts[0]["title"], json!("Qty"));
-    assert_eq!(restored_charts[0]["range"]["fields"][0], json!(label.id));
+    assert_eq!(restored_charts[0]["range"]["fields"][0], json!(label.id()));
 
-    s.remove_chart(&sheet.id, chart["id"].as_str().unwrap())
+    s.remove_chart(sheet.id(), chart["id"].as_str().unwrap())
         .unwrap();
-    assert_eq!(s.charts(&sheet.id).unwrap(), [] as [serde_json::Value; 0]);
-}
-
-#[test]
-fn hostile_archives_are_refused() {
-    let dir = tempfile::tempdir().unwrap();
-    let good = {
-        let book = store::create_workbook(dir.path(), "Good").unwrap();
-        let mut s = Store::open(dir.path(), &book.id).unwrap();
-        let sheet = s.create_sheet("Data").unwrap();
-        s.add_field(&sheet.id, "Text", FieldKind::Text).unwrap();
-        book.id
-    };
-    let out = dir.path().join("good.sheets");
-    archive::export_workbook(dir.path(), &good, &out).unwrap();
-    let members = archive_members(&out);
-    let member = |name: &str| {
-        let found = members.iter().find(|(n, _)| n == name).unwrap();
-        found.1.clone()
-    };
-    let db = member("workbook.db");
-    let manifest = member("manifest.json");
-    let doc = member("document.mdx");
-    let other = dir.path().join("other.sqlite");
-    let conn = rusqlite::Connection::open(&other).unwrap();
-    conn.execute_batch("CREATE TABLE notes (note TEXT)")
-        .unwrap();
-    drop(conn);
-    let path = dir.path().join("attack.sheets");
-
-    let cases: Vec<Vec<(&str, Vec<u8>)>> = vec![
-        // Absolute and parent paths, even when the other members are valid.
-        vec![
-            ("manifest.json", manifest.clone()),
-            ("/etc/passwd", b"owned".to_vec()),
-            ("workbook.db", db.clone()),
-            ("document.mdx", doc.clone()),
-        ],
-        vec![
-            ("manifest.json", manifest.clone()),
-            ("../escape", b"owned".to_vec()),
-            ("workbook.db", db.clone()),
-            ("document.mdx", doc.clone()),
-        ],
-        // A directory/symlink instead of a regular file.
-        vec![
-            ("manifest.json", manifest.clone()),
-            ("workbook.db", db.clone()),
-            ("document.mdx", doc.clone()),
-            ("extra", Vec::new()),
-        ],
-        // A file that is not a SQLite database.
-        vec![
-            ("manifest.json", manifest.clone()),
-            ("workbook.db", b"not a database at all".to_vec()),
-            ("document.mdx", doc.clone()),
-        ],
-        // A healthy database of another program.
-        vec![
-            ("manifest.json", manifest.clone()),
-            ("workbook.db", fs::read(&other).unwrap()),
-            ("document.mdx", doc.clone()),
-        ],
-        // An unsupported format version.
-        vec![
-            (
-                "manifest.json",
-                br#"{"format":"other","version":9,"name":"x","sheets":[]}"#.to_vec(),
-            ),
-            ("workbook.db", db.clone()),
-            ("document.mdx", doc.clone()),
-        ],
-    ];
-    for (i, members) in cases.into_iter().enumerate() {
-        let bytes = tar_xz(&members);
-        fs::write(&path, &bytes).unwrap();
-        let target = tempfile::tempdir().unwrap();
-        assert!(
-            archive::import_sheets(&path, target.path()).is_err(),
-            "hostile archive {i} was accepted"
-        );
-        assert_eq!(
-            fs::read_dir(target.path()).unwrap().count(),
-            0,
-            "hostile archive {i} wrote a file"
-        );
-    }
-
-    // A decompressed bomb is stopped before the whole archive is held.
-    let bomb = tar_xz(&[("workbook.db", vec![7u8; 2048])]);
-    fs::write(&path, &bomb).unwrap();
-    let target = tempfile::tempdir().unwrap();
-    assert!(archive::import_sheets(&path, target.path()).is_err());
+    assert_eq!(s.charts(sheet.id()).unwrap(), [] as [serde_json::Value; 0]);
 }
 
 /// A workbook with awkward text, a number, a computed value and two sheets
 /// whose names collide once case and illegal characters are ignored.
 fn export_fixture(root: &Path) -> String {
     let book = store::create_workbook(root, "Export").unwrap();
-    let mut s = Store::open(root, &book.id).unwrap();
+    let mut s = Store::open(root, book.id()).unwrap();
     let data = s.create_sheet("Data").unwrap();
-    let text = s.add_field(&data.id, "Item", FieldKind::Text).unwrap();
-    let qty = s.add_field(&data.id, "Qty", FieldKind::Number).unwrap();
-    let double = s.add_field(&data.id, "Double", FieldKind::Formula).unwrap();
-    s.set_cell(&data.id, 2, &text.id, &json!("<a & \"b\">"))
+    let text = s.add_field(data.id(), "Item", FieldKind::Text).unwrap();
+    let qty = s.add_field(data.id(), "Qty", FieldKind::Number).unwrap();
+    let double = s
+        .add_field(data.id(), "Double", FieldKind::Formula)
         .unwrap();
-    s.set_cell(&data.id, 2, &qty.id, &json!(4)).unwrap();
-    s.set_cell(&data.id, 2, &double.id, &json!("=Qty*2"))
+    s.set_cell(data.id(), 2, text.id(), &json!("<a & \"b\">"))
         .unwrap();
-    s.set_cell(&data.id, 3, &text.id, &json!("Žltý kôň\nsecond line"))
+    s.set_cell(data.id(), 2, qty.id(), &json!(4)).unwrap();
+    s.set_cell(data.id(), 2, double.id(), &json!("=Qty*2"))
         .unwrap();
-    s.set_cell(&data.id, 3, &qty.id, &json!(2.5)).unwrap();
+    s.set_cell(data.id(), 3, text.id(), &json!("Žltý kôň\nsecond line"))
+        .unwrap();
+    s.set_cell(data.id(), 3, qty.id(), &json!(2.5)).unwrap();
     let twin = s.create_sheet("data").unwrap();
-    s.add_field(&twin.id, "A/B", FieldKind::Text).unwrap();
+    s.add_field(twin.id(), "A/B", FieldKind::Text).unwrap();
     let odd = s.create_sheet("Q1: [plan]?").unwrap();
-    s.add_field(&odd.id, "X", FieldKind::Text).unwrap();
-    book.id
+    s.add_field(odd.id(), "X", FieldKind::Text).unwrap();
+    book.into_id()
 }
 
 fn zip_names(bytes: &[u8]) -> Vec<String> {
@@ -804,24 +731,24 @@ fn xlsx_export_reads_back_through_the_importer() {
     let file = dir.path().join("back.xlsx");
     fs::write(&file, &bytes).unwrap();
     let (book, _) = excel::import_excel(&file, dir.path(), "Back").unwrap();
-    let s = Store::open(dir.path(), &book.id).unwrap();
+    let s = Store::open(dir.path(), book.id()).unwrap();
     let sheets = s.list_sheets().unwrap();
-    let names: Vec<&str> = sheets.iter().map(|x| x.name.as_str()).collect();
+    let names: Vec<&str> = sheets.iter().map(|x| x.name().as_str()).collect();
     assert_eq!(names, vec!["Data", "data 2", "Q1_ _plan__"]);
-    let fields = s.fields(&sheets[0].id).unwrap();
+    let fields = s.fields(sheets[0].id()).unwrap();
     assert_eq!(
-        fields.iter().map(|f| f.name.as_str()).collect::<Vec<_>>(),
+        fields.iter().map(|f| f.name().as_str()).collect::<Vec<_>>(),
         vec!["Item", "Qty", "Double"]
     );
-    let rows = s.rows(&sheets[0].id).unwrap();
-    assert_eq!(cell_text(&rows[0], &fields[0].column), "<a & \"b\">");
-    assert_eq!(cell_text(&rows[0], &fields[1].column), "4");
-    assert_eq!(cell_text(&rows[0], &fields[2].column), "8");
+    let rows = s.rows(sheets[0].id()).unwrap();
+    assert_eq!(cell_text(&rows[0], fields[0].column()), "<a & \"b\">");
+    assert_eq!(cell_text(&rows[0], fields[1].column()), "4");
+    assert_eq!(cell_text(&rows[0], fields[2].column()), "8");
     assert_eq!(
-        cell_text(&rows[1], &fields[0].column),
+        cell_text(&rows[1], fields[0].column()),
         "Žltý kôň\nsecond line"
     );
-    assert_eq!(cell_text(&rows[1], &fields[1].column), "2.5");
+    assert_eq!(cell_text(&rows[1], fields[1].column()), "2.5");
 }
 
 #[test]

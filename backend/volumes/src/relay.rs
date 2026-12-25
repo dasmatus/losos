@@ -20,7 +20,9 @@ use crate::timer::Timer;
 pub struct Framed;
 
 /// Every box's copies, behind the socket of this box's hivemind.
-pub struct Hivemind(pub PathBuf);
+#[derive(losos_fields::Fields)]
+#[fields(names(value), new)]
+pub struct Hivemind(PathBuf);
 
 /// One box's copies, reached through hivemind.
 pub struct Relay {

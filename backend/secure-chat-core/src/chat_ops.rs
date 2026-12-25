@@ -19,7 +19,7 @@ impl<Wire: Transport, Kept: Users> Bridge<Wire, Kept> {
         let user_id = self.active_user(person, shown_name)?;
         let resp = self.user_cmd(user_id, &format!("/_connect {user_id}"), &["invitation"])?;
         resp.get("connLinkInvitation")
-            .and_then(|conn| Reply(conn).conn_link())
+            .and_then(|conn| Reply::new(conn).conn_link())
             .ok_or_else(|| Error::SimpleX("no invitation link".into()))
     }
 
@@ -32,7 +32,7 @@ impl<Wire: Transport, Kept: Users> Bridge<Wire, Kept> {
         let user_id = self.active_user(person, shown_name)?;
         self.user_cmd(
             user_id,
-            &format!("/connect {}", link.0),
+            &format!("/connect {}", link.value()),
             &["sentConfirmation", "contactAlreadyExists", "sentInvitation"],
         )?;
         Ok(())
@@ -49,7 +49,7 @@ impl<Wire: Transport, Kept: Users> Bridge<Wire, Kept> {
         shown_name: &str,
         page: Page,
     ) -> Result<Vec<Message>, Error> {
-        let Page { chat, after } = page;
+        let (chat, after) = page.into_parts();
         let user_id = self.active_user(person, shown_name)?;
         let count = Limit::MessagesPerPage.most();
         let pagination = match after {
@@ -70,13 +70,13 @@ impl<Wire: Transport, Kept: Users> Bridge<Wire, Kept> {
             .ok_or_else(|| Error::SimpleX("no chat items in answer".into()))?;
         let mut messages: Vec<Message> = items
             .iter()
-            .filter_map(|item| Reply(item).message())
+            .filter_map(|item| Reply::new(item).message())
             .collect();
         if matches!(chat, ChatRef::Contact(_)) {
-            let contact_name = Reply(chat_resp).contact_name();
+            let contact_name = Reply::new(chat_resp).contact_name();
             for message in &mut messages {
-                if !message.mine && message.from.is_empty() {
-                    message.from.clone_from(&contact_name);
+                if !message.mine() && message.from().is_empty() {
+                    message.from_mut().clone_from(&contact_name);
                 }
             }
         }
@@ -93,7 +93,7 @@ impl<Wire: Transport, Kept: Users> Bridge<Wire, Kept> {
         shown_name: &str,
         message: Outgoing<'_>,
     ) -> Result<Message, Error> {
-        let Outgoing { chat, text } = message;
+        let (chat, text) = message.into_parts();
         let user_id = self.active_user(person, shown_name)?;
         let payload = serde_json::to_string(&json!([{
             "msgContent": { "type": "text", "text": text },
@@ -110,7 +110,7 @@ impl<Wire: Transport, Kept: Users> Bridge<Wire, Kept> {
             .ok_or_else(|| Error::SimpleX("no chat items in answer".into()))?;
         chat_items
             .iter()
-            .find_map(|item| Reply(item).sent_message())
+            .find_map(|item| Reply::new(item).sent_message())
             .ok_or_else(|| Error::SimpleX("no message in answer".into()))
     }
 }

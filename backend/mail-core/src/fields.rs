@@ -8,8 +8,9 @@ use alloc::{
 use serde_json::Value;
 
 /// A JSON value whose members are read by name.
-#[derive(Clone, Copy)]
-pub(crate) struct Fields<'doc>(pub(crate) &'doc Value);
+#[derive(Clone, Copy, losos_fields::Fields)]
+#[fields(names(value), new)]
+pub(crate) struct Fields<'doc>(&'doc Value);
 
 impl<'doc> Fields<'doc> {
     pub(crate) fn text(self, key: &str) -> Option<&'doc str> {

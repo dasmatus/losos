@@ -13,7 +13,10 @@ fn a_section_is_measured_as_its_name_and_then_its_contents() {
     let expected = Pcr::default()
         .extend(&Sha256::digest(b".linux\0"))
         .extend(&Sha256::digest(b"kernel"));
-    assert_eq!(UnifiedKernel(&tiny_pe(b"kernel")).pcr11(), Ok(expected.0));
+    assert_eq!(
+        UnifiedKernel(&tiny_pe(b"kernel")).pcr11(),
+        Ok(expected.value())
+    );
 }
 
 /// Compared with `systemd-measure calculate` on a ukify-built image by

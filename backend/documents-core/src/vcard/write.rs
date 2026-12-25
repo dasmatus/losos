@@ -37,11 +37,13 @@ impl Version {
 
 /// One contact to write: the contact, its `UID`, its last change in
 /// milliseconds, and its photo as JPEG.
+#[derive(Clone, Copy, losos_fields::Fields)]
+#[fields(copy(photo), with(photo), build)]
 pub struct Out<'a> {
-    pub contact: &'a Contact,
-    pub uid: &'a str,
-    pub updated_ms: i64,
-    pub photo: Option<&'a [u8]>,
+    contact: &'a Contact,
+    uid: &'a str,
+    updated_ms: i64,
+    photo: Option<&'a [u8]>,
 }
 
 impl Out<'_> {
@@ -51,7 +53,7 @@ impl Out<'_> {
         let mut out = String::new();
         for card in cards {
             for line in card.lines(version) {
-                Text(&line).fold(&mut out);
+                Text::new(&line).fold(&mut out);
             }
         }
         out
@@ -83,97 +85,108 @@ impl Out<'_> {
     /// Who the contact is: the names, the organisation and the title.
     fn who(&self, lines: &mut Vec<String>) {
         let contact = self.contact;
-        lines.push(format!("FN:{}", Text(&contact.name).escape()));
-        let name = &contact.n;
+        lines.push(format!("FN:{}", Text::new(contact.name()).escape()));
+        let name = contact.n();
         lines.push(format!(
             "N:{};{};{};{};{}",
-            Text(&name.family).escape(),
-            Text(&name.given).escape(),
-            Text(&name.additional).escape(),
-            Text(&name.prefix).escape(),
-            Text(&name.suffix).escape()
+            Text::new(name.family()).escape(),
+            Text::new(name.given()).escape(),
+            Text::new(name.additional()).escape(),
+            Text::new(name.prefix()).escape(),
+            Text::new(name.suffix()).escape()
         ));
-        if !contact.nickname.is_empty() {
-            lines.push(format!("NICKNAME:{}", Text(&contact.nickname).escape()));
+        if !contact.nickname().is_empty() {
+            lines.push(format!(
+                "NICKNAME:{}",
+                Text::new(contact.nickname()).escape()
+            ));
         }
-        if !contact.org.is_empty() {
-            lines.push(format!("ORG:{}", Text(&contact.org).escape()));
+        if !contact.org().is_empty() {
+            lines.push(format!("ORG:{}", Text::new(contact.org()).escape()));
         }
-        if !contact.title.is_empty() {
-            lines.push(format!("TITLE:{}", Text(&contact.title).escape()));
+        if !contact.title().is_empty() {
+            lines.push(format!("TITLE:{}", Text::new(contact.title()).escape()));
         }
     }
 
     /// How to reach the contact: mail, phones, addresses and pages.
     fn reach(&self, version: Version, lines: &mut Vec<String>) {
         let contact = self.contact;
-        for email in &contact.emails {
+        for email in contact.emails() {
             let kind = match version {
                 Version::V3 => format!(
                     ";TYPE=INTERNET{}",
-                    version.type_of(&email.label).replacen(";TYPE=", ",", 1)
+                    version.type_of(email.label()).replacen(";TYPE=", ",", 1)
                 ),
-                Version::V4 => version.type_of(&email.label),
+                Version::V4 => version.type_of(email.label()),
             };
-            lines.push(format!("EMAIL{kind}:{}", Text(&email.value).escape()));
+            lines.push(format!("EMAIL{kind}:{}", Text::new(email.value()).escape()));
         }
-        for phone in &contact.phones {
-            let kind = version.type_of(&phone.label);
-            lines.push(format!("TEL{kind}:{}", Text(&phone.value).escape()));
+        for phone in contact.phones() {
+            let kind = version.type_of(phone.label());
+            lines.push(format!("TEL{kind}:{}", Text::new(phone.value()).escape()));
         }
-        for address in &contact.addresses {
-            let mut street = address.street.splitn(2, '\n');
+        for address in contact.addresses() {
+            let mut street = address.street().splitn(2, '\n');
             let (first, second) = (street.next().unwrap_or(""), street.next().unwrap_or(""));
             lines.push(format!(
                 "ADR{}:;{};{};{};{};{};{}",
-                version.type_of(&address.label),
-                Text(second).escape(),
-                Text(first).escape(),
-                Text(&address.locality).escape(),
-                Text(&address.region).escape(),
-                Text(&address.code).escape(),
-                Text(&address.country).escape()
+                version.type_of(address.label()),
+                Text::new(second).escape(),
+                Text::new(first).escape(),
+                Text::new(address.locality()).escape(),
+                Text::new(address.region()).escape(),
+                Text::new(address.code()).escape(),
+                Text::new(address.country()).escape()
             ));
         }
-        for url in &contact.urls {
-            lines.push(format!("URL{}:{}", version.type_of(&url.label), url.value));
+        for url in contact.urls() {
+            lines.push(format!(
+                "URL{}:{}",
+                version.type_of(url.label()),
+                url.value()
+            ));
         }
     }
 
     /// The rest: tags, birthday, Matrix, mesh, note and picture.
     fn more(&self, version: Version, lines: &mut Vec<String>) {
         let contact = self.contact;
-        if !contact.tags.is_empty() {
-            let tags: Vec<String> = contact.tags.iter().map(|tag| Text(tag).escape()).collect();
+        if !contact.tags().is_empty() {
+            let tags: Vec<String> = contact
+                .tags()
+                .iter()
+                .map(|tag| Text::new(tag).escape())
+                .collect();
             lines.push(format!("CATEGORIES:{}", tags.join(",")));
         }
-        if !contact.birthday.is_empty() {
-            let birthday = match (version, contact.birthday.strip_prefix("--")) {
+        if !contact.birthday().is_empty() {
+            let birthday = match (version, contact.birthday().strip_prefix("--")) {
                 // 3.0 has no year-less date: leave it out rather than
                 // write one a phone reads as the year 0.
                 (Version::V3, Some(_)) => String::new(),
                 (Version::V4, Some(md)) => format!("--{}", md.replace('-', "")),
-                (_, None) => contact.birthday.clone(),
+                (_, None) => contact.birthday().clone(),
             };
             if !birthday.is_empty() {
                 lines.push(format!("BDAY:{birthday}"));
             }
         }
-        if !contact.matrix.is_empty() {
-            let uri = format!("matrix:u/{}", contact.matrix.trim_start_matches('@'));
+        if !contact.matrix().is_empty() {
+            let uri = format!("matrix:u/{}", contact.matrix().trim_start_matches('@'));
             match version {
                 Version::V4 => lines.push(format!("IMPP;PREF=1:{uri}")),
                 Version::V3 => {
                     lines.push(format!("IMPP;X-SERVICE-TYPE=Matrix:{uri}"));
-                    lines.push(format!("X-MATRIX:{}", contact.matrix));
+                    lines.push(format!("X-MATRIX:{}", contact.matrix()));
                 }
             }
         }
-        if !contact.mesh.is_empty() {
-            lines.push(format!("X-LOSOS-MESH:{}", contact.mesh));
+        if !contact.mesh().is_empty() {
+            lines.push(format!("X-LOSOS-MESH:{}", contact.mesh()));
         }
-        if !contact.note.is_empty() {
-            lines.push(format!("NOTE:{}", Text(&contact.note).escape()));
+        if !contact.note().is_empty() {
+            lines.push(format!("NOTE:{}", Text::new(contact.note()).escape()));
         }
         if let Some(jpeg) = self.photo {
             let b64 = base64::engine::general_purpose::STANDARD.encode(jpeg);

@@ -8,14 +8,15 @@ use losos_mail_core::{Limit, Refused, Request, Response, Transport};
 
 /// What the daemon needs to reach the mail server, from the environment
 /// `modules/daemon.nix` sets.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, losos_fields::Fields)]
+#[fields(get, build)]
 pub struct Config {
     /// `127.0.0.1:<port>`, Stalwart's HTTP listener.
-    pub addr: String,
+    addr: String,
     /// The administrator's secret, shared with the server.
-    pub secret_file: PathBuf,
+    secret_file: PathBuf,
     /// The domain addresses are made in.
-    pub domain: String,
+    domain: String,
 }
 
 impl Config {
@@ -35,8 +36,10 @@ impl Config {
 /// HTTP/1.0 over a TCP connection to the server's loopback listener. One
 /// connection per request, read to the end: no chunked bodies, no keep
 /// alive, nothing to get wrong.
+#[derive(losos_fields::Fields)]
+#[fields(new)]
 pub struct Loopback {
-    pub addr: String,
+    addr: String,
 }
 
 impl Transport for Loopback {

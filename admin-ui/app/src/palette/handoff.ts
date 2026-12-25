@@ -61,12 +61,13 @@ function doHere(task: Task): boolean {
 }
 
 class Watch {
-  static stop: (() => void) | null = null;
+  static #stop: (() => void) | null = null;
+  static get stop() { return Watch.#stop; }
 
   /** Waits for the task's control. Leaving its page, or starting to do
    *  something else on it, lets the task go. */
   static start(): void {
-    Watch.stop?.();
+    Watch.#stop?.();
     const waiting = read();
     if (waiting === null) return forget();
     const { task, until } = waiting;
@@ -87,11 +88,11 @@ class Watch {
     const quiet = subscribeAppActions(look);
     const timer = window.setTimeout(() => end(), until - Date.now());
     const end = (): void => {
-      Watch.stop?.();
+      Watch.#stop?.();
       forget();
     };
-    Watch.stop = () => {
-      Watch.stop = null;
+    Watch.#stop = () => {
+      Watch.#stop = null;
       changes.disconnect();
       quiet();
       window.clearTimeout(timer);

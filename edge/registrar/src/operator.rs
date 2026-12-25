@@ -15,14 +15,14 @@
 //! even see the sealed blobs) and outside its cgroup (the script
 //! restarts units, and one of them may be this one).
 
+mod seal;
+
 use std::path::{Path, PathBuf};
-use std::process::Stdio;
 use std::time::Duration;
 
 use losos_access::{HostKey, Keyring, Opened, Replay, Tokens};
 use miette::{miette, Result};
 use serde::Deserialize;
-use tokio::io::AsyncWriteExt;
 
 /// The largest envelope `POST /operator/call` reads. A secret is at most
 /// 64 KiB (the script's own limit); armour and encryption add a third.
@@ -36,28 +36,31 @@ const SEAL_TIMEOUT: Duration = Duration::from_secs(20);
 const SELF_UNIT: &str = "losos-registrar.service";
 
 /// `serve --access-dir` and friends.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, losos_fields::Fields)]
+#[fields(get, build)]
 pub struct OperatorOpts {
     /// The edge's own key (`host-key.asc`, made on the first start) and the
     /// token file (`tokens.json`).
-    pub access_dir: String,
+    access_dir: String,
     /// The operator's seeded public keys, written by `modules/edge.nix` from
     /// `losos.edgeGateway.access.gpgKeys`. Missing is an empty ring.
-    pub keys_file: String,
+    keys_file: String,
     /// `--seal-credential`: the `losos-seal-credential` script. `None` and
     /// the two secret paths answer 503.
-    pub seal_script: Option<String>,
+    seal_script: Option<String>,
     /// `--systemd-run`: run the script as a transient unit. `None` runs it
     /// as a child, which only the tests do.
-    pub systemd_run: Option<String>,
+    systemd_run: Option<String>,
 }
 
 /// What `serve` holds for the terminal.
+#[derive(losos_fields::Fields)]
+#[fields(get(host, ring, tokens, replay))]
 pub struct Operator {
-    pub host: HostKey,
-    pub ring: Keyring,
-    pub tokens: Tokens,
-    pub replay: Replay,
+    host: HostKey,
+    ring: Keyring,
+    tokens: Tokens,
+    replay: Replay,
     seal: Option<Seal>,
 }
 
@@ -118,10 +121,11 @@ pub enum Call {
 
 /// A call that opened but asks for something this edge does not answer.
 /// Sealed like any answer: the signer is known by now.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, losos_fields::Fields)]
+#[fields(get)]
 pub struct NotServed {
-    pub status: u16,
-    pub message: String,
+    status: u16,
+    message: String,
 }
 
 fn not_served(status: u16, message: impl Into<String>) -> NotServed {
@@ -158,17 +162,17 @@ pub(crate) fn valid_name(name: &str) -> bool {
 /// Which [`Call`] the opened request is. The token's scope was already
 /// checked against the method (`Tokens::authenticate`).
 pub(crate) fn route(opened: &Opened) -> Result<Call, NotServed> {
-    let r = &opened.request;
-    match (r.method.as_str(), r.path.as_str()) {
+    let r = opened.request();
+    match (r.method().as_str(), r.path().as_str()) {
         ("GET", "/overview") => Ok(Call::Overview),
         ("GET", "/secrets") => Ok(Call::ListSecrets),
         ("POST", "/reconcile") => Ok(Call::Reconcile),
         ("GET", "/escrow/releaser") => Ok(Call::Releaser),
         ("POST", "/escrow/releaser") => {
-            let body: NewReleaserBody = if r.body.is_null() {
+            let body: NewReleaserBody = if r.body().is_null() {
                 NewReleaserBody::default()
             } else {
-                serde_json::from_value(r.body.clone())
+                serde_json::from_value(r.body().clone())
                     .map_err(|e| not_served(400, format!("expected {{replace}}: {e}")))?
             };
             Ok(Call::NewReleaser {
@@ -176,7 +180,7 @@ pub(crate) fn route(opened: &Opened) -> Result<Call, NotServed> {
             })
         }
         ("POST", "/secrets") => {
-            let body: SetBody = serde_json::from_value(r.body.clone())
+            let body: SetBody = serde_json::from_value(r.body().clone())
                 .map_err(|e| not_served(400, format!("expected {{name, value}}: {e}")))?;
             if !valid_name(&body.name) {
                 return Err(not_served(
@@ -209,82 +213,15 @@ pub(crate) fn route(opened: &Opened) -> Result<Call, NotServed> {
 }
 
 /// What the seal script said.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, losos_fields::Fields)]
+#[fields(get)]
 pub struct Sealed {
-    pub ok: bool,
+    ok: bool,
     /// stdout on success, stderr on failure, trimmed.
-    pub output: String,
+    output: String,
 }
 
 impl Operator {
-    async fn run_seal(&self, args: &[&str], stdin: Option<&str>) -> Result<Sealed, NotServed> {
-        let Some(seal) = &self.seal else {
-            return Err(not_served(
-                503,
-                "this edge has no seal script (--seal-credential)",
-            ));
-        };
-        let mut cmd = if let Some(run) = &seal.systemd_run {
-            let mut c = tokio::process::Command::new(run);
-            c.args([
-                "--pipe",
-                "--wait",
-                "--collect",
-                "--quiet",
-                "--service-type=exec",
-                &format!("--setenv=LOSOS_SEAL_DEFER={SELF_UNIT}"),
-                "--",
-            ])
-            .arg(&seal.script);
-            c
-        } else {
-            let mut c = tokio::process::Command::new(&seal.script);
-            c.env("LOSOS_SEAL_DEFER", SELF_UNIT);
-            c
-        };
-        cmd.args(args)
-            .stdin(if stdin.is_some() {
-                Stdio::piped()
-            } else {
-                Stdio::null()
-            })
-            .stdout(Stdio::piped())
-            .stderr(Stdio::piped())
-            .kill_on_drop(true);
-        let mut child = cmd
-            .spawn()
-            .map_err(|e| not_served(500, format!("start the seal script: {e}")))?;
-        if let (Some(value), Some(mut pipe)) = (stdin, child.stdin.take()) {
-            // The value travels on this pipe only: never an argument, an
-            // environment variable or a file.
-            pipe.write_all(value.as_bytes())
-                .await
-                .map_err(|e| not_served(500, format!("hand the value over: {e}")))?;
-            drop(pipe);
-        }
-        let out = tokio::time::timeout(SEAL_TIMEOUT, child.wait_with_output())
-            .await
-            .map_err(|_| not_served(504, "the seal script did not finish"))?
-            .map_err(|e| not_served(500, format!("the seal script: {e}")))?;
-        let text = |b: &[u8]| String::from_utf8_lossy(b).trim().to_string();
-        Ok(if out.status.success() {
-            Sealed {
-                ok: true,
-                output: text(&out.stdout),
-            }
-        } else {
-            Sealed {
-                ok: false,
-                output: text(&out.stderr),
-            }
-        })
-    }
-
-    /// Seal `value` as `name`.
-    pub(crate) async fn set_secret(&self, name: &str, value: &str) -> Result<Sealed, NotServed> {
-        self.run_seal(&[name], Some(value)).await
-    }
-
     /// `[{name, sealed, updated}]`, from `losos-seal-credential --list`,
     /// which prints one `name<TAB>0|1<TAB>mtime` line per credential.
     pub(crate) async fn list_secrets(&self) -> Result<serde_json::Value, NotServed> {

@@ -8,16 +8,21 @@ import {clamp, mix, smooth, span} from './math';
  * window's edge. Its canvas hangs on the body, since the landing page can
  * be gone before it lands. */
 export class Homing {
-  readonly logo = new Logo();
-  readonly canvas = document.createElement('canvas');
-  readonly fish: Fish;
-  readonly flight = 850;
-  readonly from: Point;
+  readonly #logo = new Logo();
+  get logo() { return this.#logo; }
+  readonly #canvas = document.createElement('canvas');
+  get canvas() { return this.#canvas; }
+  readonly #fish: Fish;
+  get fish() { return this.#fish; }
+  readonly #flight = 850;
+  readonly #from: Point;
+  get from() { return this.#from; }
   /** Its size to begin with, less than 1 when caught on its way out. */
-  readonly grown: number = 1;
-  age = 0;
-  last = 0;
-  landed?: () => void;
+  readonly #grown: number = 1;
+  get grown() { return this.#grown; }
+  #age = 0;
+  #last = 0;
+  #landed?: () => void;
 
   constructor(photo: string, className: string) {
     const seen = this.find();
@@ -32,12 +37,12 @@ export class Homing {
     canvas.style.width = `${wide}px`;
     if (seen) {
       const {a, b} = new DOMMatrix(getComputedStyle(seen).transform);
-      this.grown = Math.hypot(a, b);
+      this.#grown = Math.hypot(a, b);
       // From here on this is the only one there is.
       seen.style.visibility = 'hidden';
     }
-    this.from = seen ? middle(seen) : {x: innerWidth * 0.6, y: innerHeight + 120};
-    this.fish = new Fish(canvas, photo);
+    this.#from = seen ? middle(seen) : {x: innerWidth * 0.6, y: innerHeight + 120};
+    this.#fish = new Fish(canvas, photo);
   }
 
   /** The salmon the reader sees: in the river, in the air or at the end. */
@@ -50,22 +55,22 @@ export class Homing {
   }
 
   start(landed?: () => void): void {
-    this.landed = landed;
-    document.body.append(this.canvas);
+    this.#landed = landed;
+    document.body.append(this.#canvas);
     requestAnimationFrame((time) => this.frame(time));
   }
 
   frame(time: number): void {
-    this.age += Math.min(40, time - (this.last || time));
-    this.last = time;
-    const mark = this.logo.inSidebar();
-    if (!mark || this.age >= this.flight || !this.logo.lively) {
-      this.logo.out = false;
-      this.canvas.remove();
-      this.landed?.();
+    this.#age += Math.min(40, time - (this.#last || time));
+    this.#last = time;
+    const mark = this.#logo.inSidebar();
+    if (!mark || this.#age >= this.#flight || !this.#logo.lively) {
+      this.#logo.out = false;
+      this.#canvas.remove();
+      this.#landed?.();
       return;
     }
-    this.fly(mark, clamp(this.age / this.flight));
+    this.fly(mark, clamp(this.#age / this.#flight));
     requestAnimationFrame((next) => this.frame(next));
   }
 

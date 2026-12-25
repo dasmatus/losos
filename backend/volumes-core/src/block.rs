@@ -16,9 +16,21 @@ pub enum Size {
 /// Where a copy stands: the writer's epoch, then its commits counted.
 /// Every commit has a version of its own, so equal versions are equal data.
 #[derive(
-    Debug, Clone, Copy, Default, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize,
+    Debug,
+    Clone,
+    Copy,
+    Default,
+    PartialEq,
+    Eq,
+    PartialOrd,
+    Ord,
+    Hash,
+    Serialize,
+    Deserialize,
+    losos_fields::Fields,
 )]
-pub struct Version(pub i64);
+#[fields(names(number), get, new)]
+pub struct Version(i64);
 
 impl Version {
     /// The version before the first commit of `epoch`.
@@ -36,11 +48,12 @@ impl Version {
 
 /// One block of a volume, stamped with the commit that wrote it. A block
 /// with no data reads as zeros.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, losos_fields::Fields)]
+#[fields(get(index, data), copy(stamp), take(data), build)]
 pub struct Block {
-    pub index: u64,
-    pub stamp: Version,
-    pub data: Vec<u8>,
+    index: u64,
+    stamp: Version,
+    data: Vec<u8>,
 }
 
 impl Block {

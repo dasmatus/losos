@@ -10,21 +10,21 @@ use std::string::ToString;
 use std::vec::Vec;
 
 pub(super) fn lan_edge(url: &str, official: bool) -> Edge {
-    Edge {
-        name: "office".into(),
-        url: url.into(),
-        source: Source::Lan,
-        official,
-        gateway: None,
-        tunnel: Some("192.168.1.2:2333".into()),
-        on_network: true,
-        tier: Tier::Secondary,
-        cluster: None,
-        member: None,
-        official_cluster: None,
-        latency_ms: None,
-        version: None,
-    }
+    Edge::build()
+        .name("office".into())
+        .url(url.into())
+        .source(Source::Lan)
+        .official(official)
+        .gateway(None)
+        .tunnel(Some("192.168.1.2:2333".into()))
+        .on_network(true)
+        .tier(Tier::Secondary)
+        .cluster(None)
+        .member(None)
+        .official_cluster(None)
+        .latency_ms(None)
+        .version(None)
+        .done()
 }
 
 pub(super) fn ip(s: &str) -> IpAddr {
@@ -66,27 +66,27 @@ pub(super) fn browse() -> Vec<Advert> {
     present.apply(
         &VarlinkReply::parse(Sample::BrowseReply.as_str().as_bytes())
             .unwrap()
-            .parameters,
+            .into_parameters(),
     );
     let resolve = VarlinkReply::parse(Sample::ResolveReply.as_str().as_bytes())
         .unwrap()
-        .parameters;
+        .into_parameters();
     present
         .to_resolve()
         .iter()
-        .filter_map(|i| Resolved::advert(&i.name, &resolve))
+        .filter_map(|i| Resolved::advert(i.name(), &resolve))
         .collect()
 }
 
 pub(super) fn disabled_entry() -> DisabledGateway {
-    DisabledGateway {
-        url: Sample::GatewayUrl.as_str().into(),
-        ek_id: "000b".to_string() + &"aa".repeat(32),
-        fingerprint: "ABCDEF0123456789ABCDEF0123456789ABCDEF01".into(),
-        code: "tainted".into(),
-        reason: "the gateway's settings or state changed after it booted (PCR 15)".into(),
-        since: 1_900_000_000,
-    }
+    DisabledGateway::build()
+        .url(Sample::GatewayUrl.as_str().into())
+        .ek_id("000b".to_string() + &"aa".repeat(32))
+        .fingerprint("ABCDEF0123456789ABCDEF0123456789ABCDEF01".into())
+        .code("tainted".into())
+        .reason("the gateway's settings or state changed after it booted (PCR 15)".into())
+        .since(1_900_000_000)
+        .done()
 }
 
 /// A gateway edge's resolve reply, with the `tunnel=` record and the
@@ -114,51 +114,51 @@ pub(super) fn route(
 ) -> (Option<EdgePath>, Option<String>) {
     let chosen = choose_path(
         edges,
-        &PathRule {
-            member_of,
-            current,
-            hold,
-            seed: "box",
-            bans: None,
-        },
+        &PathRule::build()
+            .member_of(member_of)
+            .current(current)
+            .hold(hold)
+            .seed("box")
+            .bans(None)
+            .done(),
     );
-    (chosen.path, chosen.cluster)
+    (chosen.path().clone(), chosen.into_cluster())
 }
 
 pub(super) fn gw(cluster: &str, member: &str) -> Edge {
-    Edge {
-        name: member.into(),
-        url: format!("http://{member}.local:8443"),
-        source: Source::Lan,
-        official: false,
-        gateway: None,
-        tunnel: Some(format!("{member}.local:2333")),
-        on_network: true,
-        tier: Tier::Secondary,
-        cluster: Some(cluster.into()),
-        member: Some(member.into()),
-        official_cluster: None,
-        latency_ms: None,
-        version: None,
-    }
+    Edge::build()
+        .name(member.into())
+        .url(format!("http://{member}.local:8443"))
+        .source(Source::Lan)
+        .official(false)
+        .gateway(None)
+        .tunnel(Some(format!("{member}.local:2333")))
+        .on_network(true)
+        .tier(Tier::Secondary)
+        .cluster(Some(cluster.into()))
+        .member(Some(member.into()))
+        .official_cluster(None)
+        .latency_ms(None)
+        .version(None)
+        .done()
 }
 
 pub(super) fn official_edge() -> Edge {
-    Edge {
-        name: "edge".into(),
-        url: "https://edge.losos.cfd".into(),
-        source: Source::Configured,
-        official: true,
-        gateway: None,
-        tunnel: Some("edge.losos.cfd:2333".into()),
-        on_network: true,
-        tier: Tier::Tertiary,
-        cluster: None,
-        member: None,
-        official_cluster: None,
-        latency_ms: None,
-        version: None,
-    }
+    Edge::build()
+        .name("edge".into())
+        .url("https://edge.losos.cfd".into())
+        .source(Source::Configured)
+        .official(true)
+        .gateway(None)
+        .tunnel(Some("edge.losos.cfd:2333".into()))
+        .on_network(true)
+        .tier(Tier::Tertiary)
+        .cluster(None)
+        .member(None)
+        .official_cluster(None)
+        .latency_ms(None)
+        .version(None)
+        .done()
 }
 
 pub(super) fn trusted() -> Gateway {

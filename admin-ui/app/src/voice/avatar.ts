@@ -129,7 +129,8 @@ export function paint(g: CanvasRenderingContext2D, look: Look, colours: Palette 
 }
 
 export class Avatar {
-  readonly stream: MediaStream;
+  readonly #stream: MediaStream;
+  get stream() { return this.#stream; }
   private canvas: HTMLCanvasElement;
   private g: CanvasRenderingContext2D;
   private timer: ReturnType<typeof setInterval>;
@@ -150,7 +151,7 @@ export class Avatar {
     if (g === null) throw new Error("no canvas");
     this.g = g;
     this.draw();
-    this.stream = this.canvas.captureStream(FPS);
+    this.#stream = this.canvas.captureStream(FPS);
     // A timer, not requestAnimationFrame: a call in a tab the person has put
     // behind another one still sends its picture.
     this.timer = setInterval(() => this.draw(), 1000 / FPS);
@@ -169,6 +170,6 @@ export class Avatar {
 
   close(): void {
     clearInterval(this.timer);
-    for (const t of this.stream.getTracks()) t.stop();
+    for (const t of this.#stream.getTracks()) t.stop();
   }
 }

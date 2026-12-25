@@ -25,10 +25,10 @@ impl Repo {
         let ours_files = store.flatten_root(&ours_tree)?;
         let theirs_files = store.flatten_root(&theirs_tree)?;
         let regular = |m: Mode| m == Mode::File || m == Mode::Exec;
-        let ours_label = format!("workspace '{}'", self.workspace);
+        let ours_label = format!("workspace '{}'", self.workspace());
         let mut marked: Vec<String> = Vec::new();
         for conflict in conflicts {
-            let path = &conflict.path;
+            let path = conflict.path();
             let (Some(base), Some(ours), Some(theirs)) = (
                 base_files.get(path),
                 ours_files.get(path),
@@ -45,7 +45,7 @@ impl Repo {
             if let Some(text) =
                 base_bytes.merge_text_with_markers(&ours_bytes, &theirs_bytes, &ours_label, label)
             {
-                fs::write(self.root.join(path), text)?;
+                fs::write(self.root().join(path), text)?;
                 marked.push(path.clone());
             }
         }
@@ -62,7 +62,7 @@ impl Fail {
     ) -> Fail {
         let detail = conflicts
             .iter()
-            .map(|c| format!("  {}", c.reason))
+            .map(|c| format!("  {}", c.reason()))
             .collect::<Vec<_>>()
             .join("\n");
         let next = if marked.is_empty() {
