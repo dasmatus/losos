@@ -1,4 +1,4 @@
-//! Second factors in the session file, beside the sessions: one sealed
+//! Second factors in the store, beside the sessions: one sealed
 //! authenticator app secret per person, any number of passkeys, and the
 //! random handle each person's passkeys carry. Plain SQL over a borrowed
 //! database, so `losos-login` and lososd ([`crate::login`]) share it.

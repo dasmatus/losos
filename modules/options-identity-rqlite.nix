@@ -3,10 +3,13 @@
 { lib, config, ... }:
 {
   options.losos.identity.rqlite = {
+    # Always on now. A box that turned it off has `false` in its overrides.nix.
     enable = lib.mkOption {
-      type = lib.types.bool;
-      default = true;
-      description = "Back LosOS Login sessions, second factors and OAuth grants with a local rqlite Raft-replicated SQLite node so LosOS Login can scale across Docker Swarm nodes.";
+      type = lib.types.anything;
+      default = null;
+      internal = true;
+      visible = false;
+      description = "Retired: LosOS Login always keeps its data in rqlite. Accepted and ignored.";
     };
 
     httpPort = lib.mkOption {

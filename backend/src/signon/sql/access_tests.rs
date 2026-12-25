@@ -1,4 +1,4 @@
-//! The command line of `RqliteAt`, beside the file it stands in for.
+//! The command line of `RqliteAt`, beside a call that does not need it.
 
 use super::access::RqliteAt;
 use clap::Parser;
@@ -6,15 +6,15 @@ use clap::Parser;
 #[derive(Parser)]
 struct Program {
     #[arg(long, required_unless_present = "rqlite")]
-    sessions: Option<String>,
+    other: Option<String>,
     #[command(flatten)]
     rqlite: Option<RqliteAt>,
 }
 
 #[test]
-fn a_box_without_rqlite_is_not_asked_for_it() {
-    let given = Program::try_parse_from(["program", "--sessions", "file"]).unwrap();
-    assert_eq!(given.sessions.as_deref(), Some("file"));
+fn a_call_without_rqlite_is_not_asked_for_it() {
+    let given = Program::try_parse_from(["program", "--other", "call"]).unwrap();
+    assert_eq!(given.other.as_deref(), Some("call"));
     assert!(given.rqlite.is_none());
     assert!(Program::try_parse_from(["program"]).is_err());
 }
