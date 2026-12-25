@@ -47,15 +47,19 @@ assert must (
 ) "the firewall opens the T3 Code worker's port to the LAN: only the tunnel leads there";
 assert must (lib.any (lib.hasInfix "losos-t3code-secret") run.ExecStartPre)
   "the T3 Code worker starts without its secret, so no edge can prove itself to it";
-assert must (!(lib.hasInfix "NOPASSWD" guest.text))
-  "an agent beside the T3 Code worker can become root and read its secret";
+assert must (lib.hasInfix "NOPASSWD" guest.text && !(has "NoNewPrivileges"))
+  "an agent in the T3 Code machine has no sudo, which t3os promises it";
+assert must (
+  has "ConditionPathExists=/var/lib/t3os/done"
+  && lib.hasInfix "losos-t3os.service" guest.text
+  && lib.hasInfix "cloud-images.ubuntu.com" shares.lososInternal.t3code.image
+) "the T3 Code machine is no t3os, or takes agents before it is one";
 assert must (!(lib.hasInfix "npm" guest.text) && lib.hasInfix "/opt/losos/bin/bun add" guest.text)
   "the T3 Code machine installs Node and npm again in place of LosOS's Bun";
 assert must (
   !(has "User=coder")
   && !(has "AmbientCapabilities")
   && has "LOSOS_T3_USER=1000:1000"
-  && has "NoNewPrivileges=yes"
   && has "LOSOS_T3_SECRET_FILE=/run/losos-t3code/secret"
   && has "LOSOS_T3_HOME=/home/coder\n"
 ) "the T3 Code worker shares its user, its port or its secret with the agents";

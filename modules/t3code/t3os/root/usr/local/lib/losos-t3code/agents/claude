@@ -1,0 +1,9 @@
+#!/bin/sh
+# Claude Code with the agent's own screen. The user's ~/.claude.json would
+# take that setting to the edge, and a managed one would shut out the user's
+# own MCP servers. A subcommand such as `claude mcp` goes on as it is.
+PATH=$(echo ":$PATH:" | sed 's|:/usr/local/lib/losos-t3code/agents:|:|g; s|^:||; s|:$||')
+case ${1:-} in
+  -*) set -- --mcp-config=/etc/t3os/desktop-mcp.json "$@" ;;
+esac
+exec claude "$@"
