@@ -446,8 +446,8 @@ That needs no sign-in and no proxy. The job's step summary carries the
 artifact reference, the URL and the sum.
 
 `cli-release.yml` puts the terminal client on each tag's GitHub release:
-`losos-linux-x86_64-<tag>` and its `.sha256`, and a `.sha256.sig` once there
-is a release key. [The release key's page](./provisioning/release-key/README.md)
+`losos-linux-x86_64-<tag>`, its `.sha256` and the `.sha256.sig` that signs
+it. [The release key's page](./provisioning/release-key/README.md)
 says how the key is made and what checks it.
 
 ## Edge market

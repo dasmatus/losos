@@ -6,8 +6,8 @@ can change both. The release key closes that: `losos self-update`, the LosOS
 app and `install.mjs` carry its public half and refuse a release that is not
 signed with it.
 
-Until there is a key, `admin-ui/tui/release-key.pem` holds only a comment and
-downloads are checked against their SHA-256 alone.
+The public half is in `admin-ui/tui/release-key.pem`. The steps below made it,
+and make the next one if this one is ever lost or leaked.
 
 The private key follows the same rule as the Secure Boot key
 (`../secure-boot/`): it is made on the operator's own computer, never on a
@@ -37,14 +37,22 @@ Needs OpenSSL 3 and `gh`.
    gh secret set LOSOS_RELEASE_KEY --env secure-boot --repo dasmatus/losos < losos-release.key
    ```
 
-4. Append `losos-release.pem` below the comment in
-   `admin-ui/tui/release-key.pem` and open a pull request. The secret has to
+4. Put `losos-release.pem` below the comment in
+   `admin-ui/tui/release-key.pem`, in place of any older key, and open a pull request. The secret has to
    be there first: once the public half is merged, `cli-release.yml` fails a
    release it cannot sign instead of publishing it unsigned.
 
-The next tag is the first signed release. A `losos` built before it does not
-know the key and still checks the SHA-256 alone, so it updates to that
+Every tag from then on is signed. A `losos` built before it does not know the
+key and still checks the SHA-256 alone, so it updates to the first signed
 release as before and checks signatures from then on.
+
+The newest release from before the key has no signature, so an installer or
+app built after the merge refuses it. Sign it by running the workflow for its
+tag, or make a new tag:
+
+```sh
+gh workflow run cli-release.yml --repo dasmatus/losos --ref main -f tag=v0.8.0
+```
 
 ## What is signed
 
