@@ -7,6 +7,7 @@ use std::pin::pin;
 use std::sync::Arc;
 use std::task::{Context, Poll, Wake, Waker};
 use std::thread::Thread;
+use std::time::Duration;
 
 /// Wakes the thread that waits.
 pub(crate) struct Wait(Thread);
@@ -26,7 +27,12 @@ impl Wait {
         loop {
             match work.as_mut().poll(&mut context) {
                 Poll::Ready(done) => return done,
-                Poll::Pending => std::thread::park(),
+                // The engine only waits for another writer, and asks to be
+                // polled again at once: that would keep a core busy.
+                Poll::Pending => {
+                    std::thread::park();
+                    std::thread::sleep(Duration::from_millis(1));
+                }
             }
         }
     }

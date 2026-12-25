@@ -135,6 +135,36 @@ fn a_restored_file_leaves_the_first_copy_alone() {
     assert_eq!(Open::new().carry(&path).unwrap(), Carried::Over);
     assert_eq!(Older::count(&path), 100);
     assert_eq!(std::fs::read(&kept).unwrap(), first);
+    // The restored file has rows the first copy lacks, so it is kept too.
+    let second = folder.path().join("left.db.before-turso.2");
+    assert_eq!(Older::count(&second), 100);
+}
+
+#[test]
+fn trying_again_takes_no_more_room() {
+    let folder = tempfile::tempdir().unwrap();
+    let path = Older::make(folder.path());
+    for _ in 0..3 {
+        Open::new().carry(&path).unwrap();
+        // As a power cut just before the mark is written leaves it.
+        std::fs::write(folder.path().join("left.db.turso"), "").unwrap();
+    }
+    assert!(!folder.path().join("left.db.before-turso.2").exists());
+    // A log whose tables never got their name is not a set.
+    std::fs::remove_file(folder.path().join("left.db.before-turso")).unwrap();
+    std::fs::write(folder.path().join("left.db.before-turso-wal"), "cut").unwrap();
+    Open::new().carry(&path).unwrap();
+    let kept = folder.path().join("left.db.before-turso");
+    assert_eq!(Older::count(&kept), 500);
+}
+
+#[test]
+fn a_change_cut_off_in_a_journal_is_refused() {
+    let folder = tempfile::tempdir().unwrap();
+    let path = Older::make(folder.path());
+    std::fs::write(folder.path().join("left.db-journal"), [7; 512]).unwrap();
+    let refused = Open::new().carry(&path).unwrap_err().to_string();
+    assert!(refused.contains("-journal"), "{refused}");
 }
 
 #[test]

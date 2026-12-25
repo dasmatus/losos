@@ -1,5 +1,6 @@
 //! An open file of tables.
 
+use crate::guard::Guard;
 use crate::wait::Wait;
 use crate::{
     Error, Open, Params, Result, Row, Statement, ToSql, Transaction, TransactionBehavior, Value,
@@ -11,11 +12,18 @@ use std::time::Duration;
 /// holds it in a `Mutex`.
 pub struct Connection {
     inner: turso::Connection,
+    /// Keeps SQLite out of a shared file as long as this is open.
+    guard: Option<Guard>,
 }
 
 impl Connection {
     pub(crate) fn new(inner: turso::Connection) -> Self {
-        Self { inner }
+        Self { inner, guard: None }
+    }
+
+    pub(crate) fn guarded(mut self, guard: Option<Guard>) -> Self {
+        self.guard = guard;
+        self
     }
 
     /// Open the file at `path`, making it when missing.
@@ -88,6 +96,15 @@ impl Connection {
         Transaction::begin(self, TransactionBehavior::Deferred)
     }
 
+    /// Begin a transaction that will write. One that reads first and only
+    /// then writes fails at once if another process wrote in between.
+    ///
+    /// # Errors
+    /// The engine's.
+    pub fn write(&mut self) -> Result<Transaction<'_>> {
+        Transaction::begin(self, TransactionBehavior::Immediate)
+    }
+
     /// # Errors
     /// The engine's.
     pub fn transaction_with_behavior(
@@ -136,21 +153,6 @@ impl Connection {
     /// The engine's.
     pub fn busy_timeout(&self, wait: Duration) -> Result<()> {
         Ok(self.inner.busy_timeout(wait)?)
-    }
-
-    /// Write everything to a new file at `to`. Only for a file nobody
-    /// writes to: [`crate::Open::copy`] is for the others.
-    ///
-    /// # Errors
-    /// The engine's, or a file that is there already.
-    pub(crate) fn copy_to(&self, to: &Path) -> Result<()> {
-        if to.exists() {
-            return Err(Error::file(to, "there already"));
-        }
-        let name = to
-            .to_str()
-            .ok_or_else(|| Error::file(to, "the path is not UTF-8"))?;
-        self.execute("VACUUM INTO ?1", [name]).map(drop)
     }
 
     /// Look through the whole file for damage.
