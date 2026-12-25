@@ -14,17 +14,18 @@ lokalen Netzwerk.
 
 ## Anmelden \{#sign-in}
 
-Schick ein Token im Header `Authorization` mit. Zwei Arten gehen:
+Schicke ein Token im Header `Authorization` mit. Zwei Arten funktionieren:
 
 - **Deine eigene Anmeldung.** Melde dich einmal mit `losos login` an
   ([Der Terminal-Client](../manual/terminal.md)). Danach gibt `losos auth token`
   ein Token aus, das bis zu eine Stunde gilt. Das Skript darf, was du auf den
   Admin-Seiten darfst.
 - **Der Ersatzschlüssel.** Er läuft nicht ab und kann alles auf der Box ändern.
-  Schreib ihn also in kein Skript, das andere lesen können.
+  Schreibe ihn also in kein Skript, das andere lesen können.
 
-Ein Token aus dem Bereich Zugangstokens geht hier nicht. Es gehört zu einer
-älteren Anmeldung des Terminal-Clients.
+Ein Token aus dem Bereich Zugriffstokens funktioniert hier nicht. Die Box nimmt
+es nur in einem Aufruf an, der mit dem GPG-Schlüssel signiert ist, zu dem das
+Token gehört.
 
 Die Beispiele benutzen das Zertifikat der Box, damit `curl` prüfen kann, dass
 es mit deiner Box verbunden ist. Lade es einmal herunter und prüf seinen
@@ -58,15 +59,15 @@ curl -sG "$BOX/api/graphql" --cacert losos-ca.crt \
 }
 ```
 
-Eine Abfrage geht mit `GET`, wie hier, oder mit `POST` wie im nächsten
-Abschnitt. Ein `GET` ändert nie etwas: Eine Mutation, die so ankommt, lehnt die
-Box ab.
+Eine Abfrage kannst du mit `GET` schicken, wie hier, oder mit `POST` wie im
+nächsten Abschnitt. Ein `GET` ändert nie etwas: Eine Mutation, die so ankommt,
+lehnt die Box ab.
 
 ## Etwas ändern \{#change-something}
 
-Geändert wird mit einer Mutation. Sie kommt als `POST` mit JSON im Body, und die
-Werte stehen in `variables`. Diese startet einen [Job](../manual/jobs.md) auf
-einer Box deines Docker Swarm, was nur Administratoren dürfen. Frag zuerst,
+Geändert wird mit einer Mutation. Du schickst sie als `POST` mit JSON im Body,
+und die Werte stehen in `variables`. Diese startet einen [Job](../manual/jobs.md)
+auf einer Box deines Docker Swarm, was nur Administratoren dürfen. Frage zuerst,
 welche Boxen es gibt:
 
 ```sh
@@ -75,7 +76,7 @@ curl -sG "$BOX/api/graphql" --cacert losos-ca.crt \
   --data-urlencode 'query={ jobs { boxes { node name ready } } }'
 ```
 
-Dann trag `node` von einer davon in `job.json` ein:
+Trage dann den Wert `node` einer dieser Boxen in `job.json` ein:
 
 ```json
 {
@@ -105,7 +106,7 @@ und seine Ausgabe.
 
 Mehrere Mutationen in einer Anfrage laufen nacheinander, in der Reihenfolge, in
 der du sie geschrieben hast. Schlägt eine fehl, führt die Box die folgenden
-trotzdem aus. Schick sie einzeln, wenn die zweite von der ersten abhängt.
+trotzdem aus. Schicke sie einzeln, wenn die zweite von der ersten abhängt.
 
 ## Fehler \{#errors}
 
@@ -138,8 +139,8 @@ Ein Fehler in der Abfrage selbst, etwa ein falsch geschriebenes Feld, hat kein
 `extensions.status`.
 
 Die Antwort hat auch dann den HTTP-Status 200, wenn ein Feld fehlschlug. Ein
-Skript muss also nach `errors` sehen. Einen anderen HTTP-Status schickt die Box,
-wenn sie die Anfrage gar nicht ausführt:
+Skript muss also prüfen, ob es `errors` gibt. Einen anderen HTTP-Status schickt
+die Box, wenn sie die Anfrage gar nicht ausführt:
 
 | HTTP-Status | Warum |
 | --- | --- |
@@ -147,11 +148,12 @@ wenn sie die Anfrage gar nicht ausführt:
 | 401 | Das Token fehlt, ist falsch oder abgelaufen |
 | 403 | Du bist nicht im lokalen Netzwerk |
 | 405 | Eine Mutation kam mit `GET` |
+| 413 | Der Body ist größer als etwa 28 MiB |
 | 415 | Der `POST` kam nicht als `application/json` |
 | 429 | Zu viele falsche Tokens. `Retry-After` sagt, wie viele Sekunden du warten sollst |
 
-Eine Anfrage darf auf der obersten Ebene bis zu 32 Felder haben. Teil größere
-auf.
+Eine Anfrage darf auf der obersten Ebene bis zu 32 Felder haben, insgesamt
+4.000, und bis zu 16 Ebenen tief verschachtelt. Teile größere auf.
 
 ## Nachsehen, was es gibt \{#see-what-there-is}
 
@@ -183,8 +185,9 @@ Felder hinzufügen oder ändern.
 
 ## Was nicht dazugehört \{#what-is-not-in-it}
 
-Dateien und Bilder haben eigene Adressen, laufende Meldungen auch. Die Dateien,
-Kalender, Kontakte und Fotos in LosOS Cloud haben eine eigene GraphQL-Adresse,
+Dateien und Bilder haben eigene Adressen, ebenso laufende Meldungen über
+Änderungen und [die Protokolle](../manual/logs.md). Die Dateien, Kalender,
+Kontakte und Fotos in LosOS Cloud haben eine eigene GraphQL-Adresse,
 `/cloud/api/graphql`. Das Token von oben gilt dort nicht. Melde dich mit deinem
 LosOS-Login-Namen und einem App-Passwort an: `curl -u 'name:app-passwort'`.
 LosOS Cloud antwortet über WebDAV und CalDAV, LosOS Repos über Git. Siehe
