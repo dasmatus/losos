@@ -16,8 +16,8 @@ extend type Mutation {
   vmImageRemove(input: VmImageRemoveInput!): MarketAction! @route(is: "POST /api/vms/images/remove")
   "Copy a disk image of your own from LosOS Cloud to the edge. Answers once the copy has started."
   vmImageCopyStart(input: VmImageCopyStartInput!): VmImageCopies! @route(is: "POST /api/vms/images/cloud")
-  "Stop the copy, or put away one that has ended."
-  vmImageCopyStop: VmImageCopies! @route(is: "DELETE /api/vms/images/cloud")
+  "Stop that copy, or put it away once it has ended."
+  vmImageCopyStop(id: String!): VmImageCopies! @route(is: "DELETE /api/vms/images/cloud")
 }
 
 type Vms {
@@ -74,12 +74,13 @@ type VmImageCopies {
 }
 
 type VmImageCopy {
+  id: String!
   name: String!
   "Bytes in the file."
   size: Float!
   "Bytes the edge has taken so far."
   sent: Float!
-  "`copying`, `stored` or `failed`."
+  "`copying`, `stopping`, `stored` or `failed`."
   state: String!
   "The image's id on the edge, once stored."
   upload_id: String
