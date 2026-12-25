@@ -5,6 +5,7 @@ EVA = ("eva", KEEPS)
 
 def new_password(ready):
     return shot("account", "/settings/account", ready, [
+        {"waitFor": at("profile-card")},
         {"click": at("account-new-password")},
         {"type": "Quiet-river-77"},
         {"scroll": at("account-password-save")},
