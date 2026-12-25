@@ -5,23 +5,35 @@ use axum::extract::DefaultBodyLimit;
 use axum::middleware;
 use axum::routing::{get, post};
 use axum::Router;
+use miette::{IntoDiagnostic, Result, WrapErr};
 
+use super::graph::Endpoint;
 use super::{guard, secondary, AppState, MAX_BODY_BYTES, MAX_WEBHOOK_BYTES, OPERATOR_CALL_ROUTE};
 
 impl AppState {
     /// Every route, the guard around those it covers.
-    pub(super) fn router(&self) -> Router {
-        Self::api_routes()
+    /// # Errors
+    /// When the GraphQL schema does not hold together.
+    pub(super) fn router(&self) -> Result<Router> {
+        let api = Self::api_routes()
             .merge(Self::market_routes())
             // Bound at the router so an oversized body never materialises.
             .layer(DefaultBodyLimit::max(MAX_BODY_BYTES))
             // Added last, so outermost: the timeout and the concurrency cap cover
             // body reading, routing and 404s, not just handler bodies.
             .layer(middleware::from_fn_with_state(self.clone(), guard))
-            .with_state(self.clone())
-            // Merged after the layers above, so none of them applies: a disk
-            // image is gigabytes and takes minutes. `vm::transfer_router` has
-            // its own cap, idle timeout and size limit.
+            .with_state(self.clone());
+        // Mesh CI (`ci`): long claims, big bodies, caps of its own.
+        let ci = super::ci::router(self.clone());
+        // The same two over GraphQL, each field with its route's own limits.
+        let graph = Endpoint::router(self.clone(), api.clone().merge(ci.clone()))
+            .into_diagnostic()
+            .wrap_err("read the GraphQL schema")?;
+        // Merged after the layers above, so none of them applies: a disk
+        // image is gigabytes and takes minutes. `vm::transfer_router` has
+        // its own cap, idle timeout and size limit.
+        Ok(api
+            .merge(graph)
             .merge(super::vm::transfer_router(self.clone()))
             // A box's backup on the storage it bought: packs of megabytes, many
             // of them (`storage`), with its own cap.
@@ -30,11 +42,7 @@ impl AppState {
             // the API's budget (`manage`).
             .merge(super::manage::router(self.clone()))
             .merge(super::llm::chat_router(self.clone()))
-            // Mesh CI (`ci`, `ci_artifacts`): long claims, big bodies, caps of their own.
-            .merge(
-                super::ci::router(self.clone())
-                    .merge(super::ci_artifacts::ArtifactRoutes::router(self.clone())),
-            )
+            .merge(ci.merge(super::ci_artifacts::ArtifactRoutes::router(self.clone()))))
     }
 
     /// The registrar's own routes, the passports, the exit, federation,

@@ -52,6 +52,7 @@ pub mod devices;
 pub mod directory;
 pub mod docker;
 pub mod edge;
+mod edge_call;
 mod edge_hold;
 mod edge_only;
 pub mod erase;
