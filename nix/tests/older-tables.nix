@@ -60,6 +60,7 @@ pkgs.testers.nixosTest {
         ci.pmPlugin = pkgs.hello // {
           baseImageName = "none";
           baseImage = pkgs.hello;
+          baseImageContents = [ ];
         };
       };
       lososInternal.forum.gateDir = "/run/losos-test-gate";
