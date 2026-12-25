@@ -45,9 +45,10 @@ in
     test -s /run/losos-t3code/secret
   '';
 
-  # Not NoNewPrivileges, which would take sudo from the agents. A build that runs out of memory takes its own process along, not the
-  # sessions beside it (OOMPolicy). An agent deaf to SIGTERM may not use up
-  # the 80 seconds the machine has to switch off.
+  # Not NoNewPrivileges, which would take sudo from the agents. A build that
+  # runs out of memory takes its own process along, not the sessions beside
+  # it (OOMPolicy). An agent deaf to SIGTERM may not use up the 80 seconds
+  # the machine has to switch off.
   unit = ''
     [Unit]
     Description=Run agents for the T3 Code on the edge
