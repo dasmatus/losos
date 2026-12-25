@@ -108,10 +108,10 @@ napíšte zhrnutie, a stlačte **Odoslať review**. Kto pull request otvoril,
 môže ten svoj len komentovať.
 
 Komentár k riadku začne vlákno. Odpovedzte pod ním a keď je vec vybavená,
-stlačte **Vyriešiť**; vyriešené vlákno sa zbalí a **Znova otvoriť** ho
-vráti. Vlákno, ktorého riadok sa odvtedy zmenil, je označené ako zastarané.
+stlačte **Vyriešiť**; vyriešené vlákno sa zbalí a **Znova otvoriť** ho opäť
+otvorí. Vlákno, ktorého riadok sa odvtedy zmenil, je označené ako zastarané.
 
-**Recenzenti** vpravo požiadajú ľudí o review a ukážu, ako na tom kto je.
+**Recenzenti** vpravo požiadajú ľudí o review a ukážu stav každého review.
 
 ### Kontroly \{#checks}
 
@@ -128,18 +128,18 @@ Pole na zlúčenie ponúka tri spôsoby:
 - **Fast-forward** posunie základnú vetvu na vetvu so zmenami, ak základ
   nemá nič, čo vetve chýba.
 
-**Potom zmazať `<branch>`** vetvu po zlúčení odstráni. Zlúčenie s
-konfliktmi zariadenie odmietne; zlúčte základnú vetvu do svojej, pushnite
-a skúste znova. **Zatvoriť bez zlúčenia** odloží pull request bokom a
-**Znova otvoriť** ho vráti.
+**Potom zmazať `<branch>`** vetvu po zlúčení odstráni. Zlúčenie s konfliktmi
+zariadenie odmietne; zlúčte základnú vetvu do svojej, pushnite a skúste znova.
+**Zatvoriť bez zlúčenia** zatvorí pull request a jeho vetvu nezlúči, **Znova
+otvoriť** ho opäť otvorí.
 
 ![Zlúčený pull request na karte Rozhovor: popis, schvaľujúce review s jedným komentárom k riadku, úspešné kontroly a zlúčenie, vpravo recenzent.](@site/docs/img/git-pull-sk.png)
 
 ## Pracovné stromy \{#worktrees}
 
-Pracovný strom je jeden checkout repozitára na jednom počítači, vytvorený
-cez `git worktree add`. Každý pomenujte a povedzte, na ktorom počítači je,
-a každý push z neho ponesie oboje:
+Pracovný strom je jeden checkout repozitára na jednom počítači, vytvorený cez
+`git worktree add`. Každý pomenujte a povedzte, na ktorom počítači je, a každý
+push z neho pošle oboje:
 
 ```sh
 git config extensions.worktreeConfig true
@@ -183,7 +183,7 @@ chatovou adresou, tou, ktorú LosOS Chat ukazuje pod jeho menom, napríklad
 ![Evin vlastný box sa pýta, skôr než povie boxu mattbox.local, kto je.](@site/docs/img/git-other-box-vouch.png)
 
 Jeho box vášmu povie len chatovú adresu a meno. Vaše zariadenie si odpoveď
-overí u chatového servera jeho boxu, skôr než jej uverí. Ľudia s účtom na
+overí u chatového servera jeho boxu, skôr než ju prijme. Ľudia s účtom na
 vašom zariadení sa prihlasujú cez LosOS Login ako doteraz.
 
 Takto prihlásený môže komentovať, robiť recenzie a otvárať pull requesty.
@@ -196,7 +196,7 @@ repozitára skopíruje heslo, ktoré git pýta; meno môže byť akékoľvek.
 git push https://<name>.local/repos/notshared/site.git HEAD:eva@kitchenbox.local/hours
 ```
 
-Zlučujete len vy a vaši správcovia. **Odhlásiť sa** ukončí jeho návštevu na
+Zlučujete len vy a vaši správcovia. **Odhlásiť sa** ukončí jeho prihlásenie na
 tomto počítači.
 
 ![Pull request z Evinej vlastnej vetvy s odpoveďou vlastníka repozitára.](@site/docs/img/git-other-box-pull.png)

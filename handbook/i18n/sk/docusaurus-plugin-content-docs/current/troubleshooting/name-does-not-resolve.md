@@ -21,7 +21,7 @@ počítač ho musí počúvať. Windows, macOS, iPhony, Android a väčšina
 linuxových desktopov to robí. Tieto nie:
 
 - **Hostiteľ virtuálneho stroja** v sieti NAT, ktorá je predvolená
-  v libvirt aj vo VirtualBoxe. Hostiteľ ohlásenie hosťa nikdy nepočuje.
+  v libvirt aj vo VirtualBoxe. Hostiteľ ohlásenie hosťa nikdy nedostane.
   Pri ukážke je to bežný prípad.
 - **Počítač v inej sieti** alebo za routerom, ktorý blokuje multicast medzi
   klientmi na Wi-Fi a na kábli, ako to robia niektoré nastavenia

@@ -93,9 +93,9 @@ prihlásený.
 
 - **Filtre** vedľa tlačidla **Napísať** ich zobrazia v poradí, v akom sa
   spúšťajú. O správe rozhodne prvý filter, ktorý sa s ňou zhoduje.
-- Filter sa pozrie, od koho správa je, komu je (Komu alebo Kópia) alebo na
-  jej predmet, a hľadá v nich text. Na veľkosti písmen nezáleží. Môže
-  žiadať, aby platili všetky podmienky, alebo stačí ktorákoľvek z nich.
+- Filter kontroluje, od koho správa je, komu je (Komu alebo Kópia) alebo jej
+  predmet, a hľadá v nich text. Na veľkosti písmen nezáleží. Môže vyžadovať,
+  aby platili všetky podmienky, alebo stačí ktorákoľvek z nich.
 - Potom správu presunie do priečinka (aj do koša, a tak filter maže),
   označí ju ako prečítanú, označí ju, alebo urobí viac z toho naraz.
 - Prepínač pri filtri ho vypne bez toho, aby sa stratil, a šípky menia
@@ -128,10 +128,9 @@ správy, nie ako vaša požiadavka.
 
 Otázky na poštu, súbory a poznámky idú jednému modelu zariadenia, tomu
 istému, ktorý používa Vytvoriť s AI a LosOS Reviewer: (`ai.model`,
-vybraný podľa pamäte zariadenia; pozri [AI](./ai.md)), ktorý vie aj
-čítať obrázky. Zariadenie si ho stiahne
-raz, keď je prvýkrát online, a drží ho v pamäti. Správca môže zvoliť iný
-model v **Nastavenia**, **Rozšírené**.
+vybraný podľa pamäte zariadenia; pozri [AI](./ai.md)), ktorý prijíma aj
+obrázky. Zariadenie si ho stiahne raz, keď je prvýkrát online, a drží ho v
+pamäti. Správca môže zvoliť iný model v **Nastavenia**, **Rozšírené**.
 
 ## Šifrovanie \{#encryption}
 
@@ -160,8 +159,8 @@ Kým píšete adresu, Pošta hľadá kľúč toho človeka a ukáže, odkiaľ je
 
 - niekto na tomto zariadení: kľúč, ktorý si tu vytvoril;
 - vaše kontakty: kľúč uložený pri kontakte;
-- predošlá pošta: kľúč, ktorý ten človek poslal v hlavičke Autocrypt,
-  naučený, keď ste jeho poštu otvorili;
+- predošlá pošta: kľúč, ktorý ten človek poslal v hlavičke Autocrypt, uložený,
+  keď ste jeho poštu otvorili;
 - jeho poštová doména: Web Key Directory (WKD) domény;
 - keys.openpgp.org, keď doména žiadny nemá. Správca ho môže nasmerovať na
   iný server kľúčov alebo vypnúť cez `losos.mail.keyserver`.
@@ -178,16 +177,16 @@ dá šifrovaný text priamo do tela správy, čo chráni text, ale nie prílohy.
 **Čítanie.** Šifrovaná správa má v zozname zámok. Keď ju otvoríte, dešifruje
 sa vo vašom prehliadači a riadok pod hlavičkou povie, ako prišla: šifrovaná,
 podpísaná a kým, podpísaná kľúčom, ktorý zariadenie nepozná, alebo s
-podpisom, ktorý nesedí. Správa podpísaná niekým iným než jej odosielateľom
-to povie. Dešifrovaná pošta sa zobrazí ako text, nikdy vo formátovaní od
-odosielateľa, a jej prílohy sa sťahujú ako všetky ostatné.
+podpisom, ktorý nesedí. Ten istý riadok povie, keď správu podpísal niekto iný
+než jej odosielateľ. Dešifrovaná pošta sa zobrazí ako text, nikdy vo
+formátovaní od odosielateľa, a jej prílohy sa sťahujú ako všetky ostatné.
 
 ![Eva číta správu: v zozname je zámok a poznámka hovorí, že ju zašifroval a podpísal Matus, s Matusovým odtlačkom.](@site/docs/img/mail-pgp-opened.png)
 
 **Váš verejný kľúč pre ostatných.** Zariadenie zverejňuje verejný kľúč
 každého vo svojej Web Key Directory na `/.well-known/openpgpkey/`, takže ho
 poštové programy inde nájdu podľa vašej adresy. Každá správa, ktorú pošlete,
-ho nesie aj v hlavičke Autocrypt.
+ho má aj v hlavičke Autocrypt.
 
 ## Prechod na Stalwart 1.0 \{#moving-to-stalwart-10}
 
@@ -210,4 +209,4 @@ Pošta chodí len medzi ľuďmi na tomto zariadení. Správu do inej domény
 zariadenie odmietne a povie prečo, a zvonka nič nepríde. Prijímanie pošty
 z internetu potrebuje verejnú adresu a port 25, ktoré domáce pripojenie
 máva zriedka. Zariadenie tiež neponúka IMAP ani SMTP pre iné poštové
-aplikácie: jediný prístup je Pošta v správcovských stránkach.
+aplikácie: schránku otvoríte len v Pošte na správcovských stránkach.

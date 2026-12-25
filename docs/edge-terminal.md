@@ -42,8 +42,8 @@ HTTP status of a sealed answer is the inner one.
 |---|---|---|---|
 | GET | `/overview` | read | `{health, version, identity, tenants, enrolled, routes, domains, optIns}` |
 | GET | `/secrets` | read | `[{name, sealed, updated}]`, one per `losos.edge.credentials.secrets` entry |
-| POST | `/secrets` | full | `{name, value}`: seal one; answers `{name, sealed, report}` or 400 with the script's words |
-| POST | `/reconcile` | full | wake the reconciler now; `{reconciling: true}` |
+| POST | `/secrets` | full | `{name, value}`: seal one; answers `{name, sealed, report}` or 400 with the script's message |
+| POST | `/reconcile` | full | start the reconciler now; `{reconciling: true}` |
 | GET | `/escrow/releaser` | read | `{address, networks: [{network, escrow, balanceWei, escrowAgrees, error}]}`; `address` null until a key is sealed |
 | POST | `/escrow/releaser` | full | `{replace?}`: make the escrow key here and seal it; answers `{address, replaced, report}`, 409 while one is sealed and `replace` is not set |
 
@@ -65,8 +65,8 @@ script restarts it three seconds later from a transient timer
 (`LOSOS_SEAL_DEFER`), so the answer goes out first.
 
 `POST /escrow/releaser` is the one secret the edge makes rather than takes.
-The registrar draws a secp256k1 key from the system's CSPRNG, hands its hex
-to the same script as `usdc-releaser-key` on stdin, and answers only the
+The registrar generates a secp256k1 key with the system's CSPRNG, passes its
+hex to the same script as `usdc-releaser-key` on stdin, and answers only the
 address; `POST /secrets` refuses that name, so the key never existed
 anywhere else. `GET /escrow/releaser` reads the loaded key's address and asks
 each EVM network for its balance and the escrow's `releaser()`. Both answer
@@ -80,7 +80,7 @@ to seal it through.
 
 ## The client
 
-`losos login https://register.<domain>` notices an edge by its
+`losos login https://register.<domain>` detects an edge by its
 `/operator/host-key`. `losos edge secret set <name>` reads the value
 without echoing it, or from stdin in a script. `losos edge escrow releaser`
 shows the escrow key's address and gas, and `--new` or `--replace` makes it

@@ -1,7 +1,7 @@
 # Box, edge, box
 
 Two LosOS boxes and an edge gateway between them, as VMs on one private
-network, set up and walked through by one line:
+network, set up and taken through the demo's steps by one line:
 
     curl -fsSL https://raw.githubusercontent.com/dasmatus/losos/main/nix/demo/box-edge-box/bootstrap.ts | bun run -
 
@@ -50,11 +50,11 @@ again on its own:
     bun stage2.ts clean          stop everything and delete the demo folder
 
 Images are downloaded into `<dir>/images` with `aria2c` when present. If
-`aria2c` is missing, stage two recommends installing it and falls back to
-`curl -fSL -C -` and then to built-in `fetch()`. A cached image is reused when
-its SHA-256 sidecar or expected size matches; downloads are verified against
-the sidecar when one exists. The edge gateway and the boxes run from CoW QCOW2
-overlays so the downloaded images stay untouched.
+`aria2c` is missing, stage two recommends installing it and falls back to `curl
+-fSL -C -` and then to built-in `fetch()`. A cached image is reused when its
+SHA-256 sidecar or expected size matches; downloads are verified against the
+sidecar when one exists. The edge gateway and the boxes run from CoW QCOW2
+overlays so the downloaded images stay unchanged.
 
 Without KVM the VMs run in emulation, where a box takes several minutes to
 answer. They are given 15 minutes, not systemd's 90 seconds, to find their disk.
@@ -79,7 +79,7 @@ is built. Nothing runs as root except `--host-mdns`, which uses `sudo`,
 | Picked when | KVM, 14 GiB of memory and 60 GB of disk | anything else with 6 GiB and 15 GB |
 | The boxes | installed unattended from the installer ISO, with swtpm | CoW overlays of the demo disk |
 | The edge | the edge gateway image | the edge gateway image |
-| What to expect | two full boxes and real LosOS Cloud | the control plane, admin pages and edge path, with a cloud stand-in |
+| What to expect | two full boxes and real LosOS Cloud | the control plane, admin pages and edge path, with a small server in place of LosOS Cloud |
 
 Full mode boots each box from the installer ISO on a 40 GB disk with a virtual
 TPM, waits for the unattended install to finish writing the disk, then boots
@@ -88,19 +88,19 @@ demo image.
 
 ## What the demo shows
 
-1. No edge anywhere: each box finds the other by mDNS, by its `.local` name
-   and its `_losos._tcp` advert, over the wire only. Each looks for an edge,
-   finds none, and refuses to share its disk. The other box cannot reach it
-   by its public name.
+1. No edge anywhere: each box finds the other by mDNS, by its `.local` name and
+   its `_losos._tcp` advert, over the network only. Each looks for an edge,
+   finds none, and refuses to share its disk. The other box cannot reach it by
+   its public name.
 2. The edge is switched on: both boxes discover it on the network by mDNS.
-3. The edge enrols each box the first time it calls and publishes it, down one
+3. The edge enrols each box at its first request and publishes it, through one
    tunnel per box.
-4. Box A reaches box B by B's public name through the edge, and back. The
-   admin pages answer 403 on that road. They stay on the LAN.
+4. Box A reaches box B by B's public name through the edge, and back. The admin
+   pages answer 403 through the edge. They are served only on the LAN.
 5. Both owners let the edge manage their box, and the edge's page lists both
    (light demo).
 6. With an edge in reach both boxes accept sharing their disk.
-7. The edge is switched off: both notice, stop their tunnels and refuse
+7. The edge is switched off: both detect it, stop their tunnels and refuse
    sharing again, and keep serving their own network.
 
 The edge gateway is discovered through mDNS. The public names resolve to the
@@ -108,7 +108,7 @@ edge through the tunnel path.
 
 ## The official edge
 
-Besides the gateway VM, the boxes know a public edge,
+Besides the gateway VM, the boxes have the address of a public edge,
 `https://losos-edge.onrender.com` ([what it is](../official-edge/README.md)).
 The gateway on their own network comes first. With the public one in reach the
 boxes do not refuse to share in steps 1 and 7; add `--edge none` to see that.
@@ -120,14 +120,14 @@ boxes do not refuse to share in steps 1 and 7; add `--edge none` to see that.
   public name gets Let's Encrypt.
 - The public names point at the edge by `curl --resolve`, where a site's DNS
   would point them.
-- The edge carries no identity, so it is a company edge: sharing works
-  through it, the market does not.
-- In the light demo LosOS Cloud does not run. A one-file stand-in answers on
-  the loopback port the cloud would, behind the box's real front nginx.
+- The edge has no identity, so it is a company edge: sharing works through it,
+  the market does not.
+- In the light demo LosOS Cloud does not run. A one-file server answers in its
+  place, on the cloud's loopback port, behind the box's real front nginx.
 - Boxes in the light demo send a heartbeat every 5 seconds instead of 30, so
-  the demo does not wait on it.
-- The VMs' `.local` names live on their own multicast LAN, and VM-to-VM mDNS
-  works automatically. `--host-mdns` tap bridging is not active with this LAN;
-  use the forwards `http://127.0.0.1:18081/`, `http://127.0.0.1:18082/` and
-  `http://127.0.0.1:18443/` instead. `stage2.ts host-mdns-off` still removes a
-  leftover `vde-tap77` device from an older run.
+  the demo does not have to wait 30 seconds for each one.
+- The VMs' `.local` names exist only on their own multicast LAN, and VM-to-VM
+  mDNS works automatically. `--host-mdns` tap bridging is not active with this
+  LAN; use the forwards `http://127.0.0.1:18081/`, `http://127.0.0.1:18082/`
+  and `http://127.0.0.1:18443/` instead. `stage2.ts host-mdns-off` still
+  removes a leftover `vde-tap77` device from an older run.

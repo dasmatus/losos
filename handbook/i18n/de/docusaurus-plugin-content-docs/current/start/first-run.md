@@ -14,10 +14,11 @@ zuerst abschließt, dem gehört die Box. Sie läuft auch in einem Browser
 ## Schritt 1: Dieser Box vertrauen \{#step-1-trust-this-box}
 
 Die Box liefert HTTPS mit einem Zertifikat aus, das sie selbst erstellt hat.
-Dein Browser hat dieses Zertifikat noch nie gesehen und vertraut ihm deshalb
-noch nicht. Alles nach diesem Schritt soll über die verschlüsselte
-Verbindung laufen, auch das Passwort, das du gleich festlegst. Deshalb bittet
-dich der Assistent, zuerst das Zertifikat zu installieren.
+Dieses Zertifikat steht nicht in der Liste vertrauenswürdiger Zertifikate deines
+Browsers, deshalb vertraut er ihm noch nicht. Alles nach diesem Schritt soll
+über die verschlüsselte Verbindung laufen, auch das Passwort, das du gleich
+festlegst. Deshalb bittet dich der Assistent, zuerst das Zertifikat zu
+installieren.
 
 <img src={require("@site/docs/img/wizard-step1-trust-de.png").default} alt="Schritt 1 des Assistenten: die Geräteauswahl, der Download des Zertifikats und wie du die Datei mit dem Bildschirm der Box vergleichst." width="520" />
 
@@ -36,8 +37,8 @@ dich der Assistent, zuerst das Zertifikat zu installieren.
 :::note[Warum der Bildschirm und nicht die Seite]
 Die Seite und die Datei kommen beide über eine Verbindung, die noch nicht
 verschlüsselt ist. Was in deinem Netzwerk die Datei austauschen könnte,
-könnte auch den Fingerabdruck auf der Seite austauschen. An den Bildschirm
-der Box kommt es nicht heran. Läuft die Box ohne Monitor, schließ dafür
+könnte auch den Fingerabdruck auf der Seite austauschen. Was der Bildschirm der
+Box zeigt, kann es nicht ändern. Läuft die Box ohne Monitor, schließ dafür
 einmal einen an.
 :::
 
@@ -56,7 +57,8 @@ Großbuchstaben, einer Ziffer und einem Sonderzeichen wie `-` oder `!`. Der
 Assistent hakt jede Regel ab, während du tippst. Du wirst der erste
 Administrator der Box und meldest dich an den Admin-Seiten mit diesem Namen
 und Passwort bei LosOS Login an, der Anmeldeseite der Box unter
-`https://<box>/auth/`. Dasselbe Passwort öffnet LosOS Cloud und LosOS Repos.
+`https://<box>/auth/`. Mit demselben Passwort meldest du dich bei LosOS Cloud
+und LosOS Repos an.
 
 <img src={require("@site/docs/img/wizard-step2-password-de.png").default} alt="Schritt 2 mit eingetipptem Anmeldenamen und Passwort: Jede der vier Passwortregeln wird abgehakt, sobald sie erfüllt ist." width="520" />
 
@@ -73,8 +75,8 @@ selbst weiter.
 Die Seite zeigt einmal den
 **Ersatz-Admin-Schlüssel**: 64 Zeichen, mit den Schaltflächen **Schlüssel
 kopieren** und **Drucken**. Druck ihn aus oder schreib ihn auf und bewahre
-ihn getrennt von der Box auf. Er öffnet die Admin-Seiten, wenn LosOS Login
-nicht antwortet. Die Seite kann ihn nicht noch einmal anzeigen. Siehe
+ihn getrennt von der Box auf. Er meldet dich an den Admin-Seiten an, wenn LosOS
+Login nicht antwortet. Die Seite kann ihn nicht noch einmal anzeigen. Siehe
 [Anmeldung und der Ersatzschlüssel](../manual/sign-in-and-spare-key).
 :::
 
@@ -119,14 +121,14 @@ Schritt zeigt ein kleines bewegtes Bild der Seite mit dem Eintrag in der
 Seitenleiste, unter dem die jeweilige Funktion liegt. Jede Box hat sechs
 Schritte: die Apps von LosOS Cloud, weitere Apps hinzufügen, den Speicher,
 das Verleihen der Box in der Nacht, das nächtliche Update und wo du die Tour
-wiederfindest. Die Tour fragt die Box, was sie sonst noch hat, und fügt für
+wiederfindest. Die Tour prüft, was die Box sonst noch hat, und fügt für
 jedes einen Schritt hinzu: Office, LosOS Repos, Arbeitsspeicher für
 KI-Modelle verleihen, einen Namen, über den man sie bezahlt, Chat und
 Anrufe, Mit KI bauen, Profilbilder und Leute hinzufügen. Eine Box
 ohne all das zeigt die sechs Schritte.
 **Tour überspringen** schließt sie, und dieser Browser öffnet sie nicht
-mehr von selbst. **Tour starten** unter Einstellungen, Über oder im Menü
-unter deinem Namen holt sie zurück.
+mehr von selbst. **Tour starten** unter Einstellungen, Über oder im Menü unter
+deinem Namen öffnet sie wieder.
 
 Die Leute, die du hinzufügst, bekommen bei ihrer ersten Anmeldung eine
 eigene Tour, in der es nicht um den Betrieb der Box geht: eine Begrüßung,
