@@ -4,75 +4,19 @@
 //! runs against fakes in tests.
 
 mod artifacts;
-mod b64;
 mod git;
 
 pub use git::Git;
+pub use losos_ci_core::edge::{Claimed, EdgeJob, EdgeSpec, RepoInfo, Report};
 
 use anyhow::Context;
-use serde::{Deserialize, Serialize};
-use serde_json::{json, Map, Value};
-use std::fmt::Write as _;
+use losos_ci_core::edge::{Answer, EdgeUrl, Head, Request};
+use serde::Deserialize;
+use serde_json::{json, Value};
 use std::io::{Read, Write};
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::time::Duration;
-
-/// A job as the edge hands it to a runner.
-#[derive(Debug, Clone, Deserialize)]
-pub struct Claimed {
-    pub id: String,
-    pub origin: String,
-    pub job: EdgeSpec,
-    /// The commit's tree, a gzipped tar.
-    #[serde(deserialize_with = "b64::Base64::bytes")]
-    pub archive: Vec<u8>,
-}
-
-/// What the edge queues: the registrar's `JobSpec`, field for field.
-#[derive(Debug, Clone, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct EdgeSpec {
-    pub name: String,
-    pub payload: Value,
-    pub timeout_secs: u32,
-    #[serde(default)]
-    pub repo: String,
-    #[serde(default)]
-    pub commit: String,
-}
-
-/// A job as the edge reports it back to the box that asked.
-#[derive(Debug, Clone, Deserialize, PartialEq)]
-#[serde(rename_all = "camelCase")]
-pub struct EdgeJob {
-    pub id: String,
-    pub state: String,
-    #[serde(default)]
-    pub runner: Option<String>,
-    #[serde(default)]
-    pub exit_code: Option<i64>,
-    #[serde(default)]
-    pub outputs: Option<Map<String, Value>>,
-    #[serde(default)]
-    pub log: String,
-    #[serde(default)]
-    pub log_len: i64,
-}
-
-/// What a runner says about a job it took, to the edge or to this box.
-#[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq)]
-#[serde(rename_all = "camelCase")]
-pub struct Report {
-    #[serde(default)]
-    pub log: String,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub state: Option<String>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub exit_code: Option<i64>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub outputs: Option<Map<String, Value>>,
-}
 
 /// The edge's queue.
 pub trait Mesh: Send + Sync {
@@ -108,29 +52,6 @@ pub trait Mesh: Send + Sync {
     /// # Errors
     /// When the edge cannot be reached or refuses.
     fn take_artifact(&self, id: &str, name: &str) -> anyhow::Result<Vec<u8>>;
-}
-
-/// A repository as LosOS Repos describes it to Mesh CI.
-#[derive(Debug, Clone, Deserialize, PartialEq)]
-#[serde(rename_all = "camelCase")]
-pub struct RepoInfo {
-    pub private: bool,
-    pub default_branch: String,
-    /// none, read, write or admin, for the person asked about.
-    pub permission: String,
-    /// The full ref that was resolved.
-    pub r#ref: String,
-    pub sha: Option<String>,
-}
-
-impl RepoInfo {
-    pub(crate) fn can_read(&self) -> bool {
-        self.permission != "none"
-    }
-
-    pub(crate) fn can_write(&self) -> bool {
-        self.permission == "write" || self.permission == "admin"
-    }
 }
 
 /// LosOS Repos.
@@ -197,15 +118,8 @@ impl EdgeConfig {
         if self.none_file.exists() || self.token().is_none() {
             return None;
         }
-        let from_path = std::fs::read_to_string(&self.path_file)
-            .ok()
-            .and_then(|text| {
-                text.lines()
-                    .find_map(|l| l.strip_prefix("LOSOS_EDGE_PATH_URL=").map(str::to_string))
-            });
-        let url = from_path.unwrap_or_else(|| self.registrar_url.clone());
-        let url = url.trim().trim_end_matches('/').to_string();
-        (url.starts_with("https://") || url.starts_with("http://")).then_some(url)
+        let path_file = std::fs::read_to_string(&self.path_file).ok();
+        EdgeUrl::choose(path_file.as_deref(), &self.registrar_url)
     }
 }
 
@@ -220,7 +134,7 @@ const MAX_EDGE_ANSWER: usize = 34 * 1024 * 1024;
 impl Edge {
     /// One POST of `body` plus the credentials. The body goes to curl on
     /// stdin, so the token is never in an argument vector.
-    fn post(&self, path: &str, mut body: Value, timeout: u32) -> anyhow::Result<(u16, Vec<u8>)> {
+    fn post(&self, path: &str, mut body: Value, timeout: u32) -> anyhow::Result<Answer> {
         let url = self.config.url().context("no edge in reach")?;
         let token = self.config.token().context("this box has no edge token")?;
         body["appliance_id"] = json!(self.config.appliance_id);
@@ -252,28 +166,15 @@ impl Edge {
                 String::from_utf8_lossy(&out.stderr).trim()
             );
         }
-        let mut raw = out.stdout;
-        let cut = raw
-            .iter()
-            .rposition(|b| *b == b'\n')
-            .context("curl gave no status")?;
-        let code = std::str::from_utf8(&raw[cut + 1..])?.trim().parse()?;
-        raw.truncate(cut);
-        Ok((code, raw))
+        Answer::of_curl(out.stdout).map_err(anyhow::Error::msg)
     }
 
     fn ok(&self, path: &str, body: Value, timeout: u32) -> anyhow::Result<Vec<u8>> {
-        let (code, raw) = self.post(path, body, timeout)?;
-        if !(200..300).contains(&code) {
-            anyhow::bail!(
-                "the edge answered {code} to {path}: {}",
-                String::from_utf8_lossy(&raw)
-                    .chars()
-                    .take(300)
-                    .collect::<String>()
-            );
+        let answer = self.post(path, body, timeout)?;
+        if !answer.is_success() {
+            anyhow::bail!(answer.refusal(path));
         }
-        Ok(raw)
+        Ok(answer.body)
     }
 }
 
@@ -283,12 +184,7 @@ impl Mesh for Edge {
     }
 
     fn submit(&self, spec: &EdgeSpec, archive: &[u8]) -> anyhow::Result<String> {
-        use base64::Engine as _;
-        let body = json!({
-            "job": spec,
-            "archive": base64::engine::general_purpose::STANDARD.encode(archive),
-        });
-        let raw = self.ok("/ci/submit", body, 120)?;
+        let raw = self.ok("/ci/submit", Request::submit(spec, archive), 120)?;
         let v: Value = serde_json::from_slice(&raw)?;
         v["id"]
             .as_str()
@@ -301,51 +197,40 @@ impl Mesh for Edge {
         struct Answer {
             jobs: Vec<EdgeJob>,
         }
-        let jobs: Vec<Value> = wanted
-            .iter()
-            .map(|(id, from)| json!({ "id": id, "logFrom": from }))
-            .collect();
-        let raw = self.ok("/ci/jobs", json!({ "jobs": jobs }), 30)?;
+        let raw = self.ok("/ci/jobs", Request::jobs(wanted), 30)?;
         Ok(serde_json::from_slice::<Answer>(&raw)?.jobs)
     }
 
     fn cancel(&self, id: &str) -> anyhow::Result<()> {
-        let (code, raw) = self.post("/ci/cancel", json!({ "id": id }), 30)?;
+        let answer = self.post("/ci/cancel", json!({ "id": id }), 30)?;
         // Gone already is cancelled enough.
-        if (200..300).contains(&code) || code == 404 {
+        if answer.is_success() || answer.code == 404 {
             Ok(())
         } else {
             anyhow::bail!(
-                "the edge answered {code}: {}",
-                String::from_utf8_lossy(&raw)
+                "the edge answered {}: {}",
+                answer.code,
+                String::from_utf8_lossy(&answer.body)
             )
         }
     }
 
     fn claim(&self, foreign: bool, wait_secs: u32) -> anyhow::Result<Option<Claimed>> {
-        let wait = wait_secs.min(25);
-        let (code, raw) = self.post(
+        let wait = Request::claim_wait(wait_secs);
+        let answer = self.post(
             "/ci/claim",
             json!({ "foreign": foreign, "wait": wait }),
             wait + 60,
         )?;
-        match code {
+        match answer.code {
             204 => Ok(None),
-            200 => Ok(Some(serde_json::from_slice(&raw)?)),
-            _ => anyhow::bail!(
-                "the edge answered {code} to a claim: {}",
-                String::from_utf8_lossy(&raw)
-                    .chars()
-                    .take(300)
-                    .collect::<String>()
-            ),
+            200 => Ok(Some(serde_json::from_slice(&answer.body)?)),
+            _ => anyhow::bail!(answer.refusal("a claim")),
         }
     }
 
     fn update(&self, id: &str, report: &Report) -> anyhow::Result<bool> {
-        let mut body = serde_json::to_value(report)?;
-        body["id"] = json!(id);
-        let raw = self.ok("/ci/update", body, 30)?;
+        let raw = self.ok("/ci/update", Request::update(id, report)?, 30)?;
         let v: Value = serde_json::from_slice(&raw)?;
         Ok(v["cancel"].as_bool().unwrap_or(false))
     }
@@ -364,8 +249,6 @@ impl Mesh for Edge {
 // ── LosOS Repos, over its internal socket ────────────────────────────────────
 
 /// One HTTP/1.0 exchange over a Unix socket: the answer's status and body.
-/// HTTP/1.0, so the server closes the connection at the end of the body
-/// and there is no chunking to undo.
 pub(crate) fn unix_http(
     socket: &Path,
     method: &str,
@@ -390,48 +273,18 @@ pub(crate) fn unix_http_with(
     max: u64,
     timeout: Duration,
 ) -> anyhow::Result<(u16, Vec<u8>)> {
-    if headers
-        .iter()
-        .any(|(n, v)| n.contains(['\r', '\n']) || v.contains(['\r', '\n']))
-    {
-        anyhow::bail!("a header holds a line break");
-    }
+    let head = Head::text(method, path, headers, body.len()).map_err(anyhow::Error::msg)?;
     let mut stream = std::os::unix::net::UnixStream::connect(socket)
         .with_context(|| format!("connecting to {}", socket.display()))?;
     stream.set_read_timeout(Some(timeout))?;
     stream.set_write_timeout(Some(timeout))?;
-    let mut head = format!(
-        "{method} {path} HTTP/1.0\r\nHost: localhost\r\nContent-Length: {}\r\n",
-        body.len()
-    );
-    for (name, value) in headers {
-        let _ = write!(head, "{name}: {value}\r\n");
-    }
-    head.push_str("\r\n");
     stream.write_all(head.as_bytes())?;
     stream.write_all(body)?;
     let mut raw = Vec::new();
     (&mut stream).take(max + 64 * 1024).read_to_end(&mut raw)?;
-    let end = raw
-        .windows(4)
-        .position(|w| w == b"\r\n\r\n")
-        .context("no end of headers")?;
-    let status_line = std::str::from_utf8(&raw[..end])?
-        .lines()
-        .next()
-        .unwrap_or_default()
-        .to_string();
-    let code = status_line
-        .split_whitespace()
-        .nth(1)
-        .context("no status")?
-        .parse()?;
-    let body = raw.split_off(end + 4);
+    let Answer { code, body } = Answer::of_http(raw).map_err(anyhow::Error::msg)?;
     if body.len() as u64 > max {
         return Err(std::io::Error::from(std::io::ErrorKind::FileTooLarge).into());
     }
     Ok((code, body))
 }
-
-#[cfg(test)]
-mod tests;

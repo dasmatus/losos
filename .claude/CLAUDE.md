@@ -41,7 +41,8 @@ root, one `Cargo.lock`, one vendored copy in `nix/rust-workspace.nix`;
 `docs/decisions/0003-one-cargo-workspace.md`), and `[workspace.lints]`
 forbids `unsafe_code`: `backend/` (lososd +
 losos-ctl), `backend/jobs` (run-once jobs on the Swarm, pure, shared by lososd and the
-registrar), `backend/access` (the terminal envelope, a path dependency of
+registrar), `backend/states` (every state and status word as one enum,
+`no_std`, shared by lososd, its plugins and the registrar), `backend/access` (the terminal envelope, a path dependency of
 lososd, the registrar and the client) over `backend/access-core` (its
 `no_std` rules), `backend/machine` over `backend/machine-core`,
 `backend/graph` (`losos-graph`, GraphQL over a service's routes),
@@ -49,7 +50,9 @@ lososd, the registrar and the client) over `backend/access-core` (its
 path rule, also read by LosOS Desktop's network machine), `backend/hivemind`
 and `backend/hivemind-server`, `backend/people-core` and `backend/sign-in-core`
 (the people, group, section and LosOS Login rules, `no_std`; `backend/src`
-adds the files, the clock and ring), `backend/volumes`, `backend/plugins/*`
+adds the files, the clock and ring), `backend/volumes`, `backend/db` (the
+tables of the box's services on Turso's embedded engine,
+`docs/decisions/0006-turso-and-rqlite.md`), `backend/plugins/*`
 (lososd's WebAssembly plugins, their SDK and WIT, linted for the host and
 wasm32), `backend/tear`, `edge/registrar/`, `edge/vercel/` (outside the
 flake), `tools/speedrun/*`, the terminal client `admin-ui/tui`, Diagrams'
@@ -242,8 +245,8 @@ one hash, `installFor "<package>"`, the `nodeModules` passthru); `nix/tests/admi
   tracing without time, ratatui) with the web UI's panes, catalogue and
   palette, read from `admin-ui/app` by its `build.rs`. It pins a box's
   self-signed certificate by SHA-256 at login. `.#losos-static` (musl) is
-  on every tag's GitHub release (`cli-release.yml`), signed once
-  `admin-ui/tui/release-key.pem` holds a key
+  on every tag's GitHub release (`cli-release.yml`), signed with the
+  key whose public half is `admin-ui/tui/release-key.pem`
   (`docs/provisioning/release-key/`); `admin-ui/tui/install.ts` installs it. Each call is one OpenPGP
   message signed by a key seeded at install (`losos.access.gpgKeys`,
   installer-fixed, never added at runtime) and encrypted to the host's own
@@ -773,6 +776,10 @@ one hash, `installFor "<package>"`, the `nodeModules` passthru); `nix/tests/admi
   Offered only to a box with `sharingMyStorage` (lososd's `/api/vms`, the
   SPA's `/machines`); uploads stream through lososd to the edge's merged
   transfer router, outside the guard's body limit.
+  An image can also come out of the caller's own files in LosOS Cloud
+  (`backend/src/vm_upload/`, `/api/vms/images/cloud`): lososd copies it, one
+  at a time, and the edge keeps it unencrypted.
+  `nix/tests/cloud-image.nix` boots an edge and a box for it.
   `nix/tests/swarm-machines.nix` boots one and tries to get out of it.
 - `nix/fast-build.nix`: every Rust binary links with lld and compiles
   through ccache and sccache, in shells and in `nix build` alike.
@@ -864,7 +871,10 @@ one hash, `installFor "<package>"`, the `nodeModules` passthru); `nix/tests/admi
     included: a module declares it under `losos.credentials.entries` with
     the units that read it, not as a new plaintext file under `/var/secrets`. Seal with
     `--tpm2-pcrs=` (no PCRs), and list an old plaintext path under `legacy`
-    so the boot unit adopts and deletes it.
+    so the boot unit adopts and deletes it. A script that seals a file moves
+    it into place with `modules/credentials-keep.nix`, never a bare `mv`: a
+    power cut could leave an empty file. `nix/tests/power-cut-secrets.nix`
+    cuts the power to prove it.
 17. The compute window's time zone travels with its bounds and the edge
     evaluates `now` per node in `modules/edge-mesh.nix`. Hoisting it enforced a
     Berlin window in UTC and slid an hour at each DST change.
@@ -915,7 +925,8 @@ one hash, `installFor "<package>"`, the `nodeModules` passthru); `nix/tests/admi
     (`cargo losos-rules --update`). Never add to it. A crate is also
     `#![no_std]` with `alloc`, or its `[package.metadata.losos]` says why not
     (`std`, `std-dependency`; `docs/decisions/0004-no-std-by-default.md`);
-    `--bare` (`check-no-std`) builds the `no_std` ones for `wasm32v1-none`.
+    `--bare` (`check-no-std`) builds the `no_std` ones that name no
+    `std-dependency` for `wasm32v1-none`.
 28. Two of them hold for TypeScript too: doc comments of five lines at
     most, and enums instead of SCREAMING_CASE top-level constants.
     `nix/check-rules.ts` (pre-commit, `check-rules`, CI's `pins` job) fails

@@ -23,9 +23,9 @@ impl<Port: Link> Inner<Port> {
             let Some(state) = self.look_or_renew(&port).await else {
                 continue;
             };
-            let other = state.epoch >= self.holder.epoch
-                && (state.epoch, state.promised.as_str())
-                    != (self.holder.epoch, self.holder.writer.as_str());
+            let mine = self.claim.get();
+            let other = state.epoch >= mine.epoch
+                && (state.epoch, &state.promised) != (mine.epoch, &mine.writer);
             if other {
                 taken += 1;
             }
@@ -79,20 +79,19 @@ impl<Port: Link> Inner<Port> {
     /// box got as far as its promise, this writer moves to a newer epoch,
     /// but only while a majority shows it never lost its place.
     pub(crate) async fn regain(&mut self, port: &Port, state: &State, other: bool) -> bool {
-        if state.epoch == self.holder.epoch && !other {
+        let mine = self.claim.get();
+        if state.epoch == mine.epoch && !other {
             return true;
         }
         if !other {
-            return Self::promise(port, &self.holder, state.epoch)
-                .await
-                .is_some();
+            return Self::promise(port, &mine, state.epoch).await.is_some();
         }
         if state.writer.is_some() || self.in_step() < self.record.majority() {
             return false;
         }
-        let over = self.holder.epoch;
-        self.holder.epoch = state.epoch + 1;
-        let volume = &self.holder;
+        let over = mine.epoch;
+        self.claim.raise(state.epoch + 1);
+        let volume = &self.claim.get();
         let asks = self.slots.iter().map(|slot| async {
             slot.in_step.get() && Self::promise(&slot.port, volume, over).await.is_some()
         });
@@ -101,8 +100,6 @@ impl<Port: Link> Inner<Port> {
             slot.in_step.set(kept);
         }
         self.in_step() >= self.record.majority()
-            && Self::promise(port, &self.holder, state.epoch)
-                .await
-                .is_some()
+            && Self::promise(port, volume, state.epoch).await.is_some()
     }
 }

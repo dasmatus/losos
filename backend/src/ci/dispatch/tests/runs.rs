@@ -17,7 +17,7 @@ fn a_push_runs_on_the_mesh_and_needs_carry_outputs() {
 
     let mut outs = Map::new();
     outs.insert("version".into(), json!("1.2"));
-    mesh.finish("build", "success", Some(&outs));
+    mesh.finish("build", State::Success, Some(&outs));
     ci.tick().unwrap();
     // The matrix is planned with the build's output.
     assert_eq!(mesh.names().len(), 3);
@@ -44,17 +44,17 @@ fn a_push_runs_on_the_mesh_and_needs_carry_outputs() {
             &work.id,
             &Report {
                 log: "here\n".into(),
-                state: Some("success".into()),
+                state: Some(State::Success),
                 exit_code: Some(0),
                 outputs: None,
             },
         )
         .unwrap();
     assert!(!stop);
-    mesh.finish("test", "success", None);
+    mesh.finish("test", State::Success, None);
     ci.tick().unwrap();
     let run = ci.store.run(run).unwrap().unwrap();
-    assert_eq!(run.state, "success");
+    assert_eq!(run.state, State::Success);
     assert!(ci.read_log(local.id, 0).contains("here"));
     let _ = std::fs::remove_dir_all(dir);
 }
@@ -63,24 +63,24 @@ fn a_push_runs_on_the_mesh_and_needs_carry_outputs() {
 fn fail_fast_cancels_the_rest_of_the_matrix() {
     let (ci, mesh, _forge, dir) = setup(true);
     let run = ci.on_event(&push()).unwrap()[0];
-    mesh.finish("build", "success", None);
+    mesh.finish("build", State::Success, None);
     ci.tick().unwrap();
-    mesh.finish("test (1)", "failure", None);
+    mesh.finish("test (1)", State::Failure, None);
     ci.tick().unwrap();
     let jobs = ci.store.jobs(run).unwrap();
     let two = jobs.iter().find(|j| j.name == "test (2)").unwrap();
-    assert_eq!(two.state, "cancelled");
+    assert_eq!(two.state, State::Cancelled);
     let work = ci.claim(0).unwrap().unwrap();
     ci.report(
         "box",
         &work.id,
         &Report {
-            state: Some("success".into()),
+            state: Some(State::Success),
             ..Report::default()
         },
     )
     .unwrap();
-    assert_eq!(ci.store.run(run).unwrap().unwrap().state, "failure");
+    assert_eq!(ci.store.run(run).unwrap().unwrap().state, State::Failure);
     let _ = std::fs::remove_dir_all(dir);
 }
 
@@ -105,7 +105,7 @@ fn cancelling_stops_running_box_jobs() {
     let work = ci.claim(0).unwrap().unwrap();
     ci.cancel_run(run, "matus").unwrap();
     assert!(ci.report("box", &work.id, &Report::default()).unwrap());
-    assert_eq!(ci.store.run(run).unwrap().unwrap().state, "cancelled");
+    assert_eq!(ci.store.run(run).unwrap().unwrap().state, State::Cancelled);
     let _ = std::fs::remove_dir_all(dir);
 }
 
@@ -118,7 +118,7 @@ fn a_broken_workflow_is_a_run_that_never_started() {
     ci.forge = Box::new(forge.clone());
     let run = ci.on_event(&push()).unwrap()[0];
     let run = ci.store.run(run).unwrap().unwrap();
-    assert_eq!(run.state, "error");
+    assert_eq!(run.state, State::Error);
     let _ = std::fs::remove_dir_all(dir);
 }
 
@@ -135,7 +135,7 @@ fn a_pull_request_run_from_before_the_upgrade_is_cancelled() {
                 private: false,
                 workflow_file: ".github/workflows/ci.yml",
                 workflow_name: "ci",
-                workflow_text: WF,
+                workflow_text: workflow(),
                 event: "pull_request",
                 event_json: &event.to_string(),
                 sha: &"b".repeat(40),
@@ -143,13 +143,13 @@ fn a_pull_request_run_from_before_the_upgrade_is_cancelled() {
                 title: "old",
                 actor: "eva",
             },
-            "queued",
+            State::Queued,
             "",
         )
         .unwrap();
     ci.advance(run).unwrap();
     let saved = ci.store.run(run).unwrap().unwrap();
-    assert_eq!(saved.state, "cancelled");
+    assert_eq!(saved.state, State::Cancelled);
     assert!(saved.message.contains("LosOS Repos checks pull requests"));
     let again = ci.rerun(run, "matus").unwrap_err().to_string();
     assert!(again.contains("pull request"), "{again}");
@@ -157,29 +157,18 @@ fn a_pull_request_run_from_before_the_upgrade_is_cancelled() {
 }
 
 #[test]
-fn events_and_windows() {
-    let ev = json!({
-        "kind": "push", "owner": "matus", "repo": "site", "private": true,
-        "ref": "refs/tags/v1", "before": "0".repeat(40), "after": "b".repeat(40),
-        "pusher": "eva",
-    });
-    let inc = parse_event(&ev).unwrap();
-    assert!(inc.private);
-    assert_eq!(inc.event.git_ref(), "refs/tags/v1");
-    assert_eq!(event_from_json(&event_to_json(&inc.event)), Some(inc.event));
-    let pr = json!({
-        "kind": "pull_request", "action": "opened", "owner": "matus", "repo": "site",
-        "number": 3, "headSha": "b".repeat(40),
-    });
-    assert!(
-        parse_event(&pr).is_none(),
-        "checks are speedrun's, not Mesh CI's"
-    );
-    let deleted = json!({ "kind": "push", "owner": "a", "repo": "b", "after": "0".repeat(40) });
-    assert!(parse_event(&deleted).is_none());
-    assert!(in_window("23:00", "07:00", 23 * 60 + 30));
-    assert!(in_window("23:00", "07:00", 60));
-    assert!(!in_window("23:00", "07:00", 12 * 60));
-    assert!(in_window("09:00", "17:00", 9 * 60));
-    assert!(!in_window("09:00", "17:00", 17 * 60));
+fn a_job_the_edge_lost_is_an_error() {
+    let (ci, mesh, _forge, dir) = setup(true);
+    let run = ci.on_event(&push()).unwrap()[0];
+    mesh.finish("build", State::Lost, None);
+    ci.tick().unwrap();
+    let jobs = ci.store.jobs(run).unwrap();
+    let build = jobs.iter().find(|job| job.job_key == "build").unwrap();
+    assert_eq!(build.state, State::Error);
+    assert!(ci
+        .read_log(build.id, 0)
+        .contains("The edge no longer knows this job."));
+    let test = jobs.iter().find(|job| job.job_key == "test").unwrap();
+    assert_eq!(test.state, State::Skipped);
+    let _ = std::fs::remove_dir_all(dir);
 }

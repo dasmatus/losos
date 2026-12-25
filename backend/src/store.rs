@@ -30,6 +30,7 @@ mod catalogue;
 mod connection;
 mod curated_mcps;
 mod curated_services;
+mod installed_list;
 mod launch;
 mod run_as;
 mod services;
@@ -510,7 +511,7 @@ fn expired(when: &str, now_secs: u64) -> bool {
 
 // ── Tools LosOS already implements ─────────────────────────────────────────
 
-/// The 19 tools of `backend/src/bin/losos-mcp.rs`. An external MCP server
+/// The 19 tools of `backend/src/bin/losos-mcp/tools.rs`. An external MCP server
 /// with one of these names duplicates a tool this box already has.
 pub const LOSOS_MCP_TOOL_NAMES: &[&str] = &[
     "box_status",
@@ -1320,20 +1321,6 @@ pub(crate) fn cmd_remove_as<L: Losos + ?Sized>(
     l.save_store(&state)?;
     l.remove_installed(&id)?;
     Ok(StoreRemoval { id, deleted: true })
-}
-
-/// `GET /api/store/installed` for the person whose LosOS Cloud is
-/// `viewer`: the box's items and that person's own templates.
-pub(crate) fn installed<L: Losos + ?Sized>(
-    l: &mut L,
-    viewer: &str,
-) -> anyhow::Result<StoreInstalledList> {
-    let mut items = l.load_store()?.installed;
-    items.retain(|r| r.seen_by(viewer));
-    Ok(StoreInstalledList {
-        total: items.len(),
-        items,
-    })
 }
 
 fn signature(token: &str, item: &StoreItem, expires_at: &str) -> String {

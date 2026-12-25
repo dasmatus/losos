@@ -87,8 +87,7 @@ let
       tmp=$(mktemp "$sealed.XXXXXX")
       trap 'rm -f "$tmp"' EXIT
       printf '%s' "$secret" | systemd-creds encrypt --name="$name" - "$tmp"
-      chmod 0600 "$tmp"
-      mv -f "$tmp" "$sealed"
+      ${import ./credentials-keep.nix { inherit pkgs; }} "$tmp" "$sealed"
       trap - EXIT
       echo "$name: sealed to $sealed"
 

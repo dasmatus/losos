@@ -1,11 +1,13 @@
 //! What every copy of a volume knows about it.
 
+use std::collections::BTreeSet;
+
 use serde::{Deserialize, Serialize};
 
 use crate::block::Size;
 
 /// A volume: its name in the whole mesh, its size and where its copies are.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
 pub struct Record {
     pub name: String,
     /// Random, so a volume made again under an old name is another volume.
@@ -48,13 +50,15 @@ impl Record {
         plain && (1..=64).contains(&id.len())
     }
 
-    /// Whether a record from another box is one this box can keep.
+    /// Whether a record from another box is one this box can keep. Each box
+    /// is named once: they vote, and a majority of them decides a delete.
     #[must_use]
     pub fn valid(&self) -> bool {
         Self::valid_name(&self.name)
             && Self::valid_id(&self.id)
             && self.blocks > 0
-            && !self.boxes.is_empty()
+            && (1..=5).contains(&self.boxes.len())
+            && self.boxes.iter().collect::<BTreeSet<_>>().len() == self.boxes.len()
     }
 }
 
@@ -69,6 +73,24 @@ mod tests {
         }
         for bad in ["", "..", ".hidden", "a/b", "-x", "a b"] {
             assert!(!Record::valid_name(bad) && !Record::valid_id(bad), "{bad}");
+        }
+    }
+
+    #[test]
+    fn a_box_votes_once() {
+        let on = |boxes: &[&str]| Record {
+            name: "db".into(),
+            id: "1".into(),
+            blocks: 1,
+            boxes: boxes.iter().map(|name| (*name).to_string()).collect(),
+        };
+        assert!(on(&["alpha", "beta", "gamma"]).valid());
+        for bad in [
+            &["alpha", "gamma", "gamma"][..],
+            &[],
+            &["a", "b", "c", "d", "e", "f"],
+        ] {
+            assert!(!on(bad).valid(), "{bad:?}");
         }
     }
 }
