@@ -5,12 +5,11 @@
 #                  (worker.nix says why).
 #   t3code.service the worker (worker.nix), which the edge's T3 Code asks to
 #                  start agents.
-#   /opt/losos     the box's disk of tools (tools.nix): Codex, OpenCode and
-#                  the worker.
+#   /opt/losos     the box's disk of tools (tools.nix): Codex, OpenCode,
+#                  Bun and the worker.
 #   t3code-claude  downloads Claude Code at every boot, which also keeps it
 #                  up to date. LosOS may not carry it: it is not free
-#                  software. It starts once t3code.service has made sure of
-#                  npm, and the worker does not wait for it.
+#                  software. The worker does not wait for it.
 #
 # JSON is YAML, so the document needs no quoting of its own.
 { pkgs }:
@@ -19,8 +18,6 @@ let
   worker = import ./worker.nix;
 
   packages = [
-    "nodejs"
-    "npm"
     "git"
     "curl"
   ];
@@ -31,7 +28,7 @@ let
     #!/bin/sh
     set -eu
     export PATH=/usr/sbin:/usr/bin:/sbin:/bin
-    command -v npx >/dev/null && exit 0
+    command -v git >/dev/null && command -v curl >/dev/null && exit 0
     export DEBIAN_FRONTEND=noninteractive
     dpkg --configure -a
     apt-get update
@@ -58,7 +55,8 @@ let
     [Unit]
     Description=Download Claude Code
     Wants=network-online.target
-    After=network-online.target t3code.service
+    Requires=opt-losos.mount
+    After=network-online.target opt-losos.mount
     StartLimitIntervalSec=0
 
     [Service]
@@ -66,7 +64,8 @@ let
     RemainAfterExit=yes
     User=coder
     WorkingDirectory=~
-    ExecStart=/usr/bin/npm install --global --prefix /home/coder/.local @anthropic-ai/claude-code
+    Environment=BUN_INSTALL=/home/coder/.local
+    ExecStart=/opt/losos/bin/bun add --global --trust @anthropic-ai/claude-code
     Restart=on-failure
     RestartSec=60
     TimeoutStartSec=1800
@@ -110,6 +109,9 @@ pkgs.writeText "losos-t3code-user-data" (
         "-sfn"
         "/opt/losos/bin/codex"
         "/opt/losos/bin/opencode"
+        "/opt/losos/bin/bun"
+        "/opt/losos/bin/bunx"
+        "/opt/losos/bin/node"
         "/home/coder/.local/bin/claude"
         "/usr/local/bin/"
       ]
