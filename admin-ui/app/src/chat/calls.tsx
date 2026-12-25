@@ -12,7 +12,7 @@ import { useT } from "@/lib/i18n-react";
 import { useDoNotDisturb } from "@/lib/notification-center";
 import { KeylineIcon } from "@/lib/icon";
 import { inviteGuest, startCall } from "@/graph/sfu/calls";
-import { callsReady } from "@/calls/ready";
+import { askReady } from "@/calls/ask-ready";
 import { Badge } from "@/components/ui/badge";
 import { CallSession, canEncrypt, type Member } from "@/calls/session";
 import type { WorkerStats } from "@/calls/e2ee-protocol";
@@ -266,17 +266,7 @@ export function CallsProvider({
   const me = client.getSafeUserId();
   const [available, setAvailable] = React.useState(false);
 
-  React.useEffect(() => {
-    let live = true;
-    callsReady()
-      .then((ready) => {
-        if (live) setAvailable(ready && canEncrypt());
-      })
-      .catch(() => undefined);
-    return () => {
-      live = false;
-    };
-  }, []);
+  React.useEffect(() => askReady((ready) => setAvailable(ready && canEncrypt())), []);
 
   // A notification rings when MSC4075 says it is meant for this person:
   // not their own, within its lifetime, mentioning them or the room by

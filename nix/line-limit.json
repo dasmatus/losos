@@ -45,7 +45,7 @@
     "admin-ui/app/src/calls/podcast.ts": 293,
     "admin-ui/app/src/calls/session.ts": 550,
     "admin-ui/app/src/chat/app.tsx": 570,
-    "admin-ui/app/src/chat/calls.tsx": 1075,
+    "admin-ui/app/src/chat/calls.tsx": 1065,
     "admin-ui/app/src/chat/composer.tsx": 331,
     "admin-ui/app/src/chat/dialogs.tsx": 566,
     "admin-ui/app/src/chat/markdown-body.tsx": 370,
