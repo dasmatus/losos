@@ -8,6 +8,7 @@ use super::{pick_host, transport_for, Event, Io};
 use crate::agents::companion;
 use crate::box_session::{BoxLink, Lock};
 use crate::cli::AuthCommand;
+use crate::graph::Ask;
 use crate::oidc;
 use crate::problem::{Problem, Result};
 use crate::theme::Theme;
@@ -50,7 +51,7 @@ impl Io {
     /// Who the box says is signed in; a dead sign-in is the box's refusal.
     fn auth_status(&mut self, host: Option<&str>) -> Result<u8> {
         let record = pick_host(&self.vault(), host, Some(HostKind::Box))?;
-        let me = transport_for(self, &record)?.get("/api/me")?;
+        let me = transport_for(self, &record)?.query(Ask::Whoami)?;
         self.say_who(&record.url, &me);
         Ok(0)
     }
@@ -80,7 +81,7 @@ impl Io {
         )
     }
 
-    /// The name and the role in `/api/me`'s answer.
+    /// The name and the role in what [`Ask::Whoami`] answered.
     pub(super) fn say_who(&mut self, url: &str, me: &Value) {
         let field = |key: &str| me.get(key).and_then(Value::as_str).unwrap_or("");
         let (name, role) = (field("name").to_string(), field("role").to_string());

@@ -1,6 +1,9 @@
-extend type Mutation {
+extend type Query {
   "The models on the mesh, this box's meters, balances and lending."
-  marketLlmModels(input: MarketLlmModelsInput): LlmModels! @route(is: "POST /api/market/llm/models")
+  marketLlmModels(input: MarketLlmModelsInput): LlmModels! @route(is: "POST /api/market/llm/models", reads: true)
+}
+
+extend type Mutation {
   "One request to a model running on the mesh, billed on its meter."
   marketLlmChat(input: MarketLlmChatInput!): ChatAnswer! @route(is: "POST /api/market/llm/chat")
   "Quote a meter for a model on the mesh."
@@ -21,7 +24,9 @@ type LlmModels {
   wallets: [LlmWallet!]
   lending: LlmLending
   noticeSecs: Float
+  "USDC base units (millionths of a dollar) an hour."
   minSpendPerHour: String
+  "USDC base units (millionths of a dollar) an hour."
   maxSpendPerHour: String
 }
 
@@ -32,9 +37,9 @@ type LlmModel {
   needMib: Int!
   "Context length, tokens."
   context: Int!
-  "Base units per million prompt tokens."
+  "USDC base units (millionths of a dollar) per million prompt tokens."
   priceIn: String!
-  "Base units per million answer tokens."
+  "USDC base units (millionths of a dollar) per million answer tokens."
   priceOut: String!
   licence: String!
   "Memory the boxes lending now offer together, MiB."
@@ -47,29 +52,36 @@ type LlmMeter {
   id: String!
   model: String!
   network: String!
+  "quoted, open, ending, ended or lapsed."
   state: String!
   "Why it ended, in the edge's words."
   reason: String
   wallet: String
+  "The most it may bill in an hour, USDC base units."
   spendPerHour: String!
   boxes: Int!
   group: String
   requests: Int!
   tokensIn: Float!
   tokensOut: Float!
+  "Billed in all, in millionths of a USDC base unit."
   billedE6: String!
+  "Paid to the boxes so far, USDC base units."
   paid: String!
+  "Unix seconds."
   createdAt: Float!
 }
 
 type LlmWallet {
   network: String!
   wallet: String!
+  "What the wallet holds in the escrow, USDC base units."
   balance: Float!
+  "What it asked to take back out, USDC base units."
   asked: Float!
   "Unix seconds the ask can be taken from; 0 without one."
   notBefore: Float!
-  "The balance less what is used and not yet settled."
+  "The balance less what is used and not yet settled, USDC base units."
   available: String!
   runwaySecs: Float
   "The runway is under a day."
@@ -77,7 +89,9 @@ type LlmWallet {
 }
 
 type LlmLending {
+  "USDC base units paid to this box, before the fee."
   paid: String!
+  "USDC base units earned and not paid yet."
   owed: String!
   model: String
   group: String
@@ -93,9 +107,9 @@ type ChatAnswer {
   finishReason: String!
   tokensIn: Int!
   tokensOut: Int!
-  "What this answer cost, millionths of a base unit."
+  "What this answer cost, millionths of a USDC base unit."
   costE6: String!
-  "The meter's total so far, millionths of a base unit."
+  "The meter's total so far, millionths of a USDC base unit."
   billedE6: String!
 }
 
@@ -103,13 +117,16 @@ input MarketLlmChatInput {
   meter: String!
   messages: [ChatMessageInput!]!
   maxTokens: Int
+  "0 to 2."
   temperature: Float
+  "0 to 1."
   topP: Float
   "Texts that end the answer."
   stop: [String!]
 }
 
 input ChatMessageInput {
+  "system, user or assistant."
   role: String!
   content: String!
 }
@@ -120,6 +137,7 @@ type TapQuote {
   network: String!
   chain: TapQuoteChain!
   feeBps: Int!
+  "USDC base units an hour."
   spendPerHour: String!
   "One per lending box: `key` is the 32-byte id the wallet opens it under, `seller` the box's payout address, `rate` base units an hour."
   taps: [TapQuoteTap!]!
@@ -130,6 +148,7 @@ type TapQuote {
 type TapQuoteChain {
   network: String!
   name: String!
+  "evm or solana."
   family: String!
   chain_id: Int
   usdc: String!
@@ -147,6 +166,7 @@ type TapQuoteTap {
 input MarketTapQuoteInput {
   model: String!
   network: String
+  "The most it may bill in an hour, USDC base units: 10000 (one cent) to 100000000."
   spendPerHour: String!
 }
 
@@ -167,5 +187,6 @@ type MarketTapStop {
 
 input MarketTapStopInput {
   meter: String!
+  "For a quote whose taps the wallet opened only in part: that wallet."
   wallet: String
 }

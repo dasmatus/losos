@@ -4,12 +4,17 @@ type Market {
   reason: String
   listings: [MarketShelfListing!]
   account: MarketAccount
+  "Schizo mode is on, so the market is off for this box. Absent otherwise."
+  schizo: Boolean
 }
 
 type MarketShelfListing {
   id: String!
+  "storage, compute or vm."
   kind: String!
+  "What one of it is: GiB-month, vCPU-hour or replica-month."
   unit: String!
+  "Minor units of the currency for one unit."
   unit_price: Int!
   currency: String!
   available: Int!
@@ -79,8 +84,11 @@ type VmUpload {
 
 type MarketOwnListing {
   id: String!
+  "storage, compute or vm."
   kind: String!
+  "What one of it is: GiB-month, vCPU-hour or replica-month."
   unit: String!
+  "Minor units of the currency for one unit."
   unit_price: Int!
   capacity: Int!
   available: Int!
@@ -97,8 +105,10 @@ type MarketAccountEntitlements {
   vm_replicas: Int
 }
 
+"An order. Amounts are in the currency's minor unit."
 type MarketOrder {
   id: String!
+  "storage, compute or vm."
   kind: String!
   unit: String!
   quantity: Int!
@@ -108,6 +118,7 @@ type MarketOrder {
   fee_offset: Float
   seller_net: Float!
   currency: String!
+  "pending, paid or expired."
   status: String!
   created_at: Float!
   paid_at: Float
