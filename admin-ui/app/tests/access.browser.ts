@@ -291,7 +291,7 @@ await check('a box with no seeded key says so, links the handbook and offers no 
 for (const [locale, title] of [['sk-SK', 'Prístupové tokeny'], ['de-DE', 'Zugriffstokens']] as const) {
   await check(`the pane renders in ${locale} without errors`, async () => {
     const { page, context, errors } = await open({ locale });
-    await page.getByRole('heading', { name: title, level: 1 }).waitFor();
+    await Promise.all([page.getByRole('heading', { name: title, level: 1 }).waitFor(), page.getByTestId('access-token').nth(1).waitFor()]);
     assert.equal(await page.getByTestId('access-token').count(), 2);
     assert.deepEqual(errors, []);
     await context.close();
