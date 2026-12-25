@@ -36,14 +36,11 @@ fn base64_round_trips_with_and_without_padding() {
     for text in ["", "a", "ab", "abc", "matus:pass word:with colon"] {
         let encoded = crate::signin::base64(text.as_bytes());
         assert_eq!(
-            base64_decode(&encoded).unwrap(),
+            Basic::decode(&encoded).unwrap(),
             text.as_bytes(),
             "{text:?}"
         );
     }
-    assert_eq!(base64_decode("YQ"), None);
-    assert_eq!(base64_decode("Y=Q="), None);
-    assert_eq!(base64_decode("YQ*="), None);
 }
 
 #[test]
@@ -57,15 +54,6 @@ fn only_basic_with_a_sign_in_name_is_read() {
     assert_eq!(basic_credentials(&basic("eva", "")), None);
     assert_eq!(basic_credentials("Bearer abc"), None);
     assert_eq!(basic_credentials("Basic !!!!"), None);
-}
-
-#[test]
-fn app_passwords_are_recognised_by_shape() {
-    assert!(is_app_password(&"aB3".repeat(24)));
-    assert!(is_app_password("abcde-FGHIJ-12345-klmno-PQRST"));
-    assert!(!is_app_password("Eva-Long-Password-3"));
-    assert!(!is_app_password(&"a".repeat(71)));
-    assert!(!is_app_password("abcde-FGHIJ-12345-klmno"));
 }
 
 #[test]

@@ -1,8 +1,8 @@
 //! What an import may hold, and what it says when it does not fit.
 
 use super::budget::Budget;
-use super::notes::{NoteLimit, Notes};
-use super::{biff::Biff, xlsx::Xlsx, Imported};
+use super::xlsx::Xlsx;
+use losos_workbook_core::excel::imported::Imported;
 use std::fmt::Write as _;
 use std::io::{Cursor, Write as _};
 use zip::write::SimpleFileOptions;
@@ -120,46 +120,4 @@ fn two_sheets_cannot_be_one_worksheet() {
     }
     .refused(Budget::default());
     assert!(refused.contains("repeats"), "{refused}");
-}
-
-/// A BIFF8 record: its id, its length and its data.
-fn record(id: u16, data: &[u8]) -> Vec<u8> {
-    let length = u16::try_from(data.len()).unwrap();
-    [&id.to_le_bytes(), &length.to_le_bytes(), data].concat()
-}
-
-#[test]
-fn an_xls_shared_string_is_charged_each_time() {
-    let text = [&[1, 0, 0, 0, 10, 0, 0][..], b"0123456789"].concat();
-    let stream = [
-        record(0x0809, &[0, 6, 0x10, 0]),
-        record(0x00FC, &text),
-        record(0x00FD, &[0; 10]),
-        record(0x00FD, &[0, 0, 1, 0, 0, 0, 0, 0, 0, 0]),
-    ]
-    .concat();
-    let read = |cells, text| {
-        let mut budget = Budget {
-            cells,
-            text,
-            ..Budget::default()
-        };
-        Biff::parse(&stream, &mut budget).map(|sheets| sheets[0].headers.clone())
-    };
-    assert_eq!(read(2, 20).unwrap(), ["0123456789", "0123456789"]);
-    assert!(read(2, 19).unwrap_err().contains("too much text"));
-    assert!(read(1, 20).unwrap_err().contains("too many cells"));
-}
-
-#[test]
-fn the_first_notes_are_kept_and_the_rest_counted() {
-    let kept = NoteLimit::Kept as usize;
-    let mut notes = Notes::default();
-    for row in 0..kept as u64 + 5 {
-        notes.cell("Data", (1, row + 2), "no");
-    }
-    let list = notes.into_list();
-    assert_eq!(list.len(), kept + 1);
-    assert_eq!(list[0].cell.as_deref(), Some("B2"));
-    assert_eq!(list[kept].message, "5 more notes were left out");
 }
