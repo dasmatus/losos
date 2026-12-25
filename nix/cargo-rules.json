@@ -579,9 +579,7 @@
       "long-doc-comment": 1
     },
     "backend/src/ai.rs": {
-      "constant": 1,
-      "free-function": 5,
-      "long-doc-comment": 1
+      "free-function": 5
     },
     "backend/src/app_names.rs": {
       "constant": 1,
@@ -662,11 +660,6 @@
       "free-function": 2,
       "long-doc-comment": 1
     },
-    "backend/src/builder.rs": {
-      "constant": 23,
-      "free-function": 36,
-      "long-doc-comment": 7
-    },
     "backend/src/calls/admit.rs": {
       "long-doc-comment": 1
     },
@@ -705,12 +698,6 @@
       "long-doc-comment": 1
     },
     "backend/src/chat.rs": {
-      "constant": 9,
-      "free-function": 9,
-      "long-doc-comment": 3,
-      "short-name": 4
-    },
-    "backend/src/chat/sso.rs": {
       "long-doc-comment": 1
     },
     "backend/src/ci/api.rs": {
@@ -954,8 +941,6 @@
       "long-doc-comment": 1
     },
     "backend/src/companion.rs": {
-      "constant": 5,
-      "free-function": 3,
       "long-doc-comment": 1
     },
     "backend/src/compose.rs": {
@@ -1186,8 +1171,8 @@
       "short-name": 1
     },
     "backend/src/http.rs": {
-      "constant": 28,
-      "free-function": 285,
+      "constant": 27,
+      "free-function": 284,
       "long-doc-comment": 16,
       "short-name": 18
     },
@@ -1248,28 +1233,20 @@
       "short-name": 1
     },
     "backend/src/mail.rs": {
-      "constant": 17,
-      "free-function": 64,
-      "long-doc-comment": 1,
-      "short-name": 5
+      "long-doc-comment": 1
     },
     "backend/src/mail_pgp.rs": {
-      "constant": 3,
-      "free-function": 18,
-      "long-doc-comment": 1,
-      "short-name": 3
-    },
-    "backend/src/mail_setup.rs": {
-      "constant": 3,
-      "free-function": 16,
+      "free-function": 7,
       "long-doc-comment": 1,
       "short-name": 1
     },
+    "backend/src/mail_setup.rs": {
+      "free-function": 1,
+      "long-doc-comment": 1
+    },
     "backend/src/moderation.rs": {
-      "constant": 8,
-      "free-function": 9,
-      "long-doc-comment": 1,
-      "short-name": 3
+      "free-function": 1,
+      "long-doc-comment": 1
     },
     "backend/src/office/actix.rs": {
       "constant": 1,
@@ -1403,38 +1380,29 @@
       "long-doc-comment": 2
     },
     "backend/src/tag.rs": {
-      "constant": 26,
-      "free-function": 16,
-      "long-doc-comment": 3,
-      "short-name": 1
+      "constant": 1,
+      "long-doc-comment": 1
     },
     "backend/src/tag/mcps.rs": {
-      "constant": 14,
-      "free-function": 21,
-      "long-doc-comment": 4,
-      "short-name": 2
+      "constant": 2,
+      "free-function": 12,
+      "long-doc-comment": 1
     },
     "backend/src/tag/queue.rs": {
-      "constant": 8,
-      "free-function": 10,
+      "free-function": 5,
       "long-doc-comment": 2
     },
     "backend/src/tag/tools.rs": {
-      "constant": 1,
-      "free-function": 5
+      "free-function": 2
     },
     "backend/src/tag/turn.rs": {
       "free-function": 2,
       "long-doc-comment": 1
     },
     "backend/src/tag/unsloth.rs": {
-      "constant": 9,
-      "free-function": 10,
-      "long-doc-comment": 2,
-      "short-name": 2
-    },
-    "backend/src/tag/views.rs": {
-      "free-function": 4
+      "constant": 2,
+      "free-function": 1,
+      "long-doc-comment": 1
     },
     "backend/src/textsearch/extract.rs": {
       "free-function": 5,

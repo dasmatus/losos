@@ -7,10 +7,9 @@ use std::path::{Path, PathBuf};
 
 use serde_json::Value;
 
-use crate::tag::EVERYONE;
+use losos_ai_core::tag::mcp::{McpLimit, StoreManifest};
 
-use super::grant::Grant;
-use super::mcps::{load, McpEntry, Registry, MAX_ENTRIES, MAX_LABEL_CHARS};
+use super::mcps::{load, Dns, McpEntry, Registry};
 
 /// The store's state directory, where the worker writes `mcp/<id>.json`.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -57,7 +56,7 @@ impl StoreDir {
             })
             .collect();
         paths.sort();
-        paths.truncate(MAX_ENTRIES);
+        paths.truncate(McpLimit::Entries.count());
         paths
     }
 
@@ -69,49 +68,21 @@ impl StoreDir {
             .iter()
             .filter_map(|path| std::fs::read_to_string(path).ok())
             .filter_map(|raw| serde_json::from_str::<Value>(&raw).ok())
-            .filter_map(|manifest| Self::entry_of(&manifest))
+            .filter_map(|manifest| StoreManifest(&manifest).entry())
+            .filter(|entry| entry.checked(&Dns::lookup).is_ok())
             .collect()
     }
 
-    fn entry_of(manifest: &Value) -> Option<McpEntry> {
-        let mut entry =
-            serde_json::from_value::<McpEntry>(manifest.get("registry")?.clone()).ok()?;
-        entry.owner = EVERYONE.to_string();
-        entry.display = entry.display.chars().take(MAX_LABEL_CHARS).collect();
-        entry.granted = match manifest.get("target").and_then(Value::as_str) {
-            Some("assistant") => manifest
-                .get("assistantSlug")
-                .and_then(Value::as_str)
-                .map_or_default(|slug| vec![slug.to_string()]),
-            _ => vec![Grant::EveryAssistant.as_str().to_string()],
-        };
-        entry.checked().is_ok().then_some(entry)
-    }
-}
-
-impl Registry {
     /// The registry a turn offers: [`load`], plus every store MCP while the
     /// connection gate is open. With no accountable edge, community code is
     /// neither offered nor called.
     #[must_use]
-    pub fn with_store() -> Self {
+    pub fn registry() -> Registry {
         let mut registry = load();
         if crate::store::GateFile::read_gate().open {
-            registry.merge_store(StoreDir::on_box().entries(Some(0)));
+            registry.merge_store(Self::on_box().entries(Some(0)));
         }
         registry
-    }
-
-    /// Append store entries whose slug the registry does not already hold.
-    pub fn merge_store(&mut self, entries: Vec<McpEntry>) {
-        for entry in entries {
-            if self.entries.len() >= MAX_ENTRIES {
-                break;
-            }
-            if self.entries.iter().all(|kept| kept.slug != entry.slug) {
-                self.entries.push(entry);
-            }
-        }
     }
 }
 
