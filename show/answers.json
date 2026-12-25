@@ -1,0 +1,102 @@
+{
+ "GET /api/health ": {
+  "status": 200,
+  "type": "application/json",
+  "body": "eyJvayI6dHJ1ZX0="
+ },
+ "POST /api/graphql {\"query\":\"query whoami { whoami { name displayName picture banner accent accentChosen groups admin spareKey companion edge sections standalone locked shared role roleName reports } }\",\"variables\":{}}": {
+  "status": 200,
+  "type": "application/json",
+  "body": "eyJkYXRhIjp7Indob2FtaSI6eyJuYW1lIjoibWF0dXMiLCJkaXNwbGF5TmFtZSI6Ik1hdHVzIiwicGljdHVyZSI6bnVsbCwiYmFubmVyIjpudWxsLCJhY2NlbnQiOiJncmVlbiIsImFjY2VudENob3NlbiI6ZmFsc2UsImdyb3VwcyI6WyJsb3Nvcy1hZG1pbnMiLCJsb3Nvcy1vd25lciJdLCJhZG1pbiI6dHJ1ZSwic3BhcmVLZXkiOmZhbHNlLCJjb21wYW5pb24iOmZhbHNlLCJlZGdlIjpudWxsLCJzZWN0aW9ucyI6WyJzdG9yYWdlIiwiYmFja3VwIiwiYXBwcyIsIm1hcmtldCIsIm5ldHdvcmsiLCJsb29rIiwibGFiIiwiYWNjZXNzIiwiYWNjb3VudCIsIm1vZGVyYXRpb24iXSwic3RhbmRhbG9uZSI6dHJ1ZSwibG9ja2VkIjpbXSwic2hhcmVkIjpbImNsb3VkIiwiY29udGFjdHMiLCJjYWxlbmRhciJdLCJyb2xlIjoib3duZXIiLCJyb2xlTmFtZSI6bnVsbCwicmVwb3J0cyI6MH19fQ=="
+ },
+ "POST /api/graphql {\"query\":\"query lookRead { lookRead { version background { kind name version contentType url } veil personal widgets { id name span files { name content } } shipped limits { widgets nameChars widgetBytes files fileNameChars fileKinds imageBytes veil { min max } } } }\",\"variables\":{}}": {
+  "status": 200,
+  "type": "application/json",
+  "body": "eyJkYXRhIjpudWxsLCJlcnJvcnMiOlt7Im1lc3NhZ2UiOiJub3QgZm91bmQiLCJsb2NhdGlvbnMiOlt7ImxpbmUiOjEsImNvbHVtbiI6MTh9XSwicGF0aCI6WyJsb29rUmVhZCJdLCJleHRlbnNpb25zIjp7InN0YXR1cyI6NDA0fX1dfQ=="
+ },
+ "POST /api/graphql {\"query\":\"query pins { pins { pins { kind app release id path folder owner name key } limit } }\",\"variables\":{}}": {
+  "status": 200,
+  "type": "application/json",
+  "body": "eyJkYXRhIjpudWxsLCJlcnJvcnMiOlt7Im1lc3NhZ2UiOiJub3QgZm91bmQiLCJsb2NhdGlvbnMiOlt7ImxpbmUiOjEsImNvbHVtbiI6MTR9XSwicGF0aCI6WyJwaW5zIl0sImV4dGVuc2lvbnMiOnsic3RhdHVzIjo0MDR9fV19"
+ },
+ "POST /api/graphql {\"query\":\"query pagesChanged { pagesChanged { pages style } }\",\"variables\":{}}": {
+  "status": 200,
+  "type": "application/json",
+  "body": "eyJkYXRhIjpudWxsLCJlcnJvcnMiOlt7Im1lc3NhZ2UiOiJub3QgZm91bmQiLCJsb2NhdGlvbnMiOlt7ImxpbmUiOjEsImNvbHVtbiI6MjJ9XSwicGF0aCI6WyJwYWdlc0NoYW5nZWQiXSwiZXh0ZW5zaW9ucyI6eyJzdGF0dXMiOjQwNH19XX0="
+ },
+ "POST /api/graphql {\"query\":\"query settings { settings { sharingMyStorage sharingLocally hostName gpuEnable proxyEnable clusterEnable shareCompute computeWindowStart computeWindowEnd hardeningMalloc hardeningNosmt hardeningUsbguard } }\",\"variables\":{}}": {
+  "status": 200,
+  "type": "application/json",
+  "body": "eyJkYXRhIjp7InNldHRpbmdzIjp7InNoYXJpbmdNeVN0b3JhZ2UiOmZhbHNlLCJzaGFyaW5nTG9jYWxseSI6ZmFsc2UsImhvc3ROYW1lIjoibG9zb3MiLCJncHVFbmFibGUiOmZhbHNlLCJwcm94eUVuYWJsZSI6ZmFsc2UsImNsdXN0ZXJFbmFibGUiOmZhbHNlLCJzaGFyZUNvbXB1dGUiOmZhbHNlLCJjb21wdXRlV2luZG93U3RhcnQiOiIyMzowMCIsImNvbXB1dGVXaW5kb3dFbmQiOiIwNzowMCIsImhhcmRlbmluZ01hbGxvYyI6ZmFsc2UsImhhcmRlbmluZ05vc210IjpmYWxzZSwiaGFyZGVuaW5nVXNiZ3VhcmQiOmZhbHNlfX19"
+ },
+ "GET /cloud/api/graphql?query=query+vault%28%24path%3A+String%21%29+%7B+vault%28path%3A+%24path%29+%7B+root+name+folderId+notes+%7B+id+path+size+mtime+etag+title+aliases+tags+links+%7B+target+embed+%7D+private+%7D+canvases+%7B+id+path+size+mtime+etag+title+aliases+tags+links+%7B+target+embed+%7D+private+%7D+files+%7B+id+path+mime+size+%7D+folders+%7D+%7D&variables=%7B%22path%22%3A%22Notes%22%7D ": {
+  "status": 200,
+  "type": "application/json",
+  "body": "eyJkYXRhIjpudWxsLCJlcnJvcnMiOlt7Im1lc3NhZ2UiOiJub3QgZm91bmQiLCJsb2NhdGlvbnMiOlt7ImxpbmUiOjEsImNvbHVtbiI6MzF9XSwicGF0aCI6WyJ2YXVsdCJdLCJleHRlbnNpb25zIjp7ImNvZGUiOiJub3RGb3VuZCIsInN0YXR1cyI6NDA0fX1dfQ=="
+ },
+ "GET /cloud/api/graphql?query=query+filesRecent+%7B+filesRecent+%7B+entries+%7B+id+path+name+dir+size+mtime+etag+mime+checksum+favorite+%7D+%7D+%7D&variables=%7B%7D ": {
+  "status": 200,
+  "type": "application/json",
+  "body": "eyJkYXRhIjp7ImZpbGVzUmVjZW50Ijp7ImVudHJpZXMiOlt7ImlkIjoxNSwicGF0aCI6IkJ1ZGdldCAyMDI2LmNzdiIsIm5hbWUiOiJCdWRnZXQgMjAyNi5jc3YiLCJkaXIiOmZhbHNlLCJzaXplIjoxMiwibXRpbWUiOjE3OTgyMTU2NTksImV0YWciOiI2NjM3N2EyOWFlYWNjIiwibWltZSI6InRleHQvY3N2IiwiY2hlY2tzdW0iOiJTSEExOjY2YjE3NTA3M2U1MDA3MDVhNmRiZDEwZjQ0ZjExMTEyYTgzZDk3ZjQiLCJmYXZvcml0ZSI6ZmFsc2V9LHsiaWQiOjYsInBhdGgiOiJEb2N1bWVudHMvSG91c2Vob2xkIGNvc3RzLmNzdiIsIm5hbWUiOiJIb3VzZWhvbGQgY29zdHMuY3N2IiwiZGlyIjpmYWxzZSwic2l6ZSI6MTksIm10aW1lIjoxNzk4MjE1NjU5LCJldGFnIjoiNjYzNzdhMjlhZWFlMCIsIm1pbWUiOiJ0ZXh0L2NzdiIsImNoZWNrc3VtIjoiU0hBMTpkNzA0NTAzOGMwNDc1YmNhOGE5YzVmZGE1NDNlOTE1ZjVkNzA3MzRmIiwiZmF2b3JpdGUiOmZhbHNlfSx7ImlkIjo1LCJwYXRoIjoiRG9jdW1lbnRzL1RyaXAgcGxhbnMubWQiLCJuYW1lIjoiVHJpcCBwbGFucy5tZCIsImRpciI6ZmFsc2UsInNpemUiOjEzLCJtdGltZSI6MTc5ODIxNTY1OSwiZXRhZyI6IjY2Mzc3YTI5YWVhZGQiLCJtaW1lIjoidGV4dC9tYXJrZG93biIsImNoZWNrc3VtIjoiU0hBMTo4OTI5YjI5NWExMmIzNDAwNmQ1NjNhOTFjY2E4MTk3MmE2NzRhMWNmIiwiZmF2b3JpdGUiOmZhbHNlfSx7ImlkIjoxMSwicGF0aCI6IkdhcmRlbiBub3Rlcy5tZCIsIm5hbWUiOiJHYXJkZW4gbm90ZXMubWQiLCJkaXIiOmZhbHNlLCJzaXplIjozMSwibXRpbWUiOjE3OTgyMTU2NTksImV0YWciOiI2NjM3N2EyOWFlYWQ2IiwibWltZSI6InRleHQvbWFya2Rvd24iLCJjaGVja3N1bSI6IlNIQTE6OGQ2NjkxZjVmYmM2OTliMzZjZjA0OTM0OWZjYTQxYjA0MDk5NWU1YiIsImZhdm9yaXRlIjpmYWxzZX0seyJpZCI6MTgsInBhdGgiOiJNdXNpYy9TZXQgbGlzdC50eHQiLCJuYW1lIjoiU2V0IGxpc3QudHh0IiwiZGlyIjpmYWxzZSwic2l6ZSI6OSwibXRpbWUiOjE3OTgyMTU2NTksImV0YWciOiI2NjM3N2EyOWFlYWU0IiwibWltZSI6InRleHQvcGxhaW4iLCJjaGVja3N1bSI6IlNIQTE6ODFiNjFjM2E2NWI1NGVlZWQwZDkyYzJiYjgyOWY1ZTAxNDkzOTAwZCIsImZhdm9yaXRlIjpmYWxzZX0seyJpZCI6MTYsInBhdGgiOiJQYWNraW5nIGxpc3QubWQiLCJuYW1lIjoiUGFja2luZyBsaXN0Lm1kIiwiZGlyIjpmYWxzZSwic2l6ZSI6MzUsIm10aW1lIjoxNzk4MjE1NjU5LCJldGFnIjoiNjYzNzdhMjlhZWFkMSIsIm1pbWUiOiJ0ZXh0L21hcmtkb3duIiwiY2hlY2tzdW0iOiJTSEExOjhmYzM0MDI4MGY2ZGIwMWEzOGJiZTIwZGVkYTcwYmUwNTg0NTkwNmYiLCJmYXZvcml0ZSI6ZmFsc2V9LHsiaWQiOjMsInBhdGgiOiJQaG90b3MvU2FsbW9uLnBuZyIsIm5hbWUiOiJTYWxtb24ucG5nIiwiZGlyIjpmYWxzZSwic2l6ZSI6MTg3NDkyLCJtdGltZSI6MTc5ODIxNTY1OSwiZXRhZyI6IjY2Mzc3YTI5YWVhZGEiLCJtaW1lIjoiaW1hZ2UvcG5nIiwiY2hlY2tzdW0iOiJTSEExOjcyYmUyYTY3ZGU0MTA3NmYwMWMxYTU2YzFmYWRjODczNTc5ODlmYzMiLCJmYXZvcml0ZSI6ZmFsc2V9LHsiaWQiOjEyLCJwYXRoIjoiUmVhZGluZyBsaXN0Lm1kIiwibmFtZSI6IlJlYWRpbmcgbGlzdC5tZCIsImRpciI6ZmFsc2UsInNpemUiOjE0LCJtdGltZSI6MTc5ODIxNTY1OSwiZXRhZyI6IjY2Mzc3YTI5YWVhZDgiLCJtaW1lIjoidGV4dC9tYXJrZG93biIsImNoZWNrc3VtIjoiU0hBMTo2NGZlMjUzOGI0MzFhYWM4NzIwODFiNDZhMTFhNzQ5NTU2NTU3NzRiIiwiZmF2b3JpdGUiOmZhbHNlfSx7ImlkIjoxMCwicGF0aCI6IlJlY2lwZXMvQnJlYWQubWQiLCJuYW1lIjoiQnJlYWQubWQiLCJkaXIiOmZhbHNlLCJzaXplIjoyMiwibXRpbWUiOjE3OTgyMTU2NTksImV0YWciOiI2NjM3N2EyOWFlYWVhIiwibWltZSI6InRleHQvbWFya2Rvd24iLCJjaGVja3N1bSI6IlNIQTE6OTQ1MzdjMTZmODUyMDMxODA2MGMzMzA1OWNmZTQ0ZjRkNTk5MzBiZSIsImZhdm9yaXRlIjpmYWxzZX0seyJpZCI6OSwicGF0aCI6IlJlY2lwZXMvU2FsbW9uLm1kIiwibmFtZSI6IlNhbG1vbi5tZCIsImRpciI6ZmFsc2UsInNpemUiOjE3LCJtdGltZSI6MTc5ODIxNTY1OSwiZXRhZyI6IjY2Mzc3YTI5YWVhZTciLCJtaW1lIjoidGV4dC9tYXJrZG93biIsImNoZWNrc3VtIjoiU0hBMTplZWExODRkZDFkMTU3NDU1ZWFlYTZjNTFkYzYxNmJlYmFhNzFiODcxIiwiZmF2b3JpdGUiOmZhbHNlfSx7ImlkIjo3LCJwYXRoIjoiU2hvcHBpbmcgbGlzdC50eHQiLCJuYW1lIjoiU2hvcHBpbmcgbGlzdC50eHQiLCJkaXIiOmZhbHNlLCJzaXplIjoxNywibXRpbWUiOjE3OTgyMTU2NTksImV0YWciOiI2NjM3N2EyOWFlYWNlIiwibWltZSI6InRleHQvcGxhaW4iLCJjaGVja3N1bSI6IlNIQTE6N2I3ZTdhYjg1YzlhZjg5MWQ1OGVhZDY0ZjIxOWRjNWU2ODRhZTcxMyIsImZhdm9yaXRlIjpmYWxzZX0seyJpZCI6MTcsInBhdGgiOiJUbyBkby5tZCIsIm5hbWUiOiJUbyBkby5tZCIsImRpciI6ZmFsc2UsInNpemUiOjIyLCJtdGltZSI6MTc5ODIxNTY1OSwiZXRhZyI6IjY2Mzc3YTI5YWVhZDQiLCJtaW1lIjoidGV4dC9tYXJrZG93biIsImNoZWNrc3VtIjoiU0hBMTozNzgxN2YxOGY2OTk1NjJhNzkxMGMzOWQ2YjQwZjY5MDZlOGZkZmE0IiwiZmF2b3JpdGUiOmZhbHNlfSx7ImlkIjoxOSwicGF0aCI6IldvcmsvSW52b2ljZSAxMi50eHQiLCJuYW1lIjoiSW52b2ljZSAxMi50eHQiLCJkaXIiOmZhbHNlLCJzaXplIjoxMSwibXRpbWUiOjE3OTgyMTU2NTksImV0YWciOiI2NjM3N2EyOWFlYWVlIiwibWltZSI6InRleHQvcGxhaW4iLCJjaGVja3N1bSI6IlNIQTE6NzFhMjkxMmRmNTFkNTkzMzU3MGRiYWZjYzY5YTEzNTFiMjgyYzE5NiIsImZhdm9yaXRlIjpmYWxzZX1dfX19"
+ },
+ "POST /api/graphql {\"query\":\"query boxState { boxState { mode sharing } }\",\"variables\":{}}": {
+  "status": 200,
+  "type": "application/json",
+  "body": "eyJkYXRhIjp7ImJveFN0YXRlIjp7Im1vZGUiOiJsb2NhbCIsInNoYXJpbmciOmZhbHNlfX19"
+ },
+ "GET /cloud/api/graphql?query=query+events%28%24from%3A+String%21%2C+%24to%3A+String%21%29+%7B+events%28from%3A+%24from%2C+to%3A+%24to%29+%7B+events+%7B+id+calendar+uid+summary+location+description+start+end+zone+allDay+repeat+%7B+freq+interval+until+count+days+%7D+repeats+occurrence+status+organizer+%7B+email+name+status+matrix+%7D+attendees+%7B+email+name+status+matrix+%7D+alarms+call+url+readOnly+etag+%7D+%7D+%7D&variables=%7B%22from%22%3A%222026-12-25%22%2C%22to%22%3A%222026-12-27%22%7D ": {
+  "status": 200,
+  "type": "application/json",
+  "body": "eyJkYXRhIjp7ImV2ZW50cyI6eyJldmVudHMiOltdfX19"
+ },
+ "POST /api/graphql {\"query\":\"query storage { storage { totalBytes usedBytes reserveBytes } }\",\"variables\":{}}": {
+  "status": 200,
+  "type": "application/json",
+  "body": "eyJkYXRhIjp7InN0b3JhZ2UiOnsidG90YWxCeXRlcyI6bnVsbCwidXNlZEJ5dGVzIjpudWxsLCJyZXNlcnZlQnl0ZXMiOm51bGx9fX0="
+ },
+ "POST /api/graphql {\"query\":\"query boxStatus { boxStatus { state progress message job } }\",\"variables\":{}}": {
+  "status": 200,
+  "type": "application/json",
+  "body": "eyJkYXRhIjp7ImJveFN0YXR1cyI6eyJzdGF0ZSI6ImlkbGUiLCJwcm9ncmVzcyI6MCwibWVzc2FnZSI6IiIsImpvYiI6bnVsbH19fQ=="
+ },
+ "GET /cloud/api/graphql?query=query+officeTypes+%7B+officeTypes+%7B+extensions+%7B+extension+mode+edit+importTarget+%7D+%7D+%7D&variables=%7B%7D ": {
+  "status": 200,
+  "type": "application/json",
+  "body": "eyJkYXRhIjp7Im9mZmljZVR5cGVzIjp7ImV4dGVuc2lvbnMiOlt7ImV4dGVuc2lvbiI6ImNzdiIsIm1vZGUiOiJpbXBvcnQiLCJlZGl0IjpmYWxzZSwiaW1wb3J0VGFyZ2V0IjoicGFwZXIifSx7ImV4dGVuc2lvbiI6ImRvY20iLCJtb2RlIjoiaW1wb3J0IiwiZWRpdCI6ZmFsc2UsImltcG9ydFRhcmdldCI6InBhcGVyIn0seyJleHRlbnNpb24iOiJkb2N4IiwibW9kZSI6ImltcG9ydCIsImVkaXQiOmZhbHNlLCJpbXBvcnRUYXJnZXQiOiJwYXBlciJ9LHsiZXh0ZW5zaW9uIjoiZG90eCIsIm1vZGUiOiJpbXBvcnQiLCJlZGl0IjpmYWxzZSwiaW1wb3J0VGFyZ2V0IjoicGFwZXIifSx7ImV4dGVuc2lvbiI6Im1hcmtkb3duIiwibW9kZSI6Im5hdGl2ZSIsImVkaXQiOnRydWUsImltcG9ydFRhcmdldCI6bnVsbH0seyJleHRlbnNpb24iOiJtZCIsIm1vZGUiOiJuYXRpdmUiLCJlZGl0Ijp0cnVlLCJpbXBvcnRUYXJnZXQiOm51bGx9LHsiZXh0ZW5zaW9uIjoib2RnIiwibW9kZSI6ImltcG9ydCIsImVkaXQiOmZhbHNlLCJpbXBvcnRUYXJnZXQiOiJzbGlkZXMifSx7ImV4dGVuc2lvbiI6Im9kcCIsIm1vZGUiOiJpbXBvcnQiLCJlZGl0IjpmYWxzZSwiaW1wb3J0VGFyZ2V0Ijoic2xpZGVzIn0seyJleHRlbnNpb24iOiJvZHMiLCJtb2RlIjoiaW1wb3J0IiwiZWRpdCI6ZmFsc2UsImltcG9ydFRhcmdldCI6InBhcGVyIn0seyJleHRlbnNpb24iOiJvZHQiLCJtb2RlIjoiaW1wb3J0IiwiZWRpdCI6ZmFsc2UsImltcG9ydFRhcmdldCI6InBhcGVyIn0seyJleHRlbnNpb24iOiJwYXBlciIsIm1vZGUiOiJuYXRpdmUiLCJlZGl0Ijp0cnVlLCJpbXBvcnRUYXJnZXQiOm51bGx9LHsiZXh0ZW5zaW9uIjoicGFwZXJ4IiwibW9kZSI6Im5hdGl2ZSIsImVkaXQiOnRydWUsImltcG9ydFRhcmdldCI6bnVsbH0seyJleHRlbnNpb24iOiJwZGYiLCJtb2RlIjoidmlldyIsImVkaXQiOmZhbHNlLCJpbXBvcnRUYXJnZXQiOm51bGx9LHsiZXh0ZW5zaW9uIjoicHBzeCIsIm1vZGUiOiJpbXBvcnQiLCJlZGl0IjpmYWxzZSwiaW1wb3J0VGFyZ2V0Ijoic2xpZGVzIn0seyJleHRlbnNpb24iOiJwcHRtIiwibW9kZSI6ImltcG9ydCIsImVkaXQiOmZhbHNlLCJpbXBvcnRUYXJnZXQiOiJzbGlkZXMifSx7ImV4dGVuc2lvbiI6InBwdHgiLCJtb2RlIjoiaW1wb3J0IiwiZWRpdCI6ZmFsc2UsImltcG9ydFRhcmdldCI6InNsaWRlcyJ9LHsiZXh0ZW5zaW9uIjoic2xpZGVzIiwibW9kZSI6Im5hdGl2ZSIsImVkaXQiOnRydWUsImltcG9ydFRhcmdldCI6bnVsbH0seyJleHRlbnNpb24iOiJzbGlkZXN4IiwibW9kZSI6Im5hdGl2ZSIsImVkaXQiOnRydWUsImltcG9ydFRhcmdldCI6bnVsbH0seyJleHRlbnNpb24iOiJ0bXBsdCIsIm1vZGUiOiJuYXRpdmUiLCJlZGl0Ijp0cnVlLCJpbXBvcnRUYXJnZXQiOm51bGx9LHsiZXh0ZW5zaW9uIjoidG1wbHR4IiwibW9kZSI6Im5hdGl2ZSIsImVkaXQiOnRydWUsImltcG9ydFRhcmdldCI6bnVsbH0seyJleHRlbnNpb24iOiJ0eHQiLCJtb2RlIjoiaW1wb3J0IiwiZWRpdCI6ZmFsc2UsImltcG9ydFRhcmdldCI6InBhcGVyIn0seyJleHRlbnNpb24iOiJ4bHNiIiwibW9kZSI6ImltcG9ydCIsImVkaXQiOmZhbHNlLCJpbXBvcnRUYXJnZXQiOiJwYXBlciJ9LHsiZXh0ZW5zaW9uIjoieGxzbSIsIm1vZGUiOiJpbXBvcnQiLCJlZGl0IjpmYWxzZSwiaW1wb3J0VGFyZ2V0IjoicGFwZXIifSx7ImV4dGVuc2lvbiI6Inhsc3giLCJtb2RlIjoiaW1wb3J0IiwiZWRpdCI6ZmFsc2UsImltcG9ydFRhcmdldCI6InBhcGVyIn1dfX19"
+ },
+ "POST /cloud/api/graphql {\"query\":\"query knowledgeBases { knowledgeBases { available sites { id folderId folder slug title audience created } } }\",\"variables\":{}}": {
+  "status": 200,
+  "type": "application/json",
+  "body": "eyJkYXRhIjp7Imtub3dsZWRnZUJhc2VzIjp7ImF2YWlsYWJsZSI6ZmFsc2UsInNpdGVzIjpbXX19fQ=="
+ },
+ "POST /api/graphql {\"query\":\"query aiFeatures { aiFeatures { disable office assistant builder tag review issues lend callsAgent faces } }\",\"variables\":{}}": {
+  "status": 200,
+  "type": "application/json",
+  "body": "eyJkYXRhIjp7ImFpRmVhdHVyZXMiOnsiZGlzYWJsZSI6ZmFsc2UsIm9mZmljZSI6dHJ1ZSwiYXNzaXN0YW50Ijp0cnVlLCJidWlsZGVyIjp0cnVlLCJ0YWciOnRydWUsInJldmlldyI6dHJ1ZSwiaXNzdWVzIjp0cnVlLCJsZW5kIjp0cnVlLCJjYWxsc0FnZW50Ijp0cnVlLCJmYWNlcyI6dHJ1ZX19fQ=="
+ },
+ "POST /cloud/api/graphql {\"query\":\"query me { me { login name email used free product } }\",\"variables\":{}}": {
+  "status": 200,
+  "type": "application/json",
+  "body": "eyJkYXRhIjp7Im1lIjp7ImxvZ2luIjoibWF0dXMiLCJuYW1lIjoiTWF0dXMiLCJlbWFpbCI6IiIsInVzZWQiOjE4NzcxNCwiZnJlZSI6Mzc5MTQ5MjMwMDgsInByb2R1Y3QiOiJMb3NPUyBDbG91ZCJ9fX0="
+ },
+ "POST /api/graphql {\"query\":\"query assistantStatus { assistantStatus { available ready model office assistant } }\",\"variables\":{}}": {
+  "status": 200,
+  "type": "application/json",
+  "body": "eyJkYXRhIjpudWxsLCJlcnJvcnMiOlt7Im1lc3NhZ2UiOiJub3QgZm91bmQiLCJsb2NhdGlvbnMiOlt7ImxpbmUiOjEsImNvbHVtbiI6MjV9XSwicGF0aCI6WyJhc3Npc3RhbnRTdGF0dXMiXSwiZXh0ZW5zaW9ucyI6eyJzdGF0dXMiOjQwNH19XX0="
+ },
+ "POST /cloud/api/graphql {\"query\":\"query folder($path: String!) { folder(path: $path) { folder { id path name dir size mtime etag mime checksum favorite } entries { id path name dir size mtime etag mime checksum favorite } } }\",\"variables\":{\"path\":\"\"}}": {
+  "status": 200,
+  "type": "application/json",
+  "body": "eyJkYXRhIjp7ImZvbGRlciI6eyJmb2xkZXIiOnsiaWQiOjEsInBhdGgiOiIiLCJuYW1lIjoiIiwiZGlyIjp0cnVlLCJzaXplIjoxODc3MTQsIm10aW1lIjoxNzk4MjE1NjU5LCJldGFnIjoiNjYzNzdhMjlhZWFmMCIsIm1pbWUiOiJodHRwZC91bml4LWRpcmVjdG9yeSIsImNoZWNrc3VtIjpudWxsLCJmYXZvcml0ZSI6ZmFsc2V9LCJlbnRyaWVzIjpbeyJpZCI6NCwicGF0aCI6IkRvY3VtZW50cyIsIm5hbWUiOiJEb2N1bWVudHMiLCJkaXIiOnRydWUsInNpemUiOjMyLCJtdGltZSI6MTc5ODIxNTY1OSwiZXRhZyI6IjY2Mzc3YTI5YWVhZTEiLCJtaW1lIjoiaHR0cGQvdW5peC1kaXJlY3RvcnkiLCJjaGVja3N1bSI6bnVsbCwiZmF2b3JpdGUiOmZhbHNlfSx7ImlkIjoxNCwicGF0aCI6Ik11c2ljIiwibmFtZSI6Ik11c2ljIiwiZGlyIjp0cnVlLCJzaXplIjo5LCJtdGltZSI6MTc5ODIxNTY1OSwiZXRhZyI6IjY2Mzc3YTI5YWVhZTUiLCJtaW1lIjoiaHR0cGQvdW5peC1kaXJlY3RvcnkiLCJjaGVja3N1bSI6bnVsbCwiZmF2b3JpdGUiOmZhbHNlfSx7ImlkIjoyLCJwYXRoIjoiUGhvdG9zIiwibmFtZSI6IlBob3RvcyIsImRpciI6dHJ1ZSwic2l6ZSI6MTg3NDkyLCJtdGltZSI6MTc5ODIxNTY1OSwiZXRhZyI6IjY2Mzc3YTI5YWVhZGIiLCJtaW1lIjoiaHR0cGQvdW5peC1kaXJlY3RvcnkiLCJjaGVja3N1bSI6bnVsbCwiZmF2b3JpdGUiOmZhbHNlfSx7ImlkIjo4LCJwYXRoIjoiUmVjaXBlcyIsIm5hbWUiOiJSZWNpcGVzIiwiZGlyIjp0cnVlLCJzaXplIjozOSwibXRpbWUiOjE3OTgyMTU2NTksImV0YWciOiI2NjM3N2EyOWFlYWViIiwibWltZSI6Imh0dHBkL3VuaXgtZGlyZWN0b3J5IiwiY2hlY2tzdW0iOm51bGwsImZhdm9yaXRlIjpmYWxzZX0seyJpZCI6MTMsInBhdGgiOiJXb3JrIiwibmFtZSI6IldvcmsiLCJkaXIiOnRydWUsInNpemUiOjExLCJtdGltZSI6MTc5ODIxNTY1OSwiZXRhZyI6IjY2Mzc3YTI5YWVhZWYiLCJtaW1lIjoiaHR0cGQvdW5peC1kaXJlY3RvcnkiLCJjaGVja3N1bSI6bnVsbCwiZmF2b3JpdGUiOmZhbHNlfSx7ImlkIjoxNSwicGF0aCI6IkJ1ZGdldCAyMDI2LmNzdiIsIm5hbWUiOiJCdWRnZXQgMjAyNi5jc3YiLCJkaXIiOmZhbHNlLCJzaXplIjoxMiwibXRpbWUiOjE3OTgyMTU2NTksImV0YWciOiI2NjM3N2EyOWFlYWNjIiwibWltZSI6InRleHQvY3N2IiwiY2hlY2tzdW0iOiJTSEExOjY2YjE3NTA3M2U1MDA3MDVhNmRiZDEwZjQ0ZjExMTEyYTgzZDk3ZjQiLCJmYXZvcml0ZSI6ZmFsc2V9LHsiaWQiOjExLCJwYXRoIjoiR2FyZGVuIG5vdGVzLm1kIiwibmFtZSI6IkdhcmRlbiBub3Rlcy5tZCIsImRpciI6ZmFsc2UsInNpemUiOjMxLCJtdGltZSI6MTc5ODIxNTY1OSwiZXRhZyI6IjY2Mzc3YTI5YWVhZDYiLCJtaW1lIjoidGV4dC9tYXJrZG93biIsImNoZWNrc3VtIjoiU0hBMTo4ZDY2OTFmNWZiYzY5OWIzNmNmMDQ5MzQ5ZmNhNDFiMDQwOTk1ZTViIiwiZmF2b3JpdGUiOmZhbHNlfSx7ImlkIjoxNiwicGF0aCI6IlBhY2tpbmcgbGlzdC5tZCIsIm5hbWUiOiJQYWNraW5nIGxpc3QubWQiLCJkaXIiOmZhbHNlLCJzaXplIjozNSwibXRpbWUiOjE3OTgyMTU2NTksImV0YWciOiI2NjM3N2EyOWFlYWQxIiwibWltZSI6InRleHQvbWFya2Rvd24iLCJjaGVja3N1bSI6IlNIQTE6OGZjMzQwMjgwZjZkYjAxYTM4YmJlMjBkZWRhNzBiZTA1ODQ1OTA2ZiIsImZhdm9yaXRlIjpmYWxzZX0seyJpZCI6MTIsInBhdGgiOiJSZWFkaW5nIGxpc3QubWQiLCJuYW1lIjoiUmVhZGluZyBsaXN0Lm1kIiwiZGlyIjpmYWxzZSwic2l6ZSI6MTQsIm10aW1lIjoxNzk4MjE1NjU5LCJldGFnIjoiNjYzNzdhMjlhZWFkOCIsIm1pbWUiOiJ0ZXh0L21hcmtkb3duIiwiY2hlY2tzdW0iOiJTSEExOjY0ZmUyNTM4YjQzMWFhYzg3MjA4MWI0NmExMWE3NDk1NTY1NTc3NGIiLCJmYXZvcml0ZSI6ZmFsc2V9LHsiaWQiOjcsInBhdGgiOiJTaG9wcGluZyBsaXN0LnR4dCIsIm5hbWUiOiJTaG9wcGluZyBsaXN0LnR4dCIsImRpciI6ZmFsc2UsInNpemUiOjE3LCJtdGltZSI6MTc5ODIxNTY1OSwiZXRhZyI6IjY2Mzc3YTI5YWVhY2UiLCJtaW1lIjoidGV4dC9wbGFpbiIsImNoZWNrc3VtIjoiU0hBMTo3YjdlN2FiODVjOWFmODkxZDU4ZWFkNjRmMjE5ZGM1ZTY4NGFlNzEzIiwiZmF2b3JpdGUiOmZhbHNlfSx7ImlkIjoxNywicGF0aCI6IlRvIGRvLm1kIiwibmFtZSI6IlRvIGRvLm1kIiwiZGlyIjpmYWxzZSwic2l6ZSI6MjIsIm10aW1lIjoxNzk4MjE1NjU5LCJldGFnIjoiNjYzNzdhMjlhZWFkNCIsIm1pbWUiOiJ0ZXh0L21hcmtkb3duIiwiY2hlY2tzdW0iOiJTSEExOjM3ODE3ZjE4ZjY5OTU2MmE3OTEwYzM5ZDZiNDBmNjkwNmU4ZmRmYTQiLCJmYXZvcml0ZSI6ZmFsc2V9XX19fQ=="
+ },
+ "POST /cloud/api/graphql {\"query\":\"query fileById($id: Int!) { fileById(id: $id) { id path name dir size mtime etag mime checksum favorite } }\",\"variables\":{\"id\":1}}": {
+  "status": 200,
+  "type": "application/json",
+  "body": "eyJkYXRhIjp7ImZpbGVCeUlkIjp7ImlkIjoxLCJwYXRoIjoiIiwibmFtZSI6IiIsImRpciI6dHJ1ZSwic2l6ZSI6MTg3NzE0LCJtdGltZSI6MTc5ODIxNTY1OSwiZXRhZyI6IjY2Mzc3YTI5YWVhZjAiLCJtaW1lIjoiaHR0cGQvdW5peC1kaXJlY3RvcnkiLCJjaGVja3N1bSI6bnVsbCwiZmF2b3JpdGUiOmZhbHNlfX19"
+ },
+ "POST /api/graphql {\"query\":\"query {\\n  whoami {\\n    name\\n    role\\n    admin\\n    sections\\n    locked\\n  }\\n}\\n\"}": {
+  "status": 200,
+  "type": "application/json",
+  "body": "eyJkYXRhIjp7Indob2FtaSI6eyJuYW1lIjoibWF0dXMiLCJyb2xlIjoib3duZXIiLCJhZG1pbiI6dHJ1ZSwic2VjdGlvbnMiOlsic3RvcmFnZSIsImJhY2t1cCIsImFwcHMiLCJtYXJrZXQiLCJuZXR3b3JrIiwibG9vayIsImxhYiIsImFjY2VzcyIsImFjY291bnQiLCJtb2RlcmF0aW9uIl0sImxvY2tlZCI6W119fX0="
+ }
+}

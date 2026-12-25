@@ -24,7 +24,6 @@
     ".github/workflows/ci.yml": 2429,
     ".github/workflows/dependency-hashes.yml": 204,
     ".github/workflows/mobile-release.yml": 272,
-    ".github/workflows/native-app.yml": 230,
     "admin-ui/app/build.ts": 225,
     "admin-ui/app/public/sw.js": 315,
     "admin-ui/app/public/widget-frame/index.html": 328,
