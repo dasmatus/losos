@@ -397,7 +397,6 @@
       "long-doc-comment": 1
     },
     "backend/plugins/hidden/src/lib.rs": {
-      "constant": 2,
       "free-function": 6,
       "long-doc-comment": 1,
       "short-name": 2
@@ -1321,7 +1320,7 @@
       "long-doc-comment": 1
     },
     "backend/src/logs/server.rs": {
-      "constant": 4,
+      "constant": 3,
       "free-function": 18,
       "long-doc-comment": 1,
       "short-name": 17
@@ -1422,7 +1421,7 @@
     "backend/src/overrides.rs": {
       "constant": 3,
       "free-function": 18,
-      "long-doc-comment": 12,
+      "long-doc-comment": 10,
       "short-name": 8
     },
     "backend/src/people.rs": {
@@ -1725,7 +1724,7 @@
       "long-doc-comment": 2
     },
     "edge/registrar/src/bitcoin.rs": {
-      "constant": 7,
+      "constant": 5,
       "free-function": 7,
       "long-doc-comment": 1
     },
@@ -1750,7 +1749,7 @@
       "long-doc-comment": 5
     },
     "edge/registrar/src/domains.rs": {
-      "constant": 14,
+      "constant": 13,
       "free-function": 21,
       "long-doc-comment": 5,
       "short-name": 2
@@ -1761,7 +1760,7 @@
       "long-doc-comment": 1
     },
     "edge/registrar/src/edge_settings.rs": {
-      "constant": 2,
+      "constant": 1,
       "free-function": 9,
       "long-doc-comment": 1
     },
@@ -1808,7 +1807,7 @@
       "short-name": 2
     },
     "edge/registrar/src/hidden.rs": {
-      "constant": 5,
+      "constant": 3,
       "free-function": 6,
       "long-doc-comment": 1,
       "short-name": 1
@@ -1861,12 +1860,12 @@
       "long-doc-comment": 1
     },
     "edge/registrar/src/meter.rs": {
-      "constant": 16,
+      "constant": 14,
       "free-function": 21,
       "long-doc-comment": 3
     },
     "edge/registrar/src/monero.rs": {
-      "constant": 9,
+      "constant": 7,
       "free-function": 12,
       "long-doc-comment": 1
     },
@@ -1919,7 +1918,7 @@
       "short-name": 2
     },
     "edge/registrar/src/routes.rs": {
-      "constant": 6,
+      "constant": 5,
       "free-function": 3,
       "long-doc-comment": 2,
       "short-name": 1
@@ -1996,7 +1995,7 @@
       "long-doc-comment": 1
     },
     "edge/registrar/src/solana_escrow.rs": {
-      "constant": 23,
+      "constant": 20,
       "free-function": 41,
       "long-doc-comment": 1,
       "short-name": 3

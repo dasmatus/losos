@@ -11,6 +11,8 @@
 #   losos-container     a container under runc: its own processes
 #   losos-container-vm  a container under krun: the machine monitor, which
 #                       holds the guest and never has to run a program
+#   losos-docker-plugin Docker's own plugin (ports.nix), which reads the
+#                       engine's socket and can do little else
 #
 # The daemon itself has no profile. The kernel refuses to move a confined
 # process with no-new-privileges into another profile, so confining dockerd
@@ -26,12 +28,13 @@
 }:
 let
   abi = "${pkgs.apparmor-profiles}/etc/apparmor.d/abi";
-  profile =
-    name: files:
+  profile = name: files: compiled name ./apparmor/container.profile files;
+  compiled =
+    name: text: files:
     pkgs.runCommand "${name}.profile" { nativeBuildInputs = [ pkgs.apparmor-parser ]; } ''
-      substitute ${./apparmor/container.profile} $out \
+      substitute ${text} $out \
         --replace-fail @NAME@ ${name} \
-        --replace-fail @FILES@ ${lib.escapeShellArg files}
+        --replace-quiet @FILES@ ${lib.escapeShellArg files}
       touch parser.conf
       apparmor_parser --config-file parser.conf --skip-kernel-load --skip-cache \
         --kernel-features ${abi}/5.0 --warn=all --Werror \
@@ -46,6 +49,7 @@ in
       policies = {
         losos-container.path = profile "losos-container" "  file,";
         losos-container-vm.path = profile "losos-container-vm" "  / r,\n  /** rwlkm,";
+        losos-docker-plugin.path = compiled "losos-docker-plugin" ./apparmor/plugin.profile "";
       };
     };
   };
