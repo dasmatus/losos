@@ -133,6 +133,10 @@ impl Stage {
             .current_dir(self.on_edge(""))
             .env("HOME", self.folder.join("edge"))
             .env("LOSOS_T3_CONFIG", self.folder.join("config.json"))
+            // GitHub's runners set these, and they lead out of HOME.
+            .env_remove("XDG_CONFIG_HOME")
+            .env_remove("XDG_DATA_HOME")
+            .env_remove("XDG_STATE_HOME")
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
             .stderr(Stdio::piped());
