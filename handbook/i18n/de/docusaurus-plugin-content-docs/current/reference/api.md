@@ -185,3 +185,6 @@ Felder hinzufügen oder ändern.
 Dateien und Bilder haben eigene Adressen, laufende Meldungen auch. LosOS Cloud
 antwortet über WebDAV und CalDAV, LosOS Repos über Git. Siehe
 [Adressen und Ports](addresses-and-ports.md).
+
+LosOS Forum und die Blogs haben eine eigene GraphQL-Adresse: siehe
+[Andere Apps](../manual/forum.md#andere-apps).

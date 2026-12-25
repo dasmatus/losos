@@ -55,7 +55,7 @@ if (!Array.isArray(crates) || crates.length === 0) throw new Error("crates.json 
 const rootToml = await Bun.file(`${root}Cargo.toml`).text();
 const block = rootToml.match(/^members\s*=\s*\[([^\]]*)\]/m);
 if (!block) throw new Error("Cargo.toml has no workspace `members` list");
-const members = new Set([...block[1].matchAll(/"([^"]+)"/g)].map((m) => m[1]));
+const members = new Set([...block[1].matchAll(/"([^"]+)"/g)].flatMap((m) => expand(m[1])));
 
 const covered = new Set<string>();
 for (const c of crates) {
