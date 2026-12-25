@@ -27,7 +27,7 @@
   },
   "backend/machine-core/src/spec.rs": {
     "inline-test": 1,
-    "open-field": 8
+    "open-field": 7
   },
   "backend/machine-core/src/tries.rs": {
     "inline-test": 1
