@@ -1,9 +1,10 @@
 /* Whether this box edits a folder of documents (losos.office.folder), which
- * puts Documents in the sidebar. losos-office answers GET /office/api/files
- * with JSON for anyone LosOS Login names; with no folder that address is the
- * page itself, HTML, and the entry stays away. Asked once per sign-in. */
+ * puts Documents in the sidebar. losos-office lists the folder for anyone
+ * LosOS Login names; with no folder that address is the page itself, HTML,
+ * and the entry stays away. Asked once per sign-in. */
 
 import { useSyncExternalStore } from "react";
+import { officeFiles } from "@/graph/folder/folder";
 import { getMe, subscribeAuth } from "@/lib/api";
 
 export type Folder = "unknown" | "yes" | "no";
@@ -20,9 +21,8 @@ function set(next: Folder): void {
 
 async function ask(): Promise<void> {
   try {
-    const res = await fetch("/office/api/files", { credentials: "same-origin" });
-    const json = (res.headers.get("content-type") ?? "").includes("application/json");
-    set(res.ok && json ? "yes" : "no");
+    await officeFiles({ quiet: true });
+    set("yes");
   } catch {
     set("no");
   }

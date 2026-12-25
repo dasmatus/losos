@@ -1,0 +1,148 @@
+extend type Query {
+  "The person's contacts in every address book, by name."
+  contacts: Contacts! @route(is: "GET /cloud/api/contacts")
+  "One contact."
+  contact(id: String!): Contact! @route(is: "GET /cloud/api/contacts/{id}")
+  "The contacts a picker offers for `q`: `want` is any, email, matrix, mesh or box."
+  contactMatches(q: String!, want: String): ContactMatches! @route(is: "GET /cloud/api/contacts/suggest")
+}
+
+extend type Mutation {
+  "Adds a contact."
+  contactCreate(input: ContactInput!): Contact! @route(is: "POST /cloud/api/contacts")
+  "Replaces a contact's fields. The photo stays."
+  contactUpdate(id: String!, input: ContactInput!): Contact! @route(is: "PUT /cloud/api/contacts/{id}")
+  "Deletes a contact."
+  contactRemove(id: String!): ContactRemoved! @route(is: "DELETE /cloud/api/contacts/{id}")
+  "Adds tags to a contact."
+  contactTagsAdd(id: String!, input: ContactTagsInput!): Contact! @route(is: "POST /cloud/api/contacts/{id}/tags")
+  "Replaces a contact's tags."
+  contactTagsSet(id: String!, input: ContactTagsInput!): Contact! @route(is: "PUT /cloud/api/contacts/{id}/tags")
+  "Takes tags off a contact."
+  contactTagsRemove(id: String!, input: ContactTagsInput!): Contact! @route(is: "DELETE /cloud/api/contacts/{id}/tags")
+  "Takes a contact's photo away."
+  contactPhotoRemove(id: String!): Contact! @route(is: "DELETE /cloud/api/contacts/{id}/photo")
+}
+
+type Contacts {
+  contacts: [Contact!]!
+}
+
+type Contact {
+  id: String!
+  name: String!
+  n: ContactName
+  nickname: String
+  org: String
+  title: String
+  emails: [ContactLabelled!]
+  phones: [ContactLabelled!]
+  addresses: [ContactAddress!]
+  urls: [ContactLabelled!]
+  tags: [String!]
+  "`YYYY-MM-DD`, or `--MM-DD` without the year."
+  birthday: String
+  note: String
+  "A Matrix user ID, `@name:server`."
+  matrix: String
+  "A mesh address, `name@box`."
+  mesh: String
+  uid: String
+  "The address book it is in, by name."
+  book: String!
+  "Where the photo loads from."
+  photo: String
+  "Unix milliseconds."
+  updated: Float!
+}
+
+type ContactName {
+  family: String!
+  given: String!
+  additional: String!
+  prefix: String!
+  suffix: String!
+}
+
+type ContactLabelled {
+  value: String!
+  "`home`, `work`, `mobile`, `fax`, `other` or a word of the person's own."
+  label: String!
+}
+
+type ContactAddress {
+  street: String!
+  locality: String!
+  region: String!
+  code: String!
+  country: String!
+  label: String!
+}
+
+type ContactRemoved {
+  "The contact's id."
+  removed: String!
+}
+
+type ContactMatches {
+  matches: [ContactMatch!]!
+  "Every Matrix ID in the book."
+  knownMatrixIds: [String!]!
+}
+
+type ContactMatch {
+  "Lower fits better."
+  rank: Int!
+  key: String!
+  source: String!
+  name: String!
+  picture: String
+  emails: [String!]!
+  matrixId: String
+  meshAddress: String
+  contactId: String
+}
+
+input ContactInput {
+  name: String!
+  n: ContactNameInput
+  nickname: String
+  org: String
+  title: String
+  emails: [ContactLabelledInput!]
+  phones: [ContactLabelledInput!]
+  addresses: [ContactAddressInput!]
+  urls: [ContactLabelledInput!]
+  tags: [String!]
+  birthday: String
+  note: String
+  matrix: String
+  mesh: String
+  uid: String
+}
+
+input ContactNameInput {
+  family: String
+  given: String
+  additional: String
+  prefix: String
+  suffix: String
+}
+
+input ContactLabelledInput {
+  value: String!
+  label: String
+}
+
+input ContactAddressInput {
+  street: String
+  locality: String
+  region: String
+  code: String
+  country: String
+  label: String
+}
+
+input ContactTagsInput {
+  tags: [String!]!
+}

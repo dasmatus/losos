@@ -43,7 +43,7 @@ interface Data {
 /** When a photo was taken, by the camera's clock, else when its file last
  * changed. Seconds, for sorting and the month headings. */
 function when(p: Photo): number {
-  if (p.taken !== undefined) {
+  if (p.taken !== null) {
     // No zone on purpose: the camera's clock is read as local time.
     const ms = new Date(p.taken).getTime();
     if (Number.isFinite(ms)) return ms / 1000;
@@ -291,7 +291,7 @@ function group(photos: readonly Photo[], by: By, people: Map<number, Person>, t:
         add(photo.camera ?? "", photo.camera ?? t("cloud.photos.noCamera"), photo, index);
         break;
       case "place":
-        if (photo.lat !== undefined && photo.lon !== undefined) {
+        if (photo.lat !== null && photo.lon !== null) {
           // About eleven kilometres a step: one town, one section.
           const lat = Math.round(photo.lat * 10) / 10;
           const lon = Math.round(photo.lon * 10) / 10;
@@ -510,19 +510,19 @@ function DetailsPanel({ photo, details, people }: { photo: Photo; details: Photo
     );
   }
   const s = details.summary;
-  const settings = s === undefined ? [] : [s.aperture, s.exposure, s.iso !== undefined ? `ISO ${s.iso}` : undefined, s.focal].filter((v): v is string => v !== undefined);
+  const settings = s === null ? [] : [s.aperture, s.exposure, s.iso !== null ? `ISO ${s.iso}` : null, s.focal].filter((v): v is string => v !== null);
   const rows: [string, React.ReactNode][] = [];
-  rows.push(s?.taken !== undefined ? [t("cloud.photos.taken"), formatFull(when(photo))] : [t("cloud.photos.changed"), formatFull(photo.mtime)]);
-  if (s?.camera !== undefined) rows.push([t("cloud.photos.camera"), s.camera]);
-  if (s?.lens !== undefined) rows.push([t("cloud.photos.lens"), s.lens]);
+  rows.push(s?.taken != null ? [t("cloud.photos.taken"), formatFull(when(photo))] : [t("cloud.photos.changed"), formatFull(photo.mtime)]);
+  if (s?.camera != null) rows.push([t("cloud.photos.camera"), s.camera]);
+  if (s?.lens != null) rows.push([t("cloud.photos.lens"), s.lens]);
   if (settings.length > 0) rows.push([t("cloud.photos.settings"), settings.join(" · ")]);
-  rows.push([t("cloud.photos.size"), s !== undefined ? `${s.width} × ${s.height} · ${formatBytes(photo.size)}` : formatBytes(photo.size)]);
-  if (s?.lat !== undefined && s.lon !== undefined)
+  rows.push([t("cloud.photos.size"), s !== null ? `${s.width} × ${s.height} · ${formatBytes(photo.size)}` : formatBytes(photo.size)]);
+  if (s?.lat != null && s.lon !== null)
     rows.push([
       t("cloud.photos.place"),
       <>
         {place(s.lat, s.lon)}
-        {s.altitude !== undefined && <span className="block text-muted">{t("cloud.photos.altitude", { m: Math.round(s.altitude) })}</span>}
+        {s.altitude !== null && <span className="block text-muted">{t("cloud.photos.altitude", { m: Math.round(s.altitude) })}</span>}
       </>,
     ]);
   const fields = details.fields ?? [];
