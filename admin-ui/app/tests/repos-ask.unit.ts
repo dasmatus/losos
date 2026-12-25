@@ -16,17 +16,25 @@ interface Seen {
 
 /** The routes behind the bridge: every one answers with nothing in it. */
 class Routes {
-  static readonly seen: Seen[] = [];
-  static status = 200;
+  static readonly #seen: Seen[] = [];
+  static #status = 200;
+
+  static answerWith(status: number): void {
+    Routes.#status = status;
+  }
+
+  static count(): number {
+    return Routes.#seen.length;
+  }
 
   static async answer(input: RequestInfo | URL, init?: RequestInit): Promise<Response> {
     const url = new URL(String(input), 'http://box.test');
-    Routes.seen.push({ url, token: new Headers(init?.headers).get('Authorization') });
-    return Response.json({ issues: [] }, { status: Routes.status });
+    Routes.#seen.push({ url, token: new Headers(init?.headers).get('Authorization') });
+    return Response.json({ issues: [] }, { status: Routes.#status });
   }
 
   static last(): Seen {
-    const seen = Routes.seen.at(-1);
+    const seen = Routes.#seen.at(-1);
     assert.ok(seen !== undefined, 'no route was called');
     return seen;
   }
@@ -41,7 +49,7 @@ await bridgeFetch(Routes.answer as typeof fetch);
 const query = 'query trackerIssues($limit: Int) { trackerIssues(limit: $limit) { issues { id } } }';
 const wrong = JSON.stringify({ query, variables: { limit: '50' } });
 await assert.rejects(fetch('/repos/api/graphql', { method: 'POST', body: wrong }), /wants Int for trackerIssues\.limit/);
-assert.equal(Routes.seen.length, 0);
+assert.equal(Routes.count(), 0);
 
 await tracker.issues(boardFilter({ project: 'LOS,HW', state: 'closed', limit: '20' }));
 assert.equal(Routes.last().url.search, '?project=LOS%2CHW&category=done%2Ccanceled&limit=20');
@@ -53,7 +61,7 @@ assert.equal(Routes.last().url.search, '?state=3%2C4&limit=5');
 let told = 0;
 whenSignedOut(() => told++);
 keepChatToken('abc');
-Routes.status = 401;
+Routes.answerWith(401);
 await assert.rejects(trackerHome({ sessionOnly: true }));
 assert.deepEqual([Routes.last().token, told], [null, 0]);
 await assert.rejects(trackerHome());

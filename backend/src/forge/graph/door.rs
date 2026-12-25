@@ -80,8 +80,7 @@ impl Door {
                             Err(error) => Errand::refused(&error),
                         },
                     };
-                    // Whoever asked may have gone.
-                    let _ = errand.answer.send(answer);
+                    errand.deliver(answer);
                 });
             }
         });
@@ -92,11 +91,9 @@ impl Door {
 impl Carrier for Courier {
     fn carry(&self, call: Call) -> Carried {
         let (answer, answered) = oneshot::channel();
-        let sent = self.inside.send(Errand {
-            call,
-            asker: self.asker.clone(),
-            answer,
-        });
+        let sent = self
+            .inside
+            .send(Errand::new(call, self.asker.clone(), answer));
         Box::pin(async move {
             let gone = || Errand::plain(500, "LosOS Repos could not answer.");
             match sent {

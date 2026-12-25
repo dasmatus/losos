@@ -15,9 +15,9 @@ use tokio::sync::oneshot;
 
 /// One call on its way to its route.
 pub(super) struct Errand {
-    pub(super) call: Call,
-    pub(super) asker: Asker,
-    pub(super) answer: oneshot::Sender<Answer>,
+    call: Call,
+    asker: Asker,
+    answer: oneshot::Sender<Answer>,
 }
 
 /// What the request that asked said of its caller, as it arrived.
@@ -58,6 +58,19 @@ impl Asker {
 }
 
 impl Errand {
+    pub(super) fn new(call: Call, asker: Asker, answer: oneshot::Sender<Answer>) -> Errand {
+        Errand {
+            call,
+            asker,
+            answer,
+        }
+    }
+
+    /// Hands the answer to whoever asked, who may have gone.
+    pub(super) fn deliver(self, answer: Answer) {
+        let _ = self.answer.send(answer);
+    }
+
     pub(super) fn request(&self) -> Option<TestRequest> {
         let uri = Uri::try_from(&self.call.target).ok()?;
         let method = Method::from_bytes(self.call.method.as_bytes()).ok()?;

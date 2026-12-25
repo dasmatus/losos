@@ -5,11 +5,15 @@
 import type { GraphAnswer } from "@/graph/client";
 
 export class GitError extends Error {
-  constructor(
-    readonly status: number,
-    message: string,
-  ) {
+  readonly #status: number;
+
+  constructor(status: number, message: string) {
     super(message);
+    this.#status = status;
+  }
+
+  get status(): number {
+    return this.#status;
   }
 }
 
