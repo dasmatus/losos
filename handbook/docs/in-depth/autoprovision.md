@@ -75,8 +75,9 @@ A box takes the mesh's configuration only when all of these hold:
 Anything else stays refused, with the reason (and, for an unknown key, the
 box and key that signed) in the History pane's mesh line.
 
-To enrol the boxes, read each box's key (`mesh.key` in `GET /api/config`)
-and add all of them on one box that the others already trust:
+To enrol the boxes, ask [the API](../reference/api.md) of each one for its key
+with `{ configHistory { mesh { key } } }` and add all the keys on one box that
+the others already trust:
 
 ```sh
 losos options set autoprovision.trustedKeys '[ "ed25519:…alpha…" "ed25519:…beta…" ]'

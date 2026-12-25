@@ -221,19 +221,21 @@ entry point to six hours, so a large upload is not cut off.
 
 ## API
 
-On the box (Bearer-authed, behind the LAN-only guard):
+On the box, these are fields of [its API](../reference/api.md):
 
-| Route                              | Does                                           |
+| Field                              | Does                                           |
 | ---------------------------------- | ---------------------------------------------- |
-| `GET /api/vms`                     | Catalogue, offers, account, machine states     |
-| `POST /api/vms/orders`             | `{listing_id, quantity, image, name, user_data?}` |
-| `POST /api/vms/listings`           | `{unit_price, capacity}`, per replica-month    |
-| `POST /api/vms/listings/close`     | `{listing_id}`                                 |
-| `PUT /api/vms/images?name=&efi=1`  | Upload a QCOW2 (the body is the file)          |
-| `POST /api/vms/images/remove`      | `{upload_id}`                                  |
-| `POST /api/vms/images/cloud`       | `{path, name, efi?}`, copy one of the caller's files in LosOS Cloud |
-| `GET /api/vms/images/cloud`        | How far the box's copy is                      |
-| `DELETE /api/vms/images/cloud?id=` | Stop that copy, or dismiss it once it ended    |
+| `vms`                              | Catalogue, offers, account, machine states     |
+| `vmOrder(input: …)`                | `{listing_id, quantity, image, name, user_data?}` |
+| `vmListingCreate(input: …)`        | `{unit_price, capacity}`, per replica-month    |
+| `vmListingClose(input: …)`         | `{listing_id}`                                 |
+| `vmImageRemove(input: …)`          | `{upload_id}`                                  |
+| `vmImageCopyStart(input: …)`       | `{path, name, efi?}`, copy one of the caller's files in LosOS Cloud |
+| `vmImageCopy`                      | How far the box's copy is                      |
+| `vmImageCopyStop(id: …)`           | Stop that copy, or dismiss it once it ended    |
+
+A QCOW2 is uploaded with `PUT /api/vms/images?name=&efi=1`, whose body is the
+file. It takes the same token as the API.
 
 On the edge, beside the rest of `/market/*`: `GET /market/vm-images` (public,
 like the list of offers), `POST /market/vms/status`, `POST

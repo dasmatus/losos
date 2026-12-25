@@ -6,7 +6,6 @@
     "open-field": 1
   },
   "backend/plugins/statistics/src/prom.rs": {
-    "inline-test": 1,
     "open-field": 3
   }
 }

@@ -90,7 +90,7 @@
     "em-dash": 5
   },
   "backend/src/overrides.rs": {
-    "em-dash": 12
+    "em-dash": 8
   },
   "backend/src/receipt.rs": {
     "em-dash": 5

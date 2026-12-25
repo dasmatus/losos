@@ -1,38 +1,23 @@
 {
   "backend/machine-core/src/disk.rs": {
-    "inline-test": 1,
     "open-field": 2
   },
   "backend/machine-core/src/fetch.rs": {
-    "inline-test": 1,
     "open-field": 2
   },
   "backend/machine-core/src/program.rs": {
     "open-field": 2
   },
   "backend/machine-core/src/qemu.rs": {
-    "inline-test": 1,
     "open-field": 3
   },
-  "backend/machine-core/src/qmp.rs": {
-    "inline-test": 1
-  },
   "backend/machine-core/src/room.rs": {
-    "inline-test": 1,
     "open-field": 2
   },
   "backend/machine-core/src/seed.rs": {
-    "inline-test": 1,
     "open-field": 2
   },
   "backend/machine-core/src/spec.rs": {
-    "inline-test": 1,
     "open-field": 7
-  },
-  "backend/machine-core/src/tries.rs": {
-    "inline-test": 1
-  },
-  "backend/machine-core/src/unpack.rs": {
-    "inline-test": 1
   }
 }

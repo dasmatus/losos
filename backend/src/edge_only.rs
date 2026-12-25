@@ -8,19 +8,18 @@ use crate::overrides::lookup_nix;
 /// in the HTTP layer; the message is the sentence the owner reads.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
 #[error("no edge gateway is reachable from this box, so {} cannot be turned on: {} works only through an edge.", .0.setting(), .0.title())]
-pub struct EdgeOnlyRefused(EdgeOnly);
+pub(crate) struct EdgeOnlyRefused(EdgeOnly);
 
 impl EdgeOnlyRefused {
     /// The setting that was refused, in its `losos.*` spelling.
-    #[must_use]
-    pub fn setting(self) -> &'static str {
+    pub(crate) fn setting(self) -> &'static str {
         self.0.setting()
     }
 }
 
 /// One feature that needs an edge.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum EdgeOnly {
+pub(crate) enum EdgeOnly {
     T3Code,
 }
 
@@ -52,7 +51,11 @@ impl EdgeOnly {
     ///
     /// # Errors
     /// Names the first feature that cannot be turned on.
-    pub fn check(before: &str, after: &str, edge: &EdgeStatus) -> Result<(), EdgeOnlyRefused> {
+    pub(crate) fn check(
+        before: &str,
+        after: &str,
+        edge: &EdgeStatus,
+    ) -> Result<(), EdgeOnlyRefused> {
         if edge.reachable {
             return Ok(());
         }
