@@ -2,7 +2,6 @@
  * pane and Your account need, and password rules that are kept. */
 
 import type { Browser, BrowserContext, Page, Route } from 'playwright';
-import type { Rule } from '../src/lib/password-rules/types.ts';
 
 export interface Box {
   page: Page;
@@ -15,7 +14,8 @@ const json = (route: Route, status: number, body: unknown) =>
 
 interface OpenOptions {
   path?: string;
-  rules?: Rule[];
+  /** The rules the box keeps, in their language. */
+  script?: string;
   refuse?: string | null;
   viewport?: { width: number; height: number };
   /** While true, reading the rules fails. */
@@ -27,7 +27,7 @@ interface OpenOptions {
 /** Opens a page of the admin UI on a stubbed box that keeps password rules. */
 export const opener = (browser: Browser, origin: string) => async ({
   path = '/settings/users',
-  rules = [],
+  script = '',
   refuse = null,
   viewport = { width: 1280, height: 900 },
   down = { now: false },
@@ -36,7 +36,7 @@ export const opener = (browser: Browser, origin: string) => async ({
   const context = await browser.newContext({ viewport, locale: 'en-US' });
   const page = await context.newPage();
   const posts: Box['posts'] = [];
-  let kept = rules;
+  let kept = script;
   const eva = { name: 'eva', displayName: 'Eva Novak', email: 'eva@mattbox.home.arpa', groups: ['losos-account'], disabled: false };
   const signIn = { twoFactor: false, passwordDays: 0 };
   const answers: Record<string, unknown> = {
@@ -56,15 +56,15 @@ export const opener = (browser: Browser, origin: string) => async ({
     const asked = new URL(route.request().url()).pathname.replace(/^\/api\//, '');
     if (route.request().method() !== 'POST') {
       if (asked === 'password-rules' && down.now) return json(route, 503, { error: 'starting' });
-      return json(route, 200, asked === 'password-rules' ? { rules: kept } : (answers[asked] ?? {}));
+      return json(route, 200, asked === 'password-rules' ? { script: kept } : (answers[asked] ?? {}));
     }
     const body = JSON.parse(route.request().postData() ?? '{}');
     posts.push({ path: asked, body });
     if (asked !== 'people/password-rules') return json(route, 200, {});
     if (refuse !== null) return json(route, 400, { error: refuse });
     await held;
-    kept = body.rules.rules;
-    return json(route, 200, { rules: kept });
+    kept = body.script;
+    return json(route, 200, { script: kept });
   });
   await page.addInitScript(() => window.localStorage.setItem('losos-tour', 'seen'));
   await page.goto(origin + path, { waitUntil: 'networkidle' });

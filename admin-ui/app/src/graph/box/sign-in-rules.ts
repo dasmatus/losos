@@ -6,7 +6,7 @@ import type { LoginRulesInput, PasswordRulesKept, PasswordRulesSetInput, PostPer
 
 /** The rules an administrator added for new passwords on this box, over the four every password keeps. */
 export function passwordRules<T = PasswordRulesKept>(options: AskOptions = {}): Promise<T> {
-  return box.ask("passwordRules", "query passwordRules { passwordRules { rules { label check { kind min of any times total regex } } } }", {}, options);
+  return box.ask("passwordRules", "query passwordRules { passwordRules { script } }", {}, options);
 }
 
 /** Set the sign-in rules for everyone: second factor required, and how many days a password lasts. Each save replaces both. */
@@ -16,7 +16,7 @@ export function peopleRules<T = LoginRules>(given: { input: LoginRulesInput }, o
 
 /** Replace the box's own rules for new passwords. Needs a made-up example password that keeps them all, which is checked and not stored; never send one a person uses. Passwords already set stay. */
 export function passwordRulesSet<T = PasswordRulesKept>(given: { input: PasswordRulesSetInput }, options: AskOptions = {}): Promise<T> {
-  return box.ask("passwordRulesSet", "mutation passwordRulesSet($input: PasswordRulesSetInput!) { passwordRulesSet(input: $input) { rules { label check { kind min of any times total regex } } } }", given, options);
+  return box.ask("passwordRulesSet", "mutation passwordRulesSet($input: PasswordRulesSetInput!) { passwordRulesSet(input: $input) { script } }", given, options);
 }
 
 /** Removes someone's second factor. */

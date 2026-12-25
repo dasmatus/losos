@@ -9,7 +9,7 @@ ADA = {
     "password": "Ada-Long-Password-5",
     "groups": ["losos-account"],
 }
-RULE = {"label": "Two digits", "check": {"kind": "count", "of": "digit", "min": 2}}
+RULE = 'rule "Two digits" { password.digits() >= 2 }'
 RULES = {"twoFactor": False, "passwordDays": 365}
 
 
@@ -97,10 +97,10 @@ STEPS = [
     ),
     Step(
         "passwordRulesSet",
-        {"input": {"rules": {"rules": [RULE]}, "example": "Salmon-river-42"}},
+        {"input": {"script": RULE, "example": "Salmon-river-42"}},
         "/api/password-rules",
-        lambda told: told["rules"],
-        [RULE],
+        lambda told: told["script"],
+        RULE,
         twice=True,
     ),
     Step("peopleRules", {"input": RULES}, PEOPLE, lambda told: told["rules"], RULES, twice=True),

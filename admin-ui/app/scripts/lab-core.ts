@@ -3,6 +3,7 @@
  * wasm-bindgen package they import:
  *
  *   bun run lab:core    admin-ui/lab/core      -> src/lab/core-pkg/ (LosOS Diagrams)
+ *   bun run rules       backend/password-rules-core -> src/lib/password-rules/pkg/
  *   bun run mdx         common's crates/mdx    -> src/mdx/pkg/ (LosOS Office, Notes)
  *   bun run sheets      common's crates/sheets-core -> src/sheets/pkg/ (LosOS Sheets)
  *
@@ -29,6 +30,7 @@ interface Crate {
 class Crates {
   static readonly #all: Record<string, Crate> = {
     core: { dir: "../lab/core", wasm: "losos_lab_core", out: "src/lab/core-pkg" },
+    rules: { dir: "../../backend/password-rules-core", wasm: "losos_password_rules_core", out: "src/lib/password-rules/pkg", features: "web" },
     mdx: { dir: "crates/mdx", wasm: "losos_mdx", out: "src/mdx/pkg", features: "wasm", nix: "losos-mdx-wasm" },
     sheets: { dir: "crates/sheets-core", wasm: "losos_sheets_core", out: "src/sheets/pkg", features: "wasm", nix: "losos-sheets-wasm" },
   };

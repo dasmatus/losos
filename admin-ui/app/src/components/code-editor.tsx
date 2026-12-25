@@ -20,23 +20,16 @@ import {
   autocompletion,
   closeBrackets,
   closeBracketsKeymap,
-  completeFromList,
   completionKeymap,
-  type CompletionSource,
 } from "@codemirror/autocomplete";
 import { defaultKeymap, history, historyKeymap, indentWithTab } from "@codemirror/commands";
-import { css, cssLanguage } from "@codemirror/lang-css";
-import { html, htmlLanguage } from "@codemirror/lang-html";
-import { javascript, javascriptLanguage } from "@codemirror/lang-javascript";
-import { json } from "@codemirror/lang-json";
-import { markdown } from "@codemirror/lang-markdown";
 import {
   bracketMatching,
   HighlightStyle,
   indentOnInput,
   syntaxHighlighting,
 } from "@codemirror/language";
-import { Compartment, EditorState, type Extension } from "@codemirror/state";
+import { Compartment, EditorState } from "@codemirror/state";
 import {
   drawSelection,
   EditorView,
@@ -46,10 +39,8 @@ import {
   lineNumbers,
 } from "@codemirror/view";
 import { tags } from "@lezer/highlight";
-import { APP_COMPLETIONS } from "@/apps/names";
 import { cn } from "@/lib/utils";
-import { cssCompletions, htmlFileNames, scriptCompletions } from "@/widgets/completions";
-import type { FileLanguage } from "@/widgets/files";
+import { languageExtension, type EditorLanguage } from "./code-editor-languages";
 
 const theme = EditorView.theme({
   "&": {
@@ -122,39 +113,10 @@ const highlight = HighlightStyle.define([
   { tag: tags.invalid, color: "var(--crit)" },
 ]);
 
-function languageExtension(language: FileLanguage, files: () => readonly string[]): Extension {
-  const script = scriptCompletions(files).map((source: CompletionSource) =>
-    javascriptLanguage.data.of({ autocomplete: source }),
-  );
-  const style = cssLanguage.data.of({ autocomplete: cssCompletions(files) });
-  switch (language) {
-    case "html":
-      // Script and style inside index.html get the same help as in their
-      // own files: html() nests these very language objects.
-      return [html(), htmlLanguage.data.of({ autocomplete: htmlFileNames(files) }), script, style];
-    case "css":
-      return [css(), style];
-    case "javascript":
-      return [javascript(), script];
-    case "jsx": {
-      // An app (src/apps/): the names the app frame gives it.
-      const jsx = javascript({ jsx: true });
-      return [jsx, jsx.language.data.of({ autocomplete: completeFromList(APP_COMPLETIONS) })];
-    }
-    case "json":
-      return json();
-    case "mdx":
-      // A page (src/pages/): Markdown, whose tags it reads as HTML's.
-      return markdown();
-    default:
-      return [];
-  }
-}
-
 export interface CodeEditorProps {
   value: string;
   onChange: (value: string) => void;
-  language: FileLanguage;
+  language: EditorLanguage;
   /** The accessible name; see the header for why not an id. */
   label: string;
   /** Names of the other files, offered where a file can be named. */
